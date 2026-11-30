@@ -127,7 +127,9 @@ impl ChatPane {
         let left = (self.conversations.get(&uid))
             .and_then(|conv| conv.held())
             .map(|held| held.read(cx).chat().conversation_title());
-        self.start(uid, None, cx);
+        if !self.start(uid, None, cx) {
+            return false;
+        }
         let leaves = left.is_some();
         if let Some(label) = left {
             cx.emit(ChatPaneEvent::LeftConversation { uid, label });

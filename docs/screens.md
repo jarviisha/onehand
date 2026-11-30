@@ -150,7 +150,7 @@ their project, and under the lead again once its conversation is opened.
 
 Left to right: the conversation's name, medium weight; a dots menu (*Rename…*, *Export as
 Markdown…*; *Resume in this session…* and *New conversation*, both refused mid-turn and while a workflow run
-works in the session (*A workflow run works in this session: stop it first*), and
+works in the session, and
 *Restart the agent*; *Delete conversation* in the danger tint, refused until the first turn ends,
 and on a host's session *End on <host>…* in the danger tint after it); a spacer; *N in background*
 (only while the session's agent has work running in the background: a menu of each item's name,
