@@ -308,7 +308,11 @@ fn panel_toggle(
         .quiet(cx)
         .short_icon()
         .icon(Icon::new(icon).text_color(ink))
-        .named_with_action(name, &*act, None)
+        // The key looked up in the shell's context: with none named, gpui
+        // reads whatever context stack the last frame drawn left behind,
+        // which holds no `Shell` once a layer outside it is drawn, and every
+        // window command is bound under it, so the tooltip found no key.
+        .named_with_action(name, &*act, Some("Shell"))
         .on_click(move |_, window, cx| window.dispatch_action(act.boxed_clone(), cx))
 }
 

@@ -160,7 +160,7 @@ pub(super) fn sessions_header(
                 .named_with_action(
                     "Search sessions, projects and commands",
                     &super::FocusRailSearch,
-                    None,
+                    Some("Shell"),
                 )
                 .on_click(|_, window, cx| {
                     window.dispatch_action(Box::new(super::FocusRailSearch), cx)
