@@ -2,7 +2,7 @@
 
 use crate::page_parts::{page_card, ruled};
 use gpui::{
-    App, InteractiveElement, ParentElement, Rems, ScrollHandle, SharedString,
+    App, InteractiveElement, ParentElement, Pixels, Rems, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
 use gpui_component::{ActiveTheme, StyledExt};
@@ -12,6 +12,17 @@ use onehand_core::board::BOARD_SHOWN;
 /// room for its `⋯`, so a board of four steps fits a wide pane and a longer
 /// one scrolls sideways rather than squeezing every title.
 pub(super) const COLUMN_W: Rems = rems(17.);
+
+/// How thick the line is that marks where a dragged issue would land.
+pub(super) const DROP_LINE: Rems = rems(0.125);
+
+/// How near the board's edge a drag scrolls it sideways, and how far each
+/// move of the pointer there scrolls it.
+pub(super) const DRAG_EDGE: Rems = rems(3.);
+pub(super) const DRAG_STEP: Rems = rems(0.5);
+
+/// How often the board scrolls on while an issue is held near its edge.
+pub(super) const DRAG_TICK: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// How far the scrollbar's frame reaches back through the card's own inset
 /// (`pr_3`), so its thumb runs down the card's edge and never over a row.
@@ -53,6 +64,9 @@ pub(super) struct ColumnParts {
     pub(super) rows: Vec<gpui::AnyElement>,
     /// Said where there is nothing to list, in its ink.
     pub(super) note: Option<(String, gpui::Hsla)>,
+    /// Under the rows, where a drop puts the issue last: none where the
+    /// column takes no drop, or holds no row.
+    pub(super) end: Option<gpui::AnyElement>,
     /// At the head's end.
     pub(super) control: Option<gpui::AnyElement>,
     pub(super) key: ColumnKey,
@@ -72,6 +86,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         said,
         rows,
         note,
+        end,
         control,
         key,
         scroll,
@@ -125,7 +140,28 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .child(list)
                 .child(onehand_ui::scrollbar(&scroll).id(key.bar_id())),
         )
+        .children(end)
         .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
+}
+
+/// Where the board scrolls to with an issue dragged to `x` over a scroller
+/// spanning `left` to `right`, scrolled to `at` of at most `most`: a `step`
+/// back within `edge` of its left, a step on within it of its right, held to
+/// its ends; none away from the edges, or already at the end it nears.
+pub(super) fn dragged_to(
+    x: Pixels,
+    (left, right): (Pixels, Pixels),
+    (at, most): (Pixels, Pixels),
+    (edge, step): (Pixels, Pixels),
+) -> Option<Pixels> {
+    let to = if x < left + edge {
+        (at + step).min(Pixels::ZERO)
+    } else if x > right - edge {
+        (at - step).max(-most)
+    } else {
+        return None;
+    };
+    (to != at).then_some(to)
 }
 
 /// What a board column's head says of how many it holds: how full it is

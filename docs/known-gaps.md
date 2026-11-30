@@ -494,9 +494,10 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   workflow, saved from a column's *Edit workflow*, leaves the column on the original; it is set in
   the column dialog. Their own is edited in place, so a copy of it is taken as a new workflow, not
   the column's.
-- **Dragging on the board has no edge autoscroll**, as on the rail, and draws no line where the
-  issue will land: the row it lands before fills instead. A column past the board's visible edge
-  has to be scrolled to first. A refused move is said after the drop, not while dragging.
+- **A refused move on the board is said after the drop, not while dragging.** The line and the
+  fill mark where a dragged issue would land, but not that the column there is full: the
+  notification comes once it is dropped. A column's own rows do not scroll under a drag held
+  near their top or bottom, only the board sideways.
 - **The board draws every column.** Each column caps its rows, but nothing caps how many columns
   stand side by side, and the page does not say when there are many; Settings lists 20 and says
   how many more. A board of a few columns is what a person defines, so no cap was named yet.

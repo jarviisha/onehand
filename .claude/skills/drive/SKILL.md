@@ -49,6 +49,9 @@ The scripts are in `scripts/` beside this file; run them from anywhere. `DRIVE_R
    - `hover X Y NAME [click]` rests the pointer there, pressing first with `click`, and writes the
      screenshot while it rests: for a hover state or a tooltip, or one that should not show after
      a press.
+   - `drag X Y X2 Y2 NAME` presses at X Y, carries the pointer to X2 Y2 in steps, writes the
+     screenshot while it is held there, then lets go: for what a drag draws over its target (a
+     drop line, a fill, a scroll near an edge), which shows only while the button is down.
    - `type TEXT` types into the field that has focus; click the field first.
    - `key -k Escape` passes `wtype` arguments.
    - `drive.sh alive` after any action that could crash. If the app is gone it prints the panic

@@ -138,8 +138,8 @@ request says *Not pictured: no headless session here*. A contract-only change ta
 contract path below and no reviewer.
 
 **The author first.** Build the app and drive the changed view with the `drive` skill's
-`matrix`: both palettes, at the narrowest width the view's region allows and a wide one. The
-scripts cannot drag, so a dock is pictured at the width the window gives it, and where the
+`matrix`: both palettes, at the narrowest width the view's region allows and a wide one. A dock
+is pictured at the width the window gives it, and where the
 window cannot hold the conversation beside the narrowest useful Workbench (at 720 wide), the
 Workbench takes the whole area under a way back to the conversation: a dock's own narrowest
 width beside the conversation goes under what the reviewer could not see.

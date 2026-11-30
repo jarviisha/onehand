@@ -344,3 +344,40 @@ mod columns {
         assert_eq!(column_count(&review), "1 of 2");
     }
 }
+
+/// An issue dragged near an edge of the board scrolls it a step that way,
+/// held to the board's ends; away from the edges, nothing moves.
+#[test]
+fn a_drag_near_an_edge_scrolls_the_board_that_way() {
+    use crate::board_page::column::dragged_to;
+    use gpui::px;
+    let (span, edge_step) = ((px(100.), px(900.)), (px(48.), px(16.)));
+    // Scrolled 200 into 500, near the right edge: on, by a step.
+    assert_eq!(
+        dragged_to(px(880.), span, (px(-200.), px(500.)), edge_step),
+        Some(px(-216.))
+    );
+    // Near the left edge: back, by a step.
+    assert_eq!(
+        dragged_to(px(120.), span, (px(-200.), px(500.)), edge_step),
+        Some(px(-184.))
+    );
+    // Held to the ends.
+    assert_eq!(
+        dragged_to(px(120.), span, (px(-10.), px(500.)), edge_step),
+        Some(px(0.))
+    );
+    assert_eq!(
+        dragged_to(px(880.), span, (px(-500.), px(500.)), edge_step),
+        None
+    );
+    // Away from the edges, or already at the end it nears.
+    assert_eq!(
+        dragged_to(px(500.), span, (px(-200.), px(500.)), edge_step),
+        None
+    );
+    assert_eq!(
+        dragged_to(px(120.), span, (px(0.), px(500.)), edge_step),
+        None
+    );
+}

@@ -3,6 +3,7 @@
 #
 #   drive.sh click X Y | move X Y | scroll X Y N   pointer, in output pixels
 #   drive.sh hover X Y NAME [click]                rest there (pressing first), shot as it rests
+#   drive.sh drag X Y X2 Y2 NAME                   press, carry to X2 Y2, shot while held, let go
 #   drive.sh type TEXT                             keys into the focused field
 #   drive.sh key ARGS…                             wtype arguments, e.g. -k Escape
 #   drive.sh shot NAME                             screenshot to $DRIVE_ROOT/NAME.png
@@ -13,7 +14,7 @@
 set -euo pipefail
 root=${DRIVE_ROOT:-/tmp/onehand-drive}
 export WAYLAND_DISPLAY; WAYLAND_DISPLAY=$(cat "$root/display")
-usage() { sed -n '2,12p' "$0"; exit 2; }
+usage() { sed -n '2,13p' "$0"; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 # vpclick places a point on a 1600x1000 extent stretched over the output,
 # whatever its size: an output pixel is scaled to it, so a coordinate read
@@ -35,6 +36,15 @@ case ${1:-} in
         "$root/vpclick" "$x" "$y" "${5:-move}" 2500 &
         sleep 1.8
         grim -o HEADLESS-1 "$root/$4.png" && echo "$root/$4.png"
+        wait ;;
+    # A drag shot while it is held over where it would land, then dropped
+    # there: what a drag draws shows only while the button is down.
+    drag)
+        read -r x y <<<"$(at "$2" "$3")"
+        read -r x2 y2 <<<"$(at "$4" "$5")"
+        "$root/vpclick" "$x" "$y" drag "$x2" "$y2" 2500 &
+        sleep 2
+        grim -o HEADLESS-1 "$root/$6.png" && echo "$root/$6.png"
         wait ;;
     # Each wtype is a keyboard of its own, made and dropped; a click sent
     # before the window has settled from it can be lost, so wait a little.

@@ -6,8 +6,8 @@ use super::rows::Button;
 use super::{BoardPage, BoardPageEvent};
 use crate::drag::DragGhost;
 use gpui::{
-    AppContext as _, Context, InteractiveElement as _, IntoElement, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _,
+    App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 use gpui_component::ActiveTheme as _;
 use onehand_core::board::line::{EntryAct, Line};
@@ -108,6 +108,7 @@ impl BoardPage {
             column(
                 ColumnParts {
                     title: "Backlog".into(),
+                    end: None,
                     count,
                     said: count.to_string().into(),
                     rows: drawn,
@@ -118,7 +119,7 @@ impl BoardPage {
                 },
                 cx,
             )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
+            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(move |drag: &EntryDrag, window, cx| {
                 crate::board::remove(&id, drag.issue, drag.task.as_deref(), window, cx)
             })
@@ -149,14 +150,27 @@ impl BoardPage {
                 .collect();
             let key = ColumnKey::Board(col.id.clone());
             let more = self.column_more(at, col, gone, cx);
-            // A drop off its rows puts the issue last. Its rows fill under a
-            // drag, so the column fills only when it has none, or the two
-            // fills would hide the row the issue lands before.
+            // A drop off its rows puts the issue last. A column with rows
+            // says so by a line under its last, where a drop lands too; one
+            // with none fills, as a whole column taking the drop.
             let (to, empty) = (place_last(id, col.id.clone()), col.entries.is_empty());
+            let end = (!empty).then(|| {
+                let group = SharedString::from(format!("board-column-{}-end", col.id));
+                let last = place_last(id, col.id.clone());
+                div()
+                    .id(group.clone())
+                    .group(group.clone())
+                    .relative()
+                    .h(onehand_ui::tokens::ROW_GUTTER)
+                    .child(drop_line(group, cx))
+                    .on_drop(move |drag: &EntryDrag, window, cx| last(drag.issue, window, cx))
+                    .into_any_element()
+            });
             columns.push(
                 column(
                     ColumnParts {
                         title: col.name.clone().into(),
+                        end,
                         count: col.entries.len(),
                         said: column_count(col).into(),
                         rows: drawn,
@@ -173,7 +187,7 @@ impl BoardPage {
                     cx,
                 )
                 .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
-                    true => style.bg(cx.theme().list_hover),
+                    true => style.bg(cx.theme().drop_target),
                     false => style,
                 })
                 .on_drop(move |drag: &EntryDrag, window, cx| to(drag.issue, window, cx))
@@ -188,6 +202,7 @@ impl BoardPage {
             column(
                 ColumnParts {
                     title: "Done".into(),
+                    end: None,
                     count: board.done().len(),
                     said: board.done().len().to_string().into(),
                     note: done
@@ -200,7 +215,7 @@ impl BoardPage {
                 },
                 cx,
             )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
+            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop({
                 let id = id.clone();
                 move |drag: &EntryDrag, window, cx| {
@@ -281,8 +296,14 @@ impl BoardPage {
         // every row takes a dragged issue in just before itself.
         let lands = {
             let (id, column) = (id.clone(), column.to_string());
+            let key = match &row {
+                Some(row) => super::RowKey::Task(row.id.clone()),
+                None => super::RowKey::Issue(issue),
+            };
+            let line = drop_line(super::rows::row_group(&key), cx);
             move |row: Stateful<gpui::Div>| {
-                row.drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
+                row.relative()
+                    .child(line)
                     .on_drop(move |drag: &EntryDrag, window, cx| {
                         if drag.issue != issue {
                             let to = Some(column.clone());
@@ -478,4 +499,22 @@ fn place_last(
 fn place(id: &ProjectId, issue: u64, to: Option<String>, before: Option<u64>) -> onehand_ui::Press {
     let id = id.clone();
     Rc::new(move |_, window, cx| crate::board::place(&id, issue, to.clone(), before, window, cx))
+}
+
+/// The line drawn along the top of the element of `group` while an issue is
+/// dragged over it: where the issue would land, in the ink keyboard focus
+/// and a drop take.
+fn drop_line(group: SharedString, cx: &App) -> gpui::Div {
+    let ring = cx.theme().ring;
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(super::column::DROP_LINE)
+        .group_drag_over::<EntryDrag>(group, move |style| style.bg(ring))
+        // A style under a group's drag is applied only to an element with a
+        // hitbox of its own, which a drag-over style of its own gives it:
+        // without one the line never shows.
+        .drag_over::<EntryDrag>(|style, _, _, _| style)
 }

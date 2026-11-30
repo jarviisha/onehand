@@ -41,14 +41,31 @@ int main(int argc, char **argv) {
     zwlr_virtual_pointer_v1_button(p, 0, 272, 1); zwlr_virtual_pointer_v1_frame(p);
     wl_display_roundtrip(d); usleep(60000);
     zwlr_virtual_pointer_v1_button(p, 0, 272, 0); zwlr_virtual_pointer_v1_frame(p);
+  } else if (!strcmp(what, "drag") && argc > 5) {
+    /* Press here, then carry it to x2,y2 in steps, as a hand would; held
+       there for the hold below, and let go only after it. */
+    int x2 = atoi(argv[4]), y2 = atoi(argv[5]);
+    zwlr_virtual_pointer_v1_button(p, 0, 272, 1); zwlr_virtual_pointer_v1_frame(p);
+    wl_display_roundtrip(d); usleep(60000);
+    for (int i = 1; i <= 12; i++) {
+      zwlr_virtual_pointer_v1_motion_absolute(p, 0, x + (x2 - x) * i / 12, y + (y2 - y) * i / 12, 1600, 1000);
+      zwlr_virtual_pointer_v1_frame(p);
+      wl_display_roundtrip(d); usleep(40000);
+    }
   } else if (!strcmp(what, "scroll")) {
     int n = argc > 4 ? atoi(argv[4]) : 3;
     zwlr_virtual_pointer_v1_axis_source(p, 1); /* finger: a wheel with no discrete step scrolls nothing */
     zwlr_virtual_pointer_v1_axis(p, 0, 0, wl_fixed_from_int(15 * n)); zwlr_virtual_pointer_v1_frame(p);
   }
   wl_display_roundtrip(d); usleep(80000);
-  int hold = strcmp(what, "scroll") && argc > 4 ? atoi(argv[4]) : 0;
+  int dragging = !strcmp(what, "drag");
+  int hold = dragging ? (argc > 6 ? atoi(argv[6]) : 0)
+                      : (strcmp(what, "scroll") && argc > 4 ? atoi(argv[4]) : 0);
   for (int t = 0; t < hold; t += 50) { usleep(50000); wl_display_roundtrip(d); }
+  if (dragging) {
+    zwlr_virtual_pointer_v1_button(p, 0, 272, 0); zwlr_virtual_pointer_v1_frame(p);
+    wl_display_roundtrip(d); usleep(80000);
+  }
   zwlr_virtual_pointer_v1_destroy(p);
   wl_display_roundtrip(d);
   wl_display_disconnect(d);

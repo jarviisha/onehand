@@ -1,4 +1,7 @@
 crates/app/src/board_page/column.rs  COLUMN_W = rems(17.)
+crates/app/src/board_page/column.rs  DRAG_EDGE = rems(3.)
+crates/app/src/board_page/column.rs  DRAG_STEP = rems(0.5)
+crates/app/src/board_page/column.rs  DROP_LINE = rems(0.125)
 crates/app/src/board_page/column.rs  SCROLLBAR_PULL = rems(-0.75)
 crates/app/src/chat/composer/attachments.rs  TRAY_FADE = rems(3.)
 crates/app/src/chat/composer/card.rs  COMPOSER_SPLIT = rems(36.)
