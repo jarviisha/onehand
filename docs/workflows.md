@@ -360,7 +360,11 @@ the run's history, capped at 200.
   at that step id; the limit used is the asking run's snapshot's, and a workflow with no id (a run
   from before ids) is never limited. A run that reaches a full step closes its visit, takes the
   step with no visit open and waits (`Await::Room`, never persisted); its session is noted
-  `Waiting for room at <label>.` and its budget pauses until it starts. **Room is held** from the
+  `Waiting for room at <label>.` and its budget pauses until it starts. The step itself, *Step N of
+  M: <label>*, is said once room is given and it starts, not as the wait begins. The wait is said
+  in the session the run is in as it reaches the step, where the person watching it is; a step
+  that runs in a lane of its own has no session yet to say it in, and opens one only once it
+  starts. **Room is held** from the
   moment it is granted until the run moves to another step or ends, however it ends; going back
   to the step it holds, as a retry of a visit does, asks for nothing new, while any other step
   that is limited asks for its own. Waiting runs are served first in first out per step, and a

@@ -2069,6 +2069,26 @@ fn a_full_step_waits_with_its_note_and_pauses_the_budget() {
     assert_eq!(names(&fx), ["Arm(Timeout)"], "{fx:?}");
 }
 
+/// The step is said when it starts, once room is given, not when the run
+/// starts to wait for it: read back, the transcript shows the step starting
+/// when it did.
+#[test]
+fn a_step_waited_for_is_said_when_room_is_given() {
+    let (mut rig, _) = Rig::start(limited_plan(), None, connected());
+    let step = "Step 1 of 4: Plan";
+    let said = |rig: &Rig| rig.said.iter().filter(|(_, n)| n == step).count();
+    assert_eq!(said(&rig), 0, "not while it waits: {:?}", rig.said);
+    rig.on(Input::RoomGiven);
+    rig.on(Input::Pinned(Ok("c0".into())));
+    assert_eq!(said(&rig), 1, "once room is given: {:?}", rig.said);
+    let waited = rig
+        .said
+        .iter()
+        .position(|(_, n)| n == "Waiting for room at Plan.");
+    let started = rig.said.iter().position(|(_, n)| n == step);
+    assert!(waited < started, "{:?}", rig.said);
+}
+
 #[test]
 fn room_given_starts_the_step() {
     let (mut rig, _) = Rig::start(limited_plan(), None, connected());
