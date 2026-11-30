@@ -24,7 +24,9 @@ impl RunDrive {
         let Some(chat) = chat else {
             return self.carry_out_without_session(action, now, fx);
         };
-        if !ends_run(&action) {
+        // A step waited for is said when room is given and it starts, not as
+        // the wait begins: read back, the step would seem to start early.
+        if !ends_run(&action) && action != Action::AwaitRoom {
             self.announce_step();
         }
         // The clock counts the agent's work on a step and nothing else: it
