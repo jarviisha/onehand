@@ -441,9 +441,10 @@ session, a run whose setup names a mode (`Setup::mode`) has its agent put in tha
 prompt; an agent that does not offer it, or refuses it, fails the run on its mode, not on a step's
 settings, and
 the first prompt waits for the agent's answer. A run resumed into a wait (its approval, its status
-checks, out of time) sends no prompt, so its session is put in the mode as soon as it is up and its
+checks, room at a limited step) sends no prompt, so its session is put in the mode as soon as it is up and its
 modes are known (`RunDrive::owes_mode`), not at its next prompt: a person working there meanwhile
-meets the mode the run works in. Then the mode and every config option value it is
+meets the mode the run works in. The agent's answer is heard as a pick's is: refused, the run fails
+on its mode there and then. Then the mode and every config option value it is
 running, among the values it offers, are kept as the run's starting settings (`Run::started_with`),
 once: they are saved with the run, so a Resume on a new session finds the same ones; a Retry, being
 a new run, takes them afresh. They are what the agent publishes as it comes up: an option it

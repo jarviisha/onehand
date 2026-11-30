@@ -204,8 +204,8 @@ impl RunDrive {
     }
 
     /// Whether the run's own session is up with no prompt on its way, in a
-    /// run resumed into a wait (an approval, its status checks, or out of
-    /// time; any other sets its mode before its next prompt), its mode not
+    /// run resumed into a wait (an approval, its status checks, or room at a
+    /// limited step; any other sets its mode before its next prompt), its mode not
     /// set yet and its modes known: it
     /// is put in the run's mode now, not at its next prompt, so a person
     /// working there meanwhile meets the mode the run works in.
@@ -213,7 +213,7 @@ impl RunDrive {
         self.lane == Lane::Run
             && (self.run.awaiting_approval()
                 || self.run.awaiting_status_checks()
-                || self.run.awaiting_extend())
+                || self.run.awaiting_room())
             && !self.here.up
             && self.here.pending.is_none()
             && self.run.setup.mode.is_some()

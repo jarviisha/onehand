@@ -713,6 +713,49 @@ fn a_run_resumed_into_a_wait_sets_its_mode_at_once() {
     assert!(!rig.submitted(), "no prompt for a wait");
 }
 
+/// The mode answered at the wait, Continue's next prompt goes, not held for
+/// an answer already given.
+#[test]
+fn a_run_resumed_into_a_wait_prompts_after_continue_once_its_mode_is_answered() {
+    let mut run = at_approval().drive.run().clone();
+    run.setup.mode = Some("acceptEdits".into());
+    let first = run.resume(0);
+    let (mut rig, fx) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    if names(&fx).contains(&"Pin") {
+        rig.on(Input::Pinned(Ok("c1".into())));
+    }
+    rig.chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "acceptEdits".into(),
+    });
+    assert!(rig.drive.heeds_appended(&rig.chat));
+    let fx = rig.on(Input::Appended);
+    assert_eq!(fx, vec![Effect::Defer(Input::PicksAnswered)]);
+    rig.on(Input::PicksAnswered);
+    let at = approval_at(&rig);
+    let fx = rig.approve(at);
+    let fx = rig.until(fx, |rig, _| rig.submitted());
+    assert!(rig.submitted(), "{fx:?}");
+}
+
+/// The mode refused at the wait fails the run on its mode at once.
+#[test]
+fn a_run_resumed_into_a_wait_fails_on_its_mode_refused() {
+    let mut run = at_approval().drive.run().clone();
+    run.setup.mode = Some("acceptEdits".into());
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    rig.chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "no".into(),
+    });
+    let fx = rig.on(Input::PickRefused("no".into()));
+    assert!(
+        failed(&fx).is_some_and(|why| why.contains("acceptEdits")),
+        "{fx:?}"
+    );
+}
+
 /// One whose session's modes are not known yet sets it once they are.
 #[test]
 fn a_run_resumed_before_its_modes_are_known_sets_its_mode_once_they_are() {

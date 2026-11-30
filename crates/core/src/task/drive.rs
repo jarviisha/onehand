@@ -296,7 +296,14 @@ impl RunDrive {
     pub fn heeds_appended(&self, chat: &Chat) -> bool {
         (self.here.pending.is_some() && chat.link == Link::Connected)
             || chat.prompted_beyond(self.here.sent)
-            || self.here.picking.is_some()
+            || self.awaits_picks()
+    }
+
+    /// Whether the run waits on an answer to a pick of its own: a visit's
+    /// settings under way, or its mode put in, a resumed wait's included,
+    /// with no prompt held behind it.
+    fn awaits_picks(&self) -> bool {
+        self.here.picking.is_some() || self.here.mode_out.is_some()
     }
 
     /// Working time spent on the run, sessions before this one included.
@@ -556,7 +563,7 @@ impl RunDrive {
             Input::Appended => {
                 if chat.prompted_beyond(self.here.sent) {
                     self.end(Stop::TakenOver, Some(chat), now, fx);
-                } else if self.here.picking.is_some() {
+                } else if self.awaits_picks() {
                     // After the rest of what the same answer emitted, so a
                     // refusal is judged before the next pick is planned.
                     fx.push(Effect::Defer(Input::PicksAnswered));
@@ -592,7 +599,7 @@ impl RunDrive {
                 self.budget.pause(now.at);
             }
             Input::Disconnected => self.end(Stop::LinkLost, Some(chat), now, fx),
-            Input::PickRefused(why) if self.here.picking.is_some() => {
+            Input::PickRefused(why) if self.awaits_picks() => {
                 settings::refused(self, chat, &why, now, fx)
             }
             // Not the run's: a person's own pick in the composer.
