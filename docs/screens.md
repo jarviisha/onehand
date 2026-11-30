@@ -448,13 +448,17 @@ room and leaves the terminal as it is.
   says *Starting <agent>…*, the words locked, until the agent is up, then shows the session if the
   person still stands on the page (else it waits on the rail as any session does) and empties the
   draft. An agent that never comes up leaves no session: the page says why under the card, the
-  words kept, a host's or an offloaded project's session as one here, over the host's attach. Then, in one column at every width, the box *Past
-  conversations* with its count, its rows the overview's (age, title, then items and agent at the
-  edge, led by *Continued from <title>* for one that continued another; the items and agent are
-  shown whole or not at all, dropped where the row cannot leave the title its least width (about
-  twenty characters); the title is cut on an ellipsis in whatever room it has and says itself
-  whole in its tooltip; then a `⋯` on hover
-  holding *Resume*, on a page whose sessions run here *Continue in a new session…*, and
+  words kept, a host's or an offloaded project's session as one here, over the host's attach.
+  Then, in one column at every width, the box *Past conversations* with its count, its rows the
+  overview's (age, title, then items and agent at the edge, led by *Continued from <title>* for
+  one that continued another; the items and agent are shown whole or not at all, dropped where the
+  row cannot leave the title its least width (its own whole width, or about twenty characters for
+  a longer one) and, for one that continued another, beside it the words *Continued from* whole,
+  or, where more, the room that keeps the title its least once what it continued takes its share
+  of up to two fifths of the row (so beside a long title they go somewhat sooner); what it
+  continued is itself dropped, whole, where it and the title's least do not both fit; the title is
+  cut on an ellipsis in whatever room it has and says itself whole in its tooltip; then a `⋯` on
+  hover holding *Resume*, on a page whose sessions run here *Continue in a new session…*, and
   *Delete…*, the same on a right-click), capped, its wait and empty lines inside it:
   every one of the project, in whichever of its folders it ran, and one that ran in a folder it
   no longer holds (a worktree since removed) has its *Resume* say the folder is gone; under
@@ -667,7 +671,11 @@ Appearance, Workspace, Agents, Hosts, Projects, Connections and Shortcuts (rows 
 step under a list row), and beside
 it the sub-page, untitled (its nav row names it), opening on its scope as a badge and a hint, its
 groups in the library's setting-page shape: each a box with an edge, its semibold heading and the
-line about it at the top inside. Every button there is secondary:
+line about it at the top inside. The nav and the sub-page stand side by side only while the room
+under the head holds the nav beside a readable page; else one at a time: the nav alone, the room's
+whole width, and a row picked there, or a way in that opens a sub-page (*Project settings…*, *Open
+the agent settings*), shows the sub-page alone under *Settings* (back) and its name. Back shows the
+nav again, the same row picked and the keyboard on Settings; Esc does neither. Every button there is secondary:
 Settings holds no primary. The Projects page, its scope *Project*, shows one project of the
 window whose sessions run here, a worker's row aside: *Project*, a menu of them (capped at 50,
 *N more not shown*), the one last picked while the window still has it, else the first; then one
