@@ -256,6 +256,36 @@ fn pulls_next_only_after_an_end_that_left_the_board() {
     assert!(!pulls_next(None));
 }
 
+/// What an end pulls and where it leaves the task are read from one
+/// answer: an end pulls the next exactly when it leaves the task in Done or
+/// off the board, never while it stands in its column for a person.
+#[test]
+fn an_end_pulls_the_next_exactly_when_it_leaves_its_column() {
+    let every = [
+        Outcome::Done,
+        Outcome::Failed("no".into()),
+        Outcome::Stopped(Stop::ByPerson),
+        Outcome::Stopped(Stop::TakenOver),
+        Outcome::Stopped(Stop::TimedOut),
+        Outcome::Stopped(Stop::LinkLost),
+        Outcome::Stopped(Stop::Closed),
+        Outcome::Exhausted {
+            step: "Verify".into(),
+        },
+    ];
+    for outcome in every {
+        let stands = super::standing(Some(&outcome));
+        let left = matches!(stands, Some(true) | None);
+        assert_eq!(pulls_next(Some(&outcome)), left, "{outcome:?}");
+    }
+    assert_eq!(
+        super::standing(None),
+        Some(false),
+        "not ended: in its column"
+    );
+    assert!(!pulls_next(None));
+}
+
 /// Only the work column holds its tasks: one in Done is the person's.
 #[test]
 fn a_board_holds_only_its_work_columns_tasks() {

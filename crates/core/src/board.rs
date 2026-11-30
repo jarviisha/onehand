@@ -82,14 +82,28 @@ pub fn after_end(issue: &LocalIssue, synced: bool, done: bool) -> bool {
 /// nothing, deliberately: a cause the tasks share would most likely end the
 /// next the same way, one after another until To do is empty.
 pub(crate) fn pulls_next(outcome: Option<&Outcome>) -> bool {
+    // Read from where the end leaves it, so the two cannot disagree: one that
+    // leaves its column, for Done or off the board, gives its place back.
+    match standing(outcome) {
+        Some(true) | None => true,
+        Some(false) => false,
+    }
+}
+
+/// Where a board task that ended as `outcome` stands, none while it works or
+/// has not ended: in its column for a person to look at (`Some(false)`), in
+/// Done (`Some(true)`), or off the board (`None`), stopped or taken over by a
+/// person.
+pub(crate) fn standing(outcome: Option<&Outcome>) -> Option<bool> {
     match outcome {
-        Some(Outcome::Done | Outcome::Stopped(Stop::ByPerson | Stop::TakenOver)) => true,
+        Some(Outcome::Done) => Some(true),
+        Some(Outcome::Stopped(Stop::ByPerson | Stop::TakenOver)) => None,
         Some(
             Outcome::Stopped(Stop::TimedOut | Stop::LinkLost | Stop::Closed)
             | Outcome::Exhausted { .. }
             | Outcome::Failed(_),
         )
-        | None => false,
+        | None => Some(false),
     }
 }
 
@@ -159,16 +173,7 @@ pub(crate) fn on_board(task: &Task, working: &dyn Fn(&str) -> Option<Working>) -
     if task.dismissed() {
         return None;
     }
-    match ended {
-        Some(Outcome::Done) => Some(true),
-        Some(Outcome::Stopped(Stop::ByPerson | Stop::TakenOver)) => None,
-        Some(
-            Outcome::Stopped(Stop::TimedOut | Stop::LinkLost | Stop::Closed)
-            | Outcome::Exhausted { .. }
-            | Outcome::Failed(_),
-        )
-        | None => Some(false),
-    }
+    standing(ended.as_ref())
 }
 
 /// `task` as the boards see it, while it is a board's: `working` says what
