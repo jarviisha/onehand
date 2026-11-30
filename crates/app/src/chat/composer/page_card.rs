@@ -50,7 +50,8 @@ impl Composer {
             super::attachments::chip("page-add-trigger", false, cx)
                 .child(Icon::new(crate::icons::Icon::PlusLight).small())
                 .accessibility_label("Attach a file, mention one or run a slash command")
-                .tooltip("Attach a file, mention one or run a slash command"),
+                .tooltip("Attach a file, mention one or run a slash command")
+                .tooltip_placement(gpui_component::Placement::Bottom),
             move |menu, _, _| {
                 let act = |what: fn(&mut Composer, &mut gpui::Window, &mut Context<Composer>)| {
                     let me = me.clone();
@@ -71,7 +72,10 @@ impl Composer {
                     )),
                 )
             },
-        );
+        )
+        // Above the `+`, as the card's pickers beside it open, and its
+        // tooltip below it, so neither stands over the other.
+        .anchor(gpui::Anchor::BottomLeft);
         let lift = crate::theme::composer_lift(cx);
         let drop_ring = cx.theme().ring;
         let anchors = self.anchors.clone();

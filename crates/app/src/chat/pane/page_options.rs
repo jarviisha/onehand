@@ -150,6 +150,7 @@ impl ChatPane {
                 cx,
             ),
             label,
+            true,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label(group.name.clone()));
                 for (value, label) in &group.choices {
@@ -168,8 +169,6 @@ impl ChatPane {
                 menu
             },
         )
-        // Above the chip, as the agent's beside it opens.
-        .anchor(gpui::Anchor::BottomLeft)
         .into_any_element()
     }
 
@@ -258,6 +257,7 @@ impl ChatPane {
                 cx,
             ),
             format!("Cards: {}", level.label()),
+            false,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label(heading.clone()));
                 for choice in &choices {

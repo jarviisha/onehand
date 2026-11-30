@@ -33,15 +33,19 @@ const PAGE_MENTION_FILES: usize = crate::chat::session::MAX_MENTION_FILES;
 /// How wide the new worktree's branch field stands beside its start chip.
 const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 
-/// A picker of the page's composer opening its menu, below unless the
-/// caller anchors it otherwise: its words cut,
-/// rather than run past the card or the pane, when its row runs short, as it
-/// does in a narrow pane at a large zoom, and said whole, `whole`, in its
-/// tooltip.
+/// A picker of the page's composer: its words cut, rather than run past the
+/// card or the pane, when its row runs short, as it does in a narrow pane at
+/// a large zoom, and said whole, `whole`, in its tooltip.
+///
+/// A picker inside the card (`above`) opens its menu above its chip, as the
+/// session composer's do, and its tooltip below it, so neither stands over
+/// the other; below, the menu stood over the chips under the card. One under
+/// the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
     trigger: gpui_component::button::Button,
     whole: impl Into<SharedString>,
+    above: bool,
     build: impl Fn(
         gpui_component::menu::PopupMenu,
         &mut Window,
@@ -53,11 +57,15 @@ pub(super) fn page_menu(
     let marked = id.to_string();
     let trigger = trigger
         .tooltip(whole)
+        .when(above, |chip| {
+            chip.tooltip_placement(gpui_component::Placement::Bottom)
+        })
         .debug_selector(move || marked)
         .flex_shrink_1()
         .min_w_0();
     onehand_ui::menu_below(id, trigger, build)
         .trigger_style(gpui::StyleRefinement::default().min_w_0())
+        .when(above, |menu| menu.anchor(gpui::Anchor::BottomLeft))
 }
 
 /// A project page's draft, kept while the person is elsewhere.
@@ -568,6 +576,7 @@ impl ChatPane {
                 cx,
             ),
             picked.clone(),
+            true,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label("Agent"));
                 for name in &names {
@@ -591,9 +600,6 @@ impl ChatPane {
                 menu
             },
         )
-        // Above the chip, as the session composer's pickers open: below, it
-        // stood over the chips under the card.
-        .anchor(gpui::Anchor::BottomLeft)
         .into_any_element()
     }
 
@@ -636,6 +642,7 @@ impl ChatPane {
                 cx,
             ),
             label,
+            false,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label("Start in"));
                 let pick = |start: StartIn| {

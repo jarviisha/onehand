@@ -410,7 +410,8 @@ room and leaves the terminal as it is.
   came up: its model and effort as pickers headed by the group's own name, its fast switch as the
   session's bolt, its mode headed *Mode*, each starting on what was then in force; *Agent's
   default*, muted, while no session of it has come up, and dropped when the room the chips leave
-  cannot hold it whole. The card's pickers and the strip's are cut on an ellipsis inside the
+  cannot hold it whole. The card's `+` and pickers open their menus above their chips, their
+  tooltips below, as the session composer's do; the strip's under the card open below. The card's pickers and the strip's are cut on an ellipsis inside the
   card and the pane when their row runs short, each saying its words whole in its tooltip. What the chips show (picked there, or
   what was last in force where the agent still lists it as a choice) is set on the session as its
   agent comes up, the model first, before its first prompt; a pick the agent no longer offers is
