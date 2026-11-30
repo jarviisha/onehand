@@ -415,7 +415,7 @@ session and maps its events onto the engine:
 the session's current lane's (*New conversation*, `/clear`, *Resume in this session…*:
 `ControlDrive::may_leave_conversation`; *Restart the agent*: `SessionDrive::restarting`, answering
 `Restarting::RunWorks`; both told by `task::works_in`): either would replace the session under the
-run, which would read it as closed and end. A step's own session the run has left may start one; the run opens another on its
+run, which would read it as closed and end. A step's own session the run has left may start one, or restart its agent; the run opens another on its
 next visit there.
 
 **The forge is called one call at a time**, each decided by the drive: the push; then the pull
