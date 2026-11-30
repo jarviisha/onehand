@@ -395,6 +395,14 @@ minor bump may break any of them.
 
 ### Fixed
 
+- Page forms, dialogs and Settings letter their controls' words at the size of the fields beside
+  them: a form's buttons, pickers and segmented choices, a switch's words and a setting's plain
+  value (such as *Beside the repository*) had stood a step or two larger. A switch's words now
+  flip it, and wrap in a narrow box instead of running past its edge.
+- The tooltips of the title bar's toggles, the rail's search, the Workbench's and the terminal's
+  fill-the-window and hide buttons and a session's close button show their key again, and so do the
+  *Restart the agent* menu rows and the lost-link line in the transcript. They had lost it whenever
+  another tooltip had been drawn, or nothing had.
 - On a project's page, the composer card's `+`, agent and model, effort and mode pickers open
   their menus above their chips, as a session's composer does, instead of over the *Start in*
   and *Cards* chips under the card.

@@ -72,7 +72,7 @@ impl IssuesView {
                     .short_icon()
                     .quiet_icon(false, cx)
                     .icon(IconName::Close)
-                    .named_with_action("Close", &crate::IssuesClose, Some("Issues"))
+                    .named_with_action("Close", &crate::IssuesClose, "Issues")
                     .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
                         if let Some(page) = view.page.as_mut() {
                             page.open = false;

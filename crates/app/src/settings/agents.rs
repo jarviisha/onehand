@@ -12,7 +12,7 @@ use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::config::drive::Tested;
 use onehand_core::config::{AgentSpec, Preset, Runs};
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 
 /// What a row's code line says an agent runs: a built-in agent's adapter, or
 /// its own program when it speaks the protocol itself, or a declared agent's
@@ -319,7 +319,7 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 crate::controls::action("add-agent")
                     .tall()
                     .secondary()
-                    .label("Add agent…")
+                    .tall_label("Add agent…")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         add.update(cx, |shell, cx| shell.open_agent_form(None, window, cx));
                     }),

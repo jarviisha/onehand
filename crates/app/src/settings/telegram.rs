@@ -14,7 +14,7 @@ use gpui_component::button::ButtonVariants as _;
 use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
-use onehand_ui::{Refuses as _, Short as _, Tall as _};
+use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.
 pub struct TelegramDraft {
@@ -51,10 +51,6 @@ impl TelegramDraft {
 }
 
 /// The Telegram group.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-)]
 pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let on = drive.on();
@@ -67,18 +63,16 @@ pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         cx,
     )
     .gap_3()
-    // Held to its own width, as the outside control's switch is.
-    .child(
-        div().h_flex().child(
-            div().flex_none().cursor_pointer().child(
-                onehand_ui::toggle("telegram-on", on)
-                    .label("Let a Telegram bot reach onehand")
-                    .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
-                        switch.update(cx, |shell, cx| shell.set_telegram_on(*on, window, cx));
-                    }),
-            ),
-        ),
-    )
+    .child(div().h_flex().child(onehand_ui::labelled_toggle(
+        "telegram-on",
+        on,
+        "Let a Telegram bot reach onehand",
+        false,
+        move |on: &bool, window: &mut Window, cx: &mut App| {
+            switch.update(cx, |shell, cx| shell.set_telegram_on(*on, window, cx));
+        },
+        cx,
+    )))
     .child(state_line(drive.state(), cx))
     .child(token_row(handle, cx))
     .child(chats(handle, cx))
@@ -200,7 +194,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 crate::controls::action("telegram-token-cancel")
                     .tall()
                     .secondary()
-                    .label("Cancel")
+                    .tall_label("Cancel")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         keep.update(cx, |shell, cx| shell.show_saved_telegram_token(window, cx));
                     })
@@ -218,7 +212,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-token-save")
                         .tall()
                         .secondary()
-                        .label("Save")
+                        .tall_label("Save")
                         .loading(writing)
                         .refuses(empty.then_some("Paste the bot token first"))
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -305,7 +299,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-chat-add")
                         .tall()
                         .secondary()
-                        .label("Add")
+                        .tall_label("Add")
                         .refuses(refusal)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                             add.update(cx, |shell, cx| shell.add_telegram_chat(window, cx));

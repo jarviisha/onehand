@@ -19,7 +19,7 @@ use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
-use onehand_ui::{Refuses as _, Short as _, Tall as _};
+use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 
 /// The field a host is added by.
@@ -319,7 +319,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
                 crate::controls::action("add-host")
                     .tall()
                     .secondary()
-                    .label("Add")
+                    .tall_label("Add")
                     .loading(running)
                     .refuses(refusal)
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {

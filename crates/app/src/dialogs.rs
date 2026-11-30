@@ -21,7 +21,7 @@ use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::{Dialog, DialogClose, DialogTitle};
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
 mod branch;
@@ -487,7 +487,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     crate::controls::action("cancel-workflow")
                         .tall()
                         .quiet(cx)
-                        .label("Cancel")
+                        .tall_label("Cancel")
                         .refuses(busy.then_some(STARTING))
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                             shell.cancel_workflow(cx);
@@ -497,7 +497,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     let run = crate::controls::action("run-workflow")
                         .tall()
                         .primary()
-                        .label("Run")
+                        .tall_label("Run")
                         .loading(busy);
                     let why = match busy {
                         true => Some(STARTING.to_string()),

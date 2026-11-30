@@ -1827,10 +1827,10 @@ fn a_card_and_a_lost_agent_are_told_without_a_badge() {
 fn closing_or_restarting_asks_only_while_a_turn_runs() {
     let (mut drive, _rx) = connected();
     assert_eq!(drive.closing(), Closing::Now);
-    assert_eq!(drive.restarting(), Restarting::Now);
+    assert_eq!(drive.restarting(false), Restarting::Now);
     drive.prompt("go", &[], Origin::Person, Code::Here);
     assert_eq!(drive.closing(), Closing::Ask);
-    assert_eq!(drive.restarting(), Restarting::Ask);
+    assert_eq!(drive.restarting(false), Restarting::Ask);
 }
 
 /// A session waiting on its host's busy sessions is restarted through the
@@ -1839,7 +1839,22 @@ fn closing_or_restarting_asks_only_while_a_turn_runs() {
 fn a_session_waiting_on_its_host_restarts_through_the_host() {
     let (mut drive, _rx) = connected();
     drive.drive.wait_on_host(HostName("box".into()), 1, 0);
-    assert_eq!(drive.restarting(), Restarting::Host(HostName("box".into())));
+    assert_eq!(
+        drive.restarting(false),
+        Restarting::Host(HostName("box".into()))
+    );
+}
+
+/// A session a workflow run works in is not restarted: the run would read
+/// its session as closed and end. Refused before anything is asked.
+#[test]
+fn a_session_a_run_works_in_is_not_restarted() {
+    let (mut drive, _rx) = connected();
+    assert_eq!(drive.restarting(true), Restarting::RunWorks);
+    drive.prompt("go", &[], Origin::Person, Code::Here);
+    assert_eq!(drive.restarting(true), Restarting::RunWorks);
+    drive.drive.wait_on_host(HostName("box".into()), 1, 0);
+    assert_eq!(drive.restarting(true), Restarting::RunWorks);
 }
 
 /// A level set on a conversation already kept is written at once, so a
