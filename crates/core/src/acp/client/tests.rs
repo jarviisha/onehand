@@ -1675,3 +1675,53 @@ async fn fork_without_the_capability_fails() {
     failed_as_a_fork(&until_settled(&mut events).await, "this agent cannot fork");
     wrote_nothing_more(&mut agent).await;
 }
+
+/// **At quit every adapter's group goes, its children with it.** The thread
+/// that ends a dropped adapter after its grace dies with the app, so an
+/// agent's own children (its MCP servers) outlived onehand; and an adapter
+/// still open at quit was never dropped at all.
+#[cfg(unix)]
+#[tokio::test]
+async fn ending_the_adapters_takes_every_group_with_it() {
+    let marker = std::env::temp_dir().join(format!("onehand-adapter-quit-{}", std::process::id()));
+    let pid = std::env::temp_dir().join(format!("onehand-adapter-quit-pid-{}", std::process::id()));
+    let _ = std::fs::remove_file(&marker);
+    // The adapter's shell says its pid, which leads its group.
+    let script = format!(
+        "echo $$ > {}; (sleep 1; touch {}) & sleep 30",
+        pid.display(),
+        marker.display()
+    );
+    let transport = Transport::spawn(
+        "sh".into(),
+        vec!["-c".into(), script],
+        Vec::new(),
+        std::env::temp_dir(),
+    )
+    .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let leader: u32 = std::fs::read_to_string(&pid)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(
+        super::transport::groups().contains(&leader),
+        "an open adapter is held"
+    );
+    // Its own group alone: the others belong to tests running beside it.
+    let started = std::time::Instant::now();
+    super::transport::end_groups(vec![leader], std::time::Duration::from_millis(100));
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "one shared grace"
+    );
+    assert!(!super::transport::groups().contains(&leader));
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    assert!(
+        !marker.exists(),
+        "a child of an open adapter outlived the quit"
+    );
+    drop(transport);
+    let _ = std::fs::remove_file(pid);
+}

@@ -49,6 +49,7 @@ mod wire;
 
 use forms::*;
 use handshake::is_replay;
+pub use transport::end_adapters;
 use transport::*;
 pub use wire::base64_encode;
 use wire::*;

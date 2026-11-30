@@ -164,6 +164,17 @@ fn stop(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
+/// Whether a process of the group `leader` leads is still alive.
+#[cfg(unix)]
+pub(crate) fn group_alive(leader: u32) -> bool {
+    Command::new("kill")
+        .args(["-0", "--"])
+        .arg(format!("-{leader}"))
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
 /// Kill every process in the group `leader` leads, without asking first.
 #[cfg(unix)]
 pub(crate) fn kill_group(leader: u32) {
