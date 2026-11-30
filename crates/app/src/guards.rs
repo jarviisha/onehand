@@ -967,4 +967,29 @@ mod tests {
             }
         }
     }
+
+    /// A box is read as it is typed, through `onehand_ui::on_typed`, never on
+    /// the library's `InputEvent::Change`: an input method composing a word
+    /// sends none, so a box read on it lagged behind every word typed in
+    /// Vietnamese, and missed some for good. An exhaustive match keeps its
+    /// arm, empty.
+    #[test]
+    fn a_box_is_read_as_typed_not_on_its_change_event() {
+        // Named in pieces, so this guard does not find itself.
+        let change = ["InputEvent", "::Change"].concat();
+        for (path, source) in ui_sources() {
+            for line in source.lines() {
+                let code = line.trim_start();
+                if code.starts_with("//") || !code.contains(&change) {
+                    continue;
+                }
+                assert!(
+                    code.starts_with(&format!("{change} => {{}}")),
+                    "{path} reads a box on its change event, which a word an \
+                     input method composes never sends; read it with \
+                     `onehand_ui::on_typed` instead: {code}"
+                );
+            }
+        }
+    }
 }

@@ -338,12 +338,7 @@ impl ChatPane {
                 gpui_component::input::InputState::new(window, cx).placeholder("Branch name")
             });
             // Send on the page refuses by the branch, so each key draws it.
-            cx.subscribe(&page_branch, |_: &mut Self, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            })
-            .detach();
+            onehand_ui::on_typed(&page_branch, cx, |_: &mut Self, _, cx| cx.notify()).detach();
 
             cx.subscribe_in(
                 &input,

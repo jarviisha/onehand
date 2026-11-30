@@ -26,7 +26,7 @@
 
 use gpui::{App, AppContext, Context, Entity, IntoElement, Render, Subscription, Window, div};
 use gpui::{Bounds, Pixels};
-use gpui_component::input::{InputEvent, TextareaState};
+use gpui_component::input::TextareaState;
 use onehand_core::attachment::{AttachmentSnapshot, AttachmentSource, StagedAttachment};
 use onehand_core::completion::ActiveTrigger;
 use std::cell::{Cell, RefCell};
@@ -269,16 +269,11 @@ impl Composer {
                 .placeholder("Ask the agent…")
         });
 
-        let subscription = cx.subscribe(
-            &state,
-            |composer: &mut Self, state, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    let text = state.read(cx).value().to_string();
-                    let caret = state.read(cx).cursor();
-                    composer.retrigger(&text, caret, cx);
-                }
-            },
-        );
+        let subscription = onehand_ui::on_typed(&state, cx, |composer: &mut Self, state, cx| {
+            let text = state.read(cx).value().to_string();
+            let caret = state.read(cx).cursor();
+            composer.retrigger(&text, caret, cx);
+        });
 
         Self {
             state,

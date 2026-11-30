@@ -3,7 +3,7 @@
 
 use super::SchedulesPage;
 use gpui::{App, AppContext as _, Context, Entity, Window};
-use gpui_component::input::{InputEvent, InputState, TextareaState};
+use gpui_component::input::{InputState, TextareaState};
 use onehand_core::schedule::{self, Missed, Overlap, Quick, Schedule, Starts};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -118,12 +118,7 @@ impl ScheduleDraft {
                     .placeholder(hint)
                     .default_value(text.to_string())
             });
-            cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            })
-            .detach();
+            onehand_ui::on_typed(&state, cx, |_, _, cx| cx.notify()).detach();
             state
         };
         let name = input(&s.name, "Nightly code review");
@@ -165,12 +160,7 @@ impl ScheduleDraft {
                     .auto_grow(4, 16)
                     .default_value(text.to_string())
             });
-            cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            })
-            .detach();
+            onehand_ui::on_typed(&state, cx, |_, _, cx| cx.notify()).detach();
             state
         };
         let (prompt_kind, prompt, workflow, body) = match &s.starts {

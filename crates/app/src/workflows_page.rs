@@ -38,7 +38,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::StyledExt;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use onehand_ui::{Measured, measure_width, unmeasured};
 use std::path::PathBuf;
 
@@ -166,12 +166,7 @@ impl WorkflowsPage {
             return query.clone();
         }
         let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search workflows"));
-        cx.subscribe(&query, |_, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        })
-        .detach();
+        onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.query = Some(query.clone());
         query
     }

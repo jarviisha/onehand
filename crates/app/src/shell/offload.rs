@@ -8,7 +8,7 @@ use gpui::{
     Window,
 };
 use gpui_component::WindowExt as _;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use onehand_core::config::HostSpec;
 use onehand_core::host::offload::drive::Kept;
 use onehand_core::host::sshconf;
@@ -112,18 +112,12 @@ impl Shell {
         let (path, label) = (root.path.clone(), root.label.clone());
         self.remember_focus(window, cx);
         let host = cx.new(|cx| InputState::new(window, cx));
-        let typing = cx.subscribe_in(
-            &host,
-            window,
-            |shell: &mut Self, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    if let Some(draft) = shell.offload_draft.as_mut() {
-                        draft.error = None;
-                    }
-                    cx.notify();
-                }
-            },
-        );
+        let typing = onehand_ui::on_typed_in(&host, window, cx, |shell: &mut Self, _, _, cx| {
+            if let Some(draft) = shell.offload_draft.as_mut() {
+                draft.error = None;
+            }
+            cx.notify();
+        });
         let reading = cx.background_executor().spawn(async {
             sshconf::ssh_dir().map_or_else(Vec::new, |dir| sshconf::aliases(&dir))
         });

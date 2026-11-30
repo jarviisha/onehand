@@ -4,7 +4,7 @@
 
 use super::Shell;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 
 impl Shell {
     /// The check command field of the project at `root`, once made.
@@ -36,25 +36,18 @@ impl Shell {
                     .default_value(check)
             });
             let at = path.clone();
-            cx.subscribe_in(
-                &input,
-                window,
-                move |shell: &mut Self, state, event: &InputEvent, _, cx| {
-                    if !matches!(event, InputEvent::Change) {
-                        return;
-                    }
-                    // Put back, field and all, if its write fails; *Run check*
-                    // comes and goes with the command.
-                    let typed = state.read(cx).value().to_string();
-                    let Some(id) = shell.project_of_row(&at) else {
-                        return;
-                    };
-                    let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
-                        shared.projects.set_check(&id, &typed)
-                    });
-                    crate::projects::carry(fx, cx);
-                },
-            )
+            onehand_ui::on_typed_in(&input, window, cx, move |shell: &mut Self, state, _, cx| {
+                // Put back, field and all, if its write fails; *Run check*
+                // comes and goes with the command.
+                let typed = state.read(cx).value().to_string();
+                let Some(id) = shell.project_of_row(&at) else {
+                    return;
+                };
+                let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                    shared.projects.set_check(&id, &typed)
+                });
+                crate::projects::carry(fx, cx);
+            })
             .detach();
             self.check_inputs.insert(path, input);
         }
