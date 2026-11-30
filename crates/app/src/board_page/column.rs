@@ -17,7 +17,7 @@ pub(super) const COLUMN_W: Rems = rems(17.);
 pub(super) const DROP_LINE: Rems = rems(0.125);
 
 /// How near the board's edge a drag scrolls it sideways, and how far each
-/// move of the pointer there scrolls it.
+/// tick of a drag held there scrolls it.
 pub(super) const DRAG_EDGE: Rems = rems(3.);
 pub(super) const DRAG_STEP: Rems = rems(0.5);
 
@@ -125,6 +125,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
             .child(said),
     );
     page_card(head, None, control, cx)
+        .relative()
         .debug_selector(|| format!("{}-box", key.scroll_id()))
         .flex_none()
         .w(COLUMN_W)

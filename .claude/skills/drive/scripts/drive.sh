@@ -40,6 +40,7 @@ case ${1:-} in
     # A drag shot while it is held over where it would land, then dropped
     # there: what a drag draws shows only while the button is down.
     drag)
+        [ $# -ge 6 ] || usage
         read -r x y <<<"$(at "$2" "$3")"
         read -r x2 y2 <<<"$(at "$4" "$5")"
         "$root/vpclick" "$x" "$y" drag "$x2" "$y2" 2500 &

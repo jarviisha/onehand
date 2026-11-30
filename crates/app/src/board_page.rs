@@ -260,9 +260,17 @@ impl BoardPage {
                     // so a column past it can be reached without letting go.
                     .on_drag_move::<entries::EntryDrag>(cx.listener(
                         |page, event: &gpui::DragMoveEvent<entries::EntryDrag>, window, cx| {
+                            // Heard wherever the pointer is: off the board, over
+                            // the rail or a dock, it scrolls nothing.
+                            if !event.bounds.contains(&event.event.position) {
+                                page.dragged_at = None;
+                                return;
+                            }
                             let (left, right) = (event.bounds.left(), event.bounds.right());
                             page.dragged_at = Some((event.event.position.x, left, right));
-                            if page.scroll_dragged(window) {
+                            // Once scrolling, the ticks alone step it, so its
+                            // speed is not how much the pointer moves.
+                            if page.scrolling.is_none() && page.scroll_dragged(window) {
                                 cx.notify();
                                 page.keep_scrolling(window, cx);
                             }

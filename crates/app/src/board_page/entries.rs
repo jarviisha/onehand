@@ -119,7 +119,7 @@ impl BoardPage {
                 },
                 cx,
             )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
             .on_drop(move |drag: &EntryDrag, window, cx| {
                 crate::board::remove(&id, drag.issue, drag.task.as_deref(), window, cx)
             })
@@ -154,15 +154,24 @@ impl BoardPage {
             // says so by a line under its last, where a drop lands too; one
             // with none fills, as a whole column taking the drop.
             let (to, empty) = (place_last(id, col.id.clone()), col.entries.is_empty());
-            let end = (!empty).then(|| {
+            // Not past the cap: under the last row drawn, a drop would land
+            // after rows not drawn.
+            let end = (!empty && col.entries.len() <= BOARD_SHOWN).then(|| {
                 let group = SharedString::from(format!("board-column-{}-end", col.id));
                 let last = place_last(id, col.id.clone());
+                // Already last, it stays where it is.
+                let still = col.entries.last().map(|e| e.issue).into_iter().collect();
+                // Over the card's padding under its rows, so it takes no room
+                // of its own: its line falls just under the last row.
                 div()
                     .id(group.clone())
                     .group(group.clone())
-                    .relative()
-                    .h(onehand_ui::tokens::ROW_GUTTER)
-                    .child(drop_line(group, cx))
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h_3()
+                    .child(drop_line(group, still, cx))
                     .on_drop(move |drag: &EntryDrag, window, cx| last(drag.issue, window, cx))
                     .into_any_element()
             });
@@ -187,7 +196,7 @@ impl BoardPage {
                     cx,
                 )
                 .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
-                    true => style.bg(cx.theme().drop_target),
+                    true => style.bg(cx.theme().list_hover),
                     false => style,
                 })
                 .on_drop(move |drag: &EntryDrag, window, cx| to(drag.issue, window, cx))
@@ -215,7 +224,7 @@ impl BoardPage {
                 },
                 cx,
             )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
             .on_drop({
                 let id = id.clone();
                 move |drag: &EntryDrag, window, cx| {
@@ -300,7 +309,13 @@ impl BoardPage {
                 Some(row) => super::RowKey::Task(row.id.clone()),
                 None => super::RowKey::Issue(issue),
             };
-            let line = drop_line(super::rows::row_group(&key), cx);
+            // A drop before itself, or before the row after it, moves nothing.
+            let above = (board.column(&column)).and_then(|col| {
+                let at = col.entries.iter().position(|e| e.issue == issue)?;
+                Some(col.entries.get(at.checked_sub(1)?)?.issue)
+            });
+            let still = std::iter::once(issue).chain(above).collect();
+            let line = drop_line(super::rows::row_group(&key), still, cx);
             move |row: Stateful<gpui::Div>| {
                 row.relative()
                     .child(line)
@@ -503,10 +518,14 @@ fn place(id: &ProjectId, issue: u64, to: Option<String>, before: Option<u64>) ->
 
 /// The line drawn along the top of the element of `group` while an issue is
 /// dragged over it: where the issue would land, in the ink keyboard focus
-/// and a drop take.
-fn drop_line(group: SharedString, cx: &App) -> gpui::Div {
+/// takes. None for the issues of `still`, which a drop there leaves where
+/// they are.
+fn drop_line(group: SharedString, still: Vec<u64>, cx: &App) -> gpui::Div {
     let ring = cx.theme().ring;
     div()
+        .can_drop(move |dragged, _, _| {
+            (dragged.downcast_ref::<EntryDrag>()).is_some_and(|drag| !still.contains(&drag.issue))
+        })
         .absolute()
         .top_0()
         .left_0()

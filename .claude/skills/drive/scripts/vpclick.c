@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     zwlr_virtual_pointer_v1_axis(p, 0, 0, wl_fixed_from_int(15 * n)); zwlr_virtual_pointer_v1_frame(p);
   }
   wl_display_roundtrip(d); usleep(80000);
-  int dragging = !strcmp(what, "drag");
+  int dragging = !strcmp(what, "drag") && argc > 5;
   int hold = dragging ? (argc > 6 ? atoi(argv[6]) : 0)
                       : (strcmp(what, "scroll") && argc > 4 ? atoi(argv[4]) : 0);
   for (int t = 0; t < hold; t += 50) { usleep(50000); wl_display_roundtrip(d); }

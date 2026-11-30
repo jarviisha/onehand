@@ -456,12 +456,11 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 | `border` | every hairline: a region's box's and a settings group's edge |
 | `input` | a field's edge, and a box's on a page |
 | `ring` | keyboard focus (T-24); the input surface while a file is dragged over it; the line marking where a dragged item lands |
-| `drop_target` | a whole target filled while something is dragged over it: a board column with no rows, the Backlog, Done |
 | `chosen_fill`, `chosen_ink` | the one item chosen among several: a row, a rail entry; the selected grey (`accent`), and the content ink on it |
 | `accent` | the selected grey: the chosen item (through `chosen_fill`), and what the keys rest on in a popup and the pointer on a ghost, as the library draws them |
 | `link` | a link: the library draws it in the prose ink, underlined |
 | `info` | what runs |
-| `list_hover` | hover on a pickable row; on the rail `sidebar_accent` |
+| `list_hover` | hover on a pickable row; on the rail `sidebar_accent`; a whole target an item is dragged over (a board column with no rows, the Backlog, Done) |
 | `primary` | the single primary action in a view |
 | `status_ink()` | danger, warning and success text, and `closed` for what is over and settled |
 | `popover` | floating surfaces |
