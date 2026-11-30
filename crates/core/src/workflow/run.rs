@@ -8,15 +8,15 @@
 //! finishing, an approval, a Stop and a resume each go through a method
 //! here, so no two callers can disagree about what a Stop means.
 
-use super::facts::{self, CommandResult, Facts, Mark};
-use super::prompt;
+use super::facts::{CommandResult, Mark};
 use super::settings::Settings;
-use super::status_checks::Seen;
-use super::template::{Place, StepKind, StepSpec, Template};
+use super::template::{StepKind, StepSpec, Template};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod endings;
 mod extend;
+mod handover;
 mod retry;
 mod review;
 mod room;
@@ -344,40 +344,6 @@ pub struct Run {
 }
 
 impl Run {
-    /// What its task's detail calls it, as its `n`th run: by the board's
-    /// column it ran in, when it ran in one.
-    pub fn label(&self, n: usize) -> String {
-        match &self.column {
-            Some(column) => format!("Run {n} · {column}"),
-            None => format!("Run {n}"),
-        }
-    }
-
-    /// What it hands on to its task's next run: the answer its last visit
-    /// to an agent step that keeps its answer kept; else, for a retry that
-    /// made no such visit, the last answer it carried over, in its steps'
-    /// order; else what it was handed itself.
-    pub(crate) fn last_answer(&self) -> Option<&str> {
-        let keeps = |id: &str| {
-            self.template
-                .steps
-                .iter()
-                .find(|s| s.id == id)
-                .is_some_and(|step| keeps_answer(&step.kind))
-        };
-        let visited = self.visits.iter().rev().find_map(|visit| {
-            keeps(&visit.step)
-                .then_some(visit.output.as_deref())
-                .flatten()
-        });
-        let carried = || {
-            (self.template.steps.iter().rev())
-                .filter(|step| keeps_answer(&step.kind))
-                .find_map(|step| self.outputs.get(&step.id).map(String::as_str))
-        };
-        visited.or_else(carried).or(self.handover.as_deref())
-    }
-
     /// A run of `template` on `brief`, not started: [`Run::resume`] starts
     /// it, so a run that waited for its place and one picked up again take
     /// the same way in.
@@ -494,175 +460,6 @@ impl Run {
         self.awaiting = Await::Turn;
         self.log_here("measured the work", now);
         Action::Prompt(text)
-    }
-
-    /// A turn the run sent ended, leaving `facts`, answering `answer`.
-    pub(crate) fn turn_ended(&mut self, facts: &Facts, answer: &str, now: u64) -> Action {
-        if self.awaiting != Await::Turn {
-            return Action::Idle;
-        }
-        let (Some(step), Some(from)) = (self.current().cloned(), self.marks.step_from.clone())
-        else {
-            return Action::Idle;
-        };
-        if step.is_review() {
-            return self.reviewed(None, answer, now);
-        }
-        let Some((_, gates, keep_answer)) = review::prompted(&step.kind) else {
-            return Action::Idle;
-        };
-        let failed = gates
-            .iter()
-            .copied()
-            .find(|gate| !facts::holds(*gate, facts, &from, answer));
-        let Some(gate) = failed else {
-            if keep_answer {
-                let answer = answer.trim().to_string();
-                self.visit_output(answer.clone());
-                self.outputs.insert(step.id.clone(), answer);
-            }
-            self.revise = None;
-            self.revise_by = None;
-            self.check_output = None;
-            return self.enter(self.step + 1, "its gates held", now);
-        };
-        let why = format!("missed: {}", gate.label());
-        if let Some(action) = self.miss(&why, now) {
-            return action;
-        }
-        let place = self.template.place;
-        let text = prompt::carry_on(gate, facts, place);
-        let theirs = place == Place::Checkout
-            && matches!(
-                gate,
-                super::GateKind::CodeUnchanged | super::GateKind::Uncommitted
-            );
-        if theirs {
-            self.awaiting = Await::Mark(Some(text));
-            Action::Measure
-        } else {
-            self.awaiting = Await::Turn;
-            Action::Prompt(text)
-        }
-    }
-
-    /// The step's command finished as `ran` says, kept on its visit.
-    /// Whether it passed is its exit status alone.
-    pub(crate) fn command_finished(&mut self, ran: CommandResult, now: u64) -> Action {
-        if self.awaiting != Await::Command {
-            return Action::Idle;
-        }
-        self.visit_command(ran.clone());
-        match ran.passed {
-            true => {
-                self.marks.verified_at = ran.commit;
-                self.check_output = None;
-                self.enter(self.step + 1, COMMAND_PASSED, now)
-            }
-            false => self.send_back(ran.tail, COMMAND_FAILED, now),
-        }
-    }
-
-    /// The push or the pull request the step asked for is done, with the
-    /// pull request it opened or took up, or failed for the reason given. A
-    /// failure ends the run: a retry starts at the step again.
-    pub(crate) fn forge_done(
-        &mut self,
-        done: Result<Option<PrOpened>, String>,
-        now: u64,
-    ) -> Action {
-        if self.awaiting != Await::Forge {
-            return Action::Idle;
-        }
-        match done {
-            Ok(opened) => {
-                if opened.is_some() {
-                    self.pull_request = opened;
-                }
-                self.enter(self.step + 1, FORGE_DONE, now)
-            }
-            Err(why) => self.fail(why, Failure::Forge, now),
-        }
-    }
-
-    /// What a look at the pull request's status checks found.
-    pub(crate) fn status_checks_seen(&mut self, seen: Seen, now: u64) -> Action {
-        if self.awaiting != Await::StatusChecks {
-            return Action::Idle;
-        }
-        match seen {
-            Seen::Pending => Action::Idle,
-            Seen::Passed => {
-                self.check_output = None;
-                self.enter(self.step + 1, "its status checks passed", now)
-            }
-            // Past every step: whatever was left is moot once it landed.
-            Seen::Merged => self.enter(
-                self.template.steps.len(),
-                "its pull request was merged",
-                now,
-            ),
-            Seen::Fail(why) => self.fail(why, Failure::Forge, now),
-            Seen::Repair(out) => self.send_back(out, "its status checks failed", now),
-        }
-    }
-
-    /// What the step checked failed, printing `out`: a miss, and back to the
-    /// step it sends back to, carrying `out`.
-    fn send_back(&mut self, out: String, why: &str, now: u64) -> Action {
-        self.visit_output(out.clone());
-        if let Some(action) = self.miss(why, now) {
-            return action;
-        }
-        let back = self
-            .current()
-            .and_then(|step| step.kind.sends_back_to())
-            .and_then(|id| self.template.index_of(id));
-        let Some(back) = back else {
-            return self.fail(why.to_string(), Failure::Other, now);
-        };
-        self.check_output = Some(out);
-        self.enter(back, why, now)
-    }
-
-    /// What an approval press drawn from the run now names: the run, and the
-    /// approval step's open visit. `None` while nothing waits for approval.
-    pub fn approval_at(&self) -> Option<ApprovalAt> {
-        if self.awaiting != Await::Approval {
-            return None;
-        }
-        let visit = self.visits.last().filter(|v| v.ended_at.is_none())?;
-        Some(ApprovalAt {
-            run: self.id.clone(),
-            visit: visit.id,
-        })
-    }
-
-    /// A person approved what they read at `at`: go on, unless the run no
-    /// longer waits there.
-    pub(crate) fn approved(&mut self, at: &ApprovalAt, now: u64) -> Action {
-        if self.approval_at().as_ref() != Some(at) {
-            return Action::Idle;
-        }
-        self.enter(self.step + 1, "approved", now)
-    }
-
-    /// A person sent the answer they read at `at` back with `note`: the step
-    /// it approves runs again, unless the run no longer waits there.
-    pub(crate) fn revised(&mut self, at: &ApprovalAt, note: String, now: u64) -> Action {
-        if self.approval_at().as_ref() != Some(at) {
-            return Action::Idle;
-        }
-        let back = match self.current().map(|step| &step.kind) {
-            Some(StepKind::Approval { of }) => self.template.index_of(of),
-            _ => None,
-        };
-        let Some(back) = back else {
-            return Action::Idle;
-        };
-        self.revise = Some(note);
-        self.revise_by = None;
-        self.enter(back, "sent back to be revised", now)
     }
 
     /// The run is to stop, for `stop`. **Never judges the turn** that was
@@ -848,18 +645,5 @@ impl Run {
         if self.history.len() > HISTORY_MAX {
             self.history.remove(0);
         }
-    }
-}
-
-/// Whether a step of `kind` keeps its answer: an agent step saying so.
-fn keeps_answer(kind: &StepKind) -> bool {
-    match kind {
-        StepKind::Agent { keep_answer, .. } => *keep_answer,
-        StepKind::Review { .. }
-        | StepKind::Command { .. }
-        | StepKind::Approval { .. }
-        | StepKind::Push
-        | StepKind::PullRequest
-        | StepKind::StatusChecks { .. } => false,
     }
 }
