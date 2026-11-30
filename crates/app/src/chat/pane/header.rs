@@ -359,6 +359,9 @@ impl ChatPane {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let live = self.active_chat(cx).is_some();
+        // A run works in the session: restarting its agent would end the run.
+        let run = (self.active_chat(cx).map(|chat| chat.uid))
+            .is_some_and(|uid| crate::task::works_in(uid, cx));
         let project = (!live).then_some(self.empty.as_ref()).flatten();
         let name = div()
             .min_w_0()
@@ -482,10 +485,16 @@ impl ChatPane {
                         }),
                     )
                     .item(
-                        crate::controls::menu_command(
-                            "Restart the agent",
-                            Box::new(crate::shell::RestartSession),
-                        )
+                        match run {
+                            // Still, so the pointer promises no press.
+                            true => {
+                                crate::controls::menu_still(|_, _| div().child("Restart the agent"))
+                            }
+                            false => crate::controls::menu_command(
+                                "Restart the agent",
+                                Box::new(crate::shell::RestartSession),
+                            ),
+                        }
                         .on_click(move |_, _, cx: &mut App| {
                             restart.update(cx, |_: &mut Self, cx| cx.emit(ChatPaneEvent::Restart));
                         }),
