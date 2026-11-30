@@ -192,7 +192,7 @@ pub fn item(
                 .then(|| {
                     gpui_component::kbd::Kbd::binding_for_action(
                         &crate::shell::RestartSession,
-                        None,
+                        Some("Shell"),
                         window,
                     )
                 })

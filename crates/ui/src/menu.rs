@@ -110,8 +110,14 @@ pub fn menu_label(label: impl Into<SharedString>) -> PopupMenuItem {
 /// The library's own rows show a key only for its plain items, which take no
 /// pointer; this is [`menu_item`] with the key looked up the way the library
 /// looks it up, so a rebound key is the one shown. The row's press still goes
-/// through `on_click`, which acts on what the menu is about.
-pub fn menu_command(label: impl Into<SharedString>, action: Box<dyn Action>) -> PopupMenuItem {
+/// through `on_click`, which acts on what the menu is about. The key is
+/// looked up as `action` is bound in `context`, for the reason
+/// [`Named::named_with_action`](crate::Named::named_with_action) gives.
+pub fn menu_command(
+    label: impl Into<SharedString>,
+    action: Box<dyn Action>,
+    context: &'static str,
+) -> PopupMenuItem {
     let label = label.into();
     menu_row(move |window, _| {
         div()
@@ -120,7 +126,7 @@ pub fn menu_command(label: impl Into<SharedString>, action: Box<dyn Action>) -> 
             .w_full()
             .gap_3()
             .child(said(&label).flex_1().child(label.clone()))
-            .children(Kbd::binding_for_action(action.as_ref(), None, window).map(key_hint))
+            .children(Kbd::binding_for_action(action.as_ref(), Some(context), window).map(key_hint))
     })
 }
 

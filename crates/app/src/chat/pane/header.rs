@@ -202,7 +202,7 @@ impl ChatPane {
                         .named_with_action(
                             "Close this session and its agent",
                             &crate::shell::CloseSession,
-                            None,
+                            "Shell",
                         )
                         .on_click(cx.listener(|_: &mut Self, _, _, cx| {
                             cx.emit(ChatPaneEvent::CloseSession);
@@ -493,6 +493,7 @@ impl ChatPane {
                             false => crate::controls::menu_command(
                                 "Restart the agent",
                                 Box::new(crate::shell::RestartSession),
+                                "Shell",
                             ),
                         }
                         .on_click(move |_, _, cx: &mut App| {

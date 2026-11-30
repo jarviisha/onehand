@@ -94,7 +94,7 @@ fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Button {
             false => "Fill the window",
         },
         &crate::shell::ToggleMaximize,
-        None,
+        "Shell",
     )
     .on_click(cx.listener(|_: &mut Workbench, _, _, cx| {
         cx.emit(WorkbenchEvent::ToggleMaximize);
@@ -113,7 +113,7 @@ fn hide_control(cx: &mut Context<Workbench>) -> Button {
         .named_with_action(
             "Hide the Workbench",
             &crate::shell::ToggleWorkbenchVisibility,
-            None,
+            "Shell",
         )
         .on_click(cx.listener(|_: &mut Workbench, _, _, cx| {
             cx.emit(WorkbenchEvent::Hide);

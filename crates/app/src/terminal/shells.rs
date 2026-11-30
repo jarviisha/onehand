@@ -135,7 +135,7 @@ impl TerminalPanel {
                                 false => "Fill the window",
                             },
                             &crate::shell::ToggleMaximize,
-                            None,
+                            "Shell",
                         )
                         .on_click(cx.listener(|_: &mut Self, _, _, cx| {
                             cx.emit(TerminalPanelEvent::ToggleMaximize);
@@ -150,7 +150,7 @@ impl TerminalPanel {
                             .named_with_action(
                                 "Hide the terminal",
                                 &crate::shell::ToggleTerminal,
-                                None,
+                                "Shell",
                             )
                             .on_click(cx.listener(|_: &mut Self, _, _, cx| {
                                 cx.emit(TerminalPanelEvent::Hide);

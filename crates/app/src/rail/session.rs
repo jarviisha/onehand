@@ -206,10 +206,12 @@ fn session_menu(
                 (false, true) => crate::controls::menu_command(
                     "Restart the host service…",
                     Box::new(crate::shell::RestartSession),
+                    "Shell",
                 ),
                 (false, false) => crate::controls::menu_command(
                     "Restart the agent",
                     Box::new(crate::shell::RestartSession),
+                    "Shell",
                 ),
             }
             .on_click(move |_, window, cx: &mut App| {

@@ -308,7 +308,7 @@ fn panel_toggle(
         .quiet(cx)
         .short_icon()
         .icon(Icon::new(icon).text_color(ink))
-        .named_with_action(name, &*act, None)
+        .named_with_action(name, &*act, "Shell")
         .on_click(move |_, window, cx| window.dispatch_action(act.boxed_clone(), cx))
 }
 
