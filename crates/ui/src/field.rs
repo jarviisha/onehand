@@ -96,3 +96,71 @@ pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
     use gpui_component::Colorize as _;
     cx.theme().input.mix_oklab(cx.theme().transparent, 0.8)
 }
+
+/// A text box whose words can be read, whichever kind it is.
+pub trait Typed: 'static {
+    /// What the box holds now, a word an input method is composing included:
+    /// the box's own rope, whose clone shares its text, so a box observed at
+    /// every blink of its caret copies nothing, an editor's whole file
+    /// included.
+    fn typed(&self) -> gpui_component::Rope;
+}
+
+impl Typed for InputState {
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
+    }
+}
+
+impl Typed for TextareaState {
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
+    }
+}
+
+impl Typed for gpui_component::input::EditorState {
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
+    }
+}
+
+/// Call `typed` on `T` whenever what `state` holds changes, a word an input
+/// method is composing included. The library's `InputEvent::Change` comes
+/// only for text put in outright: a composed word, and the end of its
+/// composition, send none, so a box read on it lags behind every word typed
+/// through an input method, and may miss one for good. Enter and focus stay
+/// the subscription's.
+pub fn on_typed<T: 'static, S: Typed>(
+    state: &Entity<S>,
+    cx: &mut gpui::Context<T>,
+    typed: impl Fn(&mut T, &Entity<S>, &mut gpui::Context<T>) + 'static,
+) -> gpui::Subscription {
+    let mut last = state.read(cx).typed();
+    cx.observe(state, move |this, state, cx| {
+        let now = state.read(cx).typed();
+        if now != last {
+            last = now;
+            typed(this, &state, cx);
+        }
+    })
+}
+
+/// [`on_typed`], with the window the box is drawn in.
+pub fn on_typed_in<T: 'static, S: Typed>(
+    state: &Entity<S>,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<T>,
+    typed: impl Fn(&mut T, &Entity<S>, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
+) -> gpui::Subscription {
+    let mut last = state.read(cx).typed();
+    cx.observe_in(state, window, move |this, state, window, cx| {
+        let now = state.read(cx).typed();
+        if now != last {
+            last = now;
+            typed(this, &state, window, cx);
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests;

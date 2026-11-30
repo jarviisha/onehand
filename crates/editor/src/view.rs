@@ -10,7 +10,7 @@ use gpui::{
     ParentElement, Render, Styled, Window, div,
 };
 use gpui_component::WindowExt as _;
-use gpui_component::input::{EditorState, InputEvent};
+use gpui_component::input::EditorState;
 use gpui_component::{ActiveTheme as _, StyledExt};
 use onehand_core::editor::RootEditors;
 use onehand_core::editor::SaveOutcome;
@@ -314,15 +314,12 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let state = new_buffer(path, text, window, cx);
-        // Subscribed *after* `new_buffer`, whose `set_value` seeds the text:
-        // gpui-component's `set_value` does not emit `Change`, but ordering it
-        // this way means a tab is never born dirty even if that changes
-        // upstream.
-        let watch = cx.subscribe(&state, move |view: &mut Self, _, event: &InputEvent, cx| {
-            if let InputEvent::Change = event {
-                view.drive.typed(&root, uid);
-                cx.notify();
-            }
+        // Watched *after* `new_buffer`, whose `set_value` seeds the text: the
+        // watch takes what the box holds then as where it starts, so a tab is
+        // never born dirty.
+        let watch = onehand_ui::on_typed(&state, cx, move |view: &mut Self, _, cx| {
+            view.drive.typed(&root, uid);
+            cx.notify();
         });
         self.buffers.insert(uid, (state, watch));
         cx.notify();

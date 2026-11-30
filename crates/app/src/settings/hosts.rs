@@ -11,7 +11,7 @@ use gpui::{
     SharedString, Styled, Subscription, Task, Window, div,
 };
 use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::drive::HostProbe;
 use onehand_core::config::{HostSpec, add_refusal, listed, removal_refusal};
@@ -40,15 +40,8 @@ impl HostDraft {
         let name = cx.new(|cx| InputState::new(window, cx));
         // The page is the shell's to draw, and *Add* refuses by what the
         // field holds, so each key draws it again.
-        let typing = cx.subscribe_in(
-            &name,
-            window,
-            |_: &mut Shell, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            },
-        );
+        let typing =
+            onehand_ui::on_typed_in(&name, window, cx, |_: &mut Shell, _, _, cx| cx.notify());
         // A file read, so off the UI thread; the menu waits for it.
         let reading = cx.background_executor().spawn(async {
             sshconf::ssh_dir().map_or_else(Vec::new, |dir| sshconf::aliases(&dir))

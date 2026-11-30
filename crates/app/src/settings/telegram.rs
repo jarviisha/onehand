@@ -11,7 +11,7 @@ use gpui::{
     SharedString, Styled, Subscription, Window, div,
 };
 use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
 use onehand_ui::{Refuses as _, Short as _, Tall as _};
@@ -35,16 +35,11 @@ impl TelegramDraft {
         // draws the page again.
         let redraw = |_: &mut Shell,
                       _: &Entity<InputState>,
-                      event: &InputEvent,
                       _: &mut Window,
-                      cx: &mut Context<Shell>| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        };
+                      cx: &mut Context<Shell>| { cx.notify() };
         let typing = [
-            cx.subscribe_in(&token, window, redraw),
-            cx.subscribe_in(&chat, window, redraw),
+            onehand_ui::on_typed_in(&token, window, cx, redraw),
+            onehand_ui::on_typed_in(&chat, window, cx, redraw),
         ];
         Self {
             token,

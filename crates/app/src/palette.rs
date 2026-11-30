@@ -44,6 +44,8 @@ pub(crate) struct Palette {
     /// did, and closing then gives it to the conversation.
     back: Option<WeakFocusHandle>,
     _input: Subscription,
+    /// What is typed, read as it is typed.
+    _typed: Subscription,
     _left: Subscription,
 }
 
@@ -53,13 +55,16 @@ impl Palette {
             InputState::new(window, cx).placeholder("Search sessions and projects, > for commands")
         });
         let _input = cx.subscribe_in(&input, window, |shell, _, event, window, cx| match event {
-            InputEvent::Change => {
-                shell.palette_mut().cursor = 0;
-                shell.palette().scroll.scroll_to_item(0);
-                cx.notify();
-            }
+            // Read as it is typed, below: a word an input method composes
+            // sends no change.
+            InputEvent::Change => {}
             InputEvent::PressEnter { .. } => shell.palette_take(window, cx),
             InputEvent::Focus | InputEvent::Blur => cx.notify(),
+        });
+        let _typed = onehand_ui::on_typed(&input, cx, |shell: &mut Shell, _, cx| {
+            shell.palette_mut().cursor = 0;
+            shell.palette().scroll.scroll_to_item(0);
+            cx.notify();
         });
         let focus = cx.focus_handle();
         // Left by a click elsewhere, the palette forgets where it was opened
@@ -80,6 +85,7 @@ impl Palette {
             scroll: ScrollHandle::new(),
             back: None,
             _input,
+            _typed,
             _left,
         }
     }

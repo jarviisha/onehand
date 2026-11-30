@@ -8,7 +8,7 @@ use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use gpui_component::dock::{DockArea, DockEvent};
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use gpui_component::{ResizableState, WindowExt as _};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
@@ -437,16 +437,15 @@ impl Shell {
         // Renaming auto-saves: there is no Save button on the name field, so
         // nothing would ever commit it otherwise -- debounced, because "on
         // change" here means once per keystroke.
-        cx.subscribe_in(
+        onehand_ui::on_typed_in(
             &workspace_name,
             window,
-            |shell: &mut Self, state, event: &InputEvent, window, cx| {
-                if matches!(event, InputEvent::Change) {
-                    // Put back, field and all, if its write fails.
-                    let name = state.read(cx).value().to_string();
-                    let fx = shell.window.workspace.rename(&name);
-                    shell.carry_workspace(fx, window, cx);
-                }
+            cx,
+            |shell: &mut Self, state, window, cx| {
+                // Put back, field and all, if its write fails.
+                let name = state.read(cx).value().to_string();
+                let fx = shell.window.workspace.rename(&name);
+                shell.carry_workspace(fx, window, cx);
             },
         )
         .detach();
@@ -458,14 +457,13 @@ impl Shell {
         // derived from it, so it only moves if something outside the input is
         // told the input changed. The complaint above it goes at the same time:
         // it is about a name that is already being replaced.
-        cx.subscribe_in(
+        onehand_ui::on_typed_in(
             &worktree_branch,
             window,
-            |shell: &mut Self, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    answered(&mut shell.worktree_draft);
-                    cx.notify();
-                }
+            cx,
+            |shell: &mut Self, _, _, cx| {
+                answered(&mut shell.worktree_draft);
+                cx.notify();
             },
         )
         .detach();
@@ -474,16 +472,10 @@ impl Shell {
             cx.new(|cx| InputState::new(window, cx).placeholder("what the branch is for"));
         // The complaint above the field is about a name the user has started
         // replacing, so it goes on the first keystroke that replaces it.
-        cx.subscribe_in(
-            &branch_input,
-            window,
-            |shell: &mut Self, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    answered(&mut shell.branch_draft);
-                    cx.notify();
-                }
-            },
-        )
+        onehand_ui::on_typed_in(&branch_input, window, cx, |shell: &mut Self, _, _, cx| {
+            answered(&mut shell.branch_draft);
+            cx.notify();
+        })
         .detach();
 
         let mut shell = Self {

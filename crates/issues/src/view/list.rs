@@ -153,24 +153,25 @@ impl IssuesView {
             None => "Search issues, or #number to jump",
         };
         let query = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        cx.subscribe(&query, |view, query, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                let text = query.read(cx).value().to_string();
-                match view.page.as_mut() {
-                    // Typing is looking through the list, so a narrow tab
-                    // shows it: a filter applied behind the issue changes
-                    // nothing on screen.
-                    None => {
-                        view.detail = false;
-                        view.jump(&text, cx);
-                    }
-                    // A search is a filter: the page's list is drawn afresh.
-                    Some(page) => page.refilter(),
+        onehand_ui::on_typed(&query, cx, |view: &mut Self, query, cx| {
+            let text = query.read(cx).value().to_string();
+            match view.page.as_mut() {
+                // Typing is looking through the list, so a narrow tab
+                // shows it: a filter applied behind the issue changes
+                // nothing on screen.
+                None => {
+                    view.detail = false;
+                    view.jump(&text, cx);
                 }
+                // A search is a filter: the page's list is drawn afresh.
+                Some(page) => page.refilter(),
             }
             cx.notify();
         })
         .detach();
+        // Focus and the rest redraw the box's surroundings.
+        cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
         self.query = Some(query.clone());
         query
     }

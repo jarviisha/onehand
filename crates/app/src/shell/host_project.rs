@@ -9,7 +9,7 @@ use crate::hosts::{self, HostFailure};
 pub(crate) use browse::Browse;
 use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Subscription, Task, Window};
 use gpui_component::WindowExt as _;
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::input::InputState;
 use onehand_core::config::builds_only;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::drive::Landing;
@@ -140,21 +140,15 @@ impl Shell {
         // Every keystroke redraws: *Add* refuses until the fields say enough.
         // One typed into *Host* drops the folder list, another host's.
         let typing = [(&host, true), (&folder, false), (&repo, false)].map(|(input, is_host)| {
-            cx.subscribe_in(
-                input,
-                window,
-                move |shell: &mut Self, _, event: &InputEvent, _, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        if let Some(draft) = shell.host_project.as_mut() {
-                            draft.error = None;
-                            if is_host {
-                                draft.drop_browse();
-                            }
-                        }
-                        cx.notify();
+            onehand_ui::on_typed_in(input, window, cx, move |shell: &mut Self, _, _, cx| {
+                if let Some(draft) = shell.host_project.as_mut() {
+                    draft.error = None;
+                    if is_host {
+                        draft.drop_browse();
                     }
-                },
-            )
+                }
+                cx.notify();
+            })
         });
         // A file read, so off the UI thread; the menu beside *Host* waits
         // for it.

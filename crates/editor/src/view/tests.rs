@@ -293,3 +293,40 @@ fn unsaved_edits_are_counted_per_project_and_go_with_it(cx: &mut TestAppContext)
     std::fs::remove_dir_all(&root).unwrap();
     std::fs::remove_dir_all(&other).unwrap();
 }
+
+/// A word an input method is still composing marks its tab unsaved, as one
+/// typed outright does: the box sends no change for it.
+#[gpui::test]
+fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler as _;
+    let (root, _file) = folder("compose");
+    let (view, window) = mounted(cx);
+    view.update(cx, |view, cx| {
+        view.set_root(&root, &Disk::Local, cx);
+        view.window = Some(window.into());
+        view.landed(
+            Input::Read {
+                root: root.clone(),
+                path: root.join("a.rs"),
+                read: Ok(("mine".into(), None)),
+                uid: super::next_uid(),
+            },
+            None,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    let state = view.read_with(cx, |view, _| {
+        view.buffers.values().next().expect("a buffer").0.clone()
+    });
+    assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 0);
+    cx.update_window(window.into(), |_, window, cx| {
+        state.update(cx, |state, cx| {
+            state.replace_and_mark_text_in_range(None, "viết", None, window, cx)
+        })
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 1);
+    std::fs::remove_dir_all(&root).unwrap();
+}
