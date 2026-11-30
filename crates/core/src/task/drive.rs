@@ -460,18 +460,7 @@ impl RunDrive {
                     )
                 })
             }
-            Input::TurnRead(Ok(facts)) => {
-                let answer = self.answer.take().unwrap_or_default();
-                // Only a verdict given at this visit of the review is its.
-                let verdict = self
-                    .verdict
-                    .take()
-                    .filter(|(at, _)| self.run.review_visit() == Some(*at));
-                self.advance(chat, now, &mut fx, move |run| match verdict {
-                    Some((_, verdict)) => run.reviewed(Some(verdict), &answer, now.secs),
-                    None => run.turn_ended(&facts, &answer, now.secs),
-                })
-            }
+            Input::TurnRead(Ok(facts)) => self.judge(Some(facts), chat, now, &mut fx),
             Input::NotTaken => self.advance(chat, now, &mut fx, |run| {
                 run.failed(
                     "the agent did not take the prompt".to_string(),
@@ -760,6 +749,30 @@ impl RunDrive {
             }
             false => self.advance(chat, now, fx, move |run| run.stopped(stop, now.secs)),
         }
+    }
+
+    /// Judge the turn that ended on its answer, and on `facts`, what its
+    /// work came to, read for a step with gates; a review, which has none, is
+    /// judged on the verdict it gave at this visit, or none.
+    pub(super) fn judge(
+        &mut self,
+        facts: Option<crate::workflow::Facts>,
+        chat: Option<&Chat>,
+        now: Now,
+        fx: &mut Vec<Effect>,
+    ) {
+        let answer = self.answer.take().unwrap_or_default();
+        // Only a verdict given at this visit of the review is its.
+        let verdict = self
+            .verdict
+            .take()
+            .filter(|(at, _)| self.run.review_visit() == Some(*at))
+            .map(|(_, verdict)| verdict);
+        self.advance(chat, now, fx, move |run| match (verdict, facts) {
+            (Some(verdict), _) => run.reviewed(Some(verdict), &answer, now.secs),
+            (None, Some(facts)) => run.turn_ended(&facts, &answer, now.secs),
+            (None, None) => run.reviewed(None, &answer, now.secs),
+        })
     }
 
     /// Report to the run's engine, then do what it says.

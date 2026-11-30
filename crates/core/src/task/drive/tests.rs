@@ -1837,15 +1837,7 @@ fn a_verdict_from_another_lane_is_refused() {
 #[test]
 fn a_verdict_after_the_turn_is_refused() {
     use crate::workflow::Verdict;
-    let mut rig = in_review();
-    // The turn has ended and its work is being read.
-    let fx = rig.turn_ends("Fine.");
-    assert!(names(&fx).contains(&"ReadFacts"), "{fx:?}");
-    assert_eq!(
-        verdict(&mut rig, &review(), Verdict::Approve),
-        Err("No review is waiting on this session.".into())
-    );
-    // And once the run has gone on to verify.
+    // Once the run has gone on to verify.
     let mut rig = in_review();
     verdict(&mut rig, &review(), Verdict::Approve).unwrap();
     let fx = rig.turn_ends("Fine.");
@@ -1854,6 +1846,19 @@ fn a_verdict_after_the_turn_is_refused() {
         verdict(&mut rig, &review(), Verdict::Approve),
         Err("No review is waiting on this session.".into())
     );
+}
+
+/// A review is judged on its verdict alone: its turn ending reads no work,
+/// so a failed read can never fail a run its reviewer approved.
+#[test]
+fn a_review_is_judged_without_reading_the_work() {
+    use crate::workflow::Verdict;
+    let mut rig = in_review();
+    verdict(&mut rig, &review(), Verdict::Approve).unwrap();
+    let fx = rig.turn_ends("Fine.");
+    assert!(!names(&fx).contains(&"ReadFacts"), "{fx:?}");
+    let fx = rig.until(fx, |_, fx| names(fx).contains(&"RunCommand"));
+    assert!(names(&fx).contains(&"RunCommand"), "{fx:?}");
 }
 
 #[test]
