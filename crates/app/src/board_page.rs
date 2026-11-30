@@ -42,6 +42,12 @@ pub(crate) struct BoardPage {
     down: HashMap<ColumnKey, ScrollHandle>,
     /// Focused when the page shows, so its keys have somewhere to land.
     focus: FocusHandle,
+    /// Where an issue dragged over the board was last, against the
+    /// columns' scroller's left and right: what scrolls it while the issue
+    /// is held near an edge.
+    dragged_at: Option<(gpui::Pixels, gpui::Pixels, gpui::Pixels)>,
+    /// The ticks scrolling the board while an issue is held near its edge.
+    scrolling: Option<gpui::Task<()>>,
 }
 
 /// Which row a focus handle is kept for.
@@ -79,7 +85,57 @@ impl BoardPage {
             across: ScrollHandle::new(),
             down: HashMap::new(),
             focus: cx.focus_handle(),
+            dragged_at: None,
+            scrolling: None,
         }
+    }
+
+    /// Scroll the board a step toward the edge the dragged issue is held
+    /// near: whether it moved, none away from the edges or at the end.
+    fn scroll_dragged(&mut self, window: &Window) -> bool {
+        let Some((x, left, right)) = self.dragged_at else {
+            return false;
+        };
+        let rem = window.rem_size();
+        let edge_step = (
+            column::DRAG_EDGE.to_pixels(rem),
+            column::DRAG_STEP.to_pixels(rem),
+        );
+        let mut at = self.across.offset();
+        let most = self.across.max_offset().x;
+        let Some(to) = column::dragged_to(x, (left, right), (at.x, most), edge_step) else {
+            return false;
+        };
+        at.x = to;
+        self.across.set_offset(at);
+        true
+    }
+
+    /// Keep scrolling while the issue is held near an edge, a step a tick,
+    /// until it leaves the edge, the board's end is reached or the drag
+    /// ends.
+    fn keep_scrolling(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.scrolling.is_some() {
+            return;
+        }
+        self.scrolling = Some(cx.spawn_in(window, async move |page, cx| {
+            loop {
+                cx.background_executor().timer(column::DRAG_TICK).await;
+                let going = page.update_in(cx, |page, window, cx| {
+                    let going = cx.has_active_drag() && page.scroll_dragged(window);
+                    if going {
+                        cx.notify();
+                    } else {
+                        page.scrolling = None;
+                        page.dragged_at = None;
+                    }
+                    going
+                });
+                if !matches!(going, Ok(true)) {
+                    break;
+                }
+            }
+        }));
     }
 
     /// The project whose board it shows.
@@ -200,6 +256,26 @@ impl BoardPage {
                     .gap_6()
                     .overflow_x_scroll()
                     .track_scroll(&self.across)
+                    // An issue dragged near an edge scrolls the board that way,
+                    // so a column past it can be reached without letting go.
+                    .on_drag_move::<entries::EntryDrag>(cx.listener(
+                        |page, event: &gpui::DragMoveEvent<entries::EntryDrag>, window, cx| {
+                            // Heard wherever the pointer is: off the board, over
+                            // the rail or a dock, it scrolls nothing.
+                            if !event.bounds.contains(&event.event.position) {
+                                page.dragged_at = None;
+                                return;
+                            }
+                            let (left, right) = (event.bounds.left(), event.bounds.right());
+                            page.dragged_at = Some((event.event.position.x, left, right));
+                            // Once scrolling, the ticks alone step it, so its
+                            // speed is not how much the pointer moves.
+                            if page.scrolling.is_none() && page.scroll_dragged(window) {
+                                cx.notify();
+                                page.keep_scrolling(window, cx);
+                            }
+                        },
+                    ))
                     .px_8()
                     .py_6()
                     .text_size(crate::tokens::CHROME_TEXT)

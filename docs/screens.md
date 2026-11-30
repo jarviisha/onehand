@@ -601,9 +601,14 @@ room and leaves the terminal as it is.
   and one into a full column refuses. A Backlog row's `⋯` offers *Move to <first column>*, a Done
   row's only *Back to Backlog* or *Remove from board*. Every row
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
-  that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done; what
-  it lands on fills (a column only when it has no rows), and a refused drop says why in a
-  notification. Empty columns say so (*Nothing here*, *Nothing done yet*); a board on a host says
+  that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
+  Where it would land is marked while it is held: a line in the `ring` ink along the top of the
+  row it would land before, or under a column's last row where a drop puts it last (not past the column's cap, where the
+  last row drawn is not its last); none where a
+  drop there would leave the issue where it is. A column with no rows, the Backlog and Done fill
+  with the hover step instead. Held near the board's left or right edge, within it, it scrolls the
+  board that way until it leaves the edge or the board ends. A refused
+  drop says why in a notification. Empty columns say so (*Nothing here*, *Nothing done yet*); a board on a host says
   why instead of its columns, and a project with none, *This project has no board*.
 - *Tasks*: a head (*Tasks*), the project picker at the end of the row under it, the two kept in
   place; then four boxes two by two,

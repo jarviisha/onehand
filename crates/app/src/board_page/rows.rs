@@ -126,7 +126,7 @@ impl BoardPage {
             RowKey::Issue(n) => (format!("board-issue-{n}"), "Issue actions"),
             RowKey::Task(id) => (format!("board-task-{id}"), "Task actions"),
         };
-        let group = SharedString::from(format!("{name}-row"));
+        let group = row_group(&key);
         let ring = cx.theme().ring;
         let text = div()
             .id(SharedString::from(format!("{name}-text")))
@@ -255,4 +255,14 @@ pub(super) fn open_task(id: &str, cx: &Context<BoardPage>) -> onehand_ui::Press 
     Rc::new(move |_, _, cx| {
         let _ = page.update(cx, |_, cx| cx.emit(BoardPageEvent::OpenTask(id.clone())));
     })
+}
+
+/// The group a row of `key` is drawn as, which what shows on its hover and
+/// under a drag keys on.
+pub(super) fn row_group(key: &RowKey) -> SharedString {
+    match key {
+        RowKey::Issue(n) => format!("board-issue-{n}-row"),
+        RowKey::Task(id) => format!("board-task-{id}-row"),
+    }
+    .into()
 }
