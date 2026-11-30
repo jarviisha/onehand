@@ -751,7 +751,6 @@ impl RunDrive {
         }
     }
 
-    /// Report to the run's engine, then do what it says.
     /// Judge the turn that ended on its answer, and on `facts`, what its
     /// work came to, read for a step with gates; a review, which has none, is
     /// judged on the verdict it gave at this visit, or none.
@@ -776,6 +775,7 @@ impl RunDrive {
         })
     }
 
+    /// Report to the run's engine, then do what it says.
     fn advance(
         &mut self,
         chat: Option<&Chat>,

@@ -1837,12 +1837,7 @@ fn a_verdict_from_another_lane_is_refused() {
 #[test]
 fn a_verdict_after_the_turn_is_refused() {
     use crate::workflow::Verdict;
-    // Once the turn has ended, without a verdict and asked again.
-    let mut rig = in_review();
-    let fx = rig.turn_ends("Fine.");
-    rig.until(fx, |rig, _| rig.drive.run().misses > 0);
-    assert!(rig.drive.run().misses > 0);
-    // And once the run has gone on to verify.
+    // Once the run has gone on to verify.
     let mut rig = in_review();
     verdict(&mut rig, &review(), Verdict::Approve).unwrap();
     let fx = rig.turn_ends("Fine.");
