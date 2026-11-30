@@ -314,10 +314,9 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let state = new_buffer(path, text, window, cx);
-        // Subscribed *after* `new_buffer`, whose `set_value` seeds the text:
-        // gpui-component's `set_value` does not emit `Change`, but ordering it
-        // this way means a tab is never born dirty even if that changes
-        // upstream.
+        // Watched *after* `new_buffer`, whose `set_value` seeds the text: the
+        // watch takes what the box holds then as where it starts, so a tab is
+        // never born dirty.
         let watch = onehand_ui::on_typed(&state, cx, move |view: &mut Self, _, cx| {
             view.drive.typed(&root, uid);
             cx.notify();

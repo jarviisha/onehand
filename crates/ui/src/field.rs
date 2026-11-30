@@ -99,25 +99,28 @@ pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
 
 /// A text box whose words can be read, whichever kind it is.
 pub trait Typed: 'static {
-    /// What the box holds now, a word an input method is composing included.
-    fn typed(&self) -> SharedString;
+    /// What the box holds now, a word an input method is composing included:
+    /// the box's own rope, whose clone shares its text, so a box observed at
+    /// every blink of its caret copies nothing, an editor's whole file
+    /// included.
+    fn typed(&self) -> gpui_component::Rope;
 }
 
 impl Typed for InputState {
-    fn typed(&self) -> SharedString {
-        self.value()
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
     }
 }
 
 impl Typed for TextareaState {
-    fn typed(&self) -> SharedString {
-        self.value()
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
     }
 }
 
 impl Typed for gpui_component::input::EditorState {
-    fn typed(&self) -> SharedString {
-        self.value()
+    fn typed(&self) -> gpui_component::Rope {
+        self.text().clone()
     }
 }
 

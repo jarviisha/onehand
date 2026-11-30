@@ -238,8 +238,10 @@ impl PluginsView {
             return query.clone();
         }
         let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search the marketplaces"));
+        // Focus redraws, and so does what is typed, a composed word included.
         cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
             .detach();
+        onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.query = Some(query.clone());
         query
     }
@@ -254,8 +256,10 @@ impl PluginsView {
         }
         let query =
             cx.new(|cx| InputState::new(window, cx).placeholder("Search installed plugins"));
+        // Focus redraws, and so does what is typed, a composed word included.
         cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
             .detach();
+        onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.installed_query = Some(query.clone());
         query
     }

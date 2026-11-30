@@ -238,6 +238,7 @@ impl Composer {
                         state.set_value(next, window, cx);
                         state.set_selected_range(at..at, cx);
                     });
+                    self.wrote(cx);
                 }
                 self.trigger = None;
                 self.set_overlay(None);
@@ -623,6 +624,7 @@ impl Composer {
             // value, not at the end of the buffer.
             state.set_selected_range(next_caret..next_caret, cx);
         });
+        self.wrote(cx);
         self.trigger = None;
         self.set_overlay(None);
         self.selected = 0;
@@ -664,6 +666,7 @@ impl Composer {
             // query after it.
             state.focus(window, cx);
         });
+        self.wrote(cx);
         self.retrigger(&next, after, cx);
     }
 
@@ -695,6 +698,7 @@ impl Composer {
             state.set_value(text.to_string(), window, cx);
             state.set_selected_range(end..end, cx);
         });
+        self.wrote(cx);
         self.retrigger(text, end, cx);
     }
 

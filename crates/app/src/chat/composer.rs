@@ -189,6 +189,9 @@ pub struct Composer {
     pub state: Entity<TextareaState>,
     /// The live `@`/`/` trigger, recomputed on every edit.
     trigger: Option<ActiveTrigger>,
+    /// What the composer last put in the box itself, so the box changing to
+    /// it is not read as typing.
+    written: Option<String>,
     /// The open picker, if any.
     overlay: Option<Overlay>,
     /// Row highlighted in the popup. Reset whenever the trigger changes so a
@@ -271,6 +274,15 @@ impl Composer {
 
         let subscription = onehand_ui::on_typed(&state, cx, |composer: &mut Self, state, cx| {
             let text = state.read(cx).value().to_string();
+            // What the composer put in itself is not typing: a picker it
+            // opened beside the write would close on it.
+            if composer
+                .written
+                .take()
+                .is_some_and(|written| written == text)
+            {
+                return;
+            }
             let caret = state.read(cx).cursor();
             composer.retrigger(&text, caret, cx);
         });
@@ -278,6 +290,7 @@ impl Composer {
         Self {
             state,
             trigger: None,
+            written: None,
             overlay: None,
             selected: 0,
             opened_rows: None,
@@ -309,9 +322,15 @@ impl Composer {
         self.state.read(cx).value().to_string()
     }
 
+    /// Note what the box holds now as the composer's own write.
+    fn wrote(&mut self, cx: &App) {
+        self.written = Some(self.state.read(cx).value().to_string());
+    }
+
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state
             .update(cx, |state, cx| state.set_value("", window, cx));
+        self.wrote(cx);
         self.trigger = None;
         self.set_overlay(None);
         self.selected = 0;
@@ -341,6 +360,7 @@ impl Composer {
             // have the next word typed in front of what was written.
             state.set_cursor_position(end, window, cx);
         });
+        self.wrote(cx);
         self.attachments = draft.attachments;
         cx.notify();
     }
@@ -364,6 +384,7 @@ impl Composer {
         };
         self.state
             .update(cx, |state, cx| state.set_value(&text, window, cx));
+        self.wrote(cx);
         let mut attachments = queued.attachments;
         attachments.append(&mut self.attachments);
         self.attachments = attachments;

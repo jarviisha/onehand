@@ -134,3 +134,30 @@ fn a_restored_draft_ends_where_it_was_written() {
     assert_eq!(end_of("one\nhai đây"), at(1, 7));
     assert_eq!(end_of("trailing\n"), at(1, 0));
 }
+
+/// What the composer writes into its box itself is not typing: a picker it
+/// opens beside the write (`/model` picked takes its words back out, then
+/// opens the model's list) stays open.
+#[gpui::test]
+fn the_composers_own_write_leaves_the_picker_it_opens(cx: &mut gpui::TestAppContext) {
+    use gpui::{AppContext as _, EntityInputHandler as _};
+    cx.update(gpui_component::init);
+    let window = cx.add_empty_window();
+    let composer = window.update(|window, cx| cx.new(|cx| super::Composer::new(window, cx)));
+    let state = window.update(|_, cx| composer.read(cx).state.clone());
+    window.update(|window, cx| {
+        state.update(cx, |input, cx| {
+            input.replace_text_in_range(None, "/mo", window, cx)
+        })
+    });
+    window.run_until_parked();
+    window.update(|window, cx| {
+        composer.update(cx, |composer, cx| {
+            composer.clear(window, cx);
+            composer.set_overlay(Some(super::Overlay::Mode));
+        })
+    });
+    window.run_until_parked();
+    let overlay = window.update(|_, cx| composer.read(cx).overlay.clone());
+    assert_eq!(overlay, Some(super::Overlay::Mode));
+}
