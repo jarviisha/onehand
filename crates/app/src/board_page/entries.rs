@@ -162,14 +162,15 @@ impl BoardPage {
                 // Already last, it stays where it is.
                 let still = col.entries.last().map(|e| e.issue).into_iter().collect();
                 // Over the card's padding under its rows, so it takes no room
-                // of its own: its line falls just under the last row.
+                // of its own: its line falls just under the last row, inset
+                // as the rows are, so it is as long as a row's.
                 div()
                     .id(group.clone())
                     .group(group.clone())
                     .absolute()
                     .bottom_0()
-                    .left_0()
-                    .right_0()
+                    .left_3()
+                    .right_3()
                     .h_3()
                     .child(drop_line(group, still, cx))
                     .on_drop(move |drag: &EntryDrag, window, cx| last(drag.issue, window, cx))

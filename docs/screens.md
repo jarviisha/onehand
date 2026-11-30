@@ -603,7 +603,8 @@ room and leaves the terminal as it is.
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
   that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
   Where it would land is marked while it is held: a line in the `ring` ink along the top of the
-  row it would land before, or under a column's last row where a drop puts it last; none where a
+  row it would land before, or under a column's last row where a drop puts it last (not past the column's cap, where the
+  last row drawn is not its last); none where a
   drop there would leave the issue where it is. A column with no rows, the Backlog and Done fill
   with the hover step instead. Held near the board's left or right edge, within it, it scrolls the
   board that way until it leaves the edge or the board ends. A refused
