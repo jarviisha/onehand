@@ -45,6 +45,11 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   number.** Issues an earlier build kept per workspace and per folder were merged into one file
   per project, and an issue of onehand's own whose number was taken took the next one; what named
   it by its old number (another issue's body, a note) still says the old one.
+- **An app killed outright leaves its agents' children behind.** A quit ends every adapter's
+  process group, and what its agent started under it, such as MCP servers. An app killed by a
+  signal (Ctrl+C in the terminal running `make dev`, a logout, a crash) runs no quit, and installs
+  no signal handler. Its adapters, each in a group of its own, go when their stdin closes, but what
+  they started may outlive them and hold the worktree it worked in.
 - **A project onehand keeps is never deleted.** Removing it from a workspace leaves its folder in
   `projects/` in the config directory, so adding its folder on disk again finds its name and the
   rest back; nothing yet deletes a project, and its folder there stays when no workspace holds it.

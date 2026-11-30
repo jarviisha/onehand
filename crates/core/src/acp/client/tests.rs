@@ -1699,12 +1699,15 @@ async fn ending_the_adapters_takes_every_group_with_it() {
         std::env::temp_dir(),
     )
     .unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    let leader: u32 = std::fs::read_to_string(&pid)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
+    let mut said = String::new();
+    for _ in 0..250 {
+        said = std::fs::read_to_string(&pid).unwrap_or_default();
+        if said.ends_with('\n') {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let leader: u32 = said.trim().parse().unwrap();
     assert!(
         super::transport::groups().contains(&leader),
         "an open adapter is held"

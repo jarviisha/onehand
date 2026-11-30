@@ -616,6 +616,9 @@ pub fn boot(cx: &mut App) {
         // below covers it.
         crate::projects::flush(cx);
         crate::board::flush(cx);
+        // The adapter parked for the next session outlives the windows: let
+        // go of it now, so it leaves within the grace below like the rest.
+        Shared::global(cx).acp.drop_warm();
         let writer = writer.clone();
         async move {
             if !writer.flush(crate::task::QUIT_WAIT) {

@@ -211,9 +211,21 @@ pub(super) fn groups() -> std::sync::MutexGuard<'static, std::collections::BTree
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Whether the adapters were ended: one spawned after that is killed at
+/// once, or it would outlive what ended them.
+static ENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl Group {
     fn new(leader: Option<u32>) -> Self {
-        groups().extend(leader);
+        #[cfg(unix)]
+        if let Some(leader) = leader {
+            match ENDED.load(std::sync::atomic::Ordering::SeqCst) {
+                true => crate::process::kill_group(leader),
+                false => {
+                    groups().insert(leader);
+                }
+            }
+        }
         Self(leader)
     }
 }
@@ -242,6 +254,7 @@ impl Drop for Group {
 /// adapter die with the app, so without this an agent's own children, its
 /// MCP servers, outlived onehand. Blocking.
 pub fn end_adapters() {
+    ENDED.store(true, std::sync::atomic::Ordering::SeqCst);
     let leaders: Vec<u32> = std::mem::take(&mut *groups()).into_iter().collect();
     end_groups(leaders, ADAPTER_GRACE);
 }

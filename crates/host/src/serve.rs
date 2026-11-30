@@ -350,9 +350,9 @@ async fn connection(
 async fn shut_down(write: &mut OwnedWriteHalf, lines: &mut UnboundedReceiver<FromHost>) -> ! {
     flush(write, lines).await;
     log("shut down by request");
-    // ponytail: exit skips kill_on_drop, so agent children are left to end on
-    // their own when their stdin closes; kill them here if an adapter is ever
-    // seen to outlive it.
+    // Exit skips every drop: each adapter's group, with what its agent
+    // started under it, is ended here rather than left behind.
+    let _ = tokio::task::spawn_blocking(onehand_core::acp::end_adapters).await;
     std::process::exit(0);
 }
 
