@@ -204,6 +204,7 @@ fn session_menu(
                     false => "Restart the agent",
                 },
                 Box::new(crate::shell::RestartSession),
+                "Shell",
             )
             .on_click(move |_, window, cx: &mut App| {
                 restart

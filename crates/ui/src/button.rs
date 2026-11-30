@@ -104,12 +104,19 @@ pub trait Named: Sized {
     /// The tooltip and the accessible name, one string.
     fn named(self, name: impl Into<SharedString>) -> Self;
 
-    /// The same, with the key bound to `action` shown beside the tooltip.
+    /// The same, with the key bound to `action` shown beside the tooltip,
+    /// looked up as `action` is bound in `context` (for a window command,
+    /// `Shell`).
+    ///
+    /// Named, never left to the window: the library then reads the context
+    /// stack the last frame's drawing left behind, which while a tooltip
+    /// shows is the tooltip's own, outside every context the app binds in,
+    /// so the key went missing.
     fn named_with_action(
         self,
         name: impl Into<SharedString>,
         action: &dyn gpui::Action,
-        context: Option<&str>,
+        context: &str,
     ) -> Self;
 }
 
@@ -123,11 +130,11 @@ impl Named for Button {
         self,
         name: impl Into<SharedString>,
         action: &dyn gpui::Action,
-        context: Option<&str>,
+        context: &str,
     ) -> Self {
         let name = name.into();
         self.accessibility_label(name.clone())
-            .tooltip_with_action(name, action, context)
+            .tooltip_with_action(name, action, Some(context))
     }
 }
 

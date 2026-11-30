@@ -285,7 +285,7 @@ pub(super) fn step_panel(
             .short_icon()
             .quiet_icon(false, cx)
             .icon(Icon::new(icon))
-            .named_with_action(tip, key, Some("WorkflowsPage"))
+            .named_with_action(tip, key, "WorkflowsPage")
             .refuses(refused.map(str::to_string))
             .on_click(move |_, window: &mut Window, cx: &mut App| {
                 handle.update(cx, |page, cx| {
