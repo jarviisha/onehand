@@ -395,6 +395,10 @@ minor bump may break any of them.
 
 ### Fixed
 
+- The tooltips of the title bar's toggles, the rail's search, the Workbench's and the terminal's
+  fill-the-window and hide buttons and a session's close button show their key again, and so do the
+  *Restart the agent* menu rows and the lost-link line in the transcript. They had lost it whenever
+  another tooltip had been drawn, or nothing had.
 - A long workspace name no longer moves the title bar: in a window narrower than about 1000 px it
   is cut sooner, instead of pushing the search off the bar's centre and the toggles out of the
   window. Its tooltip now always says the name whole, a short one too.
