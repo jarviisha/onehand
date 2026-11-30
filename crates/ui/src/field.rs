@@ -35,20 +35,18 @@ pub fn field(
     control: impl IntoElement,
     cx: &App,
 ) -> Div {
+    // The chrome size on the whole field, so words the control shows as
+    // they are (a value, a place) letter as its title and the fields do.
     div()
         .v_flex()
         .gap_2()
         .w_full()
+        .text_size(tokens::CHROME_TEXT)
         .child(
             div()
                 .v_flex()
                 .gap_0p5()
-                .child(
-                    div()
-                        .text_size(tokens::CHROME_TEXT)
-                        .font_medium()
-                        .child(title.into()),
-                )
+                .child(div().font_medium().child(title.into()))
                 .children(about.map(|about| {
                     div()
                         .text_xs()

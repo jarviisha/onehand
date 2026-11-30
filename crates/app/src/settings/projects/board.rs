@@ -17,7 +17,7 @@ use gpui_component::{Icon, IconName};
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
 use onehand_core::project::Toward;
-use onehand_ui::{ControlSize, Tall as _};
+use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 use onehand_ui::{Refuses as _, Short as _, ShortIcon as _};
 use std::path::Path;
 
@@ -56,7 +56,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
                     .tall()
                     .secondary()
                     .text_color(crate::theme::status_ink(cx).danger)
-                    .label("Remove the board…")
+                    .tall_label("Remove the board…")
                     .on_click(move |_, window, cx| {
                         handle.update(cx, |shell, cx| shell.remove_board(root.clone(), window, cx));
                     }),

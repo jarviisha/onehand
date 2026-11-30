@@ -9,7 +9,7 @@ use gpui::{
 use gpui_component::button::ButtonVariants;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::Appearance;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 
 /// How many entries a Settings list draws before it counts the rest.
 pub(super) const LIST_SHOWN: usize = 50;
@@ -117,7 +117,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             crate::controls::action("new-workspace")
                 .tall()
                 .secondary()
-                .label("New workspace…")
+                .tall_label("New workspace…")
                 .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                     new.update(cx, |shell, cx| shell.new_workspace(cx));
                 }),
@@ -285,7 +285,7 @@ fn delete_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 .tall()
                 .secondary()
                 .text_color(ink.danger)
-                .label("Delete workspace…")
+                .tall_label("Delete workspace…")
                 .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                     delete.update(cx, |shell, cx| shell.confirm_delete_workspace(window, cx));
                 }),

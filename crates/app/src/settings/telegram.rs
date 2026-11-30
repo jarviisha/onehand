@@ -14,7 +14,7 @@ use gpui_component::button::ButtonVariants as _;
 use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
-use onehand_ui::{Refuses as _, Short as _, Tall as _};
+use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.
 pub struct TelegramDraft {
@@ -200,7 +200,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 crate::controls::action("telegram-token-cancel")
                     .tall()
                     .secondary()
-                    .label("Cancel")
+                    .tall_label("Cancel")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         keep.update(cx, |shell, cx| shell.show_saved_telegram_token(window, cx));
                     })
@@ -218,7 +218,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-token-save")
                         .tall()
                         .secondary()
-                        .label("Save")
+                        .tall_label("Save")
                         .loading(writing)
                         .refuses(empty.then_some("Paste the bot token first"))
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -305,7 +305,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-chat-add")
                         .tall()
                         .secondary()
-                        .label("Add")
+                        .tall_label("Add")
                         .refuses(refusal)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                             add.update(cx, |shell, cx| shell.add_telegram_chat(window, cx));

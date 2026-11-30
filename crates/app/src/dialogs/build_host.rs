@@ -11,7 +11,7 @@ use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use gpui_component::StyledExt as _;
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 use std::rc::Rc;
 
 /// The build host form. **No trigger**, for the other forms' reason: the
@@ -107,7 +107,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                     crate::controls::action("cancel-build-host")
                         .tall()
                         .quiet(cx)
-                        .label("Cancel")
+                        .tall_label("Cancel")
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                             shell.cancel_build_host(cx);
                         })),
@@ -116,7 +116,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                     crate::controls::action("save-build-host")
                         .tall()
                         .primary()
-                        .label(act)
+                        .tall_label(act)
                         .on_click(
                             cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                                 shell.save_build_host(window, cx);

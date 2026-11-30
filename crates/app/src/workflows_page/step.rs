@@ -12,7 +12,7 @@ use gpui::{
 };
 use onehand_ui::Locked as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 
 use crate::controls::Named as _;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
@@ -378,7 +378,7 @@ pub(super) fn step_panel(
                     .tall()
                     .quiet(cx)
                     .icon(Icon::new(IconName::Maximize))
-                    .label(if shipped {
+                    .tall_label(if shipped {
                         "Read larger…"
                     } else {
                         "Write larger…"
