@@ -38,9 +38,9 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 /// a large zoom, and said whole, `whole`, in its tooltip.
 ///
 /// A picker inside the card (`above`) opens its menu above its chip, as the
-/// session composer's do, and its tooltip below it, so neither stands over
-/// the other; below, the menu stood over the chips under the card. One under
-/// the card opens below, over the page.
+/// session composer's menus open; below, it stood over the chips under the
+/// card. Its tooltip stands below the chip, so it and the menu never meet.
+/// One under the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
     trigger: gpui_component::button::Button,

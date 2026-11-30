@@ -395,6 +395,9 @@ minor bump may break any of them.
 
 ### Fixed
 
+- On a project's page, the composer card's `+`, agent and model, effort and mode pickers open
+  their menus above their chips, as a session's composer does, instead of over the *Start in*
+  and *Cards* chips under the card.
 - A long workspace name no longer moves the title bar: in a window narrower than about 1000 px it
   is cut sooner, instead of pushing the search off the bar's centre and the toggles out of the
   window. Its tooltip now always says the name whole, a short one too.
