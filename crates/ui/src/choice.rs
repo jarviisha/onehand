@@ -23,7 +23,7 @@ pub fn picker(
     size: ControlSize,
     cx: &App,
 ) -> Button {
-    let button = action(id).label(label.into()).dropdown_caret(true);
+    let button = size.label(action(id), label).dropdown_caret(true);
     size.on(match set {
         true => button.secondary(),
         // The variant's own ink rather than one laid over it, so the caret,
@@ -55,7 +55,7 @@ pub fn choice(
     size: ControlSize,
     cx: &App,
 ) -> Button {
-    size.on(action(id).quiet(cx).label(label.into()).selected(on))
+    size.on(size.label(action(id).quiet(cx), label).selected(on))
 }
 
 /// One choice inside a track, a [`switch`]'s or a [`choice_track`]'s: chosen,
@@ -76,7 +76,7 @@ pub fn segment(
 ) -> Button {
     let theme = cx.theme();
     let fills = segment_fills(theme);
-    let button = action(id).label(label.into()).selected(on);
+    let button = size.label(action(id), label).selected(on);
     let button = size.on(match on {
         true => button
             .custom(

@@ -775,8 +775,9 @@ impl ChatPane {
 
     /// What restarting session `uid`'s agent asks first.
     pub fn restarting(&self, uid: u64, cx: &App) -> Restarting {
+        let run = crate::task::works_in(uid, cx);
         self.session_of(uid).map_or(Restarting::Now, |session| {
-            session.read(cx).chat().restarting()
+            session.read(cx).chat().restarting(run)
         })
     }
 

@@ -411,10 +411,11 @@ session and maps its events onto the engine:
 | A push or a pull request is done, or fails | `forge_done` |
 | A look at the pull request's status checks, on a clock the drive arms every minute, says something other than pending | `status_checks_seen` |
 
-**A new conversation is refused in the session a run works in**, as the session's current lane's
-(*New conversation*, `/clear`, *Resume in this session…*: `ControlDrive::may_leave_conversation`,
-told by `task::works_in`): it would release the session under the run, which would read it as
-closed and end. A step's own session the run has left may start one; the run opens another on its
+**A new conversation, and a restart of its agent, are refused in the session a run works in**, as
+the session's current lane's (*New conversation*, `/clear`, *Resume in this session…*:
+`ControlDrive::may_leave_conversation`; *Restart the agent*: `SessionDrive::restarting`, answering
+`Restarting::RunWorks`; both told by `task::works_in`): either would replace the session under the
+run, which would read it as closed and end. A step's own session the run has left may start one, or restart its agent; the run opens another on its
 next visit there.
 
 **The forge is called one call at a time**, each decided by the drive: the push; then the pull

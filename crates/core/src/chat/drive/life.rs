@@ -28,6 +28,9 @@ pub enum Restarting {
     /// It waits on its host's busy sessions, and would only find them busy
     /// again: the way on is the host service's restart, which is asked.
     Host(HostName),
+    /// A workflow run works in it, which would read its session as closed
+    /// and end: refused, the run to be stopped first.
+    RunWorks,
 }
 
 impl SessionDrive {
@@ -45,12 +48,14 @@ impl SessionDrive {
         }
     }
 
-    /// What restarting this session's agent asks first.
-    pub fn restarting(&self) -> Restarting {
-        match (self.host_waiting(), self.turn_in_flight()) {
-            (Some(host), _) => Restarting::Host(host.clone()),
-            (None, true) => Restarting::Ask,
-            (None, false) => Restarting::Now,
+    /// What restarting this session's agent asks first, `run` saying
+    /// whether a workflow run works in it.
+    pub fn restarting(&self, run: bool) -> Restarting {
+        match (run, self.host_waiting(), self.turn_in_flight()) {
+            (true, _, _) => Restarting::RunWorks,
+            (false, Some(host), _) => Restarting::Host(host.clone()),
+            (false, None, true) => Restarting::Ask,
+            (false, None, false) => Restarting::Now,
         }
     }
 

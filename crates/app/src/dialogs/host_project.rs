@@ -23,8 +23,8 @@ use onehand_core::config::{HostSpec, builds_only};
 use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
-use onehand_ui::Tall as _;
 use onehand_ui::TallIcon as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -317,7 +317,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                             crate::controls::action("host-project-browse")
                                 .tall()
                                 .secondary()
-                                .label("Browse")
+                                .tall_label("Browse")
                                 .loading(browsing && !waits)
                                 .refuses(browse_refusal.clone())
                                 .on_click({
@@ -375,7 +375,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                     crate::controls::action("cancel-host-project")
                         .tall()
                         .quiet(cx)
-                        .label("Cancel")
+                        .tall_label("Cancel")
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                             shell.cancel_host_project(cx);
                         })),
@@ -384,7 +384,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                     crate::controls::action("add-host-project")
                         .tall()
                         .primary()
-                        .label(act)
+                        .tall_label(act)
                         .loading(busy && !waits)
                         .refuses(refusal.clone())
                         .on_click(

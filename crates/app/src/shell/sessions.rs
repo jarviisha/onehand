@@ -692,6 +692,11 @@ impl Shell {
         match self.chat.read(cx).restarting(uid, cx) {
             Restarting::Host(host) => return self.ask_restart_host(host, window, cx),
             Restarting::Now => return self.restart_now(uid, window, cx),
+            Restarting::RunWorks => {
+                let why = "A workflow run works in this session: stop it first";
+                window.push_notification(crate::toast::warning(why), cx);
+                return;
+            }
             Restarting::Ask => {}
         }
         let label = self.session_label(uid, cx);

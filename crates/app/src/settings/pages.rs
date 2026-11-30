@@ -9,7 +9,7 @@ use gpui::{
 use gpui_component::button::ButtonVariants;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::Appearance;
-use onehand_ui::Tall as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 
 /// How many entries a Settings list draws before it counts the rest.
 pub(super) const LIST_SHOWN: usize = 50;
@@ -117,7 +117,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             crate::controls::action("new-workspace")
                 .tall()
                 .secondary()
-                .label("New workspace…")
+                .tall_label("New workspace…")
                 .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                     new.update(cx, |shell, cx| shell.new_workspace(cx));
                 }),
@@ -222,10 +222,6 @@ pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
 /// on this machine reaching onehand rather than onehand reaching a service.
 /// What it may do is said beside the switch, and what it may never do, since
 /// turning it on is the moment that is decided.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-)]
 fn outside_section(cx: &App) -> AnyElement {
     let socket = onehand_core::instance::socket_path(&onehand_core::config::config_dir());
     section(
@@ -253,19 +249,16 @@ fn outside_section(cx: &App) -> AnyElement {
                     .child(socket.display().to_string()),
             ),
     )
-    // Held to its own width, so the space beside the label is not a target,
-    // and given the pointer the switch does not set itself.
-    .child(
-        div().h_flex().child(
-            div().flex_none().cursor_pointer().child(
-                onehand_ui::toggle("control-outside", crate::control::outside())
-                    .label("Let programs on this machine control onehand")
-                    .on_click(|on: &bool, window: &mut Window, cx: &mut App| {
-                        crate::control::set_outside(*on, window, cx);
-                    }),
-            ),
-        ),
-    )
+    .child(div().h_flex().child(onehand_ui::labelled_toggle(
+        "control-outside",
+        crate::control::outside(),
+        "Let programs on this machine control onehand",
+        false,
+        |on: &bool, window: &mut Window, cx: &mut App| {
+            crate::control::set_outside(*on, window, cx);
+        },
+        cx,
+    )))
     .into_any_element()
 }
 
@@ -285,7 +278,7 @@ fn delete_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 .tall()
                 .secondary()
                 .text_color(ink.danger)
-                .label("Delete workspace…")
+                .tall_label("Delete workspace…")
                 .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                     delete.update(cx, |shell, cx| shell.confirm_delete_workspace(window, cx));
                 }),

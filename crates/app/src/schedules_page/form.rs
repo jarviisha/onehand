@@ -192,10 +192,6 @@ fn picker(
     .into_any_element()
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-)]
 fn about_section(
     handle: &Entity<SchedulesPage>,
     draft: &ScheduleDraft,
@@ -234,21 +230,20 @@ fn about_section(
             )),
             cx,
         ))
-        .child(
-            div().h_flex().child(
-                div().flex_none().cursor_pointer().child(
-                    onehand_ui::toggle("schedule-form-on", draft.on)
-                        .label("Runs at its times")
-                        .on_click({
-                            let handle = handle.clone();
-                            move |on: &bool, window: &mut Window, cx: &mut App| {
-                                let on = *on;
-                                edit(&handle, move |d| d.on = on)(window, cx)
-                            }
-                        }),
-                ),
-            ),
-        )
+        .child(div().h_flex().child(onehand_ui::labelled_toggle(
+            "schedule-form-on",
+            draft.on,
+            "Runs at its times",
+            false,
+            {
+                let handle = handle.clone();
+                move |on: &bool, window: &mut Window, cx: &mut App| {
+                    let on = *on;
+                    edit(&handle, move |d| d.on = on)(window, cx)
+                }
+            },
+            cx,
+        )))
         .into_any_element()
 }
 
@@ -462,36 +457,33 @@ fn said_as(name: &str) -> String {
 /// The tools its agent may use, a switch each; and the labels its issues get.
 fn tools_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App) -> AnyElement {
     let muted = cx.theme().muted_foreground;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-    )]
     let switches = onehand_core::control::tool_names().iter().map(|name| {
         let on = draft.tools.iter().any(|t| t == name);
         let handle = handle.clone();
         let name = *name;
-        div().h_flex().child(
-            div().flex_none().cursor_pointer().child(
-                onehand_ui::toggle(SharedString::from(format!("schedule-tool-{name}")), on)
-                    .label(said_as(name))
-                    .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
-                        let on = *on;
-                        edit(&handle, move |d| {
-                            // In the catalogue's order, so switching one off
-                            // and on again changes nothing.
-                            let given: Vec<String> = onehand_core::control::tool_names()
-                                .iter()
-                                .filter(|t| match **t == name {
-                                    true => on,
-                                    false => d.tools.iter().any(|g| g == *t),
-                                })
-                                .map(|t| t.to_string())
-                                .collect();
-                            d.tools = given;
-                        })(window, cx)
-                    }),
-            ),
-        )
+        div().h_flex().child(onehand_ui::labelled_toggle(
+            SharedString::from(format!("schedule-tool-{name}")),
+            on,
+            said_as(name),
+            false,
+            move |on: &bool, window: &mut Window, cx: &mut App| {
+                let on = *on;
+                edit(&handle, move |d| {
+                    // In the catalogue's order, so switching one off
+                    // and on again changes nothing.
+                    let given: Vec<String> = onehand_core::control::tool_names()
+                        .iter()
+                        .filter(|t| match **t == name {
+                            true => on,
+                            false => d.tools.iter().any(|g| g == *t),
+                        })
+                        .map(|t| t.to_string())
+                        .collect();
+                    d.tools = given;
+                })(window, cx)
+            },
+            cx,
+        ))
     });
     section(
         Some("Tools"),

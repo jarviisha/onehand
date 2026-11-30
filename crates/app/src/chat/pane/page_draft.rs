@@ -330,20 +330,23 @@ impl ChatPane {
                         .text_color(cx.theme().muted_foreground)
                         .child(format!("Continues “{}”", carried.title)),
                 )
-                .child(
-                    onehand_ui::toggle("page-summarise", carried.summarise)
-                        .label("Summarise first")
-                        .on_click(cx.listener(move |pane: &mut Self, on: &bool, _, cx| {
-                            if let Some(carried) = pane
-                                .page_drafts
-                                .get_mut(&toggle_at)
-                                .and_then(|kept| kept.continuing.as_mut())
-                            {
-                                carried.summarise = *on;
-                            }
-                            cx.notify();
-                        })),
-                )
+                .child(onehand_ui::labelled_toggle(
+                    "page-summarise",
+                    carried.summarise,
+                    "Summarise first",
+                    false,
+                    cx.listener(move |pane: &mut Self, on: &bool, _, cx| {
+                        if let Some(carried) = pane
+                            .page_drafts
+                            .get_mut(&toggle_at)
+                            .and_then(|kept| kept.continuing.as_mut())
+                        {
+                            carried.summarise = *on;
+                        }
+                        cx.notify();
+                    }),
+                    cx,
+                ))
                 .child(
                     crate::controls::action("page-continuing-drop")
                         .short_icon()
