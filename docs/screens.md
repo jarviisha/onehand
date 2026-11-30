@@ -149,7 +149,8 @@ their project, and under the lead again once its conversation is opened.
 ## Agent pane header
 
 Left to right: the conversation's name, medium weight; a dots menu (*Rename…*, *Export as
-Markdown…*; *Resume in this session…* and *New conversation*, both refused mid-turn, and
+Markdown…*; *Resume in this session…* and *New conversation*, both refused mid-turn and while a workflow run
+works in the session (*A workflow run works in this session: stop it first*), and
 *Restart the agent*; *Delete conversation* in the danger tint, refused until the first turn ends,
 and on a host's session *End on <host>…* in the danger tint after it); a spacer; *N in background*
 (only while the session's agent has work running in the background: a menu of each item's name,
@@ -273,8 +274,9 @@ The `/` list opens on the composer's own commands under *Composer* (*model*, *ef
 follow. *clear*, picked there or sent alone as `/clear`, does what *New conversation* does: the
 conversation stays on disk, to be resumed, and the session starts a fresh one with the same agent
 and project; on a host, the host session it leaves is ended there. The row is not offered
-mid-turn or while the session leads workers, and `/clear` sent then is refused with a toast (*Wait
-for the turn to end first*), its words kept in the field rather than queued. Where the agent
+mid-turn, while a workflow run works in the session or while the session leads workers, and
+`/clear` sent then is refused with a toast (*Wait for the turn to end first*, or the run's or the
+workers' reason), its words kept in the field rather than queued. Where the agent
 advertises a `clear` of its own, the row is not offered and `/clear` goes to the agent.
 *Run a workflow…* (the `+` menu, the keymap, the Workflows page's *Run…*) opens the launcher,
 drawn as `docs/workflows.md` describes.

@@ -330,6 +330,8 @@ pub enum ResumeRefused {
     LeadsWorkers,
     /// A session of some window already has that conversation open.
     AlreadyOpen,
+    /// A workflow run works in it, which would read its session as closed.
+    RunWorks,
     /// A turn runs in it, which leaving would throw away.
     TurnRunning,
 }

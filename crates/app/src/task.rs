@@ -315,6 +315,14 @@ pub(crate) fn extend_task(id: &str, cx: &mut App) {
     }
 }
 
+/// Whether a run works in session `uid` as its current lane's: leaving its
+/// conversation there would end the run as if its session closed. A step's
+/// own session the run has left is not counted.
+pub(crate) fn works_in(uid: u64, cx: &App) -> bool {
+    cx.try_global::<Tasks>()
+        .is_some_and(|t| t.live.values().any(|driven| driven.uid() == Some(uid)))
+}
+
 /// Where the run on session `uid` stands, if one drives it.
 pub(crate) fn shown(uid: u64, cx: &App) -> Option<Shown> {
     let t = cx.try_global::<Tasks>()?;

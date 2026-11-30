@@ -707,3 +707,29 @@ fn an_extend_waiting_for_a_place_is_queued_and_carries_on_once_given_one(cx: &mu
         .any(|r| matches!(r, onehand_core::acp::AcpRequest::Prompt { .. }));
     assert!(prompted, "given its place, it carries on");
 }
+
+/// A run works in the session of its current lane, which may not leave its
+/// conversation; no other session counts.
+#[gpui::test]
+fn a_run_works_in_its_current_lanes_session(cx: &mut TestAppContext) {
+    let (work, store) = (repo("agent-works-in"), temp_dir("store"));
+    let window = app(cx, &store);
+    let id = placed(
+        Task::new("14".into(), one_agent_step(), brief(), setup(&work)),
+        window,
+        cx,
+    );
+    let (session, mut tx, _seen) = carrier::driven(cx, Chat::default());
+    let started = begun(&id, cx);
+    cx.update(|cx| start(11, &session, window, id.clone(), started, cx));
+    cx.run_until_parked();
+    let _requests = carrier::up(&mut tx);
+    cx.run_until_parked();
+    assert!(cx.update(|cx| super::works_in(11, cx)));
+    assert!(!cx.update(|cx| super::works_in(12, cx)));
+    assert!(cx.update(|cx| {
+        crate::control::drive()
+            .may_leave_conversation(11, false, super::works_in(11, cx))
+            .is_err()
+    }));
+}
