@@ -168,6 +168,8 @@ impl ChatPane {
                 menu
             },
         )
+        // Above the chip, as the agent's beside it opens.
+        .anchor(gpui::Anchor::BottomLeft)
         .into_any_element()
     }
 

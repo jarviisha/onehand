@@ -33,7 +33,8 @@ const PAGE_MENTION_FILES: usize = crate::chat::session::MAX_MENTION_FILES;
 /// How wide the new worktree's branch field stands beside its start chip.
 const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 
-/// A picker of the page's composer opening its menu below: its words cut,
+/// A picker of the page's composer opening its menu, below unless the
+/// caller anchors it otherwise: its words cut,
 /// rather than run past the card or the pane, when its row runs short, as it
 /// does in a narrow pane at a large zoom, and said whole, `whole`, in its
 /// tooltip.
@@ -590,6 +591,9 @@ impl ChatPane {
                 menu
             },
         )
+        // Above the chip, as the session composer's pickers open: below, it
+        // stood over the chips under the card.
+        .anchor(gpui::Anchor::BottomLeft)
         .into_any_element()
     }
 
