@@ -233,9 +233,9 @@ pub(crate) fn waiting(project: &ProjectId, cx: &App) -> usize {
     let Some(b) = Shared::global(cx).boards.board(project) else {
         return 0;
     };
-    let templates = crate::workflow::templates(cx);
+    let templates = crate::workflow::library(cx);
     board::line::waiting(b, |column, entry| {
-        entry_facts(project, entry, start_refused(&column.work, &templates), cx)
+        entry_facts(project, entry, start_refused(&column.work, templates), cx)
     })
 }
 
