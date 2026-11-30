@@ -96,6 +96,13 @@ pub(crate) fn reload_templates(cx: &mut App) {
 /// generated files cannot freeze the page.
 pub(crate) const TEMPLATES_SHOWN: usize = 50;
 
+/// The templates on offer, shipped first, borrowed: what a view drawn every
+/// frame reads, rather than a copy of the whole library at each draw.
+pub(crate) fn library(cx: &App) -> &[Entry] {
+    cx.try_global::<Workflows>()
+        .map_or(&[], |p| p.templates.as_slice())
+}
+
 /// The templates on offer, shipped first.
 pub(crate) fn templates(cx: &App) -> Vec<Entry> {
     cx.try_global::<Workflows>()

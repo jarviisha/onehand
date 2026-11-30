@@ -30,7 +30,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
             .board(&project.id)
             .cloned()
     });
-    let templates = crate::workflow::templates(cx);
+    let templates = crate::workflow::library(cx);
     // A board this build cannot read is left as it is; why stands under the
     // menu until a bind is refused for a reason of its own.
     let unreadable = (project.as_ref())
@@ -85,7 +85,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
                 .v_flex()
                 .gap_2()
                 .items_start()
-                .child(workflow_menu(handle, root, &templates, cx))
+                .child(workflow_menu(handle, root, templates, cx))
                 .children(refusal),
             cx,
         )
@@ -94,7 +94,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
     };
     let team = team_field(handle, root, board.team, cx);
     section
-        .child(columns_field(handle, root, &board, &templates, refusal, cx))
+        .child(columns_field(handle, root, &board, templates, refusal, cx))
         .child(team)
         .child(remove())
         .into_any_element()

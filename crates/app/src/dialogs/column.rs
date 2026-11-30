@@ -30,7 +30,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     let (person, starts, moves_on) = (draft.person, draft.starts, draft.moves_on);
     let error = draft.error.clone();
     let danger = crate::theme::status_ink(cx).danger;
-    let templates = crate::workflow::templates(cx);
+    let templates = crate::workflow::library(cx);
     let offered: Vec<(String, String)> = templates
         .iter()
         .filter_map(|entry| entry.template.as_ref().ok())
@@ -38,7 +38,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
         .collect();
     let picked = draft.workflow.clone();
     let picked_name = picked.as_ref().map(|id| {
-        crate::workflow::find(&templates, id)
+        crate::workflow::find(templates, id)
             .map_or_else(|| format!("{id} (gone)"), |t| t.name.clone())
     });
     let weak = cx.entity().downgrade();

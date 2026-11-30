@@ -126,13 +126,19 @@ impl BoardPage {
         };
         let mut columns = vec![backlog];
         let now = onehand_core::chat::now_secs();
-        let templates = crate::workflow::templates(cx);
-        for (at, col) in board.columns.iter().enumerate() {
-            let start = crate::board::start_refused(&col.work, &templates);
-            let gone = match &col.work {
-                Work::Workflow { id } => crate::workflow::find(&templates, id).is_none(),
-                Work::Person => false,
-            };
+        // Read once, from the library as it stands, before the rows borrow the
+        // page: why each column cannot start, and whether its workflow is gone.
+        let templates = crate::workflow::library(cx);
+        let standing: Vec<(Option<String>, bool)> = (board.columns.iter())
+            .map(|col| {
+                let gone = match &col.work {
+                    Work::Workflow { id } => crate::workflow::find(templates, id).is_none(),
+                    Work::Person => false,
+                };
+                (crate::board::start_refused(&col.work, templates), gone)
+            })
+            .collect();
+        for ((at, col), (start, gone)) in board.columns.iter().enumerate().zip(standing) {
             let drawn = (col.entries.iter())
                 .take(BOARD_SHOWN)
                 .map(|entry| {
