@@ -200,6 +200,36 @@ pub(super) const ADAPTER_GRACE: Duration = Duration::from_secs(2);
 /// short. What is left after the grace is what would otherwise outlive it.
 pub(super) struct Group(Option<u32>);
 
+/// Every adapter's group not yet killed, by its leader: from its spawn until
+/// its grace is over, so the app's quit can end them all at once.
+static GROUPS: std::sync::Mutex<std::collections::BTreeSet<u32>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+pub(super) fn groups() -> std::sync::MutexGuard<'static, std::collections::BTreeSet<u32>> {
+    GROUPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Whether the adapters were ended: one spawned after that is killed at
+/// once, or it would outlive what ended them.
+static ENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+impl Group {
+    fn new(leader: Option<u32>) -> Self {
+        #[cfg(unix)]
+        if let Some(leader) = leader {
+            match ENDED.load(std::sync::atomic::Ordering::SeqCst) {
+                true => crate::process::kill_group(leader),
+                false => {
+                    groups().insert(leader);
+                }
+            }
+        }
+        Self(leader)
+    }
+}
+
 impl Drop for Group {
     fn drop(&mut self) {
         #[cfg(unix)]
@@ -208,10 +238,47 @@ impl Drop for Group {
             // reaper shared by every adapter if these ever come in numbers.
             std::thread::spawn(move || {
                 std::thread::sleep(ADAPTER_GRACE);
-                crate::process::kill_group(leader);
+                // Ended already, at quit: the leader may be another's by now.
+                if groups().remove(&leader) {
+                    crate::process::kill_group(leader);
+                }
             });
         }
     }
+}
+
+/// End every adapter's group, open or ended within its grace, with
+/// everything under it: what the app does as it quits. Those left get one
+/// [`ADAPTER_GRACE`] together to leave on their own, as an ended adapter is
+/// given its own, then what is left is killed. The threads that would end each dropped
+/// adapter die with the app, so without this an agent's own children, its
+/// MCP servers, outlived onehand. Blocking.
+pub fn end_adapters() {
+    ENDED.store(true, std::sync::atomic::Ordering::SeqCst);
+    let leaders: Vec<u32> = std::mem::take(&mut *groups()).into_iter().collect();
+    end_groups(leaders, ADAPTER_GRACE);
+}
+
+/// End the groups `leaders` lead, after `grace` shared, as
+/// [`end_adapters`] ends them all.
+pub(super) fn end_groups(leaders: Vec<u32>, grace: Duration) {
+    groups().retain(|leader| !leaders.contains(leader));
+    #[cfg(unix)]
+    {
+        let until = std::time::Instant::now() + grace;
+        while std::time::Instant::now() < until
+            && leaders
+                .iter()
+                .any(|leader| crate::process::group_alive(*leader))
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for leader in leaders {
+            crate::process::kill_group(leader);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (leaders, grace);
 }
 
 impl Transport {
@@ -235,7 +302,7 @@ impl Transport {
         #[cfg(unix)]
         cmd.process_group(0);
         let mut child = cmd.spawn().map_err(|e| format!("spawn {command}: {e}"))?;
-        let group = Group(child.id());
+        let group = Group::new(child.id());
 
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;

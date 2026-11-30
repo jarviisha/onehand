@@ -616,11 +616,18 @@ pub fn boot(cx: &mut App) {
         // below covers it.
         crate::projects::flush(cx);
         crate::board::flush(cx);
+        // The adapter parked for the next session outlives the windows: let
+        // go of it now, so it leaves within the grace below like the rest.
+        Shared::global(cx).acp.drop_warm();
         let writer = writer.clone();
         async move {
             if !writer.flush(crate::task::QUIT_WAIT) {
                 eprintln!("onehand: a settings or workspace write may not have landed");
             }
+            // The windows are gone, and their sessions with them: what each
+            // agent left running (its MCP servers) goes too, rather than on
+            // a timer that dies with the app.
+            onehand_core::acp::end_adapters();
         }
     })
     .detach();
