@@ -10,7 +10,6 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
-use onehand_ui::Locked as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -394,10 +393,6 @@ pub(super) fn step_panel(
                         )
                     })
             };
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-            )]
             let gates = GateKind::ALL
                 .iter()
                 .filter(|gate| gate.fits(place) || step.gates.contains(gate))
@@ -405,55 +400,44 @@ pub(super) fn step_panel(
                     let gate = *gate;
                     let on = step.gates.contains(&gate);
                     let handle = handle.clone();
-                    div()
-                        .flex_none()
-                        .when(!shipped, |d| d.cursor_pointer())
-                        .child(
-                            onehand_ui::toggle(
-                                SharedString::from(format!("gate-{i}-{gate:?}")),
-                                on,
-                            )
-                            .label(gate.label())
-                            .locked(shipped)
-                            .on_click(
-                                move |_: &bool, window: &mut Window, cx: &mut App| {
-                                    handle.update(cx, |page, cx| {
-                                        page.edit_workflow_draft(window, cx, |d, _, _| {
-                                            let gates = &mut d.steps[i].gates;
-                                            match gates.iter().position(|g| *g == gate) {
-                                                Some(at) => {
-                                                    gates.remove(at);
-                                                }
-                                                None => gates.push(gate),
-                                            }
-                                        })
-                                    });
-                                },
-                            ),
-                        )
+                    onehand_ui::labelled_toggle(
+                        SharedString::from(format!("gate-{i}-{gate:?}")),
+                        on,
+                        gate.label(),
+                        shipped,
+                        move |_: &bool, window: &mut Window, cx: &mut App| {
+                            handle.update(cx, |page, cx| {
+                                page.edit_workflow_draft(window, cx, |d, _, _| {
+                                    let gates = &mut d.steps[i].gates;
+                                    match gates.iter().position(|g| *g == gate) {
+                                        Some(at) => {
+                                            gates.remove(at);
+                                        }
+                                        None => gates.push(gate),
+                                    }
+                                })
+                            });
+                        },
+                        cx,
+                    )
                 })
                 .collect::<Vec<_>>();
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-            )]
             let keep = {
                 let handle = handle.clone();
-                div()
-                    .flex_none()
-                    .when(!shipped, |d| d.cursor_pointer())
-                    .child(
-                        onehand_ui::toggle(("keep-answer", i), step.keep_answer)
-                            .label("Keep its answer")
-                            .locked(shipped)
-                            .on_click(move |_: &bool, window: &mut Window, cx: &mut App| {
-                                handle.update(cx, |page, cx| {
-                                    page.edit_workflow_draft(window, cx, |d, _, _| {
-                                        d.steps[i].keep_answer = !d.steps[i].keep_answer
-                                    })
-                                });
-                            }),
-                    )
+                onehand_ui::labelled_toggle(
+                    ("keep-answer", i),
+                    step.keep_answer,
+                    "Keep its answer",
+                    shipped,
+                    move |_: &bool, window: &mut Window, cx: &mut App| {
+                        handle.update(cx, |page, cx| {
+                            page.edit_workflow_draft(window, cx, |d, _, _| {
+                                d.steps[i].keep_answer = !d.steps[i].keep_answer
+                            })
+                        });
+                    },
+                    cx,
+                )
             };
             let review = kind == Kind::Review;
             div()

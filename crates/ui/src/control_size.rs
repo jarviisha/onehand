@@ -27,7 +27,7 @@
 //! |---|---|
 //! | `Tag` through `badge` | words 11 at 1.25 and medium weight, inset 6 × 0; its height follows its line |
 //! | `Checkbox` | box 12 / 14 / 16 at `.xsmall()` / `.small()` / default; its label 12 / 14 / 16 |
-//! | `Switch` | track 28 × 16 **px** at `.xsmall()` and `.small()`, 36 × 20 **px** at the default; thumb 12 / 16 **px**; label 12 / 14 / 14 |
+//! | `Switch` | track 28 × 16 **px** at `.xsmall()` and `.small()`, 36 × 20 **px** at the default; thumb 12 / 16 **px**; label 12 / 14 / 14, so [`labelled_toggle`](crate::labelled_toggle) draws its own |
 //! | `Kbd` | words 12, inset 4 × 2 |
 //! | The library's table rows | 26 / 30 / 32 **px** at `.xsmall()` / `.small()` / default; the app draws its own rows at [`tokens::ROW_H`] |
 
@@ -38,8 +38,9 @@ use gpui_component::button::Button;
 use gpui_component::input::Input;
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
-/// dialog's footer. Built on the library's small size, its words at the
-/// chrome size so a button and the row beside it letter alike.
+/// dialog's footer. Built on the library's small size; a button's words go
+/// in through [`TallLabel`], at the chrome size, so a button and the row
+/// beside it letter alike.
 pub trait Tall {
     /// The medium size at [`tokens::FIELD_H`].
     fn tall(self) -> Self;
@@ -53,7 +54,6 @@ impl Tall for Button {
             .h(tokens::FIELD_H)
             .min_w(tokens::FIELD_H)
             .px_3()
-            .text_size(tokens::CHROME_TEXT)
     }
 }
 

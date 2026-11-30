@@ -51,10 +51,6 @@ impl TelegramDraft {
 }
 
 /// The Telegram group.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a switch's label that flips it, made by hand, which no shared builder draws"
-)]
 pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let on = drive.on();
@@ -67,18 +63,16 @@ pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         cx,
     )
     .gap_3()
-    // Held to its own width, as the outside control's switch is.
-    .child(
-        div().h_flex().child(
-            div().flex_none().cursor_pointer().child(
-                onehand_ui::toggle("telegram-on", on)
-                    .label("Let a Telegram bot reach onehand")
-                    .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
-                        switch.update(cx, |shell, cx| shell.set_telegram_on(*on, window, cx));
-                    }),
-            ),
-        ),
-    )
+    .child(div().h_flex().child(onehand_ui::labelled_toggle(
+        "telegram-on",
+        on,
+        "Let a Telegram bot reach onehand",
+        false,
+        move |on: &bool, window: &mut Window, cx: &mut App| {
+            switch.update(cx, |shell, cx| shell.set_telegram_on(*on, window, cx));
+        },
+        cx,
+    )))
     .child(state_line(drive.state(), cx))
     .child(token_row(handle, cx))
     .child(chats(handle, cx))
