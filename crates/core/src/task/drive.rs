@@ -188,6 +188,9 @@ impl RunDrive {
             });
         }
         drive.act(first, chat, now, &mut fx);
+        if let Some(chat) = chat.filter(|chat| drive.owes_mode(chat)) {
+            drive.set_mode(chat, now, &mut fx);
+        }
         (drive, fx)
     }
 
@@ -268,7 +271,8 @@ impl RunDrive {
     /// it: a card may have been answered, or the work the step's turn left
     /// running has ended.
     pub fn heeds_notified(&self, chat: &Chat) -> bool {
-        self.here.card
+        self.owes_mode(chat)
+            || self.here.card
             || (self.after_work && !self.step_at_work(chat))
             || (self.run.awaiting_extend() && !self.rested && !self.step_at_work(chat))
     }
@@ -419,6 +423,9 @@ impl RunDrive {
             | Input::Disconnected
             | Input::PickRefused(_) => self.on_event(input, chat, now, &mut fx),
             Input::Notified => {
+                if let Some(chat) = chat.filter(|chat| self.owes_mode(chat)) {
+                    self.set_mode(chat, now, &mut fx);
+                }
                 if self.here.card && chat.is_some_and(|chat| !chat.awaiting_permission()) {
                     self.here.card = false;
                     // A card the cancelled turn left does not start a run

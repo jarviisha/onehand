@@ -698,6 +698,45 @@ fn the_runs_mode_is_set_before_its_first_prompt() {
     assert!(rig.submitted(), "{fx:?}");
 }
 
+/// A run resumed into a wait (here its approval) sends no prompt, yet its
+/// session is put in the run's mode at once, not at its next prompt: a
+/// person working there meanwhile meets the mode the run works in.
+#[test]
+fn a_run_resumed_into_a_wait_sets_its_mode_at_once() {
+    let mut run = at_approval().drive.run().clone();
+    run.setup.mode = Some("acceptEdits".into());
+    let first = run.resume(0);
+    let (rig, _) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    assert!(rig.drive.run().awaiting_approval());
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(rig.notes().contains(&"Mode acceptEdits set"));
+    assert!(!rig.submitted(), "no prompt for a wait");
+}
+
+/// One whose session's modes are not known yet sets it once they are.
+#[test]
+fn a_run_resumed_before_its_modes_are_known_sets_its_mode_once_they_are() {
+    let mut run = at_approval().drive.run().clone();
+    run.setup.mode = Some("acceptEdits".into());
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, connected());
+    assert!(!rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    rig.chat.apply(AcpEvent::Modes {
+        current: Some("default".into()),
+        available: ["default", "acceptEdits"]
+            .iter()
+            .map(|id| Mode {
+                id: id.to_string(),
+                name: id.to_string(),
+            })
+            .collect(),
+    });
+    assert!(rig.drive.heeds_notified(&rig.chat));
+    rig.on(Input::Notified);
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(rig.drive.run().awaiting_approval(), "still waits");
+}
+
 fn wanting_model() -> Template {
     let mut t = checkout();
     match &mut t.steps[0].kind {

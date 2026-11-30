@@ -203,6 +203,30 @@ impl RunDrive {
         true
     }
 
+    /// Whether the run's own session is up with no prompt on its way, in a
+    /// run resumed into a wait (an approval, its status checks, or out of
+    /// time; any other sets its mode before its next prompt), its mode not
+    /// set yet and its modes known: it
+    /// is put in the run's mode now, not at its next prompt, so a person
+    /// working there meanwhile meets the mode the run works in.
+    pub(super) fn owes_mode(&self, chat: &Chat) -> bool {
+        self.lane == Lane::Run
+            && (self.run.awaiting_approval()
+                || self.run.awaiting_status_checks()
+                || self.run.awaiting_extend())
+            && !self.here.up
+            && self.here.pending.is_none()
+            && self.run.setup.mode.is_some()
+            && chat.link == Link::Connected
+            && !chat.modes.is_empty()
+    }
+
+    /// Put the run's own session in the run's mode, as its first prompt
+    /// would.
+    pub(super) fn set_mode(&mut self, chat: &Chat, now: Now, fx: &mut Vec<Effect>) {
+        self.came_up(chat, now, fx);
+    }
+
     /// Keep what the agent came up running as the run's starting settings,
     /// in the run's `mode` when it has one.
     fn start_settings(&mut self, chat: &Chat, mode: Option<String>) {
