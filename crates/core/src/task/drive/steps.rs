@@ -213,10 +213,17 @@ impl RunDrive {
         self.run.start_settings(start);
     }
 
-    /// A turn the run sent ended: read the work, then let the engine judge it.
+    /// A turn the run sent ended: read the work, then let the engine judge
+    /// it. A review is judged at once: it has no gates, so what the work came
+    /// to is not its to read, and a read that failed would fail a run its
+    /// reviewer had judged.
     pub(super) fn after_turn(&mut self, chat: &Chat, now: Now, fx: &mut Vec<Effect>) {
         // The agent is done with the step: what follows is onehand's.
         self.budget.pause(now.at);
+        if self.run.current().is_some_and(StepSpec::is_review) {
+            self.answer = Some(turn_answer(chat, self.answer_from));
+            return self.judge(None, Some(chat), now, fx);
+        }
         let Some(from) = self.run.marks.step_from.clone() else {
             return;
         };
