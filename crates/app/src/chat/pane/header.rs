@@ -90,9 +90,11 @@ impl ChatPane {
             // A page, and a project's page, names itself in its own head.
             .unwrap_or_default();
         let busy = chat.is_some_and(|chat| chat.busy);
-        // Leaving the conversation is refused mid-turn, and while a run works
-        // in the session, which would read it as closed and end.
-        let stays = busy || chat.is_some_and(|chat| crate::task::works_in(chat.uid, cx));
+        // A run works in the session: leaving its conversation, or restarting
+        // its agent, would read as its session closed, and end the run.
+        let run = chat.is_some_and(|chat| crate::task::works_in(chat.uid, cx));
+        // Leaving the conversation is refused mid-turn too.
+        let stays = busy || run;
         // A conversation the agent has not named yet has no directory to remove:
         // nothing is written until the first turn ends. The menu says so by
         // refusing rather than by hiding the entry, which would make the whole
@@ -153,7 +155,7 @@ impl ChatPane {
                     .items_center()
                     .flex_initial()
                     .min_w(HEADER_NAME_MIN)
-                    .child(self.title_control(title, stays, archive, cx)),
+                    .child(self.title_control(title, stays, run, archive, cx)),
             )
             .child(div().flex_1())
             // On a worker: who holds it, and the way back to its lead or to
@@ -355,6 +357,7 @@ impl ChatPane {
         &self,
         title: String,
         stays: bool,
+        run: bool,
         archive: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -482,10 +485,16 @@ impl ChatPane {
                         }),
                     )
                     .item(
-                        crate::controls::menu_command(
-                            "Restart the agent",
-                            Box::new(crate::shell::RestartSession),
-                        )
+                        match run {
+                            // Still, so the pointer promises no press.
+                            true => {
+                                crate::controls::menu_still(|_, _| div().child("Restart the agent"))
+                            }
+                            false => crate::controls::menu_command(
+                                "Restart the agent",
+                                Box::new(crate::shell::RestartSession),
+                            ),
+                        }
                         .on_click(move |_, _, cx: &mut App| {
                             restart.update(cx, |_: &mut Self, cx| cx.emit(ChatPaneEvent::Restart));
                         }),

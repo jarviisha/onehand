@@ -156,6 +156,8 @@ fn session_menu(
     shell: WeakEntity<Shell>,
 ) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
     move |menu, _, cx: &mut App| {
+        // A run works in the session: restarting its agent would end the run.
+        let run = crate::task::works_in(uid, cx);
         let (again, rename, restart, export, close, end) = (
             shell.clone(),
             shell.clone(),
@@ -198,13 +200,18 @@ fn session_menu(
         .item(
             // Waiting for its host, the same command asks to restart the
             // host's service, and says so.
-            crate::controls::menu_command(
-                match host_wait {
-                    true => "Restart the host service…",
-                    false => "Restart the agent",
-                },
-                Box::new(crate::shell::RestartSession),
-            )
+            match (run, host_wait) {
+                // Still, so the pointer promises no press.
+                (true, _) => crate::controls::menu_still(|_, _| div().child("Restart the agent")),
+                (false, true) => crate::controls::menu_command(
+                    "Restart the host service…",
+                    Box::new(crate::shell::RestartSession),
+                ),
+                (false, false) => crate::controls::menu_command(
+                    "Restart the agent",
+                    Box::new(crate::shell::RestartSession),
+                ),
+            }
             .on_click(move |_, window, cx: &mut App| {
                 restart
                     .update(cx, |shell: &mut Shell, cx| {
