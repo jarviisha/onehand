@@ -27,7 +27,8 @@ pub fn toggle(id: impl Into<ElementId>, on: bool) -> Switch {
 
 /// A switch with its words beside it, at the chrome size, the words
 /// flipping it as the switch does; `locked`, neither flips and the words take
-/// the muted ink, as the library draws a disabled switch's.
+/// the muted ink, as the library draws a disabled switch's, under the
+/// refusing cursor.
 ///
 /// The words are drawn here rather than as the library's label, which
 /// letters them at its own size a step over the chrome around them, past
@@ -35,7 +36,7 @@ pub fn toggle(id: impl Into<ElementId>, on: bool) -> Switch {
 /// them in the row is not a target; they wrap rather than run past it.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the words beside a switch, which flip it as the switch does"
+    reason = "a switch and the words beside it, which flip it as the switch does"
 )]
 pub fn labelled_toggle(
     id: impl Into<ElementId>,
@@ -49,32 +50,32 @@ pub fn labelled_toggle(
     let label = label.into();
     let change = Rc::new(change);
     let flip = change.clone();
+    // The gap before the words is theirs, so a press anywhere on the row
+    // flips the switch, as one on the library's own label does.
     let words = div()
         .id(ElementId::NamedChild(Arc::new(id.clone()), "words".into()))
         .min_w_0()
+        .pl_2()
         .text_size(tokens::CHROME_TEXT)
         .child(label.clone());
     let words = match locked {
         true => words.text_color(cx.theme().muted_foreground),
-        false => words
-            .cursor_pointer()
-            .on_click(move |_, window, cx| flip(&!on, window, cx)),
+        false => words.on_click(move |_, window, cx| flip(&!on, window, cx)),
     };
-    div()
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .min_w_0()
-        .max_w_full()
-        .child(
-            toggle(id, on)
-                .accessibility_label(label)
-                .locked(locked)
-                .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
-                    change(on, window, cx)
-                }),
-        )
-        .child(words)
+    // The cursor on the whole row, track and words alike: the library's
+    // switch sets none of its own unless it refuses.
+    let row = div().h_flex().items_center().min_w_0().max_w_full();
+    match locked {
+        true => row.cursor_not_allowed(),
+        false => row.cursor_pointer(),
+    }
+    .child(
+        toggle(id, on)
+            .accessibility_label(label)
+            .locked(locked)
+            .on_click(move |on: &bool, window: &mut Window, cx: &mut App| change(on, window, cx)),
+    )
+    .child(words)
 }
 
 /// A switch a person cannot flip now, drawn as the library draws a disabled
