@@ -41,7 +41,7 @@ pub use button::{Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{SegmentFills, choice, choice_track, picker, segment, segment_fills, switch};
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
-pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon};
+pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
 pub use field::{
     Typed, disabled_field_fill, field, on_typed, on_typed_in, search_input, text_area, text_input,
 };
@@ -72,5 +72,5 @@ pub use tabs::{
     Measured, TAB_MAX_W, measure_width, panel_tab_frame, tab_bar, tab_chip, tab_close, tab_select,
     unmeasured,
 };
-pub use toggle::{Locked, toggle};
+pub use toggle::{Locked, labelled_toggle, toggle};
 pub use tooltip::{put_tooltips_away, tip, tooltip_guard};

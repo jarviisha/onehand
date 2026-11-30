@@ -13,7 +13,9 @@
 //! | `.short_icon()`: an icon-only button beside `.short()`, the library's small held square | 24 / – / 14 / – / 0 | – | 14 |
 //! | `.tall()`: the library's small, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
 //!
-//! Their words, icons and insets are the library's. A field of several lines
+//! Their words, icons and insets are the library's, but for a tall button's
+//! words: the library letters a small button's label at 14 on a box a size
+//! on the button does not reach, so they go in through [`TallLabel`]. A field of several lines
 //! is the library's `Textarea`, which takes no size: its text sits at the
 //! default's inset, 10 **px**, which no wrapper reaches, so it starts 2px
 //! inside a `.short()` field's above it.
@@ -25,19 +27,20 @@
 //! |---|---|
 //! | `Tag` through `badge` | words 11 at 1.25 and medium weight, inset 6 × 0; its height follows its line |
 //! | `Checkbox` | box 12 / 14 / 16 at `.xsmall()` / `.small()` / default; its label 12 / 14 / 16 |
-//! | `Switch` | track 28 × 16 **px** at `.xsmall()` and `.small()`, 36 × 20 **px** at the default; thumb 12 / 16 **px** |
+//! | `Switch` | track 28 × 16 **px** at `.xsmall()` and `.small()`, 36 × 20 **px** at the default; thumb 12 / 16 **px**; label 12 / 14 / 14, so [`labelled_toggle`](crate::labelled_toggle) draws its own |
 //! | `Kbd` | words 12, inset 4 × 2 |
 //! | The library's table rows | 26 / 30 / 32 **px** at `.xsmall()` / `.small()` / default; the app draws its own rows at [`tokens::ROW_H`] |
 
 use crate::tokens;
-use gpui::Styled as _;
+use gpui::{ParentElement as _, SharedString, Styled as _, div};
 use gpui_component::Sizable as _;
 use gpui_component::button::Button;
 use gpui_component::input::Input;
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
-/// dialog's footer. Built on the library's small size, its words at the
-/// chrome size so a button and the row beside it letter alike.
+/// dialog's footer. Built on the library's small size; a button's words go
+/// in through [`TallLabel`], at the chrome size, so a button and the row
+/// beside it letter alike.
 pub trait Tall {
     /// The medium size at [`tokens::FIELD_H`].
     fn tall(self) -> Self;
@@ -51,7 +54,6 @@ impl Tall for Button {
             .h(tokens::FIELD_H)
             .min_w(tokens::FIELD_H)
             .px_3()
-            .text_size(tokens::CHROME_TEXT)
     }
 }
 
@@ -87,6 +89,34 @@ pub trait ShortIcon {
 impl ShortIcon for Button {
     fn short_icon(self) -> Self {
         self.small().size(tokens::CONTROL_H).px_0()
+    }
+}
+
+/// A [`Tall`] button's words, at the chrome size: what `label` is for a
+/// shorter button.
+///
+/// The library letters a button's label on a box of its own at its size's
+/// step, which a size set on the button does not reach, so a tall button
+/// labelled the library's way spoke a step over the fields beside it. Its
+/// words go in as a child lettered here instead, and name it to a screen
+/// reader as a label would.
+pub trait TallLabel {
+    /// `label` as the button's words, at [`tokens::CHROME_TEXT`].
+    fn tall_label(self, label: impl Into<SharedString>) -> Self;
+}
+
+impl TallLabel for Button {
+    fn tall_label(self, label: impl Into<SharedString>) -> Self {
+        let label = label.into();
+        // Cut as the library cuts its own label.
+        self.accessibility_label(label.clone()).child(
+            div()
+                .min_w_0()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(tokens::CHROME_TEXT)
+                .child(label),
+        )
     }
 }
 
@@ -144,6 +174,14 @@ impl ControlSize {
         }
     }
 
+    /// `label` as `button`'s words, at the size this role letters them.
+    pub(crate) fn label(self, button: Button, label: impl Into<SharedString>) -> Button {
+        match self {
+            Self::Short => button.label(label),
+            Self::Tall => button.tall_label(label),
+        }
+    }
+
     pub(crate) fn on(self, button: Button) -> Button {
         match self {
             Self::Short => button.short(),
@@ -151,3 +189,6 @@ impl ControlSize {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

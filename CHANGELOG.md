@@ -395,6 +395,10 @@ minor bump may break any of them.
 
 ### Fixed
 
+- Page forms, dialogs and Settings letter their controls' words at the size of the fields beside
+  them: a form's buttons, pickers and segmented choices, a switch's words and a setting's plain
+  value (such as *Beside the repository*) had stood a step or two larger. A switch's words now
+  flip it, and wrap in a narrow box instead of running past its edge.
 - A long workspace name no longer moves the title bar: in a window narrower than about 1000 px it
   is cut sooner, instead of pushing the search off the bar's centre and the toggles out of the
   window. Its tooltip now always says the name whole, a short one too.

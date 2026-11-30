@@ -19,8 +19,8 @@ use gpui::{
 };
 use gpui_component::button::ButtonVariants as _;
 use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
-use onehand_ui::Tall as _;
 use onehand_ui::TallIcon as _;
+use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -379,7 +379,7 @@ fn typed_options(
             .secondary()
             .tall()
             .icon(Icon::new(IconName::Plus))
-            .label("Add option")
+            .tall_label("Add option")
             .on_click(move |_, window: &mut Window, cx: &mut App| {
                 handle.update(cx, |page, cx| {
                     page.edit_workflow_draft(window, cx, |d, window, cx| {
