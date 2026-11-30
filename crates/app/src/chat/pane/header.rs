@@ -90,6 +90,9 @@ impl ChatPane {
             // A page, and a project's page, names itself in its own head.
             .unwrap_or_default();
         let busy = chat.is_some_and(|chat| chat.busy);
+        // Leaving the conversation is refused mid-turn, and while a run works
+        // in the session, which would read it as closed and end.
+        let stays = busy || chat.is_some_and(|chat| crate::task::works_in(chat.uid, cx));
         // A conversation the agent has not named yet has no directory to remove:
         // nothing is written until the first turn ends. The menu says so by
         // refusing rather than by hiding the entry, which would make the whole
@@ -150,7 +153,7 @@ impl ChatPane {
                     .items_center()
                     .flex_initial()
                     .min_w(HEADER_NAME_MIN)
-                    .child(self.title_control(title, busy, archive, cx)),
+                    .child(self.title_control(title, stays, archive, cx)),
             )
             .child(div().flex_1())
             // On a worker: who holds it, and the way back to its lead or to
@@ -351,7 +354,7 @@ impl ChatPane {
     fn title_control(
         &self,
         title: String,
-        busy: bool,
+        stays: bool,
         archive: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -463,7 +466,7 @@ impl ChatPane {
                         // exactly as a restart does, and a menu that has to be
                         // opened twice to be believed is a worse warning than an
                         // item that will not go.
-                        idle_only("Resume in this session…", busy).on_click(
+                        idle_only("Resume in this session…", stays).on_click(
                             move |_, _, cx: &mut App| {
                                 history.update(cx, |pane: &mut Self, cx| pane.show_history(cx));
                             },
@@ -472,7 +475,7 @@ impl ChatPane {
                     .item(
                         // Refused mid-turn for the reason the resume above it
                         // is: leaving the conversation throws the turn away.
-                        idle_only("New conversation", busy).on_click(move |_, _, cx: &mut App| {
+                        idle_only("New conversation", stays).on_click(move |_, _, cx: &mut App| {
                             fresh.update(cx, |pane: &mut Self, cx| {
                                 pane.new_conversation_on_screen(cx)
                             });
@@ -652,14 +655,14 @@ fn ran_for(elapsed: std::time::Duration) -> String {
     }
 }
 
-/// A menu row that leaves the conversation, refused while a turn runs: still,
+/// A menu row that leaves the conversation, refused while it `stays`: still,
 /// so the pointer promises no press, and disabled.
-fn idle_only(label: &'static str, busy: bool) -> gpui_component::menu::PopupMenuItem {
-    match busy {
+fn idle_only(label: &'static str, stays: bool) -> gpui_component::menu::PopupMenuItem {
+    match stays {
         true => crate::controls::menu_still(move |_, _| div().child(label)),
         false => crate::controls::menu_item(label),
     }
-    .disabled(busy)
+    .disabled(stays)
 }
 
 #[cfg(test)]

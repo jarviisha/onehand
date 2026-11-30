@@ -174,7 +174,25 @@ impl ChatPane {
     }
 
     /// Connect `uid`, optionally resuming an archived conversation.
-    pub(super) fn start(&mut self, uid: u64, resume: Option<ConvMeta>, cx: &mut Context<Self>) {
+    pub(super) fn start(
+        &mut self,
+        uid: u64,
+        resume: Option<ConvMeta>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // The picker may hold the session it was opened over live, and a run
+        // may have come back to it meanwhile: leaving it is asked again.
+        let held = (self.conversations.get(&uid)).and_then(|conv| conv.held().cloned());
+        if let Some(held) = held {
+            let busy = held.read(cx).chat().busy;
+            let run = crate::task::works_in(uid, cx);
+            if let Err(why) = crate::control::drive().may_leave_conversation(uid, busy, run) {
+                cx.emit(ChatPaneEvent::SwitchRefused(
+                    super::history::resume_refused(why),
+                ));
+                return false;
+            }
+        }
         match resume {
             Some(meta) => {
                 let open = self.open_everywhere(cx);
@@ -182,7 +200,7 @@ impl ChatPane {
                     cx.emit(ChatPaneEvent::SwitchRefused(
                         super::history::resume_refused(why),
                     ));
-                    return;
+                    return false;
                 }
                 // Off the picker at once, so nothing else is chosen while
                 // the conversation is read; the session it held goes with it.
@@ -190,10 +208,11 @@ impl ChatPane {
                     conv.disconnect();
                 }
                 cx.notify();
-                self.resume(uid, meta.dir, cx)
+                self.resume(uid, meta.dir, cx);
             }
             None => self.connect(uid, None, cx),
         }
+        true
     }
 
     /// Connect `uid` on the conversation kept in `archive`, read off the UI

@@ -1428,10 +1428,10 @@ fn an_opening_worker_lists_after_the_older_ones() {
 #[test]
 fn a_lead_may_not_leave_its_conversation() {
     let mut drive = lead_on();
-    assert_eq!(drive.may_leave_conversation(1, false), Ok(()));
+    assert_eq!(drive.may_leave_conversation(1, false, false), Ok(()));
     let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
     assert_eq!(
-        drive.may_leave_conversation(1, false),
+        drive.may_leave_conversation(1, false, false),
         Err(ResumeRefused::LeadsWorkers),
         "one opening"
     );
@@ -1442,12 +1442,16 @@ fn a_lead_may_not_leave_its_conversation() {
     });
     begun(&mut drive);
     assert_eq!(
-        drive.may_leave_conversation(1, false),
+        drive.may_leave_conversation(1, false, false),
         Err(ResumeRefused::LeadsWorkers)
     );
-    assert_eq!(drive.may_leave_conversation(7, false), Ok(()), "a worker");
+    assert_eq!(
+        drive.may_leave_conversation(7, false, false),
+        Ok(()),
+        "a worker"
+    );
     let _ = drive.forget(7);
-    assert_eq!(drive.may_leave_conversation(1, false), Ok(()));
+    assert_eq!(drive.may_leave_conversation(1, false, false), Ok(()));
 }
 
 /// No session leaves its conversation while a turn runs there, which leaving
@@ -1456,12 +1460,33 @@ fn a_lead_may_not_leave_its_conversation() {
 fn no_session_leaves_its_conversation_mid_turn() {
     let mut drive = lead_on();
     assert_eq!(
-        drive.may_leave_conversation(1, true),
+        drive.may_leave_conversation(1, true, false),
         Err(ResumeRefused::TurnRunning)
     );
     begun(&mut drive);
     assert_eq!(
-        drive.may_leave_conversation(1, true),
+        drive.may_leave_conversation(1, true, false),
+        Err(ResumeRefused::LeadsWorkers)
+    );
+}
+
+/// No session leaves its conversation while a workflow run works in it:
+/// the run would read its session as closed.
+#[test]
+fn no_session_leaves_its_conversation_while_a_run_works_there() {
+    let mut drive = lead_on();
+    assert_eq!(
+        drive.may_leave_conversation(1, false, true),
+        Err(ResumeRefused::RunWorks)
+    );
+    assert_eq!(
+        drive.may_leave_conversation(1, true, true),
+        Err(ResumeRefused::RunWorks),
+        "the run, not its turn, is what to stop"
+    );
+    begun(&mut drive);
+    assert_eq!(
+        drive.may_leave_conversation(1, false, true),
         Err(ResumeRefused::LeadsWorkers)
     );
 }

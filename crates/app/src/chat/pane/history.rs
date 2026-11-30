@@ -29,7 +29,8 @@ impl ChatPane {
             return;
         };
         let busy = conv.session().is_some_and(|s| s.read(cx).chat().busy);
-        if let Err(why) = crate::control::drive().may_leave_conversation(uid, busy) {
+        let run = crate::task::works_in(uid, cx);
+        if let Err(why) = crate::control::drive().may_leave_conversation(uid, busy, run) {
             cx.emit(ChatPaneEvent::SwitchRefused(resume_refused(why)));
             return;
         }
@@ -91,7 +92,8 @@ impl ChatPane {
             return false;
         };
         let busy = session.read(cx).chat().busy;
-        if let Err(why) = crate::control::drive().may_leave_conversation(uid, busy) {
+        let run = crate::task::works_in(uid, cx);
+        if let Err(why) = crate::control::drive().may_leave_conversation(uid, busy, run) {
             cx.emit(ChatPaneEvent::SwitchRefused(resume_refused(why)));
             return false;
         }
@@ -125,7 +127,9 @@ impl ChatPane {
         let left = (self.conversations.get(&uid))
             .and_then(|conv| conv.held())
             .map(|held| held.read(cx).chat().conversation_title());
-        self.start(uid, None, cx);
+        if !self.start(uid, None, cx) {
+            return false;
+        }
         let leaves = left.is_some();
         if let Some(label) = left {
             cx.emit(ChatPaneEvent::LeftConversation { uid, label });
@@ -368,6 +372,7 @@ pub(super) fn resume_refused(why: ResumeRefused) -> String {
             "This session leads workers; close them or the session first"
         }
         ResumeRefused::AlreadyOpen => "This conversation is already open in a session",
+        ResumeRefused::RunWorks => "A workflow run works in this session: stop it first",
         ResumeRefused::TurnRunning => "Wait for the turn to end first",
     }
     .to_string()
