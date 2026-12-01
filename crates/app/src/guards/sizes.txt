@@ -1,3 +1,5 @@
+crates/app/src/board_page/add.rs  ADD_MENU_W = rems(24.)
+crates/app/src/board_page/add.rs  ADD_NUMBER_W = rems(2.5)
 crates/app/src/board_page/column.rs  COLUMN_W = rems(17.)
 crates/app/src/board_page/column.rs  DRAG_EDGE = rems(3.)
 crates/app/src/board_page/column.rs  DRAG_STEP = rems(0.5)

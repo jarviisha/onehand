@@ -295,8 +295,7 @@ pub(super) struct SessionDrag {
     pub(super) from: usize,
 }
 
-/// `s` cut to `max` characters, its last an ellipsis where it is cut.
-pub(crate) fn ellipsize(s: &str, max: usize) -> SharedString {
+pub(super) fn ellipsize(s: &str, max: usize) -> SharedString {
     if s.chars().count() <= max {
         return SharedString::from(s.to_string());
     }

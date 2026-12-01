@@ -154,15 +154,17 @@ pub(crate) fn place(
 /// enough.
 pub(crate) fn add(project: &ProjectId, issue: u64, window: &mut gpui::Window, cx: &mut App) {
     let (project, handle) = (project.clone(), window.window_handle());
-    let local = local(&project, cx);
+    let local = (Shared::global(cx).projects.get(&project))
+        .ok_or_else(|| "The project is no longer kept".to_string())
+        .and_then(board::local);
     cx.spawn(async move |cx| {
         let can = match local {
-            Some((root, file)) => cx
+            Ok((root, file)) => cx
                 .background_executor()
                 .spawn(async move { read_blocking(&file, &root) })
                 .await
                 .and_then(|(issues, forge)| board::addable_issue(&issues, forge, issue)),
-            None => Err("the project is not on this machine".to_string()),
+            Err(why) => Err(why),
         };
         cx.update(|cx| {
             let now = onehand_core::Now::read();

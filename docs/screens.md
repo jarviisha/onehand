@@ -618,10 +618,11 @@ room and leaves the terminal as it is.
   and one into a full column refuses. The Backlog holds the issues a person added, in their order, an
   issue's row (its title over `#N`) or its task's when its entry names one; its head ends in *Add
   issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
-  and the title, cut, whole in its tooltip), 50 at most, then *N more: add them from the issue*,
-  or *No open issue to add*; it refuses while the issues are read, saying why. Picking one adds it
-  last. An empty Backlog says *Nothing here yet: add an issue with Add issue…, or from the issue
-  itself*. A Backlog row's `⋯` offers *Show task* and the Tasks page's acts (with a task), *Show
+  in a slot of one width, and the title, cut to the menu's width, whole in its tooltip), 50 at
+  most, then *N more: add them from the issue*, or *No open issue to add*; while the issues are
+  read it refuses, saying why in its tooltip alone. Picking one adds it last. An empty Backlog
+  says *No issues yet*. A Backlog row's `⋯` offers *Show task* and the Tasks page's acts but
+  *Dismiss* (with a task), *Show
   issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
   danger ink; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog*
   and *Remove from board*. *Show issue* shows the issue in the Workbench's Issues mode. Every row

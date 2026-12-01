@@ -164,11 +164,12 @@ offers *Edit column…*, the column dialog, and *Edit workflow* on a column whos
 offer.
 
 **The Backlog's head** ends in *Add issue…*: a menu of `board::addable` for the project, the first
-`ADD_SHOWN` (50) as `#N` and the title, then *N more: add them from the issue* when it cuts, or *No
-open issue to add*. It refuses, saying why, while the issues are read or could not be. Picking one
-adds it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and
-needs no page open). An empty Backlog says *Nothing here yet: add an issue with Add issue…, or from
-the issue itself*. A Backlog row is its issue's, or its task's when its entry names a kept one.
+`ADD_SHOWN` (50) as `#N` and the title (cut to the menu's width, whole in its tooltip), then *N
+more: add them from the issue* when it cuts, or *No open issue to add*. While the issues are read,
+or could not be, it refuses and says why in its tooltip, and nothing else says it. Picking one adds
+it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and needs
+no page open). An empty Backlog says *No issues yet*. A Backlog row is its issue's, or its task's
+when its entry names a kept one.
 
 **A row** is an issue's until a task works it, then the task's, which it opens. What it says
 under its title is core's (`board::line`, its `Line`'s words):
@@ -198,9 +199,10 @@ What it offers is core's too (`board::offers`), each with why it refuses:
   task the board holds is let go of from the board.
 
 Start, every move and taking it off the board refuse while its task works (*It is at work: Stop it
-first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full column refuses; a start its column
-cannot make refuses with its reason. The moves stay listed, so the menu keeps its shape. A
-Backlog row offers *Show issue*, *Move to <first column>*, refusing while that column is full,
+first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full
+column refuses; a start its column cannot make refuses with its reason. The moves stay listed, so
+the menu keeps its shape. A Backlog row offers *Show task* and the Tasks page's acts but *Dismiss*
+(on a task's row), *Show issue*, *Move to <first column>*, refusing while that column is full,
 *Move up* and *Move down* in the Backlog, refusing at its ends, and *Remove from board*; a Done row
 offers *Show issue*, *Back to Backlog* and *Remove from board*, after *Show task* on a task's row.
 A press goes through `BoardDrive::{place, start, back, remove}`, and what refuses it is said in a
@@ -209,8 +211,8 @@ notification.
 **Dragging** does what the row menus do, which stay for the keyboard. Every row but one whose task
 works, and those of Done, drags: dropped on a row it lands just before it, dropped elsewhere on a
 column it lands last, dropped on the Backlog it goes back there, just before the row it lands on or
-else last, its task kept (`BoardDrive::back`), and dropped on Done it goes to Done. A drop that changes nothing writes nothing (`Board::placed`). A refused drop says why in a
-notification.
+else last, its task kept (`BoardDrive::back`), and dropped on Done it goes to Done. A drop that
+changes nothing writes nothing (`Board::placed`). A refused drop says why in a notification.
 
 ## Setting it up
 

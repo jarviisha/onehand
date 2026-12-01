@@ -27,9 +27,8 @@ pub(super) struct EntryDrag {
     pub(super) task: Option<String>,
 }
 
-/// What an empty Backlog says: the two ways an issue gets into it.
-const BACKLOG_EMPTY: &str =
-    "Nothing here yet: add an issue with Add issue…, or from the issue itself";
+/// What an empty Backlog says.
+const BACKLOG_EMPTY: &str = "No issues yet";
 
 impl BoardPage {
     /// Every column, left to right: the Backlog, the board's own, Done.
@@ -47,7 +46,9 @@ impl BoardPage {
         // What the rows need of the issues, taken out first so the rows can
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
-        let (backlog_note, titles, picks) = match kept {
+        // Unread, the titles wait and *Add issue…* refuses saying why; the
+        // Backlog itself is the board's, so it says nothing more of it.
+        let (titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
                 forge,
@@ -58,20 +59,18 @@ impl BoardPage {
                     .chain(board.done())
                     .filter_map(|e| Some((e.issue, issues.get(e.issue)?.title().to_string())))
                     .collect();
-                (None, titles, Ok(super::add::picks(issues, *forge, board)))
+                (titles, Ok(super::add::picks(issues, *forge, board)))
             }
             unread => {
                 let why = match unread.and_then(|kept| kept.failed.as_ref()) {
                     Some(why) => format!("The issues could not be read: {why}"),
                     None => "Reading the issues…".to_string(),
                 };
-                (Some(why.clone()), Default::default(), Err(why))
+                (Default::default(), Err(why))
             }
         };
-        let backlog_note = backlog_note
-            .or_else(|| (board.backlog().is_empty()).then(|| BACKLOG_EMPTY.to_string()));
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        let backlog = self.backlog(id, board, &view, &title_of, picks, backlog_note, cx);
+        let backlog = self.backlog(id, board, &view, &title_of, picks, cx);
         let mut columns = vec![backlog];
         let now = onehand_core::chat::now_secs();
         // Read once, from the library as it stands, before the rows borrow the
@@ -175,9 +174,8 @@ impl BoardPage {
 
     /// The Backlog: its entries in the person's order, each an issue's row or
     /// its task's, *Add issue…* at its head offering `picks` (or why it
-    /// cannot yet), and `note` where there is something to say. A drop on a
+    /// cannot yet), and a line saying so when it holds none. A drop on a
     /// row puts the issue just before it, anywhere else last.
-    #[allow(clippy::too_many_arguments)]
     fn backlog(
         &mut self,
         id: &ProjectId,
@@ -185,7 +183,6 @@ impl BoardPage {
         view: &crate::task::BoardView,
         title_of: &dyn Fn(u64) -> String,
         picks: Result<Vec<super::add::Pick>, String>,
-        note: Option<String>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let page = cx.entity().downgrade();
@@ -241,7 +238,7 @@ impl BoardPage {
                 count: entries.len(),
                 said: entries.len().to_string().into(),
                 rows: drawn,
-                note: note.map(|note| (note, cx.theme().muted_foreground)),
+                note: empty.then(|| (BACKLOG_EMPTY.to_string(), cx.theme().muted_foreground)),
                 control: Some(super::add::add_issue(id, picks, cx)),
                 scroll: self.column_scroll(&ColumnKey::Backlog),
                 key: ColumnKey::Backlog,

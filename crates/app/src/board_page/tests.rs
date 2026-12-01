@@ -523,7 +523,7 @@ mod backlog {
         });
         assert!(
             cx.debug_bounds("board-column-backlog-note").is_some(),
-            "an empty Backlog says how to fill it"
+            "an empty Backlog says so: its one note, the issues being read or not"
         );
 
         let i = id.clone();
@@ -547,6 +547,12 @@ mod backlog {
         cx.update(|window, cx| drop(&drag, window, cx));
         until("#2 dropped", cx, |cx| backlog_of(&id, cx).len() == 2);
         assert_eq!(backlog_of(&id, cx), [(4, None), (2, Some("t-2".into()))]);
+
+        // A Backlog row dropped on the one above it lands just before it.
+        let onto_four = to_backlog(&id, Some(4));
+        cx.update(|window, cx| onto_four(&drag, window, cx));
+        until("#2 moved up", cx, |cx| backlog_of(&id, cx)[0].0 == 2);
+        assert_eq!(backlog_of(&id, cx), [(2, Some("t-2".into())), (4, None)]);
 
         let page = board_page(&shell, cx);
         let board = cx.update(|_, cx| crate::state::Shared::global(cx).boards.board(&id).cloned());
