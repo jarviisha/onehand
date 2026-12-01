@@ -148,6 +148,31 @@ pub(crate) fn place(
     }
 }
 
+/// Put `issue` of `project`'s board back in its Backlog, just before
+/// `before` when it stands there, else last, unless its task works; what
+/// refuses it is said in `window`.
+pub(crate) fn back(
+    project: &ProjectId,
+    issue: u64,
+    before: Option<u64>,
+    task: Option<&str>,
+    window: &mut gpui::Window,
+    cx: &mut App,
+) {
+    let working = task.is_some_and(|id| crate::task::is_working(id, cx));
+    let now = onehand_core::Now::read();
+    let backed = cx.update_global::<Shared, _>(|shared, _| {
+        shared.boards.back(project, issue, before, working, now)
+    });
+    match backed {
+        Ok(fx) => carry(fx, cx),
+        Err(why) => window.push_notification(
+            crate::toast::failed(&format!("Moving #{issue} back to the Backlog"), why),
+            cx,
+        ),
+    }
+}
+
 /// Start `issue` of `project`'s board in its column, on a press; what
 /// refuses it is said in `window`.
 pub(crate) fn start_on_press(
@@ -285,8 +310,8 @@ pub(crate) fn tasks_read(cx: &mut App) {
     handle(Input::TasksRead { tasks }, cx);
 }
 
-/// Take `issue` off `project`'s board, back to the Backlog, unless its task
-/// works; what refuses it is said in `window`.
+/// Take `issue` off `project`'s board, from whatever entry holds it,
+/// unless its task works; what refuses it is said in `window`.
 pub(crate) fn remove(
     project: &ProjectId,
     issue: u64,

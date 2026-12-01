@@ -339,8 +339,9 @@ impl BoardDrive {
         fx
     }
 
-    /// Take `issue` off project `id`'s board, back to the Backlog: its task
-    /// stays as history. Refused while its task works (`working`).
+    /// Take `issue` off project `id`'s board, from whatever entry holds it,
+    /// the Backlog included: its task stays as history. Refused while its
+    /// task works (`working`).
     pub fn remove(
         &mut self,
         id: &ProjectId,
@@ -360,10 +361,10 @@ impl BoardDrive {
         Ok(fx)
     }
 
-    /// Whether taking project `id`'s board away asks a person first: its To
-    /// do goes with it and cannot be had back.
+    /// Whether taking project `id`'s board away asks a person first: its
+    /// Backlog and its To do go with it and cannot be had back.
     pub fn unbinding_asks(&self, id: &ProjectId) -> bool {
-        self.boards.board(id).is_some_and(|b| !b.todo().is_empty())
+        (self.boards.board(id)).is_some_and(|b| !b.backlog().is_empty() || !b.todo().is_empty())
     }
 
     /// Set the size of project `id`'s team, kept within 1 to 8; written once

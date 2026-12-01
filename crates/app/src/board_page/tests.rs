@@ -136,8 +136,8 @@ mod strain {
             .collect()
     }
 
-    /// A board on a project whose one open issue is titled `title`, beside
-    /// the narrowest rail, drawn once its issue is read.
+    /// A board on a project whose one open issue, titled `title`, is in its
+    /// Backlog, beside the narrowest rail, drawn once its issue is read.
     fn board<'a>(
         name: &str,
         seed: u64,
@@ -164,7 +164,11 @@ mod strain {
         let id = project.id.clone();
         cx.update(|_, cx| {
             use gpui::BorrowAppContext as _;
-            let board = wide(&team());
+            let mut board = wide(&team());
+            board.backlog.push(onehand_core::board::Entry {
+                issue: 1,
+                ..Default::default()
+            });
             let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
                 shared.boards.set_board(&id, Some(board))
             });

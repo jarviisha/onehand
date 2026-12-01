@@ -282,8 +282,8 @@ at most, those waiting to move on counted.
 _Avoid_: lane, stage, step (that is a workflow's), swimlane, WIP limit
 
 **Backlog**:
-The open issues of a project's own tracker that a brief can be made from and that no column holds.
-An issue goes back to it only when a person takes it off the board.
+The issues of a project's own tracker a person has put on its board and that no column holds, in
+their order. An issue enters it only when a person adds it; it never starts anything.
 _Avoid_: icebox, inbox
 
 **To do**:

@@ -42,31 +42,19 @@ impl BoardPage {
         // What the rows need of the issues, taken out first so the rows can
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
-        let (backlog_rows, backlog_note, titles) = match kept {
+        let (backlog_note, titles) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
-                forge,
                 ..
             }) => {
-                let listed: Vec<(u64, String)> =
-                    onehand_core::board::backlog(issues, *forge, board, &view.taken)
-                        .into_iter()
-                        .map(|issue| (issue.number(), issue.title().to_string()))
-                        .collect();
-                let note = listed.is_empty().then(|| {
-                    "No open issues; talk one through with an agent, which can write it here \
-                     with create_issue"
-                        .to_string()
-                });
-                let titles: std::collections::HashMap<u64, String> = (board.columns.iter())
-                    .flat_map(|c| c.entries.iter())
+                let titles: std::collections::HashMap<u64, String> = (board.backlog().iter())
+                    .chain(board.columns.iter().flat_map(|c| c.entries.iter()))
                     .chain(board.done())
                     .filter_map(|e| Some((e.issue, issues.get(e.issue)?.title().to_string())))
                     .collect();
-                (listed, note, titles)
+                (None, titles)
             }
             unread => (
-                Vec::new(),
                 Some(match unread.and_then(|kept| kept.failed.as_ref()) {
                     Some(why) => format!("The issues could not be read: {why}"),
                     None => "Reading the issues…".to_string(),
@@ -74,17 +62,23 @@ impl BoardPage {
                 Default::default(),
             ),
         };
+        let backlog_note = backlog_note.or_else(|| {
+            board
+                .backlog()
+                .is_empty()
+                .then(|| "Nothing here".to_string())
+        });
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        let count = backlog_rows.len();
+        let count = board.backlog().len();
         let page = cx.entity().downgrade();
-        let drawn = backlog_rows
-            .into_iter()
+        let drawn = (board.backlog().iter())
             .take(BOARD_SHOWN)
-            .map(|(n, title)| {
+            .map(|entry| {
+                let (n, title) = (entry.issue, title_of(entry.issue));
                 let offered = offers(board, n, None, &Default::default());
-                let acts = row_acts(&page, id, board, n, &offered, false).into();
+                let acts = row_acts(&page, id, board, n, &offered).into();
                 let line = (format!("#{n}"), crate::theme::meta_ink(cx));
-                let drags = draggable(n, None, title.clone());
+                let drags = draggable(n, entry.task.clone(), title.clone());
                 self.issue_row(n, title, line, acts, None, drags, cx)
             })
             .collect();
@@ -258,17 +252,16 @@ impl BoardPage {
             start: facts.start,
         };
         let offered = offers(board, issue, act.as_ref(), &standing);
-        let has_task = row.is_some();
         let button = act.as_ref().and_then(|act| {
             let (offer, refused) = offered.iter().find(|(o, _)| is_act(o, act))?.clone();
             Some(Button {
-                label: offer.words(has_task),
+                label: offer.words(),
                 press: press(&cx.entity().downgrade(), id, board, issue, &offer),
                 refused,
             })
         });
         let page = cx.entity().downgrade();
-        let moves = row_acts(&page, id, board, issue, &offered, has_task);
+        let moves = row_acts(&page, id, board, issue, &offered);
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -354,7 +347,7 @@ impl BoardPage {
             .cloned();
         let page = cx.entity().downgrade();
         let offered = offers(board, entry.issue, None, &Default::default());
-        let acts = row_acts(&page, id, board, entry.issue, &offered, row.is_some());
+        let acts = row_acts(&page, id, board, entry.issue, &offered);
         match row {
             Some(row) => self.task_row(row, None, acts, None, |row| row, cx),
             None => {
@@ -415,7 +408,8 @@ fn is_act(offer: &Offer, act: &EntryAct) -> bool {
             | Offer::MoveTo { .. }
             | Offer::Up
             | Offer::Down
-            | Offer::Back,
+            | Offer::Back
+            | Offer::Remove,
             EntryAct::Start | EntryAct::MoveTo(_),
         ) => false,
     }
@@ -429,19 +423,19 @@ fn row_acts(
     board: &Board,
     issue: u64,
     offered: &[(Offer, Option<String>)],
-    has_task: bool,
 ) -> Vec<RowAct> {
     (offered.iter())
         .map(|(offer, refused)| {
-            let act = RowAct::new(offer.words(has_task), press(page, id, board, issue, offer))
+            let act = RowAct::new(offer.words(), press(page, id, board, issue, offer))
                 .refuses(refused.is_some());
             match offer {
-                Offer::Back => act.danger(),
+                Offer::Remove => act.danger(),
                 Offer::ShowIssue
                 | Offer::Start
                 | Offer::MoveTo { .. }
                 | Offer::Up
-                | Offer::Down => act,
+                | Offer::Down
+                | Offer::Back => act,
             }
         })
         .collect()
@@ -457,6 +451,10 @@ pub(super) fn press(
     offer: &Offer,
 ) -> onehand_ui::Press {
     let id = id.clone();
+    // The task of the entry holding it, wherever that stands.
+    let task = (board.at(issue).map(|(_, e)| e))
+        .or_else(|| (board.backlog().iter().chain(board.done())).find(|e| e.issue == issue))
+        .and_then(|e| e.task.clone());
     match offer {
         Offer::ShowIssue => {
             let page = page.clone();
@@ -469,35 +467,33 @@ pub(super) fn press(
         }
         Offer::MoveTo { column, .. } => place(&id, issue, column.clone(), None),
         Offer::Up | Offer::Down => {
-            let Some((at, _)) = board.at(issue) else {
-                return Rc::new(|_, _, _| {});
-            };
-            let column = &board.columns[at];
-            let place_at = column
-                .entries
-                .iter()
-                .position(|e| e.issue == issue)
-                .unwrap_or(0);
+            let column = board.at(issue).map(|(at, _)| &board.columns[at]);
+            let entries = column.map_or(board.backlog(), |c| &c.entries[..]);
+            let place_at = entries.iter().position(|e| e.issue == issue).unwrap_or(0);
             // Just before the one above, or before the one two below: the
             // one below then stands above it.
             let before = match offer {
-                Offer::Up => place_at.checked_sub(1).map(|i| column.entries[i].issue),
+                Offer::Up => place_at.checked_sub(1).map(|i| entries[i].issue),
                 Offer::ShowIssue
                 | Offer::Start
                 | Offer::MoveTo { .. }
                 | Offer::Back
-                | Offer::Down => column.entries.get(place_at + 2).map(|e| e.issue),
+                | Offer::Remove
+                | Offer::Down => entries.get(place_at + 2).map(|e| e.issue),
             };
-            place(&id, issue, Some(column.id.clone()), before)
+            match column {
+                Some(column) => place(&id, issue, Some(column.id.clone()), before),
+                None => Rc::new(move |_, window, cx| {
+                    crate::board::back(&id, issue, before, task.as_deref(), window, cx)
+                }),
+            }
         }
-        Offer::Back => {
-            let entry = (board.at(issue).map(|(_, e)| e))
-                .or_else(|| board.done().iter().find(|e| e.issue == issue));
-            let task = entry.and_then(|e| e.task.clone());
-            Rc::new(move |_, window, cx| {
-                crate::board::remove(&id, issue, task.as_deref(), window, cx)
-            })
-        }
+        Offer::Back => Rc::new(move |_, window, cx| {
+            crate::board::back(&id, issue, None, task.as_deref(), window, cx)
+        }),
+        Offer::Remove => Rc::new(move |_, window, cx| {
+            crate::board::remove(&id, issue, task.as_deref(), window, cx)
+        }),
     }
 }
 

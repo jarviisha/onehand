@@ -194,3 +194,39 @@ fn an_entry_started_or_done_is_not_started_again() {
     let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
     assert!(got.starts.is_empty());
 }
+
+/// The look drops a closed or gone issue no task works from the Backlog, as
+/// from a column, and keeps one a task works.
+#[test]
+fn the_look_drops_closed_backlog_entries_no_task_works() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    for issue in [2, 3, 4] {
+        board.backlog.push(Entry {
+            issue,
+            ..Entry::default()
+        });
+    }
+    board.backlog.push(Entry {
+        issue: 5,
+        task: Some("t".into()),
+        ..Entry::default()
+    });
+    let got = look(&board, &issues(&[4], &[2, 5]), None, room(2), &yes, 5);
+    let kept: Vec<u64> = got.board.backlog().iter().map(|e| e.issue).collect();
+    assert_eq!(kept, [4, 5]);
+}
+
+/// Nothing in the Backlog starts, whatever the first column's start.
+#[test]
+fn nothing_in_the_backlog_is_ever_started() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.columns[0] = column("first", flow("a"), MovesOn::ByItself);
+    board.backlog.push(Entry {
+        issue: 4,
+        ..Entry::default()
+    });
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    assert!(got.starts.is_empty(), "{:?}", said(&got.starts));
+    assert_eq!(got.board.backlog().len(), 1);
+    assert!(got.board.columns.iter().all(|c| c.entries.is_empty()));
+}
