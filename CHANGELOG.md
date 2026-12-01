@@ -48,6 +48,11 @@ minor bump may break any of them.
 - Only one onehand runs on a config directory. A second launch hands the folder it was given to
   the running one, which opens it as a project in its front window, and exits; more windows still
   open in the one process.
+- A board's Backlog holds only what a person adds, through *Add issue…* at the Backlog's head or
+  *Add to board* in an issue's `⋯`; it no longer fills itself with the project's open issues, and
+  it is empty after the upgrade. *Back to Backlog* keeps an issue on the board and *Remove from
+  board* takes it off. The board file moves to version 4 at the first start; an earlier build
+  cannot read it.
 - In a Telegram group on `remote.telegram.allowed_chats`, only members whose own ids are listed
   too reach the app. Before, every member of a listed group could prompt and answer permissions.
 - A schedule whose tools let its agent open workers with *Open session* has to switch on *Open
