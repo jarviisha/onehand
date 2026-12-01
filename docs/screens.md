@@ -393,10 +393,11 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page. While its project has a board, ⋯ offers *Add to board*, which puts it last
-  in the Backlog; it refuses (muted, the reason in its tooltip) while the issue is on the board
-  (*On the board*) or cannot go on one (closed, or brought in from a forge no longer in step).
-  A project with no board offers none.
+  on the Issues page. Here and in the Issues page's issue panel alike, while its project has a
+  board, ⋯ offers *Add to board*, which puts it last in the Backlog; it refuses (muted, the
+  reason in its tooltip anywhere on the row) while the board cannot be read (*Its board cannot be
+  read: …*), the issue is on the board (*On the board*), or it cannot go on one (closed, or
+  brought in from a forge no longer in step). A project with no board offers none.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.
 - On a project on a host, the Workbench offers the Editor (with Files) only, and says *Attaching to
   <host>…* or a standing failure with *Try again* until the host answers; the terminal dock shows

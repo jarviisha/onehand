@@ -233,3 +233,49 @@ fn an_issues_add_to_board_puts_it_in_the_backlog(cx: &mut TestAppContext) {
         "the view reads it on the board"
     );
 }
+
+/// A project whose board cannot be read is read by the Issues view as one
+/// refusing every addition, in the drive's words.
+#[gpui::test]
+fn an_unreadable_board_refuses_additions_up_front(cx: &mut TestAppContext) {
+    use crate::shell::rig::keep_projects;
+    use gpui::BorrowAppContext as _;
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("issues-unread-board");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let project = Project::new(ProjectId::mint(941), None, root);
+    let id = project.id.clone();
+    keep_projects(handle, &shell, vec![project], cx);
+    let (i, store) = (id.clone(), dir.join("projects"));
+    cx.update(|_, cx| {
+        cx.update_global::<crate::state::Shared, _>(|shared, _| {
+            let unreadable = [(i, "bad".to_string())].into();
+            shared.boards =
+                onehand_core::board::drive::BoardDrive::new(Default::default(), unreadable, store);
+        })
+    });
+    let file = onehand_core::project::file::issues_file(&id);
+    let on = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
+    let _ = std::fs::remove_dir_all(dir);
+    let on = on.expect("a board kept, unread, is still a board");
+    assert_eq!(on.refused.as_deref(), Some("Its board cannot be read: bad"));
+}
+
+/// *Add to board* for a folder of no project in the window says so.
+#[gpui::test]
+fn an_add_to_board_off_every_project_says_so(cx: &mut TestAppContext) {
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-add-nowhere");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("elsewhere");
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(IssuesEvent::AddToBoard { root, number: 2 }, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(refusals(&shell, cx), ["Its project is not in this window"]);
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -248,8 +248,8 @@ impl BoardDrive {
         id: &ProjectId,
         make: impl FnOnce(&crate::board::Board) -> Result<crate::board::Board, String>,
     ) -> Result<Vec<Effect>, String> {
-        if let Some(why) = self.boards.unreadable(id) {
-            return Err(format!("Its board cannot be read: {why}"));
+        if let Some(why) = self.boards.refuses(id) {
+            return Err(why);
         }
         let board = self.boards.board(id).ok_or("The board is gone")?;
         let changed = make(board)?;

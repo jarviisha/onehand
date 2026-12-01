@@ -8,12 +8,11 @@ use super::IssuesView;
 use super::detail::Doing;
 use super::work::PrRead;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Window, div,
 };
 use gpui_component::button::Button;
 use gpui_component::menu::PopupMenu;
-use gpui_component::tooltip::Tooltip;
 use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::LocalIssue;
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
@@ -21,7 +20,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{action, menu_below, menu_item, menu_still, tip};
+use onehand_ui::{action, menu_below, menu_item, menu_refused};
 use std::path::Path;
 
 /// How many actions get a button of their own; the rest are in the ⋯ menu,
@@ -45,8 +44,8 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
 
 impl IssuesView {
     /// *Add to board* for issue `number` of `root`: none while its project
-    /// has no board, else offered, or refused while the issue is on the board
-    /// or core will not have it there.
+    /// has no board, else offered, or refused while the board cannot be read,
+    /// the issue is on it, or core will not have it there.
     pub(super) fn board_offer(
         &self,
         root: &Path,
@@ -54,14 +53,17 @@ impl IssuesView {
         cx: &App,
     ) -> Option<Result<(), String>> {
         let board = (self.board_of)(&self.files.get(root)?.file, cx)?;
+        if let Some(why) = board.refused {
+            return Some(Err(why));
+        }
         if board.issues.contains(&number) {
             return Some(Err("On the board".into()));
         }
-        let issues = self.issues_of(root, cx)?;
+        let state = self.roots.get(root)?;
+        let file = state.file.read(cx);
+        let issues = file.issues.as_ref()?;
         Some(onehand_core::board::addable_issue(
-            issues,
-            self.forge(cx),
-            number,
+            issues, file.forge, number,
         ))
     }
 }
@@ -294,16 +296,7 @@ fn more_menu(
                     ));
                 }
                 Some(Err(why)) => {
-                    let why = SharedString::from(why.clone());
-                    menu = menu.item(menu_still(move |_, _| {
-                        let why = why.clone();
-                        div()
-                            .id("issue-add-to-board")
-                            .child("Add to board")
-                            .tooltip(tip(move |window, cx| {
-                                Tooltip::new(why.clone()).build(window, cx)
-                            }))
-                    }));
+                    menu = menu.item(menu_refused("Add to board", why.clone()));
                 }
                 None => {}
             }

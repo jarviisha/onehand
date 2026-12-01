@@ -69,10 +69,12 @@ pub type WorkOf = Rc<dyn Fn(&Path, &App) -> ByNumber>;
 pub type BoardOf = Rc<dyn Fn(&Path, &App) -> Option<OnBoard>>;
 
 /// A project's board, as an Issues view reads it.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct OnBoard {
     /// The issues on any of its entries: in its Backlog, a column or Done.
     pub issues: HashSet<u64>,
+    /// Why nothing can be added to it, when it cannot be read.
+    pub refused: Option<String>,
 }
 
 /// The Issues mode: a view and nothing else.

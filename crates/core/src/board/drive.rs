@@ -52,6 +52,12 @@ impl Boards {
         self.unreadable.get(id).map(String::as_str)
     }
 
+    /// Why project `id`'s board takes no change: it cannot be read. Said
+    /// before a change is asked for, in the words a refused one gives.
+    pub fn refuses(&self, id: &ProjectId) -> Option<String> {
+        (self.unreadable(id)).map(|why| format!("Its board cannot be read: {why}"))
+    }
+
     /// Whether project `id` has a board, read or not.
     pub fn kept(&self, id: &ProjectId) -> bool {
         self.boards.contains_key(id) || self.unreadable.contains_key(id)

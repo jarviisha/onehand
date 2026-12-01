@@ -75,6 +75,35 @@ pub fn menu_still<E: IntoElement>(
     .disabled(true)
 }
 
+/// The widest a refusing row's reason stands before it wraps: a menu's
+/// width, so a reason naming a long path stays inside a narrow window.
+const REFUSAL_TIP_W: gpui::Rems = gpui::rems(24.);
+
+/// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
+/// in its tooltip wherever on the row the pointer rests, its inset counted.
+pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> PopupMenuItem {
+    let (label, why) = (label.into(), why.into());
+    PopupMenuItem::element(move |_, _| {
+        let why = why.clone();
+        // Grown rather than sized: the menu is as wide as its rows, so a share
+        // of its width resolves to nothing while it is measured.
+        said(&label)
+            .flex_1()
+            .mx(-MENU_INSET)
+            .px(MENU_INSET)
+            .text_size(crate::tokens::CHROME_TEXT)
+            .child(label.clone())
+            .tooltip(crate::tip(move |window, cx| {
+                let why = why.clone();
+                gpui_component::tooltip::Tooltip::element(move |_, _| {
+                    div().max_w(REFUSAL_TIP_W).child(why.clone())
+                })
+                .build(window, cx)
+            }))
+    })
+    .disabled(true)
+}
+
 /// A plain worded menu row that does something.
 ///
 /// The shape almost every entry in the app's menus has, so it is spelled once:

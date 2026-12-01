@@ -87,9 +87,14 @@ impl Shell {
             E::OpenInIssues { root, number } => self.open_issue_on_page(&root, number, window, cx),
             E::Task { id, act } => self.on_issue_task(id, act, window, cx),
             E::AddToBoard { root, number } => {
-                // Offered only on a project's issue, which this finds.
-                if let Some(project) = crate::projects::of(&root, cx) {
-                    crate::board::add(&project.id, number, window, cx);
+                // Found by its issues file, as the view that offered it did.
+                let project = (self.issues_file(&root, cx))
+                    .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
+                match project {
+                    Some(id) => crate::board::add(&id, number, window, cx),
+                    None => {
+                        self.say_refused("Its project is not in this window".into(), window, cx)
+                    }
                 }
             }
         }

@@ -176,20 +176,21 @@ impl Board {
         board
     }
 
-    /// Whether `issue` is on any entry: in the Backlog, a column or Done.
-    pub(crate) fn on_entry(&self, issue: u64) -> bool {
-        self.in_backlog(issue)
-            || self.at(issue).is_some()
-            || self.done.iter().any(|e| e.issue == issue)
-    }
-
-    /// Every issue on an entry: in the Backlog, a column or Done.
-    pub fn on_board(&self) -> HashSet<u64> {
+    /// Every entry: in the Backlog, a column or Done.
+    fn entered(&self) -> impl Iterator<Item = &Entry> {
         (self.backlog.iter())
             .chain(self.columns.iter().flat_map(|column| &column.entries))
             .chain(&self.done)
-            .map(|entry| entry.issue)
-            .collect()
+    }
+
+    /// Whether `issue` is on any entry: in the Backlog, a column or Done.
+    pub(crate) fn on_entry(&self, issue: u64) -> bool {
+        self.entered().any(|entry| entry.issue == issue)
+    }
+
+    /// Every issue on an entry, as [`Board::on_entry`] answers for each.
+    pub fn on_board(&self) -> HashSet<u64> {
+        self.entered().map(|entry| entry.issue).collect()
     }
 
     /// The board with `issue` at the front of Done, entered at `now`, Done

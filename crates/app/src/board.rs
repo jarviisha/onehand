@@ -148,24 +148,28 @@ pub(crate) fn place(
     }
 }
 
+/// The project on this machine keeping the issues `file`.
+pub(crate) fn project_of_file(file: &std::path::Path, cx: &App) -> Option<ProjectId> {
+    (Shared::global(cx).projects.iter())
+        .find(|p| p.host.is_none() && onehand_core::project::file::issues_file(&p.id) == file)
+        .map(|p| p.id.clone())
+}
+
 /// The board of the project on this machine keeping the issues `file`, as
-/// an Issues view reads it: none when it has no board. One that cannot be
-/// read holds no issue, and adding to it says why it is refused.
+/// an Issues view reads it: none when it has no board, and why nothing can
+/// be added to one that cannot be read.
 pub(crate) fn on_board_of_file(
     file: &std::path::Path,
     cx: &App,
 ) -> Option<onehand_issues::OnBoard> {
-    let shared = Shared::global(cx);
-    let project = (shared.projects.iter())
-        .find(|p| p.host.is_none() && onehand_core::project::file::issues_file(&p.id) == file)?;
-    shared
-        .boards
-        .kept(&project.id)
-        .then(|| onehand_issues::OnBoard {
-            issues: (shared.boards.board(&project.id))
-                .map(board::Board::on_board)
-                .unwrap_or_default(),
-        })
+    let id = project_of_file(file, cx)?;
+    let boards = &Shared::global(cx).boards;
+    boards.kept(&id).then(|| onehand_issues::OnBoard {
+        issues: (boards.board(&id))
+            .map(board::Board::on_board)
+            .unwrap_or_default(),
+        refused: boards.refuses(&id),
+    })
 }
 
 /// Add `issue` last to `project`'s Backlog, once its issues are read off the

@@ -49,18 +49,23 @@ fn rig(
     rig_on(name, issues, work, None, connectors, cx)
 }
 
+/// A board holding `issues`, read.
+fn board_of(issues: &[u64]) -> Option<OnBoard> {
+    Some(OnBoard {
+        issues: issues.iter().copied().collect(),
+        refused: None,
+    })
+}
+
 /// [`rig`], its project's board holding `board` when it has one.
 fn rig_on(
     name: &str,
     issues: &str,
     work: ByNumber,
-    board: Option<&[u64]>,
+    board: Option<OnBoard>,
     connectors: &'static [&'static dyn Connector],
     cx: &mut TestAppContext,
 ) -> Rig {
-    let board = board.map(|issues| OnBoard {
-        issues: issues.iter().copied().collect(),
-    });
     cx.executor().allow_parking();
     let dir =
         std::env::temp_dir().join(format!("onehand-issues-work-{name}-{}", std::process::id()));
@@ -373,7 +378,14 @@ fn an_issue_of_a_project_with_no_board_offers_no_add_to_board(cx: &mut TestAppCo
 
 #[gpui::test]
 fn an_issue_on_the_board_refuses_add_to_board(cx: &mut TestAppContext) {
-    let rig = rig_on("on-board", TWO_OPEN, ByNumber::new(), Some(&[1]), &[], cx);
+    let rig = rig_on(
+        "on-board",
+        TWO_OPEN,
+        ByNumber::new(),
+        board_of(&[1]),
+        &[],
+        cx,
+    );
     assert_eq!(board_offer(&rig, 1, cx), Some(Err("On the board".into())));
     assert_eq!(board_offer(&rig, 2, cx), Some(Ok(())));
 }
@@ -384,7 +396,7 @@ fn a_closed_issue_refuses_add_to_board_in_cores_words(cx: &mut TestAppContext) {
         "closed-board",
         FIRST_CLOSED,
         ByNumber::new(),
-        Some(&[]),
+        board_of(&[]),
         &[],
         cx,
     );
@@ -396,7 +408,14 @@ fn a_closed_issue_refuses_add_to_board_in_cores_words(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn pressing_add_to_board_tells_the_shell_which_issue(cx: &mut TestAppContext) {
-    let rig = rig_on("add-board", TWO_OPEN, ByNumber::new(), Some(&[]), &[], cx);
+    let rig = rig_on(
+        "add-board",
+        TWO_OPEN,
+        ByNumber::new(),
+        board_of(&[]),
+        &[],
+        cx,
+    );
     select(&rig, 2, cx);
     let window = cx.add_empty_window();
     window.update(|window, app| {
@@ -408,4 +427,17 @@ fn pressing_add_to_board_tells_the_shell_which_issue(cx: &mut TestAppContext) {
         rig.told.borrow().last(),
         Some(IssuesEvent::AddToBoard { root, number: 2 }) if *root == rig.project
     ));
+}
+
+#[gpui::test]
+fn a_board_that_cannot_be_read_refuses_add_to_board_saying_why(cx: &mut TestAppContext) {
+    let board = Some(OnBoard {
+        issues: Default::default(),
+        refused: Some("Its board cannot be read: bad".into()),
+    });
+    let rig = rig_on("unread-board", TWO_OPEN, ByNumber::new(), board, &[], cx);
+    assert_eq!(
+        board_offer(&rig, 2, cx),
+        Some(Err("Its board cannot be read: bad".into()))
+    );
 }
