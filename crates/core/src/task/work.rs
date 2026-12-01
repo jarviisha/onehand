@@ -442,6 +442,11 @@ pub struct Next {
 /// issue, which no task works: a session on it, and what is done to the
 /// issue itself.
 ///
+/// A *Work here* session on the issue is offered to be shown whatever its
+/// task is doing; with none, one is offered to be started unless a task is
+/// at work on the issue, which would put two agents on one checkout. With a
+/// task in hand these follow its own acts, its primary staying the primary.
+///
 /// **The issue's state never hides what an active run needs.**
 pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     let Some(work) = work else {
@@ -470,6 +475,11 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
                 next.said = Some("Look at the branch".into());
             }
         }
+    }
+    match (around.session, work.active()) {
+        (true, _) => next.secondary.push(Act::OpenWorkingSession),
+        (false, false) => next.secondary.push(Act::WorkHere),
+        (false, true) => {}
     }
     next.secondary.push(Act::Edit);
     next

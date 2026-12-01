@@ -391,7 +391,8 @@ room and leaves the terminal as it is.
   then the earlier ones newest first, each its workflow over how it stands in the Tasks page's
   words and when it last moved (*Needs attention · 5m ago*), its words whole in its tooltip,
   pressed to show the task, capped with *and N more*. Its actions are the ones
-  the work in hand offers. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
+  the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
+  *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
   on the Issues page.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.
 - On a project on a host, the Workbench offers the Editor (with Files) only, and says *Attaching to

@@ -167,8 +167,7 @@ pub mod fixture {
         }
     }
 
-    /// A task `id` working at a step called *Plan*.
-    pub fn running(id: &str) -> Worked {
+    fn planning(id: &str) -> Task {
         let agent = StepKind::Agent {
             prompt: "do it".into(),
             gates: Vec::new(),
@@ -177,10 +176,19 @@ pub mod fixture {
             options: Default::default(),
             agent: None,
         };
-        worked(
-            &task(id, agent, "Plan", "b", "Forge"),
-            Some(Working::Running),
-        )
+        task(id, agent, "Plan", "b", "Forge")
+    }
+
+    /// A task `id` working at a step called *Plan*.
+    pub fn running(id: &str) -> Worked {
+        worked(&planning(id), Some(Working::Running))
+    }
+
+    /// A task `id` a person stopped at a step called *Plan*.
+    pub fn stopped(id: &str) -> Worked {
+        let mut task = planning(id);
+        task.runs[0].outcome = Some(Outcome::Stopped(crate::workflow::Stop::ByPerson));
+        worked(&task, None)
     }
 
     /// A task `id` that is done, its pull request opened from `branch` on the

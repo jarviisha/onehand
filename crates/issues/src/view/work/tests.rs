@@ -175,6 +175,15 @@ fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn an_issue_whose_task_was_stopped_still_offers_work_here(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::stopped("t1")))].into();
+    let rig = rig("stopped", TWO_OPEN, work, &[], cx);
+    let next = next_of(&rig, 1, cx);
+    assert_eq!(next.primary, None);
+    assert_eq!(next.secondary, [Act::WorkHere, Act::Edit]);
+}
+
+#[gpui::test]
 fn a_done_task_reads_its_pull_request_once_when_the_issue_is_opened(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
     let rig = rig("once", TWO_OPEN, work, &OPEN_PR_ON, cx);
