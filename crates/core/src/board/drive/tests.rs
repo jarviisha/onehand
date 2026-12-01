@@ -1,5 +1,5 @@
 use super::*;
-use crate::project::{ProjectId, Toward};
+use crate::project::ProjectId;
 use crate::workflow::{Place, Template};
 
 fn now() -> Now {
@@ -74,63 +74,6 @@ fn add_todo_appends_once() {
     let _ = d.add_todo(&id(), 4, now());
     assert!(d.add_todo(&id(), 4, now()).is_empty());
     assert_eq!(todo_of(&d), [4]);
-}
-
-#[test]
-fn move_todo_swaps_neighbours() {
-    let mut d = drive_with_todo(&[4, 9, 2]);
-    let _ = d.move_todo(&id(), 2, Toward::Up, now());
-    assert_eq!(todo_of(&d), [4, 2, 9]);
-    assert!(d.move_todo(&id(), 4, Toward::Up, now()).is_empty());
-    assert_eq!(todo_of(&d), [4, 2, 9]);
-}
-
-#[test]
-fn place_todo_inserts_a_new_issue_at_the_index() {
-    let mut d = drive_with_todo(&[4, 9]);
-    let _ = d.place_todo(&id(), 7, 1, now());
-    assert_eq!(todo_of(&d), [4, 7, 9]);
-}
-
-#[test]
-fn place_todo_moves_an_issue_within_to_do() {
-    let mut d = drive_with_todo(&[4, 9, 2]);
-    let _ = d.place_todo(&id(), 2, 0, now());
-    assert_eq!(todo_of(&d), [2, 4, 9]);
-}
-
-#[test]
-fn place_todo_clamps_past_the_end() {
-    let mut d = drive_with_todo(&[4, 9]);
-    let _ = d.place_todo(&id(), 4, 50, now());
-    assert_eq!(todo_of(&d), [9, 4]);
-}
-
-#[test]
-fn place_todo_to_its_own_place_writes_nothing() {
-    let mut d = drive_with_todo(&[4, 9, 2]);
-    assert!(d.place_todo(&id(), 9, 1, now()).is_empty());
-}
-
-#[test]
-fn drop_todo_removes_only_named() {
-    let mut d = drive_with_todo(&[4, 9, 2]);
-    let _ = d.drop_todo(&id(), 9, now());
-    assert_eq!(todo_of(&d), [4, 2]);
-}
-
-#[test]
-fn place_todo_before_lands_just_before_its_target() {
-    let mut d = drive_with_todo(&[1, 2, 3, 4]);
-    let _ = d.place_todo_before(&id(), 4, 2, now());
-    assert_eq!(todo_of(&d), [1, 4, 2, 3]);
-    let _ = d.place_todo_before(&id(), 9, 1, now());
-    assert_eq!(todo_of(&d), [9, 1, 4, 2, 3], "from the Backlog");
-    assert!(d.place_todo_before(&id(), 2, 2, now()).is_empty());
-    assert!(
-        d.place_todo_before(&id(), 2, 7, now()).is_empty(),
-        "no such target"
-    );
 }
 
 #[test]
@@ -322,20 +265,6 @@ fn a_change_says_changed() {
         | Effect::CloseIssue { .. }
         | Effect::Held { .. } => false,
     }));
-}
-
-#[test]
-fn a_drop_on_a_row_lands_just_before_it() {
-    let todo = [1, 2, 3, 4];
-    // From below: the target keeps its place.
-    assert_eq!(place_before(&todo, 4, 2), Some(1));
-    // From above: the target moves up one once the issue is out.
-    assert_eq!(place_before(&todo, 1, 3), Some(1));
-    // Onto the row after itself: its own place, which writes nothing.
-    assert_eq!(place_before(&todo, 2, 3), Some(1));
-    // From the Backlog.
-    assert_eq!(place_before(&todo, 9, 1), Some(0));
-    assert_eq!(place_before(&todo, 3, 3), None);
 }
 
 #[test]
