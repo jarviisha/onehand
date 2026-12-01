@@ -100,7 +100,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 .child(modes)
                 .child(
                     div()
-                        .text_sm()
+                        .text_size(crate::tokens::CHROME_TEXT)
                         .text_color(gpui_component::ActiveTheme::theme(cx).muted_foreground)
                         .child(about.clone()),
                 )

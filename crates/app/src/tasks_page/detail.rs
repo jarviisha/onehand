@@ -251,7 +251,7 @@ pub(super) fn task_detail(
             .child(
                 div()
                     .text_lg()
-                    .font_semibold()
+                    .font_weight(crate::tokens::TITLE_WEIGHT)
                     .line_height(gpui::relative(LEADING_TIGHT))
                     .child(row.title.clone()),
             )

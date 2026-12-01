@@ -73,7 +73,7 @@ pub(super) fn open_details(plugin: &Plugin, window: &mut Window, cx: &mut App) {
     let plugin = plugin.clone();
     window.open_sheet(cx, move |sheet, _, cx| {
         sheet
-            .title(plugin.name().to_string())
+            .title(onehand_ui::surface_title(plugin.name().to_string()))
             // In rems, so the drawer follows the zoom the rest of the panel
             // is read at.
             .size(DRAWER_W)
@@ -93,7 +93,7 @@ fn details(plugin: &Plugin, cx: &App) -> AnyElement {
                 .child(
                     div()
                         .text_xs()
-                        .font_medium()
+                        .font_semibold()
                         .text_color(muted)
                         .child(format!("{title} · {}", names.len())),
                 )
@@ -112,7 +112,7 @@ fn details(plugin: &Plugin, cx: &App) -> AnyElement {
             .child(
                 div()
                     .text_xs()
-                    .font_medium()
+                    .font_semibold()
                     .text_color(muted)
                     .child(format!(
                         "Hooks · {} — run on their own",

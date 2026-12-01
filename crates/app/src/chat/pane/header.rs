@@ -370,13 +370,8 @@ impl ChatPane {
             .font_medium()
             .child(title);
         if !live && project.is_none() {
-            // A page that draws no head of its own (Settings) is named here at
-            // the size a page's title takes.
-            return div()
-                .min_w_0()
-                .when(self.page.is_some(), |title| title.text_lg())
-                .child(name)
-                .into_any_element();
+            // A page names itself in its own head, so its name here is empty.
+            return div().min_w_0().child(name).into_any_element();
         }
         // **What the menu's state is keyed by, and why it is not a constant.**
         // The popover holds its open flag and the menu it built under this

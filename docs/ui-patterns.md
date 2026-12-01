@@ -49,7 +49,7 @@ The neutral inks of T-04, on a neutral surface:
 | A row in content: a page, a Workbench list, a menu | its name | the detail on its line: a folder, a number, a kind | its meta, trailing or on a line under it; the label over a run of rows |
 | Navigation: the rail, a section nav | the current location, in its fill's paired ink; every other row at rest in the sidebar's ink | none | a row's second line |
 | A box, a detail | its title, its content | none | its count, its line of facts |
-| A page's head | its name, semibold at the chrome size | none | its line under it, at the meta size: what the page is for, then its facts |
+| A page's head | its name, bold at the title size | none | its line under it, at the meta size: what the page is for, then its facts |
 | A strip | what it names | none | a count beside the name |
 
 - Checked by: picture.
@@ -346,11 +346,11 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-10 Every page names itself in its head
 
 - When: a page takes the agent pane.
-- Then: `page_head`, in the body: its name semibold at the chrome size, one line under it at
+- Then: `page_head`, in the body: its name bold at the title size, one line under it at
   the meta size in the muted ink (what the page is for, then its facts where it has them), its
   actions at the end, and a hairline under the whole that says where the page's own content
-  starts. The pane's header above it carries chrome alone. Weight, not size, sets the name
-  apart. A box's heading identifies its own content.
+  starts. The pane's header above it carries chrome alone. Its size and its weight set the name
+  over the headings of the boxes under it. A box's heading identifies its own content.
 - Checked by: tests `a_long_page_title_leaves_its_actions_in_place`,
   `a_page_head_with_no_actions_gives_the_title_the_row`.
 
@@ -591,8 +591,9 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a dialog holds fields.
 - Then: the library's `Dialog` at its own width over a backdrop that dims the window, titled
-  through `title_row` (`DIALOG_TITLE`, a step over the chrome and a step under the library's
-  own title), its close mark muted and named in its tooltip. Its
+  through `title_row` (`TITLE_TEXT` at `TITLE_WEIGHT`, as a page's title is: a step over the
+  chrome and a step under the library's own title), its close mark muted and named in its
+  tooltip. Its
   fields are `field`s, `gap_4` apart; what blocks it stands above the footer in the danger
   ink. Its footer (`footer_row`) sits on the right: the dismissing button first, then the one
   primary action or the danger word, at its fields' size. A third action stands at the
@@ -619,7 +620,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: one thing is read in full.
 - Then: a trail naming where it sits, with its actions beside it (one primary, one other, `⋯`);
-  its title in `text_lg` semibold; one line of facts in meta text; what it waits on; then its
+  its title in `text_lg` bold; one line of facts in meta text; what it waits on; then its
   tabs. No enclosing card (K-01).
 - Unless: where another control of the view already holds its primary, the detail's next
   action is secondary and its other a ghost.

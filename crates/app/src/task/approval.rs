@@ -84,7 +84,10 @@ pub(crate) fn open_review(
         };
         let approval = approval.clone();
         dialog
-            .title(format!("{}: waiting for approval", review.of))
+            .title(onehand_ui::surface_title(format!(
+                "{}: waiting for approval",
+                review.of
+            )))
             .child(
                 div()
                     .v_flex()
@@ -159,7 +162,7 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
             }
         };
         dialog
-            .title("Send it back")
+            .title(onehand_ui::surface_title("Send it back"))
             // A press beside it would throw the note being written away
             // without asking.
             .overlay_closable(false)

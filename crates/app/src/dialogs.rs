@@ -86,10 +86,6 @@ const FINDING_LINE: gpui::Rems = gpui::rems(0.75 * crate::tokens::LEADING);
 /// that clear a half-finished rename or worktree still run. The fixed box around
 /// it is what contains that element's `size_full`, which would otherwise take
 /// the whole row away from the name beside it.
-/// A dialog's title: a step over the chrome's 13px rather than the library's
-/// 16, which stood loud over a dialog's own rows at this density.
-const DIALOG_TITLE: gpui::Rems = gpui::rems(0.9375);
-
 pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoElement {
     div()
         .h_flex()
@@ -101,7 +97,8 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
             DialogTitle::new()
                 .min_w_0()
                 .truncate()
-                .text_size(DIALOG_TITLE)
+                .text_size(crate::tokens::TITLE_TEXT)
+                .font_weight(crate::tokens::TITLE_WEIGHT)
                 .child(name.into()),
         )
         .child(

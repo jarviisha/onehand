@@ -419,7 +419,7 @@ impl WorkspacePage {
                                         div()
                                             .min_w_0()
                                             .truncate()
-                                            .font_semibold()
+                                            .font_medium()
                                             .child(project.label.clone()),
                                     )
                                     .children(
