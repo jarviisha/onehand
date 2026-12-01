@@ -20,7 +20,7 @@
 use super::model::{Board, FIRST_TEAM};
 use crate::connector::Connector;
 use crate::issues::Issues;
-use crate::project::{ProjectId, Toward};
+use crate::project::ProjectId;
 use crate::saving::{Pending, Saves};
 use crate::workflow::Outcome;
 use crate::workflow::Template;
@@ -383,63 +383,6 @@ impl BoardDrive {
         })
     }
 
-    /// Move `issue` one place up (or down) in project `id`'s To do.
-    #[must_use = "its effects are to be carried"]
-    pub fn move_todo(
-        &mut self,
-        id: &ProjectId,
-        issue: u64,
-        toward: Toward,
-        now: Now,
-    ) -> Vec<Effect> {
-        self.edit_todo(id, now, |todo| {
-            let Some(at) = todo.iter().position(|&n| n == issue) else {
-                return;
-            };
-            let to = match toward {
-                Toward::Up => at.checked_sub(1),
-                Toward::Down => Some(at + 1),
-            };
-            if let Some(to) = to.filter(|&to| to < todo.len()) {
-                todo.swap(at, to);
-            }
-        })
-    }
-
-    /// Put `issue` at place `at` in project `id`'s To do, taking it from
-    /// where it was; `at` counts after that and is held within the list.
-    #[must_use = "its effects are to be carried"]
-    pub fn place_todo(&mut self, id: &ProjectId, issue: u64, at: usize, now: Now) -> Vec<Effect> {
-        self.edit_todo(id, now, |todo| {
-            todo.retain(|&n| n != issue);
-            todo.insert(at.min(todo.len()), issue);
-        })
-    }
-
-    /// Put `issue` just before `target` in project `id`'s To do, taking it
-    /// from where it was; dropped on itself, or on an issue not in To do, it
-    /// moves nothing.
-    #[must_use = "its effects are to be carried"]
-    pub fn place_todo_before(
-        &mut self,
-        id: &ProjectId,
-        issue: u64,
-        target: u64,
-        now: Now,
-    ) -> Vec<Effect> {
-        let todo = self.boards.board(id).map(Board::todo).unwrap_or_default();
-        match place_before(&todo, issue, target) {
-            Some(at) => self.place_todo(id, issue, at, now),
-            None => Vec::new(),
-        }
-    }
-
-    /// Take `issue` out of project `id`'s To do.
-    #[must_use = "its effects are to be carried"]
-    pub fn drop_todo(&mut self, id: &ProjectId, issue: u64, now: Now) -> Vec<Effect> {
-        self.edit_todo(id, now, |todo| todo.retain(|&n| n != issue))
-    }
-
     /// Write every change still waiting on its burst, now: what the front end
     /// does as it quits.
     #[must_use = "its effects are to be carried"]
@@ -621,18 +564,6 @@ impl BoardDrive {
         }
         fx
     }
-}
-
-/// Where in `todo` issue `dragged` goes to stand just before `target`: the
-/// target's place once the dragged issue is taken out. None when dropped on
-/// itself, which moves nothing.
-fn place_before(todo: &[u64], dragged: u64, target: u64) -> Option<usize> {
-    if dragged == target {
-        return None;
-    }
-    todo.iter()
-        .filter(|&&n| n != dragged)
-        .position(|&n| n == target)
 }
 
 mod columns;
