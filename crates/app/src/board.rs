@@ -14,7 +14,7 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::Issues;
 use onehand_core::issues::drive::Change;
 use onehand_core::project::ProjectId;
-use onehand_core::task::{Grant, Origin, Starting};
+use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
 use std::path::{Path, PathBuf};
 
@@ -411,6 +411,10 @@ fn start(
                     project: project.clone(),
                     issue,
                 },
+                issue: Some(IssueRef {
+                    project: project.clone(),
+                    number: issue,
+                }),
                 grant: Grant::default(),
                 agent: None,
                 mode: None,

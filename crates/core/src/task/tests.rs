@@ -842,3 +842,31 @@ fn a_held_task_is_not_capped() {
     gone.sort();
     assert_eq!(gone, ["1"], "the held one is passed over");
 }
+
+#[test]
+fn a_task_names_the_issue_it_was_started_on() {
+    let mut t = task("t1");
+    assert_eq!(t.issue(), None);
+    t.issue = Some(IssueRef {
+        project: crate::project::ProjectId::of_folder("p1"),
+        number: 12,
+    });
+    let kept: serde_json::Value = serde_json::to_value(&t).unwrap();
+    assert_eq!(kept["issue"]["number"], 12);
+    let read: Task = serde_json::from_value(kept).unwrap();
+    assert_eq!(read.issue().unwrap().number, 12);
+}
+
+#[test]
+fn a_task_with_no_issue_writes_none_and_a_board_task_from_before_still_names_its_own() {
+    let t = task("t1");
+    let json = serde_json::to_value(&t).unwrap();
+    assert!(!json.as_object().unwrap().contains_key("issue"));
+    let project = crate::project::ProjectId::of_folder("p1");
+    let mut board = task("t2");
+    board.origin = Some(Origin::Board {
+        project: project.clone(),
+        issue: 7,
+    });
+    assert_eq!(board.issue(), Some(IssueRef { project, number: 7 }));
+}

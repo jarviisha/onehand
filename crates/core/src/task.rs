@@ -160,10 +160,20 @@ pub struct Task {
     /// still says so after the schedule is renamed or deleted.
     #[serde(default)]
     pub(crate) origin: Option<Origin>,
+    /// The issue it was started on, apart from what started it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) issue: Option<IssueRef>,
     /// What its sessions' agent may use of onehand's tools, copied from what
     /// started it, so a Retry or a Resume is never given more.
     #[serde(default)]
     pub(crate) grant: Grant,
+}
+
+/// An issue of a project, by the project's own number for it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct IssueRef {
+    pub project: crate::project::ProjectId,
+    pub number: u64,
 }
 
 /// What started a task, when it was not a person.
@@ -245,6 +255,18 @@ impl Task {
         }
     }
 
+    /// The issue it was started on: the one kept for it, else the one a board
+    /// pulled it for, which a task from before the issue was kept names only
+    /// there.
+    pub fn issue(&self) -> Option<IssueRef> {
+        self.issue.clone().or_else(|| {
+            self.board_issue().map(|(project, number)| IssueRef {
+                project: project.clone(),
+                number,
+            })
+        })
+    }
+
     /// A task of `template` on `brief`, its one run not started.
     pub fn new(id: String, template: Template, brief: Brief, setup: Setup) -> Self {
         Self {
@@ -256,6 +278,7 @@ impl Task {
             worktree_removed: false,
             source: Source::Workflow,
             origin: None,
+            issue: None,
             grant: Grant::default(),
         }
     }

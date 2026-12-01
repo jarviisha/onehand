@@ -768,6 +768,7 @@ fn starting(place: crate::workflow::Place) -> crate::task::Starting {
             closes: None,
         },
         origin: Origin::Tool,
+        issue: None,
         grant: Default::default(),
         agent: None,
         mode: None,
