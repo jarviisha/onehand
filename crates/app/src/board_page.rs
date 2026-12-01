@@ -32,9 +32,9 @@ use rows::{task_line, task_offers};
 pub(crate) struct BoardPage {
     /// The project whose board it shows; none before it is first shown.
     project: Option<ProjectId>,
-    /// The project's issues, as every view of them holds them, so an issue
-    /// an agent writes reaches the Backlog as it lands; with the file they
-    /// are kept in.
+    /// The project's issues, as every view of them holds them, so the rows'
+    /// titles and *Add issue…*'s picks follow an issue an agent writes as
+    /// it lands; with the file they are kept in.
     issues: Option<(PathBuf, onehand_issues::Held)>,
     _issues_seen: Option<Subscription>,
     /// One tab stop per row drawn, so the keyboard reaches each row's `⋯`.

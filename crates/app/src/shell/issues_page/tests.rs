@@ -263,7 +263,7 @@ fn an_unreadable_board_refuses_additions_up_front(cx: &mut TestAppContext) {
     assert_eq!(on.refused.as_deref(), Some("Its board cannot be read: bad"));
 }
 
-/// *Add to board* for a folder of no project in the window says so.
+/// *Add to board* for a folder of no project kept here says so.
 #[gpui::test]
 fn an_add_to_board_off_every_project_says_so(cx: &mut TestAppContext) {
     use onehand_issues::IssuesEvent;
@@ -276,6 +276,6 @@ fn an_add_to_board_off_every_project_says_so(cx: &mut TestAppContext) {
         })
     });
     cx.run_until_parked();
-    assert_eq!(refusals(&shell, cx), ["Its project is not in this window"]);
+    assert_eq!(refusals(&shell, cx), ["Its project is not kept here"]);
     let _ = std::fs::remove_dir_all(dir);
 }

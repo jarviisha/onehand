@@ -321,7 +321,7 @@ impl Board {
     }
 
     /// Whether `issue` stands in the Backlog.
-    pub fn in_backlog(&self, issue: u64) -> bool {
+    pub(crate) fn in_backlog(&self, issue: u64) -> bool {
         self.backlog.iter().any(|e| e.issue == issue)
     }
 

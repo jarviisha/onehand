@@ -96,7 +96,6 @@ pub(super) fn add_issue(
             Pick::Issue(number, title) => {
                 let (number, title, id) = (*number, title.clone(), id.clone());
                 let row = crate::controls::menu_row(move |_: &mut Window, _: &mut App| {
-                    let whole = title.clone();
                     div()
                         .id(SharedString::from(format!("board-add-{number}")))
                         .aria_label(format!("#{number} {title}"))
@@ -122,16 +121,7 @@ pub(super) fn add_issue(
                                 .truncate()
                                 .child(title.clone()),
                         )
-                        .tooltip(onehand_ui::tip(move |window, cx| {
-                            // Wrapping at the menu's least width (at the window's
-                            // own scale, not the page's zoom), so a long title
-                            // stays inside a narrow window.
-                            let whole = whole.clone();
-                            gpui_component::tooltip::Tooltip::element(move |_, _| {
-                                div().max_w(ADD_MENU_W).child(whole.clone())
-                            })
-                            .build(window, cx)
-                        }))
+                        .tooltip(onehand_ui::wrapping_tip(title.clone()))
                 });
                 menu.item(row.on_click(move |_, window: &mut Window, cx: &mut App| {
                     crate::board::add(&id, number, window, cx)

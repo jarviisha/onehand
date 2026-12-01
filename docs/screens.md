@@ -619,16 +619,15 @@ room and leaves the terminal as it is.
   acts but *Dismiss* (with a task), *Show issue*, that act, *Move to <next>*, *Move back to <previous>*, *Move to
   Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog* and *Remove from
   board*, the last in the danger ink; while its task works the moves are listed refusing,
-  and one into a full column refuses. The Backlog holds the issues a person added, in their order, an
-  issue's row (its title over `#N`) or its task's when its entry names one; its head ends in *Add
+  and one into a full column refuses. The Backlog holds the issues a person added, in their order, each
+  its issue's row (its title over `#N`), even when its entry keeps a task; its head ends in *Add
   issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
   in a slot of one width, and the title, cut to the menu's width, whole in its tooltip), 50 at
   most, then *N more: add them from the issue*, or *No open issue to add*; while the issues are
   read, or could not be, it refuses, saying why in its tooltip, and a line along the page's foot
   says how the read stands (*Reading the issues…*, or why the file could not be read, in
   the danger ink) while rows show `#N` for their titles. Picking one adds it last. An empty Backlog
-  says *No issues yet*. A Backlog row's `⋯` offers *Show task* and the Tasks page's acts but
-  *Dismiss* (with a task), *Show
+  says *No issues yet*. A Backlog row's `⋯` offers *Show
   issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
   danger ink; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog*
   and *Remove from board*. *Show issue* shows the issue in the Workbench's Issues mode. Every row

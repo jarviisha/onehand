@@ -72,7 +72,7 @@ impl BoardPage {
             }
         };
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        let backlog = self.backlog(id, board, &view, &title_of, picks, cx);
+        let backlog = self.backlog(id, board, &title_of, picks, cx);
         let mut columns = vec![backlog];
         let now = onehand_core::chat::now_secs();
         // Read once, from the library as it stands, before the rows borrow the
@@ -174,15 +174,15 @@ impl BoardPage {
         columns
     }
 
-    /// The Backlog: its entries in the person's order, each an issue's row or
-    /// its task's, *Add issue…* at its head offering `picks` (or why it
+    /// The Backlog: its entries in the person's order, each its issue's row
+    /// even when the entry keeps a task (no work starts from the Backlog, so
+    /// a task's acts are not offered there), *Add issue…* at its head offering `picks` (or why it
     /// cannot yet), and a line saying so when it holds none. A drop on a
     /// row puts the issue just before it, anywhere else last.
     fn backlog(
         &mut self,
         id: &ProjectId,
         board: &Board,
-        view: &crate::task::BoardView,
         title_of: &dyn Fn(u64) -> String,
         picks: Result<Vec<super::add::Pick>, String>,
         cx: &mut Context<Self>,
@@ -201,13 +201,7 @@ impl BoardPage {
                 };
                 let offered = offers(board, n, None, &standing);
                 let acts = row_acts(&page, id, board, n, &offered);
-                let row = (entry.task.as_deref())
-                    .and_then(|t| view.rows.get(t))
-                    .cloned();
-                let key = match &row {
-                    Some(row) => super::RowKey::Task(row.id.clone()),
-                    None => super::RowKey::Issue(n),
-                };
+                let key = super::RowKey::Issue(n);
                 // A drop before itself, or before the row after it, moves nothing.
                 let above = at.checked_sub(1).map(|i| entries[i].issue);
                 let still = std::iter::once(n).chain(above).collect();
@@ -221,13 +215,8 @@ impl BoardPage {
                         None => row,
                     }
                 };
-                match row {
-                    Some(row) => self.task_row(row, None, acts, None, drags, cx),
-                    None => {
-                        let line = (format!("#{n}"), crate::theme::meta_ink(cx));
-                        self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
-                    }
-                }
+                let line = (format!("#{n}"), crate::theme::meta_ink(cx));
+                self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
             })
             .collect();
         let empty = entries.is_empty();

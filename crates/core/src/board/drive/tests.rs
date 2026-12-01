@@ -77,6 +77,15 @@ fn add_todo_appends_once() {
 }
 
 #[test]
+fn add_todo_leaves_an_issue_in_the_backlog() {
+    let mut d = drive_with_todo(&[]);
+    let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
+    assert!(d.add_todo(&id(), 7, now()).is_empty());
+    assert!(todo_of(&d).is_empty());
+    assert_eq!(backlog_of(&d), [7]);
+}
+
+#[test]
 fn set_team_clamps() {
     let mut d = drive_with_todo(&[]);
     let _ = d.set_team(&id(), 0);

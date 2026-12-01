@@ -214,6 +214,8 @@ fn the_look_drops_closed_backlog_entries_no_task_works() {
     let got = look(&board, &issues(&[4], &[2, 5]), None, room(2), &yes, 5);
     let kept: Vec<u64> = got.board.backlog().iter().map(|e| e.issue).collect();
     assert_eq!(kept, [4, 5]);
+    assert_eq!(got.board.columns, board.columns);
+    assert_eq!(got.board.done(), board.done());
 }
 
 /// Nothing in the Backlog starts, whatever the first column's start.

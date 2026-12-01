@@ -495,6 +495,11 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   workflow, saved from a column's *Edit workflow*, leaves the column on the original; it is set in
   the column dialog. Their own is edited in place, so a copy of it is taken as a new workflow, not
   the column's.
+- **A closed issue sent back to the Backlog from Done stays there for good.** *Back to Backlog*
+  keeps the entry's task, and a look drops a closed issue only when no task is kept on its entry,
+  so the entry is never dropped; moved on to a workflow column it never starts, as its issue is
+  closed. *Remove from board* takes it off. Telling such an entry apart means the board knowing an
+  entry's state beyond where it stands, which it does not keep yet.
 - **A refused move on the board is said after the drop, not while dragging.** The line and the
   fill mark where a dragged issue would land, but not that the column there is full: the
   notification comes once it is dropped. A column's own rows do not scroll under a drag held

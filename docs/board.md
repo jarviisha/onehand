@@ -170,8 +170,9 @@ or could not be, it refuses and says why in its tooltip; a line along the page's
 read stands (*Reading the issues…*, or why it failed, in the danger ink). Picking one adds
 it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and needs
 no page open). An issue's own `⋯` offers *Add to board* too, by the same way, while its project
-has a board. An empty Backlog says *No issues yet*. A Backlog row is its issue's, or its task's
-when its entry names a kept one.
+has a board. An empty Backlog says *No issues yet*. A Backlog row is always its issue's: no work starts
+from the Backlog, so a task's acts are not offered there. A task its entry names stays kept on the
+entry and goes with the issue to the column it moves to next.
 
 **A row** is an issue's until a task works it, then the task's, which it opens. What it says
 under its title is core's (`board::line`, its `Line`'s words):
@@ -203,8 +204,7 @@ What it offers is core's too (`board::offers`), each with why it refuses:
 Start, every move and taking it off the board refuse while its task works (*It is at work: Stop it
 first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full
 column refuses; a start its column cannot make refuses with its reason. The moves stay listed, so
-the menu keeps its shape. A Backlog row offers *Show task* and the Tasks page's acts but *Dismiss*
-(on a task's row), *Show issue*, *Move to <first column>*, refusing while that column is full,
+the menu keeps its shape. A Backlog row offers *Show issue*, *Move to <first column>*, refusing while that column is full,
 *Move up* and *Move down* in the Backlog, refusing at its ends, and *Remove from board*; a Done row
 offers *Show issue*, *Back to Backlog* and *Remove from board*, after *Show task* on a task's row.
 A press goes through `BoardDrive::{place, start, back, remove}`, and what refuses it is said in a
@@ -302,7 +302,8 @@ changes nothing writes nothing (`Board::placed`). A refused drop says why in a n
   once (`Board::read_up`): it is a version 4 board in one shape, with an empty Backlog, and changes
   as any does.
 - **Version 3**, any columns but no Backlog, is read as version 4 at once with an empty Backlog,
-  everything else as it was; its To do stays in its first column.
+  everything else as it was; its To do stays in its first column. The file itself stays version 3
+  until the board's first change writes it as version 4.
 - **Version 4** is any board of the shape above.
 
 **A board an earlier build kept in `project.toml`** is moved into `board.toml` at the first start of

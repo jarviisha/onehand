@@ -380,13 +380,19 @@ impl BoardDrive {
         self.edit(id, true, |b| b.map(|b| b.with_team(team)))
     }
 
-    /// Put `issue` last in project `id`'s To do, unless it is there.
+    /// Put `issue` last in project `id`'s To do, unless it is on an entry
+    /// already (the Backlog, a column or Done): an issue is on one entry.
     #[must_use = "its effects are to be carried"]
     pub fn add_todo(&mut self, id: &ProjectId, issue: u64, now: Now) -> Vec<Effect> {
-        self.edit_todo(id, now, |todo| {
-            if !todo.contains(&issue) {
-                todo.push(issue);
-            }
+        self.edit(id, false, |board| {
+            board.map(|b| match b.on_entry(issue) {
+                true => b,
+                false => {
+                    let mut todo = b.todo();
+                    todo.push(issue);
+                    b.with_todo(&todo, now.secs)
+                }
+            })
         })
     }
 
@@ -453,21 +459,6 @@ impl BoardDrive {
             } => self.ended(&id, issue, &task, outcome.as_ref()),
             Input::TasksRead { tasks } => self.tasks_read(&tasks, now),
         }
-    }
-
-    fn edit_todo(
-        &mut self,
-        id: &ProjectId,
-        now: Now,
-        edit: impl FnOnce(&mut Vec<u64>),
-    ) -> Vec<Effect> {
-        self.edit(id, false, |board| {
-            board.map(|b| {
-                let mut todo = b.todo();
-                edit(&mut todo);
-                b.with_todo(&todo, now.secs)
-            })
-        })
     }
 
     /// Replace project `id`'s board by what `make` answers of it, written now
