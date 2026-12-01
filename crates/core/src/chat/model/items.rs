@@ -269,7 +269,7 @@ impl AskItem {
     }
 
     /// Whether `field` is the last question of the form — which is what turns
-    /// the card's forward button from *Next* into *Submit*, and what makes
+    /// the card's forward button from *Next* into *Send*, and what makes
     /// skipping it the end of the form rather than a step through it.
     pub fn is_last(&self, field: usize) -> bool {
         field + 1 >= self.req.fields.len()
@@ -335,7 +335,7 @@ impl AskItem {
     }
 
     /// A one-question single-select form: a click *is* the answer, so it
-    /// submits straight away instead of arming a Submit button (the shape
+    /// submits straight away instead of arming a Send button (the shape
     /// `AskUserQuestion` almost always takes).
     pub fn is_quick(&self) -> bool {
         matches!(self.req.fields.as_slice(), [f] if matches!(f.kind, ElicitKind::Select(_)))

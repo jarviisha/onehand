@@ -28,7 +28,7 @@ use onehand_ui::mark_slot;
 /// that works for a reader who does not separate red from green.
 pub(super) fn signal_hint(signal: Option<SessionSignal>) -> &'static str {
     match signal {
-        Some(SessionSignal::Lost) => "The agent went away — restart it from the session menu",
+        Some(SessionSignal::Lost) => "The agent went away; restart it from the session menu",
         Some(SessionSignal::Failed) => "The last turn ended on an error",
         Some(SessionSignal::AwaitingUser) => "Waiting for your answer",
         Some(SessionSignal::Busy) => "Working",

@@ -304,7 +304,7 @@ impl AgentSpec {
         let info = preset.info();
         let Some(binary) = find_command(info.binary, path, None) else {
             return Err(format!(
-                "`{}` is not on this machine — install it again, or remove {} in Settings ▸ Agents",
+                "`{}` is not on this machine: install it again, or remove {} in Settings ▸ Agents",
                 info.binary, self.name
             ));
         };

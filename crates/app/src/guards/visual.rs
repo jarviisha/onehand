@@ -153,7 +153,7 @@ struct Skip {
 }
 
 /// Every UI source's production lines, as (path, lines).
-fn production() -> Vec<(String, Vec<(usize, String)>)> {
+pub(super) fn production() -> Vec<(String, Vec<(usize, String)>)> {
     let sources = ui_sources();
     let test_only = test_only_files(&sources);
     sources

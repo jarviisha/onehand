@@ -175,6 +175,12 @@ minor bump may break any of them.
 
 ### The window
 
+- *Reduce motion* in Settings ▸ Appearance holds still what moves on its own: the shimmer over
+  what runs, the spinners, and the dialogs, popovers and toasts as they open and close. It is kept
+  as `reduce_motion` in `onehand.toml`.
+- A button says what it does: a question card's last answer reads *Send*, and the larger prompt
+  dialog's *Use prompt*. Words on screen join their clauses with a comma, a semicolon or a colon
+  rather than a dash.
 - Text sits on one scale of sizes and weights. A page's title and a dialog's are a step larger
   than the text around them and bold, as are an issue's or a task's title and *What are we
   building?*, so the name of the whole stands over the headings of the boxes under it. A heading

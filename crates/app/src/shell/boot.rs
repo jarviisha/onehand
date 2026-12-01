@@ -590,6 +590,7 @@ pub fn boot(cx: &mut App) {
     let (cfg, config_path) = AppConfig::load_resolved();
     let mono = cfg.font.monospace.clone();
     let appearance = cfg.appearance;
+    cx.set_reduce_motion(cfg.reduce_motion);
     let remote = cfg.remote.clone();
     crate::control::boot(&cfg.control);
     cx.set_global(Shared::from_config(cfg, config_path));

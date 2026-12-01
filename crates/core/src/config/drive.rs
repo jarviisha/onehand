@@ -36,6 +36,8 @@ pub const CHECK_WAIT: Duration = Duration::from_secs(90);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Setting {
     Appearance,
+    /// Whether what moves on its own is held still.
+    ReduceMotion,
     Agents,
     /// Whether a program outside onehand may use the tools.
     Outside,
@@ -50,6 +52,7 @@ pub enum Setting {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     Appearance(Appearance),
+    ReduceMotion(bool),
     Outside(bool),
     TelegramOn(bool),
     TelegramChats(Vec<String>),
@@ -64,6 +67,7 @@ pub enum Value {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Edit {
     Appearance(Appearance),
+    ReduceMotion(bool),
     Agents(Box<AgentEdit>),
     Outside(bool),
     Hosts(HostEdit),
@@ -76,6 +80,7 @@ impl Edit {
     pub fn apply(&self, cfg: &mut AppConfig) {
         match self {
             Self::Appearance(choice) => cfg.appearance = *choice,
+            Self::ReduceMotion(on) => cfg.reduce_motion = *on,
             Self::Agents(edit) => edit.apply(&mut cfg.agents),
             Self::Outside(on) => cfg.control.outside = *on,
             Self::Hosts(edit) => edit.apply(&mut cfg.hosts),
@@ -88,6 +93,7 @@ impl Edit {
     fn doing(&self) -> &'static str {
         match self {
             Self::Appearance(_) => "Saving the appearance",
+            Self::ReduceMotion(_) => "Saving the motion setting",
             Self::Agents(_) => "Saving the agents",
             Self::Outside(_) => "Saving outside control",
             Self::Hosts(_) => "Saving the hosts",
@@ -126,6 +132,8 @@ pub enum HostProbe {
 pub struct Settings {
     pub agents: Vec<AgentSpec>,
     pub appearance: Appearance,
+    /// Whether what moves on its own is held still.
+    pub reduce_motion: bool,
     /// What each agent offered when it last came up, by the spec it was
     /// started with. For this process only: a restart forgets, so an adapter
     /// upgraded meanwhile is looked at afresh.
@@ -300,6 +308,23 @@ impl SettingsDrive {
         fx
     }
 
+    /// Hold still what moves on its own, or let it move again, then write it.
+    pub fn set_reduce_motion(&mut self, on: bool) -> Vec<Effect> {
+        let before = self.settings.reduce_motion;
+        if before == on {
+            return Vec::new();
+        }
+        self.settings.reduce_motion = on;
+        let mut fx = vec![Effect::Show(Value::ReduceMotion(on))];
+        fx.push(self.write(
+            Setting::ReduceMotion,
+            Value::ReduceMotion(before),
+            Value::ReduceMotion(on),
+            Edit::ReduceMotion(on),
+        ));
+        fx
+    }
+
     /// Hold outside control `on` at once, from `before`, then write it.
     /// Whether it is held is the tools' drive's to keep; this keeps its save.
     pub fn set_outside(&mut self, before: bool, on: bool) -> Vec<Effect> {
@@ -403,6 +428,11 @@ impl SettingsDrive {
         }
     }
 
+    /// Take the motion setting as the config file was read at launch.
+    pub fn know_reduce_motion(&mut self, on: bool) {
+        self.settings.reduce_motion = on;
+    }
+
     /// Take what the file kept of each agent, read at launch.
     pub fn know_facts(&mut self, file: super::FactsFile) {
         self.settings.facts = file;
@@ -477,6 +507,7 @@ impl SettingsDrive {
                 for value in back {
                     match &value {
                         Value::Appearance(choice) => self.settings.appearance = *choice,
+                        Value::ReduceMotion(on) => self.settings.reduce_motion = *on,
                         Value::Outside(_) | Value::TelegramOn(_) | Value::TelegramChats(_) => {}
                         Value::Agents | Value::Hosts => continue,
                     }

@@ -83,6 +83,9 @@ pub(crate) fn carry_settings(fx: Vec<Effect>, window: &mut Window, cx: &mut App)
             Effect::Show(Value::Appearance(choice)) => {
                 crate::shell::apply_appearance(choice, Some(&mut *window), cx)
             }
+            // The window toolkit's own flag: its animations, and the
+            // library's spinners and shimmer, stand still while it is set.
+            Effect::Show(Value::ReduceMotion(on)) => cx.set_reduce_motion(on),
             Effect::Show(value @ Value::Outside(_)) => {
                 onehand_core::control::link::shown(&mut crate::control::drive(), &value);
                 cx.refresh_windows();
