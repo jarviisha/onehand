@@ -197,13 +197,24 @@ fn an_answer_for_another_selection_is_dropped(cx: &mut TestAppContext) {
     .into();
     let rig = rig("dropped", TWO_OPEN, work, &TWO_PRS_ON, cx);
     select(&rig, 1, cx);
+    let first = pr_read(&rig, cx).unwrap().key;
     select(&rig, 2, cx);
-    assert!(pr_read(&rig, cx).is_none_or(|r| r.key.0 != "task-of-1"));
-    settle(cx, |_| TWO_PRS.pull_request_reads() == 2);
-    read_landed(&rig, cx);
+    // The first read lands late, after the second selection is in hand.
+    rig.view.update(cx, |view, cx| {
+        view.landed(&first, Err("stale".into()), cx);
+    });
     let held = pr_read(&rig, cx).unwrap();
     assert_eq!(held.key.0, "task-of-2");
-    let url = held.read.unwrap().unwrap().unwrap().url;
+    assert!(held.read.is_none(), "the stale answer was kept");
+    settle(cx, |_| TWO_PRS.pull_request_reads() == 2);
+    read_landed(&rig, cx);
+    let url = pr_read(&rig, cx)
+        .unwrap()
+        .read
+        .unwrap()
+        .unwrap()
+        .unwrap()
+        .url;
     assert_eq!(url, "https://forge/pr/2");
 }
 
@@ -251,4 +262,37 @@ fn pressing_a_tasks_act_tells_the_shell_which_task(cx: &mut TestAppContext) {
         rig.told.borrow().last(),
         Some(IssuesEvent::Task { id, act: Act::Stop }) if id == "t1"
     ));
+}
+
+#[gpui::test]
+fn the_pull_request_opens_at_the_kept_address_before_its_read_lands(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("kept-unread", TWO_OPEN, work, &OPEN_PR_ON, cx);
+    let doing = select(&rig, 1, cx);
+    assert!(doing.pr.as_ref().is_some_and(|pr| pr.read.is_none()));
+    let window = cx.add_empty_window();
+    press(&rig, Act::OpenPullRequest, &doing, window);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://forge/kept/1"));
+}
+
+#[gpui::test]
+fn the_pull_request_opens_at_the_kept_address_after_its_read_fails(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("kept-failed", TWO_OPEN, work, &NOT_SIGNED_IN_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::OpenPullRequest, &doing, window);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://forge/kept/1"));
+}
+
+#[gpui::test]
+fn a_pull_request_with_no_address_known_says_so(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("no-address", TWO_OPEN, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::OpenPullRequest, &doing, window);
+    assert!(rig.view.read_with(cx, |view, _| view.failed.is_some()));
 }

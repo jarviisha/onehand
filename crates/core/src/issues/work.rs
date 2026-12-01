@@ -22,6 +22,9 @@ pub struct Worked {
     pub workflow: String,
     pub work: Work,
     pub pull_request: Option<PrAsk>,
+    /// The pull request its last run kept when it opened or took one up:
+    /// an address to open before the forge has been asked.
+    pub kept: Option<crate::workflow::PrOpened>,
 }
 
 /// All the work on one issue.
@@ -64,6 +67,7 @@ pub fn of_file<'a>(
                     .unwrap_or_default(),
                 work: Work::of(task, working, None),
                 pull_request: task.pull_request_ask(),
+                kept: task.runs.last().and_then(|r| r.pull_request.clone()),
             });
             let in_hand = worked.next();
             let earlier: Vec<Worked> = worked.collect();
@@ -126,6 +130,7 @@ pub mod fixture {
             workflow: task.runs[0].template.name.clone(),
             work: Work::of(task, working, None),
             pull_request: task.pull_request_ask(),
+            kept: task.runs[0].pull_request.clone(),
         }
     }
 

@@ -98,3 +98,18 @@ fn a_board_task_from_before_is_found_by_its_origin() {
     });
     assert_eq!(of(&[task])[&9].in_hand.as_ref().unwrap().task, "t1");
 }
+
+#[test]
+fn the_pull_request_a_run_kept_is_carried() {
+    let mut task = task_on(p1(), 3, "t1", 1);
+    task.runs[0].pull_request = Some(crate::workflow::PrOpened {
+        number: 7,
+        url: "https://forge/pr/7".into(),
+    });
+    let by = of(&[task, task_on(p1(), 4, "t2", 1)]);
+    assert_eq!(
+        by[&3].in_hand.as_ref().unwrap().kept.as_ref().unwrap().url,
+        "https://forge/pr/7"
+    );
+    assert!(by[&4].in_hand.as_ref().unwrap().kept.is_none());
+}

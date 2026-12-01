@@ -68,17 +68,27 @@ impl IssuesView {
                     .background_executor()
                     .spawn(async move { read_pull_request_blocking(connectors, &ask) })
                     .await;
-                let _ = view.update(cx, |view: &mut Self, cx| {
-                    if let Some(held) = view.pr.as_mut().filter(|held| held.key == key) {
-                        held.read = Some(read);
-                        cx.notify();
-                    }
-                });
+                let _ = view.update(cx, |view: &mut Self, cx| view.landed(&key, read, cx));
             })
             .detach();
         }
         let pr = self.pr.clone().filter(|read| read.key == key);
         (work, pr)
+    }
+
+    /// The forge's answer for the pull request of `key`: kept only if that
+    /// is still the one in hand, since another selection may have replaced
+    /// it while the read was on its way.
+    pub(super) fn landed(
+        &mut self,
+        key: &(String, String),
+        read: Result<Option<PullRequest>, String>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(held) = self.pr.as_mut().filter(|held| held.key == *key) {
+            held.read = Some(read);
+            cx.notify();
+        }
     }
 
     /// Read the pull request again, the next time the issue is drawn.

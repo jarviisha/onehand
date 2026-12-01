@@ -136,7 +136,7 @@ pub(super) struct Pressed {
     /// The task in hand, which a task's act is about.
     task: Option<String>,
     /// Where the pull request is, once read.
-    url: Option<String>,
+    pub(super) url: Option<String>,
 }
 
 impl Pressed {
@@ -150,7 +150,11 @@ impl Pressed {
                 .pr
                 .as_ref()
                 .and_then(|pr| pr.read.as_ref()?.as_ref().ok()?.as_ref())
-                .map(|pr| pr.url.clone()),
+                .map(|pr| pr.url.clone())
+                .or_else(|| {
+                    let kept = doing.work.in_hand.as_ref()?.kept.as_ref()?;
+                    Some(kept.url.clone())
+                }),
         }
     }
 
@@ -185,8 +189,17 @@ impl Pressed {
                 }
             }
             Act::OpenPullRequest => {
-                if let Some(url) = self.url {
-                    cx.open_url(&url);
+                match self.url {
+                    Some(url) => cx.open_url(&url),
+                    // Neither the forge nor the run gave an address: said,
+                    // not swallowed.
+                    None => {
+                        view.failed = Some((
+                            "Opening the pull request",
+                            "No address for it is known yet".into(),
+                        ));
+                        cx.notify();
+                    }
                 }
             }
             Act::Refresh => view.refresh_pr(cx),
