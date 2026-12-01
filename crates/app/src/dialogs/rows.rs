@@ -107,7 +107,7 @@ fn row_shell(
 }
 
 /// A name cut where its room ends, said whole in its tooltip.
-pub(crate) fn name_tipped(
+fn name_tipped(
     id: impl Into<gpui::ElementId>,
     name: impl Into<SharedString>,
 ) -> gpui::Stateful<gpui::Div> {

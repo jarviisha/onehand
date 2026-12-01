@@ -46,7 +46,7 @@ pub(crate) use build_host::build_host;
 pub(crate) use column::column;
 pub(crate) use offload::offload;
 pub(crate) use route::route;
-pub(crate) use rows::{issue_row, mark_row, name_tipped, page_row};
+pub(crate) use rows::{issue_row, mark_row, page_row};
 
 /// How tall a form's details field stands: a paragraph in view.
 const DETAILS_H: gpui::Rems = gpui::rems(8.);
