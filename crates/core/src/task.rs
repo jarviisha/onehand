@@ -176,6 +176,17 @@ pub struct IssueRef {
     pub number: u64,
 }
 
+/// What it takes to read a task's pull request: where the branch was pushed
+/// from and the forge it went to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrAsk {
+    pub task: String,
+    pub run: String,
+    pub repo: std::path::PathBuf,
+    pub branch: String,
+    pub forge: String,
+}
+
 /// What started a task, when it was not a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -264,6 +275,21 @@ impl Task {
                 project: project.clone(),
                 number,
             })
+        })
+    }
+
+    /// What to read its pull request by: only for a task that opened one,
+    /// on a branch a forge serves.
+    pub fn pull_request_ask(&self) -> Option<PrAsk> {
+        if !self.opened_pull_request() {
+            return None;
+        }
+        Some(PrAsk {
+            task: self.id.clone(),
+            run: self.runs.last()?.id.clone(),
+            repo: self.setup.repo.clone(),
+            branch: self.setup.branch.clone()?,
+            forge: self.setup.forge.clone()?,
         })
     }
 

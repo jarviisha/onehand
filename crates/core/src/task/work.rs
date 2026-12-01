@@ -5,8 +5,8 @@
 //! view cannot decide it twice. Nothing is stored: every line is worked out
 //! from the task and its runs.
 
-use super::{Group, Task, Working};
-use crate::connector::{PrState, PullRequest};
+use super::{Group, PrAsk, Task, Working};
+use crate::connector::{CheckState, Connector, PrState, PullRequest};
 use crate::workflow::{Failure, Outcome, Run, StepKind, Stop};
 
 pub mod list;
@@ -157,6 +157,49 @@ impl Work {
             Group::Ended | Group::Finished => false,
         }
     }
+}
+
+/// The pull request `ask` names, as its forge has it now; blocking, so off
+/// the UI thread.
+pub fn read_pull_request_blocking(
+    connectors: &'static [&'static dyn Connector],
+    ask: &PrAsk,
+) -> Result<Option<PullRequest>, String> {
+    crate::connector::named(connectors, &ask.forge)
+        .ok_or_else(|| format!("{} is not set up here", ask.forge))?
+        .pull_request_for_blocking(&ask.repo, &ask.branch)
+}
+
+/// A pull request as one line: its number and state, then what stands in
+/// its way. Checks are said only while it is open; a failing one wins over
+/// a running one, and a conflict comes last.
+pub fn pull_request_said(pr: &PullRequest) -> String {
+    let mut said = format!("#{} · ", pr.number);
+    match (pr.state, pr.draft) {
+        (PrState::Merged, _) => return said + "merged",
+        (PrState::Closed, _) => return said + "closed, not merged",
+        (PrState::Open, true) => said += "draft",
+        (PrState::Open, false) => said += "open",
+    }
+    let failing = pr
+        .checks
+        .iter()
+        .filter(|c| c.state == CheckState::Failed)
+        .count();
+    if failing > 0 {
+        said += &format!(
+            " · {failing} check{} failing",
+            if failing == 1 { "" } else { "s" }
+        );
+    } else if pr.checks.iter().any(|c| c.state == CheckState::Pending) {
+        said += " · checks running";
+    } else if !pr.checks.is_empty() {
+        said += " · checks passing";
+    }
+    if pr.conflicting {
+        said += " · conflicts with its base";
+    }
+    said
 }
 
 fn stand(

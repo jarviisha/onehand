@@ -831,3 +831,140 @@ fn out_of_time_counts_the_extension_in_what_it_was_given() {
         "It worked 1h 30m of the 1h 30m it was given."
     );
 }
+
+fn pr_with(state: PrState, draft: bool, checks: &[CheckState]) -> PullRequest {
+    PullRequest {
+        number: 12,
+        checks: checks
+            .iter()
+            .map(|&state| crate::connector::Check {
+                name: "ci".into(),
+                state,
+                link: None,
+            })
+            .collect(),
+        ..pr(state, draft)
+    }
+}
+
+#[test]
+fn a_pull_request_reads_as_one_line() {
+    use CheckState::{Failed, Passed, Pending};
+    let said =
+        |state, draft, checks: &[CheckState]| pull_request_said(&pr_with(state, draft, checks));
+    assert_eq!(said(PrState::Open, false, &[]), "#12 · open");
+    assert_eq!(said(PrState::Open, true, &[]), "#12 · draft");
+    assert_eq!(said(PrState::Merged, false, &[]), "#12 · merged");
+    assert_eq!(
+        said(PrState::Closed, false, &[]),
+        "#12 · closed, not merged"
+    );
+    assert_eq!(said(PrState::Merged, false, &[Failed]), "#12 · merged");
+    assert_eq!(
+        said(PrState::Open, false, &[Passed, Passed]),
+        "#12 · open · checks passing"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Passed, Pending]),
+        "#12 · open · checks running"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Failed, Pending, Failed]),
+        "#12 · open · 2 checks failing"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Failed]),
+        "#12 · open · 1 check failing"
+    );
+    let conflicting = PullRequest {
+        conflicting: true,
+        ..pr_with(PrState::Open, false, &[])
+    };
+    assert_eq!(
+        pull_request_said(&conflicting),
+        "#12 · open · conflicts with its base"
+    );
+}
+
+fn opened(branch: Option<&str>, forge: Option<&str>, did: bool) -> Task {
+    let mut t = task_on_branch(branch, forge);
+    if did {
+        t.runs[0].pull_request = Some(crate::workflow::PrOpened {
+            number: 1,
+            url: String::new(),
+        });
+    }
+    t
+}
+
+fn task_on_branch(branch: Option<&str>, forge: Option<&str>) -> Task {
+    let mut t = Task::new(
+        "t1".into(),
+        forge_flow(),
+        Brief {
+            title: "x".into(),
+            body: String::new(),
+            instructions: None,
+            closes: None,
+        },
+        Setup {
+            repo: PathBuf::from("/repo"),
+            dir: PathBuf::from("/repo"),
+            branch: branch.map(Into::into),
+            agent: None,
+            check: None,
+            mode: None,
+            forge: forge.map(Into::into),
+        },
+    );
+    t.id = "t1".into();
+    t
+}
+
+#[test]
+fn a_pull_request_is_asked_for_only_when_one_was_opened_on_a_forge() {
+    assert!(opened(Some("b"), Some("Forge"), false)
+        .pull_request_ask()
+        .is_none());
+    assert!(opened(Some("b"), None, true).pull_request_ask().is_none());
+    assert!(opened(None, Some("Forge"), true)
+        .pull_request_ask()
+        .is_none());
+    let ask = opened(Some("b"), Some("Forge"), true)
+        .pull_request_ask()
+        .unwrap();
+    assert_eq!(
+        (ask.task.as_str(), ask.branch.as_str(), ask.forge.as_str()),
+        ("t1", "b", "Forge")
+    );
+}
+
+static HOLDS: crate::connector::fake::Fake = crate::connector::fake::Fake {
+    pulls: &[("b", PrState::Open, "https://forge/pr/1")],
+    ..crate::connector::fake::Fake::SERVING
+};
+static CONNECTORS: [&dyn Connector; 1] = [&HOLDS];
+
+#[test]
+fn a_pull_request_is_read_from_its_forge_and_an_unknown_forge_says_so() {
+    let ask = opened(Some("b"), Some("Forge"), true)
+        .pull_request_ask()
+        .unwrap();
+    let read = read_pull_request_blocking(&CONNECTORS, &ask)
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.url, "https://forge/pr/1");
+    let other = PrAsk {
+        branch: "none".into(),
+        ..ask.clone()
+    };
+    assert_eq!(read_pull_request_blocking(&CONNECTORS, &other), Ok(None));
+    let gone = PrAsk {
+        forge: "Gone".into(),
+        ..ask
+    };
+    assert_eq!(
+        read_pull_request_blocking(&CONNECTORS, &gone),
+        Err("Gone is not set up here".to_string())
+    );
+}

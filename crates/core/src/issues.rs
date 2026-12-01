@@ -23,6 +23,7 @@ pub mod drive;
 pub mod link;
 pub mod sync;
 pub mod template;
+pub mod work;
 
 /// Every issue a project has, and the number the next one takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
