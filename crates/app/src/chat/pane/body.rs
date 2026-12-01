@@ -432,7 +432,11 @@ impl ChatPane {
         // clipped viewport or is a constant that never heard of it.
         // And past the cards pinned over the composer, while any show, so
         // the rows under them can be scrolled clear.
-        let tail_pad = tail_room + self.cards_h.get();
+        let tail_pad = viewport::paintable_pad(
+            tail_room + self.cards_h.get(),
+            list_state.viewport_bounds().size.height,
+            LIST_HEAD.to_pixels(window.rem_size()),
+        );
         // How much room a composer popup has to open into: the well, less what
         // the composer and its rest already stand in.
         //

@@ -25,6 +25,9 @@ const AT_REST_SLACK: Pixels = px(1.);
 /// How far past the viewport the list lays rows out ahead of a scroll, so a
 /// wheel notch lands on rows already measured.
 const OVERDRAW: Pixels = px(512.);
+/// How much of the list the padding under the last run always leaves for rows,
+/// so the list still paints them; any row is taller.
+const ROW_SPACE: Pixels = px(1.);
 
 /// One cluster of activity: the muted line, and what is under it once opened.
 ///
@@ -163,6 +166,25 @@ pub struct TopRoom {
 fn room_for(floor: Pixels, cut: Pixels, measured: Option<Pixels>) -> Pixels {
     let bare = (floor - cut).max(Pixels::ZERO);
     measured.map_or(bare, |measured| measured.max(bare))
+}
+
+/// The padding under the last run, kept short of filling the list.
+///
+/// **A list whose padding fills it paints no row at all**: it only draws its
+/// items while its height exceeds the padding at both ends, so the room under
+/// a held prompt is not merely empty space to scroll into. A whole panel's
+/// worth of it — the room asked for before a turn has been measured — or a
+/// measured room plus the cards pinned over the composer blanked the whole
+/// transcript, a frame at a time while a turn's steps folded, and for good
+/// when it settled that way. A pixel short of the panel still holds a prompt
+/// at the top, since any row is taller than that.
+///
+/// A list that has not measured itself yet (`well` of zero) is left alone.
+pub fn paintable_pad(pad: Pixels, well: Pixels, head: Pixels) -> Pixels {
+    if well <= Pixels::ZERO {
+        return pad;
+    }
+    pad.min((well - head - ROW_SPACE).max(Pixels::ZERO))
 }
 
 /// A prompt being kept at the top of the panel while its answer arrives.

@@ -395,6 +395,9 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A conversation no longer goes blank while a question is held at the top of the panel: the
+  room kept under the turn, with any cards pinned over the composer, could fill the whole list,
+  which then drew no row at all, a frame at a time as a turn's steps folded or for good.
 - Page forms, dialogs and Settings letter their controls' words at the size of the fields beside
   them: a form's buttons, pickers and segmented choices, a switch's words and a setting's plain
   value (such as *Beside the repository*) had stood a step or two larger. A switch's words now
