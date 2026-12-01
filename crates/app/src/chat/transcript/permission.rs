@@ -321,14 +321,17 @@ fn permission_footer(
             grows(crate::controls::action(("perm", i)))
                 .debug_selector(move || format!("perm-answer-{i}"))
                 // One primary per card, but on work that deletes, and it is the
-                // grant that expires with this call. "Always allow" is the same word with a far longer reach:
-                // drawn as loudly it is the one clicked by muscle memory, and the
-                // one that cannot be taken back from the card. It stays reachable
-                // on the neutral secondary fill -- a decision, not a reflex. The
-                // answer that dismisses is a quiet ghost, as Skip is.
+                // grant that expires with this call. "Always allow" is the same
+                // word with a far longer reach: drawn as loudly it is the one
+                // clicked by muscle memory, and the one that cannot be taken back
+                // from the card. It stays reachable one step quieter than the
+                // narrow grant, a decision rather than a reflex: on the neutral
+                // secondary fill, or on none where the narrow grant has taken that
+                // fill. The answer that dismisses is a quiet ghost, as Skip is.
                 .map(|b| match option.weight() {
                     PermissionWeight::AllowOnce if destroys => b.secondary(),
                     PermissionWeight::AllowOnce => b.primary(),
+                    PermissionWeight::AllowAlways if destroys => b.quiet(cx),
                     PermissionWeight::AllowAlways => b.secondary(),
                     PermissionWeight::Deny => b.quiet(cx),
                 })

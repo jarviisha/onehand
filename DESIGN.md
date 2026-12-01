@@ -246,8 +246,9 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
   sight, as that key reaches the card from anywhere in the conversation.
   The card holds the one primary while it shows, but for a permission for work that deletes
   (the protocol's `delete` kind): no answer is primary there, its grants say their words in
-  the danger ink (C-09), and Enter grants nothing. A question card always ends on *Skip*; one
-  asking a single pick-one question answers on the pick, its primary only for a typed answer.
+  the danger ink (C-09), *Always allow* on no fill, and Enter grants nothing. A question card
+  always ends on *Skip*; one asking a single pick-one question answers on the pick, its primary
+  only for a typed answer.
 
 ## Type, space and shape
 

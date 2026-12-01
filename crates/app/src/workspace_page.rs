@@ -403,11 +403,9 @@ impl WorkspacePage {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div()
-                                            .min_w_0()
-                                            .truncate()
-                                            .font_semibold()
-                                            .child(project.label.clone()),
+                                        crate::dialogs::name_tipped("name", project.label.clone())
+                                            .flex_initial()
+                                            .font_semibold(),
                                     )
                                     .children(
                                         rollup.map(|signal| crate::rail::signal_mark(signal, cx)),
