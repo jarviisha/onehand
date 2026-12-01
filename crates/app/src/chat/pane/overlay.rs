@@ -78,7 +78,7 @@ impl ChatPane {
                         .w_full()
                         .text_center()
                         .text_xl()
-                        .font_semibold()
+                        .font_weight(crate::tokens::TITLE_WEIGHT)
                         .text_color(cx.theme().foreground)
                         .child(super::greeting::GREETING),
                 )

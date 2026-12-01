@@ -92,7 +92,7 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
     let muted = cx.theme().muted_foreground;
     let line = |text: String, cx: &App| {
         div()
-            .text_sm()
+            .text_size(crate::tokens::CHROME_TEXT)
             .text_color(cx.theme().foreground)
             .child(text)
     };
@@ -147,7 +147,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
     let muted = cx.theme().muted_foreground;
     let line = |text: String, cx: &App| {
         div()
-            .text_sm()
+            .text_size(crate::tokens::CHROME_TEXT)
             .text_color(cx.theme().foreground)
             .child(text)
     };

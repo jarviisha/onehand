@@ -175,6 +175,11 @@ minor bump may break any of them.
 
 ### The window
 
+- Text sits on one scale of sizes and weights. A page's title and a dialog's are a step larger
+  than the text around them and bold, as are an issue's or a task's title and *What are we
+  building?*, so the name of the whole stands over the headings of the boxes under it. A heading
+  in an answer, a document or an issue's description takes one of those sizes rather than one of
+  its own, and a confirmation's title letters as every other dialog's does.
 - A project's page is where its sessions start. A project's row on the rail, and its tile on the
   overview, show its page even while it has sessions open, and every *New session* lands there
   with its place and agent picked; no session is made until a prompt is sent. The page carries a

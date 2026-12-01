@@ -102,6 +102,34 @@ pub const SCROLLBAR_THUMB_ACTIVE: Pixels = px(6.);
 /// window this full of rows.
 pub const CHROME_TEXT: Rems = rems(0.8125);
 
+/// A title at the top of a surface: a page's in its head, a dialog's. A step
+/// over the chrome size, so the title of the whole stands over the headings
+/// of the boxes under it, which share its weight; under the library's 16,
+/// which stood loud over rows at this density.
+pub const TITLE_TEXT: Rems = rems(0.9375);
+
+/// The weight of the title of a whole surface: a page's, a dialog's, the title
+/// of one thing read in full, the display heading. The heaviest text there
+/// is, and written here alone, so the heading of a box under a title, which
+/// is semibold, never stands as heavy as the title over it.
+pub const TITLE_WEIGHT: gpui::FontWeight = gpui::FontWeight::BOLD;
+
+/// A document's first heading: the size the title of one thing read whole
+/// takes, so the top of a document stands as that title does.
+pub const HEADING_TEXT: Rems = rems(1.125);
+
+/// The size a heading takes in a document read on a page or a dock, by its
+/// level: two steps of the type scale over the body, then one, then the
+/// body's own size, where weight alone tells a deep heading from its prose.
+/// A heading never prints at a size no other role takes.
+pub fn doc_heading(level: u8) -> Rems {
+    match level {
+        1 => HEADING_TEXT,
+        2 => TITLE_TEXT,
+        _ => CHROME_TEXT,
+    }
+}
+
 /// Text inside a small object, a step under the meta size: a plate's caption.
 /// The floor of chrome is the meta size, but what a small object holds scales
 /// with the object rather than stopping at that floor.

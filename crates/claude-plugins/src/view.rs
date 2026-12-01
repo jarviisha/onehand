@@ -387,7 +387,7 @@ impl PluginsView {
                                 .pt_3()
                                 .pb_1()
                                 .text_xs()
-                                .font_medium()
+                                .font_semibold()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(format!("Disabled · {}", off.len()))
                                 .into_any_element(),

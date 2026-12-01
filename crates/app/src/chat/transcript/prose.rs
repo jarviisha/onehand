@@ -1,7 +1,6 @@
 use super::fold_key;
 use super::metrics::{
-    CODE_BLOCK_PAD, FOLD_INDENT, HEADING_1, HEADING_2, MAX_CODE_BLOCK_H, PARAGRAPH_GAP, TEXT,
-    TEXT_SM, TIGHT_GAP,
+    CODE_BLOCK_PAD, FOLD_INDENT, MAX_CODE_BLOCK_H, PARAGRAPH_GAP, TEXT_SM, TIGHT_GAP,
 };
 use super::parts::{
     WorkingLine, copy_button, copy_turn_button, fold_box, fold_line, show_more, working_text,
@@ -144,15 +143,11 @@ pub(super) fn md_view(
 /// taken from the *current* rem size, which is the zoomed one inside a zoomed
 /// panel, and the code block's size is written in rems.
 pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
-    // Two steps up and one, then weight alone: an answer's headings are
-    // section marks inside one message, not the top of a document.
+    // An answer's headings step as a document's do: a heading at the prose's
+    // own size reads as a line of bold words, not as the mark of a section.
     let mut style = TextViewStyle::default()
         .paragraph_gap(PARAGRAPH_GAP)
-        .heading_font_size(|level, base| match level {
-            1 => base * HEADING_1,
-            2 => base * HEADING_2,
-            _ => base,
-        })
+        .heading_font_size(|level, rem| rem * crate::tokens::doc_heading(level).0)
         // Keep inline code distinct without putting a full-line-height square
         // behind it. `Some(transparent)` is intentional: `None` makes TextView
         // restore its filled fallback. Colour alone marks it, because the
@@ -182,7 +177,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
         // measured at the rem size it is drawn at.
         .table_cell(StyleRefinement::default().py_1p5().px_3())
         .table(sideways());
-    style.heading_base_font_size = window.rem_size() * TEXT.0;
+    style.heading_base_font_size = window.rem_size();
     style
 }
 

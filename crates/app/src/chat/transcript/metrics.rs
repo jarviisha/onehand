@@ -4,18 +4,11 @@ use gpui::{Rems, rems};
 ///
 /// The chrome's own size: a conversation is read line after line, but at a
 /// larger size the transcript outweighed the panels and controls around it.
-/// Fed to the markdown renderer's heading base as well, so an answer's headings
-/// are scaled off the prose they sit in rather than off the app's base.
 pub(in crate::chat) const TEXT: Rems = rems(0.8125);
 /// One step under the reading size: the record of how an answer got made.
 /// Activity lines, a thought's reasoning, code and every well of machine text
 /// take it, so what the agent did reads quieter than what it said.
 pub(in crate::chat) const TEXT_SM: Rems = rems(0.75);
-/// An answer's first two heading levels over its body; below them a heading
-/// is told apart by weight alone, so a deep one never prints smaller than the
-/// prose it names.
-pub(super) const HEADING_1: f32 = 1.25;
-pub(super) const HEADING_2: f32 = 1.125;
 /// How tall a fenced block in an answer stands before it is clipped, rather
 /// than pushing the rest of the answer off the screen; the corner of a block
 /// it clips says how many lines it holds and opens them whole.

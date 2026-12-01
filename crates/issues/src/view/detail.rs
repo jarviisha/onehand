@@ -21,14 +21,6 @@ use onehand_ui::{action, card_box, middle_ink, row, status_ink, tab_chip};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
-/// A description's headings on the type scale: the first at `text_lg`, the
-/// second at `text_base`, the rest at the body's `text_sm`, told apart by
-/// weight. Numbers rather than the style methods because the renderer asks a
-/// size of each level.
-const HEADING_1: Rems = rems(1.125);
-const HEADING_2: Rems = rems(1.);
-const HEADING_REST: Rems = rems(0.875);
-
 /// The slot an activity entry's age stands in, so every entry's words start
 /// on one edge whether it says *2m* or *11mo*.
 const AGE_W: Rems = rems(2.5);
@@ -121,7 +113,7 @@ pub(super) fn issue_view(
     // a title's leading.
     let title = div()
         .text_lg()
-        .font_semibold()
+        .font_weight(onehand_ui::tokens::TITLE_WEIGHT)
         .line_height(gpui::relative(LEADING_TIGHT))
         .child(issue.title().to_string());
 
@@ -598,13 +590,7 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
             background_color: Some(theme.muted),
             ..HighlightStyle::default()
         })
-        .heading_font_size(|level, rem| {
-            rem * match level {
-                1 => HEADING_1.0,
-                2 => HEADING_2.0,
-                _ => HEADING_REST.0,
-            }
-        });
+        .heading_font_size(|level, rem| rem * onehand_ui::tokens::doc_heading(level).0);
     style.heading_base_font_size = rem;
     style
 }

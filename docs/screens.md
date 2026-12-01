@@ -174,7 +174,7 @@ the header already offer.
 ## Empty session
 
 While a connected session's transcript holds nothing and nothing stands above the composer, the
-pane under the header holds a heading, *What are we building?*, semibold at the display size and
+pane under the header holds a heading, *What are we building?*, bold at the display size and
 centred, with the composer directly under it, the two centred together from top to bottom; the
 composer is itself, as wide and holding what it always does. The first item moves the composer to
 its foot under the transcript. The header stays as it is. While the session connects or failed
@@ -404,7 +404,7 @@ room and leaves the terminal as it is.
 - A project's page, reached by its row or with no session open, shows, from the top: a head (the project's name, its path and git line
   under it on one line, the path cut from its start (a host's from its middle, so the host's name
   stays) before the git line is cut, the path whole in its tooltip, then at the end the *Builds* chip, the board link on a project with a board (*Board · N running · M to do · K waiting for you*, each part left out at zero, so *Board* alone or *Board · 2 to do*; its tooltip *Show the project's board*) and *Run check* (spinning while a check runs)); then *What are we building?*,
-  semibold and centred, over the page's composer: an edged card as the session's, its field, then
+  bold and centred, over the page's composer: an edged card as the session's, its field, then
   `+` (a menu: *Attach files…*, the native picker; *Mention a file* and *Run a slash command*,
   which type `@` and `/` from code), the agent chip (*Agent*, each configured agent, the one picked ticked; the first while none is
   picked or the one picked is gone), then what that agent offered when a session of it last

@@ -43,13 +43,6 @@ fn sides(width: Rems, rem: gpui::Pixels) -> (Rems, Rems) {
     (rems(side), rems(side.max(bar)))
 }
 
-/// A document's headings on the type scale: `text_lg`, `text_base`, then the
-/// body's own size, so a deep heading is told apart by weight. The renderer
-/// asks a size of each level and keeps its own weights.
-const HEADING_1: Rems = rems(1.125);
-const HEADING_2: Rems = rems(1.);
-const HEADING_REST: Rems = rems(0.875);
-
 /// One project root's document view: what was found, what is folded away, and
 /// what is being read.
 ///
@@ -399,13 +392,7 @@ fn doc_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
                 // edit in one place rather than a block that quietly disappears.
                 .bg(cx.theme().secondary),
         )
-        .heading_font_size(|level, rem| {
-            rem * match level {
-                1 => HEADING_1.0,
-                2 => HEADING_2.0,
-                _ => HEADING_REST.0,
-            }
-        });
+        .heading_font_size(|level, rem| rem * tokens::doc_heading(level).0);
     style.heading_base_font_size = rem;
     style
 }

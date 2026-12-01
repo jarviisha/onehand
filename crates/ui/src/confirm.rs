@@ -119,7 +119,7 @@ pub fn confirm_either_on<T: 'static>(
                     true
                 })
             })
-            .title(ask.title.clone())
+            .title(crate::surface_title(ask.title.clone()))
             .description(ask.description.clone())
             .when(!ask.lines.is_empty(), |alert| {
                 alert.child(
