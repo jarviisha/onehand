@@ -246,8 +246,9 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
   sight, as that key reaches the card from anywhere in the conversation.
   The card holds the one primary while it shows, but for a permission for work that deletes
   (the protocol's `delete` kind): no answer is primary there, its grants say their words in
-  the danger ink (C-09), and Enter grants nothing. A question card always ends on *Skip*; one
-  asking a single pick-one question answers on the pick, its primary only for a typed answer.
+  the danger ink (C-09), *Always allow* on no fill, and Enter grants nothing. A question card
+  always ends on *Skip*; one asking a single pick-one question answers on the pick, its primary
+  only for a typed answer.
 
 ## Type, space and shape
 
@@ -262,21 +263,31 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
 | A control's words (`.short()`) | `.text_xs()` |
 | Reading text: the transcript, the composer's field, a document | the chrome size on the reading leading: the transcript's `TEXT`, `CHROME_TEXT` elsewhere |
 | The transcript's record: activity, thoughts, notices, a card's question | a step under the reading size, the transcript's `TEXT_SM` |
-| A heading in reading text | a step up the scale per level, two at most; then the body's size |
-| A page's title, in its head | `CHROME_TEXT`, semibold |
+| A heading in reading text | a size another role takes, never one of its own: `HEADING_TEXT`, then `TITLE_TEXT`, then the body's size (`doc_heading`), in a document and in an answer alike |
+| A title at the top of a surface: a page's in its head, a dialog's | `TITLE_TEXT`, a step over the chrome size |
 | The title of one thing read in full (an issue, a task) | `.text_lg()` |
 | The empty session's heading, the display size | `.text_xl()` |
 
-- Checked by: test `the_sizes_are_the_listed_ones` for each constant's value; review for the role.
+- Checked by: test `the_sizes_are_the_listed_ones` for each constant's value; lint for a size no
+  role takes (`.text_sm()`, `.text_base()`, `.text_2xl()` and up); review for the role.
 
-#### T-02 Weight carries hierarchy before size
+#### T-02 Weight says what kind of thing the words are
+
+| Role | Weight |
+|---|---|
+| What is read: a body, meta, a second line, a control's words, a session's title | regular |
+| The name of one thing among its like: a list row's name and the column read down the list, a page row, a project's row or tile, a name in a header, a field's title, a badge's words | `font_medium` |
+| The heading of a group: a box's or a card's title, a group's heading in a form, a section's label, the rail's workspace row and its *Sessions* head, a transcript card's or a notice's title; and the run a search matched in a menu row | `font_semibold` |
+| The title of a whole surface: a page's, a dialog's, the title of one thing read in full, the display heading | `TITLE_WEIGHT`, bold |
 
 - When: a name, a title or a heading has to stand apart from the text around it.
-- Then: `font_medium` for a name in a header, and for a list page's row name and the column read
-  down the list; `font_semibold` for a page's title and any other title or heading. Nothing
-  bolder. Line height is gpui's, but `LEADING` for reading text and `LEADING_TIGHT` for a
-  wrapped title.
-- Checked by: review.
+- Then: the weight its role takes, and nothing heavier than a surface's title. Two levels that
+  stand next to each other never differ by medium against semibold alone: they differ in size,
+  in ink or in place as well. Line height is gpui's, but `LEADING` for reading text and
+  `LEADING_TIGHT` for a wrapped title.
+- Unless: a heading or bold words in reading text, which keep the weight their renderer gives.
+- Checked by: lint for the bold builders; guard `a_heavy_weight_is_written_in_one_place` for the
+  weight written out; review for the role.
 
 #### T-03 A row's weight is its kind's, never its being chosen
 

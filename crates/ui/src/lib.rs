@@ -58,7 +58,7 @@ pub use menu::{
 };
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
-pub use page::{page_head, page_search, page_top};
+pub use page::{page_head, page_search, page_top, surface_title};
 pub use prose::{no_code_label, unedged_code};
 pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};
 pub use row::{mark_slot, row, tree_row};

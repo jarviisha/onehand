@@ -14,5 +14,12 @@ disallowed-methods = [
     { path = "gpui::opaque_grey", reason = "a colour is written in the app's palette and read from the theme" },
     { path = "gpui_component::button::Button::new", reason = "a button is made with `onehand_ui::action`, which gives it the pointer and the corner" },
     { path = "gpui::Styled::cursor_pointer", reason = "the pointer is given by the shared builders, so it means a press will act" },
+    { path = "gpui::Styled::text_sm", reason = "text takes a size its role takes: the chrome size is `CHROME_TEXT`, and no role is lettered a step over it" },
+    { path = "gpui::Styled::text_base", reason = "text takes a size its role takes: a title at the top of a surface is `TITLE_TEXT`" },
+    { path = "gpui::Styled::text_2xl", reason = "text takes a size its role takes, and none is larger than the display size" },
+    { path = "gpui::Styled::text_3xl", reason = "text takes a size its role takes, and none is larger than the display size" },
+    { path = "gpui_component::StyledExt::font_bold", reason = "the bold weight is the title of a whole surface alone, written as `tokens::TITLE_WEIGHT`" },
+    { path = "gpui_component::StyledExt::font_extrabold", reason = "no text is heavier than the title of a surface" },
+    { path = "gpui_component::StyledExt::font_black", reason = "no text is heavier than the title of a surface" },
     { path = "gpui_component::Disableable::disabled", reason = "a button refuses with its reason (`Refuses::refuses`); a switch is locked with `Locked::locked`" },
 ]

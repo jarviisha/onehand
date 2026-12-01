@@ -427,6 +427,43 @@ fn a_colour_is_written_in_the_palette_alone() {
     );
 }
 
+/// A weight past semibold is written once, as the title of a surface.
+///
+/// The lint holds the named builders (`.font_bold()`); this holds the weight
+/// written out, which the lint cannot see. A weight given as a number is not
+/// seen either.
+#[test]
+fn a_heavy_weight_is_written_in_one_place() {
+    let heavy = [
+        "FontWeight::BOLD",
+        "FontWeight::EXTRA_BOLD",
+        "FontWeight::BLACK",
+    ];
+    let mut home = 0;
+    let mut offenders = Vec::new();
+    for (path, lines) in production() {
+        let tokens = path.ends_with("crates/ui/src/tokens.rs");
+        for (n, line) in lines {
+            if line.trim_start().starts_with("//") || !heavy.iter().any(|w| line.contains(w)) {
+                continue;
+            }
+            match tokens {
+                true => home += 1,
+                false => offenders.push(format!("{path}:{n}")),
+            }
+        }
+    }
+    assert_eq!(
+        home, 1,
+        "the title's weight is written once among the shared sizes"
+    );
+    assert!(
+        offenders.is_empty(),
+        "a weight past semibold at {offenders:?}: only the title of a surface is that \
+         heavy, and it takes `tokens::TITLE_WEIGHT`."
+    );
+}
+
 /// A size is written once, in a constant.
 ///
 /// A `px(` or `rems(` holding a number other than zero stands only in a

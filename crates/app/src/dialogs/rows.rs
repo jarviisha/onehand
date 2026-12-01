@@ -1,7 +1,10 @@
 //! The rows the workspace page lists issues, sessions and conversations
 //! with.
 
-use gpui::{App, InteractiveElement, IntoElement, ParentElement, Styled, div};
+use gpui::{
+    App, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
+    Styled, div,
+};
 use gpui_component::{ActiveTheme, StyledExt};
 
 /// One issue as a pressable row: how it is named — the forge's number, or
@@ -85,7 +88,8 @@ fn lead_slot(lead: impl IntoElement, cx: &App) -> gpui::Div {
 }
 
 /// What every row shape shares: a list row's surface, its head in a slot of
-/// its own, and its truncated title.
+/// its own, and its title, cut where the row is short and said whole in its
+/// tooltip.
 fn row_shell(
     id: impl Into<gpui::ElementId>,
     lead: gpui::Div,
@@ -99,5 +103,23 @@ fn row_shell(
         .gap_2()
         .w_full()
         .child(lead)
-        .child(div().flex_1().min_w_0().truncate().child(title))
+        .child(name_tipped("row-title", title))
+}
+
+/// A name cut where its room ends, said whole in its tooltip.
+fn name_tipped(
+    id: impl Into<gpui::ElementId>,
+    name: impl Into<SharedString>,
+) -> gpui::Stateful<gpui::Div> {
+    let name = name.into();
+    let whole = name.clone();
+    div()
+        .id(id)
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .child(name)
+        .tooltip(onehand_ui::tip(move |window, cx| {
+            gpui_component::tooltip::Tooltip::new(whole.clone()).build(window, cx)
+        }))
 }

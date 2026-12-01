@@ -254,7 +254,7 @@ impl Shell {
                             .child(line.clone())
                     }));
             alert
-                .title(format!("Retry {title}?"))
+                .title(onehand_ui::surface_title(format!("Retry {title}?")))
                 .description(said)
                 .children(menu)
                 .child(kept_view)
@@ -356,7 +356,9 @@ impl Shell {
                     });
                 }
             };
-            let alert = alert.title(format!("Retry {title} with current settings?"));
+            let alert = alert.title(onehand_ui::surface_title(format!(
+                "Retry {title} with current settings?"
+            )));
             // With no workflow to plan from, what blocks it is the whole
             // story, and an empty line would only push it down.
             let alert = match said.is_empty() {

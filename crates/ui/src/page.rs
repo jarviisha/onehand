@@ -14,12 +14,23 @@ use gpui::{
 use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
-/// A page's head, in its body: the page's name in the chrome size's
-/// semibold, a line under it in the muted ink at the meta size (what the page
-/// is for, then its facts), and its actions at the end, each `.short()`; a
-/// hairline under the whole, which says where the page's own content starts.
-/// Weight, not size, sets the name apart, so a page's head letters as the
-/// chrome around it does. The pane's header above it carries only chrome.
+/// The words of a title at the top of a surface, at the size and the weight
+/// such a title takes: a page's in its head, and the title of a surface whose
+/// frame the library draws (an alert, a sheet), over the library's own
+/// lettering of it.
+pub fn surface_title(words: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(crate::tokens::TITLE_TEXT)
+        .font_weight(crate::tokens::TITLE_WEIGHT)
+        .child(words.into())
+}
+
+/// A page's head, in its body: the page's name as a surface's title, a line
+/// under it in the muted ink at the meta size (what the page is for, then its
+/// facts), and its actions at the end, each `.short()`; a hairline under the
+/// whole, which says where the page's own content starts. Its size and its
+/// weight set the name over the headings of the boxes under it. The pane's
+/// header above it carries only chrome.
 pub fn page_head(
     title: impl Into<SharedString>,
     line: Option<AnyElement>,
@@ -42,12 +53,9 @@ pub fn page_head(
                 .flex_1()
                 .min_w_0()
                 .child(
-                    div()
+                    surface_title(title)
                         .debug_selector(|| "page-head-title".into())
-                        .truncate()
-                        .text_size(crate::tokens::CHROME_TEXT)
-                        .font_semibold()
-                        .child(title.into()),
+                        .truncate(),
                 )
                 .children(line.map(|line| {
                     div()

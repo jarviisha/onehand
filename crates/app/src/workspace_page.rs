@@ -368,6 +368,19 @@ impl WorkspacePage {
             .enumerate()
             .map(|(i, project)| {
                 let holds = holds(project, page.read.as_deref());
+                let place = match (&project.host, &project.git) {
+                    (Some(host), Some(git)) => format!("On {host} · {git}"),
+                    (Some(host), None) => format!("On {host}"),
+                    (None, Some(git)) => git.clone(),
+                    (None, None) => "Not a git repository".to_string(),
+                };
+                // The tile's hover says every line of it whole, so the lines
+                // the tooltip lies over are still read.
+                let said = [
+                    project.label.clone(),
+                    place.clone().into(),
+                    holds.clone().into(),
+                ];
                 let rollup = SessionSignal::most_urgent(
                     project.sessions.iter().filter_map(|(uid, _)| signal(*uid)),
                 );
@@ -406,21 +419,23 @@ impl WorkspacePage {
                                         div()
                                             .min_w_0()
                                             .truncate()
-                                            .font_semibold()
+                                            .font_medium()
                                             .child(project.label.clone()),
                                     )
                                     .children(
                                         rollup.map(|signal| crate::rail::signal_mark(signal, cx)),
                                     ),
                             )
-                            .child(muted_line(match (&project.host, &project.git) {
-                                (Some(host), Some(git)) => format!("On {host} · {git}"),
-                                (Some(host), None) => format!("On {host}"),
-                                (None, Some(git)) => git.clone(),
-                                (None, None) => "Not a git repository".to_string(),
-                            }))
+                            .child(muted_line(place))
                             .child(muted_line(holds)),
                     )
+                    .tooltip(onehand_ui::tip(move |window, cx| {
+                        let said = said.clone();
+                        gpui_component::tooltip::Tooltip::element(move |_, _| {
+                            div().v_flex().gap_0p5().children(said.iter().cloned())
+                        })
+                        .build(window, cx)
+                    }))
                     .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
                         cx.emit(WorkspacePageEvent::ShowProject(host.clone(), root.clone()));
                     }))

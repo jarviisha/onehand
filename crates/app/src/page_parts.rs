@@ -48,7 +48,7 @@ const PAGE_CARD: Rems = rems(22.);
 /// The height of a title row.
 const PAGE_TITLE_H: Rems = rems(1.75);
 
-/// A box on a page: its title in bold with a muted count beside it, an
+/// A box on a page: its title in semibold with a muted count beside it, an
 /// optional control at the far end, and whatever it holds below.
 pub(crate) fn page_card(
     title: impl IntoElement,
@@ -77,7 +77,7 @@ pub(crate) fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div
         }))
 }
 
-/// A page heading: the title in bold, a muted count beside it and an
+/// A box's heading: the title in semibold, a muted count beside it and an
 /// optional control at the far end.
 pub(crate) fn card_title(
     title: impl IntoElement,
