@@ -155,6 +155,15 @@ pub(crate) fn hold_place(task: Task, window: AnyWindowHandle, cx: &mut App) {
     });
 }
 
+/// Keep `task` as one read at boot is kept, doing nothing. For a test that
+/// needs a task that ran.
+#[cfg(test)]
+pub(crate) fn keep(task: Task, cx: &mut App) {
+    cx.update_global::<Tasks, _>(|t, _| {
+        let _ = t.drive.add(task);
+    });
+}
+
 /// Give the tasks' drive `command`, and carry out what it says.
 pub(crate) fn with_drive<R>(
     cx: &mut App,

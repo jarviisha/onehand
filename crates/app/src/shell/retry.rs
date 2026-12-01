@@ -528,7 +528,7 @@ impl Shell {
                 let id = id.clone();
                 cx.defer(move |cx| crate::task::extend_task(&id, cx));
             }
-            E::OpenIssue(issue) => self.open_issue_ref(issue, window, cx),
+            E::OpenIssue { issue, named } => self.open_issue_ref(issue, named, window, cx),
         }
         cx.notify();
     }

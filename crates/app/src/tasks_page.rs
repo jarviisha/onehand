@@ -43,6 +43,8 @@ pub(crate) struct TasksPage {
     /// through the cards moves no focus, and a page that held none would hear
     /// no key at all.
     focus: FocusHandle,
+    /// The forges a task's pull request is read from.
+    connectors: &'static [&'static dyn onehand_core::connector::Connector],
 }
 
 /// What the Tasks page asks of the window, which owns tasks' sessions,
@@ -69,8 +71,11 @@ pub(crate) enum TasksPageEvent {
     StopTask(String),
     /// Give task `id`'s run, which ran out of time, its timeout again.
     ExtendTask(String),
-    /// Show the issue a task works.
-    OpenIssue(onehand_core::task::IssueRef),
+    /// Show the issue a task works, `named` as its link names it.
+    OpenIssue {
+        issue: onehand_core::task::IssueRef,
+        named: String,
+    },
 }
 
 impl EventEmitter<TasksPageEvent> for TasksPage {}
@@ -101,6 +106,7 @@ impl TasksPage {
             filter: None,
             open: None,
             focus: cx.focus_handle(),
+            connectors: crate::features::connectors(),
         }
     }
 

@@ -968,3 +968,53 @@ fn a_pull_request_is_read_from_its_forge_and_an_unknown_forge_says_so() {
         Err("Gone is not set up here".to_string())
     );
 }
+
+/// A task's detail shows a way out for an ended task, and for a done one
+/// only when it opened a pull request; never for one still at work.
+#[test]
+fn a_way_out_is_shown_for_an_ended_task_and_a_done_one_with_a_pull_request() {
+    let failed = ended(
+        at(task("1", forge_flow(), Some("GitHub")), 3, 900),
+        Outcome::Failed("boom".into()),
+        None,
+    );
+    let way = way_out(&Work::of(&failed, None, None), PrSeen::Unread, 1_000).unwrap();
+    assert_eq!(way.said.as_deref(), Some("boom"));
+    assert_eq!((way.acts, way.primary), (Vec::new(), None));
+    let busy = at(task("1", forge_flow(), Some("GitHub")), 2, 900);
+    for working in [Working::Running, Working::Queued, Working::Waiting] {
+        let work = Work::of(&busy, Some(working), None);
+        assert_eq!(way_out(&work, PrSeen::Unread, 1_000), None, "{working:?}");
+    }
+    // Done, a pull request opened: the card is there while it is read, says
+    // where it stands once read, and offers to read again when that failed.
+    let done = ended(
+        at(opened(Some("b"), Some("GitHub"), true), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let work = Work::of(&done, None, None);
+    assert_eq!(work.group, Group::Finished);
+    let reading = way_out(&work, PrSeen::Unread, 1_000).unwrap();
+    assert_eq!(reading.said.as_deref(), Some("Reading the pull request…"));
+    let open_pr = pr(PrState::Open, false);
+    let open = way_out(&work, PrSeen::Read(Some(&open_pr)), 1_000).unwrap();
+    assert_eq!(open.said.as_deref(), Some("Review it on GitHub"));
+    assert_eq!((open.acts, open.primary), (Vec::new(), None));
+    // Merged, nothing left to say: still shown, for its pull request's line.
+    let merged_pr = pr(PrState::Merged, false);
+    let merged = way_out(&work, PrSeen::Read(Some(&merged_pr)), 1_000).unwrap();
+    assert_eq!(merged.said, None);
+    let failed_read = way_out(&work, PrSeen::Failed("gh: no network"), 1_000).unwrap();
+    assert_eq!(failed_read.acts, [Act::Refresh]);
+    assert_eq!(failed_read.primary, Some(Act::Refresh));
+    // Done without one: nothing.
+    let plain = ended(
+        at(opened(Some("b"), Some("GitHub"), false), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let work = Work::of(&plain, None, None);
+    assert_eq!(work.group, Group::Finished);
+    assert_eq!(way_out(&work, PrSeen::Unread, 1_000), None);
+}

@@ -71,11 +71,14 @@ mod issue {
     /// answer what the window refused, then the Workbench's mode and folder.
     fn open(
         issue: IssueRef,
+        named: &str,
         shell: &gpui::Entity<crate::shell::Shell>,
         cx: &mut gpui::VisualTestContext,
     ) -> (Vec<String>, bool, Option<std::path::PathBuf>) {
         cx.update(|window, cx| {
-            shell.update(cx, |shell, cx| shell.open_issue_ref(&issue, window, cx))
+            shell.update(cx, |shell, cx| {
+                shell.open_issue_ref(&issue, named, window, cx)
+            })
         });
         for _ in 0..200 {
             cx.run_until_parked();
@@ -127,24 +130,32 @@ mod issue {
             project: ProjectId::mint(915_099),
             number: 1,
         };
-        let (said, issues, _) = open(elsewhere, &shell, cx);
+        let (said, issues, _) = open(elsewhere, "#1", &shell, cx);
         assert_eq!(said, ["Its project is not in this window"]);
         assert!(!issues);
     }
 
+    /// Said as the task's link names the issue: here by the forge's
+    /// reference its brief closes, not the project's own number.
     #[gpui::test]
-    fn a_number_its_file_no_longer_keeps_is_said(cx: &mut TestAppContext) {
+    fn a_number_its_file_no_longer_keeps_is_said_as_the_link_names_it(cx: &mut TestAppContext) {
+        use onehand_core::issues::work::fixture;
         let (shell, project, cx) = kept(915_002, cx);
-        let gone = IssueRef { project, number: 9 };
-        let (said, issues, _) = open(gone, &shell, cx);
-        assert_eq!(said, ["Issue #9 is not kept here any more"]);
+        let task = fixture::on_issue(
+            fixture::done_task("t", "b", "Forge"),
+            IssueRef { project, number: 9 },
+            Some("#409"),
+        );
+        let named = task.issue_named().unwrap();
+        let (said, issues, _) = open(task.issue().unwrap(), &named, &shell, cx);
+        assert_eq!(said, ["Issue #409 is not kept here any more"]);
         assert!(!issues);
     }
 
     #[gpui::test]
     fn a_kept_issue_is_shown_in_the_workbench(cx: &mut TestAppContext) {
         let (shell, project, cx) = kept(915_003, cx);
-        let (said, issues, root) = open(IssueRef { project, number: 1 }, &shell, cx);
+        let (said, issues, root) = open(IssueRef { project, number: 1 }, "#1", &shell, cx);
         assert!(said.is_empty(), "{said:?}");
         assert!(issues);
         assert_eq!(root.as_deref(), Some(std::path::Path::new("/tmp")));

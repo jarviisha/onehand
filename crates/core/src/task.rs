@@ -291,6 +291,13 @@ impl Task {
         })
     }
 
+    /// How a person names the issue it works: by the forge's reference
+    /// when its brief closes one there, else by the project's own number.
+    pub fn issue_named(&self) -> Option<String> {
+        let issue = self.issue()?;
+        Some((self.brief.closes.clone()).unwrap_or_else(|| format!("#{}", issue.number)))
+    }
+
     /// What to read its pull request by: only for a task that opened one,
     /// on a branch a forge serves.
     pub fn pull_request_ask(&self) -> Option<PrAsk> {

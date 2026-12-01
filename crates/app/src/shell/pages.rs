@@ -141,7 +141,7 @@ impl Shell {
                     project,
                     number: *number,
                 };
-                self.open_issue_ref(&issue, window, cx);
+                self.open_issue_ref(&issue, &format!("#{number}"), window, cx);
             }
             E::Task(event) => self.on_tasks_page(event, window, cx),
             E::ProjectSettings(root) => self.show_project_settings(root.clone(), window, cx),

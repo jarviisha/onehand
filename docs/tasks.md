@@ -63,13 +63,16 @@ the prose width. It shows:
 - **a head**: the title, large, and a muted line: the issue the task works (`Task::issue`), by its
   forge's reference where its brief closes one there, else `#N`, pressed to show it in the
   Workbench's Issues mode, then the row's line, led by *on the board at <column>* as the row is; a project not in the
-  window, or a number its issues file no longer keeps, is said in a notification instead. Under
-  it, once read, the pull request the task opened (`pull_request_said`), pressed to open it. It is
-  read once when the detail opens (`Task::pull_request_ask`), and an answer is kept only while the
-  detail still shows that task and its last run is the one asked about;
-- **Way out**, on an ended task, and on a done one that opened a pull request: why it ended or
-  where its work stands, in the words of `next_action` given the pull request as read, with
-  *Retry with current settings…* when that is a way out (first for a configuration failure);
+  window, or a number its issues file no longer keeps, is said in a notification instead, naming
+  the issue as the link does;
+- **Way out**, as core's `task::work::way_out` decides it: on an ended task, and on a done one that
+  opened a pull request, while it has something to say or a pull request was read. Why it ended or
+  where its work stands, in the words of `next_action` given the pull request as read; under it the
+  pull request the task opened (`pull_request_said`), pressed to open it, its place kept while it
+  is read; then *Retry with current settings…* when that is a way out (first for a configuration
+  failure), or *Refresh* after a read that failed, which reads it again. The pull request is read
+  when the detail opens (`Task::pull_request_ask`), and an answer is kept only while the detail
+  still shows that task and its last run is the one asked about;
 - **Awaiting approval**, while the last run waits on one, in a page's box with its mark and title in the warning ink: its answer (its last 60 lines, said
   when cut, *Review…* opening all of it), *Revise…* and *Continue* each beside what it starts, and
   *Open session*. It is answered here as on the strip, through the same call: each press carries

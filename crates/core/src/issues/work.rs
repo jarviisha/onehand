@@ -186,13 +186,26 @@ pub mod fixture {
     /// A task `id` that is done, its pull request opened from `branch` on the
     /// forge named `forge`.
     pub fn done(id: &str, branch: &str, forge: &str) -> Worked {
+        worked(&done_task(id, branch, forge), None)
+    }
+
+    /// The task [`done`] is made from.
+    pub fn done_task(id: &str, branch: &str, forge: &str) -> Task {
         let mut task = task(id, StepKind::PullRequest, "Open", branch, forge);
         task.runs[0].outcome = Some(Outcome::Done);
         task.runs[0].pull_request = Some(PrOpened {
             number: 1,
             url: "https://forge/kept/1".into(),
         });
-        worked(&task, None)
+        task
+    }
+
+    /// `task` working issue `issue`, its brief closing `closes` on its
+    /// forge when there is one.
+    pub fn on_issue(mut task: Task, issue: crate::task::IssueRef, closes: Option<&str>) -> Task {
+        task.issue = Some(issue);
+        task.brief.closes = closes.map(str::to_string);
+        task
     }
 }
 

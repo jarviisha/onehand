@@ -571,12 +571,14 @@ impl Shell {
     }
 
     /// Show `issue` as [`Shell::open_issue`] does, on its project's folder
-    /// here. Said in a notification instead when its project is not in this
+    /// here. Said in a notification instead, naming the issue as `named`, the
+    /// way the press that asked named it, when its project is not in this
     /// window, or, once its file is read off the UI thread, when the file no
     /// longer keeps its number: an empty view would say nothing of why.
     pub(super) fn open_issue_ref(
         &mut self,
         issue: &onehand_core::task::IssueRef,
+        named: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -588,7 +590,7 @@ impl Shell {
             return;
         };
         let file = onehand_core::project::file::issues_file(&issue.project);
-        let number = issue.number;
+        let (number, named) = (issue.number, named.to_string());
         cx.spawn_in(window, async move |shell, cx| {
             let kept = cx
                 .background_executor()
@@ -596,7 +598,7 @@ impl Shell {
                 .await;
             let _ = shell.update_in(cx, |shell: &mut Self, window, cx| match kept {
                 Ok(issues) if issues.get(number).is_none() => shell.say_refused(
-                    format!("Issue #{number} is not kept here any more"),
+                    format!("Issue {named} is not kept here any more"),
                     window,
                     cx,
                 ),

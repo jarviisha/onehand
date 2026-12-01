@@ -11,6 +11,7 @@ use crate::page_parts::page_card;
 use crate::task::Row;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use crate::tokens::LEADING_TIGHT;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
@@ -24,8 +25,8 @@ use onehand_core::task::Approval;
 use onehand_core::task::Group;
 use onehand_core::task::marks::{self, Change};
 use onehand_core::task::work::{
-    ANSWER_LINES, Act, Around, PrSeen, UnderReview, Work, last_lines, next_action,
-    pull_request_said, read_pull_request_blocking,
+    ANSWER_LINES, Act, PrSeen, UnderReview, Work, last_lines, pull_request_said,
+    read_pull_request_blocking,
 };
 use onehand_ui::ShortIcon as _;
 use std::collections::{HashMap, HashSet};
@@ -100,7 +101,7 @@ impl TasksPage {
         let Some(ask) = crate::task::task(&id, cx).and_then(|t| t.pull_request_ask()) else {
             return;
         };
-        let connectors = crate::features::connectors();
+        let connectors = self.connectors;
         cx.spawn(async move |page, cx| {
             let read = cx
                 .background_executor()
@@ -122,6 +123,17 @@ impl TasksPage {
             });
         })
         .detach();
+    }
+
+    /// Read the shown task's pull request again, after a read that failed.
+    fn refresh_pr(&mut self, cx: &mut Context<Self>) {
+        let Some(detail) = self.detail_mut() else {
+            return;
+        };
+        detail.pr = None;
+        let id = detail.id.clone();
+        cx.notify();
+        self.read_pr(id, cx);
     }
 
     /// Open or close a visit; opening one pinned at both ends, `pinned`,
@@ -241,14 +253,7 @@ pub(super) fn task_detail(
         let at = run.out_of_time_at()?;
         Some(out_of_time_card(task.id(), row, run, at, cx))
     });
-    // A done task's way out is its pull request's, once it opened one.
-    let way = match row.group {
-        Group::Ended if last.is_some() => way_out(task, detail, cx),
-        Group::Finished if last.is_some() && task.pull_request_ask().is_some() => {
-            way_out(task, detail, cx)
-        }
-        Group::Ended | Group::Finished | Group::Running | Group::Queued | Group::Waiting => None,
-    };
+    let way = last.and_then(|_| way_out(task, detail, cx));
     let held =
         review.is_some() || ran_out.is_some() || way.as_ref().is_some_and(|(_, primary)| *primary);
     let mut out = vec![trail(detail, task, row, held, cx).into_any_element()];
@@ -264,7 +269,6 @@ pub(super) fn task_detail(
                     .child(row.title.clone()),
             )
             .child(facts(task, row, page, cx))
-            .children(pull_request_line(detail))
             .into_any_element(),
     );
     let Some((last, earlier)) = task.runs().split_last() else {
@@ -457,26 +461,28 @@ fn removable(task: &onehand_core::task::Task, detail: &TaskDetail) -> bool {
     Work::of(task, None, None).removal_offered(pr.as_ref())
 }
 
-/// The task's line of facts: the issue it works, pressed to show it, by the
-/// forge's reference when its brief closes one there, else by the project's
-/// own number; then the row's. The issue leads, so a line that wraps never
-/// leaves it alone on a line of its own.
+/// The task's line of facts: the issue it works, pressed to show it, named
+/// as core names it; then the row's. The issue leads, so a line that wraps
+/// never leaves it alone on a line of its own.
 fn facts(
     task: &onehand_core::task::Task,
     row: &Row,
     page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> gpui::Div {
-    let issue = task.issue().map(|issue| {
-        let named = (task.brief().closes.clone()).unwrap_or_else(|| format!("#{}", issue.number));
+    let issue = task.issue().zip(task.issue_named()).map(|(issue, named)| {
+        let (told, tip) = (named.clone(), format!("Show issue {named}"));
         crate::controls::action("task-issue")
             .link()
             .xsmall()
-            .label(named.clone())
-            .tooltip(format!("Show issue {named}"))
-            .on_click(
-                cx.listener(move |_, _, _, cx| cx.emit(TasksPageEvent::OpenIssue(issue.clone()))),
-            )
+            .label(named)
+            .tooltip(tip)
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(TasksPageEvent::OpenIssue {
+                    issue: issue.clone(),
+                    named: told.clone(),
+                })
+            }))
     });
     div()
         .h_flex()
@@ -488,26 +494,6 @@ fn facts(
         .child(div().flex_1().min_w_0().child(row_said(row, page)))
 }
 
-/// The pull request the task opened, once read, in one line pressed to open
-/// it; cut at the column's width, its words whole on hover.
-fn pull_request_line(detail: &TaskDetail) -> Option<gpui::Div> {
-    let Some(Ok(Some(pr))) = &detail.pr else {
-        return None;
-    };
-    let (said, url) = (pull_request_said(pr), pr.url.clone());
-    Some(
-        div().h_flex().min_w_0().child(
-            crate::controls::action("task-pull-request")
-                .link()
-                .xsmall()
-                .max_w_full()
-                .label(said.clone())
-                .tooltip(format!("{} {said}", Act::OpenPullRequest.label()))
-                .on_click(move |_, _, cx| cx.open_url(&url)),
-        ),
-    )
-}
-
 /// What the detail is told of its pull request's read.
 fn seen(pr: &Loaded<Option<onehand_core::connector::PullRequest>>) -> PrSeen<'_> {
     match pr {
@@ -517,30 +503,12 @@ fn seen(pr: &Loaded<Option<onehand_core::connector::PullRequest>>) -> PrSeen<'_>
     }
 }
 
-/// What a task's way out says, as `next_action` says it given its pull
-/// request as read, and the ways out the head's actions do not already
-/// offer, the one that fits first; whether one of those is the primary.
-fn way(work: &Work, pr: PrSeen<'_>) -> Option<(String, Vec<Act>, bool)> {
-    let around = Around {
-        open: true,
-        session: false,
-        pr,
-        now: now_secs(),
-    };
-    let next = next_action(Some(work), around);
-    let said = next.said?;
-    let offered: Vec<Act> = next
-        .primary
-        .into_iter()
-        .chain(next.secondary)
-        .filter(|act| matches!(act, Act::RetryCurrent))
-        .collect();
-    let primary = offered.iter().any(|act| Some(*act) == next.primary);
-    Some((said, offered, primary))
-}
-
-/// An ended or done task's way out, as [`way`] says it. Answers whether it
-/// drew a primary, which the trail then steps down beside.
+/// A task's way out, as core's `way_out` says it given the pull request as
+/// read: what it says, then the pull request in one line pressed to open it,
+/// then what the head does not already offer. While the pull request is
+/// read its line's place is kept, so its arrival moves nothing past the
+/// card. Answers whether it drew a primary, which the trail then steps down
+/// beside.
 fn way_out(
     task: &onehand_core::task::Task,
     detail: &TaskDetail,
@@ -548,24 +516,86 @@ fn way_out(
 ) -> Option<(gpui::AnyElement, bool)> {
     let mut work = Work::of(task, None, None);
     work.timeout_moved = crate::task::facts::timeout_moved(task, cx);
-    let (said, offered, primary) = way(&work, seen(&detail.pr))?;
-    let buttons = offered.into_iter().map(|act| {
+    let way = onehand_core::task::work::way_out(&work, seen(&detail.pr), now_secs())?;
+    let reading = detail.pr.is_none() && task.pull_request_ask().is_some();
+    let line = match &detail.pr {
+        Some(Ok(Some(pr))) => Some(pull_request_line(pr).into_any_element()),
+        // Its place while the pull request is read: one line of the size the
+        // pull request's takes.
+        None if reading => Some(div().text_xs().child("\u{a0}").into_any_element()),
+        None | Some(Ok(None)) | Some(Err(_)) => None,
+    };
+    let primary = way.primary.is_some();
+    let offers = !way.acts.is_empty();
+    let buttons = way.acts.into_iter().map(|act| {
         let button = crate::controls::action(SharedString::from(format!("task-way-{act:?}")))
             .short()
             .label(act.label());
-        let button = match primary {
+        let button = match Some(act) == way.primary {
             true => button.primary(),
             false => button.quiet(cx),
         };
-        button.on_click(super::emit(task.id(), cx, TasksPageEvent::RetryTaskCurrent))
+        let page = cx.entity().downgrade();
+        let id = task.id().to_string();
+        button.on_click(move |_, _, cx| {
+            let _ = page.update(cx, |page, cx| way_pressed(page, act, &id, cx));
+        })
     });
     Some((
         page_card("Way out", None, None, cx)
-            .child(div().text_size(crate::tokens::CHROME_TEXT).child(said))
-            .child(div().h_flex().gap_2().children(buttons))
+            .children(
+                way.said
+                    .map(|said| div().text_size(crate::tokens::CHROME_TEXT).child(said)),
+            )
+            .children(line)
+            .when(offers, |card| {
+                card.child(div().h_flex().gap_2().children(buttons))
+            })
             .into_any_element(),
         primary,
     ))
+}
+
+/// What a press of `act` in task `id`'s way out does.
+fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksPage>) {
+    match act {
+        Act::RetryCurrent => cx.emit(TasksPageEvent::RetryTaskCurrent(id.to_string())),
+        Act::Refresh => page.refresh_pr(cx),
+        // Core offers nothing else in a task's way out.
+        Act::WorkHere
+        | Act::OpenWorkingSession
+        | Act::Edit
+        | Act::OpenSession
+        | Act::AnswerInSession
+        | Act::Review
+        | Act::Extend
+        | Act::Stop
+        | Act::ShowTask
+        | Act::Resume
+        | Act::Retry
+        | Act::RemoveWorktree
+        | Act::OpenPullRequest
+        | Act::OpenBranch
+        | Act::ReopenIssue => {}
+    }
+}
+
+/// The pull request `pr` in one line, pressed to open it; cut at the
+/// card's width, its words whole on hover, then what a press does.
+fn pull_request_line(pr: &onehand_core::connector::PullRequest) -> gpui::Div {
+    let (said, url) = (pull_request_said(pr), pr.url.clone());
+    div().h_flex().min_w_0().child(
+        crate::controls::action("task-pull-request")
+            .link()
+            .xsmall()
+            .max_w_full()
+            .label(said.clone())
+            .tooltip(format!(
+                "{said}: {}",
+                Act::OpenPullRequest.label().to_lowercase()
+            ))
+            .on_click(move |_, _, cx| cx.open_url(&url)),
+    )
 }
 
 /// What the task's run waits for approval on: the answer, what each answer

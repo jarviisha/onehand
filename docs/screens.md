@@ -615,7 +615,8 @@ room and leaves the terminal as it is.
   Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog*, or *Remove
   from board* with a task, in the danger ink; while its task works the moves are listed refusing,
   and one into a full column refuses. A Backlog row's `⋯` offers *Show issue* and *Move to <first
-  column>*, a Done row's only *Show issue* and *Back to Backlog* or *Remove from board*. *Show
+  column>*; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog* or
+  *Remove from board*. *Show
   issue* shows the issue in the Workbench's Issues mode. Every row
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
   that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
@@ -637,13 +638,15 @@ room and leaves the terminal as it is.
   also drawn as buttons beside it; its text opens the task's detail, a page of its own at the
   prose width: a trail, the title over its line of facts (the issue it works, by its forge's reference
   where its brief closes one there, else `#N`, a link showing the issue in the Workbench's Issues
-  mode, or saying in a notification why it cannot: *Its project is not in this window*, *Issue #N
-  is not kept here any more*; then after a `·` the row's, a board task's between runs led by *on
-  the board at <column>*, wrapping beside the issue); under it, once read, the pull request it opened in one line
-  (`pull_request_said`), a link opening it, cut at the column with its words whole on hover; then
-  *Awaiting approval* or *Out of time* in a page's box, its mark and title in the warning ink,
-  *Way out* (on an ended task, and on a done one that opened a pull request, judged by that pull
-  request as read), and the runs on a vertical stepper: the last run's box titled *Run N*, or *Run N ·
+  mode, or saying in a notification why it cannot: *Its project is not in this window*, *Issue
+  <the link's words> is not kept here any more*; then after a `·` the row's, a board task's
+  between runs led by *on the board at <column>*, wrapping beside the issue); then *Awaiting
+  approval* or *Out of time* in a page's box, its mark and title in the warning ink, *Way out*
+  (core's `way_out`: on an ended task, and on a done one that opened a pull request, drawn while
+  core says something or a pull request was read; what it says, then the pull request in one line,
+  `pull_request_said`, a link opening it, cut at the card with its words whole on hover, its place
+  kept while it is read; then *Retry with current settings…* or, after a read that failed,
+  *Refresh*), and the runs on a vertical stepper: the last run's box titled *Run N*, or *Run N ·
   <column>* for a run a board started in a column, then *Earlier runs*, each row led by the same
   label.
 - *Issues*, a list page (`docs/ui-patterns.md`, *List pages*): a head (*Issues*, then *Refresh*
