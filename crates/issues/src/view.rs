@@ -190,6 +190,9 @@ pub(crate) struct IssuesView {
     work_of: WorkOf,
     /// The selected issue's pull request, as last read.
     pr: Option<work::PrRead>,
+    /// The project and issue `pr` was read for: opening another issue
+    /// forgets it, so coming back reads again.
+    pr_issue: Option<(PathBuf, u64)>,
     /// The conversations with a live session in this window, by the agent's
     /// session id: an issue whose history names one of them is being worked.
     live: Vec<String>,
@@ -292,6 +295,7 @@ impl IssuesView {
             tell,
             work_of,
             pr: None,
+            pr_issue: None,
             live: Vec::new(),
             viewer: cx.entity_id().as_u64(),
             watching: None,

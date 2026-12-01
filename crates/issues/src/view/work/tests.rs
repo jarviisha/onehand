@@ -194,6 +194,30 @@ fn a_done_task_reads_its_pull_request_once_when_the_issue_is_opened(cx: &mut Tes
     select(&rig, 1, cx);
     cx.run_until_parked();
     assert_eq!(OPEN_PR.pull_request_reads(), 1);
+    // A second read started but not yet run would leave none kept.
+    assert!(
+        pr_read(&rig, cx).is_some_and(|read| read.read.is_some()),
+        "the read was asked for again"
+    );
+}
+
+static OPEN_PR_AGAIN: Fake = Fake {
+    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
+    ..Fake::SERVING
+};
+static OPEN_PR_AGAIN_ON: [&dyn Connector; 1] = [&OPEN_PR_AGAIN];
+
+#[gpui::test]
+fn opening_an_issue_again_after_another_reads_its_pull_request_again(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("again", TWO_OPEN, work, &OPEN_PR_AGAIN_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    assert_eq!(OPEN_PR_AGAIN.pull_request_reads(), 1);
+    // The second issue has no task, so nothing of its own is read.
+    select(&rig, 2, cx);
+    select(&rig, 1, cx);
+    settle(cx, |_| OPEN_PR_AGAIN.pull_request_reads() == 2);
 }
 
 static TWO_PRS: Fake = Fake {

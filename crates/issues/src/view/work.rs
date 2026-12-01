@@ -3,7 +3,8 @@
 //!
 //! What the work waits on is core's to say; this keeps the answer the forge
 //! gave and asks for it again only when a different task or run is in hand,
-//! or when a person presses *Refresh*.
+//! when the issue is opened again after another, or when a person presses
+//! *Refresh*.
 
 use super::IssuesView;
 use gpui::{App, Context};
@@ -20,13 +21,22 @@ pub(super) use onehand_core::task::PrRead;
 impl IssuesView {
     /// The work on issue `number` of `root` as the tasks stand, and the read
     /// of its pull request when one has been asked for, which this asks for
-    /// if the task in hand is not the one it last asked about.
+    /// if the task in hand is not the one it last asked about, or once
+    /// another issue was opened in between.
     pub(super) fn work_on(
         &mut self,
         root: &Path,
         number: u64,
         cx: &mut Context<Self>,
     ) -> (OnIssue, Option<PrRead>) {
+        if self
+            .pr_issue
+            .as_ref()
+            .is_none_or(|(at, n)| at != root || *n != number)
+        {
+            self.pr = None;
+            self.pr_issue = Some((root.to_path_buf(), number));
+        }
         let mut by_number = match self.files.get(root) {
             Some(kept) => (self.work_of)(&kept.file, cx),
             None => Default::default(),
