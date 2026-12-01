@@ -443,7 +443,7 @@ impl SettingsPage {
     fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::new(IconName::Palette),
-            Self::Workspace => Icon::new(IconName::LayoutDashboard),
+            Self::Workspace => Icon::new(IconName::Building2),
             Self::Agents => Icon::new(IconName::Bot),
             Self::Hosts => Icon::new(crate::icons::Icon::Server),
             Self::Projects => Icon::new(IconName::Folder),
