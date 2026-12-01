@@ -506,9 +506,10 @@ fn seen(pr: &Loaded<Option<onehand_core::connector::PullRequest>>) -> PrSeen<'_>
 /// A task's way out, as core's `way_out` says it given the pull request as
 /// read: what it says, then the pull request in one line pressed to open it,
 /// then what the head does not already offer. While the pull request is
-/// read its line's place is kept, so its arrival moves nothing past the
-/// card. Answers whether it drew a primary, which the trail then steps down
-/// beside.
+/// read its line's place is kept, so the line's arrival moves nothing past
+/// the card. A read that fails drops the line and may bring a *Refresh*
+/// button, a row the card did not have, so the card can grow then. Answers
+/// whether it drew a primary, which the trail then steps down beside.
 fn way_out(
     task: &onehand_core::task::Task,
     detail: &TaskDetail,
