@@ -27,10 +27,11 @@ pub(crate) fn mark_said(mark: Mark) -> &'static str {
     }
 }
 
-/// The mark `mark` as a row draws it, in `rest`, the row's quieter ink,
-/// while a task works or waits for its place: a shape of its own for each
-/// of the two kinds, so neither is told by its ink alone, and its words on
-/// hover and to assistive technology.
+/// The mark `mark` as a row draws it, its words on hover and to assistive
+/// technology. Two shapes: one in `rest`, the row's quieter ink, while a
+/// task works or waits for its place, those two told apart by their words
+/// alone; a bell in the warning ink while it needs a person, so that one is
+/// never told by its ink alone.
 pub(crate) fn work_mark(
     id: impl Into<ElementId>,
     mark: Mark,

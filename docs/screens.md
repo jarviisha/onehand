@@ -372,9 +372,11 @@ room and leaves the terminal as it is.
   while it is narrowed, *No issues match* when nothing is left. `↑`/`↓` step the list as on the
   Issues page (where the list shows alone, the first press opens the row picked); Esc closes the
   form, else goes back from the issue to the list where the two show one at a time. A row's meta
-  line ends on *working* while a *Work here* session is on the issue, and on a mark while a task
-  works it or waits for its place (in the row's muted ink) or needs a person (a bell in the warning
-  ink), each naming itself on hover; a closed issue whose work is over carries none.
+  line ends on *working* while a *Work here* session is on the issue, then, after a `·`, on the
+  work's mark: one shape in the row's muted ink while a task works it or waits for its place, the
+  two told apart only by their words (*A task is at work on it*, *Its task waits for its place*,
+  its tooltip and accessible name), and a bell in the warning ink while it needs a person (*Its
+  task needs you*); a closed issue whose work is over carries none.
 - The Issues tab's issue: a trail (project › reference, linked to its forge, or *Draft*) with its
   actions (the next one secondary, one other a ghost, ⋯; here and on the Issues page, *New
   issue* holds the view's primary);
@@ -644,7 +646,8 @@ room and leaves the terminal as it is.
   the rows a table under a head naming each column (*Issue*, *Title*, *Labels*, *Project*,
   *Updated*) in the meta ink, drawn only while there are rows;
   a row is its state mark (open in the success ink, closed in the closed ink), reference, title,
-  priority, the work's mark (as the Issues tab's rows have it) and note, then its labels, project and age in slots at the end, the labels and project
+  priority, the work's mark (the Issues tab's marks and words, standing alone after the priority
+  with no `·`) and note, then its labels, project and age in slots at the end, the labels and project
   dropped first; *Showing N of M open issues* at the foot. *Reading the issues…* until the first
   read lands; *Refresh* spins while it reads. *No issues yet* or *No issues match* when empty.
 - *Workflows*: a column page as wide as boxes side by side, holding the workflows as cards. Its
