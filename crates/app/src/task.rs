@@ -164,6 +164,19 @@ pub(crate) fn keep(task: Task, cx: &mut App) {
     });
 }
 
+/// Give task `id` a new run `run`, as a Retry does, without carrying out
+/// what the drive asks next.
+#[cfg(test)]
+pub(crate) fn retry_quietly(id: &str, run: &str, window: AnyWindowHandle, cx: &mut App) {
+    cx.update_global::<Tasks, _>(|t, _| {
+        let template = t.drive.task(id).unwrap().runs()[0].template.clone();
+        let (made, _) = t
+            .drive
+            .retry(id, run.to_string(), template, None, None, window);
+        assert!(made, "task {id} could not be retried");
+    });
+}
+
 /// Give the tasks' drive `command`, and carry out what it says.
 pub(crate) fn with_drive<R>(
     cx: &mut App,

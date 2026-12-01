@@ -21,13 +21,13 @@ use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
-use onehand_core::task::Approval;
 use onehand_core::task::Group;
 use onehand_core::task::marks::{self, Change};
 use onehand_core::task::work::{
     ANSWER_LINES, Act, PrSeen, UnderReview, last_lines, pull_request_said,
     read_pull_request_blocking,
 };
+use onehand_core::task::{Approval, PrRead};
 use onehand_ui::ShortIcon as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -67,9 +67,9 @@ pub(super) struct TaskDetail {
     /// Files opened, by the two marks and the path, with their diffs.
     files: HashMap<(String, String, String), Loaded<Vec<DiffRow>>>,
     /// The pull request on the task's branch, read off the UI thread when
-    /// the detail opens on a task that opened one: what its issue's view
-    /// judges the ways out by.
-    pr: Loaded<Option<onehand_core::connector::PullRequest>>,
+    /// the detail opens on a task that opened one, and again once the task
+    /// is on another run: what its issue's view judges the ways out by.
+    pr: Option<PrRead>,
 }
 
 impl TasksPage {
@@ -88,36 +88,35 @@ impl TasksPage {
             pr: None,
         });
         cx.notify();
-        if let Some(id) = id {
-            self.read_pr(id, cx);
-        }
+        self.read_pr(cx);
     }
 
-    /// Read the pull request task `id` opened, when it opened one. The
-    /// answer is kept only while the detail still shows that task and its
-    /// last run is still the one asked about: a later one is not this
-    /// answer's.
-    fn read_pr(&mut self, id: String, cx: &mut Context<Self>) {
-        let Some(ask) = crate::task::task(&id, cx).and_then(|t| t.pull_request_ask()) else {
+    /// Read the pull request the shown task opened, when it opened one and
+    /// the read held is not for the run it is on now: asked each time the
+    /// page is drawn, so a Retry's new run is read again. An answer is kept
+    /// only while the detail still holds the read it was asked for.
+    pub(super) fn read_pr(&mut self, cx: &mut Context<Self>) {
+        let Some(detail) = self.open.as_mut() else {
             return;
         };
+        let Some(ask) = crate::task::task(&detail.id, cx).and_then(|t| t.pull_request_ask()) else {
+            return;
+        };
+        if detail.pr.as_ref().is_some_and(|read| read.stands_for(&ask)) {
+            return;
+        }
+        let read = PrRead::asked(&ask);
+        let key = read.key.clone();
+        detail.pr = Some(read);
         let connectors = self.connectors;
         cx.spawn(async move |page, cx| {
             let read = cx
                 .background_executor()
-                .spawn({
-                    let ask = ask.clone();
-                    async move { read_pull_request_blocking(connectors, &ask) }
-                })
+                .spawn(async move { read_pull_request_blocking(connectors, &ask) })
                 .await;
             let _ = page.update(cx, |page: &mut Self, cx| {
-                let last = crate::task::task(&ask.task, cx)
-                    .and_then(|task| task.runs().last().map(|run| run.id.clone()));
-                if last.as_deref() != Some(ask.run.as_str()) {
-                    return;
-                }
-                if let Some(detail) = page.detail_mut().filter(|d| d.id == ask.task) {
-                    detail.pr = Some(read);
+                let held = page.detail_mut().and_then(|d| d.pr.as_mut());
+                if held.is_some_and(|held| held.land(&key, read)) {
                     cx.notify();
                 }
             });
@@ -131,9 +130,8 @@ impl TasksPage {
             return;
         };
         detail.pr = None;
-        let id = detail.id.clone();
         cx.notify();
-        self.read_pr(id, cx);
+        self.read_pr(cx);
     }
 
     /// Open or close a visit; opening one pinned at both ends, `pinned`,
@@ -455,21 +453,21 @@ fn slot(text: String, cx: &App) -> gpui::Div {
 /// core's rule, given the pull request `detail` read: never before it is
 /// read and merged.
 fn removable(task: &onehand_core::task::Task, detail: &TaskDetail, cx: &App) -> bool {
-    let Some(Ok(pr)) = &detail.pr else {
+    let PrSeen::Read(pr) = seen(detail, task) else {
         return false;
     };
-    crate::task::work_now(task, cx).removal_offered(pr.as_ref())
+    crate::task::work_now(task, cx).removal_offered(pr)
 }
 
 /// The way out core gives `task`, from what it is doing now and its pull
 /// request as read, `pr`.
 pub(super) fn way_of(
     task: &onehand_core::task::Task,
-    pr: &Loaded<Option<onehand_core::connector::PullRequest>>,
+    pr: PrSeen<'_>,
     cx: &App,
 ) -> Option<onehand_core::task::work::WayOut> {
     let work = crate::task::work_now(task, cx);
-    onehand_core::task::work::way_out(&work, seen(pr), now_secs())
+    onehand_core::task::work::way_out(&work, pr, now_secs())
 }
 
 /// The task's line of facts: the issue it works, pressed to show it, named
@@ -505,13 +503,12 @@ fn facts(
         .child(div().flex_1().min_w_0().child(row_said(row, page)))
 }
 
-/// What the detail is told of its pull request's read.
-fn seen(pr: &Loaded<Option<onehand_core::connector::PullRequest>>) -> PrSeen<'_> {
-    match pr {
-        None => PrSeen::Unread,
-        Some(Ok(pr)) => PrSeen::Read(pr.as_ref()),
-        Some(Err(why)) => PrSeen::Failed(why),
-    }
+/// What the detail is told of the pull request of `task` as it stands: a
+/// read held for an earlier run is not this one's, and reads as unread.
+fn seen<'a>(detail: &'a TaskDetail, task: &onehand_core::task::Task) -> PrSeen<'a> {
+    task.pull_request_ask()
+        .and_then(|ask| detail.pr.as_ref().filter(|read| read.stands_for(&ask)))
+        .map_or(PrSeen::Unread, PrRead::seen)
 }
 
 /// A task's way out, as core's `way_out` says it given the pull request as
@@ -526,14 +523,15 @@ fn way_out(
     detail: &TaskDetail,
     cx: &mut Context<TasksPage>,
 ) -> Option<(gpui::AnyElement, bool)> {
-    let way = way_of(task, &detail.pr, cx)?;
-    let reading = detail.pr.is_none() && task.pull_request_ask().is_some();
-    let line = match &detail.pr {
-        Some(Ok(Some(pr))) => Some(pull_request_line(pr).into_any_element()),
+    let pr = seen(detail, task);
+    let way = way_of(task, pr, cx)?;
+    let reading = task.pull_request_ask().is_some();
+    let line = match pr {
+        PrSeen::Read(Some(pr)) => Some(pull_request_line(pr).into_any_element()),
         // Its place while the pull request is read: one line of the size the
         // pull request's takes.
-        None if reading => Some(div().text_xs().child("\u{a0}").into_any_element()),
-        None | Some(Ok(None)) | Some(Err(_)) => None,
+        PrSeen::Unread if reading => Some(div().text_xs().child("\u{a0}").into_any_element()),
+        PrSeen::Unread | PrSeen::Read(None) | PrSeen::Failed(_) => None,
     };
     let primary = way.primary.is_some();
     let offers = !way.acts.is_empty();

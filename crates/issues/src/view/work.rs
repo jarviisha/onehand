@@ -9,30 +9,13 @@ use super::IssuesView;
 use gpui::{App, Context};
 use onehand_core::connector::PullRequest;
 use onehand_core::issues::work::{ByNumber, OnIssue};
-use onehand_core::task::work::{PrSeen, read_pull_request_blocking};
+use onehand_core::task::work::read_pull_request_blocking;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// What the forge said of a pull request, and which task and run it was
-/// asked for: an answer that arrives for another pair is not this one's.
-#[derive(Clone)]
-pub(super) struct PrRead {
-    /// The task and its run.
-    pub(super) key: (String, String),
-    /// `None` while the read is on its way.
-    pub(super) read: Option<Result<Option<PullRequest>, String>>,
-}
-
-impl PrRead {
-    /// What core is told of the read.
-    pub(super) fn seen(&self) -> PrSeen<'_> {
-        match &self.read {
-            None => PrSeen::Unread,
-            Some(Ok(pr)) => PrSeen::Read(pr.as_ref()),
-            Some(Err(why)) => PrSeen::Failed(why),
-        }
-    }
-}
+/// The read of a pull request, held with the task and run it was asked
+/// for; whether an answer still stands is core's to say.
+pub(super) use onehand_core::task::PrRead;
 
 impl IssuesView {
     /// The work on issue `number` of `root` as the tasks stand, and the read
@@ -56,14 +39,11 @@ impl IssuesView {
         let Some(ask) = work.in_hand.as_ref().and_then(|w| w.pull_request.clone()) else {
             return (work, None);
         };
-        let key = (ask.task.clone(), ask.run.clone());
-        if self.pr.as_ref().is_none_or(|read| read.key != key) {
-            self.pr = Some(PrRead {
-                key: key.clone(),
-                read: None,
-            });
+        if self.pr.as_ref().is_none_or(|read| !read.stands_for(&ask)) {
+            let read = PrRead::asked(&ask);
+            let key = read.key.clone();
+            self.pr = Some(read);
             let connectors = self.connectors;
-            let key = key.clone();
             cx.spawn(async move |view, cx| {
                 let read = cx
                     .background_executor()
@@ -73,8 +53,7 @@ impl IssuesView {
             })
             .detach();
         }
-        let pr = self.pr.clone().filter(|read| read.key == key);
-        (work, pr)
+        (work, self.pr.clone())
     }
 
     /// The forge's answer for the pull request of `key`: kept only if that
@@ -86,8 +65,7 @@ impl IssuesView {
         read: Result<Option<PullRequest>, String>,
         cx: &mut Context<Self>,
     ) {
-        if let Some(held) = self.pr.as_mut().filter(|held| held.key == *key) {
-            held.read = Some(read);
+        if self.pr.as_mut().is_some_and(|held| held.land(key, read)) {
             cx.notify();
         }
     }

@@ -886,3 +886,23 @@ fn a_task_with_no_issue_writes_none_and_a_board_task_from_before_still_names_its
     });
     assert_eq!(board.issue(), Some(IssueRef { project, number: 7 }));
 }
+
+#[test]
+fn a_pull_request_read_stands_only_for_the_task_and_run_it_was_asked_for() {
+    let ask = |run: &str| PrAsk {
+        task: "t".into(),
+        run: run.into(),
+        repo: PathBuf::from("/repo"),
+        branch: "b".into(),
+        forge: "Forge".into(),
+    };
+    let mut read = PrRead::asked(&ask("r1"));
+    assert!(read.stands_for(&ask("r1")));
+    assert!(!read.stands_for(&ask("r2")));
+    assert!(matches!(read.seen(), work::PrSeen::Unread));
+    // A late answer for another run is dropped; this run's is taken.
+    assert!(!read.land(&("t".into(), "r0".into()), Err("stale".into())));
+    assert!(read.read.is_none());
+    assert!(read.land(&("t".into(), "r1".into()), Ok(None)));
+    assert!(matches!(read.seen(), work::PrSeen::Read(None)));
+}

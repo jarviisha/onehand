@@ -200,6 +200,57 @@ pub struct PrAsk {
     pub forge: String,
 }
 
+/// What the forge said of the pull request a [`PrAsk`] named, held with the
+/// task and run it was asked for: once the task is on another run, the
+/// answer is not that run's, and a late answer for an earlier ask is
+/// dropped.
+#[derive(Debug, Clone)]
+pub struct PrRead {
+    /// The task and its run.
+    pub key: (String, String),
+    /// `None` while the read is on its way.
+    pub read: Option<Result<Option<crate::connector::PullRequest>, String>>,
+}
+
+impl PrRead {
+    /// A read of what `ask` names, on its way.
+    pub fn asked(ask: &PrAsk) -> Self {
+        Self {
+            key: (ask.task.clone(), ask.run.clone()),
+            read: None,
+        }
+    }
+
+    /// Whether this read still stands for `ask`: the same task on the same
+    /// run.
+    pub fn stands_for(&self, ask: &PrAsk) -> bool {
+        self.key.0 == ask.task && self.key.1 == ask.run
+    }
+
+    /// Take the answer for `key` if it is this read's, else drop it; says
+    /// whether it was taken.
+    pub fn land(
+        &mut self,
+        key: &(String, String),
+        read: Result<Option<crate::connector::PullRequest>, String>,
+    ) -> bool {
+        if self.key != *key {
+            return false;
+        }
+        self.read = Some(read);
+        true
+    }
+
+    /// What core's rules are told of it.
+    pub fn seen(&self) -> work::PrSeen<'_> {
+        match &self.read {
+            None => work::PrSeen::Unread,
+            Some(Ok(pr)) => work::PrSeen::Read(pr.as_ref()),
+            Some(Err(why)) => work::PrSeen::Failed(why),
+        }
+    }
+}
+
 /// What started a task, when it was not a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]

@@ -252,7 +252,10 @@ fn a_run_its_agent_or_a_restart_cut_off_resumes() {
         let next = next_of(&task, None, open());
         assert_eq!(
             acts(&next),
-            (Some(Act::Resume), vec![Act::Retry, Act::WorkHere, Act::Edit])
+            (
+                Some(Act::Resume),
+                vec![Act::Retry, Act::WorkHere, Act::Edit]
+            )
         );
     }
 }
@@ -281,7 +284,10 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
     );
     assert_eq!(
         acts(&next),
-        (Some(Act::Retry), vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            Some(Act::Retry),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
     let mut task = ended(
         at(self::task("1", forge_flow(), None), 2, 900),
@@ -296,7 +302,10 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
     );
     assert_eq!(
         acts(&timed_out),
-        (Some(Act::Retry), vec![Act::ShowTask, Act::WorkHere, Act::Edit]),
+        (
+            Some(Act::Retry),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        ),
         "Retry keeps the timeout"
     );
     // With the timeout on offer changed since, the second way is offered.
@@ -343,7 +352,10 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
     ] {
         assert_eq!(
             acts(&failed(kind)),
-            (Some(Act::Retry), vec![Act::ShowTask, Act::WorkHere, Act::Edit]),
+            (
+                Some(Act::Retry),
+                vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            ),
             "{kind:?}"
         );
     }
@@ -366,7 +378,10 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
         },
     );
     assert_eq!(next.said.as_deref(), Some("Review it on GitHub"));
-    assert_eq!(acts(&next), (Some(Act::OpenPullRequest), vec![Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (Some(Act::OpenPullRequest), vec![Act::WorkHere, Act::Edit])
+    );
 }
 
 #[test]
@@ -401,7 +416,10 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     let merged = pr(PrState::Merged, false);
     let around = |pr| Around { pr, ..open() };
     let next = next_of(&task, None, around(PrSeen::Read(Some(&merged))));
-    assert_eq!(acts(&next), (None, vec![Act::RemoveWorktree, Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::RemoveWorktree, Act::WorkHere, Act::Edit])
+    );
     // Open, it is not offered: the work is not merged.
     let open_pr = pr(PrState::Open, false);
     let next = next_of(&task, None, around(PrSeen::Read(Some(&open_pr))));
@@ -440,7 +458,10 @@ fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
         .contains("reopen the pull request, not the issue"));
     assert_eq!(
         acts(&next),
-        (Some(Act::OpenPullRequest), vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            Some(Act::OpenPullRequest),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -464,7 +485,10 @@ fn a_workflow_with_no_pull_request_step_ends_on_its_branch() {
     assert_eq!(next.said.as_deref(), Some("The branch is the result"));
     assert_eq!(
         acts(&next),
-        (Some(Act::OpenBranch), vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            Some(Act::OpenBranch),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -481,7 +505,10 @@ fn a_done_run_where_no_forge_serves_is_looked_at_on_its_branch() {
         .clone()
         .unwrap()
         .contains("close the issue when satisfied"));
-    assert_eq!(acts(&next), (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+    );
 }
 
 #[test]
@@ -505,7 +532,10 @@ fn a_pull_request_that_could_not_be_read_is_said_and_refreshed() {
     );
     assert_eq!(
         acts(&next),
-        (Some(Act::Refresh), vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            Some(Act::Refresh),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -567,15 +597,26 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
     // A live session is shown, whatever the task is doing, and its own
     // primary stays the primary.
     let next = next_of(&stopped, None, with(true));
-    assert_eq!(acts(&next), (None, vec![Act::OpenWorkingSession, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::OpenWorkingSession, Act::Edit])
+    );
     let next = next_of(&merged_task, None, merged_around(true));
-    assert_eq!(acts(&next), (None, vec![Act::OpenWorkingSession, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::OpenWorkingSession, Act::Edit])
+    );
     let next = next_of(&running, Some(Working::Running), with(true));
     assert_eq!(
         acts(&next),
         (
             None,
-            vec![Act::OpenSession, Act::Stop, Act::OpenWorkingSession, Act::Edit]
+            vec![
+                Act::OpenSession,
+                Act::Stop,
+                Act::OpenWorkingSession,
+                Act::Edit
+            ]
         )
     );
     let waiting = next_of(&running, Some(Working::Waiting), with(true));
@@ -596,7 +637,10 @@ fn an_ended_task_on_a_closed_issue_mutes() {
     assert!(next.muted && !next.still_active);
     assert_eq!(
         acts(&next),
-        (None, vec![Act::ReopenIssue, Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            None,
+            vec![Act::ReopenIssue, Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
     // Done where no forge serves: the issue is closed already, so closing it
     // is no longer asked.
