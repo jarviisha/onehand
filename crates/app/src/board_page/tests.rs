@@ -420,3 +420,141 @@ fn show_issue_asks_the_window_for_the_issue(cx: &mut gpui::TestAppContext) {
     cx.run_until_parked();
     assert_eq!(*heard.borrow(), [4]);
 }
+
+/// The Backlog a person fills: empty on a board read up from version 3,
+/// then holding what is added, dropped on it or taken off it.
+mod backlog {
+    use crate::board_page::entries::{EntryDrag, to_backlog};
+    use crate::board_page::press;
+    use crate::shell::rig::strain::{assert_inside, bounds};
+    use crate::shell::rig::{board_page, folder, keep_projects, nowhere, shell_on};
+    use gpui::{BorrowAppContext as _, TestAppContext, VisualTestContext};
+    use onehand_core::board::file::{BoardLoad, load_from, save_blocking};
+    use onehand_core::board::offers::Offer;
+    use onehand_core::board::{Board, Entry};
+    use onehand_core::project::{Project, ProjectId};
+    use onehand_core::workspace::Workspace;
+    use std::time::Duration;
+
+    fn until(
+        what: &str,
+        cx: &mut VisualTestContext,
+        mut done: impl FnMut(&mut VisualTestContext) -> bool,
+    ) {
+        for _ in 0..300 {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("{what} never came to pass");
+    }
+
+    /// A board as a version 3 file holds it: To do holding issue 2, worked
+    /// by task `t-2`, and no Backlog.
+    fn third(dir: &std::path::Path) -> Board {
+        let mut board = Board::made("w".into(), 2, &[], 0);
+        board.schema_version = 3;
+        board.columns[0].entries.push(Entry {
+            issue: 2,
+            task: Some("t-2".into()),
+            ..Entry::default()
+        });
+        let at = dir.join("v3");
+        save_blocking(&at, Some(&board)).unwrap();
+        match load_from(&at) {
+            BoardLoad::Found(board) => board,
+            _ => panic!("a version 3 board is read"),
+        }
+    }
+
+    fn backlog_of(id: &ProjectId, cx: &mut VisualTestContext) -> Vec<(u64, Option<String>)> {
+        cx.update(|_, cx| {
+            let shared = crate::state::Shared::global(cx);
+            (shared.boards.board(id).unwrap().backlog().iter())
+                .map(|e| (e.issue, e.task.clone()))
+                .collect()
+        })
+    }
+
+    #[gpui::test]
+    fn the_backlog_takes_what_is_added_dropped_and_removed(cx: &mut TestAppContext) {
+        let dir = folder("board-backlog");
+        let home = dir.join("p");
+        std::fs::create_dir_all(&home).unwrap();
+        let home = std::fs::canonicalize(home).unwrap();
+        let (handle, shell, cx) = shell_on(
+            cx,
+            dir.join("tasks"),
+            vec![nowhere()],
+            Workspace::seeded("/tmp"),
+        );
+        let project = Project::new(ProjectId::mint(922), None, home.clone());
+        let file = onehand_core::project::file::issues_file(&project.id);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let issues = serde_json::json!({"next": 5, "issues": [
+            {"number": 2, "title": "Two"},
+            {"number": 4, "title": "Four"},
+        ]});
+        std::fs::write(&file, issues.to_string()).unwrap();
+        keep_projects(handle, &shell, vec![project.clone()], cx);
+        // Held by the window, so a change to its board redraws it.
+        cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(home, window, cx)));
+        let id = project.id.clone();
+        let board = third(&dir);
+        assert!(board.backlog().is_empty(), "read up with an empty Backlog");
+        cx.update(|_, cx| {
+            let store = dir.join("projects");
+            let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                shared.boards = onehand_core::board::drive::BoardDrive::new(
+                    Default::default(),
+                    Default::default(),
+                    store,
+                );
+                shared.boards.set_board(&id, Some(board))
+            });
+            crate::board::carry(fx, cx);
+        });
+        let i = id.clone();
+        cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_board(i, window, cx)));
+        until("the board drawn", cx, |cx| {
+            cx.debug_bounds("board-issue-2").is_some()
+        });
+        assert!(
+            cx.debug_bounds("board-column-backlog-note").is_some(),
+            "an empty Backlog says how to fill it"
+        );
+
+        let i = id.clone();
+        cx.update(|window, cx| crate::board::add(&i, 4, window, cx));
+        until("#4 added", cx, |cx| !backlog_of(&id, cx).is_empty());
+        until("#4 drawn", cx, |cx| {
+            cx.debug_bounds("board-issue-4").is_some()
+        });
+        assert_inside(
+            bounds(cx, "board-issue-4"),
+            bounds(cx, "board-column-backlog-box"),
+            "an added issue stands in the Backlog",
+        );
+        assert!(cx.debug_bounds("board-column-backlog-note").is_none());
+
+        let drop = to_backlog(&id, None);
+        let drag = EntryDrag {
+            issue: 2,
+            task: Some("t-2".into()),
+        };
+        cx.update(|window, cx| drop(&drag, window, cx));
+        until("#2 dropped", cx, |cx| backlog_of(&id, cx).len() == 2);
+        assert_eq!(backlog_of(&id, cx), [(4, None), (2, Some("t-2".into()))]);
+
+        let page = board_page(&shell, cx);
+        let board = cx.update(|_, cx| crate::state::Shared::global(cx).boards.board(&id).cloned());
+        let remove = press(&page.downgrade(), &id, &board.unwrap(), 4, &Offer::Remove);
+        let click = gpui::ClickEvent::Keyboard(Default::default());
+        cx.update(|window, cx| remove(&click, window, cx));
+        until("#4 removed", cx, |cx| backlog_of(&id, cx).len() == 1);
+        assert_eq!(backlog_of(&id, cx), [(2, Some("t-2".into()))]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

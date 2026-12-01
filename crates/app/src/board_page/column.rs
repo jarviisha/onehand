@@ -131,7 +131,13 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         .w(COLUMN_W)
         .max_h_full()
         .min_h_0()
-        .children(note.map(|(text, ink)| div().text_xs().text_color(ink).child(text)))
+        .children(note.map(|(text, ink)| {
+            let selector = format!("{}-note", key.scroll_id());
+            (div().debug_selector(move || selector.clone()))
+                .text_xs()
+                .text_color(ink)
+                .child(text)
+        }))
         .child(
             div()
                 .relative()

@@ -17,6 +17,7 @@ use onehand_core::project::ProjectId;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+mod add;
 mod column;
 mod entries;
 mod rows;

@@ -613,18 +613,25 @@ room and leaves the terminal as it is.
   pressed). A row waiting on a person draws its one act as a button beside its `⋯`: *Start*, *Move to
   <column>*, *Move to Done*. Its `⋯` and right-click offer, in order, *Show task* and the Tasks page's
   acts but *Dismiss* (with a task), *Show issue*, that act, *Move to <next>*, *Move back to <previous>*, *Move to
-  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog*, or *Remove
-  from board* with a task, in the danger ink; while its task works the moves are listed refusing,
-  and one into a full column refuses. A Backlog row's `⋯` offers *Show issue* and *Move to <first
-  column>*; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog* or
-  *Remove from board*. *Show
-  issue* shows the issue in the Workbench's Issues mode. Every row
+  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog* and *Remove from
+  board*, the last in the danger ink; while its task works the moves are listed refusing,
+  and one into a full column refuses. The Backlog holds the issues a person added, in their order, an
+  issue's row (its title over `#N`) or its task's when its entry names one; its head ends in *Add
+  issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
+  and the title, cut, whole in its tooltip), 50 at most, then *N more: add them from the issue*,
+  or *No open issue to add*; it refuses while the issues are read, saying why. Picking one adds it
+  last. An empty Backlog says *Nothing here yet: add an issue with Add issue…, or from the issue
+  itself*. A Backlog row's `⋯` offers *Show task* and the Tasks page's acts (with a task), *Show
+  issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
+  danger ink; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog*
+  and *Remove from board*. *Show issue* shows the issue in the Workbench's Issues mode. Every row
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
-  that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
+  that row, onto a column elsewhere last, onto the Backlog back there (before the row it lands on,
+  else last, its task kept), onto Done into Done.
   Where it would land is marked while it is held: a line in the `ring` ink along the top of the
   row it would land before, or under a column's last row where a drop puts it last (not past the column's cap, where the
   last row drawn is not its last); none where a
-  drop there would leave the issue where it is. A column with no rows, the Backlog and Done fill
+  drop there would leave the issue where it is. A column or the Backlog with no rows, and Done, fill
   with the hover step instead. Held near the board's left or right edge, within it, it scrolls the
   board that way until it leaves the edge or the board ends. A refused
   drop says why in a notification. Empty columns say so (*Nothing here*, *Nothing done yet*); a board on a host says

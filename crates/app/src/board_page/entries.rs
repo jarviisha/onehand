@@ -21,10 +21,15 @@ use std::rc::Rc;
 /// hands a drop only to a target of its type.
 #[derive(Clone)]
 pub(super) struct EntryDrag {
-    issue: u64,
-    /// The task working it, when one does: off the board, it leaves too.
-    task: Option<String>,
+    pub(super) issue: u64,
+    /// The task working it, when one does: back in the Backlog, it goes with
+    /// the issue.
+    pub(super) task: Option<String>,
 }
+
+/// What an empty Backlog says: the two ways an issue gets into it.
+const BACKLOG_EMPTY: &str =
+    "Nothing here yet: add an issue with Add issue…, or from the issue itself";
 
 impl BoardPage {
     /// Every column, left to right: the Backlog, the board's own, Done.
@@ -42,9 +47,10 @@ impl BoardPage {
         // What the rows need of the issues, taken out first so the rows can
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
-        let (backlog_note, titles) = match kept {
+        let (backlog_note, titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
+                forge,
                 ..
             }) => {
                 let titles: std::collections::HashMap<u64, String> = (board.backlog().iter())
@@ -52,59 +58,20 @@ impl BoardPage {
                     .chain(board.done())
                     .filter_map(|e| Some((e.issue, issues.get(e.issue)?.title().to_string())))
                     .collect();
-                (None, titles)
+                (None, titles, Ok(super::add::picks(issues, *forge, board)))
             }
-            unread => (
-                Some(match unread.and_then(|kept| kept.failed.as_ref()) {
+            unread => {
+                let why = match unread.and_then(|kept| kept.failed.as_ref()) {
                     Some(why) => format!("The issues could not be read: {why}"),
                     None => "Reading the issues…".to_string(),
-                }),
-                Default::default(),
-            ),
+                };
+                (Some(why.clone()), Default::default(), Err(why))
+            }
         };
-        let backlog_note = backlog_note.or_else(|| {
-            board
-                .backlog()
-                .is_empty()
-                .then(|| "Nothing here".to_string())
-        });
+        let backlog_note = backlog_note
+            .or_else(|| (board.backlog().is_empty()).then(|| BACKLOG_EMPTY.to_string()));
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        let count = board.backlog().len();
-        let page = cx.entity().downgrade();
-        let drawn = (board.backlog().iter())
-            .take(BOARD_SHOWN)
-            .map(|entry| {
-                let (n, title) = (entry.issue, title_of(entry.issue));
-                let offered = offers(board, n, None, &Default::default());
-                let acts = row_acts(&page, id, board, n, &offered).into();
-                let line = (format!("#{n}"), crate::theme::meta_ink(cx));
-                let drags = draggable(n, entry.task.clone(), title.clone());
-                self.issue_row(n, title, line, acts, None, drags, cx)
-            })
-            .collect();
-        // A drop on the Backlog takes the issue off the board.
-        let backlog = {
-            let id = id.clone();
-            column(
-                ColumnParts {
-                    title: "Backlog".into(),
-                    end: None,
-                    count,
-                    said: count.to_string().into(),
-                    rows: drawn,
-                    note: backlog_note.map(|note| (note, muted)),
-                    control: None,
-                    scroll: self.column_scroll(&ColumnKey::Backlog),
-                    key: ColumnKey::Backlog,
-                },
-                cx,
-            )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
-            .on_drop(move |drag: &EntryDrag, window, cx| {
-                crate::board::remove(&id, drag.issue, drag.task.as_deref(), window, cx)
-            })
-            .into_any_element()
-        };
+        let backlog = self.backlog(id, board, &view, &title_of, picks, backlog_note, cx);
         let mut columns = vec![backlog];
         let now = onehand_core::chat::now_secs();
         // Read once, from the library as it stands, before the rows borrow the
@@ -137,24 +104,13 @@ impl BoardPage {
             // Not past the cap: under the last row drawn, a drop would land
             // after rows not drawn.
             let end = (!empty && col.entries.len() <= BOARD_SHOWN).then(|| {
-                let group = SharedString::from(format!("board-column-{}-end", col.id));
                 let last = place_last(id, col.id.clone());
-                // Already last, it stays where it is.
-                let still = col.entries.last().map(|e| e.issue).into_iter().collect();
-                // Over the card's padding under its rows, so it takes no room
-                // of its own: its line falls just under the last row, inset
-                // as the rows are, so it is as long as a row's.
-                div()
-                    .id(group.clone())
-                    .group(group.clone())
-                    .absolute()
-                    .bottom_0()
-                    .left_3()
-                    .right_3()
-                    .h_3()
-                    .child(drop_line(group, still, cx))
-                    .on_drop(move |drag: &EntryDrag, window, cx| last(drag.issue, window, cx))
-                    .into_any_element()
+                end_line(
+                    &col.id,
+                    &col.entries,
+                    move |drag, window, cx| last(drag.issue, window, cx),
+                    cx,
+                )
             });
             columns.push(
                 column(
@@ -215,6 +171,89 @@ impl BoardPage {
             .into_any_element(),
         );
         columns
+    }
+
+    /// The Backlog: its entries in the person's order, each an issue's row or
+    /// its task's, *Add issue…* at its head offering `picks` (or why it
+    /// cannot yet), and `note` where there is something to say. A drop on a
+    /// row puts the issue just before it, anywhere else last.
+    #[allow(clippy::too_many_arguments)]
+    fn backlog(
+        &mut self,
+        id: &ProjectId,
+        board: &Board,
+        view: &crate::task::BoardView,
+        title_of: &dyn Fn(u64) -> String,
+        picks: Result<Vec<super::add::Pick>, String>,
+        note: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let page = cx.entity().downgrade();
+        let entries = board.backlog();
+        let drawn = (entries.iter().enumerate())
+            .take(BOARD_SHOWN)
+            .map(|(at, entry)| {
+                let n = entry.issue;
+                let working =
+                    (entry.task.as_deref()).is_some_and(|t| crate::task::is_working(t, cx));
+                let standing = Standing {
+                    working,
+                    ..Default::default()
+                };
+                let offered = offers(board, n, None, &standing);
+                let acts = row_acts(&page, id, board, n, &offered);
+                let row = (entry.task.as_deref())
+                    .and_then(|t| view.rows.get(t))
+                    .cloned();
+                let key = match &row {
+                    Some(row) => super::RowKey::Task(row.id.clone()),
+                    None => super::RowKey::Issue(n),
+                };
+                // A drop before itself, or before the row after it, moves nothing.
+                let above = at.checked_sub(1).map(|i| entries[i].issue);
+                let still = std::iter::once(n).chain(above).collect();
+                let line = drop_line(super::rows::row_group(&key), still, cx);
+                let land = to_backlog(id, Some(n));
+                let drag = (!working).then(|| draggable(n, entry.task.clone(), title_of(n)));
+                let drags = move |row: Stateful<gpui::Div>| {
+                    let row = row.relative().child(line).on_drop(land);
+                    match drag {
+                        Some(drag) => drag(row),
+                        None => row,
+                    }
+                };
+                match row {
+                    Some(row) => self.task_row(row, None, acts, None, drags, cx),
+                    None => {
+                        let line = (format!("#{n}"), crate::theme::meta_ink(cx));
+                        self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
+                    }
+                }
+            })
+            .collect();
+        let empty = entries.is_empty();
+        let end = (!empty && entries.len() <= BOARD_SHOWN)
+            .then(|| end_line("backlog", entries, to_backlog(id, None), cx));
+        column(
+            ColumnParts {
+                title: "Backlog".into(),
+                end,
+                count: entries.len(),
+                said: entries.len().to_string().into(),
+                rows: drawn,
+                note: note.map(|note| (note, cx.theme().muted_foreground)),
+                control: Some(super::add::add_issue(id, picks, cx)),
+                scroll: self.column_scroll(&ColumnKey::Backlog),
+                key: ColumnKey::Backlog,
+            },
+            cx,
+        )
+        .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
+            true => style.bg(cx.theme().list_hover),
+            false => style,
+        })
+        .on_drop(to_backlog(id, None))
+        .into_any_element()
     }
 
     /// The row of `entry` of `board`: a task's when a kept task works it, an
@@ -495,6 +534,46 @@ pub(super) fn press(
             crate::board::remove(&id, issue, task.as_deref(), window, cx)
         }),
     }
+}
+
+/// What a drop on project `id`'s Backlog does: the issue goes back there,
+/// just before `before` when it stands there, else last, its task kept.
+pub(super) fn to_backlog(
+    id: &ProjectId,
+    before: Option<u64>,
+) -> impl Fn(&EntryDrag, &mut gpui::Window, &mut App) + 'static {
+    let id = id.clone();
+    move |drag, window, cx| {
+        if Some(drag.issue) != before {
+            crate::board::back(&id, drag.issue, before, drag.task.as_deref(), window, cx)
+        }
+    }
+}
+
+/// Under the last of `entries`, a column's (by `key`), where a drop puts the
+/// issue last through `land`; the last itself stays where it is.
+fn end_line(
+    key: &str,
+    entries: &[Entry],
+    land: impl Fn(&EntryDrag, &mut gpui::Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui::AnyElement {
+    let group = SharedString::from(format!("board-column-{key}-end"));
+    let still = entries.last().map(|e| e.issue).into_iter().collect();
+    // Over the card's padding under its rows, so it takes no room of its
+    // own: its line falls just under the last row, inset as the rows are, so
+    // it is as long as a row's.
+    div()
+        .id(group.clone())
+        .group(group.clone())
+        .absolute()
+        .bottom_0()
+        .left_3()
+        .right_3()
+        .h_3()
+        .child(drop_line(group, still, cx))
+        .on_drop(land)
+        .into_any_element()
 }
 
 /// What makes a row of `issue`, worked by `task` and titled `title`, drag.

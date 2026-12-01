@@ -148,6 +148,39 @@ pub(crate) fn place(
     }
 }
 
+/// Add `issue` last to `project`'s Backlog, once its issues are read off the
+/// UI thread to say whether it may go on a board; what refuses it is said in
+/// `window`. Needs no board page open: the project and the number are
+/// enough.
+pub(crate) fn add(project: &ProjectId, issue: u64, window: &mut gpui::Window, cx: &mut App) {
+    let (project, handle) = (project.clone(), window.window_handle());
+    let local = local(&project, cx);
+    cx.spawn(async move |cx| {
+        let can = match local {
+            Some((root, file)) => cx
+                .background_executor()
+                .spawn(async move { read_blocking(&file, &root) })
+                .await
+                .and_then(|(issues, forge)| board::addable_issue(&issues, forge, issue)),
+            None => Err("the project is not on this machine".to_string()),
+        };
+        cx.update(|cx| {
+            let now = onehand_core::Now::read();
+            let added = cx.update_global::<Shared, _>(|shared, _| {
+                shared.boards.add(&project, issue, can, now)
+            });
+            match added {
+                Ok(fx) => carry(fx, cx),
+                Err(why) => {
+                    let note = crate::toast::failed(&format!("Adding #{issue} to the board"), why);
+                    let _ = handle.update(cx, |_, window, cx| window.push_notification(note, cx));
+                }
+            }
+        });
+    })
+    .detach();
+}
+
 /// Put `issue` of `project`'s board back in its Backlog, just before
 /// `before` when it stands there, else last, unless its task works; what
 /// refuses it is said in `window`.
