@@ -109,7 +109,10 @@ pub(super) fn head(
         crate::page_parts::page_head(
             "Workflows",
             Some(facts.into_any_element()),
+            // The icon-only ⋯ before the creating action, as every page head
+            // stands them.
             vec![
+                more.into_any_element(),
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
@@ -119,7 +122,6 @@ pub(super) fn head(
                         page.new_workflow(window, cx)
                     }))
                     .into_any_element(),
-                more.into_any_element(),
             ],
             cx,
         )

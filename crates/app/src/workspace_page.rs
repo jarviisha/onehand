@@ -404,7 +404,6 @@ impl WorkspacePage {
                                     .gap_2()
                                     .child(
                                         div()
-                                            .flex_1()
                                             .min_w_0()
                                             .truncate()
                                             .font_semibold()

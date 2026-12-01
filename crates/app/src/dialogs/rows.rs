@@ -48,14 +48,7 @@ pub(crate) fn page_row(
     trailing: String,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let muted = cx.theme().muted_foreground;
-    row_shell(id, lead_slot(lead, cx), title, cx).child(
-        div()
-            .flex_none()
-            .text_xs()
-            .text_color(muted)
-            .child(trailing),
-    )
+    row_shell(id, lead_slot(lead, cx), title, cx).child(trailing_word(trailing, cx))
 }
 
 /// A [`page_row`] headed by a mark rather than words: the mark in a slot as
@@ -67,14 +60,16 @@ pub(crate) fn mark_row(
     trailing: String,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let muted = cx.theme().muted_foreground;
-    row_shell(id, onehand_ui::mark_slot(mark), title, cx).child(
-        div()
-            .flex_none()
-            .text_xs()
-            .text_color(muted)
-            .child(trailing),
-    )
+    row_shell(id, onehand_ui::mark_slot(mark), title, cx).child(trailing_word(trailing, cx))
+}
+
+/// The muted word at a row's end.
+fn trailing_word(trailing: String, cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(trailing)
 }
 
 /// The slot a row's worded head stands in, in the middle ink, so every

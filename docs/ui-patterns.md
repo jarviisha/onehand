@@ -713,8 +713,8 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: one meta line, in sentence case, without a period: at the list's place and
   left-aligned inside a list; centred (`hint`) when it fills the whole panel. *No <things>
   yet* when there have never been any; *No <things> match* when a search or a filter hides
-  them all; *Nothing <state>* for a status box. A page of
-  several boxes with nothing in any of them says so once, centred, in place of the boxes.
+  them all; *Nothing <state>* for a status box. A page whose
+  boxes all list one kind of thing, none holding any, says so once, centred, in place of them.
 - Unless: an empty state that blocks every action in the window may carry, under its line,
   what fixes it: commands in the code face and one secondary button to the place it is fixed,
   all centred in one column.

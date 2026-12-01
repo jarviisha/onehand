@@ -198,6 +198,33 @@ impl TasksPage {
             cx,
         );
 
+        // The head names the page and holds no action, the page having none;
+        // then the filter at the row's end, the two kept over the cards,
+        // which hold the counts. The cards two by two while the column holds
+        // two.
+        let top = vec![
+            page_head(
+                "Tasks",
+                Some(
+                    "Agent work started by hand, by a schedule or from an issue".into_any_element(),
+                ),
+                Vec::new(),
+                cx,
+            )
+            .into_any_element(),
+            div()
+                .h_flex()
+                .justify_end()
+                .child(filter)
+                .into_any_element(),
+        ];
+        if none {
+            let line = match page.filter {
+                Some(_) => "No tasks match",
+                None => "No tasks yet",
+            };
+            return self.tasks_frame(top, onehand_ui::hint(line, cx), cx);
+        }
         // Each card says what it holds when it holds nothing, and how many it
         // left out when the cap bites.
         let card = |title: &'static str,
@@ -246,33 +273,6 @@ impl TasksPage {
             })
         }));
 
-        // The head names the page and holds no action, the page having none;
-        // then the filter at the row's end, the two kept over the cards,
-        // which hold the counts. The cards two by two while the column holds
-        // two.
-        let top = vec![
-            page_head(
-                "Tasks",
-                Some(
-                    "Agent work started by hand, by a schedule or from an issue".into_any_element(),
-                ),
-                Vec::new(),
-                cx,
-            )
-            .into_any_element(),
-            div()
-                .h_flex()
-                .justify_end()
-                .child(filter)
-                .into_any_element(),
-        ];
-        if none {
-            let line = match page.filter {
-                Some(_) => "No tasks match",
-                None => "No tasks yet",
-            };
-            return self.tasks_frame(top, onehand_ui::hint(line, cx), cx);
-        }
         let body = vec![
             pair(attention, running).into_any_element(),
             pair(queued, finished).into_any_element(),
