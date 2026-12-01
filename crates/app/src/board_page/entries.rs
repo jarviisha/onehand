@@ -7,7 +7,7 @@ use super::{BoardPage, BoardPageEvent};
 use crate::drag::DragGhost;
 use gpui::{
     App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, WeakEntity, div,
 };
 use gpui_component::ActiveTheme as _;
 use onehand_core::board::line::{EntryAct, Line};
@@ -75,28 +75,14 @@ impl BoardPage {
             ),
         };
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        // The first column, refused while it is full, as a row's moves are.
-        let first = board.columns.first().map(|c| {
-            let full = c
-                .limit
-                .is_some_and(|limit| c.entries.len() >= limit as usize);
-            (c.id.clone(), c.name.clone(), full)
-        });
         let count = backlog_rows.len();
+        let page = cx.entity().downgrade();
         let drawn = backlog_rows
             .into_iter()
             .take(BOARD_SHOWN)
             .map(|(n, title)| {
-                let acts: Rc<[RowAct]> = first
-                    .iter()
-                    .map(|(column, name, full)| {
-                        RowAct::new(
-                            format!("Move to {name}"),
-                            place(id, n, Some(column.clone()), None),
-                        )
-                        .refuses(*full)
-                    })
-                    .collect();
+                let offered = offers(board, n, None, &Default::default());
+                let acts = row_acts(&page, id, board, n, &offered, false).into();
                 let line = (format!("#{n}"), crate::theme::meta_ink(cx));
                 let drags = draggable(n, None, title.clone());
                 self.issue_row(n, title, line, acts, None, drags, cx)
@@ -206,7 +192,7 @@ impl BoardPage {
         }
         let done: Vec<gpui::AnyElement> = (board.done().iter())
             .take(BOARD_SHOWN)
-            .map(|entry| self.done_row(id, entry, &view, title_of(entry.issue), cx))
+            .map(|entry| self.done_row(id, board, entry, &view, title_of(entry.issue), cx))
             .collect();
         columns.push(
             column(
@@ -277,20 +263,12 @@ impl BoardPage {
             let (offer, refused) = offered.iter().find(|(o, _)| is_act(o, act))?.clone();
             Some(Button {
                 label: offer.words(has_task),
-                press: press(id, board, issue, &offer),
+                press: press(&cx.entity().downgrade(), id, board, issue, &offer),
                 refused,
             })
         });
-        let moves: Vec<RowAct> = (offered.iter())
-            .map(|(offer, refused)| {
-                let act = RowAct::new(offer.words(has_task), press(id, board, issue, offer))
-                    .refuses(refused.is_some());
-                match offer {
-                    Offer::Back => act.danger(),
-                    Offer::Start | Offer::MoveTo { .. } | Offer::Up | Offer::Down => act,
-                }
-            })
-            .collect();
+        let page = cx.entity().downgrade();
+        let moves = row_acts(&page, id, board, issue, &offered, has_task);
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -358,10 +336,12 @@ impl BoardPage {
         }
     }
 
-    /// A row of Done: its task's, which it opens, or its issue's.
+    /// A row of Done: its task's, which it opens, or its issue's. Taken off
+    /// the board from Done too, as from any column.
     fn done_row(
         &mut self,
         id: &ProjectId,
+        board: &Board,
         entry: &Entry,
         view: &crate::task::BoardView,
         title: String,
@@ -372,27 +352,14 @@ impl BoardPage {
             .as_deref()
             .and_then(|t| view.rows.get(t))
             .cloned();
-        // Taken off the board from Done too, as from any column.
-        let back = {
-            let (id, issue, task) = (id.clone(), entry.issue, entry.task.clone());
-            let press: onehand_ui::Press = Rc::new(move |_, window, cx| {
-                crate::board::remove(&id, issue, task.as_deref(), window, cx)
-            });
-            RowAct::new(Offer::Back.words(row.is_some()), press).danger()
-        };
+        let page = cx.entity().downgrade();
+        let offered = offers(board, entry.issue, None, &Default::default());
+        let acts = row_acts(&page, id, board, entry.issue, &offered, row.is_some());
         match row {
-            Some(row) => self.task_row(row, None, vec![back], None, |row| row, cx),
+            Some(row) => self.task_row(row, None, acts, None, |row| row, cx),
             None => {
                 let line = (format!("#{}", entry.issue), crate::theme::meta_ink(cx));
-                self.issue_row(
-                    entry.issue,
-                    title,
-                    line,
-                    Rc::new([back]),
-                    None,
-                    |row| row,
-                    cx,
-                )
+                self.issue_row(entry.issue, title, line, acts.into(), None, |row| row, cx)
             }
         }
     }
@@ -443,16 +410,60 @@ fn is_act(offer: &Offer, act: &EntryAct) -> bool {
         (Offer::Start, EntryAct::Start) => true,
         (Offer::MoveTo { column, .. }, EntryAct::MoveTo(to)) => column == to,
         (
-            Offer::Start | Offer::MoveTo { .. } | Offer::Up | Offer::Down | Offer::Back,
+            Offer::ShowIssue
+            | Offer::Start
+            | Offer::MoveTo { .. }
+            | Offer::Up
+            | Offer::Down
+            | Offer::Back,
             EntryAct::Start | EntryAct::MoveTo(_),
         ) => false,
     }
 }
 
-/// The press of `offer` on `issue` of project `id`'s `board`.
-fn press(id: &ProjectId, board: &Board, issue: u64, offer: &Offer) -> onehand_ui::Press {
+/// A row's menu, from what core `offered` it: each refusing where core
+/// said why, taking it off the board in the danger ink.
+fn row_acts(
+    page: &WeakEntity<BoardPage>,
+    id: &ProjectId,
+    board: &Board,
+    issue: u64,
+    offered: &[(Offer, Option<String>)],
+    has_task: bool,
+) -> Vec<RowAct> {
+    (offered.iter())
+        .map(|(offer, refused)| {
+            let act = RowAct::new(offer.words(has_task), press(page, id, board, issue, offer))
+                .refuses(refused.is_some());
+            match offer {
+                Offer::Back => act.danger(),
+                Offer::ShowIssue
+                | Offer::Start
+                | Offer::MoveTo { .. }
+                | Offer::Up
+                | Offer::Down => act,
+            }
+        })
+        .collect()
+}
+
+/// The press of `offer` on `issue` of project `id`'s `board`, the page
+/// asking the window for what is not the board's to do.
+pub(super) fn press(
+    page: &WeakEntity<BoardPage>,
+    id: &ProjectId,
+    board: &Board,
+    issue: u64,
+    offer: &Offer,
+) -> onehand_ui::Press {
     let id = id.clone();
     match offer {
+        Offer::ShowIssue => {
+            let page = page.clone();
+            Rc::new(move |_, _, cx| {
+                let _ = page.update(cx, |_, cx| cx.emit(BoardPageEvent::OpenIssue(issue)));
+            })
+        }
         Offer::Start => {
             Rc::new(move |_, window, cx| crate::board::start_on_press(&id, issue, window, cx))
         }
@@ -471,14 +482,18 @@ fn press(id: &ProjectId, board: &Board, issue: u64, offer: &Offer) -> onehand_ui
             // one below then stands above it.
             let before = match offer {
                 Offer::Up => place_at.checked_sub(1).map(|i| column.entries[i].issue),
-                Offer::Start | Offer::MoveTo { .. } | Offer::Back | Offer::Down => {
-                    column.entries.get(place_at + 2).map(|e| e.issue)
-                }
+                Offer::ShowIssue
+                | Offer::Start
+                | Offer::MoveTo { .. }
+                | Offer::Back
+                | Offer::Down => column.entries.get(place_at + 2).map(|e| e.issue),
             };
             place(&id, issue, Some(column.id.clone()), before)
         }
         Offer::Back => {
-            let task = (board.at(issue)).and_then(|(_, e)| e.task.clone());
+            let entry = (board.at(issue).map(|(_, e)| e))
+                .or_else(|| board.done().iter().find(|e| e.issue == issue));
+            let task = entry.and_then(|e| e.task.clone());
             Rc::new(move |_, window, cx| {
                 crate::board::remove(&id, issue, task.as_deref(), window, cx)
             })

@@ -13,7 +13,7 @@ fn notes(cx: &mut VisualTestContext) -> usize {
 }
 
 /// What the window was told of each refusal, in the words it was told.
-fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<&'static str> {
+fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| shell.read(cx).refused.clone())
 }
 

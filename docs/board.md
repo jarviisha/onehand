@@ -173,6 +173,7 @@ under its title is core's (`board::line`, its `Line`'s words):
 
 What it offers is core's too (`board::offers`), each with why it refuses:
 
+- **Show issue**, first on every row and never refused: the issue in the Workbench's Issues mode.
 - **The act its line names**, drawn as a quiet button beside its `⋯` and first among its moves:
   *Start* (waiting for Start, or did not start), or *Move to <column>*, *Move to Done* (done here,
   moved on by a person). `board::line::waiting` counts these.
@@ -180,13 +181,13 @@ What it offers is core's too (`board::offers`), each with why it refuses:
   *Move up* and *Move down* in its column, refusing at its ends.
 - **Back to Backlog**, or **Remove from board** with a task, in the danger ink.
 - A task's row offers the Tasks page's acts first, *Show task* leading, but *Dismiss*: a task the
-  board holds is let go of from the board.
+  board holds is let go of from the board. *Show issue* and the rest follow them.
 
 Start, every move and taking it off the board refuse while its task works (*It is at work: Stop it
 first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full column refuses; a start its column
 cannot make refuses with its reason. The moves stay listed, so the menu keeps its shape. A
-Backlog row offers *Move to <first column>*, refusing while that column is full; a Done row offers
-only *Back to Backlog* or *Remove from board*. A press goes through `BoardDrive::{place, start,
+Backlog row offers *Show issue* and *Move to <first column>*, refusing while that column is full; a
+Done row offers only *Show issue* and *Back to Backlog* or *Remove from board*. A press goes through `BoardDrive::{place, start,
 remove}`, and what refuses it is said in a notification.
 
 **Dragging** does what the row menus do, which stay for the keyboard. Every row but one whose task

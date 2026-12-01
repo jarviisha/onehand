@@ -25,6 +25,7 @@ use onehand_core::task::Group;
 use onehand_core::task::marks::{self, Change};
 use onehand_core::task::work::{
     ANSWER_LINES, Act, Around, PrSeen, UnderReview, Work, last_lines, next_action,
+    pull_request_said, read_pull_request_blocking,
 };
 use onehand_ui::ShortIcon as _;
 use std::collections::{HashMap, HashSet};
@@ -91,26 +92,30 @@ impl TasksPage {
         }
     }
 
-    /// Read the pull request on task `id`'s branch, when it opened one.
+    /// Read the pull request task `id` opened, when it opened one. The
+    /// answer is kept only while the detail still shows that task and its
+    /// last run is still the one asked about: a later one is not this
+    /// answer's.
     fn read_pr(&mut self, id: String, cx: &mut Context<Self>) {
-        let Some(task) = crate::task::task(&id, cx).filter(|t| t.opened_pull_request()) else {
+        let Some(ask) = crate::task::task(&id, cx).and_then(|t| t.pull_request_ask()) else {
             return;
         };
-        let forge =
-            task.setup().forge.as_deref().and_then(|name| {
-                onehand_core::connector::named(crate::features::connectors(), name)
-            });
-        let (Some(forge), Some(branch)) = (forge, task.setup().branch.clone()) else {
-            return;
-        };
-        let repo = task.setup().repo.clone();
+        let connectors = crate::features::connectors();
         cx.spawn(async move |page, cx| {
             let read = cx
                 .background_executor()
-                .spawn(async move { forge.pull_request_for_blocking(&repo, &branch) })
+                .spawn({
+                    let ask = ask.clone();
+                    async move { read_pull_request_blocking(connectors, &ask) }
+                })
                 .await;
             let _ = page.update(cx, |page: &mut Self, cx| {
-                if let Some(detail) = page.detail_mut().filter(|d| d.id == id) {
+                let last = crate::task::task(&ask.task, cx)
+                    .and_then(|task| task.runs().last().map(|run| run.id.clone()));
+                if last.as_deref() != Some(ask.run.as_str()) {
+                    return;
+                }
+                if let Some(detail) = page.detail_mut().filter(|d| d.id == ask.task) {
                     detail.pr = Some(read);
                     cx.notify();
                 }
@@ -224,7 +229,6 @@ pub(super) fn task_detail(
     page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
-    let muted = cx.theme().muted_foreground;
     let last = task.runs().last();
     // What waits on the person below holds the view's one primary while it
     // shows, so the trail's first action steps down beside it.
@@ -237,9 +241,13 @@ pub(super) fn task_detail(
         let at = run.out_of_time_at()?;
         Some(out_of_time_card(task.id(), row, run, at, cx))
     });
-    let way = match (last, row.group) {
-        (Some(_), Group::Ended) => way_out(task, cx),
-        _ => None,
+    // A done task's way out is its pull request's, once it opened one.
+    let way = match row.group {
+        Group::Ended if last.is_some() => way_out(task, detail, cx),
+        Group::Finished if last.is_some() && task.pull_request_ask().is_some() => {
+            way_out(task, detail, cx)
+        }
+        Group::Ended | Group::Finished | Group::Running | Group::Queued | Group::Waiting => None,
     };
     let held =
         review.is_some() || ran_out.is_some() || way.as_ref().is_some_and(|(_, primary)| *primary);
@@ -255,7 +263,8 @@ pub(super) fn task_detail(
                     .line_height(gpui::relative(LEADING_TIGHT))
                     .child(row.title.clone()),
             )
-            .child(div().text_xs().text_color(muted).child(row_said(row, page)))
+            .child(facts(task, row, page, cx))
+            .children(pull_request_line(detail))
             .into_any_element(),
     );
     let Some((last, earlier)) = task.runs().split_last() else {
@@ -448,23 +457,77 @@ fn removable(task: &onehand_core::task::Task, detail: &TaskDetail) -> bool {
     Work::of(task, None, None).removal_offered(pr.as_ref())
 }
 
-/// An ended task's way out, as `next_action` says it: why it
-/// ended, and the ways out the head's actions do not already offer, the one
-/// that fits first. Answers whether it drew a primary, which the trail then
-/// steps down beside.
-fn way_out(
+/// The task's line of facts: the issue it works, pressed to show it, by the
+/// forge's reference when its brief closes one there, else by the project's
+/// own number; then the row's. The issue leads, so a line that wraps never
+/// leaves it alone on a line of its own.
+fn facts(
     task: &onehand_core::task::Task,
+    row: &Row,
+    page: &TasksPage,
     cx: &mut Context<TasksPage>,
-) -> Option<(gpui::AnyElement, bool)> {
-    let mut work = Work::of(task, None, None);
-    work.timeout_moved = crate::task::facts::timeout_moved(task, cx);
+) -> gpui::Div {
+    let issue = task.issue().map(|issue| {
+        let named = (task.brief().closes.clone()).unwrap_or_else(|| format!("#{}", issue.number));
+        crate::controls::action("task-issue")
+            .link()
+            .xsmall()
+            .label(named.clone())
+            .tooltip(format!("Show issue {named}"))
+            .on_click(
+                cx.listener(move |_, _, _, cx| cx.emit(TasksPageEvent::OpenIssue(issue.clone()))),
+            )
+    });
+    div()
+        .h_flex()
+        .items_start()
+        .gap_1()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .children(issue.map(|link| div().flex_none().h_flex().gap_1().child(link).child("·")))
+        .child(div().flex_1().min_w_0().child(row_said(row, page)))
+}
+
+/// The pull request the task opened, once read, in one line pressed to open
+/// it; cut at the column's width, its words whole on hover.
+fn pull_request_line(detail: &TaskDetail) -> Option<gpui::Div> {
+    let Some(Ok(Some(pr))) = &detail.pr else {
+        return None;
+    };
+    let (said, url) = (pull_request_said(pr), pr.url.clone());
+    Some(
+        div().h_flex().min_w_0().child(
+            crate::controls::action("task-pull-request")
+                .link()
+                .xsmall()
+                .max_w_full()
+                .label(said.clone())
+                .tooltip(format!("{} {said}", Act::OpenPullRequest.label()))
+                .on_click(move |_, _, cx| cx.open_url(&url)),
+        ),
+    )
+}
+
+/// What the detail is told of its pull request's read.
+fn seen(pr: &Loaded<Option<onehand_core::connector::PullRequest>>) -> PrSeen<'_> {
+    match pr {
+        None => PrSeen::Unread,
+        Some(Ok(pr)) => PrSeen::Read(pr.as_ref()),
+        Some(Err(why)) => PrSeen::Failed(why),
+    }
+}
+
+/// What a task's way out says, as `next_action` says it given its pull
+/// request as read, and the ways out the head's actions do not already
+/// offer, the one that fits first; whether one of those is the primary.
+fn way(work: &Work, pr: PrSeen<'_>) -> Option<(String, Vec<Act>, bool)> {
     let around = Around {
         open: true,
         session: false,
-        pr: PrSeen::Unread,
+        pr,
         now: now_secs(),
     };
-    let next = next_action(Some(&work), around);
+    let next = next_action(Some(work), around);
     let said = next.said?;
     let offered: Vec<Act> = next
         .primary
@@ -473,11 +536,24 @@ fn way_out(
         .filter(|act| matches!(act, Act::RetryCurrent))
         .collect();
     let primary = offered.iter().any(|act| Some(*act) == next.primary);
+    Some((said, offered, primary))
+}
+
+/// An ended or done task's way out, as [`way`] says it. Answers whether it
+/// drew a primary, which the trail then steps down beside.
+fn way_out(
+    task: &onehand_core::task::Task,
+    detail: &TaskDetail,
+    cx: &mut Context<TasksPage>,
+) -> Option<(gpui::AnyElement, bool)> {
+    let mut work = Work::of(task, None, None);
+    work.timeout_moved = crate::task::facts::timeout_moved(task, cx);
+    let (said, offered, primary) = way(&work, seen(&detail.pr))?;
     let buttons = offered.into_iter().map(|act| {
         let button = crate::controls::action(SharedString::from(format!("task-way-{act:?}")))
             .short()
             .label(act.label());
-        let button = match Some(act) == next.primary {
+        let button = match primary {
             true => button.primary(),
             false => button.quiet(cx),
         };
@@ -667,3 +743,6 @@ fn chevron(open: bool) -> IconName {
         false => IconName::ChevronRight,
     }
 }
+
+#[cfg(test)]
+mod tests;

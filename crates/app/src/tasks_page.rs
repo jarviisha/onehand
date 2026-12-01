@@ -69,6 +69,8 @@ pub(crate) enum TasksPageEvent {
     StopTask(String),
     /// Give task `id`'s run, which ran out of time, its timeout again.
     ExtendTask(String),
+    /// Show the issue a task works.
+    OpenIssue(onehand_core::task::IssueRef),
 }
 
 impl EventEmitter<TasksPageEvent> for TasksPage {}
