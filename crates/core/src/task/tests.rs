@@ -563,6 +563,22 @@ fn a_group_is_listed_under_its_section() {
     }
 }
 
+/// A section's heading is the word every list of tasks says a task stands
+/// by, so the Tasks page, a board and an issue name it alike.
+#[test]
+fn a_section_is_said_in_one_word_or_two() {
+    let said: Vec<&str> = [
+        Section::NeedsAttention,
+        Section::Running,
+        Section::Queued,
+        Section::Finished,
+    ]
+    .into_iter()
+    .map(Section::heading)
+    .collect();
+    assert_eq!(said, ["Needs attention", "Running", "Queued", "Finished"]);
+}
+
 /// Groups in page order; finished newest first, every other group oldest
 /// first, and the same answer whatever order the rows came in.
 #[test]

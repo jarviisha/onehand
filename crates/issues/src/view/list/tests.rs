@@ -87,3 +87,25 @@ fn new_issue_drops_its_word_where_the_bar_is_narrow() {
     assert!(new_issue_worded(NEW_ISSUE_WORD_MIN));
     assert!(new_issue_worded(rems(f32::INFINITY)));
 }
+
+/// Of three issues, the one whose task works is marked at work, the one whose
+/// task waits on a person marked as needing one, and the one no task works
+/// is not marked.
+#[test]
+fn a_row_is_marked_by_how_its_work_stands() {
+    use super::super::detail::work::{Mark, mark_of};
+    use onehand_core::issues::work::{OnIssue, fixture};
+    use onehand_core::task::Group;
+    let on = |in_hand| OnIssue {
+        in_hand,
+        earlier: Vec::new(),
+        earlier_left_out: 0,
+    };
+    let mut waiting = fixture::running("2");
+    waiting.work.group = Group::Waiting;
+    let marks = [on(Some(fixture::running("1"))), on(Some(waiting)), on(None)]
+        .iter()
+        .map(mark_of)
+        .collect::<Vec<_>>();
+    assert_eq!(marks, [Some(Mark::AtWork), Some(Mark::NeedsPerson), None]);
+}

@@ -6,11 +6,12 @@
 //! or when a person presses *Refresh*.
 
 use super::IssuesView;
-use gpui::Context;
+use gpui::{App, Context};
 use onehand_core::connector::PullRequest;
-use onehand_core::issues::work::OnIssue;
+use onehand_core::issues::work::{ByNumber, OnIssue};
 use onehand_core::task::work::{PrSeen, read_pull_request_blocking};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// What the forge said of a pull request, and which task and run it was
 /// asked for: an answer that arrives for another pair is not this one's.
@@ -89,6 +90,31 @@ impl IssuesView {
             held.read = Some(read);
             cx.notify();
         }
+    }
+
+    /// The work on each issue of the project the tab shows, asked once for
+    /// the whole list rather than once a row.
+    pub(super) fn work_of_tab(&self, cx: &App) -> ByNumber {
+        self.root
+            .as_ref()
+            .and_then(|root| self.files.get(root))
+            .map(|kept| (self.work_of)(&kept.file, cx))
+            .unwrap_or_default()
+    }
+
+    /// The work on each issue of each of `files`, asked once a file.
+    pub(super) fn work_of_files<'a>(
+        &self,
+        files: impl Iterator<Item = &'a PathBuf>,
+        cx: &App,
+    ) -> HashMap<PathBuf, ByNumber> {
+        let mut by_file = HashMap::new();
+        for file in files {
+            if !by_file.contains_key(file) {
+                by_file.insert(file.clone(), (self.work_of)(file, cx));
+            }
+        }
+        by_file
     }
 
     /// Read the pull request again, the next time the issue is drawn.

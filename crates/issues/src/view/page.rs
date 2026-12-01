@@ -16,6 +16,7 @@
 //! leaving the page for a session and picking it again finds it as it was.
 
 use super::IssuesView;
+use super::detail::work::mark_of;
 use crate::{IssuesClose, IssuesDown, IssuesUp};
 use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
@@ -442,6 +443,7 @@ impl IssuesView {
                 .map(|(_, label)| label.clone())
                 .unwrap_or_default()
         };
+        let work = self.work_of_files(listed.rows.iter().map(|row| &row.item.key.file), cx);
         let rows: Vec<AnyElement> = listed
             .rows
             .iter()
@@ -449,7 +451,15 @@ impl IssuesView {
             .map(|(i, row)| {
                 let picked = selected == Some(&row.item.key);
                 let project = label_of(row.item.root);
-                let place = row::Place { picked, columns };
+                let mark = work
+                    .get(&row.item.key.file)
+                    .and_then(|by| by.get(&row.item.key.number))
+                    .and_then(mark_of);
+                let place = row::Place {
+                    picked,
+                    columns,
+                    mark,
+                };
                 issue_row(i, place, row, project, cx)
             })
             .collect();

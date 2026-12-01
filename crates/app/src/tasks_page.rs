@@ -245,22 +245,28 @@ impl TasksPage {
                 .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
         };
         let attention = card(
-            "Needs attention",
+            Section::NeedsAttention.heading(),
             "tasks-attention",
             needs_attention,
             "Nothing needs you",
             cx,
         );
         let running = card(
-            "Running",
+            Section::Running.heading(),
             "tasks-running",
             running,
             "Nothing is running",
             cx,
         );
-        let queued = card("Queued", "tasks-queued", queued, "Nothing is queued", cx);
+        let queued = card(
+            Section::Queued.heading(),
+            "tasks-queued",
+            queued,
+            "Nothing is queued",
+            cx,
+        );
         let finished = card(
-            "Finished",
+            Section::Finished.heading(),
             "tasks-finished",
             finished,
             "Nothing has finished yet",

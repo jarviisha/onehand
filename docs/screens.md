@@ -371,13 +371,23 @@ room and leaves the terminal as it is.
   the rows, *Open* and *Closed* with their counts; *Showing N of M open issues* at the list's end
   while it is narrowed, *No issues match* when nothing is left. `↑`/`↓` step the list as on the
   Issues page (where the list shows alone, the first press opens the row picked); Esc closes the
-  form, else goes back from the issue to the list where the two show one at a time.
+  form, else goes back from the issue to the list where the two show one at a time. A row's meta
+  line ends on *working* while a *Work here* session is on the issue, and on a mark while a task
+  works it or waits for its place (in the row's muted ink) or needs a person (a bell in the warning
+  ink), each naming itself on hover.
 - The Issues tab's issue: a trail (project › reference, linked to its forge, or *Draft*) with its
   actions (the next one secondary, one other a ghost, ⋯; here and on the Issues page, *New
   issue* holds the view's primary);
-  its tags (a neutral state badge, labels); the title, large; one line of facts; a conflict, when
-  there is one; then two chips: *Description* (the body as a document, the files it names) and
-  *Activity N* (the history). Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
+  its tags (a neutral state badge, labels); the title, large; one line of facts; where its work
+  stands, when a task works it (what it waits on, in the warning ink while it needs a person and
+  muted once the work is over and the issue closed; *Closed while its task still works* over it
+  for a closed issue whose task is still active; then, in meta text, the task's workflow and step,
+  *<workflow> · <step> · step N of M*, and its pull request's line once read); a conflict, when
+  there is one; then the chips: *Description* (the body as a document, the files it names),
+  *Activity N* (the history) and, while any task has worked the issue, *Work N*: the task in hand,
+  then the earlier ones newest first, each its title over its workflow and how it stands in the
+  Tasks page's words, pressed to show the task, capped with *and N more*. Its actions are the ones
+  the work in hand offers. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
   on the Issues page.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.
 - On a project on a host, the Workbench offers the Editor (with Files) only, and says *Attaching to
@@ -632,7 +642,7 @@ room and leaves the terminal as it is.
   the rows a table under a head naming each column (*Issue*, *Title*, *Labels*, *Project*,
   *Updated*) in the meta ink, drawn only while there are rows;
   a row is its state mark (open in the success ink, closed in the closed ink), reference, title,
-  priority and note, then its labels, project and age in slots at the end, the labels and project
+  priority, the work's mark (as the Issues tab's rows have it) and note, then its labels, project and age in slots at the end, the labels and project
   dropped first; *Showing N of M open issues* at the foot. *Reading the issues…* until the first
   read lands; *Refresh* spins while it reads. *No issues yet* or *No issues match* when empty.
 - *Workflows*: a column page as wide as boxes side by side, holding the workflows as cards. Its

@@ -102,6 +102,19 @@ pub enum Section {
     Finished,
 }
 
+impl Section {
+    /// Its heading over a page of tasks, and the words a task's row says it
+    /// stands by wherever tasks are listed.
+    pub fn heading(self) -> &'static str {
+        match self {
+            Self::NeedsAttention => "Needs attention",
+            Self::Running => "Running",
+            Self::Queued => "Queued",
+            Self::Finished => "Finished",
+        }
+    }
+}
+
 impl Group {
     /// Whether a person should act on a task listed here: one waiting on
     /// them, or one that ended on something nobody chose.

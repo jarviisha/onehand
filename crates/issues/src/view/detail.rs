@@ -64,19 +64,21 @@ pub(super) struct Doing {
     pub(super) nav: Option<AnyElement>,
 }
 
-/// The sections an issue's head switches between: what it says, and
-/// everything that happened to it.
+/// The sections an issue's head switches between: what it says, everything
+/// that happened to it, and the tasks that worked it.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) enum IssueTab {
     #[default]
     Description,
     Activity,
+    /// The tasks that worked the issue, drawn only while there are any.
+    Work,
 }
 
 /// One issue, read: a trail naming it with its actions at the end; its state,
-/// project and labels; the title; one line of facts; then, before any of
-/// what it says, a conflict it waits on; and under two tabs its description
-/// and its activity.
+/// project and labels; the title; one line of facts; where the work on it
+/// stands; then, before any of what it says, a conflict it waits on; and
+/// under its tabs its description, its activity and the tasks on it.
 pub(super) fn issue_view(
     root: &Path,
     issue: &LocalIssue,
@@ -176,14 +178,20 @@ pub(super) fn issue_view(
     }
 
     let events = usize::from(issue.created() > 0) + issue.notes().len();
-    let tabs = [IssueTab::Description, IssueTab::Activity];
+    let tasks = work::count(&doing.work);
+    let mut tabs = vec![IssueTab::Description, IssueTab::Activity];
+    if tasks > 0 {
+        tabs.push(IssueTab::Work);
+    }
     let at = tabs.iter().position(|tab| *tab == doing.tab).unwrap_or(0);
     let shown = tabs[at];
     let view = cx.entity();
-    // Two chips, as every strip of tabs here is: the chosen one on the
-    // selected fill. Nothing slides between them.
+    // Chips, as every strip of tabs here is: the chosen one on the selected
+    // fill. Nothing slides between them. A narrow, zoomed tab wraps the last
+    // one under the others rather than cutting it off.
     let picker = div()
         .h_flex()
+        .flex_wrap()
         .items_center()
         .gap_1()
         .px_4()
@@ -193,6 +201,7 @@ pub(super) fn issue_view(
             let (name, count) = match tab {
                 IssueTab::Description => ("Description", None),
                 IssueTab::Activity => ("Activity", Some(events)),
+                IssueTab::Work => ("Work", Some(tasks)),
             };
             let chosen = i == at;
             let view = view.clone();
@@ -223,7 +232,8 @@ pub(super) fn issue_view(
         .pt_4()
         .child(tags)
         .child(title)
-        .child(facts);
+        .child(facts)
+        .children(work::work_line(&doing, &next, cx));
 
     let section = match shown {
         IssueTab::Description => div()
@@ -252,6 +262,7 @@ pub(super) fn issue_view(
             })
             .children(body.and_then(|(_, files)| referenced(files, cx))),
         IssueTab::Activity => div().v_flex().child(activity(issue, cx)),
+        IssueTab::Work => div().v_flex().child(work::work_list(&doing.work, cx)),
     };
 
     // Under the trail everything scrolls as one, so a long title never pins
@@ -629,3 +640,4 @@ fn excerpt(text: &str) -> String {
 }
 
 pub(super) mod priority;
+pub(super) mod work;

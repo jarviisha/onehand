@@ -1,6 +1,7 @@
 //! The left half of the Issues mode: the search, the filters, a row per issue
 //! and the sync footer under them.
 
+use super::detail::work::{Mark, mark_of, work_mark};
 use super::{IssuesView, LIST_CAP};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -375,10 +376,14 @@ impl IssuesView {
             None
         };
         let now = issues::now();
+        let work = self.work_of_tab(cx);
         let drawn: Vec<AnyElement> = rows
             .iter()
             .take(LIST_CAP)
-            .map(|issue| self.row(issue, selected == Some(issue.number()), now, cx))
+            .map(|issue| {
+                let mark = work.get(&issue.number()).and_then(mark_of);
+                self.row(issue, selected == Some(issue.number()), mark, now, cx)
+            })
             .collect();
         // How many a search or a label left of the half that shows, said only
         // while one narrows it: unnarrowed, the count on the choice says it.
@@ -651,11 +656,12 @@ impl IssuesView {
 
     /// One issue: its title, up to two lines of it, over a muted line saying
     /// how it is named, its first label and how many more, and when it last
-    /// changed.
+    /// changed, and a mark while a task works it or waits on a person.
     fn row(
         &self,
         issue: &LocalIssue,
         selected: bool,
+        mark: Option<Mark>,
         now: u64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -718,7 +724,8 @@ impl IssuesView {
             .when(working, |meta| {
                 meta.child(div().flex_none().child("·"))
                     .child(div().flex_none().child("working"))
-            });
+            })
+            .children(mark.map(|mark| work_mark(("issue-work-mark", number), mark, muted, cx)));
         // A selection is a fill and only a fill, the chosen fill, told from
         // the hover step by its hue: no bar or ring beside it.
         row_surface(selected, cx)
