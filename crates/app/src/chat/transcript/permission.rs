@@ -243,10 +243,11 @@ fn permission_keys(
         return card.into_any_element();
     };
     let pick = |weight: PermissionWeight| p.req.keyed(weight).map(|option| option.id.clone());
-    let (allow, deny) = (
-        pick(PermissionWeight::AllowOnce),
-        pick(PermissionWeight::Deny),
-    );
+    // Work that deletes takes no grant from Enter: a key pressed by reflex
+    // would destroy with nothing read. Its grants keep their Alt keys, each
+    // shown on its button.
+    let allow = pick(PermissionWeight::AllowOnce).filter(|_| p.req.kind != ToolKind::Delete);
+    let deny = pick(PermissionWeight::Deny);
     let session = session.clone();
     let card_focus = focus.clone();
     card.id(("perm-card", idx))
@@ -298,6 +299,11 @@ fn permission_footer(
         PermissionWeight::AllowOnce => 2,
     });
 
+    // Work that deletes something takes no primary, and its grants say their
+    // words in the danger ink: on the words rather than the button, which
+    // would give it back to the library's ink under the pointer.
+    let destroys = p.req.kind == ToolKind::Delete;
+    let danger = crate::theme::status_ink(cx).danger;
     card_foot()
         .debug_selector(|| "perm-foot".into())
         .children(options.into_iter().map(|(i, option)| {
@@ -314,40 +320,55 @@ fn permission_footer(
                 .is_some_and(|k| k.id == option.id);
             grows(crate::controls::action(("perm", i)))
                 .debug_selector(move || format!("perm-answer-{i}"))
-                // One primary per card, and it is the grant that expires with this
-                // call. "Always allow" is the same word with a far longer reach:
+                // One primary per card, but on work that deletes, and it is the
+                // grant that expires with this call. "Always allow" is the same word with a far longer reach:
                 // drawn as loudly it is the one clicked by muscle memory, and the
                 // one that cannot be taken back from the card. It stays reachable
                 // on the neutral secondary fill -- a decision, not a reflex. The
                 // answer that dismisses is a quiet ghost, as Skip is.
+                .map(|b| match option.weight() {
+                    PermissionWeight::AllowOnce if destroys => b.secondary(),
+                    PermissionWeight::AllowOnce => b.primary(),
+                    PermissionWeight::AllowAlways => b.secondary(),
+                    PermissionWeight::Deny => b.quiet(cx),
+                })
                 .map(|b| match (option.weight(), keyed) {
-                    (PermissionWeight::AllowOnce, true) => b.primary().tooltip_with_action(
+                    (PermissionWeight::AllowOnce, true) if !destroys => b.tooltip_with_action(
                         name.clone(),
                         &super::PermissionAllow,
                         Some("PermissionCard"),
                     ),
-                    (PermissionWeight::AllowOnce, false) => b.primary(),
-                    (PermissionWeight::AllowAlways, _) => b.secondary(),
-                    (PermissionWeight::Deny, true) => b.quiet(cx).tooltip_with_action(
+                    (PermissionWeight::AllowOnce, _) | (PermissionWeight::AllowAlways, _) => b,
+                    (PermissionWeight::Deny, true) => b.tooltip_with_action(
                         name.clone(),
                         &super::PermissionDeny,
                         Some("PermissionCard"),
                     ),
-                    (PermissionWeight::Deny, false) => b.quiet(cx),
+                    (PermissionWeight::Deny, false) => b,
                 })
                 // The agent's wording, where it says more than the kind's word, on
                 // every button whose key's tooltip above does not carry it: the
                 // widest grant's reach is read there.
                 .when(
                     name != label.as_ref()
-                        && !(keyed && option.weight() != PermissionWeight::AllowAlways),
+                        && !(keyed
+                            && match option.weight() {
+                                PermissionWeight::AllowOnce => !destroys,
+                                PermissionWeight::AllowAlways => false,
+                                PermissionWeight::Deny => true,
+                            }),
                     |b| b.tooltip(name.clone()),
                 )
                 // Its key beside its words, always in sight; the words are
                 // children, so they are named for a screen reader too.
                 .accessibility_label(name.clone())
                 .child(super::ask::labelled_owned(
-                    label,
+                    div()
+                        .when(
+                            destroys && option.weight() != PermissionWeight::Deny,
+                            |words| words.text_color(danger),
+                        )
+                        .child(label),
                     keyed.then_some(match option.weight() {
                         PermissionWeight::AllowOnce => &super::PinnedAllow as &dyn gpui::Action,
                         PermissionWeight::AllowAlways => &super::PinnedAlways,

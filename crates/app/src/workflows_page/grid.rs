@@ -109,17 +109,19 @@ pub(super) fn head(
         crate::page_parts::page_head(
             "Workflows",
             Some(facts.into_any_element()),
+            // The icon-only ⋯ before the creating action, as every page head
+            // stands them.
             vec![
+                more.into_any_element(),
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
-                    .label("New")
-                    .tooltip("New workflow")
+                    .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
+                    .label("New workflow")
                     .on_click(click(handle, |page, window, cx| {
                         page.new_workflow(window, cx)
                     }))
                     .into_any_element(),
-                more.into_any_element(),
             ],
             cx,
         )

@@ -172,8 +172,14 @@ impl TasksPage {
         });
         if let Some((detail, task, row)) = opened {
             let body = task_detail(detail, &task, row, page, cx);
-            return self.tasks_frame(Vec::new(), body, crate::tokens::PAGE_PROSE, cx);
+            return self.tasks_frame(Vec::new(), column(body, crate::tokens::PAGE_PROSE), cx);
         }
+        // No task at all: one line for the page, not one per empty box. A
+        // removed task's line keeps the boxes, Finished saying it.
+        let none = [&needs_attention, &running, &queued, &finished]
+            .iter()
+            .all(|rows| rows.is_empty())
+            && removed == 0;
 
         let this = cx.entity();
         let filter = crate::page_parts::project_filter(
@@ -192,6 +198,33 @@ impl TasksPage {
             cx,
         );
 
+        // The head names the page and holds no action, the page having none;
+        // then the filter at the row's end, the two kept over the cards,
+        // which hold the counts. The cards two by two while the column holds
+        // two.
+        let top = vec![
+            page_head(
+                "Tasks",
+                Some(
+                    "Agent work started by hand, by a schedule or from an issue".into_any_element(),
+                ),
+                Vec::new(),
+                cx,
+            )
+            .into_any_element(),
+            div()
+                .h_flex()
+                .justify_end()
+                .child(filter)
+                .into_any_element(),
+        ];
+        if none {
+            let line = match page.filter {
+                Some(_) => "No tasks match",
+                None => "No tasks yet",
+            };
+            return self.tasks_frame(top, onehand_ui::hint(line, cx), cx);
+        }
         // Each card says what it holds when it holds nothing, and how many it
         // left out when the cap bites.
         let card = |title: &'static str,
@@ -240,40 +273,19 @@ impl TasksPage {
             })
         }));
 
-        // The head names the page and holds no action, the page having none;
-        // then the filter at the row's end, the two kept over the cards,
-        // which hold the counts. The cards two by two while the column holds
-        // two.
-        let top = vec![
-            page_head(
-                "Tasks",
-                Some(
-                    "Agent work started by hand, by a schedule or from an issue".into_any_element(),
-                ),
-                Vec::new(),
-                cx,
-            )
-            .into_any_element(),
-            div()
-                .h_flex()
-                .justify_end()
-                .child(filter)
-                .into_any_element(),
-        ];
         let body = vec![
             pair(attention, running).into_any_element(),
             pair(queued, finished).into_any_element(),
         ];
-        self.tasks_frame(top, body, PAGE_WIDE, cx)
+        self.tasks_frame(top, column(body, PAGE_WIDE), cx)
     }
 
-    /// The page around `body`: its header, `top` kept in place when there is
-    /// one, then one scrolled column.
+    /// The page around `body`: `top` kept in place when there is one, then
+    /// what fills the rest.
     fn tasks_frame(
         &self,
         top: Vec<gpui::AnyElement>,
-        body: Vec<gpui::AnyElement>,
-        width: gpui::Rems,
+        body: gpui::AnyElement,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         div()
@@ -285,30 +297,34 @@ impl TasksPage {
             .size_full()
             .v_flex()
             .when(!top.is_empty(), |page| {
-                page.child(crate::page_parts::page_top(Some(width), top))
+                page.child(crate::page_parts::page_top(Some(PAGE_WIDE), top))
             })
-            .child(
-                div()
-                    .id("tasks-page")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px_8()
-                    .py_6()
-                    .child(
-                        div().h_flex().w_full().justify_center().child(
-                            div()
-                                .v_flex()
-                                .gap_6()
-                                .w_full()
-                                .max_w(width)
-                                .text_size(crate::tokens::CHROME_TEXT)
-                                .children(body),
-                        ),
-                    ),
-            )
+            .child(body)
             .into_any_element()
     }
+}
+
+/// One scrolled column `width` wide, holding `body`.
+fn column(body: Vec<gpui::AnyElement>, width: gpui::Rems) -> gpui::AnyElement {
+    div()
+        .id("tasks-page")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .px_8()
+        .py_6()
+        .child(
+            div().h_flex().w_full().justify_center().child(
+                div()
+                    .v_flex()
+                    .gap_6()
+                    .w_full()
+                    .max_w(width)
+                    .text_size(crate::tokens::CHROME_TEXT)
+                    .children(body),
+            ),
+        )
+        .into_any_element()
 }
 
 impl Render for TasksPage {

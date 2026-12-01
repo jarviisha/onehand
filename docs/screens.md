@@ -554,7 +554,9 @@ room and leaves the terminal as it is.
   refuses with the same words, and the prompt goes once the host holds the code. A failure is a
   toast, *Sending the code to the host failed*, the prompt left in the composer.
 - *Workspace overview* shows, under its head (*Overview*), across all projects, the boxes *Waiting
-  on you* (sessions waiting, failed, finished or lost) and *Working*, then *Projects* as a grid of tiles (not drawn without projects), then the
+  on you* (sessions waiting, failed, finished or lost) and *Working*, each session's row its mark,
+  its title beside it, then its project and state at the end; then *Projects*, a box, its heading
+  inside, holding a grid of tiles that fill only under the pointer (not drawn without projects), then the
   boxes *Recent conversations* and *Open issues* (its project picker kept while the page is left),
   each conversation and each project's issues listed once however many rows the project has.
   The head stays in place; the boxes scroll under it as one.
@@ -566,7 +568,7 @@ room and leaves the terminal as it is.
   its tooltip saying what a press does. Capped, saying how many more. *Reading the schedules…*
   before the first read; a read that failed says why in the warning ink; *No schedules yet, kept
   in* the path in the code face, or *No schedules match* while a project is picked. Read again
-  every minute, its next times with it. The page takes the keys while it shows. *New schedule* is
+  every minute, its next times with it. The page takes the keys while it shows. *+ New schedule* is
   its primary (refusing with no project). A row's text opens the schedule in the form.
 - *A schedule's form*, in place of the list, under a trail (*Schedules* to go back, Esc too, asking first
   while it holds changes, › the schedule's name): a head (the name, *New schedule* until named; when it runs and its
@@ -613,7 +615,8 @@ room and leaves the terminal as it is.
 - *Tasks*: a head (*Tasks*), the project picker at the end of the row under it, the two kept in
   place; then four boxes two by two,
   *Needs attention*, *Running*, *Queued*, *Finished*, each with a count, an empty line and a cap,
-  its rows parted by hairlines. A row is the title
+  its rows parted by hairlines; with no task in any of them (and none removed), *No tasks yet*, or
+  *No tasks match* while a project is picked, centred in their place. A row is the title
   over workflow, step or outcome and project, its actions by state (*Open session*, *Stop*,
   *Resume*, *Retry…*, *Dismiss*) in a `⋯` on hover and on a right-click, under *Needs attention*
   also drawn as buttons beside it; its text opens the task's detail, a page of its own at the
@@ -633,7 +636,7 @@ room and leaves the terminal as it is.
   dropped first; *Showing N of M open issues* at the foot. *Reading the issues…* until the first
   read lands; *Refresh* spins while it reads. *No issues yet* or *No issues match* when empty.
 - *Workflows*: a column page as wide as boxes side by side, holding the workflows as cards. Its
-  head reads *Workflows*, how many under it, *New*, its one primary, and a ⋯ holding *Import…*;
+  head reads *Workflows*, how many under it, *+ New workflow*, its one primary, and a ⋯ holding *Import…*;
   under it a search, matching a workflow's name and description, kept while the page is left; the
   two kept in place, the cards scrolling under them.
   The cards stand under *Yours* (the person's own) and *Built in* (the shipped), four to a row

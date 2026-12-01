@@ -20,7 +20,7 @@ pub(crate) fn issue_row(
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
     let muted = cx.theme().muted_foreground;
-    row_shell(id, shown, title, cx)
+    row_shell(id, lead_slot(shown, cx), title, cx)
         // A few labels, not all: the row is for telling issues apart, and the
         // title is what does most of that.
         .children(
@@ -39,7 +39,7 @@ pub(crate) fn issue_row(
 }
 
 /// A row in the issue row's shape with something other than a number at its
-/// head — a session's mark, a conversation's age — and no labels. What the
+/// head — a conversation's age — and no labels. What the
 /// workspace page lists that is not an issue.
 pub(crate) fn page_row(
     id: impl Into<gpui::ElementId>,
@@ -48,21 +48,47 @@ pub(crate) fn page_row(
     trailing: String,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let muted = cx.theme().muted_foreground;
-    row_shell(id, lead, title, cx).child(
-        div()
-            .flex_none()
-            .text_xs()
-            .text_color(muted)
-            .child(trailing),
-    )
+    row_shell(id, lead_slot(lead, cx), title, cx).child(trailing_word(trailing, cx))
 }
 
-/// What both row shapes share: a list row's surface, its head in a slot of
-/// its own in the middle ink, and its truncated title.
+/// A [`page_row`] headed by a mark rather than words: the mark in a slot as
+/// wide as an icon, so the title stands beside it rather than a column away.
+pub(crate) fn mark_row(
+    id: impl Into<gpui::ElementId>,
+    mark: impl IntoElement,
+    title: String,
+    trailing: String,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    row_shell(id, onehand_ui::mark_slot(mark), title, cx).child(trailing_word(trailing, cx))
+}
+
+/// The muted word at a row's end.
+fn trailing_word(trailing: String, cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(trailing)
+}
+
+/// The slot a row's worded head stands in, in the middle ink, so every
+/// title after one starts on one edge.
+fn lead_slot(lead: impl IntoElement, cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .w(crate::page_parts::ROW_LEAD_W)
+        .whitespace_nowrap()
+        .text_xs()
+        .text_color(crate::theme::meta_ink(cx))
+        .child(lead)
+}
+
+/// What every row shape shares: a list row's surface, its head in a slot of
+/// its own, and its truncated title.
 fn row_shell(
     id: impl Into<gpui::ElementId>,
-    lead: impl IntoElement,
+    lead: gpui::Div,
     title: String,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
@@ -72,14 +98,6 @@ fn row_shell(
         .items_center()
         .gap_2()
         .w_full()
-        .child(
-            div()
-                .flex_none()
-                .w(crate::page_parts::ROW_LEAD_W)
-                .whitespace_nowrap()
-                .text_xs()
-                .text_color(crate::theme::meta_ink(cx))
-                .child(lead),
-        )
+        .child(lead)
         .child(div().flex_1().min_w_0().truncate().child(title))
 }

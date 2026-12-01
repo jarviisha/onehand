@@ -409,6 +409,7 @@ impl Render for SchedulesPage {
                             crate::controls::action("new-schedule")
                                 .short()
                                 .primary()
+                                .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
                                 .label("New schedule")
                                 .refuses(self.projects.is_empty().then_some("Add a project first"))
                                 .on_click(cx.listener(|page: &mut Self, _, window, cx| {

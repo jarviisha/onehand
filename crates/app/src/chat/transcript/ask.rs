@@ -719,12 +719,12 @@ fn ask_form(
 /// key reaches the card from anywhere in the conversation, so it is worth
 /// knowing before the pointer finds the button.
 pub(super) fn labelled(words: &'static str, action: &dyn gpui::Action, cx: &App) -> gpui::Div {
-    labelled_owned(words.into(), Some(action), cx)
+    labelled_owned(words, Some(action), cx)
 }
 
 /// [`labelled`], for words the agent sent.
 pub(super) fn labelled_owned(
-    words: SharedString,
+    words: impl IntoElement,
     action: Option<&dyn gpui::Action>,
     cx: &App,
 ) -> gpui::Div {

@@ -244,7 +244,9 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
   tooltip; the agent's words stand on the button only for a kind the protocol does not name, or
   where two answers are of one kind. Each answer in a pinned card's footer shows its key beside its words, always in
   sight, as that key reaches the card from anywhere in the conversation.
-  The card holds the one primary while it shows. A question card always ends on *Skip*; one
+  The card holds the one primary while it shows, but for a permission for work that deletes
+  (the protocol's `delete` kind): no answer is primary there, its grants say their words in
+  the danger ink (C-09), and Enter grants nothing. A question card always ends on *Skip*; one
   asking a single pick-one question answers on the pick, its primary only for a typed answer.
 
 ## Type, space and shape
