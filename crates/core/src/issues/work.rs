@@ -5,7 +5,7 @@
 
 use crate::project::file::issues_file;
 use crate::task::work::Work;
-use crate::task::{PrAsk, Task, Working};
+use crate::task::{Group, PrAsk, Task, Working};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -25,6 +25,8 @@ pub struct Worked {
     /// The pull request its last run kept when it opened or took one up:
     /// an address to open before the forge has been asked.
     pub kept: Option<crate::workflow::PrOpened>,
+    /// When it last moved, in seconds past the epoch.
+    pub moved: u64,
 }
 
 /// All the work on one issue.
@@ -36,6 +38,35 @@ pub struct OnIssue {
     pub earlier: Vec<Worked>,
     /// How many more there were than are listed.
     pub earlier_left_out: usize,
+}
+
+/// What a list of issues marks on an issue's row about the work on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    /// Its task works it.
+    AtWork,
+    /// Its task waits for its place before it can work.
+    Queued,
+    /// Its task waits on a person, or ended where one should look.
+    NeedsPerson,
+}
+
+impl OnIssue {
+    /// The mark on the row of an issue, `open` or closed, by its work in
+    /// hand: none for an issue no task works, for work that is history, and
+    /// for a closed issue whose work is over, which its view draws quieter.
+    pub fn mark(&self, open: bool) -> Option<Mark> {
+        let work = &self.in_hand.as_ref()?.work;
+        if !open && !work.active() {
+            return None;
+        }
+        match work.group {
+            Group::Running => Some(Mark::AtWork),
+            Group::Queued => Some(Mark::Queued),
+            Group::Waiting | Group::Ended => Some(Mark::NeedsPerson),
+            Group::Finished => None,
+        }
+    }
 }
 
 pub type ByNumber = BTreeMap<u64, OnIssue>;
@@ -68,6 +99,7 @@ pub fn of_file<'a>(
                 work: Work::of(task, working, None),
                 pull_request: task.pull_request_ask(),
                 kept: task.runs.last().and_then(|r| r.pull_request.clone()),
+                moved: task.recency().0,
             });
             let in_hand = worked.next();
             let earlier: Vec<Worked> = worked.collect();
@@ -131,6 +163,7 @@ pub mod fixture {
             work: Work::of(task, working, None),
             pull_request: task.pull_request_ask(),
             kept: task.runs[0].pull_request.clone(),
+            moved: task.recency().0,
         }
     }
 

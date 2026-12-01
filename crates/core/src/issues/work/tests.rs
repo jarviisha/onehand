@@ -113,3 +113,47 @@ fn the_pull_request_a_run_kept_is_carried() {
     );
     assert!(by[&4].in_hand.as_ref().unwrap().kept.is_none());
 }
+
+/// Each task on an issue says when it last moved, so two of one workflow
+/// are told apart.
+#[test]
+fn each_task_carries_when_it_last_moved() {
+    let by = of(&[task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)]);
+    assert_eq!(by[&5].in_hand.as_ref().unwrap().moved, 30);
+    assert_eq!(by[&5].earlier[0].moved, 10);
+}
+
+/// The row's mark follows the work in hand for every group, and a closed
+/// issue keeps a mark only while its work is still active.
+#[test]
+fn an_issue_is_marked_by_its_work_and_a_closed_one_only_while_it_works() {
+    let on = |group| {
+        let mut worked = fixture::running("1");
+        worked.work.group = group;
+        OnIssue {
+            in_hand: Some(worked),
+            earlier: Vec::new(),
+            earlier_left_out: 0,
+        }
+    };
+    for (group, open, closed) in [
+        (Group::Running, Some(Mark::AtWork), Some(Mark::AtWork)),
+        (Group::Queued, Some(Mark::Queued), Some(Mark::Queued)),
+        (
+            Group::Waiting,
+            Some(Mark::NeedsPerson),
+            Some(Mark::NeedsPerson),
+        ),
+        (Group::Ended, Some(Mark::NeedsPerson), None),
+        (Group::Finished, None, None),
+    ] {
+        assert_eq!(on(group).mark(true), open, "{group:?} open");
+        assert_eq!(on(group).mark(false), closed, "{group:?} closed");
+    }
+    let none = OnIssue {
+        in_hand: None,
+        earlier: Vec::new(),
+        earlier_left_out: 0,
+    };
+    assert_eq!(none.mark(true), None);
+}

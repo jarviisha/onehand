@@ -16,7 +16,6 @@
 //! leaving the page for a session and picking it again finds it as it was.
 
 use super::IssuesView;
-use super::detail::work::mark_of;
 use crate::{IssuesClose, IssuesDown, IssuesUp};
 use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
@@ -454,7 +453,7 @@ impl IssuesView {
                 let mark = work
                     .get(&row.item.key.file)
                     .and_then(|by| by.get(&row.item.key.number))
-                    .and_then(mark_of);
+                    .and_then(|work| work.mark(row.item.issue.open()));
                 let place = row::Place {
                     picked,
                     columns,

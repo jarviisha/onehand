@@ -374,19 +374,21 @@ room and leaves the terminal as it is.
   form, else goes back from the issue to the list where the two show one at a time. A row's meta
   line ends on *working* while a *Work here* session is on the issue, and on a mark while a task
   works it or waits for its place (in the row's muted ink) or needs a person (a bell in the warning
-  ink), each naming itself on hover.
+  ink), each naming itself on hover; a closed issue whose work is over carries none.
 - The Issues tab's issue: a trail (project › reference, linked to its forge, or *Draft*) with its
   actions (the next one secondary, one other a ghost, ⋯; here and on the Issues page, *New
   issue* holds the view's primary);
   its tags (a neutral state badge, labels); the title, large; one line of facts; where its work
   stands, when a task works it (what it waits on, in the warning ink while it needs a person and
   muted once the work is over and the issue closed; *Closed while its task still works* over it
-  for a closed issue whose task is still active; then, in meta text, the task's workflow and step,
-  *<workflow> · <step> · step N of M*, and its pull request's line once read); a conflict, when
+  for a closed issue whose task is still active; then, in meta text, the task's workflow and where
+  it stands in it, *<workflow> · step N of M*, kept on one line, and its pull request's line once
+  read); a conflict, when
   there is one; then the chips: *Description* (the body as a document, the files it names),
   *Activity N* (the history) and, while any task has worked the issue, *Work N*: the task in hand,
-  then the earlier ones newest first, each its title over its workflow and how it stands in the
-  Tasks page's words, pressed to show the task, capped with *and N more*. Its actions are the ones
+  then the earlier ones newest first, each its workflow over how it stands in the Tasks page's
+  words and when it last moved (*Needs attention · 5m ago*), its words whole in its tooltip,
+  pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
   on the Issues page.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.

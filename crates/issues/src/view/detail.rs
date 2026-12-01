@@ -233,7 +233,7 @@ pub(super) fn issue_view(
         .child(tags)
         .child(title)
         .child(facts)
-        .children(work::work_line(&doing, &next, cx));
+        .children(work::work_line(&doing, &next, issue.open(), cx));
 
     let section = match shown {
         IssueTab::Description => div()

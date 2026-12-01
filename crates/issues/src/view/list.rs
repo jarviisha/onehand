@@ -1,7 +1,7 @@
 //! The left half of the Issues mode: the search, the filters, a row per issue
 //! and the sync footer under them.
 
-use super::detail::work::{Mark, mark_of, work_mark};
+use super::detail::work::work_mark;
 use super::{IssuesView, LIST_CAP};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -14,6 +14,7 @@ use gpui_component::input::{InputEvent, InputState};
 use gpui_component::tag::Tag;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
+use onehand_core::issues::work::Mark;
 use onehand_core::issues::{self, Issues, LocalIssue};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
@@ -381,7 +382,9 @@ impl IssuesView {
             .iter()
             .take(LIST_CAP)
             .map(|issue| {
-                let mark = work.get(&issue.number()).and_then(mark_of);
+                let mark = work
+                    .get(&issue.number())
+                    .and_then(|work| work.mark(issue.open()));
                 self.row(issue, selected == Some(issue.number()), mark, now, cx)
             })
             .collect();
@@ -725,7 +728,14 @@ impl IssuesView {
                 meta.child(div().flex_none().child("·"))
                     .child(div().flex_none().child("working"))
             })
-            .children(mark.map(|mark| work_mark(("issue-work-mark", number), mark, muted, cx)));
+            .when_some(mark, |meta, mark| {
+                meta.child(div().flex_none().child("·")).child(work_mark(
+                    ("issue-work-mark", number),
+                    mark,
+                    muted,
+                    cx,
+                ))
+            });
         // A selection is a fill and only a fill, the chosen fill, told from
         // the hover step by its hue: no bar or ring beside it.
         row_surface(selected, cx)

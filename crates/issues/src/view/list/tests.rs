@@ -88,24 +88,40 @@ fn new_issue_drops_its_word_where_the_bar_is_narrow() {
     assert!(new_issue_worded(rems(f32::INFINITY)));
 }
 
-/// Of three issues, the one whose task works is marked at work, the one whose
-/// task waits on a person marked as needing one, and the one no task works
-/// is not marked.
+/// A row's mark and its words follow how the work in hand stands, for
+/// every group: at work, waiting for its place, needing a person, or none;
+/// and a closed issue whose work is over carries none, while one whose task
+/// still works keeps its mark.
 #[test]
 fn a_row_is_marked_by_how_its_work_stands() {
-    use super::super::detail::work::{Mark, mark_of};
+    use super::super::detail::work::mark_said;
     use onehand_core::issues::work::{OnIssue, fixture};
     use onehand_core::task::Group;
-    let on = |in_hand| OnIssue {
-        in_hand,
+    let on = |group| {
+        let mut worked = fixture::running("1");
+        worked.work.group = group;
+        OnIssue {
+            in_hand: Some(worked),
+            earlier: Vec::new(),
+            earlier_left_out: 0,
+        }
+    };
+    let said = |group, open| on(group).mark(open).map(mark_said);
+    let at_work = Some("A task is at work on it");
+    let queued = Some("Its task waits for its place");
+    let needs = Some("Its task needs you");
+    assert_eq!(said(Group::Running, true), at_work);
+    assert_eq!(said(Group::Queued, true), queued);
+    assert_eq!(said(Group::Waiting, true), needs);
+    assert_eq!(said(Group::Ended, true), needs);
+    assert_eq!(said(Group::Finished, true), None);
+    assert_eq!(said(Group::Running, false), at_work);
+    assert_eq!(said(Group::Ended, false), None);
+    assert_eq!(said(Group::Finished, false), None);
+    let none = OnIssue {
+        in_hand: None,
         earlier: Vec::new(),
         earlier_left_out: 0,
     };
-    let mut waiting = fixture::running("2");
-    waiting.work.group = Group::Waiting;
-    let marks = [on(Some(fixture::running("1"))), on(Some(waiting)), on(None)]
-        .iter()
-        .map(mark_of)
-        .collect::<Vec<_>>();
-    assert_eq!(marks, [Some(Mark::AtWork), Some(Mark::NeedsPerson), None]);
+    assert_eq!(none.mark(true), None);
 }

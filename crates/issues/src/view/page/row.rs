@@ -2,7 +2,7 @@
 
 use super::super::detail::moment;
 use super::super::detail::priority::{priority, priority_icon, priority_name};
-use super::super::detail::work::{Mark, work_mark};
+use super::super::detail::work::work_mark;
 use super::super::list::chip;
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
@@ -13,6 +13,7 @@ use gpui::{
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::LabelKind;
+use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
