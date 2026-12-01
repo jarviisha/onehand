@@ -358,6 +358,30 @@ fn the_clip_comes_off_the_floor_and_not_off_a_measurement() {
     assert_eq!(room_for(px(200.), px(50.), Some(px(10.))), px(150.));
 }
 
+/// A list paints its rows only while it is taller than its padding, so the
+/// room under a held prompt — a whole panel before the turn is measured, or a
+/// measurement plus the cards pinned over the composer — must stay short of
+/// the list, or the transcript draws empty.
+#[test]
+fn the_tail_padding_never_fills_the_list() {
+    use super::paintable_pad;
+
+    let (well, head) = (px(854.), px(24.));
+    let pad = paintable_pad(well, well, head);
+    assert!(head + pad < well, "a whole panel of room painted nothing");
+    assert!(head + paintable_pad(px(600.) + px(400.), well, head) < well);
+    assert_eq!(
+        paintable_pad(px(172.), well, head),
+        px(172.),
+        "a room that leaves rows space is untouched"
+    );
+    assert_eq!(
+        paintable_pad(px(900.), px(0.), head),
+        px(900.),
+        "an unmeasured list is not cut down to nothing"
+    );
+}
+
 #[test]
 fn a_new_prompt_asks_to_be_held_at_the_top() {
     let mut chat = chat();
