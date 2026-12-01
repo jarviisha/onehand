@@ -157,6 +157,14 @@ static OPEN_PR: Fake = Fake {
 };
 static OPEN_PR_ON: [&dyn Connector; 1] = [&OPEN_PR];
 
+// Each test that counts or fails reads has a forge of its own: tests run side
+// by side, and one forge shared by two would count the other's reads.
+static OPEN_PR_UNREAD: Fake = Fake {
+    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
+    ..Fake::SERVING
+};
+static OPEN_PR_UNREAD_ON: [&dyn Connector; 1] = [&OPEN_PR_UNREAD];
+
 #[gpui::test]
 fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::running("t1")))].into();
@@ -224,6 +232,12 @@ static NOT_SIGNED_IN: Fake = Fake {
 };
 static NOT_SIGNED_IN_ON: [&dyn Connector; 1] = [&NOT_SIGNED_IN];
 
+static NOT_SIGNED_IN_KEPT: Fake = Fake {
+    read_fails: Some("gh: not signed in"),
+    ..Fake::SERVING
+};
+static NOT_SIGNED_IN_KEPT_ON: [&dyn Connector; 1] = [&NOT_SIGNED_IN_KEPT];
+
 #[gpui::test]
 fn a_read_that_fails_says_why_and_offers_refresh(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
@@ -267,7 +281,7 @@ fn pressing_a_tasks_act_tells_the_shell_which_task(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_pull_request_opens_at_the_kept_address_before_its_read_lands(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("kept-unread", TWO_OPEN, work, &OPEN_PR_ON, cx);
+    let rig = rig("kept-unread", TWO_OPEN, work, &OPEN_PR_UNREAD_ON, cx);
     let doing = select(&rig, 1, cx);
     assert!(doing.pr.as_ref().is_some_and(|pr| pr.read.is_none()));
     let window = cx.add_empty_window();
@@ -278,7 +292,7 @@ fn the_pull_request_opens_at_the_kept_address_before_its_read_lands(cx: &mut Tes
 #[gpui::test]
 fn the_pull_request_opens_at_the_kept_address_after_its_read_fails(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("kept-failed", TWO_OPEN, work, &NOT_SIGNED_IN_ON, cx);
+    let rig = rig("kept-failed", TWO_OPEN, work, &NOT_SIGNED_IN_KEPT_ON, cx);
     select(&rig, 1, cx);
     read_landed(&rig, cx);
     let doing = select(&rig, 1, cx);
