@@ -1,4 +1,4 @@
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
@@ -8,6 +8,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
+use gpui_component::StyledExt as _;
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
 use onehand_core::config::Preset;
@@ -57,7 +58,7 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                 .collect(),
             |shell, window, cx| shell.save_agent_draft(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             // Every kind at one width across the form, so the row runs to the
             // fields' edge under it rather than stopping short of it.
             let kinds = Preset::ALL
@@ -85,8 +86,9 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                 },
                 cx,
             );
-            content
-                .child(title_row(title.clone(), cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(field(
                     "Kind",
                     Some(crate::settings::kind_about(kind).into_any_element()),
@@ -124,7 +126,8 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                     ),
                     text_input(&env, cx).tall(),
                     cx,
-                ))
+                ));
+            super::form(content, "agent-form", title.clone(), body, window, cx)
         })
         .footer(
             footer_row()

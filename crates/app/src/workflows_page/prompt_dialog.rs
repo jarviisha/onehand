@@ -60,6 +60,13 @@ pub(super) fn open(
                     .label("Done")
                     .on_click(done)
             }));
+        let (title, editor) = (
+            match label.is_empty() {
+                true => "Prompt".to_string(),
+                false => format!("Prompt · {label}"),
+            },
+            editor.clone(),
+        );
         dialog
             .w(width)
             .p_4()
@@ -67,24 +74,25 @@ pub(super) fn open(
             // A press beside it would throw the prompt being written away
             // without asking.
             .overlay_closable(false)
-            .child(
-                div()
+            .content(move |content, window, cx| {
+                let body = div()
                     .v_flex()
                     .gap_4()
-                    .child(crate::dialogs::title_row(
-                        match label.is_empty() {
-                            true => "Prompt".to_string(),
-                            false => format!("Prompt · {label}"),
-                        },
-                        cx,
-                    ))
                     .child(super::form::variables_hint(cx))
                     .child(
                         text_area(&editor, cx)
                             .h(PROMPT_EDITOR_H)
                             .disabled(read_only),
-                    ),
-            )
+                    );
+                crate::dialogs::form(
+                    content,
+                    "prompt-dialog-form",
+                    title.clone(),
+                    body,
+                    window,
+                    cx,
+                )
+            })
             .footer(footer)
     });
     // After the dialog is up: it keeps what held the keyboard before it as
