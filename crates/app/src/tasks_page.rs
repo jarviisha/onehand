@@ -80,6 +80,13 @@ pub(crate) enum TasksPageEvent {
 
 impl EventEmitter<TasksPageEvent> for TasksPage {}
 
+/// Whether task `id`'s detail shows a way out, its pull request not read
+/// yet. For a test that holds the detail to what the task is doing.
+#[cfg(test)]
+pub(crate) fn shows_way_out(id: &str, cx: &App) -> bool {
+    crate::task::task(id, cx).is_some_and(|task| detail::way_of(&task, &None, cx).is_some())
+}
+
 // The Tasks page's key: the task open in place of the cards closed, the
 // cards back.
 gpui::actions!(tasks_page, [CloseTaskDetail]);

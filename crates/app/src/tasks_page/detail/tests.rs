@@ -61,6 +61,13 @@ fn a_failed_read_offers_refresh_which_asks_the_forge_again(cx: &mut TestAppConte
         way_out(&Work::of(&task, None, None), seen(&detail.pr), 0).map(|way| way.acts)
     });
     assert_eq!(acts, Some(vec![Act::Refresh]));
+    assert!(
+        page.read_with(cx, |_, cx| crate::tasks_page::shows_way_out(
+            "t-refresh",
+            cx
+        )),
+        "a done task that opened a pull request shows its way out"
+    );
     page.update(cx, |page, cx| page.refresh_pr(cx));
     asked(2, cx);
     let _ = std::fs::remove_dir_all(dir);

@@ -25,7 +25,7 @@ use onehand_core::task::Approval;
 use onehand_core::task::Group;
 use onehand_core::task::marks::{self, Change};
 use onehand_core::task::work::{
-    ANSWER_LINES, Act, PrSeen, UnderReview, Work, last_lines, pull_request_said,
+    ANSWER_LINES, Act, PrSeen, UnderReview, last_lines, pull_request_said,
     read_pull_request_blocking,
 };
 use onehand_ui::ShortIcon as _;
@@ -373,7 +373,7 @@ fn trail(
         .map(|act| act.button("task-detail", row, cx).secondary());
     let rest: Vec<(&'static str, Press)> =
         acts.map(|act| (act.label(), act.press(row, cx))).collect();
-    let remove = removable(task, detail)
+    let remove = removable(task, detail, cx)
         .then(|| Rc::new(super::emit(task.id(), cx, TasksPageEvent::RemoveWorktree)) as Press);
     let empty = rest.is_empty() && remove.is_none();
     // What ⋯ holds and is still being read or done waits on ⋯ itself.
@@ -454,11 +454,22 @@ fn slot(text: String, cx: &App) -> gpui::Div {
 /// Whether its issue's view would offer removing `task`'s worktree, by
 /// core's rule, given the pull request `detail` read: never before it is
 /// read and merged.
-fn removable(task: &onehand_core::task::Task, detail: &TaskDetail) -> bool {
+fn removable(task: &onehand_core::task::Task, detail: &TaskDetail, cx: &App) -> bool {
     let Some(Ok(pr)) = &detail.pr else {
         return false;
     };
-    Work::of(task, None, None).removal_offered(pr.as_ref())
+    crate::task::work_now(task, cx).removal_offered(pr.as_ref())
+}
+
+/// The way out core gives `task`, from what it is doing now and its pull
+/// request as read, `pr`.
+pub(super) fn way_of(
+    task: &onehand_core::task::Task,
+    pr: &Loaded<Option<onehand_core::connector::PullRequest>>,
+    cx: &App,
+) -> Option<onehand_core::task::work::WayOut> {
+    let work = crate::task::work_now(task, cx);
+    onehand_core::task::work::way_out(&work, seen(pr), now_secs())
 }
 
 /// The task's line of facts: the issue it works, pressed to show it, named
@@ -515,9 +526,7 @@ fn way_out(
     detail: &TaskDetail,
     cx: &mut Context<TasksPage>,
 ) -> Option<(gpui::AnyElement, bool)> {
-    let mut work = Work::of(task, None, None);
-    work.timeout_moved = crate::task::facts::timeout_moved(task, cx);
-    let way = onehand_core::task::work::way_out(&work, seen(&detail.pr), now_secs())?;
+    let way = way_of(task, &detail.pr, cx)?;
     let reading = detail.pr.is_none() && task.pull_request_ask().is_some();
     let line = match &detail.pr {
         Some(Ok(Some(pr))) => Some(pull_request_line(pr).into_any_element()),

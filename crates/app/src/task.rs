@@ -425,6 +425,15 @@ pub(crate) fn task(id: &str, cx: &App) -> Option<Task> {
     cx.try_global::<Tasks>()?.task(id).cloned()
 }
 
+/// `task` as what to do about it is decided from, given what it is doing
+/// now: without that, a task at work reads as one cut off.
+pub(crate) fn work_now(task: &Task, cx: &App) -> onehand_core::task::work::Work {
+    let working = cx.try_global::<Tasks>().and_then(|t| t.working(task.id()));
+    let mut work = onehand_core::task::work::Work::of(task, working, None);
+    work.timeout_moved = facts::timeout_moved(task, cx);
+    work
+}
+
 /// Why Resume cannot carry `task` on now: the first thing the preflight of
 /// its last run's own setup finds in the way. Pure, so the buttons that offer
 /// Resume ask it as they are drawn and refuse with it.
