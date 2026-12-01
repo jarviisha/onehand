@@ -382,8 +382,8 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a page's head holds actions.
 - Then: all `.short()`, at one height; icon-only ghost buttons stand before the creating
-  action. The creating action is the view's one primary (T-25), stepping down to `secondary`
-  while a form it opened, or an item floating over the list, is open and holds it.
+  action. The creating action is the view's one primary (T-25), saying its plus and what it
+  makes (*+ New schedule*), stepping down to `secondary` while a form it opened, or an item floating over the list, is open and holds it.
 - Unless: a page that only sets values holds no primary, every button on it secondary, and
   stands its peer groups each in a box, its heading inside.
 - Checked by: test `a_page_heads_actions_share_one_height_and_one_line`; review.
@@ -713,7 +713,8 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: one meta line, in sentence case, without a period: at the list's place and
   left-aligned inside a list; centred (`hint`) when it fills the whole panel. *No <things>
   yet* when there have never been any; *No <things> match* when a search or a filter hides
-  them all; *Nothing <state>* for a status box.
+  them all; *Nothing <state>* for a status box. A page of
+  several boxes with nothing in any of them says so once, centred, in place of the boxes.
 - Unless: an empty state that blocks every action in the window may carry, under its line,
   what fixes it: commands in the code face and one secondary button to the place it is fixed,
   all centred in one column.

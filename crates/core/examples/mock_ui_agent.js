@@ -204,6 +204,8 @@ const PIXELS =
 // A prompt containing `fast` plays the whole thing at once, for when what is
 // wanted is the finished article.
 let pace = 1;
+// Whether the turn's permission asks for work that deletes.
+let deleting = false;
 const BEAT = 90;
 const TYPING = 45;
 
@@ -932,7 +934,9 @@ const step = {
       method: 'session/request_permission',
       params: {
         sessionId: SESSION,
-        toolCall: { toolCallId: 'tc2', kind: 'execute', title: command },
+        toolCall: deleting
+          ? { toolCallId: 'tc2', kind: 'delete', title: 'build/' }
+          : { toolCallId: 'tc2', kind: 'execute', title: command },
         // Worded as an adapter words them, at length: the card says each by
         // its kind, and these are its tooltips.
         options: [
@@ -1215,6 +1219,9 @@ rl.on('line', (line) => {
       // look at each state as it passes.
       const slow = said.match(/\bslow(?:\s+(\d+))?\b/);
       pace = said.includes('fast') ? 0 : slow ? Math.max(1, Number(slow[1] ?? 4)) : 1;
+      // `delete` asks its permission as work that deletes, the card's grants
+      // then in the danger ink with none primary.
+      deleting = /\bdelete\b/.test(said);
       // A whole word, so a prompt that only mentions work in passing still
       // gets the tour.
       // Before `work`, which as a whole word never matches `worker`.

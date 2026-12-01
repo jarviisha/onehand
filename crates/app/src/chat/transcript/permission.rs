@@ -298,6 +298,10 @@ fn permission_footer(
         PermissionWeight::AllowOnce => 2,
     });
 
+    // Work that deletes something takes no primary: a grant to destroy is
+    // read before it is pressed, and its words say so in the danger ink.
+    let destroys = p.req.kind == ToolKind::Delete;
+    let danger = crate::theme::status_ink(cx).danger;
     card_foot()
         .debug_selector(|| "perm-foot".into())
         .children(options.into_iter().map(|(i, option)| {
@@ -320,20 +324,28 @@ fn permission_footer(
                 // one that cannot be taken back from the card. It stays reachable
                 // on the neutral secondary fill -- a decision, not a reflex. The
                 // answer that dismisses is a quiet ghost, as Skip is.
+                .map(|b| match option.weight() {
+                    PermissionWeight::AllowOnce if destroys => b.secondary(),
+                    PermissionWeight::AllowOnce => b.primary(),
+                    PermissionWeight::AllowAlways => b.secondary(),
+                    PermissionWeight::Deny => b.quiet(cx),
+                })
+                .when(destroys && option.weight() != PermissionWeight::Deny, |b| {
+                    b.text_color(danger)
+                })
                 .map(|b| match (option.weight(), keyed) {
-                    (PermissionWeight::AllowOnce, true) => b.primary().tooltip_with_action(
+                    (PermissionWeight::AllowOnce, true) => b.tooltip_with_action(
                         name.clone(),
                         &super::PermissionAllow,
                         Some("PermissionCard"),
                     ),
-                    (PermissionWeight::AllowOnce, false) => b.primary(),
-                    (PermissionWeight::AllowAlways, _) => b.secondary(),
-                    (PermissionWeight::Deny, true) => b.quiet(cx).tooltip_with_action(
+                    (PermissionWeight::AllowOnce, false) | (PermissionWeight::AllowAlways, _) => b,
+                    (PermissionWeight::Deny, true) => b.tooltip_with_action(
                         name.clone(),
                         &super::PermissionDeny,
                         Some("PermissionCard"),
                     ),
-                    (PermissionWeight::Deny, false) => b.quiet(cx),
+                    (PermissionWeight::Deny, false) => b,
                 })
                 // The agent's wording, where it says more than the kind's word, on
                 // every button whose key's tooltip above does not carry it: the

@@ -113,8 +113,8 @@ pub(super) fn head(
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
-                    .label("New")
-                    .tooltip("New workflow")
+                    .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
+                    .label("New workflow")
                     .on_click(click(handle, |page, window, cx| {
                         page.new_workflow(window, cx)
                     }))

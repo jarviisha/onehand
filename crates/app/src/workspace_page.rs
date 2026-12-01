@@ -4,9 +4,7 @@
 
 use crate::chat::pane::{ChatPane, SessionSignal};
 use crate::page_parts::PageProject;
-use crate::page_parts::{
-    card_box, card_title, count_of, page_card, page_head, page_top, pair, ruled,
-};
+use crate::page_parts::{count_of, page_card, page_head, page_top, pair, ruled};
 use crate::tokens::PAGE_WIDE;
 use gpui::{
     Context, EventEmitter, InteractiveElement, IntoElement, ParentElement, Rems, Render,
@@ -310,7 +308,7 @@ impl WorkspacePage {
                     .get(&uid)
                     .and_then(|(_, title)| title.clone())
                     .unwrap_or_else(|| fallback.to_string());
-                let row = crate::dialogs::page_row(
+                let row = crate::dialogs::mark_row(
                     ("workspace-session", uid as usize),
                     crate::rail::signal_mark(signal, cx),
                     title,
@@ -360,11 +358,9 @@ impl WorkspacePage {
         ));
 
         // A tile per project: its name and the most urgent mark its sessions
-        // carry, as on its rail row, then its branch, then what it holds.
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a project tile that opens, made by hand, which no shared builder draws"
-        )]
+        // carry, as on its rail row, then its branch, then what it holds. On a
+        // row's surface inside the section's box, so the box alone draws the
+        // group and a tile shows only where the pointer is.
         let tiles: Vec<gpui::AnyElement> = page
             .projects
             .iter()
@@ -378,16 +374,15 @@ impl WorkspacePage {
                 let (root, host) = (project.root.clone(), project.host.clone());
                 // The folder in a column of its own, so the name and the
                 // lines under it start on one edge.
-                card_box(cx)
+                onehand_ui::row(false, cx)
                     .id(("workspace-project", i))
                     .flex_grow_1()
                     .flex_basis(PAGE_TILE)
                     .max_w(PAGE_TILE_MAX)
+                    .py_2()
                     .h_flex()
                     .items_start()
                     .gap_2()
-                    .cursor_pointer()
-                    .hover(|tile| tile.bg(cx.theme().list_hover))
                     .child(
                         div()
                             .flex_none()
@@ -435,12 +430,9 @@ impl WorkspacePage {
             .collect();
         let hidden_projects = page.projects.len().saturating_sub(PAGE_PROJECTS);
         let projects = (!tiles.is_empty()).then(|| {
-            div()
-                .v_flex()
-                .gap_2()
+            page_card("Projects", Some(page.projects.len()), None, cx)
                 .w_full()
-                .child(card_title("Projects", Some(page.projects.len()), None, cx))
-                .child(div().h_flex().flex_wrap().gap_4().w_full().children(tiles))
+                .child(div().h_flex().flex_wrap().gap_2().w_full().children(tiles))
                 .children(
                     (hidden_projects > 0)
                         .then(|| muted_line(format!("{hidden_projects} more not shown"))),

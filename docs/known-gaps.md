@@ -118,6 +118,9 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
 - **An accepted mention is plain text, not a token.** It inserts the whole path, so a long one is
   as wide as it reads; there is no single-unit deletion and no hover carrying the full path. That
   needs the input to own a span it treats atomically, which `Input` does not offer.
+- **A shell command that deletes still offers *Allow once* as the card's primary.** A permission
+  card drops its primary only for the protocol's `delete` kind. `rm -rf` reaches it as a command
+  of the `execute` kind, and telling which commands destroy would mean guessing from shell text.
 - **An exit status only exists for a command run through ACP's terminal extension.** The protocol
   carries one nowhere else, so an adapter reporting a failure as a plain `tool_call` has no code to
   give and the row says `failed` rather than `exit N`. Recovering it from the output was considered
