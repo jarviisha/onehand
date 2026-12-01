@@ -286,7 +286,36 @@ impl BoardPage {
                     .text_size(crate::tokens::CHROME_TEXT)
                     .children(columns),
             )
-            .child(onehand_ui::scrollbar_horizontal(&self.across).id("board-columns-bar"))
+            .child(onehand_ui::scrollbar_horizontal(&self.across).id("board-columns-bar"));
+        // How the read of the issues stands, said once along the page's foot
+        // while it is not done: the rows wait on it for their titles.
+        let read = self.issues.as_ref().and_then(|(_, held)| {
+            let kept = held.kept(cx);
+            match (&kept.failed, &kept.issues) {
+                (Some(why), _) => Some((
+                    format!("The issues could not be read: {why}"),
+                    crate::theme::status_ink(cx).danger,
+                )),
+                (None, None) => Some((
+                    "Reading the issues…".to_string(),
+                    cx.theme().muted_foreground,
+                )),
+                (None, Some(_)) => None,
+            }
+        });
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .v_flex()
+            .child(body)
+            .children(read.map(|(said, ink)| {
+                // Inset with the line's own, to the page's edge.
+                div()
+                    .debug_selector(|| "board-issues-read".into())
+                    .px_5()
+                    .pb_2()
+                    .child(onehand_ui::status_line(said, ink))
+            }))
             .into_any_element();
         self.frame(head, body)
     }

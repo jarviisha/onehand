@@ -132,8 +132,8 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         .max_h_full()
         .min_h_0()
         .children(note.map(|(text, ink)| {
-            let selector = format!("{}-note", key.scroll_id());
-            (div().debug_selector(move || selector.clone()))
+            let at = key.clone();
+            (div().debug_selector(move || format!("{}-note", at.scroll_id())))
                 .text_xs()
                 .text_color(ink)
                 .child(text)

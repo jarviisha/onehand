@@ -564,3 +564,47 @@ mod backlog {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Issues that cannot be read are said once, along the page's foot, and
+/// the Backlog's rows are still drawn by their numbers.
+#[gpui::test]
+fn an_unreadable_issues_file_is_said_at_the_pages_foot(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, keep_projects, nowhere, shell_on};
+    use gpui::BorrowAppContext as _;
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("board-unread");
+    let home = dir.join("p");
+    std::fs::create_dir_all(&home).unwrap();
+    let home = std::fs::canonicalize(home).unwrap();
+    let ws = onehand_core::workspace::Workspace::seeded("/tmp");
+    let (handle, shell, cx) = shell_on(cx, dir.join("tasks"), vec![nowhere()], ws);
+    let project = Project::new(ProjectId::mint(923), None, home.clone());
+    let file = onehand_core::project::file::issues_file(&project.id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "{ not json").unwrap();
+    keep_projects(handle, &shell, vec![project.clone()], cx);
+    let id = project.id.clone();
+    cx.update(|_, cx| {
+        let mut board = onehand_core::board::Board::made("w".into(), 2, &[], 0);
+        board.backlog.push(onehand_core::board::Entry {
+            issue: 4,
+            ..Default::default()
+        });
+        let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
+            shared.boards.set_board(&id, Some(board))
+        });
+        crate::board::carry(fx, cx);
+    });
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_board(id, window, cx)));
+    for _ in 0..300 {
+        cx.run_until_parked();
+        if cx.debug_bounds("board-issues-read").is_some()
+            && cx.debug_bounds("board-issue-4").is_some()
+        {
+            let _ = std::fs::remove_dir_all(dir);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the failed read was never said, or the Backlog never drawn");
+}

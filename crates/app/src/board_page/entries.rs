@@ -47,7 +47,7 @@ impl BoardPage {
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
         // Unread, the titles wait and *Add issue…* refuses saying why; the
-        // Backlog itself is the board's, so it says nothing more of it.
+        // page's foot says how the read stands.
         let (titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),

@@ -26,7 +26,7 @@ const ADD_MENU_W: Rems = rems(24.);
 
 /// The slot an issue's number stands in, so every title starts on one axis:
 /// a `#` and four digits. A longer number widens its own row's slot.
-const ADD_NUMBER_W: Rems = rems(2.5);
+const ADD_NUMBER_W: Rems = rems(3.);
 
 /// One row of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,7 +123,13 @@ pub(super) fn add_issue(
                                 .child(title.clone()),
                         )
                         .tooltip(onehand_ui::tip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(whole.clone()).build(window, cx)
+                            // As wide as the menu at most, wrapping, so a long
+                            // title stays inside a narrow window.
+                            let whole = whole.clone();
+                            gpui_component::tooltip::Tooltip::element(move |_, _| {
+                                div().max_w(ADD_MENU_W).child(whole.clone())
+                            })
+                            .build(window, cx)
                         }))
                 });
                 menu.item(row.on_click(move |_, window: &mut Window, cx: &mut App| {

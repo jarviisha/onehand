@@ -166,7 +166,8 @@ offer.
 **The Backlog's head** ends in *Add issue…*: a menu of `board::addable` for the project, the first
 `ADD_SHOWN` (50) as `#N` and the title (cut to the menu's width, whole in its tooltip), then *N
 more: add them from the issue* when it cuts, or *No open issue to add*. While the issues are read,
-or could not be, it refuses and says why in its tooltip, and nothing else says it. Picking one adds
+or could not be, it refuses and says why in its tooltip; a line along the page's foot says how the
+read stands (*Reading the issues…*, or why it failed, in the danger ink). Picking one adds
 it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and needs
 no page open). An empty Backlog says *No issues yet*. A Backlog row is its issue's, or its task's
 when its entry names a kept one.

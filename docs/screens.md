@@ -620,7 +620,9 @@ room and leaves the terminal as it is.
   issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
   in a slot of one width, and the title, cut to the menu's width, whole in its tooltip), 50 at
   most, then *N more: add them from the issue*, or *No open issue to add*; while the issues are
-  read it refuses, saying why in its tooltip alone. Picking one adds it last. An empty Backlog
+  read, or could not be, it refuses, saying why in its tooltip, and a line along the page's foot
+  says how the read stands (*Reading the issues…*, or *The issues could not be read: <why>* in
+  the danger ink) while rows show `#N` for their titles. Picking one adds it last. An empty Backlog
   says *No issues yet*. A Backlog row's `⋯` offers *Show task* and the Tasks page's acts but
   *Dismiss* (with a task), *Show
   issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
