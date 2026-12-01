@@ -1,6 +1,7 @@
 use super::actions;
 use super::list::{chip, plain_tag};
 use super::mentions::FILE_LINK;
+use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -13,6 +14,7 @@ use gpui_component::text::{TextView, TextViewState, TextViewStyle};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
+use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, sync};
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -40,6 +42,11 @@ const CODE_INSET: Rems = rems(0.75);
 /// What is being done with an issue, and where it is drawn: the live session
 /// its history names, and whether this is the Issues page.
 pub(super) struct Doing {
+    /// The tasks that work the issue.
+    pub(super) work: OnIssue,
+    /// The pull request of the task in hand, as read, when it has been asked
+    /// for.
+    pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
     /// Drawn on the Issues page rather than in the Workbench's tab.
     pub(super) page: bool,

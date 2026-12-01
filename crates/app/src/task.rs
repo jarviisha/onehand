@@ -373,6 +373,28 @@ pub(crate) fn each<R>(cx: &App, look: impl Fn(&Task, bool) -> Option<R>) -> Vec<
         .collect()
 }
 
+/// The work on each issue kept in `file`, from every task that names one of
+/// its project's issues, read by reference: asked while a view draws.
+pub(crate) fn work_of_file(
+    file: &std::path::Path,
+    cx: &App,
+) -> onehand_core::issues::work::ByNumber {
+    let Some(t) = cx.try_global::<Tasks>() else {
+        return Default::default();
+    };
+    onehand_core::issues::work::of_file(
+        file,
+        t.tasks().iter().map(|task| (task, t.working(task.id()))),
+    )
+}
+
+/// The session task `id`'s run is on, with the window that holds it, if a
+/// run is under way on one.
+pub(crate) fn session_of(id: &str, cx: &App) -> Option<(u64, AnyWindowHandle)> {
+    let driven = cx.try_global::<Tasks>()?.live.get(id)?;
+    Some((driven.uid()?, driven.window))
+}
+
 /// What a person pressed on task `id` that is still being done, Stop
 /// included, so its button waits.
 pub(crate) fn pressed(id: &str, cx: &App) -> Option<onehand_core::task::work::Act> {

@@ -1,0 +1,254 @@
+//! What the view asks about the work on an issue and does with the answer:
+//! the next action follows the task in hand, its pull request is read once
+//! for the task and run in hand, and a task's act goes to the shell.
+
+use super::super::actions::{self, Pressed};
+use super::super::detail::{Doing, IssueTab};
+use super::super::{IssuesView, work::PrRead};
+use crate::IssuesEvent;
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use onehand_core::connector::fake::Fake;
+use onehand_core::connector::{Connector, PrState};
+use onehand_core::issues::work::{ByNumber, OnIssue, Worked, fixture};
+use onehand_core::task::work::{Act, Next};
+use onehand_core::workbench::KeptIssues;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+type Told = Rc<RefCell<Vec<IssuesEvent>>>;
+
+struct Rig {
+    view: Entity<IssuesView>,
+    project: PathBuf,
+    told: Told,
+}
+
+const TWO_OPEN: &str = r#"{"next": 3, "issues": [
+    {"number": 1, "title": "one"}, {"number": 2, "title": "two"}]}"#;
+const FIRST_CLOSED: &str = r#"{"next": 3, "issues": [
+    {"number": 1, "title": "one", "open": false}, {"number": 2, "title": "two"}]}"#;
+
+fn on(worked: Worked) -> OnIssue {
+    OnIssue {
+        in_hand: Some(worked),
+        earlier: Vec::new(),
+        earlier_left_out: 0,
+    }
+}
+
+/// A view on a project keeping `issues`, which `work` answers for.
+fn rig(
+    name: &str,
+    issues: &str,
+    work: ByNumber,
+    connectors: &'static [&'static dyn Connector],
+    cx: &mut TestAppContext,
+) -> Rig {
+    cx.executor().allow_parking();
+    let dir =
+        std::env::temp_dir().join(format!("onehand-issues-work-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let file = dir.join("issues.json");
+    std::fs::write(&file, issues).unwrap();
+    let told: Told = Rc::default();
+    let sink = told.clone();
+    let view = cx.update(|cx| {
+        IssuesView::new(
+            connectors,
+            Rc::new(|_, _, _| {}),
+            Rc::new(move |event, _, _| sink.borrow_mut().push(event)),
+            Rc::new(move |_, _| work.clone()),
+            false,
+            cx,
+        )
+    });
+    view.update(cx, |view, cx| {
+        let kept = KeptIssues {
+            file,
+            home: project.clone(),
+        };
+        view.set_files([(project.clone(), kept)].into(), cx);
+        view.set_root(&project, cx);
+        let file = view.state_for(&project, cx).unwrap().file.clone();
+        file.update(cx, |file, cx| file.load_if_stale(cx));
+    });
+    settle(cx, |_| true);
+    Rig {
+        view,
+        project,
+        told,
+    }
+}
+
+/// Run the app until `done`, which a read on a thread of its own may take
+/// longer than any fixed wait to make true.
+fn settle(cx: &mut TestAppContext, done: impl Fn(&TestAppContext) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the read never landed");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Pick issue `number` and draw what the detail asks about its work.
+fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
+    rig.view.update(cx, |view, cx| {
+        view.show_issue(number, cx);
+        let (work, pr) = view.work_on(&rig.project, number, cx);
+        Doing {
+            work,
+            pr,
+            session: None,
+            page: false,
+            publishing: false,
+            templates: Vec::new(),
+            project: "project".into(),
+            tab: IssueTab::Description,
+            nav: None,
+        }
+    })
+}
+
+fn next_of(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Next {
+    let doing = select(rig, number, cx);
+    rig.view.update(cx, |view, cx| {
+        let issue = view
+            .issues_of(&rig.project, cx)
+            .unwrap()
+            .get(number)
+            .unwrap()
+            .clone();
+        actions::next_for(&issue, &doing)
+    })
+}
+
+fn pr_read(rig: &Rig, cx: &mut TestAppContext) -> Option<PrRead> {
+    rig.view.read_with(cx, |view, _| view.pr.clone())
+}
+
+fn read_landed(rig: &Rig, cx: &mut TestAppContext) {
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| {
+            view.pr.as_ref().is_some_and(|r| r.read.is_some())
+        })
+    });
+}
+
+fn press(rig: &Rig, act: Act, doing: &Doing, cx: &mut VisualTestContext) {
+    let pressed = Pressed::of(act, 1, doing);
+    cx.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| pressed.run(view, window, cx))
+    });
+    cx.run_until_parked();
+}
+
+static OPEN_PR: Fake = Fake {
+    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
+    ..Fake::SERVING
+};
+static OPEN_PR_ON: [&dyn Connector; 1] = [&OPEN_PR];
+
+#[gpui::test]
+fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("running", TWO_OPEN, work, &[], cx);
+    let next = next_of(&rig, 1, cx);
+    assert!(next.said.unwrap().starts_with("Working on"));
+    assert_eq!(next.secondary, [Act::OpenSession, Act::Stop, Act::Edit]);
+}
+
+#[gpui::test]
+fn a_done_task_reads_its_pull_request_once_when_the_issue_is_opened(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("once", TWO_OPEN, work, &OPEN_PR_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    assert_eq!(OPEN_PR.pull_request_reads(), 1);
+    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::OpenPullRequest));
+    select(&rig, 1, cx);
+    cx.run_until_parked();
+    assert_eq!(OPEN_PR.pull_request_reads(), 1);
+}
+
+static TWO_PRS: Fake = Fake {
+    pulls: &[
+        ("b1", PrState::Open, "https://forge/pr/1"),
+        ("b2", PrState::Open, "https://forge/pr/2"),
+    ],
+    ..Fake::SERVING
+};
+static TWO_PRS_ON: [&dyn Connector; 1] = [&TWO_PRS];
+
+#[gpui::test]
+fn an_answer_for_another_selection_is_dropped(cx: &mut TestAppContext) {
+    let work = [
+        (1, on(fixture::done("task-of-1", "b1", "Forge"))),
+        (2, on(fixture::done("task-of-2", "b2", "Forge"))),
+    ]
+    .into();
+    let rig = rig("dropped", TWO_OPEN, work, &TWO_PRS_ON, cx);
+    select(&rig, 1, cx);
+    select(&rig, 2, cx);
+    assert!(pr_read(&rig, cx).is_none_or(|r| r.key.0 != "task-of-1"));
+    settle(cx, |_| TWO_PRS.pull_request_reads() == 2);
+    read_landed(&rig, cx);
+    let held = pr_read(&rig, cx).unwrap();
+    assert_eq!(held.key.0, "task-of-2");
+    let url = held.read.unwrap().unwrap().unwrap().url;
+    assert_eq!(url, "https://forge/pr/2");
+}
+
+static NOT_SIGNED_IN: Fake = Fake {
+    read_fails: Some("gh: not signed in"),
+    ..Fake::SERVING
+};
+static NOT_SIGNED_IN_ON: [&dyn Connector; 1] = [&NOT_SIGNED_IN];
+
+#[gpui::test]
+fn a_read_that_fails_says_why_and_offers_refresh(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("failed", TWO_OPEN, work, &NOT_SIGNED_IN_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    let next = next_of(&rig, 1, cx);
+    assert_eq!(
+        next.said.unwrap(),
+        "The pull request could not be read: gh: not signed in"
+    );
+    assert_eq!(next.primary, Some(Act::Refresh));
+    // Refresh asks the forge again.
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::Refresh, &doing, window);
+    select(&rig, 1, cx);
+    settle(cx, |_| NOT_SIGNED_IN.pull_request_reads() == 2);
+}
+
+#[gpui::test]
+fn a_closed_issue_whose_task_still_works_says_so(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("closed", FIRST_CLOSED, work, &[], cx);
+    assert!(next_of(&rig, 1, cx).still_active);
+}
+
+#[gpui::test]
+fn pressing_a_tasks_act_tells_the_shell_which_task(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("press", TWO_OPEN, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::Stop, &doing, window);
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::Task { id, act: Act::Stop }) if id == "t1"
+    ));
+}

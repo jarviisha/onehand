@@ -212,9 +212,16 @@ pub mod fake {
         /// The branches its list of pull requests holds, of those in
         /// `pulls`, and whether the list was cut; `None` gives no list.
         pub listed: Option<(&'static [&'static str], bool)>,
+        /// How many times a pull request was read by branch.
+        pub reads: std::sync::atomic::AtomicUsize,
+        /// Why every such read fails, when it should.
+        pub read_fails: Option<&'static str>,
     }
 
     impl Fake {
+        // A const on purpose: each test starts from a fresh copy, so its
+        // read counter is its own.
+        #[allow(clippy::declare_interior_mutable_const)]
         pub const SERVING: Fake = Fake {
             name: "Forge",
             serves: Ok(()),
@@ -222,7 +229,14 @@ pub mod fake {
             pulls: &[],
             default_branch: Some("main"),
             listed: None,
+            reads: std::sync::atomic::AtomicUsize::new(0),
+            read_fails: None,
         };
+
+        /// How many pull requests were read by branch so far.
+        pub fn pull_request_reads(&self) -> usize {
+            self.reads.load(std::sync::atomic::Ordering::SeqCst)
+        }
     }
 
     impl Connector for Fake {
@@ -246,6 +260,10 @@ pub mod fake {
             _: &Path,
             branch: &str,
         ) -> Result<Option<PullRequest>, String> {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(why) = self.read_fails {
+                return Err(why.to_string());
+            }
             Ok(self
                 .pulls
                 .iter()

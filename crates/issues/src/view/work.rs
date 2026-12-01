@@ -1,0 +1,92 @@
+//! The work on the selected issue, as the view holds it: which task is in
+//! hand, and the one read of that task's pull request.
+//!
+//! What the work waits on is core's to say; this keeps the answer the forge
+//! gave and asks for it again only when a different task or run is in hand,
+//! or when a person presses *Refresh*.
+
+use super::IssuesView;
+use gpui::Context;
+use onehand_core::connector::PullRequest;
+use onehand_core::issues::work::OnIssue;
+use onehand_core::task::work::{PrSeen, read_pull_request_blocking};
+use std::path::Path;
+
+/// What the forge said of a pull request, and which task and run it was
+/// asked for: an answer that arrives for another pair is not this one's.
+#[derive(Clone)]
+pub(super) struct PrRead {
+    /// The task and its run.
+    pub(super) key: (String, String),
+    /// `None` while the read is on its way.
+    pub(super) read: Option<Result<Option<PullRequest>, String>>,
+}
+
+impl PrRead {
+    /// What core is told of the read.
+    pub(super) fn seen(&self) -> PrSeen<'_> {
+        match &self.read {
+            None => PrSeen::Unread,
+            Some(Ok(pr)) => PrSeen::Read(pr.as_ref()),
+            Some(Err(why)) => PrSeen::Failed(why),
+        }
+    }
+}
+
+impl IssuesView {
+    /// The work on issue `number` of `root` as the tasks stand, and the read
+    /// of its pull request when one has been asked for, which this asks for
+    /// if the task in hand is not the one it last asked about.
+    pub(super) fn work_on(
+        &mut self,
+        root: &Path,
+        number: u64,
+        cx: &mut Context<Self>,
+    ) -> (OnIssue, Option<PrRead>) {
+        let mut by_number = match self.files.get(root) {
+            Some(kept) => (self.work_of)(&kept.file, cx),
+            None => Default::default(),
+        };
+        let work = by_number.remove(&number).unwrap_or(OnIssue {
+            in_hand: None,
+            earlier: Vec::new(),
+            earlier_left_out: 0,
+        });
+        let Some(ask) = work.in_hand.as_ref().and_then(|w| w.pull_request.clone()) else {
+            return (work, None);
+        };
+        let key = (ask.task.clone(), ask.run.clone());
+        if self.pr.as_ref().is_none_or(|read| read.key != key) {
+            self.pr = Some(PrRead {
+                key: key.clone(),
+                read: None,
+            });
+            let connectors = self.connectors;
+            let key = key.clone();
+            cx.spawn(async move |view, cx| {
+                let read = cx
+                    .background_executor()
+                    .spawn(async move { read_pull_request_blocking(connectors, &ask) })
+                    .await;
+                let _ = view.update(cx, |view: &mut Self, cx| {
+                    if let Some(held) = view.pr.as_mut().filter(|held| held.key == key) {
+                        held.read = Some(read);
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        let pr = self.pr.clone().filter(|read| read.key == key);
+        (work, pr)
+    }
+
+    /// Read the pull request again, the next time the issue is drawn.
+    pub(super) fn refresh_pr(&mut self, cx: &mut Context<Self>) {
+        self.pr = None;
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests;

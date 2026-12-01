@@ -6,6 +6,7 @@
 
 use super::IssuesView;
 use super::detail::Doing;
+use super::work::PrRead;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div,
@@ -27,14 +28,14 @@ use std::path::Path;
 /// title's row.
 const SHOWN: usize = 1;
 
-/// What to offer about `issue`, as core decides it: no task works an issue,
-/// so only a session on it and the issue itself.
+/// What to offer about `issue`, as core decides it from the task in hand and
+/// what was read of its pull request.
 pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
     next_action(
-        None,
+        doing.work.in_hand.as_ref().map(|worked| &worked.work),
         Around {
             open: issue.open(),
-            pr: PrSeen::Unread,
+            pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
             session: doing.session.is_some(),
             now: onehand_core::issues::now(),
         },
@@ -52,10 +53,13 @@ pub(super) fn actions(
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let number = issue.number();
+    // No forge call gives a branch's address, so *Open branch* has nothing to
+    // open; *Show task* stands beside it.
     let mut rest: Vec<Act> = next
         .primary
         .into_iter()
         .chain(next.secondary.clone())
+        .filter(|act| *act != Act::OpenBranch)
         .collect();
     // *Edit* lives in ⋯, beside what is done to the issue.
     let shown: Vec<Act> = rest
@@ -85,7 +89,6 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
         Act::Edit | Act::ReopenIssue => None,
-        // Never offered here: no task works an issue.
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -126,22 +129,37 @@ fn act_button(
 /// A press of an action, holding the session it was drawn for, so it acts
 /// on that one even if another took its place meanwhile.
 #[derive(Clone)]
-struct Pressed {
+pub(super) struct Pressed {
     act: Act,
     number: u64,
     session: Option<String>,
+    /// The task in hand, which a task's act is about.
+    task: Option<String>,
+    /// Where the pull request is, once read.
+    url: Option<String>,
 }
 
 impl Pressed {
-    fn of(act: Act, number: u64, doing: &Doing) -> Self {
+    pub(super) fn of(act: Act, number: u64, doing: &Doing) -> Self {
         Self {
             act,
             number,
             session: doing.session.clone(),
+            task: doing.work.in_hand.as_ref().map(|w| w.task.clone()),
+            url: doing
+                .pr
+                .as_ref()
+                .and_then(|pr| pr.read.as_ref()?.as_ref().ok()?.as_ref())
+                .map(|pr| pr.url.clone()),
         }
     }
 
-    fn run(self, view: &mut IssuesView, window: &mut Window, cx: &mut Context<IssuesView>) {
+    pub(super) fn run(
+        self,
+        view: &mut IssuesView,
+        window: &mut Window,
+        cx: &mut Context<IssuesView>,
+    ) {
         let number = self.number;
         match self.act {
             Act::WorkHere => view.work_here(number, window, cx),
@@ -152,7 +170,6 @@ impl Pressed {
             }
             Act::Edit => view.open_form(Some(number), window, cx),
             Act::ReopenIssue => view.set_open(number, true, cx),
-            // Never offered here: no task works an issue.
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -162,10 +179,19 @@ impl Pressed {
             | Act::Resume
             | Act::Retry
             | Act::RetryCurrent
-            | Act::RemoveWorktree
-            | Act::OpenPullRequest
-            | Act::OpenBranch
-            | Act::Refresh => {}
+            | Act::RemoveWorktree => {
+                if let Some(id) = self.task {
+                    view.tell_task(id, self.act, window, cx);
+                }
+            }
+            Act::OpenPullRequest => {
+                if let Some(url) = self.url {
+                    cx.open_url(&url);
+                }
+            }
+            Act::Refresh => view.refresh_pr(cx),
+            // Left out of what is offered, so a press never arrives.
+            Act::OpenBranch => {}
         }
     }
 }

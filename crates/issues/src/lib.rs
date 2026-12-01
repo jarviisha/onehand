@@ -8,6 +8,8 @@
 
 use gpui::{AnyView, App, Entity, SharedString, Window};
 use onehand_core::connector::Connector;
+use onehand_core::issues::work::ByNumber;
+use onehand_core::task::work::Act;
 use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -43,11 +45,19 @@ pub enum IssuesEvent {
     OpenConversation(String),
     /// Show issue `number` of project `root` on the Issues page.
     OpenInIssues { root: PathBuf, number: u64 },
+    /// Do `act` on the task `id`, one of those an issue's next action
+    /// offers: the shell knows the tasks and carries it out.
+    Task { id: String, act: Act },
 }
 
 /// How an Issues view reaches the shell. Handed to the view when it is
 /// built, as its [`Asker`] is, so it is never on screen with nobody to tell.
 pub type Tell = Rc<dyn Fn(IssuesEvent, &mut Window, &mut App)>;
+
+/// How an Issues view learns which task works each issue of the issues file
+/// it is given: asked while the view draws, so what it shows follows the
+/// tasks as they change.
+pub type WorkOf = Rc<dyn Fn(&Path, &App) -> ByNumber>;
 
 /// The Issues mode: a view and nothing else.
 pub struct Mode {
@@ -59,10 +69,11 @@ impl Mode {
         connectors: &'static [&'static dyn Connector],
         ask: Asker,
         tell: Tell,
+        work_of: WorkOf,
         cx: &mut App,
     ) -> Self {
         Self {
-            view: IssuesView::new(connectors, ask, tell, false, cx),
+            view: IssuesView::new(connectors, ask, tell, work_of, false, cx),
         }
     }
 }
@@ -101,10 +112,11 @@ impl Page {
         connectors: &'static [&'static dyn Connector],
         ask: Asker,
         tell: Tell,
+        work_of: WorkOf,
         cx: &mut App,
     ) -> Self {
         Self {
-            view: IssuesView::new(connectors, ask, tell, true, cx),
+            view: IssuesView::new(connectors, ask, tell, work_of, true, cx),
         }
     }
 

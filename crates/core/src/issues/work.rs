@@ -81,5 +81,82 @@ pub fn of_file<'a>(
         .collect()
 }
 
+/// Work on an issue made up for the tests of the views that draw it, which
+/// cannot reach a task's runs to put one in a state.
+#[cfg(any(test, feature = "test-support"))]
+pub mod fixture {
+    use super::*;
+    use crate::workflow::{Brief, Outcome, PrOpened, Setup, StepKind, StepSpec, Template};
+    use std::path::PathBuf;
+
+    fn task(id: &str, kind: StepKind, label: &str, branch: &str, forge: &str) -> Task {
+        let mut template = Template::blank("Issue");
+        template.steps = vec![StepSpec {
+            id: "step".into(),
+            label: label.into(),
+            limit: None,
+            kind,
+        }];
+        Task::new(
+            id.into(),
+            template,
+            Brief {
+                title: format!("task {id}"),
+                body: String::new(),
+                instructions: None,
+                closes: None,
+            },
+            Setup {
+                repo: PathBuf::from("/repo"),
+                dir: PathBuf::from("/repo"),
+                branch: Some(branch.into()),
+                agent: None,
+                check: None,
+                mode: None,
+                forge: Some(forge.into()),
+            },
+        )
+    }
+
+    fn worked(task: &Task, working: Option<Working>) -> Worked {
+        Worked {
+            task: task.id.clone(),
+            run: task.runs[0].id.clone(),
+            title: task.brief.title.clone(),
+            workflow: task.runs[0].template.name.clone(),
+            work: Work::of(task, working, None),
+            pull_request: task.pull_request_ask(),
+        }
+    }
+
+    /// A task `id` working at a step called *Plan*.
+    pub fn running(id: &str) -> Worked {
+        let agent = StepKind::Agent {
+            prompt: "do it".into(),
+            gates: Vec::new(),
+            keep_answer: true,
+            mode: None,
+            options: Default::default(),
+            agent: None,
+        };
+        worked(
+            &task(id, agent, "Plan", "b", "Forge"),
+            Some(Working::Running),
+        )
+    }
+
+    /// A task `id` that is done, its pull request opened from `branch` on the
+    /// forge named `forge`.
+    pub fn done(id: &str, branch: &str, forge: &str) -> Worked {
+        let mut task = task(id, StepKind::PullRequest, "Open", branch, forge);
+        task.runs[0].outcome = Some(Outcome::Done);
+        task.runs[0].pull_request = Some(PrOpened {
+            number: 1,
+            url: "https://forge/kept/1".into(),
+        });
+        worked(&task, None)
+    }
+}
+
 #[cfg(test)]
 mod tests;
