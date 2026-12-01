@@ -46,6 +46,7 @@ pub fn workbench_modes(
             ask.clone(),
             tell,
             work_of(),
+            board_of(),
             cx,
         )),
     ];
@@ -62,6 +63,12 @@ pub fn workbench_modes(
 /// this process holds.
 pub fn work_of() -> onehand_issues::WorkOf {
     std::rc::Rc::new(crate::task::work_of_file)
+}
+
+/// How an Issues view finds the board of the project keeping an issues
+/// file: asked of the boards this process holds.
+pub fn board_of() -> onehand_issues::BoardOf {
+    std::rc::Rc::new(crate::board::on_board_of_file)
 }
 
 /// The outside systems a project can be connected to, in the order a project

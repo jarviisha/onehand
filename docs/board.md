@@ -169,7 +169,8 @@ more: add them from the issue* when it cuts, or *No open issue to add*. While th
 or could not be, it refuses and says why in its tooltip; a line along the page's foot says how the
 read stands (*Reading the issues…*, or why it failed, in the danger ink). Picking one adds
 it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and needs
-no page open). An empty Backlog says *No issues yet*. A Backlog row is its issue's, or its task's
+no page open). An issue's own `⋯` offers *Add to board* too, by the same way, while its project
+has a board. An empty Backlog says *No issues yet*. A Backlog row is its issue's, or its task's
 when its entry names a kept one.
 
 **A row** is an issue's until a task works it, then the task's, which it opens. What it says

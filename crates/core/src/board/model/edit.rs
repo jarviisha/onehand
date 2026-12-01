@@ -183,6 +183,15 @@ impl Board {
             || self.done.iter().any(|e| e.issue == issue)
     }
 
+    /// Every issue on an entry: in the Backlog, a column or Done.
+    pub fn on_board(&self) -> HashSet<u64> {
+        (self.backlog.iter())
+            .chain(self.columns.iter().flat_map(|column| &column.entries))
+            .chain(&self.done)
+            .map(|entry| entry.issue)
+            .collect()
+    }
+
     /// The board with `issue` at the front of Done, entered at `now`, Done
     /// kept to [`DONE_KEPT`].
     pub(crate) fn to_done(&self, issue: u64, now: u64) -> Board {

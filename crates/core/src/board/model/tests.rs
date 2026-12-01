@@ -271,3 +271,19 @@ fn removed_takes_it_out_of_the_backlog() {
     });
     assert!(board.removed(3).backlog().is_empty());
 }
+
+#[test]
+fn on_board_is_every_entry_the_backlog_and_done_counted() {
+    let mut board = made();
+    board.backlog.push(Entry {
+        issue: 2,
+        ..Entry::default()
+    });
+    board.done.push(done(7, "t7"));
+    let on: Vec<u64> = {
+        let mut on: Vec<u64> = board.on_board().into_iter().collect();
+        on.sort();
+        on
+    };
+    assert_eq!(on, [2, 4, 7, 9]);
+}

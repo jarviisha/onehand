@@ -5,7 +5,7 @@
 use super::super::actions::{self, Pressed};
 use super::super::detail::{Doing, IssueTab};
 use super::super::{IssuesView, work::PrRead};
-use crate::IssuesEvent;
+use crate::{IssuesEvent, OnBoard};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use onehand_core::connector::fake::Fake;
 use onehand_core::connector::{Connector, PrState};
@@ -46,6 +46,21 @@ fn rig(
     connectors: &'static [&'static dyn Connector],
     cx: &mut TestAppContext,
 ) -> Rig {
+    rig_on(name, issues, work, None, connectors, cx)
+}
+
+/// [`rig`], its project's board holding `board` when it has one.
+fn rig_on(
+    name: &str,
+    issues: &str,
+    work: ByNumber,
+    board: Option<&[u64]>,
+    connectors: &'static [&'static dyn Connector],
+    cx: &mut TestAppContext,
+) -> Rig {
+    let board = board.map(|issues| OnBoard {
+        issues: issues.iter().copied().collect(),
+    });
     cx.executor().allow_parking();
     let dir =
         std::env::temp_dir().join(format!("onehand-issues-work-{name}-{}", std::process::id()));
@@ -62,6 +77,7 @@ fn rig(
             Rc::new(|_, _, _| {}),
             Rc::new(move |event, _, _| sink.borrow_mut().push(event)),
             Rc::new(move |_, _| work.clone()),
+            Rc::new(move |_, _| board.clone()),
             false,
             cx,
         )
@@ -113,6 +129,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             project: "project".into(),
             tab: IssueTab::Description,
             nav: None,
+            board: view.board_offer(&rig.project, number, cx),
         }
     })
 }
@@ -342,4 +359,53 @@ fn a_pull_request_with_no_address_known_says_so(cx: &mut TestAppContext) {
     let window = cx.add_empty_window();
     press(&rig, Act::OpenPullRequest, &doing, window);
     assert!(rig.view.read_with(cx, |view, _| view.failed.is_some()));
+}
+
+fn board_offer(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Option<Result<(), String>> {
+    select(rig, number, cx).board
+}
+
+#[gpui::test]
+fn an_issue_of_a_project_with_no_board_offers_no_add_to_board(cx: &mut TestAppContext) {
+    let rig = rig_on("no-board", TWO_OPEN, ByNumber::new(), None, &[], cx);
+    assert_eq!(board_offer(&rig, 2, cx), None);
+}
+
+#[gpui::test]
+fn an_issue_on_the_board_refuses_add_to_board(cx: &mut TestAppContext) {
+    let rig = rig_on("on-board", TWO_OPEN, ByNumber::new(), Some(&[1]), &[], cx);
+    assert_eq!(board_offer(&rig, 1, cx), Some(Err("On the board".into())));
+    assert_eq!(board_offer(&rig, 2, cx), Some(Ok(())));
+}
+
+#[gpui::test]
+fn a_closed_issue_refuses_add_to_board_in_cores_words(cx: &mut TestAppContext) {
+    let rig = rig_on(
+        "closed-board",
+        FIRST_CLOSED,
+        ByNumber::new(),
+        Some(&[]),
+        &[],
+        cx,
+    );
+    assert_eq!(
+        board_offer(&rig, 1, cx),
+        Some(Err("Only an open issue can go on the board".into()))
+    );
+}
+
+#[gpui::test]
+fn pressing_add_to_board_tells_the_shell_which_issue(cx: &mut TestAppContext) {
+    let rig = rig_on("add-board", TWO_OPEN, ByNumber::new(), Some(&[]), &[], cx);
+    select(&rig, 2, cx);
+    let window = cx.add_empty_window();
+    window.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| view.add_to_board(2, window, cx))
+    });
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::AddToBoard { root, number: 2 }) if *root == rig.project
+    ));
 }

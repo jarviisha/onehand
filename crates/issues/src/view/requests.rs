@@ -72,6 +72,19 @@ impl IssuesView {
         });
     }
 
+    /// Put issue `number` of the project on screen on its board's Backlog.
+    pub(super) fn add_to_board(
+        &mut self,
+        number: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tell_later(window, cx, move |root| IssuesEvent::AddToBoard {
+            root: root.to_path_buf(),
+            number,
+        });
+    }
+
     /// Put the conversation the agent named `session` on screen.
     pub(super) fn open_session(
         &mut self,

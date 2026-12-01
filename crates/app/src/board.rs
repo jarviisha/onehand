@@ -148,6 +148,26 @@ pub(crate) fn place(
     }
 }
 
+/// The board of the project on this machine keeping the issues `file`, as
+/// an Issues view reads it: none when it has no board. One that cannot be
+/// read holds no issue, and adding to it says why it is refused.
+pub(crate) fn on_board_of_file(
+    file: &std::path::Path,
+    cx: &App,
+) -> Option<onehand_issues::OnBoard> {
+    let shared = Shared::global(cx);
+    let project = (shared.projects.iter())
+        .find(|p| p.host.is_none() && onehand_core::project::file::issues_file(&p.id) == file)?;
+    shared
+        .boards
+        .kept(&project.id)
+        .then(|| onehand_issues::OnBoard {
+            issues: (shared.boards.board(&project.id))
+                .map(board::Board::on_board)
+                .unwrap_or_default(),
+        })
+}
+
 /// Add `issue` last to `project`'s Backlog, once its issues are read off the
 /// UI thread to say whether it may go on a board; what refuses it is said in
 /// `window`. Needs no board page open: the project and the number are

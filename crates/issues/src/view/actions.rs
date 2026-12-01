@@ -8,11 +8,12 @@ use super::IssuesView;
 use super::detail::Doing;
 use super::work::PrRead;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
-    Window, div,
+    AnyElement, App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::button::Button;
 use gpui_component::menu::PopupMenu;
+use gpui_component::tooltip::Tooltip;
 use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::LocalIssue;
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
@@ -20,7 +21,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{action, menu_below, menu_item};
+use onehand_ui::{action, menu_below, menu_item, menu_still, tip};
 use std::path::Path;
 
 /// How many actions get a button of their own; the rest are in the ⋯ menu,
@@ -40,6 +41,29 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
             now: onehand_core::issues::now(),
         },
     )
+}
+
+impl IssuesView {
+    /// *Add to board* for issue `number` of `root`: none while its project
+    /// has no board, else offered, or refused while the issue is on the board
+    /// or core will not have it there.
+    pub(super) fn board_offer(
+        &self,
+        root: &Path,
+        number: u64,
+        cx: &App,
+    ) -> Option<Result<(), String>> {
+        let board = (self.board_of)(&self.files.get(root)?.file, cx)?;
+        if board.issues.contains(&number) {
+            return Some(Err("On the board".into()));
+        }
+        let issues = self.issues_of(root, cx)?;
+        Some(onehand_core::board::addable_issue(
+            issues,
+            self.forge(cx),
+            number,
+        ))
+    }
 }
 
 /// The actions, at the end of the title's row: the first that has a button,
@@ -237,6 +261,7 @@ fn more_menu(
             (said, Pressed::of(act, number, doing))
         })
         .collect();
+    let board = doing.board.clone();
     // The tab leads to the page, where there is room to read the issue.
     let in_tab = !doing.page;
     let trigger = action("issue-more")
@@ -259,6 +284,29 @@ fn more_menu(
                     view.update(cx, |view, cx| pressed.run(view, window, cx))
                 }));
             }
+            match &board {
+                Some(Ok(())) => {
+                    let view = view.clone();
+                    menu = menu.item(menu_item("Add to board").on_click(
+                        move |_, window, cx: &mut App| {
+                            view.update(cx, |view, cx| view.add_to_board(number, window, cx))
+                        },
+                    ));
+                }
+                Some(Err(why)) => {
+                    let why = SharedString::from(why.clone());
+                    menu = menu.item(menu_still(move |_, _| {
+                        let why = why.clone();
+                        div()
+                            .id("issue-add-to-board")
+                            .child("Add to board")
+                            .tooltip(tip(move |window, cx| {
+                                Tooltip::new(why.clone()).build(window, cx)
+                            }))
+                    }));
+                }
+                None => {}
+            }
             if let Some(forge) = publish_to {
                 let view = view.clone();
                 menu = menu.item(
@@ -280,7 +328,7 @@ fn more_menu(
                         }),
                 );
             }
-            if !overflow.is_empty() || publish_to.is_some() || in_tab {
+            if !overflow.is_empty() || board.is_some() || publish_to.is_some() || in_tab {
                 menu = menu.separator();
             }
             issue_items(menu, &view, number, open, forge.as_deref())

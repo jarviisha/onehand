@@ -44,6 +44,7 @@ impl Shell {
             ask,
             tell,
             crate::features::work_of(),
+            crate::features::board_of(),
             cx,
         )
     }
@@ -85,6 +86,12 @@ impl Shell {
             E::OpenConversation(session) => self.open_conversation(&session, window, cx),
             E::OpenInIssues { root, number } => self.open_issue_on_page(&root, number, window, cx),
             E::Task { id, act } => self.on_issue_task(id, act, window, cx),
+            E::AddToBoard { root, number } => {
+                // Offered only on a project's issue, which this finds.
+                if let Some(project) = crate::projects::of(&root, cx) {
+                    crate::board::add(&project.id, number, window, cx);
+                }
+            }
         }
     }
 
