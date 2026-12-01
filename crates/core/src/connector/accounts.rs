@@ -75,6 +75,7 @@ mod tests {
     use super::*;
     use crate::connector::fake::Fake;
 
+    static SIGNED_IN: Fake = Fake::SERVING;
     static SIGNED_OUT: Fake = Fake {
         name: "Elsewhere",
         account: Err("not signed in"),
@@ -89,7 +90,7 @@ mod tests {
         assert!(drive.check());
         assert!(!drive.check(), "a check under way is not asked twice");
         assert_eq!(drive.of("Forge"), None);
-        let said = check_blocking(&[&Fake::SERVING, &SIGNED_OUT]);
+        let said = check_blocking(&[&SIGNED_IN, &SIGNED_OUT]);
         drive.checked(said, Now::read());
         assert!(!drive.checking() && drive.checked_at().is_some());
         assert_eq!(drive.of("Forge"), Some(Ok("Signed in as t".into())));

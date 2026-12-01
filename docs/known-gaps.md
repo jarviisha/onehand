@@ -243,9 +243,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   *Delete…* on one line; at 150% in a 720-wide window it does not. Fixing it means putting the
   least needed of them behind a menu when the row is short of room, and which go there is the
   owner's call.
-- **The Issues views say nothing of the work on an issue.** A task started on an issue (a
-  lead's `start_issue`) is a task like any other, on the Tasks page; the issue it was briefed from shows no progress, pull request or review. *Work here* is
-  the one way an issue leads to a session.
 - **The task detail's review leaves the files to the timeline.** Its *Awaiting approval* draws the
   answer and the two answers, not what the step under review changed or the check: those are the
   visits just below it, each opening onto its files.

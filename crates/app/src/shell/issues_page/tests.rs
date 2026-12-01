@@ -13,7 +13,7 @@ fn notes(cx: &mut VisualTestContext) -> usize {
 }
 
 /// What the window was told of each refusal, in the words it was told.
-fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<&'static str> {
+fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| shell.read(cx).refused.clone())
 }
 
@@ -88,5 +88,88 @@ fn a_conversation_resumes_on_its_folder_kept_again(cx: &mut TestAppContext) {
     });
     assert_eq!(sessions, 1);
     assert!(active, "and selected");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A task holding the one place of `root`, then a second one waiting behind
+/// it.
+fn hold_two(root: &std::path::Path, window: gpui::AnyWindowHandle, cx: &mut gpui::App) {
+    for id in ["first", "second"] {
+        let task = onehand_core::task::Task::new(
+            id.into(),
+            onehand_core::workflow::builtin::all().remove(0),
+            onehand_core::workflow::Brief {
+                title: id.into(),
+                body: String::new(),
+                instructions: None,
+                closes: None,
+            },
+            onehand_core::workflow::Setup {
+                repo: root.to_path_buf(),
+                dir: root.to_path_buf(),
+                branch: None,
+                agent: None,
+                check: None,
+                mode: None,
+                forge: None,
+            },
+        );
+        crate::task::hold_place(task, window, cx);
+    }
+}
+
+/// An issue's *Stop* on a task is the Tasks page's: the task waiting for its
+/// place no longer waits.
+#[gpui::test]
+fn an_issues_stop_on_a_task_stops_it(cx: &mut TestAppContext) {
+    use onehand_core::task::work::Act;
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-task-stop");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("run");
+    std::fs::create_dir_all(&root).unwrap();
+    cx.update(|window, cx| hold_two(&root, window.window_handle(), cx));
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| crate::task::is_working("second", cx)));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(
+                IssuesEvent::Task {
+                    id: "second".into(),
+                    act: Act::Stop,
+                },
+                window,
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    assert!(!cx.update(|_, cx| crate::task::is_working("second", cx)));
+    assert!(cx.update(|_, cx| crate::task::is_working("first", cx)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// *Show task* on an issue puts the Tasks page on screen.
+#[gpui::test]
+fn an_issues_show_task_shows_the_tasks_page(cx: &mut TestAppContext) {
+    use onehand_core::task::work::Act;
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-task-show");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(
+                IssuesEvent::Task {
+                    id: "t1".into(),
+                    act: Act::ShowTask,
+                },
+                window,
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    let shown = cx.update(|_, cx| shell.read(cx).shown_page(cx));
+    assert!(shown == Some(crate::chat::pane::PageKind::Tasks));
     let _ = std::fs::remove_dir_all(dir);
 }

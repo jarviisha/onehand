@@ -4,6 +4,7 @@
 //! put once the view is no longer being updated.
 
 use super::*;
+use onehand_core::task::work::Act;
 use onehand_workbench::Ask;
 
 impl IssuesView {
@@ -79,6 +80,17 @@ impl IssuesView {
         cx: &mut Context<Self>,
     ) {
         self.tell_later(window, cx, move |_| IssuesEvent::OpenConversation(session));
+    }
+
+    /// Tell the shell to do `act` on the task `id`.
+    pub(super) fn tell_task(
+        &mut self,
+        id: String,
+        act: Act,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tell_later(window, cx, move |_| IssuesEvent::Task { id, act });
     }
 
     /// Open `path`, relative to the project on screen, in the editor.

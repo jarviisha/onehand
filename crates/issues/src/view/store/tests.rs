@@ -148,6 +148,7 @@ fn a_file_syncs_on_its_own_clock_while_a_view_is_on_it(cx: &mut TestAppContext) 
                 &CONNECTORS,
                 std::rc::Rc::new(|_, _, _| {}),
                 std::rc::Rc::new(|_, _, _| {}),
+                std::rc::Rc::new(|_, _| Default::default()),
                 false,
                 cx,
             )

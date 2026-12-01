@@ -61,6 +61,7 @@ fn starting(project: &Path, template: &Template, title: &str) -> Starting {
             closes: None,
         },
         origin: Origin::Tool,
+        issue: None,
         grant: Default::default(),
         agent: None,
         mode: None,

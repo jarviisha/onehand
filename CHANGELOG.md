@@ -136,6 +136,13 @@ minor bump may break any of them.
   went, and the Issues views no longer show the work, pull request or review of an issue. A
   `[unattended]` table or a project's `unattended` key left by an earlier build is ignored and
   dropped at the next save, and a task an earlier build kept for an issue reads as a workflow task.
+- An issue shows the task working it, what that task waits on, its pull request and earlier work,
+  with the task's actions beside them, then *Open session* while a *Work here* session is on it,
+  else *Work here* unless a task is at work on it. A list row marks an issue whose work is at work,
+  waits for its place or needs a person. A task's detail names its issue, and a board row offers
+  *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
+  out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
+  tool's task keeps the issue it was started on.
 
 ### Hosts
 

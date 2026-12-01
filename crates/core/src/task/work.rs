@@ -5,8 +5,8 @@
 //! view cannot decide it twice. Nothing is stored: every line is worked out
 //! from the task and its runs.
 
-use super::{Group, Task, Working};
-use crate::connector::{PrState, PullRequest};
+use super::{Group, PrAsk, Task, Working};
+use crate::connector::{CheckState, Connector, PrState, PullRequest};
 use crate::workflow::{Failure, Outcome, Run, StepKind, Stop};
 
 pub mod list;
@@ -91,6 +91,8 @@ pub struct Work {
     /// project, whose work stays on the branch.
     pub forge: Option<String>,
     pull_request: PrStep,
+    /// It opened a pull request on a forge, which can be read.
+    opened_pull_request: bool,
     stand: Stand,
     /// The timeout a retry with current settings would run with differs
     /// from the one its last run ran with. Told by the app, which knows
@@ -127,6 +129,7 @@ impl Work {
                 && run.is_some_and(|run| run.template.place == crate::workflow::Place::Worktree),
             forge: task.setup.forge.clone(),
             pull_request: run.map_or(PrStep::Absent, pr_step),
+            opened_pull_request: task.pull_request_ask().is_some(),
             stand,
         }
     }
@@ -157,6 +160,49 @@ impl Work {
             Group::Ended | Group::Finished => false,
         }
     }
+}
+
+/// The pull request `ask` names, as its forge has it now; blocking, so off
+/// the UI thread.
+pub fn read_pull_request_blocking(
+    connectors: &'static [&'static dyn Connector],
+    ask: &PrAsk,
+) -> Result<Option<PullRequest>, String> {
+    crate::connector::named(connectors, &ask.forge)
+        .ok_or_else(|| format!("{} is not set up here", ask.forge))?
+        .pull_request_for_blocking(&ask.repo, &ask.branch)
+}
+
+/// A pull request as one line: its number and state, then what stands in
+/// its way. Checks are said only while it is open; a failing one wins over
+/// a running one, and a conflict comes last.
+pub fn pull_request_said(pr: &PullRequest) -> String {
+    let mut said = format!("#{} · ", pr.number);
+    match (pr.state, pr.draft) {
+        (PrState::Merged, _) => return said + "merged",
+        (PrState::Closed, _) => return said + "closed, not merged",
+        (PrState::Open, true) => said += "draft",
+        (PrState::Open, false) => said += "open",
+    }
+    let failing = pr
+        .checks
+        .iter()
+        .filter(|c| c.state == CheckState::Failed)
+        .count();
+    if failing > 0 {
+        said += &format!(
+            " · {failing} check{} failing",
+            if failing == 1 { "" } else { "s" }
+        );
+    } else if pr.checks.iter().any(|c| c.state == CheckState::Pending) {
+        said += " · checks running";
+    } else if !pr.checks.is_empty() {
+        said += " · checks passing";
+    }
+    if pr.conflicting {
+        said += " · conflicts with its base";
+    }
+    said
 }
 
 fn stand(
@@ -396,6 +442,11 @@ pub struct Next {
 /// issue, which no task works: a session on it, and what is done to the
 /// issue itself.
 ///
+/// A *Work here* session on the issue is offered to be shown whatever its
+/// task is doing; with none, one is offered to be started unless a task is
+/// at work on the issue, which would put two agents on one checkout. With a
+/// task in hand these follow its own acts, its primary staying the primary.
+///
 /// **The issue's state never hides what an active run needs.**
 pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     let Some(work) = work else {
@@ -425,8 +476,79 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             }
         }
     }
+    match (around.session, work.active()) {
+        (true, _) => next.secondary.push(Act::OpenWorkingSession),
+        (false, false) => next.secondary.push(Act::WorkHere),
+        (false, true) => {}
+    }
     next.secondary.push(Act::Edit);
     next
+}
+
+/// What a task's own detail says as its way out: what its work waits on
+/// and the acts its head does not already offer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WayOut {
+    pub said: Option<String>,
+    /// In the order drawn, the one that fits first.
+    pub acts: Vec<Act>,
+    /// The act among them that holds the view's one primary.
+    pub primary: Option<Act>,
+}
+
+/// The way out a task's detail shows for `work`, given its pull request as
+/// read: one for a task that ended where a person is needed, and for a done
+/// one that opened a pull request, which is where its work ended up. None
+/// for a task still at work, for any other done one, and where there is
+/// nothing to say and no pull request read to show.
+pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
+    match work.group {
+        Group::Ended => {}
+        Group::Finished if work.opened_pull_request => {}
+        Group::Finished | Group::Running | Group::Queued | Group::Waiting => return None,
+    }
+    let read = match pr {
+        PrSeen::Read(pr) => pr.is_some(),
+        PrSeen::Unread | PrSeen::Failed(_) => false,
+    };
+    let around = Around {
+        open: true,
+        session: false,
+        pr,
+        now,
+    };
+    let next = next_action(Some(work), around);
+    if next.said.is_none() && !read {
+        return None;
+    }
+    // The detail's head holds the task's own acts; the card adds only what
+    // the head has no way to do.
+    let acts: Vec<Act> = (next.primary.into_iter().chain(next.secondary))
+        .filter(|act| match act {
+            Act::RetryCurrent | Act::Refresh => true,
+            Act::WorkHere
+            | Act::OpenWorkingSession
+            | Act::Edit
+            | Act::OpenSession
+            | Act::AnswerInSession
+            | Act::Review
+            | Act::Extend
+            | Act::Stop
+            | Act::ShowTask
+            | Act::Resume
+            | Act::Retry
+            | Act::RemoveWorktree
+            | Act::OpenPullRequest
+            | Act::OpenBranch
+            | Act::ReopenIssue => false,
+        })
+        .collect();
+    let primary = next.primary.filter(|act| acts.contains(act));
+    Some(WayOut {
+        said: next.said,
+        acts,
+        primary,
+    })
 }
 
 fn row(said: Option<String>, primary: Option<Act>, secondary: &[Act]) -> Next {

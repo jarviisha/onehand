@@ -23,6 +23,8 @@ mod rows;
 
 use column::ColumnKey;
 #[cfg(test)]
+use entries::press;
+#[cfg(test)]
 use rows::{task_line, task_offers};
 
 /// The page of one project's board.
@@ -62,6 +64,8 @@ enum RowKey {
 pub(crate) enum BoardPageEvent {
     /// Show task `id` in full, on the Tasks page.
     OpenTask(String),
+    /// Show issue `number` of the board's project.
+    OpenIssue(u64),
     /// Do to a task what the Tasks page would.
     Task(crate::tasks_page::TasksPageEvent),
     /// Open the settings of the project at this folder, where its board is

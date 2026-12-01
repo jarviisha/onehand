@@ -381,3 +381,38 @@ fn a_drag_near_an_edge_scrolls_the_board_that_way() {
         None
     );
 }
+
+/// *Show issue* asks the window for the row's issue, by its number on the
+/// board's project.
+#[gpui::test]
+fn show_issue_asks_the_window_for_the_issue(cx: &mut gpui::TestAppContext) {
+    use super::{BoardPage, BoardPageEvent, press};
+    use onehand_core::board::offers::Offer;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    cx.update(gpui_component::init);
+    let (page, cx) = cx.add_window_view(|_, cx| BoardPage::new(cx));
+    let heard: Rc<RefCell<Vec<u64>>> = Rc::default();
+    let sink = heard.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&page, move |_, event: &BoardPageEvent, _| {
+            let number = match event {
+                BoardPageEvent::OpenIssue(number) => Some(*number),
+                BoardPageEvent::OpenTask(_)
+                | BoardPageEvent::Task(_)
+                | BoardPageEvent::ProjectSettings(_)
+                | BoardPageEvent::EditWorkflow { .. }
+                | BoardPageEvent::EditColumn { .. } => None,
+            };
+            sink.borrow_mut().extend(number);
+        })
+        .detach();
+    });
+    let board = onehand_core::board::Board::made("w".into(), 1, &[4], 0);
+    let id = onehand_core::project::ProjectId::mint(916_001);
+    let show = press(&page.downgrade(), &id, &board, 4, &Offer::ShowIssue);
+    let click = gpui::ClickEvent::Keyboard(Default::default());
+    cx.update(|window, cx| show(&click, window, cx));
+    cx.run_until_parked();
+    assert_eq!(*heard.borrow(), [4]);
+}

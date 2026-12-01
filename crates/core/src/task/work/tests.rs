@@ -252,7 +252,10 @@ fn a_run_its_agent_or_a_restart_cut_off_resumes() {
         let next = next_of(&task, None, open());
         assert_eq!(
             acts(&next),
-            (Some(Act::Resume), vec![Act::Retry, Act::Edit])
+            (
+                Some(Act::Resume),
+                vec![Act::Retry, Act::WorkHere, Act::Edit]
+            )
         );
     }
 }
@@ -281,7 +284,10 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
     );
     assert_eq!(
         acts(&next),
-        (Some(Act::Retry), vec![Act::ShowTask, Act::Edit])
+        (
+            Some(Act::Retry),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
     let mut task = ended(
         at(self::task("1", forge_flow(), None), 2, 900),
@@ -296,7 +302,10 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
     );
     assert_eq!(
         acts(&timed_out),
-        (Some(Act::Retry), vec![Act::ShowTask, Act::Edit]),
+        (
+            Some(Act::Retry),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        ),
         "Retry keeps the timeout"
     );
     // With the timeout on offer changed since, the second way is offered.
@@ -306,7 +315,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&next_action(Some(&work), open())),
         (
             Some(Act::Retry),
-            vec![Act::RetryCurrent, Act::ShowTask, Act::Edit]
+            vec![Act::RetryCurrent, Act::ShowTask, Act::WorkHere, Act::Edit]
         )
     );
 }
@@ -333,7 +342,7 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
         acts(&next),
         (
             Some(Act::RetryCurrent),
-            vec![Act::Retry, Act::ShowTask, Act::Edit]
+            vec![Act::Retry, Act::ShowTask, Act::WorkHere, Act::Edit]
         )
     );
     for kind in [
@@ -343,7 +352,10 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
     ] {
         assert_eq!(
             acts(&failed(kind)),
-            (Some(Act::Retry), vec![Act::ShowTask, Act::Edit]),
+            (
+                Some(Act::Retry),
+                vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            ),
             "{kind:?}"
         );
     }
@@ -366,7 +378,10 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
         },
     );
     assert_eq!(next.said.as_deref(), Some("Review it on GitHub"));
-    assert_eq!(acts(&next), (Some(Act::OpenPullRequest), vec![Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (Some(Act::OpenPullRequest), vec![Act::WorkHere, Act::Edit])
+    );
 }
 
 #[test]
@@ -386,7 +401,7 @@ fn a_merged_pull_request_leaves_the_issue_to_say_whether_anything_is_left() {
         },
     );
     assert_eq!(next.said, None);
-    assert_eq!(acts(&next), (None, vec![Act::Edit]));
+    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
 }
 
 #[test]
@@ -401,7 +416,10 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     let merged = pr(PrState::Merged, false);
     let around = |pr| Around { pr, ..open() };
     let next = next_of(&task, None, around(PrSeen::Read(Some(&merged))));
-    assert_eq!(acts(&next), (None, vec![Act::RemoveWorktree, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::RemoveWorktree, Act::WorkHere, Act::Edit])
+    );
     // Open, it is not offered: the work is not merged.
     let open_pr = pr(PrState::Open, false);
     let next = next_of(&task, None, around(PrSeen::Read(Some(&open_pr))));
@@ -440,7 +458,10 @@ fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
         .contains("reopen the pull request, not the issue"));
     assert_eq!(
         acts(&next),
-        (Some(Act::OpenPullRequest), vec![Act::ShowTask, Act::Edit])
+        (
+            Some(Act::OpenPullRequest),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -464,7 +485,10 @@ fn a_workflow_with_no_pull_request_step_ends_on_its_branch() {
     assert_eq!(next.said.as_deref(), Some("The branch is the result"));
     assert_eq!(
         acts(&next),
-        (Some(Act::OpenBranch), vec![Act::ShowTask, Act::Edit])
+        (
+            Some(Act::OpenBranch),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -481,7 +505,10 @@ fn a_done_run_where_no_forge_serves_is_looked_at_on_its_branch() {
         .clone()
         .unwrap()
         .contains("close the issue when satisfied"));
-    assert_eq!(acts(&next), (None, vec![Act::ShowTask, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+    );
 }
 
 #[test]
@@ -505,7 +532,10 @@ fn a_pull_request_that_could_not_be_read_is_said_and_refreshed() {
     );
     assert_eq!(
         acts(&next),
-        (Some(Act::Refresh), vec![Act::ShowTask, Act::Edit])
+        (
+            Some(Act::Refresh),
+            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
 }
 
@@ -530,8 +560,68 @@ fn a_run_ended_by_a_person_is_no_fault_to_fix() {
     for task in [stopped, taken, dismissed] {
         let next = next_of(&task, None, open());
         assert_eq!(next.said, None);
-        assert_eq!(acts(&next), (None, vec![Act::Edit]));
+        assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
     }
+}
+
+#[test]
+fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
+    let stopped = ended(
+        at(task("1", forge_flow(), None), 2, 900),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    let merged_task = ended(
+        at(task("2", forge_flow(), Some("GitHub")), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let merged = pr(PrState::Merged, false);
+    let merged_around = |session| Around {
+        session,
+        pr: PrSeen::Read(Some(&merged)),
+        ..open()
+    };
+    let running = at(task("3", forge_flow(), None), 2, 900);
+    let with = |session| Around { session, ..open() };
+
+    let next = next_of(&stopped, None, with(false));
+    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+    let next = next_of(&merged_task, None, merged_around(false));
+    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+    // Never a second agent beside a task at work.
+    let next = next_of(&running, Some(Working::Running), with(false));
+    assert!(!next.secondary.contains(&Act::WorkHere));
+    assert!(!next.secondary.contains(&Act::OpenWorkingSession));
+
+    // A live session is shown, whatever the task is doing, and its own
+    // primary stays the primary.
+    let next = next_of(&stopped, None, with(true));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::OpenWorkingSession, Act::Edit])
+    );
+    let next = next_of(&merged_task, None, merged_around(true));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::OpenWorkingSession, Act::Edit])
+    );
+    let next = next_of(&running, Some(Working::Running), with(true));
+    assert_eq!(
+        acts(&next),
+        (
+            None,
+            vec![
+                Act::OpenSession,
+                Act::Stop,
+                Act::OpenWorkingSession,
+                Act::Edit
+            ]
+        )
+    );
+    let waiting = next_of(&running, Some(Working::Waiting), with(true));
+    assert_eq!(waiting.primary, Some(Act::AnswerInSession));
+    assert!(waiting.secondary.contains(&Act::OpenWorkingSession));
 }
 
 #[test]
@@ -547,7 +637,10 @@ fn an_ended_task_on_a_closed_issue_mutes() {
     assert!(next.muted && !next.still_active);
     assert_eq!(
         acts(&next),
-        (None, vec![Act::ReopenIssue, Act::ShowTask, Act::Edit])
+        (
+            None,
+            vec![Act::ReopenIssue, Act::ShowTask, Act::WorkHere, Act::Edit]
+        )
     );
     // Done where no forge serves: the issue is closed already, so closing it
     // is no longer asked.
@@ -830,4 +923,191 @@ fn out_of_time_counts_the_extension_in_what_it_was_given() {
         out_of_time_said(&task.runs[0]),
         "It worked 1h 30m of the 1h 30m it was given."
     );
+}
+
+fn pr_with(state: PrState, draft: bool, checks: &[CheckState]) -> PullRequest {
+    PullRequest {
+        number: 12,
+        checks: checks
+            .iter()
+            .map(|&state| crate::connector::Check {
+                name: "ci".into(),
+                state,
+                link: None,
+            })
+            .collect(),
+        ..pr(state, draft)
+    }
+}
+
+#[test]
+fn a_pull_request_reads_as_one_line() {
+    use CheckState::{Failed, Passed, Pending};
+    let said =
+        |state, draft, checks: &[CheckState]| pull_request_said(&pr_with(state, draft, checks));
+    assert_eq!(said(PrState::Open, false, &[]), "#12 · open");
+    assert_eq!(said(PrState::Open, true, &[]), "#12 · draft");
+    assert_eq!(said(PrState::Merged, false, &[]), "#12 · merged");
+    assert_eq!(
+        said(PrState::Closed, false, &[]),
+        "#12 · closed, not merged"
+    );
+    assert_eq!(said(PrState::Merged, false, &[Failed]), "#12 · merged");
+    assert_eq!(
+        said(PrState::Open, false, &[Passed, Passed]),
+        "#12 · open · checks passing"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Passed, Pending]),
+        "#12 · open · checks running"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Failed, Pending, Failed]),
+        "#12 · open · 2 checks failing"
+    );
+    assert_eq!(
+        said(PrState::Open, false, &[Failed]),
+        "#12 · open · 1 check failing"
+    );
+    let conflicting = PullRequest {
+        conflicting: true,
+        ..pr_with(PrState::Open, false, &[])
+    };
+    assert_eq!(
+        pull_request_said(&conflicting),
+        "#12 · open · conflicts with its base"
+    );
+}
+
+fn opened(branch: Option<&str>, forge: Option<&str>, did: bool) -> Task {
+    let mut t = task_on_branch(branch, forge);
+    if did {
+        t.runs[0].pull_request = Some(crate::workflow::PrOpened {
+            number: 1,
+            url: String::new(),
+        });
+    }
+    t
+}
+
+fn task_on_branch(branch: Option<&str>, forge: Option<&str>) -> Task {
+    let mut t = Task::new(
+        "t1".into(),
+        forge_flow(),
+        Brief {
+            title: "x".into(),
+            body: String::new(),
+            instructions: None,
+            closes: None,
+        },
+        Setup {
+            repo: PathBuf::from("/repo"),
+            dir: PathBuf::from("/repo"),
+            branch: branch.map(Into::into),
+            agent: None,
+            check: None,
+            mode: None,
+            forge: forge.map(Into::into),
+        },
+    );
+    t.id = "t1".into();
+    t
+}
+
+#[test]
+fn a_pull_request_is_asked_for_only_when_one_was_opened_on_a_forge() {
+    assert!(opened(Some("b"), Some("Forge"), false)
+        .pull_request_ask()
+        .is_none());
+    assert!(opened(Some("b"), None, true).pull_request_ask().is_none());
+    assert!(opened(None, Some("Forge"), true)
+        .pull_request_ask()
+        .is_none());
+    let ask = opened(Some("b"), Some("Forge"), true)
+        .pull_request_ask()
+        .unwrap();
+    assert_eq!(
+        (ask.task.as_str(), ask.branch.as_str(), ask.forge.as_str()),
+        ("t1", "b", "Forge")
+    );
+}
+
+static HOLDS: crate::connector::fake::Fake = crate::connector::fake::Fake {
+    pulls: &[("b", PrState::Open, "https://forge/pr/1")],
+    ..crate::connector::fake::Fake::SERVING
+};
+static CONNECTORS: [&dyn Connector; 1] = [&HOLDS];
+
+#[test]
+fn a_pull_request_is_read_from_its_forge_and_an_unknown_forge_says_so() {
+    let ask = opened(Some("b"), Some("Forge"), true)
+        .pull_request_ask()
+        .unwrap();
+    let read = read_pull_request_blocking(&CONNECTORS, &ask)
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.url, "https://forge/pr/1");
+    let other = PrAsk {
+        branch: "none".into(),
+        ..ask.clone()
+    };
+    assert_eq!(read_pull_request_blocking(&CONNECTORS, &other), Ok(None));
+    let gone = PrAsk {
+        forge: "Gone".into(),
+        ..ask
+    };
+    assert_eq!(
+        read_pull_request_blocking(&CONNECTORS, &gone),
+        Err("Gone is not set up here".to_string())
+    );
+}
+
+/// A task's detail shows a way out for an ended task, and for a done one
+/// only when it opened a pull request; never for one still at work.
+#[test]
+fn a_way_out_is_shown_for_an_ended_task_and_a_done_one_with_a_pull_request() {
+    let failed = ended(
+        at(task("1", forge_flow(), Some("GitHub")), 3, 900),
+        Outcome::Failed("boom".into()),
+        None,
+    );
+    let way = way_out(&Work::of(&failed, None, None), PrSeen::Unread, 1_000).unwrap();
+    assert_eq!(way.said.as_deref(), Some("boom"));
+    assert_eq!((way.acts, way.primary), (Vec::new(), None));
+    let busy = at(task("1", forge_flow(), Some("GitHub")), 2, 900);
+    for working in [Working::Running, Working::Queued, Working::Waiting] {
+        let work = Work::of(&busy, Some(working), None);
+        assert_eq!(way_out(&work, PrSeen::Unread, 1_000), None, "{working:?}");
+    }
+    // Done, a pull request opened: the card is there while it is read, says
+    // where it stands once read, and offers to read again when that failed.
+    let done = ended(
+        at(opened(Some("b"), Some("GitHub"), true), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let work = Work::of(&done, None, None);
+    assert_eq!(work.group, Group::Finished);
+    let reading = way_out(&work, PrSeen::Unread, 1_000).unwrap();
+    assert_eq!(reading.said.as_deref(), Some("Reading the pull request…"));
+    let open_pr = pr(PrState::Open, false);
+    let open = way_out(&work, PrSeen::Read(Some(&open_pr)), 1_000).unwrap();
+    assert_eq!(open.said.as_deref(), Some("Review it on GitHub"));
+    assert_eq!((open.acts, open.primary), (Vec::new(), None));
+    // Merged, nothing left to say: still shown, for its pull request's line.
+    let merged_pr = pr(PrState::Merged, false);
+    let merged = way_out(&work, PrSeen::Read(Some(&merged_pr)), 1_000).unwrap();
+    assert_eq!(merged.said, None);
+    let failed_read = way_out(&work, PrSeen::Failed("gh: no network"), 1_000).unwrap();
+    assert_eq!(failed_read.acts, [Act::Refresh]);
+    assert_eq!(failed_read.primary, Some(Act::Refresh));
+    // Done without one: nothing.
+    let plain = ended(
+        at(opened(Some("b"), Some("GitHub"), false), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let work = Work::of(&plain, None, None);
+    assert_eq!(work.group, Group::Finished);
+    assert_eq!(way_out(&work, PrSeen::Unread, 1_000), None);
 }

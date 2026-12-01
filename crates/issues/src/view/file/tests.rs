@@ -75,8 +75,16 @@ fn settle_writes(view: &Entity<IssuesView>, cx: &mut TestAppContext) {
 
 fn view(cx: &mut TestAppContext, dir: &Path, project: &Path) -> Entity<IssuesView> {
     cx.executor().allow_parking();
-    let view = cx
-        .update(|cx| IssuesView::new(&[], Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), false, cx));
+    let view = cx.update(|cx| {
+        IssuesView::new(
+            &[],
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _| Default::default()),
+            false,
+            cx,
+        )
+    });
     view.update(cx, |view, cx| {
         view.set_files(told(dir, project), cx);
         view.set_root(project, cx);
@@ -134,8 +142,16 @@ fn two_folders_of_one_file_show_one_list(cx: &mut TestAppContext) {
     let worktree = dir.join("worktree");
     std::fs::create_dir_all(&worktree).unwrap();
     cx.executor().allow_parking();
-    let view = cx
-        .update(|cx| IssuesView::new(&[], Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), false, cx));
+    let view = cx.update(|cx| {
+        IssuesView::new(
+            &[],
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _| Default::default()),
+            false,
+            cx,
+        )
+    });
     let (a, b) = view.update(cx, |view, cx| {
         let mut files = told(&dir, &project);
         files.insert(worktree.clone(), kept_in(&dir, &project));
@@ -157,8 +173,16 @@ fn a_file_asked_for_from_a_worktree_belongs_to_its_project(cx: &mut TestAppConte
     let worktree = dir.join("worktree");
     std::fs::create_dir_all(&worktree).unwrap();
     cx.executor().allow_parking();
-    let view = cx
-        .update(|cx| IssuesView::new(&[], Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), false, cx));
+    let view = cx.update(|cx| {
+        IssuesView::new(
+            &[],
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _| Default::default()),
+            false,
+            cx,
+        )
+    });
     let file = view.update(cx, |view, cx| {
         let files = [(worktree.clone(), kept_in(&dir, &project))]
             .into_iter()
@@ -176,8 +200,16 @@ fn a_file_asked_for_from_a_worktree_belongs_to_its_project(cx: &mut TestAppConte
 fn a_folder_told_no_file_keeps_nothing(cx: &mut TestAppContext) {
     let (_, project) = kept("no-file");
     cx.executor().allow_parking();
-    let view = cx
-        .update(|cx| IssuesView::new(&[], Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), false, cx));
+    let view = cx.update(|cx| {
+        IssuesView::new(
+            &[],
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _, _| {}),
+            Rc::new(|_, _| Default::default()),
+            false,
+            cx,
+        )
+    });
     let kept = view.update(cx, |view, cx| {
         view.set_files(Default::default(), cx);
         view.set_root(&project, cx);

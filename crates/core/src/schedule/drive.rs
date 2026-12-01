@@ -433,6 +433,7 @@ fn starting(s: &Schedule, library: &[Template]) -> Result<Starting, String> {
             id: s.id.clone(),
             name: s.name.clone(),
         },
+        issue: None,
         grant: Grant {
             tools: s.tools.clone(),
             labels: s.labels.clone(),

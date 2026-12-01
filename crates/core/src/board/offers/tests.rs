@@ -49,6 +49,7 @@ fn a_person_column_offers_its_moves() {
     assert_eq!(
         words(&got, false),
         [
+            "Show issue",
             "Move to PLAN",
             "Move to Done",
             "Move to REVIEW",
@@ -64,7 +65,7 @@ fn a_done_entry_offers_move_on_first() {
     let act = EntryAct::MoveTo(Some("review".into()));
     let got = offers(&board(), 4, Some(&act), &standing(false));
     assert_eq!(
-        words(&got, true)[..3],
+        words(&got, true)[1..4],
         ["Move to REVIEW", "Move back to To do", "Move to Done"]
     );
 }
@@ -72,13 +73,14 @@ fn a_done_entry_offers_move_on_first() {
 #[test]
 fn start_comes_first_where_it_waits_for_start() {
     let got = offers(&board(), 4, Some(&EntryAct::Start), &standing(false));
-    assert_eq!(got[0].0, Offer::Start);
+    assert_eq!(got[1].0, Offer::Start);
 }
 
 #[test]
 fn every_move_refuses_while_it_works() {
     let got = offers(&board(), 4, None, &standing(true));
     assert!(got.iter().all(|(o, why)| match o {
+        Offer::ShowIssue => why.is_none(),
         Offer::Start => true,
         Offer::MoveTo { .. } | Offer::Up | Offer::Down | Offer::Back => {
             why.as_deref() == Some("It is at work: Stop it first")
@@ -129,7 +131,7 @@ fn start_refuses_where_its_workflow_is_gone() {
         ..standing(false)
     };
     let got = offers(&board(), 4, Some(&EntryAct::Start), &gone);
-    assert_eq!(got[0], (Offer::Start, Some("Its workflow is gone".into())));
+    assert_eq!(got[1], (Offer::Start, Some("Its workflow is gone".into())));
 }
 
 #[test]
@@ -139,14 +141,60 @@ fn every_move_refuses_while_it_starts() {
         ..standing(false)
     };
     let got = offers(&board(), 4, None, &starting);
-    assert!(got
-        .iter()
-        .all(|(_, why)| why.as_deref() == Some("It is starting: wait for it to start")));
+    assert!(got.iter().all(|(o, why)| match o {
+        Offer::ShowIssue => why.is_none(),
+        Offer::Start | Offer::MoveTo { .. } | Offer::Up | Offer::Down | Offer::Back => {
+            why.as_deref() == Some("It is starting: wait for it to start")
+        }
+    }));
 }
 
 #[test]
 fn start_refuses_while_its_task_works() {
     let got = offers(&board(), 4, Some(&EntryAct::Start), &standing(true));
-    assert_eq!(got[0].0, Offer::Start);
-    assert_eq!(got[0].1.as_deref(), Some("It is at work: Stop it first"));
+    assert_eq!(got[1].0, Offer::Start);
+    assert_eq!(got[1].1.as_deref(), Some("It is at work: Stop it first"));
+}
+
+/// Every row leads back to its issue first, whatever else it offers and
+/// whatever stands in its way: a Backlog row, a column's with and without a
+/// task, and Done's with and without one.
+#[test]
+fn every_row_offers_its_issue_first() {
+    let mut b = board();
+    b.done.push(Entry {
+        issue: 5,
+        task: Some("d".into()),
+        ..Entry::default()
+    });
+    b.done.push(Entry {
+        issue: 6,
+        ..Entry::default()
+    });
+    for issue in [3, 9, 4, 5, 6] {
+        for standing in [standing(false), standing(true)] {
+            let got = offers(&b, issue, None, &standing);
+            assert_eq!(got[0], (Offer::ShowIssue, None), "issue {issue}");
+        }
+    }
+    assert_eq!(Offer::ShowIssue.words(true), "Show issue");
+}
+
+/// A Backlog row offers its way onto the board, refusing while the first
+/// column is full; a Done row only its way off.
+#[test]
+fn the_backlog_and_done_offer_their_one_move() {
+    let mut b = board();
+    b.done.push(Entry {
+        issue: 5,
+        ..Entry::default()
+    });
+    let backlog = offers(&b, 3, None, &standing(false));
+    assert_eq!(words(&backlog, false), ["Show issue", "Move to To do"]);
+    assert_eq!(backlog[1].1, None);
+    b.columns[0].limit = Some(1);
+    let full = offers(&b, 3, None, &standing(false));
+    assert_eq!(full[1].1.as_deref(), Some("To do is full"));
+    let done = offers(&b, 5, None, &standing(false));
+    assert_eq!(words(&done, false), ["Show issue", "Back to Backlog"]);
 }
