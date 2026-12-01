@@ -37,7 +37,8 @@ running, what needs me, and what has finished.
 - **A task keeps the issue it was started on**, apart from what started it: a board's start and
   the `start_issue` tool both name it, by the project and the project's own number for the issue.
   A board's task from before the issue was kept still names its issue through where it came from.
-  Nothing reads it yet but the task itself.
+  The Issues views read it to show the work on each issue, and a task's detail and the board
+  lead back to the issue by it.
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses it (*It is on its board; remove it from the board first*), the
   board's *Remove from board* letting it go instead. Between two runs, while it is not queued,

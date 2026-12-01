@@ -404,10 +404,7 @@ pub(crate) fn work_of_file(
     let Some(t) = cx.try_global::<Tasks>() else {
         return Default::default();
     };
-    onehand_core::issues::work::of_file(
-        file,
-        t.tasks().iter().map(|task| (task, t.working(task.id()))),
-    )
+    onehand_core::issues::work::of_file(file, t.tasks().iter(), |task| t.working(task.id()))
 }
 
 /// The session task `id`'s run is on, with the window that holds it, if a

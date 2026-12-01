@@ -45,7 +45,26 @@ fn task_on(project: ProjectId, number: u64, id: &str, at: u64) -> Task {
 }
 
 fn of(tasks: &[Task]) -> ByNumber {
-    of_file(&issues_file(&p1()), tasks.iter().map(|t| (t, None)))
+    of_file(&issues_file(&p1()), tasks.iter(), |_| None)
+}
+
+#[test]
+fn only_a_task_on_an_issue_of_the_file_is_asked_what_it_is_doing() {
+    let mut none = task_on(p1(), 5, "t-none", 40);
+    none.issue = None;
+    let tasks = [
+        task_on(p1(), 5, "t-here", 10),
+        task_on(p2(), 5, "t-elsewhere", 20),
+        none,
+    ];
+    let asked = std::cell::RefCell::new(Vec::new());
+    let by = of_file(&issues_file(&p1()), tasks.iter(), |task| {
+        asked.borrow_mut().push(task.id.clone());
+        Some(Working::Running)
+    });
+    assert_eq!(asked.into_inner(), ["t-here"]);
+    let worked = by[&5].in_hand.as_ref().unwrap();
+    assert_eq!(worked.work.group, Group::Running);
 }
 
 #[test]

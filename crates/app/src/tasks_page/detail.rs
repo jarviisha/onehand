@@ -516,8 +516,12 @@ fn seen<'a>(detail: &'a TaskDetail, task: &onehand_core::task::Task) -> PrSeen<'
 /// then what the head does not already offer. While the pull request is
 /// read its line's place is kept, so the line's arrival moves nothing past
 /// the card. A read that fails drops the line and may bring a *Refresh*
-/// button, a row the card did not have, so the card can grow then. Answers
-/// whether it drew a primary, which the trail then steps down beside.
+/// button, a row the card did not have, so the card can grow then. A task a
+/// person stopped after its run opened a pull request has no card at all
+/// while the read is on its way, core having nothing to say of it and
+/// nothing read yet; the card arrives with the read and moves what is below
+/// it. Answers whether it drew a primary, which the trail then steps down
+/// beside.
 fn way_out(
     task: &onehand_core::task::Task,
     detail: &TaskDetail,

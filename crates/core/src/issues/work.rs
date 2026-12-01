@@ -72,15 +72,21 @@ impl OnIssue {
 pub type ByNumber = BTreeMap<u64, OnIssue>;
 
 /// The work on each issue kept in `file`, from the tasks that name one of
-/// its project's issues.
+/// its project's issues. `working` says what a task is doing, and is asked
+/// only of those tasks, since telling it may cost the caller a look at a
+/// live run.
 pub fn of_file<'a>(
     file: &Path,
-    tasks: impl Iterator<Item = (&'a Task, Option<Working>)>,
+    tasks: impl Iterator<Item = &'a Task>,
+    working: impl Fn(&Task) -> Option<Working>,
 ) -> ByNumber {
     let mut found: BTreeMap<u64, Vec<(&Task, Option<Working>)>> = BTreeMap::new();
-    for (task, working) in tasks {
+    for task in tasks {
         if let Some(issue) = task.issue().filter(|i| issues_file(&i.project) == file) {
-            found.entry(issue.number).or_default().push((task, working));
+            found
+                .entry(issue.number)
+                .or_default()
+                .push((task, working(task)));
         }
     }
     found

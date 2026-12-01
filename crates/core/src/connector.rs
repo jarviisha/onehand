@@ -233,7 +233,10 @@ pub mod fake {
             read_fails: None,
         };
 
-        /// How many pull requests were read by branch so far.
+        /// How many pull requests were read by branch so far. Only a
+        /// `static` of a test's own counts anything: each use of
+        /// [`Fake::SERVING`] is a fresh value with a counter of its own, and
+        /// a static two tests share counts both tests' reads.
         pub fn pull_request_reads(&self) -> usize {
             self.reads.load(std::sync::atomic::Ordering::SeqCst)
         }

@@ -80,7 +80,10 @@ mod issue {
                 shell.open_issue_ref(&issue, named, window, cx)
             })
         });
-        for _ in 0..200 {
+        // As long as the issues view's own tests wait for a read on a thread
+        // of its own: a busy machine can take far longer than a frame or two.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while std::time::Instant::now() < deadline {
             cx.run_until_parked();
             let landed = cx.update(|_, cx| {
                 let shell = shell.read(cx);
