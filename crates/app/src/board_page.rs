@@ -291,14 +291,17 @@ impl BoardPage {
         // while it is not done: the rows wait on it for their titles.
         let read = self.issues.as_ref().and_then(|(_, held)| {
             let kept = held.kept(cx);
+            // Core's reason names the file and says it could not be read.
             match (&kept.failed, &kept.issues) {
                 (Some(why), _) => Some((
-                    format!("The issues could not be read: {why}"),
+                    why.clone(),
                     crate::theme::status_ink(cx).danger,
+                    "board-issues-failed",
                 )),
                 (None, None) => Some((
                     "Reading the issues…".to_string(),
                     cx.theme().muted_foreground,
+                    "board-issues-reading",
                 )),
                 (None, Some(_)) => None,
             }
@@ -308,10 +311,10 @@ impl BoardPage {
             .min_h_0()
             .v_flex()
             .child(body)
-            .children(read.map(|(said, ink)| {
+            .children(read.map(|(said, ink, selector)| {
                 // Inset with the line's own, to the page's edge.
                 div()
-                    .debug_selector(|| "board-issues-read".into())
+                    .debug_selector(|| selector.into())
                     .px_5()
                     .pb_2()
                     .child(onehand_ui::status_line(said, ink))

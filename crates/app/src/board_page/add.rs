@@ -123,8 +123,9 @@ pub(super) fn add_issue(
                                 .child(title.clone()),
                         )
                         .tooltip(onehand_ui::tip(move |window, cx| {
-                            // As wide as the menu at most, wrapping, so a long
-                            // title stays inside a narrow window.
+                            // Wrapping at the menu's least width (at the window's
+                            // own scale, not the page's zoom), so a long title
+                            // stays inside a narrow window.
                             let whole = whole.clone();
                             gpui_component::tooltip::Tooltip::element(move |_, _| {
                                 div().max_w(ADD_MENU_W).child(whole.clone())

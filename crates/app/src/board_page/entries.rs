@@ -63,7 +63,9 @@ impl BoardPage {
             }
             unread => {
                 let why = match unread.and_then(|kept| kept.failed.as_ref()) {
-                    Some(why) => format!("The issues could not be read: {why}"),
+                    // Core's reason names the file and says it could not be
+                    // read: said as it stands, once.
+                    Some(why) => why.clone(),
                     None => "Reading the issues…".to_string(),
                 };
                 (Default::default(), Err(why))

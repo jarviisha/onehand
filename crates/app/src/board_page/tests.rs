@@ -596,15 +596,23 @@ fn an_unreadable_issues_file_is_said_at_the_pages_foot(cx: &mut gpui::TestAppCon
         crate::board::carry(fx, cx);
     });
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_board(id, window, cx)));
+    let mut said = false;
     for _ in 0..300 {
         cx.run_until_parked();
-        if cx.debug_bounds("board-issues-read").is_some()
-            && cx.debug_bounds("board-issue-4").is_some()
-        {
-            let _ = std::fs::remove_dir_all(dir);
-            return;
+        said = cx.debug_bounds("board-issues-failed").is_some()
+            && cx.debug_bounds("board-issue-4").is_some();
+        if said {
+            break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    panic!("the failed read was never said, or the Backlog never drawn");
+    let _ = std::fs::remove_dir_all(dir);
+    assert!(
+        said,
+        "the failed read was never said, or the Backlog never drawn"
+    );
+    assert!(
+        cx.debug_bounds("board-issues-reading").is_none(),
+        "the read's state is said once"
+    );
 }
