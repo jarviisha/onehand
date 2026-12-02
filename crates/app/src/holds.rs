@@ -101,6 +101,39 @@ pub(crate) fn write_in(root: &Path, file: PathBuf, change: Change, what: &str, c
     );
 }
 
+/// Write what a write cut off by the last exit left owed to the issues of
+/// every project here, read off the UI thread, each file's in order. Only
+/// ends and give-backs, each guarded by the ids it names, so one landing
+/// after a newer start or mark changes nothing; nothing is taken.
+pub(crate) fn settle(cx: &mut App) {
+    let files: Vec<(PathBuf, PathBuf)> = (crate::state::Shared::global(cx).projects.iter())
+        .filter_map(|project| onehand_core::board::local(project).ok())
+        .collect();
+    cx.spawn(async move |cx| {
+        let read = cx
+            .background_executor()
+            .spawn(async move {
+                (files.into_iter())
+                    .filter_map(|(root, file)| {
+                        let issues = onehand_core::issues::load_blocking(&file)
+                            .inspect_err(|why| eprintln!("onehand: {why}"))
+                            .ok()?;
+                        Some((root, file, issues))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await;
+        cx.update(|cx| {
+            for (root, file, issues) in read {
+                for change in crate::task::owed_at_boot(&issues, cx) {
+                    write_in(&root, file.clone(), change, "Settling the issues", cx);
+                }
+            }
+        });
+    })
+    .detach();
+}
+
 /// Task `id`, which took `issue` for a run that was then refused, holding
 /// it again for the run it last made, so the hold names a run that is.
 /// Always taken: the issue is that task's.

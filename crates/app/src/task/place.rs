@@ -8,6 +8,7 @@ use crate::chat::session::{ChatEvent, ChatSession};
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task as GpuiTask};
 use gpui_component::WindowExt as _;
+use onehand_core::issues::link;
 use onehand_core::task::tasks::{
     Effect, Input, Judging, OffScreen, Placed, Signal, link as tasks_link,
 };
@@ -487,8 +488,25 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
             run,
             outcome,
         } => crate::board::ended(project, issue, task, run, outcome, cx),
-        // What the work owes its issue is not written from here yet.
-        Signal::IssueEnded { .. } | Signal::IssueLetGo { .. } => {}
+        // Written in the order said, ahead of anything the board writes of
+        // the same end, since the board's comes only after a later read.
+        Signal::IssueEnded {
+            issue,
+            task,
+            run,
+            outcome,
+            session,
+            pull,
+        } => {
+            let owed =
+                link::owed_by_end(issue.number, &task, &run, &outcome, session, pull.as_ref());
+            let what = format!("Reporting to #{}", issue.number);
+            crate::holds::write(&issue, owed, &what, cx);
+        }
+        Signal::IssueLetGo { issue, task } => {
+            let what = format!("Giving #{} back", issue.number);
+            crate::holds::write(&issue, link::give_back(issue.number, &task), &what, cx);
+        }
         Signal::DismissFailed { window, why } => {
             toast(window, crate::toast::failed("Dismissing the task", why), cx)
         }

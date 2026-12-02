@@ -54,6 +54,22 @@ running, what needs me, and what has finished.
   it. Refused, it starts nothing. Taken, and then no session to hold it (none could start, the
   window closed, or the session closed before its conversation was named), it is given back,
   letting go only a session's hold not named yet (`link::give_back_unnamed`).
+- **A run's end reports to its issue** (`link::owed_by_end`), as the tasks say it
+  (`Signal::IssueEnded`), for every task naming an issue, whoever started it: ended done, it lets
+  the issue go, *In progress* moving to *In review*; taken over by a person, the issue passes to
+  that session's conversation, as its agent named it; any other end keeps the issue held, the work
+  unfinished. Each leaves a note on the issue (*Task t (run r) ended done*, *… ended unfinished*,
+  *… taken over by a session*), with the pull request the run opened. The report names its run,
+  so one landing after the issue was marked or handed on is stale and changes nothing. A board
+  task's report is written before the board's *Done* for the same end, which comes only after a
+  later read of the file; the issues file writes in the order asked. A dismissed task naming an
+  issue gives its hold back once the dismissal is written (`Signal::IssueLetGo`,
+  `link::give_back`). A failed write is said in a window holding the project.
+- **At boot**, once the tasks are read, the issues file of each project on this machine is read
+  off the UI thread, and what a write cut off by the last exit left owed is written, in order
+  (`link::owed_at_boot`): the report of a holding task's last run that ended done or taken over,
+  and the hold of a task no longer kept, or dismissed, given back. An end that keeps the issue is
+  not reported again, so a second boot writes nothing; nothing is ever taken at boot.
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses it (*It is on its board; remove it from the board first*), the
   board's *Remove from board* letting it go instead. Between two runs, while it is not queued,

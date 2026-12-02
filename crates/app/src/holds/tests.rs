@@ -24,6 +24,18 @@ pub(crate) fn until(
     panic!("never came to pass");
 }
 
+/// Run the loop until `done`, as [`until`] does, with no window to run in.
+pub(crate) fn until_file(cx: &mut TestAppContext, mut done: impl FnMut() -> bool) {
+    for _ in 0..300 {
+        cx.run_until_parked();
+        if done() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("never came to pass");
+}
+
 /// Project `mint` at a folder of `dir`'s own, kept by `shell`'s window, its
 /// issues file holding issue 4, held by `by` when some: the project, its
 /// folder and its issues file.
@@ -103,5 +115,64 @@ fn a_project_with_no_issues_here_refuses_nothing(cx: &mut TestAppContext) {
     let dir = folder("holds-nowhere");
     let (_, _, cx) = shell(cx, dir.join("tasks"), Vec::new());
     assert_eq!(take(&ProjectId::mint(69), other(), cx), Ok(()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A restart between a task kept as done and its report: the boot makes
+/// the report, once; a hold naming a task no longer kept is let go; nothing
+/// is taken; and a second boot finds nothing owed and writes nothing.
+#[gpui::test]
+fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let dir = folder("holds-boot");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, _, file) = project(104, &dir, None, handle, &shell, cx);
+    let held = |task: &str| serde_json::json!({"by": {"kind": "task", "task": task, "run": task}, "since": 1});
+    let issues = serde_json::json!({"next": 7, "issues": [
+        {"number": 4, "title": "Done", "open_as": "in_progress", "held": held("t1")},
+        {"number": 5, "title": "Gone", "open_as": "in_progress", "held": held("gone")},
+        {"number": 6, "title": "Free", "open_as": "ready"},
+    ]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    let on = |number| IssueRef {
+        project: id.clone(),
+        number,
+    };
+    let done = onehand_core::issues::work::fixture::done_task("t1", "b", "Forge");
+    let done = onehand_core::issues::work::fixture::on_issue(done, on(4), None);
+    let other = onehand_core::issues::work::fixture::done_task("t2", "b", "Forge");
+    let other = onehand_core::issues::work::fixture::on_issue(other, on(6), None);
+    cx.update(|_, cx| {
+        crate::task::keep(done, cx);
+        crate::task::keep(other, cx);
+        super::settle(cx);
+    });
+    let read = || onehand_core::issues::load_blocking(&file).unwrap();
+    until(cx, |_| {
+        let kept = read();
+        (kept.get(4).unwrap().held().is_none()) && kept.get(5).unwrap().held().is_none()
+    });
+    let kept = read();
+    let four = kept.get(4).unwrap();
+    assert_eq!(four.state(), State::Open(OpenAs::InReview));
+    let reports = four
+        .notes()
+        .iter()
+        .filter(|n| n.text.contains("ended done"));
+    assert_eq!(reports.count(), 1);
+    let six = kept.get(6).unwrap();
+    assert!(six.held().is_none(), "nothing taken");
+    assert_eq!(six.state(), State::Open(OpenAs::Ready));
+    let written = std::fs::read_to_string(&file).unwrap();
+    cx.update(|_, cx| super::settle(cx));
+    for _ in 0..30 {
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        written,
+        "nothing owed"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

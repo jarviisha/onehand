@@ -511,3 +511,66 @@ fn entered_done(
     let _ = std::fs::remove_dir_all(dir);
     landed
 }
+
+/// A board task's run ending done owes its issue the run's report, then
+/// the board's Done: written in that order, though the board's comes only
+/// after a later read, so the report finds the hold it names and the issue
+/// ends free and *Done* on its own tracker.
+#[gpui::test]
+fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
+    use onehand_core::board::Entry;
+    use onehand_core::issues::{ClosedAs, State};
+    use onehand_core::task::IssueRef;
+    use onehand_core::task::tasks::{Effect, Signal};
+    use onehand_core::workflow::Outcome;
+    let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+    board.columns[1].entries.push(Entry {
+        issue: 4,
+        task: Some("t1".into()),
+        run: Some("t1".into()),
+        ..Entry::default()
+    });
+    let (id, _, _, cx) = open_board("board-report-first", 105, board, cx);
+    let file = onehand_core::project::file::issues_file(&id);
+    let issues = serde_json::json!({"next": 5, "issues": [{
+        "number": 4, "title": "Ship it", "open_as": "in_progress",
+        "held": {"by": {"kind": "task", "task": "t1", "run": "t1"}, "since": 1},
+    }]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    // As the tasks say a board task's end: its issue's first.
+    let said = vec![
+        Effect::Signal(Signal::IssueEnded {
+            issue: IssueRef {
+                project: id.clone(),
+                number: 4,
+            },
+            task: "t1".into(),
+            run: "t1".into(),
+            outcome: Outcome::Done,
+            session: None,
+            pull: None,
+        }),
+        Effect::Signal(Signal::BoardEnded {
+            project: id.clone(),
+            issue: 4,
+            task: "t1".into(),
+            run: Some("t1".into()),
+            outcome: Some(Outcome::Done),
+        }),
+    ];
+    cx.update(|_, cx| crate::task::with_drive(cx, |_| ((), said)));
+    let read = || {
+        let kept = onehand_core::issues::load_blocking(&file).ok()?;
+        let issue = kept.get(4)?;
+        let notes: Vec<String> = issue.notes().iter().map(|n| n.text.clone()).collect();
+        Some((issue.state(), issue.held().is_some(), notes))
+    };
+    until(cx, |_| {
+        read().is_some_and(|(state, _, _)| state == State::Closed(ClosedAs::Done))
+    });
+    let (_, held, notes) = read().unwrap();
+    assert!(!held, "free");
+    let at = |text: &str| notes.iter().position(|n| n.contains(text));
+    let (report, done) = (at("ended done"), at("on entering Done"));
+    assert!(report.is_some() && report < done, "{notes:?}");
+}

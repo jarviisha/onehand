@@ -165,6 +165,17 @@ pub(crate) fn board_seen(cx: &App) -> Vec<onehand_core::board::drive::Seen> {
     })
 }
 
+/// What a cut-off write left owed to `issues`, given every task kept.
+pub(crate) fn owed_at_boot(
+    issues: &onehand_core::issues::Issues,
+    cx: &App,
+) -> Vec<onehand_core::issues::drive::Change> {
+    let kept: Vec<&Task> = cx
+        .try_global::<Tasks>()
+        .map_or(Vec::new(), |t| t.tasks().iter().collect());
+    onehand_core::issues::link::owed_at_boot(issues, &kept)
+}
+
 /// How many of `project`'s board tasks hold a place on its team.
 pub(crate) fn board_running(project: &onehand_core::project::ProjectId, cx: &App) -> usize {
     let Some(board) = crate::state::Shared::global(cx).boards.board(project) else {

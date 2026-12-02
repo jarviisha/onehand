@@ -262,6 +262,8 @@ pub(crate) fn boot(cx: &mut App) {
             // A board task cut off by the last exit is not counted, so its
             // team has room again.
             crate::board::pull_all(cx);
+            // What a write cut off by the last exit still owes the issues.
+            crate::holds::settle(cx);
         });
     })
     .detach();
