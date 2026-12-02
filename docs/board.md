@@ -122,7 +122,8 @@ limits only narrow a look, never raise the team.
 - **A run that ends done** marks its entry done, and the look that follows moves it on as its
   column says.
 - **Entering Done closes the issue as *Done***, by a move by itself or by a person, whether or not
-  a run just ended (`Change::BoardDone`, which the board asks for with `Effect::EnteredDone`). An
+  a run just ended (`Change::BoardDone`, which the board asks for with `Effect::EnteredDone`,
+  naming the forge it read the issues with). An
   issue kept in step with a forge and linked to it is left open at *In review* instead (one never
   published there is closed as *Done*, having no close to wait for): the pull request's merge
   closes it there, and the next sync brings *Done*. Entering Done is later than any mark a person

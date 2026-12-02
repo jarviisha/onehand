@@ -71,6 +71,7 @@ impl State {
         }
     }
 
+    /// Whether it is one of the open states.
     pub fn open(self) -> bool {
         match self {
             State::Open(_) => true,
@@ -145,6 +146,18 @@ impl LocalIssue {
             session: None,
         });
     }
+
+    /// Move it to `to` as a mark made at `now`: the state, the stamp, and a
+    /// note saying `text`.
+    fn mark(&mut self, to: State, text: String, now: u64) {
+        self.put(to);
+        self.updated = now;
+        self.notes.push(Note {
+            at: now,
+            text,
+            session: None,
+        });
+    }
 }
 
 impl Issues {
@@ -161,13 +174,7 @@ impl Issues {
         let Some(text) = issue.state().note_to(state) else {
             return Ok(false);
         };
-        issue.put(state);
-        issue.updated = now;
-        issue.notes.push(Note {
-            at: now,
-            text,
-            session: None,
-        });
+        issue.mark(state, text, now);
         Ok(true)
     }
 
@@ -181,26 +188,17 @@ impl Issues {
     /// it; one closed already, or gone, is left alone.
     pub(crate) fn board_done(&mut self, number: u64, forge: Option<&str>, now: u64) -> bool {
         let kept = forge.filter(|forge| self.in_step_with(forge));
-        let Ok(issue) = self.find_mut(number) else {
+        let Some(issue) = self.find_mut(number).ok().filter(|issue| issue.open) else {
             return false;
         };
         let to = match kept.is_some_and(|forge| issue.link_on(forge).is_some()) {
             true => State::Open(OpenAs::InReview),
             false => State::Closed(ClosedAs::Done),
         };
-        if !issue.open {
-            return false;
-        }
         let Some(text) = issue.state().note_to(to) else {
             return false;
         };
-        issue.put(to);
-        issue.updated = now;
-        issue.notes.push(Note {
-            at: now,
-            text: format!("{text} on entering Done"),
-            session: None,
-        });
+        issue.mark(to, format!("{text} on entering Done"), now);
         true
     }
 }

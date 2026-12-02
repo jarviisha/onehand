@@ -171,6 +171,9 @@ pub enum Effect {
     EnteredDone {
         id: ProjectId,
         issue: u64,
+        /// The name of the forge the look read the issues with, if any,
+        /// so the carrier does not look for it again.
+        forge: Option<String>,
     },
     /// The tasks the boards hold now, every one of them: none of them is let
     /// go of as history, nor dismissed.

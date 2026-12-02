@@ -107,9 +107,9 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::EnteredDone { id, issue } => {
+            Effect::EnteredDone { id, issue, forge } => {
                 if let Some((root, file)) = local(&id, cx) {
-                    entered_done(root, file, issue, cx);
+                    entered_done(root, file, issue, forge, cx);
                 }
             }
         }
@@ -603,41 +603,27 @@ fn next_run(
     .detach();
 }
 
-/// Write that issue `number` entered Done, with the name of the forge
-/// serving `root`, found off the UI thread: what that comes to is the
-/// change's.
-fn entered_done(root: PathBuf, file: PathBuf, number: u64, cx: &mut App) {
-    cx.spawn(async move |cx| {
-        let at = root.clone();
-        let forge = cx
-            .background_executor()
-            .spawn(async move { serving(&at).map(|forge| forge.name().to_string()) })
-            .await;
-        cx.update(|cx| {
-            let change = Change::BoardDone { number, forge };
-            let at = root.clone();
-            let answer = move |written: Result<_, String>, cx: &mut App| {
-                if let Err(why) = written {
-                    let note = crate::toast::failed(&format!("Entering #{number} into Done"), why);
-                    if let Some((window, _)) =
-                        crate::windows::holding_root(&at, cx).into_iter().next()
-                    {
-                        let _ =
-                            window.update(cx, |_, window, cx| window.push_notification(note, cx));
-                    }
-                }
-            };
-            onehand_issues::write(
-                &root,
-                file,
-                change,
-                crate::features::connectors(),
-                answer,
-                cx,
-            );
-        });
-    })
-    .detach();
+/// Write that issue `number` entered Done, `forge` being the name of the
+/// forge the board read its issues with: what that comes to is the change's.
+fn entered_done(root: PathBuf, file: PathBuf, number: u64, forge: Option<String>, cx: &mut App) {
+    let change = Change::BoardDone { number, forge };
+    let at = root.clone();
+    let answer = move |written: Result<_, String>, cx: &mut App| {
+        if let Err(why) = written {
+            let note = crate::toast::failed(&format!("Entering #{number} into Done"), why);
+            if let Some((window, _)) = crate::windows::holding_root(&at, cx).into_iter().next() {
+                let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+            }
+        }
+    };
+    onehand_issues::write(
+        &root,
+        file,
+        change,
+        crate::features::connectors(),
+        answer,
+        cx,
+    );
 }
 
 /// The first window holding `project`, and its shell.

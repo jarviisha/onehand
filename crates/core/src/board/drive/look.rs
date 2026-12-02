@@ -80,9 +80,11 @@ impl BoardDrive {
         if looks {
             fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut entered));
         }
+        let forge = forge.map(|forge| forge.name().to_string());
         fx.extend(entered.into_iter().map(|issue| Effect::EnteredDone {
             id: id.clone(),
             issue,
+            forge: forge.clone(),
         }));
         fx
     }

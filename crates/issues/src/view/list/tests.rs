@@ -1,4 +1,5 @@
 use super::*;
+use onehand_core::issues::{OpenAs, State};
 
 /// GitHub's #6 and #12, both open, and a closed draft, read the way the mode
 /// reads them: from the file.
