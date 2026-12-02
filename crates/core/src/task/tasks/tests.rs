@@ -701,6 +701,52 @@ fn a_board_task_that_cannot_start_says_it_failed() {
     );
 }
 
+/// A board's task whose start failed once it was kept tells its issue it
+/// ended failed, which the link answers as an end that keeps the issue.
+#[test]
+fn a_board_task_that_cannot_start_tells_its_issue_it_failed() {
+    let project: crate::project::ProjectId = serde_json::from_str("\"p1\"").unwrap();
+    let mut tasks = TasksDrive::default();
+    tasks.add(on_issue(
+        "1",
+        Some(Origin::Board { project, issue: 7 }),
+        None,
+    ));
+    ask(&mut tasks, "1", "/a");
+    let fx = tasks.not_started("1", "no agent".into(), Failure::Other, crate::Now::read());
+    let said = issue_said(&fx);
+    let [Signal::IssueEnded {
+        issue,
+        task,
+        run,
+        outcome,
+        session,
+        pull,
+    }] = said.as_slice()
+    else {
+        panic!("{fx:?}");
+    };
+    assert_eq!(*outcome, Outcome::Failed("no agent".into()));
+    let owed = crate::issues::link::owed_by_end(
+        issue.number,
+        task,
+        run,
+        outcome,
+        session.clone(),
+        pull.as_ref(),
+    );
+    assert_eq!(
+        owed,
+        crate::issues::drive::Change::Report {
+            number: 7,
+            task: "1".into(),
+            run: run.clone(),
+            ended: crate::issues::RunEnd::Kept,
+            pull: None,
+        }
+    );
+}
+
 /// A run that cannot start ends failed when nobody is watching it, a
 /// schedule's; a person's only gives its place on.
 #[test]

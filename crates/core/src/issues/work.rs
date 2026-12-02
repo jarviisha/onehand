@@ -33,8 +33,9 @@ pub struct Worked {
 /// All the work on one issue.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnIssue {
-    /// The task holding the issue; with no hold, the task last moved; none
-    /// while a session holds it.
+    /// The task holding the issue, when it is among the issue's tasks; none
+    /// while a session holds it; otherwise, with no hold or one of a task
+    /// not among them, the task last moved.
     pub in_hand: Option<Worked>,
     /// The others, newest first, at most [`EARLIER_SHOWN`].
     pub earlier: Vec<Worked>,

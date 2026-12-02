@@ -249,3 +249,31 @@ fn at_boot_a_hold_of_a_run_the_task_does_not_have_owes_nothing() {
     let t = kept_task("t", "r1", Some(Outcome::Done));
     assert!(owed_at_boot(&issues, &[&t]).is_empty());
 }
+
+/// What boot owes, once written, is owed no more: a second boot writes
+/// nothing, and a run that ended keeping its issue is never reported again.
+#[test]
+fn at_boot_what_was_written_is_not_owed_again() {
+    let mut issues = issues_held(&[
+        (1, take_for("done", "r1")),
+        (2, take_for("over", "r1")),
+        (3, take_for("failed", "r1")),
+    ]);
+    let done = kept_task("done", "r1", Some(Outcome::Done));
+    let mut over = kept_task("over", "r1", Some(Outcome::Stopped(Stop::TakenOver)));
+    over.runs[0].session = Some("c1".into());
+    let failed = kept_task("failed", "r1", Some(Outcome::Failed("no".into())));
+    let kept = [&done, &over, &failed];
+    for change in owed_at_boot(&issues, &kept) {
+        change.apply(&mut issues, 3).unwrap();
+    }
+    assert_eq!(issues.get(1).unwrap().held(), None);
+    let notes = |issues: &Issues| -> Vec<usize> {
+        (1..=3)
+            .map(|n| issues.get(n).unwrap().notes().len())
+            .collect()
+    };
+    let before = notes(&issues);
+    assert_eq!(owed_at_boot(&issues, &kept), Vec::new());
+    assert_eq!(notes(&issues), before);
+}

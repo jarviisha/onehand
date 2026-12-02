@@ -123,10 +123,12 @@ pub fn give_back(number: u64, task: &str) -> Change {
 }
 
 /// What a cut-off write left owed to `issues`, the tasks `kept` as read at
-/// boot: the report of each holding run that has ended, and the hold given
-/// back of each task no longer kept, or dismissed. Each is guarded, so
-/// owing it twice is safe. Nothing is ever taken here: a hold is only a
-/// start's, so one a person let go stays let go.
+/// boot: the report of each holding task's last run that ended done or
+/// taken over, and the hold given back of each task no longer kept, or
+/// dismissed. Each of those changes the hold, so once written it is owed
+/// no more; an end that keeps the issue is not reported here, since it
+/// would be owed again at every boot. Nothing is ever taken here: a hold
+/// is only a start's, so one a person let go stays let go.
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task]) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
@@ -137,10 +139,21 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task]) -> Vec<Change> {
             owed.push(give_back(issue.number, task));
             continue;
         };
-        let ended = held_by.runs.iter().find(|r| r.id == *run);
-        if let Some((r, outcome)) = ended.and_then(|r| Some((r, r.outcome.as_ref()?))) {
-            let session = r.session.clone();
-            let pull = r.pull_request.as_ref();
+        let Some(last) = held_by.runs.last().filter(|r| r.id == *run) else {
+            continue;
+        };
+        let lets_go = match &last.outcome {
+            Some(Outcome::Done | Outcome::Stopped(Stop::TakenOver)) => true,
+            Some(
+                Outcome::Stopped(Stop::ByPerson | Stop::TimedOut | Stop::LinkLost | Stop::Closed)
+                | Outcome::Exhausted { .. }
+                | Outcome::Failed(_),
+            )
+            | None => false,
+        };
+        if let Some(outcome) = last.outcome.as_ref().filter(|_| lets_go) {
+            let session = last.session.clone();
+            let pull = last.pull_request.as_ref();
             owed.push(owed_by_end(issue.number, task, run, outcome, session, pull));
         }
     }
