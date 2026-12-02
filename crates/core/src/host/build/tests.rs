@@ -90,6 +90,7 @@ fn build(
         os: crate::config::HostOs::Linux,
         command,
         asked_by: AskedBy::Person,
+        left_there: &[],
     };
     let built = build_in(
         &job,
@@ -170,7 +171,8 @@ fn the_command_runs_on_the_snapshot_and_its_lines_come_back() {
         Ok(Built {
             exit: Some(0),
             brought: Vec::new(),
-            hint: None
+            hint: None,
+            left: Vec::new(),
         })
     );
     assert_eq!(lines, ["edited", "new", "to-stderr"]);
@@ -262,7 +264,8 @@ fn a_failed_command_brings_nothing_back() {
         Ok(Built {
             exit: Some(7),
             brought: Vec::new(),
-            hint: None
+            hint: None,
+            left: Vec::new(),
         })
     );
     assert!(!top.join("made.txt").exists());
@@ -447,6 +450,7 @@ fn a_stopped_build_ends_and_says_no_exit() {
             os: crate::config::HostOs::Linux,
             command: "sleep 30",
             asked_by: AskedBy::Person,
+            left_there: &[],
         };
         build_in(&job, &home.0, "laptop", &mut |_| {}, &mut |_| {}, &cancel)
     });
@@ -456,7 +460,8 @@ fn a_stopped_build_ends_and_says_no_exit() {
         Ok(Built {
             exit: None,
             brought: Vec::new(),
-            hint: None
+            hint: None,
+            left: Vec::new(),
         })
     );
 }
@@ -471,6 +476,20 @@ fn routed(
     asked_by: AskedBy,
     cancel: &AtomicBool,
 ) -> (Result<Built, String>, Vec<String>) {
+    routed_leaving(home, top, host, command, asked_by, cancel, &[])
+}
+
+/// [`routed`], `left_there` what the host's entry names for a route that
+/// names nothing.
+fn routed_leaving(
+    home: &Scratch,
+    top: &Path,
+    host: &BuildHost,
+    command: &str,
+    asked_by: AskedBy,
+    cancel: &AtomicBool,
+    left_there: &[PathBuf],
+) -> (Result<Built, String>, Vec<String>) {
     let mut notes = Vec::new();
     let job = Job {
         top,
@@ -479,6 +498,7 @@ fn routed(
         os: crate::config::HostOs::Linux,
         command,
         asked_by,
+        left_there,
     };
     let built = build_in(
         &job,
@@ -523,7 +543,8 @@ fn routed_brings_back_what_the_run_wrote() {
         Ok(Built {
             exit: Some(0),
             brought: vec![PathBuf::from("target/a")],
-            hint: None
+            hint: None,
+            left: Vec::new(),
         })
     );
     assert_eq!(
@@ -554,7 +575,8 @@ fn routed_with_nothing_written_is_not_a_failure() {
         Ok(Built {
             exit: Some(0),
             brought: Vec::new(),
-            hint: None
+            hint: None,
+            left: Vec::new(),
         })
     );
 }
@@ -630,6 +652,29 @@ fn routed_brings_back_a_stale_copy() {
             .starts_with(".onehand-incoming")
     });
     assert!(!left, "the folder unpacked into is gone");
+}
+
+/// A route that names no artifacts brings nothing back, and says what its
+/// run wrote of those the host's entry names, as left on the host.
+#[test]
+fn routed_without_artifacts_says_what_it_left_on_the_host() {
+    let (home, scratch) = (Scratch::new("home"), Scratch::new("work"));
+    let top = repo(&scratch, "proj");
+    let host = on_local(&[], None);
+    let listed = [PathBuf::from("target/a"), PathBuf::from("target/b")];
+    let (built, _) = routed_leaving(
+        &home,
+        &top,
+        &host,
+        "mkdir -p target && echo a > target/a",
+        AskedBy::Route,
+        &AtomicBool::new(false),
+        &listed,
+    );
+    let built = built.expect("it built");
+    assert_eq!(built.brought, Vec::<PathBuf>::new());
+    assert_eq!(built.left, [PathBuf::from("target/a")]);
+    assert!(!top.join("target/a").exists());
 }
 
 #[test]
@@ -808,7 +853,14 @@ fn a_lock_that_cannot_be_made_is_an_error_not_a_build_running() {
 #[test]
 fn a_windows_host_cannot_bring_back_only_what_a_run_wrote() {
     assert_eq!(
-        shell::Shell::Cmd.send_fresh("d", &[(PathBuf::from("a"), None)], ROUTE_MARK),
+        shell::Shell::Cmd.send_fresh(
+            "d",
+            &[shell::Artifact {
+                path: PathBuf::from("a"),
+                here: None
+            }],
+            ROUTE_MARK
+        ),
         Err("routed commands build on Linux hosts only".to_string())
     );
 }
@@ -1148,6 +1200,7 @@ fn a_tools_answer_says_the_exit_what_came_back_and_the_last_lines() {
         exit: Some(0),
         brought: vec!["target/app".into(), "dist".into()],
         hint: None,
+        left: Vec::new(),
     };
     assert_eq!(
         answer(&built, &tail_of(2)),
@@ -1157,6 +1210,7 @@ fn a_tools_answer_says_the_exit_what_came_back_and_the_last_lines() {
         exit: Some(127),
         brought: Vec::new(),
         hint: Some("cargo is not on h's PATH for ssh".into()),
+        left: Vec::new(),
     };
     assert_eq!(
         answer(&missing, &tail_of(0)),
@@ -1166,6 +1220,7 @@ fn a_tools_answer_says_the_exit_what_came_back_and_the_last_lines() {
         exit: None,
         brought: Vec::new(),
         hint: None,
+        left: Vec::new(),
     };
     assert_eq!(answer(&stopped, &tail_of(0)), "did not finish");
     // Only the last lines are kept, and the answer says how many came before.
@@ -1460,7 +1515,7 @@ mod shells {
         assert_eq!(
             Shell::Posix.send(DIR, &[PathBuf::from("a b")]).as_deref(),
             Ok(
-                r#"cd '.onehand-build/lap/my_proj-abc' && for p in 'a b'; do test -e "$p" || { printf %s "$p" >&2; exit 3; }; done && tar -cf - -- 'a b'"#
+                r#"cd '.onehand-build/lap/my_proj-abc' && for p in 'a b'; do test -e "$p" || { printf %s "$p" >&2; exit 3; }; done && du -ks -- 'a b' | awk '{ s += $1 } END { print s }' | tr '\n' '\000' && tar -cf - -- 'a b'"#
             )
         );
     }

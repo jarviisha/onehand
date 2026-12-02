@@ -33,6 +33,20 @@ pub(super) const NEEDS: i32 = 4;
 /// stderr.
 pub(super) const NOT_BUILT: i32 = 3;
 
+/// The start of a POSIX line printing, ended by a NUL, how many kilobytes
+/// the paths after it hold, as any POSIX `du` counts them; [`SIZE_END`]
+/// closes it.
+const SIZE: &str = "du -ks --";
+const SIZE_END: &str = " | awk '{ s += $1 } END { print s }' | tr '\\n' '\\000'";
+
+/// An artifact a routed run may bring back, and the time of its copy here.
+pub(crate) struct Artifact {
+    pub path: PathBuf,
+    /// When the file here was last written, in whole seconds; `None` when
+    /// it is not a file here.
+    pub here: Option<i64>,
+}
+
 impl Shell {
     /// A host declared as Windows is told in `cmd.exe`'s words; every other,
     /// a host nobody declared among them, in a POSIX shell's.
@@ -149,7 +163,8 @@ impl Shell {
     }
 
     /// In `dir`, send `paths` as a tar on stdout, or exit [`NOT_BUILT`] naming on stderr
-    /// the first that is not there, before anything is sent.
+    /// the first that is not there, before anything is sent. A POSIX host
+    /// says first how many kilobytes it sends, ended by a NUL.
     pub(crate) fn send(self, dir: &str, paths: &[PathBuf]) -> Result<String, String> {
         let dir = self.word(dir)?;
         let paths = paths
@@ -160,7 +175,7 @@ impl Shell {
         Ok(match self {
             Self::Posix => format!(
                 "cd {dir} && for p in {paths}; do test -e \"$p\" || {{ printf %s \"$p\" >&2; \
-                 exit {NOT_BUILT}; }}; done && tar -cf - -- {paths}"
+                 exit {NOT_BUILT}; }}; done && {SIZE} {paths}{SIZE_END} && tar -cf - -- {paths}"
             ),
             Self::Cmd => format!(
                 "cd /d {dir} && (for %p in ({paths}) do @if not exist %p (echo %~p>&2 & exit {NOT_BUILT})) \
@@ -170,7 +185,7 @@ impl Shell {
     }
 
     /// In `dir`, name on stdout each of `paths` to bring back, each ended by
-    /// a NUL and the list by an empty one, then their size in bytes, ended
+    /// a NUL and the list by an empty one, then their size in kilobytes, ended
     /// by a NUL, then send them as a tar. A path is brought back when it
     /// holds something newer than the file `mark`, or when it is a file
     /// newer than the copy here, whose time is given beside it: a copy that
@@ -179,7 +194,7 @@ impl Shell {
     pub(crate) fn send_fresh(
         self,
         dir: &str,
-        paths: &[(PathBuf, Option<i64>)],
+        paths: &[Artifact],
         mark: &str,
     ) -> Result<String, String> {
         if self == Self::Cmd {
@@ -188,7 +203,7 @@ impl Shell {
         let dir = self.word(dir)?;
         let mark = self.word(mark)?;
         let mut picks = String::new();
-        for (path, here) in paths {
+        for Artifact { path, here } in paths {
             let path = self.word(&path.display().to_string())?;
             let here = here.map(|t| t.to_string()).unwrap_or_default();
             picks.push_str(&format!(
@@ -202,8 +217,31 @@ impl Shell {
             "cd {dir} || exit 1; set --; {picks}\
              for p in \"$@\"; do printf '%s\\0' \"$p\"; done; printf '\\0'; \
              test $# -eq 0 && {{ printf '0\\0'; exit 0; }}; \
-             printf '%s\\0' \"$(du -cbs -- \"$@\" | tail -n 1 | cut -f1)\"; \
-             exec tar -cf - -- \"$@\""
+             {SIZE} \"$@\"{SIZE_END}; exec tar -cf - -- \"$@\""
+        ))
+    }
+
+    /// In `dir`, name on stdout each of `paths` holding something newer than
+    /// the file `mark`, each ended by a NUL and the list by an empty one.
+    pub(crate) fn written(
+        self,
+        dir: &str,
+        paths: &[PathBuf],
+        mark: &str,
+    ) -> Result<String, String> {
+        if self == Self::Cmd {
+            return Err(ROUTED_ON_LINUX.to_string());
+        }
+        let (dir, mark) = (self.word(dir)?, self.word(mark)?);
+        let paths = paths
+            .iter()
+            .map(|path| self.word(&path.display().to_string()))
+            .collect::<Result<Vec<_>, _>>()?
+            .join(" ");
+        Ok(format!(
+            "cd {dir} || exit 1; for p in {paths}; do \
+             test -n \"$(find \"./$p\" -newer {mark} -print -quit 2>/dev/null)\" && \
+             printf '%s\\0' \"$p\"; done; printf '\\0'"
         ))
     }
 
