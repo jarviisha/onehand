@@ -91,8 +91,18 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   it is a person's prompt in that session.
 - **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings ▸
   Appearance holds still what moves on its own, but it starts off whatever the desktop asks.
-- **No failure toast carries its way out.** A failure says what failed and why, and where
-  there is something to do it says so in words; none offers the button that does it.
+- **Most failure toasts still give their way out in words.** Opening a local shell, opening a
+  document, exporting a conversation and restarting a host's service offer *Try again* on the
+  toast, kept on what failed (the folder, the project, the text). The rest say what failed and
+  why, and where there is something to do say so in words: among them a shell on a host, a file
+  in the editor opened or saved (its failure names the file but not the buffer), a worktree
+  made or removed, a task saved or dismissed, a conversation forked, saved or deleted, the
+  workspace saved or created, a settings write, a workflow saved or imported, a schedule saved,
+  and the board's and the issues' writes. A document too large or not text still offers *Try
+  again*, which fails the same way.
+- **A toast that waits on its button cannot be reached from the keyboard.** Its button and its
+  close mark take no tab stop, and the close mark shows only under the pointer, so a failure
+  that offers a way out stands until the pointer answers or closes it.
 - **An icon's spinner shows the moment its work starts.** The library draws it in the frame
   a button starts loading, in place of the icon: *Sync now* and the ⋯ of an issue or a task, a
   host's refresh. A worded button draws none: it keeps its colours and refuses at once.

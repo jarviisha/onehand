@@ -815,26 +815,47 @@ impl ChatPane {
         let suggested = chat
             .conversation_title()
             .unwrap_or_else(|| "conversation".to_string());
+        self.write_export(markdown, suggested, window, cx);
+    }
 
+    /// Ask where `markdown` goes, under `suggested`, and write it there. A
+    /// failed write offers to write the same text again, whatever the pane
+    /// shows by the time it is pressed.
+    fn write_export(
+        &mut self,
+        markdown: String,
+        suggested: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn_in(window, async move |pane, cx| {
             // Picker *and* write both go to the background executor: the dialog
             // blocks until the user is done, and the write can be megabytes.
+            // A write that failed hands its text back for the retry, so
+            // only a failure keeps a copy.
             let saved = cx
                 .background_executor()
                 .spawn(async move {
                     let path = rfd::FileDialog::new()
                         .set_file_name(format!("{suggested}.md"))
                         .save_file()?;
-                    std::fs::write(&path, markdown).err().map(|e| e.to_string())
+                    let error = std::fs::write(&path, &markdown).err()?;
+                    Some((error.to_string(), markdown, suggested))
                 })
                 .await;
-            if let Some(error) = saved {
+            if let Some((error, markdown, suggested)) = saved {
+                let again = (markdown, suggested);
                 let _ = pane.update_in(cx, |_: &mut Self, window, cx| {
-                    gpui_component::WindowExt::push_notification(
-                        window,
-                        crate::toast::failed("Exporting the conversation", error),
-                        cx,
-                    );
+                    let this = cx.entity().downgrade();
+                    let again = move |window: &mut Window, cx: &mut App| {
+                        let (markdown, suggested) = again.clone();
+                        let _ = this.update(cx, |pane, cx| {
+                            pane.write_export(markdown, suggested, window, cx)
+                        });
+                    };
+                    let what = "Exporting the conversation";
+                    let note = crate::toast::failed_then(what, error, "Try again", again);
+                    gpui_component::WindowExt::push_notification(window, note, cx);
                 });
             }
         })
