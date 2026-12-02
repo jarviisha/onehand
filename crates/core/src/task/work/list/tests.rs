@@ -9,6 +9,8 @@ fn issue(number: u64, title: &str, open: bool, updated: u64) -> LocalIssue {
         title: title.into(),
         body: String::new(),
         open,
+        open_as: None,
+        closed_as: None,
         labels: Vec::new(),
         created: 1,
         updated,

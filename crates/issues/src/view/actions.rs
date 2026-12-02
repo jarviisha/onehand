@@ -14,7 +14,7 @@ use gpui::{
 use gpui_component::button::Button;
 use gpui_component::menu::PopupMenu;
 use gpui_component::{Icon, IconName, StyledExt};
-use onehand_core::issues::LocalIssue;
+use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
@@ -199,7 +199,7 @@ impl Pressed {
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
-            Act::ReopenIssue => view.set_open(number, true, cx),
+            Act::ReopenIssue => view.set_state(number, State::Open(OpenAs::New), cx),
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -372,7 +372,9 @@ fn issue_items(
     if open {
         menu = menu.item(
             menu_item("Close issue").on_click(move |_, _, cx: &mut App| {
-                view.update(cx, |view, cx| view.set_open(number, false, cx))
+                view.update(cx, |view, cx| {
+                    view.set_state(number, State::Closed(ClosedAs::Done), cx)
+                })
             }),
         );
     }

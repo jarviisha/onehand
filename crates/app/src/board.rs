@@ -11,8 +11,8 @@ use gpui_component::WindowExt as _;
 use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
-use onehand_core::issues::Issues;
 use onehand_core::issues::drive::Change;
+use onehand_core::issues::{ClosedAs, Issues, State};
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
@@ -604,9 +604,9 @@ fn next_run(
 }
 
 fn close_issue(root: &Path, file: PathBuf, number: u64, cx: &mut App) {
-    let change = Change::SetOpen {
+    let change = Change::SetState {
         number,
-        open: false,
+        state: State::Closed(ClosedAs::Done),
     };
     let at = root.to_path_buf();
     let answer = move |written: Result<_, String>, cx: &mut App| {

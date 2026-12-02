@@ -15,7 +15,7 @@ use gpui_component::StyledExt;
 use gpui_component::input::InputState;
 use gpui_component::text::TextViewState;
 use onehand_core::connector::Connector;
-use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
@@ -566,9 +566,9 @@ impl IssuesView {
         .detach();
     }
 
-    fn set_open(&mut self, number: u64, open: bool, cx: &mut Context<Self>) {
+    fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
         self.change_now(
-            onehand_core::issues::drive::Change::SetOpen { number, open },
+            onehand_core::issues::drive::Change::SetState { number, state },
             cx,
         );
     }

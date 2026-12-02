@@ -1,0 +1,187 @@
+use super::*;
+use crate::issues::{Draft, Snapshot};
+
+fn one_issue() -> Issues {
+    let mut issues = Issues::default();
+    issues
+        .create(
+            Draft {
+                title: "one".into(),
+                ..Draft::default()
+            },
+            1,
+        )
+        .unwrap();
+    issues
+}
+
+fn last_note(issues: &Issues) -> &str {
+    issues.get(1).unwrap().notes.last().unwrap().text.as_str()
+}
+
+fn said(issues: &Issues, title: &str, open: bool) -> Snapshot {
+    Snapshot {
+        title: title.into(),
+        open,
+        ..issues.get(1).unwrap().snapshot()
+    }
+}
+
+#[test]
+fn a_missing_state_reads_new_while_open_and_done_once_closed() {
+    let open: LocalIssue = serde_json::from_str(r#"{"number":1,"title":"a","open":true}"#).unwrap();
+    assert_eq!(open.state(), State::Open(OpenAs::New));
+    let closed: LocalIssue =
+        serde_json::from_str(r#"{"number":1,"title":"a","open":false}"#).unwrap();
+    assert_eq!(closed.state(), State::Closed(ClosedAs::Done));
+}
+
+#[test]
+fn marking_writes_the_note_of_what_changed() {
+    let mut issues = one_issue();
+    let steps = [
+        (State::Open(OpenAs::Ready), "Marked Ready"),
+        (State::Closed(ClosedAs::Dropped), "Closed as dropped"),
+        (State::Closed(ClosedAs::Done), "Closed as done"),
+        (State::Open(OpenAs::New), "Reopened"),
+        (State::Closed(ClosedAs::Done), "Closed"),
+        (State::Open(OpenAs::InReview), "Reopened as In review"),
+    ];
+    for (at, (state, note)) in (2..).zip(steps) {
+        assert_eq!(issues.set_state(1, state, at), Ok(true));
+        let issue = issues.get(1).unwrap();
+        assert_eq!(
+            (issue.state(), issue.open(), issue.updated),
+            (state, state.open(), at)
+        );
+        assert_eq!(last_note(&issues), note);
+    }
+    assert!(issues.set_state(99, State::Open(OpenAs::New), 9).is_err());
+}
+
+#[test]
+fn marking_the_state_it_has_changes_nothing() {
+    let mut issues = one_issue();
+    issues
+        .set_state(1, State::Open(OpenAs::InProgress), 2)
+        .unwrap();
+    let before = issues.clone();
+    assert_eq!(
+        issues.set_state(1, State::Open(OpenAs::InProgress), 3),
+        Ok(false)
+    );
+    assert_eq!(issues, before, "no note, no stamp");
+}
+
+/// An issue as the build before states kept it.
+#[derive(serde::Deserialize)]
+struct OlderIssue {
+    #[serde(default = "crate::issues::open_by_default")]
+    open: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct OlderIssues {
+    issues: Vec<OlderIssue>,
+}
+
+#[test]
+fn the_older_reader_reads_every_issue_open_as_meant() {
+    let mut issues = one_issue();
+    for title in ["two", "three"] {
+        issues
+            .create(
+                Draft {
+                    title: title.into(),
+                    ..Draft::default()
+                },
+                1,
+            )
+            .unwrap();
+    }
+    issues
+        .set_state(1, State::Open(OpenAs::InReview), 2)
+        .unwrap();
+    issues
+        .set_state(2, State::Closed(ClosedAs::Dropped), 2)
+        .unwrap();
+    let bytes = serde_json::to_string(&issues).unwrap();
+    let older: OlderIssues = serde_json::from_str(&bytes).unwrap();
+    let open: Vec<bool> = older.issues.iter().map(|i| i.open).collect();
+    assert_eq!(open, [true, false, true]);
+
+    let mut plain = one_issue();
+    plain.issues.push(LocalIssue {
+        number: 2,
+        open: false,
+        ..plain.issues[0].clone()
+    });
+    let text = serde_json::to_string(&plain).unwrap();
+    assert!(
+        !text.contains("open_as") && !text.contains("closed_as"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_sync_that_changes_no_bit_keeps_the_state() {
+    let mut issues = one_issue();
+    issues
+        .set_state(1, State::Open(OpenAs::InProgress), 2)
+        .unwrap();
+    let title_only = said(&issues, "renamed there", true);
+    issues.issues[0].apply(&title_only, "Forge", 3);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+
+    issues
+        .set_state(1, State::Closed(ClosedAs::Dropped), 4)
+        .unwrap();
+    let echo = said(&issues, "renamed there", false);
+    issues.issues[0].apply(&echo, "Forge", 5);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Dropped)
+    );
+}
+
+#[test]
+fn a_forge_close_reads_done_and_a_reopen_new() {
+    let mut issues = one_issue();
+    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    let closed = said(&issues, "one", false);
+    issues.issues[0].apply(&closed, "Forge", 3);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Done)
+    );
+    assert_eq!(last_note(&issues), "Closed on Forge");
+
+    issues
+        .set_state(1, State::Closed(ClosedAs::Dropped), 4)
+        .unwrap();
+    let reopened = said(&issues, "one", true);
+    issues.issues[0].apply(&reopened, "Forge", 5);
+    assert_eq!(issues.get(1).unwrap().state(), State::Open(OpenAs::New));
+    assert_eq!(last_note(&issues), "Reopened on Forge");
+}
+
+#[test]
+fn every_state_is_listed_once_in_order_with_its_words() {
+    let words: Vec<&str> = State::ALL.iter().map(|s| s.words()).collect();
+    assert_eq!(
+        words,
+        [
+            "New",
+            "Ready",
+            "In progress",
+            "In review",
+            "Done",
+            "Dropped"
+        ]
+    );
+    let open: Vec<bool> = State::ALL.iter().map(|s| s.open()).collect();
+    assert_eq!(open, [true, true, true, true, false, false]);
+}

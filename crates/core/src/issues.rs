@@ -21,9 +21,12 @@ use std::sync::Mutex;
 
 pub mod drive;
 pub mod link;
+mod state;
 pub mod sync;
 pub mod template;
 pub mod work;
+
+pub use state::{ClosedAs, OpenAs, State};
 
 /// Every issue a project has, and the number the next one takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +71,11 @@ pub struct LocalIssue {
     pub(crate) body: String,
     #[serde(default = "open_by_default")]
     pub(crate) open: bool,
+    /// Where it stands on either side of `open`; read through `state`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) open_as: Option<OpenAs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) closed_as: Option<ClosedAs>,
     #[serde(default)]
     pub(crate) labels: Vec<String>,
     /// When it was opened and last changed, in seconds since the Unix epoch.
@@ -154,22 +162,6 @@ pub struct Note {
     /// and open it again after onehand has restarted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
-}
-
-impl Note {
-    /// An issue closed or reopened at `now`, on the forge named `on` if the
-    /// change was made there rather than here.
-    fn state(open: bool, on: Option<&str>, now: u64) -> Self {
-        let did = if open { "Reopened" } else { "Closed" };
-        Note {
-            at: now,
-            text: match on {
-                Some(forge) => format!("{did} on {forge}"),
-                None => did.to_string(),
-            },
-            session: None,
-        }
-    }
 }
 
 impl LocalIssue {
@@ -265,11 +257,10 @@ impl LocalIssue {
     /// one made on the forge is as much a part of its history as one made here.
     fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
         if self.open != said.open {
-            self.notes.push(Note::state(said.open, Some(from), now));
+            self.landed(said.open, from, now);
         }
         self.title = said.title.clone();
         self.body = said.body.clone();
-        self.open = said.open;
         self.labels = said.labels.clone();
     }
 }
@@ -332,6 +323,8 @@ impl Issues {
             title: draft.title,
             body: draft.body,
             open: true,
+            open_as: None,
+            closed_as: None,
             labels: draft.labels,
             created: now,
             updated: now,
@@ -380,17 +373,6 @@ impl Issues {
         issue.body = draft.body;
         issue.labels = draft.labels;
         issue.updated = now;
-        Ok(())
-    }
-
-    /// Close or reopen issue `number`.
-    pub(crate) fn set_open(&mut self, number: u64, open: bool, now: u64) -> Result<(), String> {
-        let issue = self.find_mut(number)?;
-        if issue.open != open {
-            issue.open = open;
-            issue.updated = now;
-            issue.notes.push(Note::state(open, None, now));
-        }
         Ok(())
     }
 
