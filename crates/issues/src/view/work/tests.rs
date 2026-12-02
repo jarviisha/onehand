@@ -441,3 +441,62 @@ fn a_board_that_cannot_be_read_refuses_add_to_board_saying_why(cx: &mut TestAppC
         Some(Err("Its board cannot be read: bad".into()))
     );
 }
+
+/// Issue `number` as the view keeps it once the write has landed.
+fn kept_issue(rig: &Rig, number: u64, cx: &mut TestAppContext) -> onehand_core::issues::LocalIssue {
+    rig.view.update(cx, |view, cx| {
+        view.issues_of(&rig.project, cx)
+            .unwrap()
+            .get(number)
+            .unwrap()
+            .clone()
+    })
+}
+
+#[gpui::test]
+fn picking_ready_on_a_new_issue_marks_it_ready(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let rig = rig("mark-ready", TWO_OPEN, ByNumber::new(), &[], cx);
+    select(&rig, 1, cx);
+    assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
+    rig.view.update(cx, |view, cx| {
+        view.set_state(1, State::Open(OpenAs::Ready), cx)
+    });
+    let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, cx| {
+            view.issues_of(&rig.project, cx)
+                .and_then(|kept| kept.get(1))
+                .is_some_and(|issue| !issue.notes().is_empty())
+        })
+    });
+    let issue = kept_issue(&rig, 1, cx);
+    assert_eq!(issue.state(), State::Open(OpenAs::Ready));
+    assert_eq!(issue.notes().last().unwrap().text, "Marked Ready");
+    // Shown first, then written: the file follows.
+    settle(cx, |_| {
+        onehand_core::issues::load_blocking(&file)
+            .is_ok_and(|kept| kept.get(1).unwrap().state() == State::Open(OpenAs::Ready))
+    });
+}
+
+#[gpui::test]
+fn picking_the_current_state_writes_nothing(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let rig = rig("mark-same", TWO_OPEN, ByNumber::new(), &[], cx);
+    select(&rig, 1, cx);
+    let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
+    let before = std::fs::read(&file).unwrap();
+    rig.view.update(cx, |view, cx| {
+        view.set_state(1, State::Open(OpenAs::New), cx)
+    });
+    // Long enough for a write, were one made, to land.
+    for _ in 0..30 {
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let issue = kept_issue(&rig, 1, cx);
+    assert_eq!(issue.state(), State::Open(OpenAs::New));
+    assert!(issue.notes().is_empty());
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}

@@ -14,7 +14,7 @@ use gpui::{
 use gpui_component::button::Button;
 use gpui_component::menu::PopupMenu;
 use gpui_component::{Icon, IconName, StyledExt};
-use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
+use onehand_core::issues::LocalIssue;
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
@@ -114,7 +114,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
     match act {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
-        Act::Edit | Act::ReopenIssue => None,
+        Act::Edit => None,
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -199,7 +199,6 @@ impl Pressed {
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
-            Act::ReopenIssue => view.set_state(number, State::Open(OpenAs::New), cx),
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -236,9 +235,8 @@ impl Pressed {
 }
 
 /// The ⋯ menu: the secondary actions that did not get a button, publishing,
-/// where the issue lives on its forge, and closing it. Closing is here
-/// rather than a button of its own because a bare *Close* beside an issue
-/// reads as closing the view.
+/// and where the issue lives on its forge. Its state is the badge's to
+/// change, not this menu's.
 fn more_menu(
     root: &Path,
     issue: &LocalIssue,
@@ -248,7 +246,6 @@ fn more_menu(
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let number = issue.number();
-    let open = issue.open();
     let forge = issue.link().map(|link| link.connector.clone());
     let view = cx.entity();
     let overflow: Vec<(&'static str, Pressed)> = overflow
@@ -321,62 +318,47 @@ fn more_menu(
                         }),
                 );
             }
-            if !overflow.is_empty() || board.is_some() || publish_to.is_some() || in_tab {
+            // Edit is always among the rows above, so a forge's rows are
+            // always parted from something.
+            if forge.is_some() {
                 menu = menu.separator();
             }
-            issue_items(menu, &view, number, open, forge.as_deref())
+            forge_items(menu, &view, number, forge.as_deref())
         }))
         .into_any_element()
 }
 
-/// What is done to the issue itself, at the end of the ⋯ menu.
-fn issue_items(
-    mut menu: PopupMenu,
+/// Where the issue lives on its forge, at the end of the ⋯ menu.
+fn forge_items(
+    menu: PopupMenu,
     view: &Entity<IssuesView>,
     number: u64,
-    open: bool,
     forge: Option<&str>,
 ) -> PopupMenu {
-    if let Some(forge) = forge {
-        let (open_view, copy_view) = (view.clone(), view.clone());
-        menu = menu
-            .item(
-                menu_item(format!("Open on {forge}"))
-                    .icon(Icon::new(IconName::ExternalLink))
-                    .on_click(move |_, _, cx: &mut App| {
-                        open_view.update(cx, |view, cx| {
-                            view.with_url(number, |url, cx| cx.open_url(&url), cx)
-                        })
-                    }),
-            )
-            .item(
-                menu_item("Copy link")
-                    .icon(Icon::new(IconName::Copy))
-                    .on_click(move |_, _, cx: &mut App| {
-                        copy_view.update(cx, |view, cx| {
-                            view.with_url(
-                                number,
-                                |url, cx| {
-                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(url))
-                                },
-                                cx,
-                            )
-                        })
-                    }),
-            )
-            .separator();
-    }
-    let view = view.clone();
-    // Reopening is an action of a closed issue instead. A plain word:
-    // closing can be taken back, so it neither warns nor asks.
-    if open {
-        menu = menu.item(
-            menu_item("Close issue").on_click(move |_, _, cx: &mut App| {
-                view.update(cx, |view, cx| {
-                    view.set_state(number, State::Closed(ClosedAs::Done), cx)
+    let Some(forge) = forge else {
+        return menu;
+    };
+    let (open_view, copy_view) = (view.clone(), view.clone());
+    menu.item(
+        menu_item(format!("Open on {forge}"))
+            .icon(Icon::new(IconName::ExternalLink))
+            .on_click(move |_, _, cx: &mut App| {
+                open_view.update(cx, |view, cx| {
+                    view.with_url(number, |url, cx| cx.open_url(&url), cx)
                 })
             }),
-        );
-    }
-    menu
+    )
+    .item(
+        menu_item("Copy link")
+            .icon(Icon::new(IconName::Copy))
+            .on_click(move |_, _, cx: &mut App| {
+                copy_view.update(cx, |view, cx| {
+                    view.with_url(
+                        number,
+                        |url, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(url)),
+                        cx,
+                    )
+                })
+            }),
+    )
 }

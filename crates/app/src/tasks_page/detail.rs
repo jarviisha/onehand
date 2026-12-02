@@ -587,8 +587,7 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
         | Act::Retry
         | Act::RemoveWorktree
         | Act::OpenPullRequest
-        | Act::OpenBranch
-        | Act::ReopenIssue => {}
+        | Act::OpenBranch => {}
     }
 }
 
