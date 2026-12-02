@@ -131,20 +131,18 @@ fn a_held_set_reaches_the_tasks(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A next run the board asks for lands on the same task, as its second run,
-/// started in the column it entered.
-#[gpui::test]
-fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
+/// Task `t1` on issue 4 of project `mint`, open in a window, the issue held
+/// by `by` when some, and the board asking for its next run `r2`: the
+/// project's issues file.
+fn next_run(
+    mint: u64,
+    by: Option<onehand_core::issues::Holder>,
+    cx: &mut TestAppContext,
+) -> (std::path::PathBuf, &mut VisualTestContext) {
     use onehand_core::board::drive::Effect;
-    use onehand_core::project::Project;
-    let dir = folder("board-next-run");
+    let dir = folder(&format!("board-next-run-{mint}"));
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
-    let root = dir.join("project");
-    std::fs::create_dir_all(&root).unwrap();
-    let root = std::fs::canonicalize(root).unwrap();
-    let project = Project::new(ProjectId::mint(65), None, root.clone());
-    let id = project.id.clone();
-    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let (id, root, file) = crate::holds::tests::project(mint, &dir, by, handle, &shell, cx);
     let at = root.clone();
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
     cx.run_until_parked();
@@ -183,6 +181,14 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
         };
         crate::board::carry(vec![next], cx);
     });
+    (file, cx)
+}
+
+/// A next run the board asks for takes the issue for that run, and lands on
+/// the same task, as its second run, started in the column it entered.
+#[gpui::test]
+fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
+    let (file, cx) = next_run(65, None, cx);
     until(cx, |cx| {
         cx.update(|_, cx| crate::task::task("t1", cx).is_some_and(|t| t.runs().len() == 2))
     });
@@ -198,7 +204,26 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
         (last.id.as_str(), last.column.as_deref()),
         ("r2", Some("Ship"))
     );
-    let _ = std::fs::remove_dir_all(dir);
+    let by = onehand_core::issues::Holder::Task {
+        task: "t1".into(),
+        run: "r2".into(),
+    };
+    assert_eq!(crate::holds::tests::holder(&file), Some(by));
+}
+
+/// A next run on an issue another task holds is refused: no run is made,
+/// the hold stays the other's, and the board says it did not start.
+#[gpui::test]
+fn a_next_run_on_an_issue_held_by_other_work_does_not_start(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, other};
+    use gpui_component::WindowExt as _;
+    let (file, cx) = next_run(72, Some(other()), cx);
+    until(cx, |cx| {
+        cx.update(|window, cx| !window.notifications(cx).is_empty())
+    });
+    let runs = cx.update(|_, cx| crate::task::task("t1", cx).unwrap().runs().len());
+    assert_eq!(runs, 1, "no run made");
+    assert_eq!(holder(&file), Some(other()));
 }
 
 /// A project open in a window, its board `board` written in `store`.

@@ -39,6 +39,14 @@ running, what needs me, and what has finished.
   A board's task from before the issue was kept still names its issue through where it came from.
   The Issues views read it to show the work on each issue, and a task's detail and the board
   lead back to the issue by it.
+- **A start takes its issue first** (`issues::link::take_for`), with the task's id, before
+  anything is made or a worktree cut (`control::start_task_as`): *Start task…*, `start_issue` and
+  the board's start alike. Held by other work, or closed, the start makes nothing and says why
+  (*#N is being worked by another task*). One that took the issue and then failed before its task
+  was kept gives it back, guarded by the task's id (`link::give_back`). Retry and Resume of a task
+  naming an issue take it the same way for the run they make or continue; refused, the task is
+  untouched and the reason is said in the window, a Resume's as *Not resumed: <why>*. A project
+  with no issues file on this machine, on a host, holds nothing and refuses nothing.
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses it (*It is on its board; remove it from the board first*), the
   board's *Remove from board* letting it go instead. Between two runs, while it is not queued,
@@ -192,7 +200,8 @@ and the rail count cannot drift apart.
 gets a new run of that column's workflow (`TasksDrive::next_run`), on the same place as its last
 run, at the first step, carrying nothing but what that last run last answered (`{handover}`), with
 the agent, mode, check command and timeout a new task takes now. It keeps the column's name
-(`Run::column`), which labels it. It is driven off screen, and refused on a task at work, on one
+(`Run::column`), which labels it. It takes its issue for the new run first, and is refused while
+other work holds it. It is driven off screen, and refused on a task at work, on one
 whose worktree was removed, and on work with another branch checked out, as a retry is. A task's
 runs may so be of different workflows; Retry and Resume read the last one.
 

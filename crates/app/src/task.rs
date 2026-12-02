@@ -489,8 +489,10 @@ pub(crate) fn retry(
     cx: &mut App,
 ) {
     let run = onehand_core::task::new_id();
-    with_drive(cx, |d| {
-        ((), d.retry(id, run, template, from, None, window).1)
+    let (made, from) = (id.to_string(), from.map(str::to_string));
+    renew(id, run.clone(), window, cx, move |d| {
+        d.retry(&made, run, template, from.as_deref(), None, window)
+            .1
     });
 }
 
@@ -510,14 +512,67 @@ pub(crate) fn retry_with(
     cx: &mut App,
 ) {
     let run = onehand_core::task::new_id();
-    with_drive(cx, |d| ((), d.retry_with(id, run, plan, window)));
+    let made = id.to_string();
+    renew(id, run.clone(), window, cx, move |d| {
+        d.retry_with(&made, run, plan, window)
+    });
+}
+
+/// Make task `id` its new run `run` with `make`, its issue, if it names one,
+/// taken for that run first: refused, nothing is made and why is said in
+/// `window`.
+fn renew(
+    id: &str,
+    run: String,
+    window: AnyWindowHandle,
+    cx: &mut App,
+    make: impl FnOnce(&mut TasksDrive<AnyWindowHandle>) -> Vec<Effect<AnyWindowHandle>> + 'static,
+) {
+    let issue = task(id, cx).and_then(|task| task.issue());
+    let by = onehand_core::issues::link::take_for(id, &run);
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| match taken {
+            Ok(()) => {
+                with_drive(cx, |d| ((), make(d)));
+            }
+            Err(why) => {
+                use gpui_component::WindowExt as _;
+                let _ = window.update(cx, |_, window, cx| {
+                    window.push_notification(crate::toast::warning(why), cx)
+                });
+            }
+        },
+        cx,
+    );
 }
 
 /// A Resume pressed on task `id` in `window`: refused as its preflight says,
-/// or asking for its place.
+/// or by its issue held by other work, or asking for its place, the issue
+/// taken for the run it continues first.
 pub(crate) fn resume(id: &str, window: AnyWindowHandle, cx: &mut App) {
-    let refused = task(id, cx).and_then(|task| resume_refused(&task, cx));
-    with_drive(cx, |d| ((), d.resume(id, refused, window)));
+    let task = task(id, cx);
+    let refused = task.as_ref().and_then(|task| resume_refused(task, cx));
+    let id = id.to_string();
+    let issue = task
+        .as_ref()
+        .and_then(Task::issue)
+        .filter(|_| refused.is_none());
+    let run = task
+        .as_ref()
+        .and_then(|t| t.runs().last())
+        .map(|r| r.id.clone());
+    let by = onehand_core::issues::link::take_for(&id, &run.unwrap_or_default());
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| {
+            let refused = refused.or(taken.err());
+            with_drive(cx, |d| ((), d.resume(&id, refused, window)));
+        },
+        cx,
+    );
 }
 
 /// Begin task `id`, whose place it now holds, its work's folder being there

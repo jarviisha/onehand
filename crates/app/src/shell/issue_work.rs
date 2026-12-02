@@ -5,6 +5,7 @@ use crate::chat::session::ChatEvent;
 use gpui::{Context, Window};
 use gpui_component::WindowExt as _;
 use onehand_core::chat::drive::Origin;
+use onehand_core::issues::Holder;
 use onehand_core::issues::link::{NotHere, TakenUp, work_here};
 use std::path::Path;
 
@@ -42,6 +43,35 @@ impl Shell {
                 return;
             }
         };
+        // Taken first, as a session whose conversation is named once heard:
+        // held by other work, nothing is started.
+        let by = Holder::Session { conversation: None };
+        let (prompt, at) = (prompt.to_string(), place.clone());
+        cx.spawn_in(window, async move |shell, cx| {
+            let taken = crate::holds::take_in(&at, file.clone(), number, by, cx).await;
+            let _ = shell.update_in(cx, |shell: &mut Self, window, cx| match taken {
+                Ok(()) => shell.work_taken_issue(idx, (place, file), number, &prompt, window, cx),
+                Err(why) => {
+                    #[cfg(test)]
+                    shell.refused.push(why.clone());
+                    window.push_notification(crate::toast::warning(why), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Start a session on the project at `idx` with `prompt`, issue `number`
+    /// of `file`, kept at `place`, being taken for it.
+    fn work_taken_issue(
+        &mut self,
+        idx: usize,
+        (place, file): (std::path::PathBuf, std::path::PathBuf),
+        number: u64,
+        prompt: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.select_root(idx, window, cx);
         let Some(uid) = self.start_session(None, None, window, cx) else {
             return;
@@ -60,29 +90,31 @@ impl Shell {
         let at = self.chat.read(cx).window_handle();
         let mut owed = TakenUp::new(file, number);
         cx.subscribe(&session, move |_, session, _: &ChatEvent, cx| {
-            let Some((file, change)) = owed.heard(session.read(cx).chat()) else {
+            let Some((file, changes)) = owed.heard(session.read(cx).chat()) else {
                 return;
             };
             // Through the file's drive, which every view of it shares: each
             // shows the note as it lands.
-            onehand_issues::write(
-                &place,
-                file,
-                change,
-                crate::features::connectors(),
-                move |done, cx| {
-                    // Said once: the note is written once per session.
-                    if let Err(why) = done {
-                        let _ = at.update(cx, |_, window, cx| {
-                            window.push_notification(
-                                crate::toast::failed("Noting the session on the issue", why),
-                                cx,
-                            )
-                        });
-                    }
-                },
-                cx,
-            );
+            for change in changes {
+                onehand_issues::write(
+                    &place,
+                    file.clone(),
+                    change,
+                    crate::features::connectors(),
+                    move |done, cx| {
+                        // Said once each: written once per session.
+                        if let Err(why) = done {
+                            let _ = at.update(cx, |_, window, cx| {
+                                window.push_notification(
+                                    crate::toast::failed("Noting the session on the issue", why),
+                                    cx,
+                                )
+                            });
+                        }
+                    },
+                    cx,
+                );
+            }
         })
         .detach();
     }

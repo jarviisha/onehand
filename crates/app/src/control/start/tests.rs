@@ -150,3 +150,87 @@ fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext
     assert!(matches!(task.origin(), Some(Origin::Tool)));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `starting`, on issue 4 of `project`.
+fn on_issue(root: PathBuf, project: &onehand_core::project::ProjectId) -> Starting {
+    Starting {
+        issue: Some(onehand_core::task::IssueRef {
+            project: project.clone(),
+            number: 4,
+        }),
+        ..starting(root, Origin::Tool)
+    }
+}
+
+/// Two starts on one issue at once: the first takes it and is kept; the
+/// second is refused with who works it, and keeps no task.
+#[gpui::test]
+fn a_second_start_on_a_held_issue_is_refused_and_keeps_nothing(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, project};
+    let dir = folder("start-held");
+    let agent = AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
+    let (id, root, file) = project(70, &dir, None, window, &shell, cx);
+    let starts: Vec<_> = ["first", "second"]
+        .into_iter()
+        .map(|task| {
+            let (shell, given) = (shell.clone(), on_issue(root.clone(), &id));
+            cx.update(|_, cx| {
+                cx.spawn(async move |cx| start_task_as(task.into(), window, shell, given, cx).await)
+            })
+        })
+        .collect();
+    cx.run_until_parked();
+    let placed: Vec<_> = (starts.into_iter())
+        .map(|start| {
+            cx.foreground_executor()
+                .block_test(start)
+                .expect("answered")
+        })
+        .collect();
+    assert!(matches!(placed[0], (_, Placed::Started)), "{placed:?}");
+    match &placed[1] {
+        (_, Placed::Refused(why)) => assert_eq!(why, "#4 is being worked by another task"),
+        other => panic!("{other:?}"),
+    }
+    let kept = cx.update(|_, cx| crate::task::task("second", cx));
+    assert!(kept.is_none(), "the refused start keeps no task");
+    let first = onehand_core::issues::Holder::Task {
+        task: "first".into(),
+        run: "first".into(),
+    };
+    assert_eq!(holder(&file), Some(first));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A start the launcher refuses after it took the issue gives it back.
+#[gpui::test]
+fn a_start_refused_after_the_take_gives_the_issue_back(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, project, until};
+    let dir = folder("start-gives-back");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, root, file) = project(71, &dir, None, window, &shell, cx);
+    let given = on_issue(root, &id);
+    let start = cx.update(|_, cx| {
+        cx.spawn(async move |cx| start_task_as("t".into(), window, shell, given, cx).await)
+    });
+    cx.run_until_parked();
+    let placed = cx
+        .foreground_executor()
+        .block_test(start)
+        .expect("answered");
+    assert!(matches!(placed, (_, Placed::Refused(_))), "{placed:?}");
+    let taken = || {
+        let kept = onehand_core::issues::load_blocking(&file).unwrap();
+        let notes = kept.get(4).unwrap().notes();
+        notes
+            .iter()
+            .any(|note| note.text == "Taken by task t (run t)")
+    };
+    until(cx, |_| taken() && holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

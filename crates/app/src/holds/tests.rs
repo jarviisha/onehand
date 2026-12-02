@@ -1,0 +1,107 @@
+//! Taking an issue through its real file: the first taker holds it, other
+//! work is refused with why, and a project with no issues file here holds
+//! nothing and refuses nothing. The rig the starts' tests share is here too.
+
+use crate::shell::rig::{folder, keep_projects, shell};
+use gpui::{TestAppContext, VisualTestContext};
+use onehand_core::issues::Holder;
+use onehand_core::project::{Project, ProjectId};
+use onehand_core::task::IssueRef;
+use std::path::PathBuf;
+
+/// Run the loop until `done`, letting what runs off the UI thread land.
+pub(crate) fn until(
+    cx: &mut VisualTestContext,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    for _ in 0..300 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("never came to pass");
+}
+
+/// Project `mint` at a folder of `dir`'s own, kept by `shell`'s window, its
+/// issues file holding issue 4, held by `by` when some: the project, its
+/// folder and its issues file.
+pub(crate) fn project(
+    mint: u64,
+    dir: &std::path::Path,
+    by: Option<Holder>,
+    handle: gpui::AnyWindowHandle,
+    shell: &gpui::Entity<crate::shell::Shell>,
+    cx: &mut VisualTestContext,
+) -> (ProjectId, PathBuf, PathBuf) {
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let root = std::fs::canonicalize(root).unwrap();
+    let project = Project::new(ProjectId::mint(mint), None, root.clone());
+    let id = project.id.clone();
+    let file = onehand_core::project::file::issues_file(&id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut issue = serde_json::json!({"number": 4, "title": "Ship it", "open_as": "ready"});
+    if let Some(by) = by {
+        issue["held"] = serde_json::json!({"by": by, "since": 1});
+    }
+    let issues = serde_json::json!({"next": 5, "issues": [issue]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    keep_projects(handle, shell, vec![project], cx);
+    (id, root, file)
+}
+
+/// What holds issue 4 of `file`, as written.
+pub(crate) fn holder(file: &std::path::Path) -> Option<Holder> {
+    let kept = onehand_core::issues::load_blocking(file).ok()?;
+    Some(kept.get(4)?.held()?.by.clone())
+}
+
+/// Another task's run.
+pub(crate) fn other() -> Holder {
+    Holder::Task {
+        task: "other".into(),
+        run: "r0".into(),
+    }
+}
+
+/// Take issue 4 of `project` for `by`, and answer what the take came to.
+fn take(project: &ProjectId, by: Holder, cx: &mut VisualTestContext) -> Result<(), String> {
+    let issue = IssueRef {
+        project: project.clone(),
+        number: 4,
+    };
+    let taken = cx.update(|_, cx| cx.spawn(async move |cx| super::take(&issue, by, cx).await));
+    cx.run_until_parked();
+    cx.foreground_executor().block_test(taken)
+}
+
+#[gpui::test]
+fn the_first_taker_holds_and_other_work_is_refused(cx: &mut TestAppContext) {
+    let dir = folder("holds-take");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, _, file) = project(68, &dir, None, handle, &shell, cx);
+    let mine = Holder::Task {
+        task: "t1".into(),
+        run: "t1".into(),
+    };
+    assert_eq!(take(&id, mine.clone(), cx), Ok(()));
+    assert_eq!(holder(&file), Some(mine.clone()));
+    assert_eq!(
+        take(&id, other(), cx),
+        Err("#4 is being worked by another task".to_string())
+    );
+    assert_eq!(holder(&file), Some(mine.clone()), "still the first's");
+    assert_eq!(take(&id, mine, cx), Ok(()), "taken again by the same");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A project with no issues file here, gone or on a host, refuses nothing.
+#[gpui::test]
+fn a_project_with_no_issues_here_refuses_nothing(cx: &mut TestAppContext) {
+    let dir = folder("holds-nowhere");
+    let (_, _, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    assert_eq!(take(&ProjectId::mint(69), other(), cx), Ok(()));
+    let _ = std::fs::remove_dir_all(dir);
+}

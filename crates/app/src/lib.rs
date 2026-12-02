@@ -27,6 +27,7 @@ mod features;
 mod fonts;
 #[cfg(test)]
 mod guards;
+mod holds;
 mod hosts;
 mod icons;
 mod instance;

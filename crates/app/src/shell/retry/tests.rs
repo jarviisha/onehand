@@ -58,6 +58,94 @@ fn a_checks_retry_runs_it_again_at_once(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+mod hold {
+    //! A Retry or Resume of a task on an issue takes it for the run first:
+    //! refused while other work holds it, the task untouched; free, taken.
+
+    use crate::holds::tests::{holder, other, project, until};
+    use crate::shell::rig::{folder, shell};
+    use gpui::TestAppContext;
+    use onehand_core::issues::Holder;
+    use onehand_core::task::{IssueRef, Task};
+    use onehand_core::workflow::{Brief, Setup};
+
+    /// Task `t1` on issue 4 of project `mint`, held by `by` when some, kept
+    /// as one that ran: retried, then how many runs it has, the last one's
+    /// id, and what holds the issue once that has landed.
+    fn retried(
+        mint: u64,
+        by: Option<Holder>,
+        cx: &mut TestAppContext,
+    ) -> (usize, String, Option<Holder>) {
+        let dir = folder(&format!("retry-hold-{mint}"));
+        let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+        let held = by.is_some();
+        let (id, root, file) = project(mint, &dir, by, window, &shell, cx);
+        let template = onehand_core::workflow::builtin::all()
+            .into_iter()
+            .find(|t| t.id == "builtin:branch")
+            .unwrap();
+        let brief = Brief {
+            title: "Issue".into(),
+            body: String::new(),
+            instructions: None,
+            closes: None,
+        };
+        let setup = Setup {
+            repo: root.clone(),
+            dir: root,
+            branch: None,
+            agent: None,
+            check: None,
+            mode: None,
+            forge: None,
+        };
+        let task = Task::new("t1".into(), template.clone(), brief, setup);
+        let issue = IssueRef {
+            project: id,
+            number: 4,
+        };
+        let task = onehand_core::issues::work::fixture::on_issue(task, issue, None);
+        cx.update(|_, cx| crate::task::keep(task, cx));
+        cx.update(|_, cx| crate::task::retry("t1", template, None, window, cx));
+        let runs = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| crate::task::task("t1", cx).unwrap().runs().len())
+        };
+        match held {
+            true => until(cx, |cx| {
+                use gpui_component::WindowExt as _;
+                cx.update(|window, cx| !window.notifications(cx).is_empty())
+            }),
+            false => until(cx, |cx| runs(cx) == 2),
+        }
+        let last = cx.update(|_, cx| {
+            let task = crate::task::task("t1", cx).unwrap();
+            (task.runs().len(), task.runs().last().unwrap().id.clone())
+        });
+        let landed = holder(&file);
+        let _ = std::fs::remove_dir_all(dir);
+        (last.0, last.1, landed)
+    }
+
+    #[gpui::test]
+    fn a_retry_after_the_issue_went_to_other_work_is_refused(cx: &mut TestAppContext) {
+        let (runs, _, held) = retried(73, Some(other()), cx);
+        assert_eq!(runs, 1, "the task keeps its runs");
+        assert_eq!(held, Some(other()));
+    }
+
+    #[gpui::test]
+    fn a_retry_on_a_free_issue_takes_it_for_the_new_run(cx: &mut TestAppContext) {
+        let (runs, run, held) = retried(74, None, cx);
+        assert_eq!(runs, 2);
+        let by = Holder::Task {
+            task: "t1".into(),
+            run,
+        };
+        assert_eq!(held, Some(by));
+    }
+}
+
 mod issue {
     //! The way back from a task to its issue: shown in the Workbench's Issues
     //! mode, or said why not.

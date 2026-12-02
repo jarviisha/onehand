@@ -3,6 +3,7 @@
 
 use crate::task::Placed;
 use gpui::App;
+use onehand_core::issues::link;
 use onehand_core::task::{Launch, Starting};
 use onehand_core::workflow::{Brief, Template};
 use std::path::PathBuf;
@@ -56,7 +57,9 @@ pub(crate) async fn start_task(
     start_task_as(onehand_core::task::new_id(), window, shell, starting, cx).await
 }
 
-/// [`start_task`], its task named `id`, minted by the caller.
+/// [`start_task`], its task named `id`, minted by the caller. One naming an
+/// issue takes it first, before anything is made: refused, it makes
+/// nothing; failing before its task is kept, it gives the issue back.
 pub(crate) async fn start_task_as(
     id: String,
     window: gpui::AnyWindowHandle,
@@ -64,6 +67,32 @@ pub(crate) async fn start_task_as(
     starting: Starting,
     cx: &mut gpui::AsyncApp,
 ) -> Result<(String, Placed), String> {
+    let issue = starting.issue.clone();
+    if let Some(issue) = &issue
+        && let Err(why) = crate::holds::take(issue, link::take_for(&id, &id), cx).await
+    {
+        return Ok((id, Placed::Refused(why)));
+    }
+    let placed = place(&id, window, shell, starting, cx).await;
+    let kept = cx.update(|cx| crate::task::task(&id, cx).is_some());
+    if let Some(issue) = issue.filter(|_| !kept) {
+        cx.update(|cx| {
+            let back = link::give_back(issue.number, &id);
+            let what = format!("Giving #{} back", issue.number);
+            crate::holds::write(&issue, back, &what, cx);
+        });
+    }
+    Ok((id, placed?))
+}
+
+/// Start `starting` as task `id`, and answer where it landed.
+async fn place(
+    id: &str,
+    window: gpui::AnyWindowHandle,
+    shell: gpui::Entity<crate::shell::Shell>,
+    starting: Starting,
+    cx: &mut gpui::AsyncApp,
+) -> Result<Placed, String> {
     let told = cx.update(|cx| {
         let shell = shell.read(cx);
         let found = shell.run_preflight(
@@ -77,12 +106,9 @@ pub(crate) async fn start_task_as(
         let check = shell.check_of(&starting.project);
         let first = crate::shell::first_agent(cx);
         let launch = Launch::off_screen(&found, starting, check, first);
-        crate::task::start_off_screen(id.clone(), launch, window, cx)
+        crate::task::start_off_screen(id.to_string(), launch, window, cx)
     });
-    let placed = told
-        .await
-        .map_err(|_| "the task did not start".to_string())?;
-    Ok((id, placed))
+    told.await.map_err(|_| "the task did not start".to_string())
 }
 
 #[cfg(test)]

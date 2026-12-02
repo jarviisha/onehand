@@ -34,18 +34,25 @@ impl TakenUp {
         }
     }
 
-    /// The session is as `chat` says: the file and the change to write in
-    /// it, the first time its conversation is named, and never again.
-    #[must_use = "the change is to be written"]
-    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change)> {
+    /// The session is as `chat` says: the file and the changes to write in
+    /// it, the first time its conversation is named, and never again: the
+    /// note, and the session's hold naming that conversation.
+    #[must_use = "the changes are to be written"]
+    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Vec<Change>)> {
         let session = chat.session_id.clone().filter(|_| !self.told)?;
         self.told = true;
-        let change = Change::TakenUp {
+        let named = Change::Take {
+            number: self.number,
+            by: Holder::Session {
+                conversation: Some(session.clone()),
+            },
+        };
+        let note = Change::TakenUp {
             number: self.number,
             text: TAKEN_UP_HERE.to_string(),
             session,
         };
-        Some((self.file.clone(), change))
+        Some((self.file.clone(), vec![note, named]))
     }
 }
 

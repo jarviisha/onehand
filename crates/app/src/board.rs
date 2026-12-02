@@ -535,8 +535,9 @@ fn start(
 /// Start run `run` of `template` on task `task`, which works `issue` of
 /// `project` and entered column `column`, and report where it landed: on
 /// the work as its last run left it, with what a new task of the board takes
-/// now. A refusal (another branch checked out, its worktree removed, the
-/// task at work or gone) made no run, and is said by its landing.
+/// now, the issue taken for that run first. A refusal (the issue held by
+/// other work, another branch checked out, its worktree removed, the task at
+/// work or gone) made no run, and is said by its landing.
 #[allow(clippy::too_many_arguments)]
 fn next_run(
     project: ProjectId,
@@ -565,7 +566,23 @@ fn next_run(
     };
     let (dir, end) = (last.setup.dir.clone(), last.last_mark().map(str::to_string));
     let check = shell.read(cx).check_of(&last.setup.repo);
+    let held = IssueRef {
+        project: project.clone(),
+        number: issue,
+    };
     cx.spawn(async move |cx| {
+        // Taken first: refused, the row reads *Did not start* with why.
+        let by = onehand_core::issues::link::take_for(&task, &run);
+        if let Err(why) = crate::holds::take(&held, by, cx).await {
+            let landed = Input::Landed {
+                id: project,
+                issue,
+                task,
+                kept: false,
+                result: Err(why),
+            };
+            return cx.update(|cx| handle(landed, cx));
+        }
         let against = match end {
             Some(end) => cx
                 .background_executor()
@@ -653,7 +670,7 @@ fn holding(
 }
 
 /// Where project `project`'s board works and where it keeps its issues.
-fn local(project: &ProjectId, cx: &App) -> Option<(PathBuf, PathBuf)> {
+pub(crate) fn local(project: &ProjectId, cx: &App) -> Option<(PathBuf, PathBuf)> {
     board::local(Shared::global(cx).projects.get(project)?).ok()
 }
 

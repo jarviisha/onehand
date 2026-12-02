@@ -86,10 +86,12 @@ task and run first, and the start is asked only once that write is answered; a w
 puts the board back and starts nothing. While it is on its way the start is counted as running
 (`BoardDrive::starting`), held in memory and never written.
 
-- **A start refused** (no brief, no worktree, no place, another branch checked out, its worktree
-  removed, no window holding the project) before a run was made is said in a notification, *Could
+- **A start refused** (no brief, its issue held by other work, no worktree, no place, another
+  branch checked out, its worktree removed, no window holding the project) before a run was made is said in a notification, *Could
   not start #N from the board: <why>* (`Signal::NotStarted`), and its row reads *Did not start*,
-  offering *Start* again. Nothing starts it by itself.
+  offering *Start* again. Nothing starts it by itself. A start and a next run each take the issue
+  first, before anything is made, so a board's start and another's on the same issue never both
+  run: the later one is refused with *#N is being worked by another task*.
 - **A task that could not start once made** (no agent, no session) fails as an unwatched task
   does, said by its own start and no second notification. It holds its issue in its column.
 - **An entry naming a task that is not there**, with no start on its way, is kept: it reads as a
