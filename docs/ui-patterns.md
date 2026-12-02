@@ -341,6 +341,14 @@ large or its list overfull. Each came from a fault seen in the app.
   `a_projects_hover_carries_every_part_the_row_cut` for the two that build their words apart;
   picture, with a hover, elsewhere. `docs/known-gaps.md` lists where it does not hold yet.
 
+#### L-14 A dialog never runs past the window
+
+- When: a dialog holds more than the window has room for.
+- Then: it stays inside the window, its body scrolling while its title and its footer stay in
+  view. Its buttons go in the library's footer (`.footer(..)`), never at the end of its body,
+  so a short window never pushes them out of reach.
+- Checked by: picture at the smallest window (L-01); review for the footer.
+
 ### Pages
 
 #### K-10 Every page names itself in its head
@@ -642,7 +650,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a read runs before content can show.
 - Then: one meta line where the content will appear, naming the work and ending on an
-  ellipsis: *Reading the workflows…*. A panel never sits blank while a read runs.
+  ellipsis: *Reading the workflows…*. A panel never sits blank once its line is due (S-14).
 - Checked by: review.
 
 #### S-03 An action in flight shows on the button that started it
@@ -651,6 +659,16 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: `.loading(true)` on that button, which refuses a second press; its label stays. A
   `Spinner` stands only inside a line or a control already on screen.
 - Checked by: review.
+
+#### S-14 Waiting that ends at once never shows
+
+- When: a read or an action may finish before a person could read that it started.
+- Then: its meta line (S-02) or its button's spinner (S-03) shows only once the work has run a
+  fifth of a second, and once shown it stays at least two fifths, so a quick answer never
+  flashes a line. Until it shows, the place stays empty at the geometry its content will take
+  (S-01). The button that started the work refuses a second press at once, whether its spinner
+  shows yet or not.
+- Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
 
 ### Immediate feedback
 
@@ -706,6 +724,19 @@ large or its list overfull. Each came from a fault seen in the app.
   nothing; what the library's own overlays and controls do themselves; a field's caret.
 - Checked by: review.
 
+#### S-15 What moves on its own stands still when the person asks
+
+- When: the person has asked for less motion (*Reduce motion*).
+- Then: every motion S-08 allows that runs by itself stands still: a `Spinner` stays as its
+  still mark, the band over what runs is not drawn, and the words keep their ink. The library's
+  dialogs, popovers, sheets and toasts open and close without their motion. A motion the app
+  draws goes through gpui's `with_animation`, which reads the same flag, or asks
+  `cx.reduce_motion()` itself.
+- Unless: a field's caret.
+- Checked by: tests `the_band_crosses_the_text_then_rests` for the band at rest,
+  `a_failed_motion_write_puts_it_back_and_says_once` for the setting; review for a motion the
+  app draws.
+
 ### Nothing to show
 
 #### S-09 An empty view says so in one meta line
@@ -728,11 +759,14 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: an action a person started fails.
 - Then: an `error` toast: *<What> failed: <why>*. One failure is said once: a toast or a
-  line, never both, and a log line alone is not enough.
+  line, never both, and a log line alone is not enough. Where the person can do something
+  about it from here (try again, open the setting at fault, sign in), the toast carries that
+  one way out as its button, and stays until it is answered or closed.
 - Unless: a condition that stands until something answers it (a save refused because the
   file changed on disk, an editor that would not start) is a `status_line` under the view, in
-  the ink of its state, cleared by whatever answers it.
-- Checked by: review.
+  the ink of its state, cleared by whatever answers it; its way out stands beside its words on
+  the secondary fill (C-07).
+- Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
 
 #### S-11 A press that cannot act yet refuses, and says nothing else
 
@@ -827,6 +861,19 @@ Keyboard focus and its ring are T-24.
   hands the keys back to its region on Esc.
 - Checked by: review.
 
+#### W-11 What the pointer reaches, the keys reach
+
+- When: a view offers an action or a place to go.
+- Then: the keys reach it as well: by a command (W-01), by the keys of the list it stands in
+  (K-17), or by Tab, which walks a region's controls in the order they read, start to end and
+  top to bottom, Shift+Tab walking back. Tab never stays stuck: a layer keeps it inside until
+  the layer closes (W-04), a live grid gives it to its program, and anywhere else it moves
+  on. Nothing is reached by hover alone: what a hover shows, the keyboard's row shows too
+  (K-24).
+- Unless: a drag whose result another control gives as well (a menu's *Move to…*) needs no
+  key of its own.
+- Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
+
 ### Words
 
 #### W-07 Sentence case, and no period on a short line
@@ -856,3 +903,23 @@ Keyboard focus and its ring are T-24.
 - When: a thing is named on screen.
 - Then: by its term in `CONTEXT.md`, never by one of its _Avoid_ words.
 - Checked by: review.
+
+#### W-12 A button says what it does
+
+- When: a button acts or answers.
+- Then: its words are the verb of what it does, its object added where the verb alone could
+  mean two things: *Save*, *Run task*, *Retry*, *Add build host…*. An answer says what it
+  agrees to; a button never reads *OK*, *Yes*, *No*, *Submit*, *Confirm* or *Done*.
+  *Continue* lets what stopped and waits go on: a turn ended at its limit, a step held for
+  approval.
+- Unless: *Close* puts away what only shows something (W-09).
+- Checked by: guard `a_button_says_what_it_does` for the words it bans; review for the rest.
+
+#### W-13 Counts, units and separators read one way
+
+- When: a number, a unit or several parts of one line are put on screen.
+- Then: a count is in numerals and agrees with its noun: *1 worker*, *3 workers*. A size
+  stands a space from its unit (*12 MB*); a duration or an age is written close, as the
+  clock draws it (*45s*, *3m*, *2h*). Parts of one line that stand side by side are parted
+  by ` · `; a sentence joins its clauses with a comma, a semicolon or a colon, never a dash.
+- Checked by: guard `on_screen_words_take_no_dash` for the dash; review for the rest.

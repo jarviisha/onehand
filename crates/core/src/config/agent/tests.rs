@@ -109,7 +109,7 @@ fn a_missing_binary_is_said_and_nothing_is_launched() {
     };
     assert_eq!(
         spec.launch(Some(empty.as_os_str())).unwrap_err(),
-        "`codex` is not on this machine — install it again, or remove Codex in Settings ▸ Agents"
+        "`codex` is not on this machine: install it again, or remove Codex in Settings ▸ Agents"
     );
 }
 

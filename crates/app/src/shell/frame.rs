@@ -223,7 +223,7 @@ impl Shell {
                         IconName::PanelBottom,
                         match live {
                             true => {
-                                "A command is running in a shell here — show or hide the terminal"
+                                "A command is running in a shell here; show or hide the terminal"
                             }
                             false => "Show or hide the terminal",
                         },

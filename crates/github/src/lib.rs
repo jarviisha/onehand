@@ -488,7 +488,7 @@ fn over_https_blocking(
         Err(err) => format!("git {verb} {err}"),
     };
     Err(format!(
-        "{over_origin} — and over HTTPS with gh's sign-in: {why}"
+        "{over_origin}, and over HTTPS with gh's sign-in: {why}"
     ))
 }
 
@@ -557,7 +557,7 @@ impl Account {
                     .to_string(),
             ),
             Self::SignedOut => {
-                Some("`gh` is not signed in to GitHub — run `gh auth login`".to_string())
+                Some("`gh` is not signed in to GitHub: run `gh auth login`".to_string())
             }
             Self::Unreachable(why) => Some(format!("could not reach GitHub: {why}")),
         }

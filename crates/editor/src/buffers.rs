@@ -132,7 +132,7 @@ pub(crate) fn file_bar(
         // to learn.
         let rel = file.path.strip_prefix(root).unwrap_or(&file.path);
         let hint = SharedString::from(match file.dirty {
-            true => format!("{} — unsaved changes", rel.display()),
+            true => format!("{} · unsaved changes", rel.display()),
             false => rel.display().to_string(),
         });
         let trigger =
@@ -283,10 +283,10 @@ pub(crate) fn standing_line(standing: &Standing) -> String {
         // sends the user looking for a diff that does not exist, and the second
         // press recreates the file rather than overwriting one.
         Standing::Gone { label } => format!(
-            "{label} no longer exists on disk — nothing was written. Save again to recreate it."
+            "{label} no longer exists on disk, so nothing was written. Save again to recreate it."
         ),
         Standing::Changed { label } => {
-            format!("{label} changed on disk — nothing was written. Save again to overwrite.")
+            format!("{label} changed on disk, so nothing was written. Save again to overwrite.")
         }
     }
 }

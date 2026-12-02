@@ -111,7 +111,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                 match spec.launch(Some(std::ffi::OsStr::new(""))) {
                     Err(why) if spec.preset().is_some() => why,
                     _ => format!(
-                        "{} was not found — check the command, or give its full path",
+                        "{} was not found: check the command, or give its full path",
                         spec.command
                     ),
                 },

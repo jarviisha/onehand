@@ -30,7 +30,7 @@ they size.
 | Checker | What it is |
 |---|---|
 | lint | a call banned outside a named place, in `clippy.toml` |
-| guard | a scan of the sources, in `crates/app/src/guards.rs` and `guards/visual.rs` |
+| guard | a scan of the sources, in `crates/app/src/guards.rs`, `guards/visual.rs` and `guards/words.rs` |
 | test | a test named here: a view drawn under strain, a contrast, a value |
 | picture | the changed view driven in the headless session and read by a reviewer that did not write the change (the `ui` skill, *The reviewers*) |
 | owner | taste: a value, a place for a thing; settled in the running app before the documents |
@@ -67,7 +67,8 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
 7. **Calm and immediate.** What a person changes shows at once, and the work behind it follows.
    Nothing moves for show: the motions are a `Spinner` on work still running and, in the
    transcript, the band crossing the words of what runs, beside what the
-   library's own overlays and controls do (*Components*). `docs/ui-patterns.md` (*Immediate feedback*, *Motion*) holds how.
+   library's own overlays and controls do (*Components*), and they stand still when the person
+   asks for less motion. `docs/ui-patterns.md` (*Immediate feedback*, *Motion*) holds how.
 
 ## Layout
 

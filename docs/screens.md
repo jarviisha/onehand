@@ -300,10 +300,10 @@ number anywhere in the conversation, and each row's `Kbd` names the Alt one, whi
 wherever the caret is. The footer's answers answer to Alt anywhere in the conversation too: a permission's
 Alt+Y once, Alt+A always, Alt+N deny (refusing once where the agent offers both refusals,
 and only that button carries the key); a question's Alt+Enter on, Alt+S skip.
-A question's forward answer (*Next*, *Submit* on the last) refuses until the question showing
+A question's forward answer (*Next*, *Send* on the last) refuses until the question showing
 has an answer. On a multi-select none is an answer: moving on with nothing picked sends an empty
 list, where *Skip* sends no answer for it. A card asking one pick-one question answers on the
-pick, so its footer holds *Skip* alone, and *Submit* beside it once an answer is typed; every
+pick, so its footer holds *Skip* alone, and *Send* beside it once an answer is typed; every
 question card carries *Skip*, so passing on one never takes *Stop*.
 
 ## Docks
@@ -705,7 +705,7 @@ room and leaves the terminal as it is.
   ↓ too, never while a field holds the caret) or closes it (Esc closes it before the editor);
   then its kind, id and label on one line, then its kind's fields (an agent step's prompt
   growing with what is written, *Write larger…* under it opening it in a dialog the width of a
-  page, with what a prompt may use, *Cancel* and *Done*). With none open it says *Pick a step to
+  page, with what a prompt may use, *Cancel* and *Use prompt*). With none open it says *Pick a step to
   change it*. Where the three do not fit, the first two stack into one column; where two do not
   either, the steps stand alone and an open step takes their place under *Steps* (back). Going
   back to the cards over unsaved changes asks first. Along the page's foot, the whole width,
@@ -727,7 +727,8 @@ under the head holds the nav beside a readable page; else one at a time: the nav
 whole width, and a row picked there, or a way in that opens a sub-page (*Project settings…*, *Open
 the agent settings*), shows the sub-page alone under *Settings* (back) and its name. Back shows the
 nav again, the same row picked and the keyboard on Settings; Esc does neither. Every button there is secondary:
-Settings holds no primary. The Projects page, its scope *Project*, shows one project of the
+Settings holds no primary. The Appearance page, its scope *App*, holds the theme's track
+(*System*, *Light*, *Dark*) and *Reduce motion*. The Projects page, its scope *Project*, shows one project of the
 window whose sessions run here, a worker's row aside: *Project*, a menu of them (capped at 50,
 *N more not shown*), the one last picked while the window still has it, else the first; then one
 box with its *Check command* field, *Build hosts* (one row per host the project builds on, at

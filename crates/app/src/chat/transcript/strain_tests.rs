@@ -1,7 +1,7 @@
 //! A parked card's answers in a narrow pane and a zoomed one: they stand on
 //! one line while they fit, and past that they wrap whole, never cut, since
 //! a cut grant is one nobody can read the reach of. A question card's two
-//! answers, Skip and Submit, fit the narrowest pane at every zoom, so only
+//! answers, Skip and Send, fit the narrowest pane at every zoom, so only
 //! their one line is held.
 
 use crate::shell::rig::strain::{

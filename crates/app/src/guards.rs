@@ -247,6 +247,9 @@ fn documents() -> Vec<(String, String)> {
 mod visual;
 
 #[cfg(test)]
+mod words;
+
+#[cfg(test)]
 mod tests {
     use super::{documents, sources, ui_sources, workspace_root, workspace_sources};
 

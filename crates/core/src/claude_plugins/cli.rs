@@ -85,7 +85,7 @@ impl Scope {
     pub fn meaning(self) -> &'static str {
         match self {
             Scope::User => "Every project on this machine",
-            Scope::Project => "This project, in .claude/settings.json — committed with it",
+            Scope::Project => "This project, in .claude/settings.json, committed with it",
             Scope::Local => "This project on this machine, in .claude/settings.local.json",
         }
     }

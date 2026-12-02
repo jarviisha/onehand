@@ -13,6 +13,7 @@ pub fn shown(control: &mut ControlDrive, value: &Value) {
             control.set_outside(*on);
         }
         Value::Appearance(_)
+        | Value::ReduceMotion(_)
         | Value::Agents
         | Value::Hosts
         | Value::TelegramOn(_)

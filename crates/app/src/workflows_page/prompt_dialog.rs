@@ -1,7 +1,7 @@
 //! A step's prompt written in a dialog the size of a page, for a prompt too
 //! long to write in the form's field.
 //!
-//! **A copy, written back on *Done*.** The dialog holds a field of its own
+//! **A copy, written back on *Use prompt*.** The dialog holds a field of its own
 //! filled from the step's: one field's state drawn in two places at once
 //! would have both lay it out, and *Cancel* leaves the step as it was.
 
@@ -57,7 +57,7 @@ pub(super) fn open(
                 crate::controls::action("prompt-dialog-done")
                     .short()
                     .primary()
-                    .label("Done")
+                    .label("Use prompt")
                     .on_click(done)
             }));
         dialog

@@ -320,7 +320,7 @@ impl Composer {
                             }
                             (None, None) => plate.tooltip(onehand_ui::tip(move |window, cx| {
                                 let tip = match unavailable {
-                                    true => format!("{name} could not be read — remove it"),
+                                    true => format!("{name} could not be read; remove it"),
                                     false => format!("{name}{size}"),
                                 };
                                 gpui_component::tooltip::Tooltip::new(tip).build(window, cx)
@@ -479,7 +479,7 @@ impl Composer {
             // exists once there are more attachments than the manager draws.
             .when(hidden > 0, |popup| {
                 popup.child(more_text(cx).child(format!(
-                    "{hidden} more — remove visible items to reveal them"
+                    "{hidden} more; remove visible items to reveal them"
                 )))
             })
     }

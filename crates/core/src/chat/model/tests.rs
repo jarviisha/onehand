@@ -970,7 +970,7 @@ fn single_select_replaces_multi_select_toggles() {
 }
 
 /// The card's forward button: enabled by *this* question carrying an
-/// answer, and reading Submit only on the last one.
+/// answer, and reading Send only on the last one.
 #[test]
 fn forward_needs_this_question_answered_and_ends_on_the_last() {
     let mut a = ask_item();
@@ -980,7 +980,7 @@ fn forward_needs_this_question_answered_and_ends_on_the_last() {
     assert!(a.field_answered(0));
     // Question one being answered says nothing about question two.
     assert!(!a.field_answered(1));
-    assert!(a.is_last(1), "the second of two is where Submit appears");
+    assert!(a.is_last(1), "the second of two is where Send appears");
 }
 
 #[test]

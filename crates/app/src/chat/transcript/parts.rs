@@ -39,7 +39,7 @@ const MAX_BLOCKING_BODY_H: Rems = rems(16.);
 /// bodies are exactly as long as the agent made them — sixty lines of shell, a
 /// dozen options each running to a paragraph — and both cards end in the buttons
 /// that are the only way past them. Left to grow, the card is taller than the
-/// pane and Allow, Deny and Submit sit below the bottom edge of a transcript
+/// pane and Allow, Deny and Send sit below the bottom edge of a transcript
 /// that has already scrolled itself as far as it goes: the one block nothing
 /// proceeds without becomes the one block that cannot be answered.
 ///
