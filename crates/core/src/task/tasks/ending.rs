@@ -138,6 +138,9 @@ impl<W: Copy> TasksDrive<W> {
     /// how it ended, then give its place up.
     pub(super) fn let_go(&mut self, id: &str, fx: &mut Vec<Effect<W>>) {
         if let Some(task) = self.task(id) {
+            // Before the board's word, so the run's report reaches its issue
+            // before anything the board does on hearing it.
+            fx.extend(issue_ended(task).map(Effect::Signal));
             match &task.origin {
                 Some(Origin::Schedule { name, .. }) => {
                     let said = task.ended_said().unwrap_or_else(|| "ended".to_string());
@@ -160,6 +163,21 @@ impl<W: Copy> TasksDrive<W> {
         }
         self.release(id, fx);
     }
+}
+
+/// What `task`'s end tells the issue it was started on, whoever started it:
+/// nothing for a task on none, or before a run of it ended.
+fn issue_ended<W>(task: &Task) -> Option<Signal<W>> {
+    let issue = task.issue()?;
+    let run = task.runs.last()?;
+    Some(Signal::IssueEnded {
+        issue,
+        task: task.id.clone(),
+        run: run.id.clone(),
+        outcome: run.outcome.clone()?,
+        session: run.session.clone(),
+        pull: run.pull_request.clone(),
+    })
 }
 
 /// Whether a check that ended as `run` passed; `None` when it was stopped

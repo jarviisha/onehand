@@ -4,6 +4,7 @@
 //! on scratch repositories.
 
 pub(crate) mod harness;
+mod holds;
 mod lanes;
 mod rooms;
 mod schedule;

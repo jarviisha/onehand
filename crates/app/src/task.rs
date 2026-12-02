@@ -404,7 +404,13 @@ pub(crate) fn work_of_file(
     let Some(t) = cx.try_global::<Tasks>() else {
         return Default::default();
     };
-    onehand_core::issues::work::of_file(file, t.tasks().iter(), |task| t.working(task.id()))
+    // The issues file, and so its holds, is the view's; none is passed here yet.
+    onehand_core::issues::work::of_file(
+        file,
+        t.tasks().iter(),
+        |task| t.working(task.id()),
+        |_| None,
+    )
 }
 
 /// The session task `id`'s run is on, with the window that holds it, if a

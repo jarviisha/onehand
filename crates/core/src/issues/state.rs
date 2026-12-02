@@ -197,7 +197,8 @@ impl Issues {
     /// left alone; held by that task, the hold goes. An open one is closed
     /// as *Done*, unless the file is kept in step with that forge and the
     /// issue is linked to it: then it is left open at *In review*, for the
-    /// forge's own close, which merging its work makes, to bring *Done*. One never published has no close to wait for.
+    /// forge's own close, which merging its work makes, to bring *Done*. One
+    /// never published has no close to wait for.
     /// Later than any mark a person made on its way there, it stands over
     /// it; one closed already, or gone, is left alone.
     pub(crate) fn board_done(

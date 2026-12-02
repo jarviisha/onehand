@@ -327,6 +327,10 @@ pub struct Run {
     /// The pull request its pull request step opened or took up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pull_request: Option<PrOpened>,
+    /// The conversation a person took the run over in, when the run ended
+    /// taken over and its session had named one: where its issue passes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
     /// The name of the board's column it started in, when a board started
     /// it there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -369,11 +373,27 @@ impl Run {
             outcome: None,
             failure: None,
             pull_request: None,
+            session: None,
             column: None,
             handover: None,
             awaiting: Await::Nothing,
             extend_text: None,
         }
+    }
+
+    /// The run, ended, was in the session whose conversation is
+    /// `conversation`, if named: kept only when a person took it over.
+    pub(crate) fn ended_in(&mut self, conversation: Option<String>) {
+        self.session = match self.outcome {
+            Some(Outcome::Stopped(Stop::TakenOver)) => conversation,
+            Some(
+                Outcome::Done
+                | Outcome::Stopped(Stop::ByPerson | Stop::TimedOut | Stop::LinkLost | Stop::Closed)
+                | Outcome::Exhausted { .. }
+                | Outcome::Failed(_),
+            )
+            | None => None,
+        };
     }
 
     /// What the run failed on, once it ended failed; a run from before the

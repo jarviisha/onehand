@@ -123,6 +123,25 @@ fn a_session_take_on_its_own_hold_names_its_conversation() {
 }
 
 #[test]
+fn a_session_take_on_a_hold_of_another_named_conversation_is_refused() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    let named = |c: &str| Holder::Session {
+        conversation: Some(c.into()),
+    };
+    take(&mut issues, named("c1"), 2).unwrap();
+    let before = issues.clone();
+    let refused = Err("#1 is being worked by a session".to_string());
+    assert_eq!(take(&mut issues, named("c2"), 3), refused);
+    assert_eq!(
+        take(&mut issues, Holder::Session { conversation: None }, 3),
+        refused,
+        "a session not named yet is another"
+    );
+    assert_eq!(issues, before);
+    assert_eq!(take(&mut issues, named("c1"), 4), Ok(Applied::Already(1)));
+}
+
+#[test]
 fn a_take_by_the_same_task_replaces_its_run() {
     let mut issues = held_ready();
     issues
@@ -278,6 +297,21 @@ fn a_guarded_release_lets_go_only_its_own_task() {
     );
     assert_eq!(holder(&issues), None);
     assert_eq!(issues.get(1).unwrap().notes.len(), notes, "silently");
+}
+
+#[test]
+fn a_guarded_release_of_a_free_issue_is_already_and_of_a_missing_one_stale() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(
+        release(&mut issues, Some("t1"), false),
+        Ok(Applied::Already(1))
+    );
+    let missing = Change::Release {
+        number: 9,
+        task: Some("t1".into()),
+        at_work: false,
+    };
+    assert_eq!(missing.apply(&mut issues, 9), Ok(Applied::Stale(9)));
 }
 
 #[test]

@@ -3,6 +3,7 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
+use super::Holder;
 use crate::project::file::issues_file;
 use crate::task::work::Work;
 use crate::task::{Group, PrAsk, Task, Working};
@@ -32,7 +33,8 @@ pub struct Worked {
 /// All the work on one issue.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnIssue {
-    /// The task last moved.
+    /// The task holding the issue; with no hold, the task last moved; none
+    /// while a session holds it.
     pub in_hand: Option<Worked>,
     /// The others, newest first, at most [`EARLIER_SHOWN`].
     pub earlier: Vec<Worked>,
@@ -74,11 +76,12 @@ pub type ByNumber = BTreeMap<u64, OnIssue>;
 /// The work on each issue kept in `file`, from the tasks that name one of
 /// its project's issues. `working` says what a task is doing, and is asked
 /// only of those tasks, since telling it may cost the caller a look at a
-/// live run.
+/// live run; `held`, what holds issue `n`, if anything.
 pub fn of_file<'a>(
     file: &Path,
     tasks: impl Iterator<Item = &'a Task>,
     working: impl Fn(&Task) -> Option<Working>,
+    held: impl Fn(u64) -> Option<Holder>,
 ) -> ByNumber {
     let mut found: BTreeMap<u64, Vec<(&Task, Option<Working>)>> = BTreeMap::new();
     for task in tasks {
@@ -93,6 +96,17 @@ pub fn of_file<'a>(
         .into_iter()
         .map(|(number, mut tasks)| {
             tasks.sort_by_key(|(task, _)| std::cmp::Reverse(task.recency()));
+            // The holder first: a session's hold puts no task in hand.
+            let session = match held(number) {
+                Some(Holder::Task { task, .. }) => {
+                    if let Some(at) = tasks.iter().position(|(t, _)| t.id == task) {
+                        tasks[..=at].rotate_right(1);
+                    }
+                    false
+                }
+                Some(Holder::Session { .. }) => true,
+                None => false,
+            };
             let mut worked = tasks.into_iter().map(|(task, working)| Worked {
                 task: task.id.clone(),
                 run: task.runs.last().map(|r| r.id.clone()).unwrap_or_default(),
@@ -107,7 +121,7 @@ pub fn of_file<'a>(
                 kept: task.runs.last().and_then(|r| r.pull_request.clone()),
                 moved: task.recency().0,
             });
-            let in_hand = worked.next();
+            let in_hand = if session { None } else { worked.next() };
             let earlier: Vec<Worked> = worked.collect();
             let earlier_left_out = earlier.len().saturating_sub(EARLIER_SHOWN);
             let earlier = earlier.into_iter().take(EARLIER_SHOWN).collect();

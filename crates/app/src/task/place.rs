@@ -487,6 +487,8 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
             run,
             outcome,
         } => crate::board::ended(project, issue, task, run, outcome, cx),
+        // What the work owes its issue is not written from here yet.
+        Signal::IssueEnded { .. } | Signal::IssueLetGo { .. } => {}
         Signal::DismissFailed { window, why } => {
             toast(window, crate::toast::failed("Dismissing the task", why), cx)
         }

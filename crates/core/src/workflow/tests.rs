@@ -1270,6 +1270,22 @@ fn only_an_ending_nobody_chose_needs_attention() {
     }
 }
 
+/// A run a person took over keeps the conversation it ended in, written
+/// and read back; one that ended any other way keeps none.
+#[test]
+fn a_taken_over_run_keeps_its_conversation() {
+    let mut run = Run::new("r1".into(), checkout(), brief(), setup(None));
+    run.outcome = Some(Outcome::Stopped(Stop::TakenOver));
+    run.ended_in(Some("c1".into()));
+    assert_eq!(run.session.as_deref(), Some("c1"));
+    let read: Run = serde_json::from_str(&serde_json::to_string(&run).unwrap()).unwrap();
+    assert_eq!(read.session.as_deref(), Some("c1"));
+    run.outcome = Some(Outcome::Done);
+    run.ended_in(Some("c1".into()));
+    assert_eq!(run.session, None);
+    assert!(!serde_json::to_string(&run).unwrap().contains("\"session\""));
+}
+
 /// A checkout run that passed its plan and its approval, then ran out of
 /// misses at the change.
 fn exhausted_at_implement() -> Run {

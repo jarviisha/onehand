@@ -185,6 +185,21 @@ fn place_into_done_is_said_once_read() {
     assert_eq!(d.entered[&id()].get(&4), Some(&None), "with no task");
 }
 
+/// An entry its task worked, placed into Done by a person, enters Done
+/// naming that task, so the issue's hold of that task goes with it.
+#[test]
+fn place_into_done_names_the_task_that_worked_it() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.columns[1].entries.push(Entry {
+        issue: 4,
+        task: Some("t".into()),
+        ..Entry::default()
+    });
+    let mut d = drive(board);
+    d.place(&id(), 4, None, None, false, now()).unwrap();
+    assert_eq!(d.entered[&id()].get(&4), Some(&Some("t".to_string())));
+}
+
 #[test]
 fn start_on_a_press_goes_ahead_past_a_full_team() {
     let mut board = Board::made("a".into(), 1, &[], 1);

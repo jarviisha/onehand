@@ -74,6 +74,8 @@ fn name<W>(e: &Effect<W>) -> &'static str {
             Signal::CheckEnded { .. } => "Signal::CheckEnded",
             Signal::ScheduleEnded { .. } => "Signal::ScheduleEnded",
             Signal::BoardEnded { .. } => "Signal::BoardEnded",
+            Signal::IssueEnded { .. } => "Signal::IssueEnded",
+            Signal::IssueLetGo { .. } => "Signal::IssueLetGo",
             Signal::DismissFailed { .. } => "Signal::DismissFailed",
             Signal::NotRemoved { .. } => "Signal::NotRemoved",
             Signal::Removed { .. } => "Signal::Removed",
@@ -526,6 +528,146 @@ fn board_task_end_signals_board_ended() {
             "{fx:?}"
         );
     }
+}
+
+/// Task `id` titled so, started on issue `number` of project p1 by `origin`.
+fn on_issue(id: &str, origin: Option<Origin>, number: Option<u64>) -> Task {
+    Task {
+        origin,
+        issue: number.map(|number| crate::task::IssueRef {
+            project: serde_json::from_str("\"p1\"").unwrap(),
+            number,
+        }),
+        ..titled(id, "Issue", "/a")
+    }
+}
+
+/// The signals among `fx` about task `id`'s issue.
+fn issue_said(fx: &[Effect<Win>]) -> Vec<&Signal<Win>> {
+    fx.iter()
+        .filter_map(|e| match e {
+            Effect::Signal(s @ (Signal::IssueEnded { .. } | Signal::IssueLetGo { .. })) => Some(s),
+            Effect::Signal(_)
+            | Effect::Save(_)
+            | Effect::SaveDismissed(_)
+            | Effect::Remove(_)
+            | Effect::DropMarks { .. }
+            | Effect::FindPlace { .. }
+            | Effect::Drive { .. }
+            | Effect::WatchDrain { .. }
+            | Effect::Pin { .. }
+            | Effect::Cut(_)
+            | Effect::Keep(_)
+            | Effect::Defer(_)
+            | Effect::Told { .. }
+            | Effect::JudgeRemoval(_)
+            | Effect::ConfirmRemoval { .. }
+            | Effect::RemoveWorktree { .. }
+            | Effect::CloseSession { .. }
+            | Effect::GiveRoom { .. }
+            | Effect::RoomFreed { .. }
+            | Effect::Refresh => None,
+        })
+        .collect()
+}
+
+/// A task started on an issue by a tool, or by a person, tells its issue
+/// how its run ended, its conversation and pull request with it; one on no
+/// issue tells nothing.
+#[test]
+fn a_task_on_an_issue_says_its_end_whoever_started_it() {
+    for (origin, number) in [(Some(Origin::Tool), Some(7)), (None, Some(7)), (None, None)] {
+        let mut tasks = TasksDrive::default();
+        tasks.add(on_issue("1", origin.clone(), number));
+        ask(&mut tasks, "1", "/a");
+        let mut run = tasks.task("1").unwrap().runs[0].clone();
+        let id = run.id.clone();
+        run.outcome = Some(Outcome::Stopped(Stop::TakenOver));
+        run.session = Some("c1".into());
+        run.pull_request = Some(crate::workflow::PrOpened {
+            number: 4,
+            url: "u".into(),
+        });
+        tasks.run_ended("1", run, usize::MAX, false, Vec::new(), WINDOW);
+        let fx = tasks.handle(Input::Free {
+            task: "1".into(),
+            from: usize::MAX,
+        });
+        let said = issue_said(&fx);
+        match number {
+            None => assert!(said.is_empty(), "{fx:?}"),
+            Some(_) => assert_eq!(
+                said,
+                [&Signal::IssueEnded {
+                    issue: tasks.task("1").unwrap().issue().unwrap(),
+                    task: "1".into(),
+                    run: id,
+                    outcome: Outcome::Stopped(Stop::TakenOver),
+                    session: Some("c1".into()),
+                    pull: Some(crate::workflow::PrOpened {
+                        number: 4,
+                        url: "u".into()
+                    }),
+                }],
+                "{origin:?}"
+            ),
+        }
+    }
+}
+
+/// A board's task tells its issue first, then its board, so the run's
+/// report is written before anything the board does on hearing it.
+#[test]
+fn a_board_task_tells_its_issue_before_its_board() {
+    let project: crate::project::ProjectId = serde_json::from_str("\"p1\"").unwrap();
+    let mut tasks = TasksDrive::default();
+    tasks.add(on_issue(
+        "1",
+        Some(Origin::Board { project, issue: 7 }),
+        None,
+    ));
+    ask(&mut tasks, "1", "/a");
+    let fx = ended_done(&mut tasks, "1");
+    let order: Vec<&str> = fx
+        .iter()
+        .map(name)
+        .filter(|n| n.contains("Ended"))
+        .collect();
+    assert_eq!(order, ["Signal::IssueEnded", "Signal::BoardEnded"]);
+}
+
+/// A task on an issue lets its hold go once its dismissal is written, and
+/// not when the write failed.
+#[test]
+fn a_dismissal_lets_the_issue_go_only_once_written() {
+    let mut tasks = TasksDrive::default();
+    tasks.add(on_issue("1", None, Some(7)));
+    tasks.add(on_issue("2", None, None));
+    tasks.dismiss("1", WINDOW);
+    let fx = tasks.handle(Input::Dismissed {
+        task: "1".into(),
+        written: Err("disk full".into()),
+    });
+    assert!(issue_said(&fx).is_empty(), "{fx:?}");
+    let fx = tasks.dismiss("1", WINDOW);
+    assert!(issue_said(&fx).is_empty(), "not before it is written");
+    let fx = tasks.handle(Input::Dismissed {
+        task: "1".into(),
+        written: Ok(()),
+    });
+    assert_eq!(
+        issue_said(&fx),
+        [&Signal::IssueLetGo {
+            issue: tasks.task("1").unwrap().issue().unwrap(),
+            task: "1".into(),
+        }]
+    );
+    tasks.dismiss("2", WINDOW);
+    let fx = tasks.handle(Input::Dismissed {
+        task: "2".into(),
+        written: Ok(()),
+    });
+    assert!(issue_said(&fx).is_empty(), "on no issue");
 }
 
 /// A board's task that could not start once it was made fails, and says so

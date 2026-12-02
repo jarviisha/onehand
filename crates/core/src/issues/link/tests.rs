@@ -46,3 +46,206 @@ fn an_issue_is_worked_here_only_on_a_project_kept_with_its_issues() {
     assert_eq!(work_here(Some(2), None), Err(NotHere::NoIssuesFile));
     assert_eq!(work_here(Some(2), Some(file.clone())), Ok((2, file)));
 }
+
+// ── What the work owes its issue ─────────────────────────────────────────
+
+use super::super::{Draft, Holder, Issues, PullRef, RunEnd};
+use crate::task::Task;
+use crate::workflow::{builtin, Brief, Outcome, PrOpened, Setup, Stop};
+
+fn report(ended: RunEnd, pull: Option<PullRef>) -> Change {
+    Change::Report {
+        number: 3,
+        task: "t1".into(),
+        run: "r1".into(),
+        ended,
+        pull,
+    }
+}
+
+#[test]
+fn a_take_is_for_the_task_and_its_run() {
+    assert_eq!(
+        take_for("t1", "r1"),
+        Holder::Task {
+            task: "t1".into(),
+            run: "r1".into()
+        }
+    );
+}
+
+/// Done lets go; taken over passes to the run's conversation; every other
+/// end keeps the issue, the work not over.
+#[test]
+fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
+    let owed = |outcome: Outcome| owed_by_end(3, "t1", "r1", &outcome, None, None);
+    assert_eq!(owed(Outcome::Done), report(RunEnd::Done, None));
+    for kept in [
+        Outcome::Failed("no".into()),
+        Outcome::Exhausted { step: "s".into() },
+        Outcome::Stopped(Stop::ByPerson),
+        Outcome::Stopped(Stop::TimedOut),
+        Outcome::Stopped(Stop::LinkLost),
+        Outcome::Stopped(Stop::Closed),
+    ] {
+        assert_eq!(owed(kept.clone()), report(RunEnd::Kept, None), "{kept:?}");
+    }
+    let over = Outcome::Stopped(Stop::TakenOver);
+    assert_eq!(
+        owed_by_end(3, "t1", "r1", &over, Some("c1".into()), None),
+        report(
+            RunEnd::TakenOver {
+                conversation: Some("c1".into())
+            },
+            None
+        )
+    );
+    let pull = PrOpened {
+        number: 42,
+        url: "https://forge/pull/42".into(),
+    };
+    assert_eq!(
+        owed_by_end(3, "t1", "r1", &Outcome::Done, None, Some(&pull)),
+        report(
+            RunEnd::Done,
+            Some(PullRef {
+                number: 42,
+                url: "https://forge/pull/42".into()
+            })
+        )
+    );
+}
+
+#[test]
+fn giving_back_is_guarded_by_the_task() {
+    assert_eq!(
+        give_back(3, "t1"),
+        Change::Release {
+            number: 3,
+            task: Some("t1".into()),
+            at_work: false,
+        }
+    );
+}
+
+/// Issues 1 to 5, issue `n` held as `holds` says.
+fn issues_held(holds: &[(u64, Holder)]) -> Issues {
+    let mut issues = Issues::default();
+    for n in 1..=5 {
+        let draft = Draft {
+            title: format!("issue {n}"),
+            ..Draft::default()
+        };
+        issues.create(draft, 1).unwrap();
+    }
+    for (n, by) in holds {
+        Change::Take {
+            number: *n,
+            by: by.clone(),
+        }
+        .apply(&mut issues, 2)
+        .unwrap();
+    }
+    issues
+}
+
+/// Task `id` whose one run, `run`, ended as `outcome`.
+fn kept_task(id: &str, run: &str, outcome: Option<Outcome>) -> Task {
+    let mut task = Task::new(
+        id.into(),
+        builtin::all().remove(0),
+        Brief {
+            title: id.into(),
+            body: String::new(),
+            instructions: None,
+            closes: None,
+        },
+        Setup {
+            repo: PathBuf::from("/repo"),
+            dir: PathBuf::from("/repo"),
+            branch: None,
+            agent: None,
+            check: None,
+            mode: None,
+            forge: None,
+        },
+    );
+    task.runs[0].id = run.into();
+    task.runs[0].outcome = outcome;
+    task
+}
+
+/// What a cut-off write left owed is answered at boot: a report of a run
+/// that ended while its issue still names it, a hold of a task no longer
+/// kept given back. A free issue, a session's hold and a run that has not
+/// ended owe nothing, and nothing is ever taken.
+#[test]
+fn at_boot_the_link_owes_what_a_cut_off_write_left() {
+    let issues = issues_held(&[
+        (1, take_for("done", "r1")),
+        (2, take_for("gone", "r1")),
+        (3, take_for("going", "r1")),
+        (4, Holder::Session { conversation: None }),
+    ]);
+    let mut done = kept_task("done", "r1", Some(Outcome::Done));
+    done.runs[0].pull_request = Some(PrOpened {
+        number: 7,
+        url: "u".into(),
+    });
+    let going = kept_task("going", "r1", None);
+    let mut dismissed = kept_task("dismissed", "r1", Some(Outcome::Done));
+    dismissed.dismissed = true;
+    let owed = owed_at_boot(&issues, &[&done, &going, &dismissed]);
+    assert_eq!(
+        owed,
+        vec![
+            owed_by_end(
+                1,
+                "done",
+                "r1",
+                &Outcome::Done,
+                None,
+                done.runs[0].pull_request.as_ref()
+            ),
+            give_back(2, "gone"),
+        ]
+    );
+    assert!(!owed.iter().any(|c| matches!(c, Change::Take { .. })));
+}
+
+/// A run taken over by a person is reported with the conversation it
+/// passed to, and a hold of a dismissed task is given back.
+#[test]
+fn at_boot_a_taken_over_run_passes_its_conversation_and_a_dismissed_task_lets_go() {
+    let issues = issues_held(&[
+        (1, take_for("over", "r1")),
+        (2, take_for("dismissed", "r1")),
+    ]);
+    let mut over = kept_task("over", "r1", Some(Outcome::Stopped(Stop::TakenOver)));
+    over.runs[0].session = Some("c1".into());
+    let mut dismissed = kept_task("dismissed", "r1", Some(Outcome::Done));
+    dismissed.dismissed = true;
+    assert_eq!(
+        owed_at_boot(&issues, &[&over, &dismissed]),
+        vec![
+            owed_by_end(
+                1,
+                "over",
+                "r1",
+                &Outcome::Stopped(Stop::TakenOver),
+                Some("c1".into()),
+                None
+            ),
+            give_back(2, "dismissed"),
+        ]
+    );
+}
+
+/// A hold naming a run the task no longer has as its own (an older run of
+/// a task since retried) owes nothing: the report would be stale.
+#[test]
+fn at_boot_a_hold_of_a_run_the_task_does_not_have_owes_nothing() {
+    let issues = issues_held(&[(1, take_for("t", "r0"))]);
+    let t = kept_task("t", "r1", Some(Outcome::Done));
+    assert!(owed_at_boot(&issues, &[&t]).is_empty());
+}

@@ -3,7 +3,8 @@
 
 use super::super::{Draft, Holder, Issues, PullRef, RunEnd, State};
 
-/// A change a person makes to an issues file.
+/// A change to an issues file: one a person makes, or what the work on an
+/// issue says of it (its take, its run's report, its hold given back).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     /// A new issue, as the form drafted it.

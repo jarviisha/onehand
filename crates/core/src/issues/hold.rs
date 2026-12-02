@@ -127,10 +127,12 @@ impl Issues {
             {
                 Holder::Task { task, run }
             }
-            (Some(Holder::Session { conversation: held }), Holder::Session { conversation }) => {
-                Holder::Session {
-                    conversation: held.clone().or(conversation),
-                }
+            // The same session: one whose conversation is not named yet,
+            // or named as the taker's.
+            (Some(Holder::Session { conversation: held }), Holder::Session { conversation })
+                if held.is_none() || *held == conversation =>
+            {
+                Holder::Session { conversation }
             }
             (Some(other), _) => {
                 let other = match other {
