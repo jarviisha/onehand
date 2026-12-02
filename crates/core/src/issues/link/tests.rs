@@ -153,6 +153,26 @@ fn giving_back_is_guarded_by_the_task() {
 }
 
 /// Issues 1 to 5, issue `n` held as `holds` says.
+/// The boot instant the tests read at: after every hold they take.
+const BOOTED: u64 = 10;
+
+/// A hold naming a task not kept, taken at or after the boot began (a
+/// start the boot raced, its task not kept yet), is left alone; one from
+/// before it is given back.
+#[test]
+fn at_boot_a_hold_taken_since_the_boot_began_is_left_alone() {
+    let issues = issues_held(&[(1, take_for("starting", "r1"))]);
+    assert!(
+        owed_at_boot(&issues, &[], 2).is_empty(),
+        "taken as it began"
+    );
+    assert!(owed_at_boot(&issues, &[], 1).is_empty(), "taken after");
+    assert_eq!(
+        owed_at_boot(&issues, &[], 3),
+        vec![give_back(1, "starting")]
+    );
+}
+
 fn issues_held(holds: &[(u64, Holder)]) -> Issues {
     let mut issues = Issues::default();
     for n in 1..=5 {
@@ -219,7 +239,7 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
     let going = kept_task("going", "r1", None);
     let mut dismissed = kept_task("dismissed", "r1", Some(Outcome::Done));
     dismissed.dismissed = true;
-    let owed = owed_at_boot(&issues, &[&done, &going, &dismissed]);
+    let owed = owed_at_boot(&issues, &[&done, &going, &dismissed], BOOTED);
     assert_eq!(
         owed,
         vec![
@@ -250,7 +270,7 @@ fn at_boot_a_taken_over_run_passes_its_conversation_and_a_dismissed_task_lets_go
     let mut dismissed = kept_task("dismissed", "r1", Some(Outcome::Done));
     dismissed.dismissed = true;
     assert_eq!(
-        owed_at_boot(&issues, &[&over, &dismissed]),
+        owed_at_boot(&issues, &[&over, &dismissed], BOOTED),
         vec![
             owed_by_end(
                 1,
@@ -271,7 +291,7 @@ fn at_boot_a_taken_over_run_passes_its_conversation_and_a_dismissed_task_lets_go
 fn at_boot_a_hold_of_a_run_the_task_does_not_have_owes_nothing() {
     let issues = issues_held(&[(1, take_for("t", "r0"))]);
     let t = kept_task("t", "r1", Some(Outcome::Done));
-    assert!(owed_at_boot(&issues, &[&t]).is_empty());
+    assert!(owed_at_boot(&issues, &[&t], BOOTED).is_empty());
 }
 
 /// What boot owes, once written, is owed no more: a second boot writes
@@ -288,7 +308,7 @@ fn at_boot_what_was_written_is_not_owed_again() {
     over.runs[0].session = Some("c1".into());
     let failed = kept_task("failed", "r1", Some(Outcome::Failed("no".into())));
     let kept = [&done, &over, &failed];
-    for change in owed_at_boot(&issues, &kept) {
+    for change in owed_at_boot(&issues, &kept, BOOTED) {
         change.apply(&mut issues, 3).unwrap();
     }
     assert_eq!(issues.get(1).unwrap().held(), None);
@@ -298,6 +318,6 @@ fn at_boot_what_was_written_is_not_owed_again() {
             .collect()
     };
     let before = notes(&issues);
-    assert_eq!(owed_at_boot(&issues, &kept), Vec::new());
+    assert_eq!(owed_at_boot(&issues, &kept, BOOTED), Vec::new());
     assert_eq!(notes(&issues), before);
 }

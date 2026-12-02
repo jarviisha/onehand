@@ -68,7 +68,8 @@ running, what needs me, and what has finished.
 - **At boot**, once the tasks are read, the issues file of each project on this machine is read
   off the UI thread, and what a write cut off by the last exit left owed is written, in order
   (`link::owed_at_boot`): the report of a holding task's last run that ended done or taken over,
-  and the hold of a task no longer kept, or dismissed, given back. An end that keeps the issue is
+  and the hold of a task no longer kept, or dismissed, given back, unless it was taken since the
+  boot began: a start racing the boot, its task perhaps not kept yet. An end that keeps the issue is
   not reported again, so a second boot writes nothing; nothing is ever taken at boot.
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses it (*It is on its board; remove it from the board first*), the

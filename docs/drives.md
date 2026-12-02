@@ -280,16 +280,16 @@ nothing. The run's and
 the tasks' carriers' tests (`crates/app/src/task/tests.rs`) hold a run's prompt going once, its
 failed writes reaching its drive and said once, a session closed under a run leaving nothing
 listening, a finished run hearing nothing more, the place held while a cancelled turn drains, a
-Stop before a command starts, a dismiss put back when its write fails, and
-(`crates/app/src/task/tests/hold.rs`, on a real issues file) a run on an issue ended done letting
-it go *In review*, one taken over leaving it to the session's conversation and a dismissed task
-giving it back, a worktree's removal
+Stop before a command starts, a dismiss put back when its write fails, a worktree's removal
 landing with its task after its window closed, and (`crates/app/src/task/tests/forge.rs`, against a forge that
 records what it is asked) a run's push, pull request look, open and read back reaching the forge
 once and in order, a refused push reaching its drive and opening nothing, a forge not built in
 said, its status checks looked at each time the clock comes round and not a second before, a draft taken
 out of draft once they pass, and a failing one's log read once and sent back to the agent; on a real shell (`crates/app/src/shell/rig.rs`), a
-check's retry running it again at once and a tool's task coming up off screen. Hosts' carrier
+check's retry running it again at once and a tool's task coming up off screen. On a real issues
+file (`crates/app/src/task/tests/hold.rs`), they hold a run on an issue ended done letting it go
+*In review*, one taken over leaving it to the session's conversation, and a dismissed task giving
+it back. Hosts' carrier
 (`crates/app/src/hosts/tests.rs`) holds a wait's end reaching every listener once and the last
 listener going ending the wait and its clock; offloaded projects'
 (`crates/app/src/offload/tests.rs`) an errand's answer landing once, the poll's clock coming round
@@ -310,7 +310,8 @@ or failing after its wait, against a channel; the recents'
 (`crates/app/src/shell/storage/tests.rs`) a deleted workspace's folder gone once its window has
 closed, and the list without it; the holds' (`crates/app/src/holds/tests.rs`, on a real issues
 file) the first taker holding and other work refused, and the boot reporting a cut-off end once,
-letting go a hold of a task no longer kept, taking nothing and writing nothing the second time,
+letting go a hold of a task no longer kept but not one taken since the boot began, taking
+nothing and writing nothing the second time,
 with a board run's report written before the board's *Done* for the same end
 (`crates/app/src/board/tests.rs`); a second launch's (`crates/app/src/instance.rs`) what arrives before
 the first window carried once it registers, in order; the workspace's (`crates/app/src/shell/carry/tests.rs`, on a real `Shell`) a burst

@@ -150,15 +150,22 @@ pub fn give_back_unnamed(number: u64) -> Change {
 /// dismissed. Each of those changes the hold, so once written it is owed
 /// no more; an end that keeps the issue is not reported here, since it
 /// would be owed again at every boot. Nothing is ever taken here: a hold
-/// is only a start's, so one a person let go stays let go.
-pub fn owed_at_boot(issues: &Issues, kept: &[&Task]) -> Vec<Change> {
+/// is only a start's, so one a person let go stays let go. A hold taken at
+/// or after `booted`, the second the boot began, is a start's racing it,
+/// its task perhaps not kept yet: never given back here.
+pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
-        let Some(Holder::Task { task, run }) = issue.held().map(|hold| &hold.by) else {
+        let Some(hold) = issue.held() else {
+            continue;
+        };
+        let Holder::Task { task, run } = &hold.by else {
             continue;
         };
         let Some(held_by) = kept.iter().find(|t| t.id == *task && !t.dismissed) else {
-            owed.push(give_back(issue.number, task));
+            if hold.since < booted {
+                owed.push(give_back(issue.number, task));
+            }
             continue;
         };
         let Some(last) = held_by.runs.last().filter(|r| r.id == *run) else {

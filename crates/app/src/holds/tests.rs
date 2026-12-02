@@ -120,18 +120,23 @@ fn a_project_with_no_issues_here_refuses_nothing(cx: &mut TestAppContext) {
 
 /// A restart between a task kept as done and its report: the boot makes
 /// the report, once; a hold naming a task no longer kept is let go; nothing
-/// is taken; and a second boot finds nothing owed and writes nothing.
+/// is taken; a hold a start took since the boot began, its task not kept
+/// yet, is left alone; and a second boot finds nothing owed and writes
+/// nothing.
 #[gpui::test]
 fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext) {
     use onehand_core::issues::{OpenAs, State};
     let dir = folder("holds-boot");
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
     let (id, _, file) = project(104, &dir, None, handle, &shell, cx);
-    let held = |task: &str| serde_json::json!({"by": {"kind": "task", "task": task, "run": task}, "since": 1});
-    let issues = serde_json::json!({"next": 7, "issues": [
+    let booted = 100;
+    let held_since = |task: &str, since: u64| serde_json::json!({"by": {"kind": "task", "task": task, "run": task}, "since": since});
+    let held = |task: &str| held_since(task, 1);
+    let issues = serde_json::json!({"next": 8, "issues": [
         {"number": 4, "title": "Done", "open_as": "in_progress", "held": held("t1")},
         {"number": 5, "title": "Gone", "open_as": "in_progress", "held": held("gone")},
         {"number": 6, "title": "Free", "open_as": "ready"},
+        {"number": 7, "title": "Starting", "open_as": "in_progress", "held": held_since("new", booted)},
     ]});
     std::fs::write(&file, issues.to_string()).unwrap();
     let on = |number| IssueRef {
@@ -145,7 +150,7 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     cx.update(|_, cx| {
         crate::task::keep(done, cx);
         crate::task::keep(other, cx);
-        super::settle(cx);
+        super::settle(booted, cx);
     });
     let read = || onehand_core::issues::load_blocking(&file).unwrap();
     until(cx, |_| {
@@ -163,8 +168,12 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     let six = kept.get(6).unwrap();
     assert!(six.held().is_none(), "nothing taken");
     assert_eq!(six.state(), State::Open(OpenAs::Ready));
+    assert!(
+        kept.get(7).unwrap().held().is_some(),
+        "taken since the boot"
+    );
     let written = std::fs::read_to_string(&file).unwrap();
-    cx.update(|_, cx| super::settle(cx));
+    cx.update(|_, cx| super::settle(booted, cx));
     for _ in 0..30 {
         cx.run_until_parked();
         std::thread::sleep(std::time::Duration::from_millis(10));

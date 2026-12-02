@@ -206,6 +206,9 @@ pub(crate) const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs
 /// interrupted, and waits for a person to resume it.
 pub(crate) fn boot(cx: &mut App) {
     cx.default_global::<Tasks>();
+    // Before anything here can take an issue: a hold taken since is a
+    // start's, its task perhaps not kept when the boot reads the issues.
+    let booted = onehand_core::Now::read().secs;
     // The process exits right after its last window closes, and a run's last
     // save still queued would die with it. The wait is in the future, which
     // runs once the windows are gone and their sessions have let go of their
@@ -263,7 +266,7 @@ pub(crate) fn boot(cx: &mut App) {
             // team has room again.
             crate::board::pull_all(cx);
             // What a write cut off by the last exit still owes the issues.
-            crate::holds::settle(cx);
+            crate::holds::settle(booted, cx);
         });
     })
     .detach();

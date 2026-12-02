@@ -104,8 +104,9 @@ pub(crate) fn write_in(root: &Path, file: PathBuf, change: Change, what: &str, c
 /// Write what a write cut off by the last exit left owed to the issues of
 /// every project here, read off the UI thread, each file's in order. Only
 /// ends and give-backs, each guarded by the ids it names, so one landing
-/// after a newer start or mark changes nothing; nothing is taken.
-pub(crate) fn settle(cx: &mut App) {
+/// after a newer start or mark changes nothing; nothing is taken, and no
+/// hold taken since `booted`, the second the boot began, is given back.
+pub(crate) fn settle(booted: u64, cx: &mut App) {
     let files: Vec<(PathBuf, PathBuf)> = (crate::state::Shared::global(cx).projects.iter())
         .filter_map(|project| onehand_core::board::local(project).ok())
         .collect();
@@ -125,7 +126,7 @@ pub(crate) fn settle(cx: &mut App) {
             .await;
         cx.update(|cx| {
             for (root, file, issues) in read {
-                for change in crate::task::owed_at_boot(&issues, cx) {
+                for change in crate::task::owed_at_boot(&issues, booted, cx) {
                     write_in(&root, file.clone(), change, "Settling the issues", cx);
                 }
             }
