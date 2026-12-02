@@ -42,9 +42,11 @@ pub(crate) struct SchedulesPage {
     draft: Option<ScheduleDraft>,
     /// A save or a delete is being written.
     writing: bool,
-    /// The rows' focus, one for each the list draws: a tab stop each, which
-    /// Enter or Space opens in the form as a click does.
-    rows: Vec<FocusHandle>,
+    /// The rows' focus, by schedule: a tab stop each, which Enter or Space
+    /// opens in the form as a click does, and which stays on its schedule as
+    /// the list changes.
+    // ponytail: kept for every schedule the page has drawn; there are tens.
+    rows: std::collections::HashMap<String, FocusHandle>,
 }
 
 impl Focusable for SchedulesPage {
@@ -61,9 +63,7 @@ impl SchedulesPage {
             filter: None,
             draft: None,
             writing: false,
-            rows: (0..SCHEDULES_SHOWN)
-                .map(|_| cx.focus_handle().tab_stop(true))
-                .collect(),
+            rows: Default::default(),
         })
     }
 
@@ -359,8 +359,13 @@ impl Render for SchedulesPage {
             .take(SCHEDULES_SHOWN)
             .enumerate()
             .map(|(i, s)| {
-                let row = (&self.rows[i], i);
-                schedule_row(&handle, row, s, &self.label_of(&s.project), now, cx)
+                let label = self.label_of(&s.project);
+                let focus = self
+                    .rows
+                    .entry(s.id.clone())
+                    .or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone();
+                schedule_row(&handle, (&focus, i), s, &label, now, cx)
             })
             .collect();
         let empty = rows.is_empty();

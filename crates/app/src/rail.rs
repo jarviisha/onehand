@@ -532,24 +532,46 @@ impl Shell {
         cx.notify();
     }
 
-    /// The keyboard's row: where the keys last put it, else the row of what
-    /// shows (its session, or its project's page), so Tab into the list
-    /// lands on the row the person is at.
+    /// The keyboard's row, always one the list draws: where the keys last
+    /// put it; else the row of what shows (its session, or its project's
+    /// page); else the row last clicked; else the first. So Tab into the list
+    /// lands on a ringed row, whatever the pane shows.
     fn rail_cursor(&self, cx: &App) -> Option<Cursor> {
-        if let Some(cursor) = self.rail_state().cursor.clone() {
-            return Some(cursor);
-        }
-        if self.page_shown(cx) {
-            return None;
-        }
-        match self.active_session_uid() {
-            Some(uid) => Some(Cursor::Session(uid)),
-            None => self
-                .workspace_window()
-                .workspace
-                .active_root()
-                .map(|root| Cursor::Project(root.path.clone())),
-        }
+        let rows = self.cursor_rows(&List::of(self, cx));
+        let drawn = |cursor: Option<Cursor>| cursor.filter(|c| rows.contains(c));
+        let state = self.rail_state();
+        let current = (!self.page_shown(cx))
+            .then(|| match self.active_session_uid() {
+                Some(uid) => Some(Cursor::Session(uid)),
+                None => self
+                    .workspace_window()
+                    .workspace
+                    .active_root()
+                    .map(|root| Cursor::Project(root.path.clone())),
+            })
+            .flatten();
+        drawn(state.cursor.clone().filter(|_| state.keyed))
+            .or_else(|| drawn(current))
+            .or_else(|| drawn(state.cursor.clone()))
+            .or_else(|| rows.first().cloned())
+    }
+
+    /// The rows the keyboard's row can stand on, in the order drawn.
+    fn cursor_rows(&self, list: &List) -> Vec<Cursor> {
+        let roots = &self.workspace_window().workspace.roots;
+        list.rows
+            .iter()
+            .filter_map(|row| match *row {
+                Row::Project { root, .. } => Some(Cursor::Project(roots[root].path.clone())),
+                Row::Session { item, .. } => Some(Cursor::Session(list.items[item].uid)),
+                Row::Gap
+                | Row::Empty
+                | Row::More { .. }
+                | Row::NoMatch
+                | Row::AddProject
+                | Row::AddHostProject => None,
+            })
+            .collect()
     }
 
     fn rail_open_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -592,22 +614,7 @@ impl Shell {
     /// Moves the keyboard's row to the project or session drawn above or
     /// below it, from the first or last when it is on none.
     fn rail_move(&mut self, down: bool, cx: &mut Context<Self>) {
-        let list = List::of(self, cx);
-        let roots = &self.workspace_window().workspace.roots;
-        let rows: Vec<Cursor> = list
-            .rows
-            .iter()
-            .filter_map(|row| match *row {
-                Row::Project { root, .. } => Some(Cursor::Project(roots[root].path.clone())),
-                Row::Session { item, .. } => Some(Cursor::Session(list.items[item].uid)),
-                Row::Gap
-                | Row::Empty
-                | Row::More { .. }
-                | Row::NoMatch
-                | Row::AddProject
-                | Row::AddHostProject => None,
-            })
-            .collect();
+        let rows = self.cursor_rows(&List::of(self, cx));
         let at = self
             .rail_cursor(cx)
             .and_then(|cursor| rows.iter().position(|row| *row == cursor));

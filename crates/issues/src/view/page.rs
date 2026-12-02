@@ -61,6 +61,9 @@ pub(super) struct PageState {
     /// Where the arrow keys and Esc land: the page itself, once a row is
     /// picked.
     focus: Option<FocusHandle>,
+    /// The list's own stop: Tab lands on the rows, under the head and the
+    /// filters it reads after, and the page's arrow keys step them.
+    list_focus: Option<FocusHandle>,
     /// An issue was opened from outside the page: the page takes the
     /// keyboard on its next draw, so Esc and the arrow keys answer at once.
     claim_focus: bool,
@@ -266,9 +269,10 @@ impl IssuesView {
         }
 
         let selected = self.selected_key();
-        let (focus, claim) = match self.page.as_mut() {
+        let (focus, list_focus, claim) = match self.page.as_mut() {
             Some(page) => (
-                page.focus
+                page.focus.get_or_insert_with(|| cx.focus_handle()).clone(),
+                page.list_focus
                     .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
                     .clone(),
                 std::mem::take(&mut page.claim_focus),
@@ -305,7 +309,7 @@ impl IssuesView {
                     .flex_1()
                     .min_h_0()
                     .on_drag_move(cx.listener(Self::drag_panel))
-                    .child(rows)
+                    .child(div().size_full().track_focus(&list_focus).child(rows))
                     .children(panel),
             )
             .children(foot)

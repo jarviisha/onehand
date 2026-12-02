@@ -465,6 +465,7 @@ const NAV_ROW_H: gpui::Rems = gpui::rems(1.625);
 /// of banners rather than as a list. Each leads with its page's mark on the
 /// rail's own icon column, so the column reads as the same kind of list the
 /// rail beside it is.
+///
 /// A page's row in the nav: a tab stop, ringed while the keyboard holds it,
 /// which Enter or Space presses as a click does.
 fn nav_row(
@@ -501,8 +502,15 @@ fn nav_row(
         crate::rail::page_fill(row, page == current, cx)
             .child(onehand_ui::mark_slot(page.icon().small()))
             .child(page.label())
-            .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                handle.update(cx, |shell, cx| shell.show_settings_page(page, cx));
+            .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                // The keyboard goes with the page it showed: where the nav
+                // and the page show one at a time, the row is about to leave
+                // the frame.
+                let focus = handle.update(cx, |shell, cx| {
+                    shell.show_settings_page(page, cx);
+                    shell.settings_focus()
+                });
+                focus.focus(window, cx);
             })
             .children(ring.then(|| crate::rail::key_ring(cx))),
     )
@@ -591,11 +599,10 @@ impl gpui::Render for SettingsView {
         {
             self.page_alone = true;
         }
-        // A nav row pressed by the keys where one half shows takes the nav
-        // away with it: the keyboard goes to the page it showed, never to a
-        // row no frame draws.
-        if !side_by_side && self.page_alone && on_nav {
-            focus.focus(window, cx);
+        // A nav row holding the keyboard keeps the nav drawn: pressing one
+        // hands the keyboard to the page before the nav can go.
+        if !side_by_side && on_nav {
+            self.page_alone = false;
         }
         let shown = match (side_by_side, self.page_alone) {
             (true, _) => Halves::Both,

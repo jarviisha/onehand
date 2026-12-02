@@ -43,9 +43,9 @@ pub(crate) struct TasksPage {
     /// through the cards moves no focus, and a page that held none would hear
     /// no key at all.
     focus: FocusHandle,
-    /// The rows' focus, [`TASKS_SHOWN`] for each of the four cards in turn: a
-    /// tab stop each, so the keys reach a row's actions and Enter opens it.
-    rows: Vec<FocusHandle>,
+    /// The rows' focus, by task: a tab stop each, so the keys reach a row's
+    /// actions and Enter opens it, and stay on that task as the cards move.
+    rows: std::cell::RefCell<std::collections::HashMap<String, FocusHandle>>,
 }
 
 /// What the Tasks page asks of the window, which owns tasks' sessions,
@@ -102,9 +102,7 @@ impl TasksPage {
             filter: None,
             open: None,
             focus: cx.focus_handle(),
-            rows: (0..4 * TASKS_SHOWN)
-                .map(|_| cx.focus_handle().tab_stop(true))
-                .collect(),
+            rows: Default::default(),
         }
     }
 
@@ -138,6 +136,17 @@ impl TasksPage {
         }
         self.projects = projects;
         cx.notify();
+    }
+
+    /// Task `id`'s row's focus, made the first time the row is drawn.
+    // ponytail: kept for every task the page has drawn, a few hundred at
+    // most; let go of with the page.
+    fn row_focus(&self, id: &str, cx: &mut App) -> FocusHandle {
+        self.rows
+            .borrow_mut()
+            .entry(id.to_string())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
     }
 
     /// Open task `id` from its row. The keyboard goes to the page first: the
@@ -241,7 +250,7 @@ impl TasksPage {
         // Each card says what it holds when it holds nothing, and how many it
         // left out when the cap bites.
         let card = |title: &'static str,
-                    (key, nth): (&'static str, usize),
+                    key: &'static str,
                     rows: Vec<Row>,
                     empty: &str,
                     cx: &mut Context<Self>| {
@@ -251,8 +260,8 @@ impl TasksPage {
                 .take(TASKS_SHOWN)
                 .enumerate()
                 .map(|(i, row)| {
-                    let focus = &page.rows[nth * TASKS_SHOWN + i];
-                    task_row((key, i), row, focus, page, cx)
+                    let focus = page.row_focus(&row.id, cx);
+                    task_row((key, i), row, &focus, page, cx)
                 })
                 .collect();
             page_card(title, Some(count), None, cx)
@@ -262,28 +271,22 @@ impl TasksPage {
         };
         let attention = card(
             "Needs attention",
-            ("tasks-attention", 0),
+            "tasks-attention",
             needs_attention,
             "Nothing needs you",
             cx,
         );
         let running = card(
             "Running",
-            ("tasks-running", 1),
+            "tasks-running",
             running,
             "Nothing is running",
             cx,
         );
-        let queued = card(
-            "Queued",
-            ("tasks-queued", 2),
-            queued,
-            "Nothing is queued",
-            cx,
-        );
+        let queued = card("Queued", "tasks-queued", queued, "Nothing is queued", cx);
         let finished = card(
             "Finished",
-            ("tasks-finished", 3),
+            "tasks-finished",
             finished,
             "Nothing has finished yet",
             cx,

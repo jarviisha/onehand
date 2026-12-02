@@ -948,5 +948,12 @@ fn tab_walks_the_page_rows_then_the_list(cx: &mut gpui::TestAppContext) {
         (0..=pages.len()).collect::<Vec<_>>(),
         "Tab reaches each page's row in order, then the list"
     );
+    // With a page on screen there is no session or project showing; the
+    // list still rings a row it draws, so the keys can see where they are.
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_tasks(None, window, cx)));
+    cx.update(|window, cx| list.focus(window, cx));
+    draw(cx);
+    let at = cx.update(|_, cx| shell.read(cx).rail_cursor(cx));
+    assert!(at.is_some(), "the list rings a row while a page shows");
     let _ = std::fs::remove_dir_all(dir);
 }
