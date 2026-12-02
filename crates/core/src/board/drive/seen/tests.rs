@@ -48,7 +48,7 @@ fn held(fx: &[Effect]) -> Option<HashSet<String>> {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. } => None,
+        | Effect::EnteredDone { .. } => None,
     })
 }
 

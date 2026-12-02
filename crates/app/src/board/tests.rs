@@ -370,3 +370,39 @@ fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContex
     assert_eq!(backlog, 0);
     assert_eq!(order(&id, cx), [4, 9]);
 }
+
+/// Entering Done is written into the project's issues file: an issue of its
+/// own tracker, marked *Ready* on its way there, reads *Done* afterwards.
+#[gpui::test]
+fn entering_done_closes_the_issue_as_done(cx: &mut TestAppContext) {
+    use onehand_core::board::drive::Effect;
+    use onehand_core::issues::{ClosedAs, State};
+    use onehand_core::project::Project;
+    let dir = folder("board-entered-done");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let project = Project::new(
+        ProjectId::mint(66),
+        None,
+        std::fs::canonicalize(root).unwrap(),
+    );
+    let id = project.id.clone();
+    let file = onehand_core::project::file::issues_file(&id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let issues = serde_json::json!({
+        "next": 5,
+        "issues": [{"number": 4, "title": "Ship it", "open_as": "ready"}],
+    });
+    std::fs::write(&file, issues.to_string()).unwrap();
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    cx.update(|_, cx| {
+        crate::board::carry(vec![Effect::EnteredDone { id, issue: 4 }], cx);
+    });
+    let state = || {
+        let kept = onehand_core::issues::load_blocking(&file).ok()?;
+        Some(kept.get(4)?.state())
+    };
+    until(cx, |_| state() == Some(State::Closed(ClosedAs::Done)));
+    let _ = std::fs::remove_dir_all(dir);
+}

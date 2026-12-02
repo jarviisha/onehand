@@ -100,7 +100,7 @@ impl BoardDrive {
     /// Put `issue` of project `id`'s board in column `to`, just before
     /// `before` when it stands there, or in Done with none: refused while its
     /// task works (`working`) and when the column is full. What moves there
-    /// is looked at again, and what enters Done is closed once read.
+    /// is looked at again, and what enters Done is said once read.
     pub fn place(
         &mut self,
         id: &ProjectId,
@@ -131,7 +131,7 @@ impl BoardDrive {
             }
         })?;
         if to.is_none() {
-            self.closing.entry(id.clone()).or_default().insert(issue);
+            self.entered.entry(id.clone()).or_default().insert(issue);
         }
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)

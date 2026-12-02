@@ -468,3 +468,30 @@ fn a_conflict_settled_keeps_the_state_marked_here() {
     assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
+
+/// Taking the forge's side of a conflict over the title takes the title
+/// alone: the state marked here stays.
+#[test]
+fn a_conflict_settled_with_theirs_keeps_the_state_marked_here() {
+    use crate::issues::{OpenAs, State};
+    let file = scratch("conflict-state-theirs");
+    let root = Path::new("/");
+    let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
+    sync_blocking(&file, root, &forge, 1).unwrap();
+    let in_progress = State::Open(OpenAs::InProgress);
+    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, 2)).unwrap();
+
+    edit(&file, 1, "mine");
+    forge.set("7", snap("theirs", true, &[]));
+    sync_blocking(&file, root, &forge, 3).unwrap();
+    crate::issues::update_blocking(&file, |issues| issues.resolve(1, false, 4)).unwrap();
+    let kept = load(&file);
+    let issue = kept.get(1).unwrap();
+    assert_eq!(
+        (issue.title.as_str(), issue.state()),
+        ("theirs", in_progress)
+    );
+    sync_blocking(&file, root, &forge, 5).unwrap();
+    assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}

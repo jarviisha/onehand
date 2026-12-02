@@ -26,7 +26,7 @@ pub(crate) struct Decided {
     /// What to start, in order.
     pub(crate) starts: Vec<Begin>,
     /// The issues that entered Done.
-    pub(crate) closing: Vec<u64>,
+    pub(crate) entered: Vec<u64>,
 }
 
 /// A start a look decided, in the column at `column`.
@@ -62,7 +62,7 @@ pub(crate) fn look(
         column.entries.retain(|e| e.task.is_some() || open(e.issue));
     }
     let mut starts = Vec::new();
-    let mut closing = Vec::new();
+    let mut entered = Vec::new();
     let mut started: HashSet<u64> = HashSet::new();
     // Last first, so the room a move leaves downstream is seen by the column
     // before, and an entry moves at most once.
@@ -78,7 +78,7 @@ pub(crate) fn look(
         for entry in ready {
             let Some(next) = board.columns.get(at + 1) else {
                 board = board.to_done(entry.issue, now);
-                closing.push(entry.issue);
+                entered.push(entry.issue);
                 continue;
             };
             if next
@@ -125,7 +125,7 @@ pub(crate) fn look(
     Decided {
         board,
         starts,
-        closing,
+        entered,
     }
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::issues::drive::{Applied, Change};
 use crate::issues::{Draft, Snapshot};
 
 fn one_issue() -> Issues {
@@ -184,4 +185,94 @@ fn every_state_is_listed_once_in_order_with_its_words() {
     );
     let open: Vec<bool> = State::ALL.iter().map(|s| s.open()).collect();
     assert_eq!(open, [true, true, true, true, false, false]);
+}
+
+fn enter_done(issues: &mut Issues, forge: Option<&str>) -> Result<Applied, String> {
+    Change::BoardDone {
+        number: 1,
+        forge: forge.map(str::to_string),
+    }
+    .apply(issues, 5)
+}
+
+#[test]
+fn entering_done_closes_an_issue_of_the_projects_own_tracker() {
+    let mut issues = one_issue();
+    // Marked Ready on its way there: entering Done is later and stands over it.
+    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    assert_eq!(enter_done(&mut issues, None), Ok(Applied::Named(1)));
+    let issue = issues.get(1).unwrap();
+    assert_eq!(
+        (issue.state(), issue.updated),
+        (State::Closed(ClosedAs::Done), 5)
+    );
+    assert_eq!(last_note(&issues), "Closed on entering Done");
+}
+
+#[test]
+fn entering_done_puts_an_issue_kept_in_step_at_in_review() {
+    let mut issues = one_issue();
+    issues.sync_with(Some("Forge".into()));
+    assert_eq!(
+        enter_done(&mut issues, Some("Forge")),
+        Ok(Applied::Named(1))
+    );
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.state(), State::Open(OpenAs::InReview));
+    assert!(issue.open(), "left open for the forge to close");
+    assert_eq!(last_note(&issues), "Marked In review on entering Done");
+    let notes = issue.notes.len();
+    assert_eq!(
+        enter_done(&mut issues, Some("Forge")),
+        Ok(Applied::Already(1))
+    );
+    assert_eq!(
+        issues.get(1).unwrap().notes.len(),
+        notes,
+        "nothing said twice"
+    );
+    // The forge's own close, at the next sync, brings Done.
+    let closed = said(&issues, "one", false);
+    issues.issues[0].apply(&closed, "Forge", 6);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Done)
+    );
+}
+
+#[test]
+fn entering_done_leaves_a_closed_issue_alone() {
+    let mut issues = one_issue();
+    // Dropped by a person while its entry was on its way to Done.
+    issues
+        .set_state(1, State::Closed(ClosedAs::Dropped), 2)
+        .unwrap();
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(enter_done(&mut issues, None), Ok(Applied::Already(1)));
+    let issue = issues.get(1).unwrap();
+    assert_eq!(
+        (issue.state(), issue.updated),
+        (State::Closed(ClosedAs::Dropped), 2)
+    );
+    assert_eq!(issue.notes.len(), notes);
+    let mut none = Issues::default();
+    assert_eq!(
+        enter_done(&mut none, None),
+        Ok(Applied::Already(1)),
+        "a gone issue"
+    );
+}
+
+#[test]
+fn entering_done_for_a_forge_no_longer_in_step_closes() {
+    let mut issues = one_issue();
+    issues.sync_with(Some("Other".into()));
+    assert_eq!(
+        enter_done(&mut issues, Some("Forge")),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Done)
+    );
 }

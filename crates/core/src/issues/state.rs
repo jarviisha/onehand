@@ -154,6 +154,37 @@ impl Issues {
         });
         Ok(true)
     }
+
+    /// Issue `number`'s board entry entered Done, the project's connector
+    /// being the one named `forge`, if any; and whether that changed
+    /// anything. An open one is closed as *Done*, unless the file is kept
+    /// in step with that forge: then it is left open at *In review*, for the
+    /// forge's own close, which merging its work makes, to bring *Done*.
+    /// Later than any mark a person made on its way there, it stands over
+    /// it; one closed already, or gone, is left alone.
+    pub(crate) fn board_done(&mut self, number: u64, forge: Option<&str>, now: u64) -> bool {
+        let to = match forge.is_some_and(|forge| self.in_step_with(forge)) {
+            true => State::Open(OpenAs::InReview),
+            false => State::Closed(ClosedAs::Done),
+        };
+        let Ok(issue) = self.find_mut(number) else {
+            return false;
+        };
+        if !issue.open {
+            return false;
+        }
+        let Some(text) = issue.state().note_to(to) else {
+            return false;
+        };
+        issue.put(to);
+        issue.updated = now;
+        issue.notes.push(Note {
+            at: now,
+            text: format!("{text} on entering Done"),
+            session: None,
+        });
+        true
+    }
 }
 
 #[cfg(test)]

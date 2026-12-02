@@ -11,8 +11,8 @@ use gpui_component::WindowExt as _;
 use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
+use onehand_core::issues::Issues;
 use onehand_core::issues::drive::Change;
-use onehand_core::issues::{ClosedAs, Issues, State};
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
@@ -107,9 +107,9 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::CloseIssue { id, issue } => {
+            Effect::EnteredDone { id, issue } => {
                 if let Some((root, file)) = local(&id, cx) {
-                    close_issue(&root, file, issue, cx);
+                    entered_done(root, file, issue, cx);
                 }
             }
         }
@@ -603,28 +603,41 @@ fn next_run(
     .detach();
 }
 
-fn close_issue(root: &Path, file: PathBuf, number: u64, cx: &mut App) {
-    let change = Change::SetState {
-        number,
-        state: State::Closed(ClosedAs::Done),
-    };
-    let at = root.to_path_buf();
-    let answer = move |written: Result<_, String>, cx: &mut App| {
-        if let Err(why) = written {
-            let note = crate::toast::failed(&format!("Closing #{number} on the board"), why);
-            if let Some((window, _)) = crate::windows::holding_root(&at, cx).into_iter().next() {
-                let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
-            }
-        }
-    };
-    onehand_issues::write(
-        root,
-        file,
-        change,
-        crate::features::connectors(),
-        answer,
-        cx,
-    );
+/// Write that issue `number` entered Done, with the name of the forge
+/// serving `root`, found off the UI thread: what that comes to is the
+/// change's.
+fn entered_done(root: PathBuf, file: PathBuf, number: u64, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let at = root.clone();
+        let forge = cx
+            .background_executor()
+            .spawn(async move { serving(&at).map(|forge| forge.name().to_string()) })
+            .await;
+        cx.update(|cx| {
+            let change = Change::BoardDone { number, forge };
+            let at = root.clone();
+            let answer = move |written: Result<_, String>, cx: &mut App| {
+                if let Err(why) = written {
+                    let note = crate::toast::failed(&format!("Entering #{number} into Done"), why);
+                    if let Some((window, _)) =
+                        crate::windows::holding_root(&at, cx).into_iter().next()
+                    {
+                        let _ =
+                            window.update(cx, |_, window, cx| window.push_notification(note, cx));
+                    }
+                }
+            };
+            onehand_issues::write(
+                &root,
+                file,
+                change,
+                crate::features::connectors(),
+                answer,
+                cx,
+            );
+        });
+    })
+    .detach();
 }
 
 /// The first window holding `project`, and its shell.

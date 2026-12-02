@@ -70,6 +70,9 @@ pub enum Change {
     Edit { number: u64, draft: Draft },
     /// Issue `number` marked as standing at `state`.
     SetState { number: u64, state: State },
+    /// Issue `number`'s board entry entered Done, the project's connector
+    /// being the one so named, if any.
+    BoardDone { number: u64, forge: Option<String> },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -140,6 +143,12 @@ impl Change {
                     Applied::Already(number)
                 }
             }),
+            Self::BoardDone { number, forge } => {
+                Ok(match kept.board_done(number, forge.as_deref(), at) {
+                    true => Applied::Named(number),
+                    false => Applied::Already(number),
+                })
+            }
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -183,6 +192,7 @@ impl Change {
             Self::Create(_)
             | Self::Edit { .. }
             | Self::SetState { .. }
+            | Self::BoardDone { .. }
             | Self::Resolve { .. }
             | Self::SyncWith(_)
             | Self::Note { .. }
