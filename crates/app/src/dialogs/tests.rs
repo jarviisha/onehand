@@ -104,8 +104,10 @@ fn every_shell_dialog_says_what_enter_does() {
         ("dialogs/branch.rs", include_str!("branch.rs")),
         ("dialogs/build_host.rs", include_str!("build_host.rs")),
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
+        ("dialogs/column.rs", include_str!("column.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
+        ("dialogs/start_task.rs", include_str!("start_task.rs")),
     ] {
         let dialogs = text.matches(&built).count() - text.matches(&empty).count();
         let enters = text.matches(&said).count() - text.matches(&defined).count();
@@ -286,6 +288,7 @@ fn every_dialog_builds_its_content_through_form() {
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
+        ("dialogs/start_task.rs", include_str!("start_task.rs")),
         (
             "workflows_page/prompt_dialog.rs",
             include_str!("../workflows_page/prompt_dialog.rs"),
@@ -300,41 +303,34 @@ fn every_dialog_builds_its_content_through_form() {
     }
 }
 
-/// A workflow of `id` working at `place`.
-fn workflow(id: &str, place: onehand_core::workflow::Place) -> onehand_core::workflow::Template {
-    let mut template = onehand_core::workflow::Template::blank(id);
-    template.id = id.into();
-    template.place = place;
+/// A workflow of one agent step, the one that commits, on a worktree of its
+/// own: one a task on an issue is offered.
+fn on_a_worktree() -> onehand_core::workflow::Template {
+    let mut template = onehand_core::workflow::builtin::all()
+        .into_iter()
+        .find(|t| t.id == "builtin:branch")
+        .unwrap();
+    template.steps.retain(|step| step.id == "implement");
+    if let onehand_core::workflow::StepKind::Agent { prompt, .. } = &mut template.steps[0].kind {
+        *prompt = "Do it".into();
+    }
     template
 }
 
-/// *Start task…* offers *Work an issue* first, and never a workflow that
-/// works in the checkout, which a board would refuse.
-#[test]
-fn start_task_offers_work_an_issue_first_and_no_checkout_workflow() {
-    use onehand_core::workflow::Place;
-    let entries: Vec<crate::workflow::Entry> = [
-        workflow("mine", Place::Worktree),
-        workflow("builtin:checkout", Place::Checkout),
-        workflow("builtin:issue", Place::Worktree),
-        workflow("builtin:branch", Place::Worktree),
-    ]
-    .into_iter()
-    .map(|template| crate::workflow::Entry {
-        template: Ok(template),
-        file: None,
-    })
-    .collect();
-    let ids: Vec<&str> = super::start_offers(&entries)
-        .iter()
-        .map(|t| t.id.as_str())
-        .collect();
-    assert_eq!(ids, ["builtin:issue", "mine", "builtin:branch"]);
+/// A git repository at `root`, one commit on `main`, to cut a worktree of.
+fn committed(root: &std::path::Path) {
+    use crate::shell::rig::git;
+    git(root, &["init", "-q", "-b", "main"]);
+    git(root, &["config", "user.email", "t@example.com"]);
+    git(root, &["config", "user.name", "T"]);
+    std::fs::write(root.join("a.txt"), "x").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "one"]);
 }
 
 /// Its *Start* starts a task naming the issue, with no origin since a
-/// person started it, which holds the issue; the dialog goes once it is
-/// kept.
+/// person started it, which holds the issue; *Cancel* refuses while it
+/// starts, and the dialog goes once it is kept.
 #[gpui::test]
 fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestAppContext) {
     use crate::holds::tests::{holder, project, until};
@@ -347,25 +343,23 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     };
     let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
     let (id, root, file) = project(72, &dir, None, window, &shell, cx);
-    let mut checkout = onehand_core::workflow::builtin::all()
-        .into_iter()
-        .find(|t| t.place == onehand_core::workflow::Place::Checkout)
-        .unwrap();
-    checkout
-        .steps
-        .retain(|step| matches!(step.kind, onehand_core::workflow::StepKind::Agent { .. }));
-    checkout.steps.truncate(1);
-    let picked = checkout.id.clone();
+    committed(&root);
+    let offered = on_a_worktree();
     cx.update(|window, cx| {
-        crate::workflow::offer(vec![checkout], cx);
+        crate::workflow::offer(vec![offered], cx);
         shell.update(cx, |shell, cx| {
-            shell.open_start_task(root.clone(), 4, window, cx);
-            shell.pick_start_workflow(picked, cx);
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
             shell.commit_start_task(window, cx);
+            // On its way, the dialog cannot be put away.
+            shell.cancel_start_task(cx);
+            assert!(shell.start_task_draft().is_some_and(|d| d.starting));
         })
     });
     until(cx, |cx| {
-        cx.update(|_, cx| shell.read(cx).start_task_draft().is_none())
+        cx.update(|_, cx| {
+            let draft = shell.read(cx).start_task_draft();
+            draft.is_none()
+        })
     });
     let task = cx
         .update(|_, cx| crate::task::each(cx, |task, _| Some(task.clone())))
@@ -389,6 +383,33 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A workflow no longer on offer, or never offered (one on the checkout),
+/// is refused at *Start*, and nothing starts.
+#[gpui::test]
+fn start_task_refuses_a_workflow_not_on_offer(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{holder, project};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-not-offered");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, file) = project(75, &dir, None, window, &shell, cx);
+    cx.update(|window, cx| {
+        crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.pick_start_workflow("builtin:checkout".into(), cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    cx.run_until_parked();
+    let draft = cx.update(|_, cx| {
+        let draft = shell.read(cx).start_task_draft().unwrap();
+        (draft.starting, draft.error.clone())
+    });
+    assert_eq!(draft, (false, Some("Pick a workflow".to_string())));
+    assert_eq!(holder(&file), None, "nothing taken");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A start the issue's hold refuses is said on the dialog, which stays.
 #[gpui::test]
 fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppContext) {
@@ -400,7 +421,7 @@ fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppConte
     cx.update(|window, cx| {
         crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
         shell.update(cx, |shell, cx| {
-            shell.open_start_task(root.clone(), 4, window, cx);
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
             shell.commit_start_task(window, cx);
         })
     });

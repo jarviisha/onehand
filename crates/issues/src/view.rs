@@ -581,10 +581,16 @@ impl IssuesView {
         })
     }
 
+    /// Whether the task holding issue `number` of the project on screen is
+    /// at work, as the tasks say now.
+    fn holder_at_work(&self, number: u64, cx: &App) -> bool {
+        self.root.as_ref().is_some_and(|root| {
+            self.held(root, number, cx) == onehand_core::task::work::Held::Task { at_work: true }
+        })
+    }
+
     fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
-        let at_work = self.root.clone().is_some_and(|root| {
-            self.held(&root, number, cx) == onehand_core::task::work::Held::Task { at_work: true }
-        });
+        let at_work = self.holder_at_work(number, cx);
         self.change_now(
             onehand_core::issues::drive::Change::SetState {
                 number,

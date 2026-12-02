@@ -1,6 +1,7 @@
 //! What the ⋯ menu holds.
 
 use super::*;
+use onehand_core::task::work::Held;
 
 /// What is offered on an open issue held as `held`, with no work in hand.
 fn offered(held: Held) -> Next {

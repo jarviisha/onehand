@@ -4,29 +4,15 @@ use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::shell::Shell;
-use crate::workflow::Entry;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
+use gpui::{
+    App, ClickEvent, Context, InteractiveElement as _, ParentElement, SharedString, Styled, Window,
+    div,
+};
 use gpui_component::StyledExt as _;
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
-use onehand_core::workflow::Template;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
-
-/// The workflow an issue is worked with first.
-const FIRST: &str = "builtin:issue";
-
-/// The workflows a task on an issue may run, from those on offer: the ones a
-/// board would run, on a worktree of their own, so it never takes over a
-/// checkout a person works in; *Work an issue* first.
-pub(crate) fn start_offers(entries: &[Entry]) -> Vec<&Template> {
-    let mut offered: Vec<&Template> = (entries.iter())
-        .filter_map(|entry| entry.template.as_ref().ok())
-        .filter(|template| onehand_core::board::usable(Some(template)).is_ok())
-        .collect();
-    offered.sort_by_key(|template| template.id != FIRST);
-    offered
-}
 
 /// The *Start task…* dialog. **No trigger**, for the other forms' reason:
 /// the shell decides whether it exists.
@@ -34,8 +20,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     let Some(draft) = shell.start_task_draft() else {
         return Dialog::new(cx);
     };
-    let entries = crate::workflow::library(cx);
-    let offers = start_offers(entries);
+    let offers = crate::shell::start_task_offers(cx);
     let more = offers
         .len()
         .saturating_sub(crate::workflow::TEMPLATES_SHOWN);
@@ -49,19 +34,33 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .and_then(|id| offers.iter().find(|t| t.id == id));
     let label = template.map_or_else(|| "Pick a workflow".to_string(), |t| t.name.clone());
     let about = template.map(|t| t.description.trim().to_string());
-    let refusal = match (&picked, offers.is_empty()) {
-        (_, true) => Some("No workflow that works on a branch of its own is on offer".to_string()),
-        (None, false) => Some("Pick a workflow".to_string()),
-        (Some(_), false) => None,
+    // Nothing on offer blocks the dialog whole, said over its submit; with
+    // something on offer, the picker's own caption asks for a pick.
+    let blocked = offers
+        .is_empty()
+        .then_some("No workflow that works on a branch of its own is on offer");
+    let refusal = match (blocked, &template) {
+        (Some(why), _) => Some(why.to_string()),
+        (None, None) => Some("Pick a workflow".to_string()),
+        (None, Some(_)) => None,
     };
     let (starting, error) = (draft.starting, draft.error.clone());
-    let title = format!("Start a task on #{}", draft.number);
+    let issue = draft.title.clone();
+    let focus = draft.focus.clone();
     let danger = crate::theme::status_ink(cx).danger;
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
         .w(super::form_width(window))
         .close_button(false)
+        // No field to type in: Enter presses nothing, and leaves the dialog
+        // up rather than closing it as the library's own confirm would.
+        .on_ok(super::enter_presses(
+            weak.clone(),
+            false,
+            Vec::new(),
+            |_, _, _| {},
+        ))
         .content(move |content, window, cx: &mut App| {
             let (offered, picked, weak) = (offered.clone(), picked.clone(), weak.clone());
             let picker = crate::controls::menu_below(
@@ -95,13 +94,23 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
             );
             let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
             let body = div()
+                .track_focus(&focus)
                 .v_flex()
                 .gap_4()
+                // The issue as its views name it, by its title, whole.
                 .child(
                     div()
-                        .text_size(crate::tokens::CHROME_TEXT)
-                        .text_color(muted)
-                        .child("A supervised task from the issue, holding it while it works."),
+                        .v_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_size(crate::tokens::CHROME_TEXT)
+                                .child(issue.clone()),
+                        )
+                        .child(div().text_xs().text_color(muted).child(
+                            "It starts a supervised task from the issue's brief, which holds \
+                             the issue while it works.",
+                        )),
                 )
                 .child(field(
                     "Workflow",
@@ -112,10 +121,11 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 .when_some(about.clone().filter(|a| !a.is_empty()), |form, about| {
                     form.child(div().text_xs().text_color(muted).child(about))
                 })
-                .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
-                });
-            super::form(content, "start-task-form", title.clone(), body, window, cx)
+                .when_some(
+                    error.clone().or(blocked.map(str::to_string)),
+                    |form, why| form.child(div().text_xs().text_color(danger).child(why)),
+                );
+            super::form(content, "start-task-form", "Start a task", body, window, cx)
         })
         .footer(
             footer_row()
@@ -125,6 +135,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                         .tall()
                         .quiet(cx)
                         .tall_label("Cancel")
+                        .refuses(starting.then(|| "The task is starting".to_string()))
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                             shell.cancel_start_task(cx);
                         })),

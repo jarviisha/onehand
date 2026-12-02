@@ -289,6 +289,7 @@ fn start_task_on_an_issue_opens_its_dialog(cx: &mut TestAppContext) {
     let event = onehand_issues::IssuesEvent::StartTask {
         root: root.clone(),
         number: 4,
+        title: "Ship it".into(),
     };
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.on_issues_event(event, window, cx)));
     let open = cx.update(|_, cx| {

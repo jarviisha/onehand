@@ -245,3 +245,22 @@ fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
     assert_eq!(on(&session).held(Some(&session)), Held::Session);
     assert_eq!(on(&t10).held(None), Held::Free);
 }
+
+#[test]
+fn a_task_on_an_issue_is_offered_work_an_issue_first_and_no_checkout_workflow() {
+    use crate::workflow::{Place, Template};
+    let workflow = |id: &str, place| {
+        let mut template = Template::blank(id);
+        template.id = id.into();
+        template.place = place;
+        template
+    };
+    let all = [
+        workflow("mine", Place::Worktree),
+        workflow("builtin:checkout", Place::Checkout),
+        workflow("builtin:issue", Place::Worktree),
+        workflow("builtin:branch", Place::Worktree),
+    ];
+    let ids: Vec<&str> = start_offers(&all).iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(ids, ["builtin:issue", "mine", "builtin:branch"]);
+}

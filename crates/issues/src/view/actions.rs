@@ -15,7 +15,7 @@ use gpui_component::button::Button;
 use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::LocalIssue;
 use onehand_core::issues::drive::Change;
-use onehand_core::task::work::{Act, Around, Held, Next, PrSeen, next_action};
+use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -163,8 +163,6 @@ pub(super) struct Pressed {
     session: Option<String>,
     /// The task in hand, which a task's act is about.
     task: Option<String>,
-    /// The task holding the issue is at work.
-    at_work: bool,
     /// Where the pull request is, once read.
     pub(super) url: Option<String>,
 }
@@ -176,7 +174,6 @@ impl Pressed {
             number,
             session: doing.session.clone(),
             task: doing.work.in_hand.as_ref().map(|w| w.task.clone()),
-            at_work: doing.held == Held::Task { at_work: true },
             url: doing
                 .pr
                 .as_ref()
@@ -199,14 +196,19 @@ impl Pressed {
         match self.act {
             Act::WorkHere => view.work_here(number, window, cx),
             Act::StartTask => view.start_task(number, window, cx),
-            Act::HandOn => view.change_now(
-                Change::Release {
-                    number,
-                    task: None,
-                    at_work: self.at_work,
-                },
-                cx,
-            ),
+            // Whether its task is at work is read now, not when the menu was
+            // drawn: a menu left open outlives what it was drawn from.
+            Act::HandOn => {
+                let at_work = view.holder_at_work(number, cx);
+                view.change_now(
+                    Change::Release {
+                        number,
+                        task: None,
+                        at_work,
+                    },
+                    cx,
+                )
+            }
             Act::OpenWorkingSession => {
                 if let Some(session) = self.session {
                     view.open_session(session, window, cx);

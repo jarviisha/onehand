@@ -529,7 +529,8 @@ fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
     window.run_until_parked();
     assert!(matches!(
         rig.told.borrow().last(),
-        Some(IssuesEvent::StartTask { root, number: 2 }) if *root == rig.project
+        Some(IssuesEvent::StartTask { root, number: 2, title })
+            if *root == rig.project && title == "two"
     ));
 }
 
@@ -619,4 +620,19 @@ fn an_issue_a_session_holds_says_so_and_opens_it(cx: &mut TestAppContext) {
         rig.told.borrow().last(),
         Some(IssuesEvent::OpenConversation(c)) if c == "c9"
     ));
+}
+
+#[gpui::test]
+fn hand_on_pressed_while_its_task_is_at_work_leaves_the_hold(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("hand-on-at-work", HELD, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::HandOn, &doing, window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| view.failed.is_some())
+    });
+    let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
+    assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
+    assert!(held_on_disk(&rig, 1, cx));
 }

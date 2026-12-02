@@ -87,6 +87,20 @@ impl OnIssue {
 
 pub type ByNumber = BTreeMap<u64, OnIssue>;
 
+/// The workflows a task started on an issue may run, of `templates`: those
+/// a board would run, on a worktree of their own, so it never takes over a
+/// checkout a person works in; the one an issue is worked with by default
+/// first, the rest in the order given.
+pub fn start_offers<'a>(
+    templates: impl IntoIterator<Item = &'a crate::workflow::Template>,
+) -> Vec<&'a crate::workflow::Template> {
+    let mut offered: Vec<_> = (templates.into_iter())
+        .filter(|template| crate::board::usable(Some(template)).is_ok())
+        .collect();
+    offered.sort_by_key(|template| template.id != crate::control::calls::ISSUE_WORKFLOW);
+    offered
+}
+
 /// The work on each issue kept in `file`, from the tasks that name one of
 /// its project's issues. `working` says what a task is doing, and is asked
 /// only of those tasks, since telling it may cost the caller a look at a

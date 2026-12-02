@@ -324,3 +324,22 @@ fn an_issue_is_in_the_open_state_named() {
         .unwrap();
     assert!(!issues.get(1).unwrap().in_open_state(Some(OpenAs::Ready)));
 }
+
+#[test]
+fn a_mark_that_lets_the_hold_go_is_refused_while_its_task_is_at_work() {
+    use crate::task::work::Held;
+    let at_work = Held::Task { at_work: true };
+    let refused: Vec<&str> = State::ALL
+        .into_iter()
+        .filter(|state| state.refused(at_work).is_some())
+        .map(State::words)
+        .collect();
+    assert_eq!(refused, ["New", "Ready", "Done", "Dropped"]);
+    assert_eq!(
+        State::Open(OpenAs::New).refused(at_work),
+        Some("It is at work: Stop it first")
+    );
+    for held in [Held::Free, Held::Session, Held::Task { at_work: false }] {
+        assert!(State::ALL.into_iter().all(|s| s.refused(held).is_none()));
+    }
+}

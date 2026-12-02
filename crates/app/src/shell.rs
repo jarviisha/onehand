@@ -55,6 +55,7 @@ mod sessions;
 mod settings_page;
 mod start_task;
 pub(crate) use settings_page::apply_appearance;
+pub(crate) use start_task::offers as start_task_offers;
 mod storage;
 mod telegram;
 mod workbench_slot;

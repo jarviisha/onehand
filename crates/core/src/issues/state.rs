@@ -71,6 +71,22 @@ impl State {
         }
     }
 
+    /// Whether marking it lets the issue's hold go: *New* and *Ready* say no
+    /// work holds it, and closing it ends the work.
+    fn releases(self) -> bool {
+        match self {
+            State::Open(OpenAs::New | OpenAs::Ready) | State::Closed(_) => true,
+            State::Open(OpenAs::InProgress | OpenAs::InReview) => false,
+        }
+    }
+
+    /// Why marking it is refused on an issue held as `held`, if it is: one
+    /// that lets the hold go, while the holding task is at work.
+    pub fn refused(self, held: crate::task::work::Held) -> Option<&'static str> {
+        let at_work = held == crate::task::work::Held::Task { at_work: true };
+        (at_work && self.releases()).then_some(super::AT_WORK)
+    }
+
     /// Whether it is one of the open states.
     pub fn open(self) -> bool {
         match self {
@@ -175,11 +191,9 @@ impl Issues {
     ) -> Result<bool, String> {
         let issue = self.find_mut(number)?;
         let note = issue.state().note_to(state);
-        let from = match state {
-            State::Open(OpenAs::New | OpenAs::Ready) | State::Closed(_) => {
-                issue.hand_on(at_work)?
-            }
-            State::Open(OpenAs::InProgress | OpenAs::InReview) => None,
+        let from = match state.releases() {
+            true => issue.hand_on(at_work)?,
+            false => None,
         };
         let text = match (note, from) {
             (None, None) => return Ok(false),
