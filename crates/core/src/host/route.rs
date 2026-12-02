@@ -43,6 +43,9 @@ pub(crate) struct Routed {
     pub entry: BuildHost,
     /// The whole line, for the host's POSIX shell.
     pub command: String,
+    /// What the host's own entry brings back, for a route that names
+    /// nothing: said when the run writes it, as left on the host.
+    pub left_there: Vec<PathBuf>,
 }
 
 /// The machine a command is asked from: its system, and the hosts it
@@ -98,7 +101,17 @@ pub(crate) fn decide(
     let Ok(command) = command_line(&words, &HostOs::Linux) else {
         return Decision::Here { settled: false };
     };
+    let left_there = match route.artifacts.is_empty() {
+        true => project
+            .builds
+            .iter()
+            .find(|entry| entry.host == host)
+            .map(|entry| entry.artifacts.clone())
+            .unwrap_or_default(),
+        false => Vec::new(),
+    };
     Decision::Host(Routed {
+        left_there,
         entry: BuildHost {
             host: host.clone(),
             artifacts: route.artifacts.clone(),

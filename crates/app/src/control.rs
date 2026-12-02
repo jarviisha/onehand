@@ -414,6 +414,7 @@ fn perform_now(
                             os,
                             command: &command,
                             asked_by: AskedBy::Person,
+                            left_there: &[],
                         };
                         // The tools have no way to call a build off: its own
                         // limit ends it.

@@ -110,8 +110,25 @@ bring back what it built. Nothing of this needs the host service: it is the pers
      and the file holds the command's own id.
   5. **The artifacts come back** only when the command exits 0, all of them or none: one the
      build did not make fails the build, *<path> was not built on <host>*, before anything is
-     written here. What comes back writes over what is here. Only the paths named are unpacked,
-     whatever the host sends: its answer is its own to choose, and nothing else is written.
+     written here. Only the paths named are unpacked, whatever the host sends: its answer is its
+     own to choose, and nothing else is written.
+- **What comes back lands whole or not at all.** A POSIX host first says how much it sends
+  (`du -ks`), and a disk here with less room fails the build before anything is written, *No
+  room here for what <host> built: it needs <size>, and <mount> has <free> free*; a `df` that
+  cannot be read lets it through, the tar then failing on its own. The tar is unpacked into
+  `.onehand-incoming-<pid>` in the folder the artifacts share, as it is once links are followed,
+  so on the disk they land on (`bring::staging`, `crates/core/src/host/build/bring.rs`); one a
+  process that died left there is removed first. Each path is then moved over what is here
+  (`bring::settle`): a folder there is set aside first and put back if the move fails, and a
+  file that cannot be renamed there, its folder a link to yet another disk, is copied beside it
+  with the host's time and renamed over it. A tar that cannot be written fails the build, *What
+  <host> built could not be written here: <why>*, and leaves every copy here as it was; a move
+  that fails part way names the path that failed and says *<paths> came back, the rest are as
+  they were*.
+- **A full disk is named as one.** A step that fails on the host (making its folder, receiving
+  the code, checking it out, sending what it built) while the disk its folder is on has less
+  than 64 MiB free (`FULL_BELOW`) says *<host>'s disk is full: <free> free on <mount>* in place
+  of what the step said, which names git or tar rather than the disk (`df -Pk`, `Shell::room`).
 - **What comes back is a file here**, and goes up with the next snapshot unless git ignores it.
 - **Every word onehand writes into a shell line is quoted for the host's shell** (`Shell::word`),
   or refused where that shell has no way to hold it: a folder and an artifact reach it as one
@@ -291,18 +308,25 @@ nothing:
    (`take`), and the page's chip says so until a routed run reaches it again. For one that
    answered nothing is said until the build has its turn and the code is checked out, as the
    command is about to run there: then *running on <host>* (`Told::Running`, `Said::Started`).
-5. The build is the five steps of a build on a host, with two differences (`AskedBy::Route`
+5. The build is the five steps of a build on a host, with these differences (`AskedBy::Route`
    on its `Job`):
    - **It waits its turn.** A build already running in that folder on that host is waited for,
      *waiting for the build already running on <host>*, up to the two hours a command is given;
      a person's `--build` still refuses.
-   - **Only what this run wrote comes back.** The host's folder has `.git/onehand-route-mark`
-     touched just before the command, and of the routed command's artifacts only those holding
-     something newer come back (`Shell::send_fresh`), each where the command would have written
-     it here, never under the build host's `into`. One the run did not write is left alone, not a
-     failure, so `cargo build` can name both `target/debug/app` and `target/release/app`. A
-     routed command that names no artifacts brings nothing back and returns only its output and
-     exit code.
+   - **What this run wrote comes back, and a copy here older than the host's.** The host's
+     folder has `.git/onehand-route-mark` touched just before the command, and of the routed
+     command's artifacts those holding something newer come back (`Shell::send_fresh`), each
+     where the command would have written it here, never under the build host's `into`; so does
+     an artifact that is a file both here and there, whose host copy is newer than the one here,
+     as a copy that once failed to arrive is, since the host would never write it again for a run
+     that changes nothing. One the run did not write is otherwise left alone, not a failure, so
+     `cargo build` can name both `target/debug/app` and `target/release/app`, and one that is not
+     here at all is not fetched for it.
+   - **A route that names no artifacts brings nothing back, and says what it left.** When the
+     project's entry for the host names artifacts, those the run wrote are said after it, *<paths>
+     built and left on the host: this routed command names no artifacts to bring back*
+     (`Routed::left_there`, `Place::left_there`), so a build whose binary was looked for here is
+     not taken for one that wrote nothing.
 
    What `--build` says after it, its hint, *brought back <paths>* and *the build did not finish*,
    follows as onehand's own lines (`told`); any other failure of a step is the command's, exit 1.
