@@ -16,7 +16,7 @@ fn open_across_lists_open_issues_newest_changed_first_and_counts_closed() {
     a.create(draft("a1"), 10).unwrap();
     a.create(draft("a2"), 30).unwrap();
     a.create(draft("a3"), 5).unwrap();
-    a.set_state(3, CLOSED, 40).unwrap();
+    a.set_state(3, CLOSED, false, 40).unwrap();
     let mut b = Issues::default();
     b.create(draft("b1"), 20).unwrap();
     let files = vec![(PathBuf::from("/a"), a), (PathBuf::from("/b"), b)];
@@ -64,9 +64,9 @@ fn an_issue_is_named_by_its_forge_reference_and_a_draft_by_nothing() {
 fn a_change_of_state_is_noted_once_with_its_time() {
     let mut issues = Issues::default();
     let n = issues.create(draft("a"), 1).unwrap();
-    issues.set_state(n, CLOSED, 5).unwrap();
-    issues.set_state(n, CLOSED, 6).unwrap();
-    issues.set_state(n, REOPENED, 9).unwrap();
+    issues.set_state(n, CLOSED, false, 5).unwrap();
+    issues.set_state(n, CLOSED, false, 6).unwrap();
+    issues.set_state(n, REOPENED, false, 9).unwrap();
     let said: Vec<(u64, &str)> = issues
         .get(n)
         .unwrap()
@@ -143,13 +143,13 @@ fn an_edit_and_a_close_stamp_the_issue() {
     let n = issues.create(draft("a"), 1).unwrap();
     issues.edit(n, draft("b"), 5).unwrap();
     assert_eq!(issues.get(n).unwrap().updated, 5);
-    issues.set_state(n, CLOSED, 9).unwrap();
+    issues.set_state(n, CLOSED, false, 9).unwrap();
     assert!(!issues.get(n).unwrap().open);
     assert_eq!(issues.get(n).unwrap().updated, 9);
     // Closing what is already closed changes nothing, the stamp included.
-    issues.set_state(n, CLOSED, 20).unwrap();
+    issues.set_state(n, CLOSED, false, 20).unwrap();
     assert_eq!(issues.get(n).unwrap().updated, 9);
-    assert!(issues.set_state(99, REOPENED, 1).is_err());
+    assert!(issues.set_state(99, REOPENED, false, 1).is_err());
 }
 
 #[test]
@@ -158,8 +158,8 @@ fn the_list_puts_open_work_first_and_newest_first() {
     for title in ["1", "2", "3", "4"] {
         issues.create(draft(title), 1).unwrap();
     }
-    issues.set_state(4, CLOSED, 2).unwrap();
-    issues.set_state(1, CLOSED, 2).unwrap();
+    issues.set_state(4, CLOSED, false, 2).unwrap();
+    issues.set_state(1, CLOSED, false, 2).unwrap();
     let order: Vec<u64> = issues.listed().iter().map(|i| i.number).collect();
     assert_eq!(order, [3, 2, 4, 1]);
 }
@@ -355,7 +355,7 @@ fn a_supervised_brief_names_an_open_issue_kept_here() {
     body.body = " Do the thing. ".into();
     update_blocking(&file, |issues| issues.create(body, 1)).unwrap();
     update_blocking(&file, |issues| issues.create(draft("Old"), 1)).unwrap();
-    update_blocking(&file, |issues| issues.set_state(2, CLOSED, 2)).unwrap();
+    update_blocking(&file, |issues| issues.set_state(2, CLOSED, false, 2)).unwrap();
     let brief = supervised_brief_blocking(Some(file.clone()), None, 1).unwrap();
     assert_eq!(brief.title, "Fix it");
     assert_eq!(brief.body, "Do the thing.");
@@ -403,6 +403,7 @@ fn local(number: u64, title: &str) -> LocalIssue {
         notes: Vec::new(),
         link: None,
         imported_from: None,
+        held: None,
     }
 }
 

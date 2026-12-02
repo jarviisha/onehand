@@ -68,7 +68,7 @@ impl BoardDrive {
         let Ok((issues, forge)) = read else {
             return fx;
         };
-        let mut entered: Vec<u64> = self
+        let mut entered: Vec<(u64, Option<String>)> = self
             .entered
             .remove(id)
             .unwrap_or_default()
@@ -81,11 +81,16 @@ impl BoardDrive {
             fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut entered));
         }
         let forge = forge.map(|forge| forge.name().to_string());
-        fx.extend(entered.into_iter().map(|issue| Effect::EnteredDone {
-            id: id.clone(),
-            issue,
-            forge: forge.clone(),
-        }));
+        fx.extend(
+            entered
+                .into_iter()
+                .map(|(issue, task)| Effect::EnteredDone {
+                    id: id.clone(),
+                    issue,
+                    forge: forge.clone(),
+                    task,
+                }),
+        );
         fx
     }
 
@@ -100,7 +105,7 @@ impl BoardDrive {
         facts: Facts,
         starting: usize,
         now: Now,
-        entered: &mut Vec<u64>,
+        entered: &mut Vec<(u64, Option<String>)>,
     ) -> Vec<Effect> {
         let Some(board) = self.boards.board(id) else {
             return Vec::new();

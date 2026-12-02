@@ -20,12 +20,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub mod drive;
+mod hold;
 pub mod link;
 mod state;
 pub mod sync;
 pub mod template;
 pub mod work;
 
+pub use hold::{Hold, Holder, PullRef, RunEnd};
 pub use state::{ClosedAs, OpenAs, State};
 
 /// Every issue a project has, and the number the next one takes.
@@ -95,6 +97,9 @@ pub struct LocalIssue {
     /// stays somebody else's, and whether a run may take it turns on that.
     #[serde(default)]
     pub(crate) imported_from: Option<String>,
+    /// The work that holds it, if any; read through `held`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) held: Option<hold::Hold>,
 }
 
 /// What an issue says that both sides of a sync keep: everything but its
@@ -252,17 +257,6 @@ impl LocalIssue {
             labels: self.labels.clone(),
         }
     }
-
-    /// Take what `from` says of this issue, noting a change of state, since
-    /// one made on the forge is as much a part of its history as one made here.
-    fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
-        if self.open != said.open {
-            self.landed(said.open, from, now);
-        }
-        self.title = said.title.clone();
-        self.body = said.body.clone();
-        self.labels = said.labels.clone();
-    }
 }
 
 fn open_by_default() -> bool {
@@ -331,6 +325,7 @@ impl Issues {
             notes: Vec::new(),
             link: None,
             imported_from: None,
+            held: None,
         });
         Ok(number)
     }

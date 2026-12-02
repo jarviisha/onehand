@@ -182,7 +182,7 @@ fn place_into_done_is_said_once_read() {
         | Effect::Held { .. } => false,
     }));
     assert_eq!(d.board(&id()).unwrap().done[0].issue, 4);
-    assert!(d.entered.get(&id()).is_some_and(|c| c.contains(&4)));
+    assert_eq!(d.entered[&id()].get(&4), Some(&None), "with no task");
 }
 
 #[test]

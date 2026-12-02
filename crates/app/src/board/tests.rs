@@ -438,6 +438,7 @@ fn entered_done(
                 id,
                 issue: 4,
                 forge,
+                task: None,
             }],
             cx,
         );

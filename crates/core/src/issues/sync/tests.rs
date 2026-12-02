@@ -456,7 +456,8 @@ fn a_conflict_settled_keeps_the_state_marked_here() {
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
     let in_progress = State::Open(OpenAs::InProgress);
-    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, 2)).unwrap();
+    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, false, 2))
+        .unwrap();
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));
@@ -479,7 +480,8 @@ fn a_conflict_settled_with_theirs_keeps_the_state_marked_here() {
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
     let in_progress = State::Open(OpenAs::InProgress);
-    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, 2)).unwrap();
+    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, false, 2))
+        .unwrap();
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));

@@ -116,8 +116,13 @@ impl BoardDrive {
         if self.starting.get(id).is_some_and(|s| s.contains(&issue)) {
             return Err("It is starting: wait for it to start".to_string());
         }
+        let mut task = None;
         let mut fx = self.change(id, |board| match to {
-            None => Ok(board.to_done(issue, now.secs)),
+            None => {
+                let done = board.to_done(issue, now.secs);
+                task = done.done().first().and_then(|entry| entry.task.clone());
+                Ok(done)
+            }
             Some(to) => {
                 let at = (board.columns.iter())
                     .position(|c| c.id == to)
@@ -131,7 +136,7 @@ impl BoardDrive {
             }
         })?;
         if to.is_none() {
-            self.entered.entry(id.clone()).or_default().insert(issue);
+            (self.entered.entry(id.clone()).or_default()).insert(issue, task);
         }
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)

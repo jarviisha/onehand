@@ -25,7 +25,7 @@ use crate::saving::{Pending, Saves};
 use crate::workflow::Outcome;
 use crate::workflow::Template;
 use crate::Now;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -174,6 +174,8 @@ pub enum Effect {
         /// The name of the forge the look read the issues with, if any,
         /// so the carrier does not look for it again.
         forge: Option<String>,
+        /// The task its entry named as it entered, if one worked it.
+        task: Option<String>,
     },
     /// The tasks the boards hold now, every one of them: none of them is let
     /// go of as history, nor dismissed.
@@ -245,8 +247,8 @@ pub struct BoardDrive {
     /// landed yet. Never written: a start cut off by an exit is just gone.
     starting: HashMap<ProjectId, BTreeSet<u64>>,
     /// The issues whose entry entered Done, said once their tracker is read,
-    /// as a look there may add to them.
-    entered: HashMap<ProjectId, BTreeSet<u64>>,
+    /// as a look there may add to them, with the task each entry named.
+    entered: HashMap<ProjectId, BTreeMap<u64, Option<String>>>,
     /// The writes made, counted.
     seq: u64,
     /// Each board's newest write.

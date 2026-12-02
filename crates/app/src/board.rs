@@ -107,9 +107,14 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::EnteredDone { id, issue, forge } => {
+            Effect::EnteredDone {
+                id,
+                issue,
+                forge,
+                task,
+            } => {
                 if let Some((root, file)) = local(&id, cx) {
-                    entered_done(root, file, issue, forge, cx);
+                    entered_done(root, file, issue, forge, task, cx);
                 }
             }
         }
@@ -604,9 +609,21 @@ fn next_run(
 }
 
 /// Write that issue `number` entered Done, `forge` being the name of the
-/// forge the board read its issues with: what that comes to is the change's.
-fn entered_done(root: PathBuf, file: PathBuf, number: u64, forge: Option<String>, cx: &mut App) {
-    let change = Change::BoardDone { number, forge };
+/// forge the board read its issues with and `task` the one its entry named:
+/// what that comes to is the change's.
+fn entered_done(
+    root: PathBuf,
+    file: PathBuf,
+    number: u64,
+    forge: Option<String>,
+    task: Option<String>,
+    cx: &mut App,
+) {
+    let change = Change::BoardDone {
+        number,
+        forge,
+        task,
+    };
     let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {

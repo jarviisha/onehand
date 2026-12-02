@@ -438,9 +438,9 @@ fn an_issue_kept_in_step_enters_done_once() {
     let fx = land(&mut d, fx);
     let entered = said(&fx).iter().filter(|e| *e == "entered 4").count();
     assert_eq!(entered, 1, "{:?}", said(&fx));
-    // It carries the forge the look read the issues with.
+    // It carries the forge the look read the issues with, and its task.
     let carried = fx.iter().find_map(|e| match e {
-        Effect::EnteredDone { forge, .. } => Some(forge.clone()),
+        Effect::EnteredDone { forge, task, .. } => Some((forge.clone(), task.clone())),
         Effect::Write(_)
         | Effect::Arm { .. }
         | Effect::Changed(_)
@@ -451,7 +451,10 @@ fn an_issue_kept_in_step_enters_done_once() {
         | Effect::NextRun { .. }
         | Effect::Held { .. } => None,
     });
-    assert_eq!(carried, Some(Some(forge.name().to_string())));
+    assert_eq!(
+        carried,
+        Some((Some(forge.name().to_string()), Some("id0".to_string())))
+    );
 }
 
 #[test]

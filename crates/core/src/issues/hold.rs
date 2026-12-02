@@ -1,0 +1,258 @@
+//! Who works an issue: the one piece of work, a task's run or a session,
+//! that an issue names as working it.
+//!
+//! **Decided on disk alone**, under the file's lock: two starts racing for one
+//! issue each read the file the other may just have written, so only the
+//! write's own read can say which came first. None of these changes is shown
+//! before its write lands.
+//!
+//! **A report is guarded by the run it names.** A run's end is told late, and
+//! a person may have marked the issue or handed it on meanwhile; a report
+//! naming a run the issue no longer names is stale and changes nothing, so it
+//! never overwrites the newer word.
+//!
+//! **Kept beside everything else, absent while free**, so a free issue is
+//! written as it always was and an older build reads every issue rightly. One
+//! that rewrites the file drops the hold; that loss is accepted.
+
+use super::drive::Applied;
+use super::{Issues, LocalIssue, Note, OpenAs, State};
+use serde::{Deserialize, Serialize};
+
+/// The work that holds an issue, and since when, in seconds since the epoch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold {
+    pub by: Holder,
+    pub since: u64,
+}
+
+/// What holds an issue: a task's run, by the ids the tasks keep, or a
+/// person's session, by its conversation once the agent names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Holder {
+    Task { task: String, run: String },
+    Session { conversation: Option<String> },
+}
+
+impl Holder {
+    /// What a person calls it, after *from*.
+    pub(super) fn words(&self) -> String {
+        match self {
+            Holder::Task { task, .. } => format!("task {task}"),
+            Holder::Session { .. } => "a session".to_string(),
+        }
+    }
+
+    /// Whether it is task `id`'s.
+    fn task_is(&self, id: &str) -> bool {
+        match self {
+            Holder::Task { task, .. } => task == id,
+            Holder::Session { .. } => false,
+        }
+    }
+}
+
+/// How a run that holds an issue ended, as its report says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunEnd {
+    /// It ended done.
+    Done,
+    /// It failed, ran out of time, lost its agent or was stopped by a
+    /// person: the work is not over, and keeps the issue.
+    Kept,
+    /// A person took it over, in the conversation so named, if named.
+    TakenOver { conversation: Option<String> },
+}
+
+/// The pull request a run opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRef {
+    pub number: u64,
+    pub url: String,
+}
+
+/// The words refusing a release, or a mark that would release, while the
+/// holding task is at work.
+const AT_WORK: &str = "It is at work: Stop it first";
+
+impl LocalIssue {
+    /// The work that holds it, if any.
+    pub fn held(&self) -> Option<&Hold> {
+        self.held.as_ref()
+    }
+
+    /// Let its hold go by a person's hand, `at_work` saying whether the
+    /// holding task is queued, running or waiting: refused then, since the
+    /// work would go on unheld. A session is never at work in this sense.
+    /// What held it, in words, or `None` when it was free.
+    pub(super) fn hand_on(&mut self, at_work: bool) -> Result<Option<String>, String> {
+        let Some(hold) = &self.held else {
+            return Ok(None);
+        };
+        if at_work && matches!(hold.by, Holder::Task { .. }) {
+            return Err(AT_WORK.to_string());
+        }
+        let words = hold.by.words();
+        self.held = None;
+        Ok(Some(words))
+    }
+
+    /// Let its hold go if task `task` holds it, and say whether it is free
+    /// now: held by other work, or by any with no task named, it stays held.
+    pub(super) fn let_go_of(&mut self, task: Option<&str>) -> bool {
+        let Some(hold) = &self.held else {
+            return true;
+        };
+        if !task.is_some_and(|task| hold.by.task_is(task)) {
+            return false;
+        }
+        self.held = None;
+        true
+    }
+}
+
+impl Issues {
+    /// Issue `number` taken by `by` at `now`: see [`super::drive::Change::Take`].
+    pub(super) fn take(&mut self, number: u64, by: Holder, now: u64) -> Result<Applied, String> {
+        let issue = self.find_mut(number)?;
+        if !issue.open {
+            return Err(format!("#{number} is closed"));
+        }
+        let held = issue.held.as_ref().map(|hold| &hold.by);
+        let by = match (held, by) {
+            (None, by) => by,
+            (Some(Holder::Task { task: held, .. }), Holder::Task { task, run })
+                if *held == task =>
+            {
+                Holder::Task { task, run }
+            }
+            (Some(Holder::Session { conversation: held }), Holder::Session { conversation }) => {
+                Holder::Session {
+                    conversation: held.clone().or(conversation),
+                }
+            }
+            (Some(other), _) => {
+                let other = match other {
+                    Holder::Task { .. } => "another task",
+                    Holder::Session { .. } => "a session",
+                };
+                return Err(format!("#{number} is being worked by {other}"));
+            }
+        };
+        if held == Some(&by) {
+            return Ok(Applied::Already(number));
+        }
+        // A session naming its conversation is the same work, held as long.
+        if let Some(
+            hold @ Hold {
+                by: Holder::Session { .. },
+                ..
+            },
+        ) = &mut issue.held
+        {
+            hold.by = by;
+            return Ok(Applied::Named(number));
+        }
+        issue.held = Some(Hold {
+            by: by.clone(),
+            since: now,
+        });
+        let text = match &by {
+            Holder::Task { task, run } => format!("Taken by task {task} (run {run})"),
+            Holder::Session { .. } => "Taken by a session".to_string(),
+        };
+        let to = match issue.state() {
+            State::Open(OpenAs::New | OpenAs::Ready | OpenAs::InReview) => {
+                State::Open(OpenAs::InProgress)
+            }
+            same @ (State::Open(OpenAs::InProgress) | State::Closed(_)) => same,
+        };
+        issue.mark(to, text, now);
+        Ok(Applied::Named(number))
+    }
+
+    /// How run `run` of task `task`, holding issue `number`, ended: see
+    /// [`super::drive::Change::Report`]. One the issue no longer names,
+    /// gone with it, is stale.
+    pub(super) fn report(
+        &mut self,
+        number: u64,
+        (task, run): (&str, &str),
+        ended: RunEnd,
+        pull: Option<PullRef>,
+        now: u64,
+    ) -> Applied {
+        let names = |hold: &Hold| {
+            hold.by
+                == Holder::Task {
+                    task: task.to_string(),
+                    run: run.to_string(),
+                }
+        };
+        let Some(issue) =
+            (self.find_mut(number).ok()).filter(|i| i.held.as_ref().is_some_and(names))
+        else {
+            return Applied::Stale(number);
+        };
+        let mut to = issue.state();
+        let mut text = match ended {
+            RunEnd::Done => {
+                issue.held = None;
+                if to == State::Open(OpenAs::InProgress) {
+                    to = State::Open(OpenAs::InReview);
+                }
+                format!("Task {task} (run {run}) ended done")
+            }
+            RunEnd::Kept => format!("Task {task} (run {run}) ended unfinished"),
+            RunEnd::TakenOver { conversation } => {
+                issue.held = Some(Hold {
+                    by: Holder::Session { conversation },
+                    since: now,
+                });
+                format!("Task {task} (run {run}) taken over by a session")
+            }
+        };
+        if let Some(pull) = pull {
+            text.push_str(&format!(", pull request #{} {}", pull.number, pull.url));
+        }
+        issue.mark(to, text, now);
+        Applied::Named(number)
+    }
+
+    /// Issue `number`'s hold let go: see [`super::drive::Change::Release`].
+    pub(super) fn release(
+        &mut self,
+        number: u64,
+        task: Option<&str>,
+        at_work: bool,
+        now: u64,
+    ) -> Result<Applied, String> {
+        let Some(task) = task else {
+            let issue = self.find_mut(number)?;
+            let Some(from) = issue.hand_on(at_work)? else {
+                return Ok(Applied::Already(number));
+            };
+            issue.updated = now;
+            issue.notes.push(Note {
+                at: now,
+                text: format!("Handed on from {from}"),
+                session: None,
+            });
+            return Ok(Applied::Named(number));
+        };
+        // Guarded: a failed start, a dismissal or the boot giving back what
+        // that task took, said nowhere since the task says it.
+        let Ok(issue) = self.find_mut(number) else {
+            return Ok(Applied::Stale(number));
+        };
+        Ok(match (issue.held.is_some(), issue.let_go_of(Some(task))) {
+            (false, _) => Applied::Already(number),
+            (true, true) => Applied::Named(number),
+            (true, false) => Applied::Stale(number),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

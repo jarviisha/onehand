@@ -49,7 +49,7 @@ fn marking_writes_the_note_of_what_changed() {
         (State::Open(OpenAs::InReview), "Reopened as In review"),
     ];
     for (at, (state, note)) in (2..).zip(steps) {
-        assert_eq!(issues.set_state(1, state, at), Ok(true));
+        assert_eq!(issues.set_state(1, state, false, at), Ok(true));
         let issue = issues.get(1).unwrap();
         assert_eq!(
             (issue.state(), issue.open(), issue.updated),
@@ -57,18 +57,20 @@ fn marking_writes_the_note_of_what_changed() {
         );
         assert_eq!(last_note(&issues), note);
     }
-    assert!(issues.set_state(99, State::Open(OpenAs::New), 9).is_err());
+    assert!(issues
+        .set_state(99, State::Open(OpenAs::New), false, 9)
+        .is_err());
 }
 
 #[test]
 fn marking_the_state_it_has_changes_nothing() {
     let mut issues = one_issue();
     issues
-        .set_state(1, State::Open(OpenAs::InProgress), 2)
+        .set_state(1, State::Open(OpenAs::InProgress), false, 2)
         .unwrap();
     let before = issues.clone();
     assert_eq!(
-        issues.set_state(1, State::Open(OpenAs::InProgress), 3),
+        issues.set_state(1, State::Open(OpenAs::InProgress), false, 3),
         Ok(false)
     );
     assert_eq!(issues, before, "no note, no stamp");
@@ -101,10 +103,10 @@ fn the_older_reader_reads_every_issue_open_as_meant() {
             .unwrap();
     }
     issues
-        .set_state(1, State::Open(OpenAs::InReview), 2)
+        .set_state(1, State::Open(OpenAs::InReview), false, 2)
         .unwrap();
     issues
-        .set_state(2, State::Closed(ClosedAs::Dropped), 2)
+        .set_state(2, State::Closed(ClosedAs::Dropped), false, 2)
         .unwrap();
     let bytes = serde_json::to_string(&issues).unwrap();
     let older: OlderIssues = serde_json::from_str(&bytes).unwrap();
@@ -128,7 +130,7 @@ fn the_older_reader_reads_every_issue_open_as_meant() {
 fn a_sync_that_changes_no_bit_keeps_the_state() {
     let mut issues = one_issue();
     issues
-        .set_state(1, State::Open(OpenAs::InProgress), 2)
+        .set_state(1, State::Open(OpenAs::InProgress), false, 2)
         .unwrap();
     let title_only = said(&issues, "renamed there", true);
     issues.issues[0].apply(&title_only, "Forge", 3);
@@ -138,7 +140,7 @@ fn a_sync_that_changes_no_bit_keeps_the_state() {
     );
 
     issues
-        .set_state(1, State::Closed(ClosedAs::Dropped), 4)
+        .set_state(1, State::Closed(ClosedAs::Dropped), false, 4)
         .unwrap();
     let echo = said(&issues, "renamed there", false);
     issues.issues[0].apply(&echo, "Forge", 5);
@@ -151,7 +153,9 @@ fn a_sync_that_changes_no_bit_keeps_the_state() {
 #[test]
 fn a_forge_close_reads_done_and_a_reopen_new() {
     let mut issues = one_issue();
-    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    issues
+        .set_state(1, State::Open(OpenAs::Ready), false, 2)
+        .unwrap();
     let closed = said(&issues, "one", false);
     issues.issues[0].apply(&closed, "Forge", 3);
     assert_eq!(
@@ -161,7 +165,7 @@ fn a_forge_close_reads_done_and_a_reopen_new() {
     assert_eq!(last_note(&issues), "Closed on Forge");
 
     issues
-        .set_state(1, State::Closed(ClosedAs::Dropped), 4)
+        .set_state(1, State::Closed(ClosedAs::Dropped), false, 4)
         .unwrap();
     let reopened = said(&issues, "one", true);
     issues.issues[0].apply(&reopened, "Forge", 5);
@@ -191,6 +195,7 @@ fn enter_done(issues: &mut Issues, forge: Option<&str>) -> Result<Applied, Strin
     Change::BoardDone {
         number: 1,
         forge: forge.map(str::to_string),
+        task: None,
     }
     .apply(issues, 5)
 }
@@ -199,7 +204,9 @@ fn enter_done(issues: &mut Issues, forge: Option<&str>) -> Result<Applied, Strin
 fn entering_done_closes_an_issue_of_the_projects_own_tracker() {
     let mut issues = one_issue();
     // Marked Ready on its way there: entering Done is later and stands over it.
-    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    issues
+        .set_state(1, State::Open(OpenAs::Ready), false, 2)
+        .unwrap();
     assert_eq!(enter_done(&mut issues, None), Ok(Applied::Named(1)));
     let issue = issues.get(1).unwrap();
     assert_eq!(
@@ -252,7 +259,7 @@ fn entering_done_leaves_a_closed_issue_alone() {
     let mut issues = one_issue();
     // Dropped by a person while its entry was on its way to Done.
     issues
-        .set_state(1, State::Closed(ClosedAs::Dropped), 2)
+        .set_state(1, State::Closed(ClosedAs::Dropped), false, 2)
         .unwrap();
     let notes = issues.get(1).unwrap().notes.len();
     assert_eq!(enter_done(&mut issues, None), Ok(Applied::Already(1)));
@@ -305,13 +312,15 @@ fn an_issue_is_in_the_open_state_named() {
     let open: Vec<State> = State::ALL.into_iter().filter(|s| s.open()).collect();
     assert_eq!(open, OpenAs::ALL.map(State::Open));
     let mut issues = one_issue();
-    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    issues
+        .set_state(1, State::Open(OpenAs::Ready), false, 2)
+        .unwrap();
     let issue = issues.get(1).unwrap();
     assert!(issue.in_open_state(None));
     assert!(issue.in_open_state(Some(OpenAs::Ready)));
     assert!(!issue.in_open_state(Some(OpenAs::New)));
     issues
-        .set_state(1, State::Closed(ClosedAs::Done), 3)
+        .set_state(1, State::Closed(ClosedAs::Done), false, 3)
         .unwrap();
     assert!(!issues.get(1).unwrap().in_open_state(Some(OpenAs::Ready)));
 }

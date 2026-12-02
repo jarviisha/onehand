@@ -26,12 +26,15 @@
 
 use super::sync::Report;
 use super::template::{self, IssueTemplate};
-use super::{Draft, Issues, LocalIssue, State};
+use super::{Issues, LocalIssue};
 use crate::connector::{self, Connector};
 use crate::Now;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+mod change;
+pub use change::{Applied, Change};
 
 /// How long a file kept in step waits between the syncs that only come round.
 pub(crate) const SYNC_GAP: Duration = Duration::from_secs(60);
@@ -59,148 +62,6 @@ pub struct Kept {
     pub synced: Option<(u64, Result<Report, String>)>,
     /// The issue being sent to the forge, while it is.
     pub publishing: Option<u64>,
-}
-
-/// A change a person makes to an issues file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Change {
-    /// A new issue, as the form drafted it.
-    Create(Draft),
-    /// Issue `number` as the form redrafted it.
-    Edit { number: u64, draft: Draft },
-    /// Issue `number` marked as standing at `state`.
-    SetState { number: u64, state: State },
-    /// Issue `number`'s board entry entered Done, the project's connector
-    /// being the one so named, if any.
-    BoardDone { number: u64, forge: Option<String> },
-    /// Issue `number`'s conflict with its forge settled, this side's copy
-    /// kept or the forge's.
-    Resolve { number: u64, keep_mine: bool },
-    /// The file kept in step with the forge so named, or with none.
-    SyncWith(Option<String>),
-    /// `text` added to what has been said about issue `number`.
-    Note { number: u64, text: String },
-    /// Said on issue `number`, in the words `text`, that the conversation
-    /// `session` took it up.
-    TakenUp {
-        number: u64,
-        text: String,
-        session: String,
-    },
-    /// `label` taken off issue `number`, if it carries it.
-    RemoveLabel { number: u64, label: String },
-    /// A new issue, as drafted, unless an open one already has its title,
-    /// case and surrounding spaces aside.
-    CreateUnlessOpen(Draft),
-}
-
-/// What a change came to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Applied {
-    /// It names no issue.
-    Nothing,
-    /// It changed the issue so numbered.
-    Named(u64),
-    /// It opened a new issue, so numbered.
-    New(u64),
-    /// The issue so numbered already says what the change says: an open
-    /// one has the title, it stands at the state marked, or, entering Done,
-    /// it is closed, gone or already *In review*. Nothing changed.
-    Already(u64),
-}
-
-impl Applied {
-    /// Whether the change changed the file, which is then written: all but
-    /// one the issue already says.
-    pub fn wrote(self) -> bool {
-        match self {
-            Self::Nothing | Self::Named(_) | Self::New(_) => true,
-            Self::Already(_) => false,
-        }
-    }
-
-    /// The issue it names, for whoever made the change to select.
-    pub fn issue(self) -> Option<u64> {
-        match self {
-            Self::Nothing => None,
-            Self::Named(number) | Self::New(number) | Self::Already(number) => Some(number),
-        }
-    }
-}
-
-impl Change {
-    /// Make the change on `kept` at `at`, seconds since the epoch, and say
-    /// what it came to.
-    pub fn apply(self, kept: &mut Issues, at: u64) -> Result<Applied, String> {
-        match self {
-            Self::Create(draft) => kept.create(draft, at).map(Applied::New),
-            Self::Edit { number, draft } => kept
-                .edit(number, draft, at)
-                .map(|()| Applied::Named(number)),
-            Self::SetState { number, state } => kept.set_state(number, state, at).map(|changed| {
-                if changed {
-                    Applied::Named(number)
-                } else {
-                    Applied::Already(number)
-                }
-            }),
-            Self::BoardDone { number, forge } => {
-                Ok(match kept.board_done(number, forge.as_deref(), at) {
-                    true => Applied::Named(number),
-                    false => Applied::Already(number),
-                })
-            }
-            Self::Resolve { number, keep_mine } => kept
-                .resolve(number, keep_mine, at)
-                .map(|()| Applied::Named(number)),
-            Self::SyncWith(forge) => {
-                kept.sync_with(forge);
-                Ok(Applied::Nothing)
-            }
-            Self::Note { number, text } => kept
-                .note(number, &text, at)
-                .map(|()| Applied::Named(number)),
-            Self::TakenUp {
-                number,
-                text,
-                session,
-            } => kept
-                .taken_up(number, &text, session, at)
-                .map(|()| Applied::Named(number)),
-            Self::RemoveLabel { number, label } => kept
-                .remove_label(number, &label, at)
-                .map(|()| Applied::Named(number)),
-            Self::CreateUnlessOpen(draft) => {
-                let title = draft.title.trim().to_lowercase();
-                match kept
-                    .issues
-                    .iter()
-                    .find(|i| i.open && i.title.trim().to_lowercase() == title)
-                {
-                    Some(open) => Ok(Applied::Already(open.number)),
-                    None => kept.create(draft, at).map(Applied::New),
-                }
-            }
-        }
-    }
-
-    /// Whether it is shown before its write lands. A new issue unless one
-    /// is open with its title is not: whether the title is taken is decided
-    /// on disk alone, under the write's lock.
-    fn shown_first(&self) -> bool {
-        match self {
-            Self::CreateUnlessOpen(_) => false,
-            Self::Create(_)
-            | Self::Edit { .. }
-            | Self::SetState { .. }
-            | Self::BoardDone { .. }
-            | Self::Resolve { .. }
-            | Self::SyncWith(_)
-            | Self::Note { .. }
-            | Self::TakenUp { .. }
-            | Self::RemoveLabel { .. } => true,
-        }
-    }
 }
 
 /// Who made a change: a view of the file, or a writer outside every view

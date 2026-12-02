@@ -573,7 +573,11 @@ impl IssuesView {
 
     fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
         self.change_now(
-            onehand_core::issues::drive::Change::SetState { number, state },
+            onehand_core::issues::drive::Change::SetState {
+                number,
+                state,
+                at_work: false,
+            },
             cx,
         );
     }

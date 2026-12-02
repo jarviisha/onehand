@@ -357,7 +357,7 @@ fn perform_now(
                         Ok(Applied::Already(number)) => {
                             Ok(format!("Issue #{number} is already open with that title"))
                         }
-                        Ok(Applied::Nothing | Applied::Named(_)) => {
+                        Ok(Applied::Nothing | Applied::Named(_) | Applied::Stale(_)) => {
                             Err("the issue was not written".to_string())
                         }
                         Err(why) => Err(why),
