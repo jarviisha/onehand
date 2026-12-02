@@ -1,5 +1,5 @@
 use super::actions;
-use super::list::{chip, plain_tag};
+use super::list::chip;
 use super::mentions::FILE_LINK;
 use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
@@ -18,7 +18,10 @@ use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, menu_below, menu_item, middle_ink, row, status_ink, tab_chip};
+use onehand_ui::{
+    ControlSize, action, card_box, menu_below, menu_item, middle_ink, picker, row, status_ink,
+    tab_chip,
+};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -117,7 +120,7 @@ pub(super) fn issue_view(
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_badge(root, number, issue.state(), cx))
+        .child(state_picker(root, number, issue.state(), cx))
         .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
 
     // The title, the largest words on the issue: the whole of it, wrapped on
@@ -299,18 +302,12 @@ fn centred(inner: gpui::Div) -> gpui::Div {
         .child(inner.w_full().max_w(PAGE_PROSE))
 }
 
-/// The issue's state, as a neutral badge with its words, a state an issue
-/// rests in rather than one asking for anything, inside a quiet picker that
-/// opens the six states: the open ones, then the closed ones, the current one
-/// checked. Picking the current one writes nothing, which core decides.
-fn state_badge(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView>) -> AnyElement {
-    let words = now.words();
-    let trigger = action("issue-state")
-        .quiet(cx)
-        .short()
-        .dropdown_caret(true)
-        .child(plain_tag(words.to_string(), cx))
-        .accessibility_label(format!("State: {words}"));
+/// The issue's state, a picker naming it in its words, on the set picker's
+/// fill since an issue always has one, opening the six states: the open
+/// ones, then the closed ones, the current one checked. Picking the current
+/// one writes nothing, which core decides.
+fn state_picker(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView>) -> AnyElement {
+    let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx);
     let view = cx.entity();
     // Named by the project and the issue, so a menu held open across a switch
     // never marks whichever issue took its place.
@@ -318,28 +315,51 @@ fn state_badge(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView
     div()
         .flex_none()
         .child(menu_below(id, trigger, move |mut menu, _, _| {
-            let rows = state_rows(now);
-            for (i, (state, marked)) in rows.into_iter().enumerate() {
-                // The closed ones parted from the open ones.
-                if i > 0 && rows[i - 1].0.open() != state.open() {
-                    menu = menu.separator();
-                }
-                let view = view.clone();
-                menu = menu.item(menu_item(state.words()).checked(marked).on_click(
-                    move |_, _, cx: &mut App| {
-                        view.update(cx, |view, cx| view.set_state(number, state, cx))
-                    },
-                ));
+            for row in state_rows(now) {
+                menu = match row {
+                    StateRow::Separator => menu.separator(),
+                    StateRow::Pick { state, marked } => {
+                        let view = view.clone();
+                        menu.item(menu_item(state.words()).checked(marked).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |view, cx| view.set_state(number, state, cx))
+                            },
+                        ))
+                    }
+                };
             }
             menu
         }))
         .into_any_element()
 }
 
-/// The six states as the badge's menu offers them, in order, the one `now`
-/// marked.
-fn state_rows(now: State) -> [(State, bool); 6] {
-    State::ALL.map(|state| (state, state == now))
+/// One row of the state's menu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StateRow {
+    Pick {
+        state: State,
+        marked: bool,
+    },
+    /// Between the open states and the closed ones.
+    Separator,
+}
+
+/// The six states as the state's menu offers them, in order, the one `now`
+/// marked, the closed ones parted from the open ones.
+fn state_rows(now: State) -> Vec<StateRow> {
+    let mut rows = Vec::new();
+    let mut was_open = None;
+    for state in State::ALL {
+        if was_open.is_some_and(|open| open != state.open()) {
+            rows.push(StateRow::Separator);
+        }
+        was_open = Some(state.open());
+        rows.push(StateRow::Pick {
+            state,
+            marked: state == now,
+        });
+    }
+    rows
 }
 
 /// The issue's reference in the trail: in the link's ink and opening it on

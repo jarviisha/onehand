@@ -380,8 +380,8 @@ room and leaves the terminal as it is.
 - The Issues tab's issue: a trail (project › reference, linked to its forge, or *Draft*) with its
   actions (the next one secondary, one other a ghost, ⋯; here and on the Issues page, *New
   issue* holds the view's primary);
-  its tags (its state, a neutral badge saying the state's words, *New*, *Ready*, *In progress*,
-  *In review*, *Done* or *Dropped*, inside a quiet picker with its caret; then labels); the title, large; one line of facts; where its work
+  its tags (its state, a picker naming it in its words, *New*, *Ready*, *In progress*,
+  *In review*, *Done* or *Dropped*, on the set picker's fill with its caret; then labels); the title, large; one line of facts; where its work
   stands, when a task works it (what it waits on, in the warning ink while it needs a person and
   muted once the work is over and the issue closed; *Closed while its task still works* over it
   for a closed issue whose task is still active; then, in meta text, the task's workflow and where
@@ -394,10 +394,10 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page. Here and in the Issues page's issue panel alike, the state badge opens the
+  on the Issues page. Here and in the Issues page's issue panel alike, the state's picker opens the
   six states, the four open ones, a separator, then *Done* and *Dropped*, the current one checked;
   picking one marks it, picking the current one writes nothing; ⋯ holds no *Close issue*, and a
-  closed issue's actions no *Reopen issue*: the badge is the one way to change the state. A
+  closed issue's actions no *Reopen issue*: the picker is the one way to change the state. A
   conflict's lines keep saying open and closed, the forge's words. While its project has a
   board, ⋯ offers *Add to board*, which puts it last in the Backlog; it refuses (muted, the
   reason in its tooltip anywhere on the row) while the board cannot be read (*Its board cannot be

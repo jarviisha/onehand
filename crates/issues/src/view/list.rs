@@ -20,7 +20,7 @@ use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::search_input;
 use onehand_ui::{
-    ControlSize, Tint, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
+    ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
 };
 use std::collections::BTreeSet;
 
@@ -658,18 +658,6 @@ impl IssuesView {
 /// A label as a small tag, on a tint of its kind's hue.
 pub(super) fn chip(label: String, cx: &App) -> Tag {
     onehand_ui::label_badge(label, cx)
-}
-
-/// A tag that is not a label (the *Draft* mark, a project's name), always
-/// neutral, so a name that happens to read like a label is never drawn as
-/// one.
-pub(super) fn plain_tag(text: String, cx: &App) -> Tag {
-    tag(text, onehand_ui::neutral_tint(cx))
-}
-
-/// A badge that keeps its width in a row.
-fn tag(text: String, tint: Tint) -> Tag {
-    onehand_ui::badge(text, tint).flex_none()
 }
 
 mod row;

@@ -453,7 +453,7 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             false => Act::WorkHere,
         };
         let mut next = row(None, None, &[here]);
-        // A closed issue is not worked; its state badge opens it again.
+        // A closed issue is not worked; marking its state opens it again.
         if !around.open {
             next.secondary.clear();
         }
