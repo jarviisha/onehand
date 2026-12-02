@@ -521,9 +521,14 @@ impl Composer {
                                 ),
                                 None => (String::new(), "matches"),
                             };
+                            // Asked every frame, so a look that ended is
+                            // known to have.
+                            let says = onehand_ui::wait::waiting("composer-looking", pending, cx);
                             list.child(notice(cx).text_xs().child(
                                 match (pending, query.is_empty()) {
-                                    (true, _) => format!("Looking for {things}…"),
+                                    // Said once the look has run a moment.
+                                    (true, _) if says => format!("Looking for {things}…"),
+                                    (true, _) => String::new(),
                                     (false, true) => format!("No {things} yet"),
                                     (false, false) => {
                                         format!("No {things} match \u{201c}{query}\u{201d}")

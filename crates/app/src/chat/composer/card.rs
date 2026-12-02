@@ -20,6 +20,7 @@ use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while
@@ -237,6 +238,7 @@ impl Composer {
                             cx.listener(|_: &mut Self, _, _, cx| {
                                 cx.emit(ComposerEvent::StopPressed);
                             }),
+                            cx,
                         )
                         .flex_none(),
                     ),
@@ -589,6 +591,7 @@ fn send_controls(
     (stopping, waits): (bool, bool),
     on_send: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     on_stop: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
 ) -> gpui::Div {
     use onehand_core::chat::SubmitBlock;
 
@@ -613,7 +616,7 @@ fn send_controls(
                     .short()
                     .danger()
                     .label("Stop")
-                    .loading(stopping)
+                    .works("composer-stop", stopping, cx)
                     .tooltip("Stop the current turn")
                     .on_click(on_stop),
             );

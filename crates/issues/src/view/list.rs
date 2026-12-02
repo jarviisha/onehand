@@ -18,6 +18,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, Tint, action, end_fade, menu_below, menu_item, middle_ink, picker,
@@ -617,7 +618,7 @@ impl IssuesView {
                             .short_icon()
                             .quiet_icon(false, cx)
                             .icon(Icon::new(IconName::Redo))
-                            .loading(syncing)
+                            .works("issues-sync-now", syncing, cx)
                             .named("Sync now")
                     }
                     .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.sync(true, cx))),

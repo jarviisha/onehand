@@ -42,6 +42,15 @@ impl BoardPage {
         // What the rows need of the issues, taken out first so the rows can
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
+        // The reading line shows once the read has run a moment.
+        let reading = !matches!(
+            kept,
+            Some(onehand_core::issues::drive::Kept {
+                issues: Some(_),
+                ..
+            })
+        ) && kept.and_then(|kept| kept.failed.as_ref()).is_none();
+        let says_reading = onehand_ui::wait::waiting("board-reading", reading, cx);
         let (backlog_rows, backlog_note, titles) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
@@ -67,10 +76,10 @@ impl BoardPage {
             }
             unread => (
                 Vec::new(),
-                Some(match unread.and_then(|kept| kept.failed.as_ref()) {
-                    Some(why) => format!("The issues could not be read: {why}"),
-                    None => "Reading the issues…".to_string(),
-                }),
+                match unread.and_then(|kept| kept.failed.as_ref()) {
+                    Some(why) => Some(format!("The issues could not be read: {why}")),
+                    None => says_reading.then(|| "Reading the issues…".to_string()),
+                },
                 Default::default(),
             ),
         };

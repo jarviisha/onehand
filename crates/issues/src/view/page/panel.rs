@@ -81,9 +81,17 @@ impl IssuesView {
                     })),
             )
             .into_any_element();
+        // While the project's issues are read, the panel says so as the tab
+        // does, under the same name, so the two agree on when it shows.
+        let reading = self.root.clone().map(|root| {
+            let key = gpui::SharedString::from(format!("issues-reading-{}", root.display()));
+            let reading = self.issues_of(&root, cx).is_none();
+            onehand_ui::wait::hold(key, reading, cx, || hint("Reading issues…", cx))
+        });
         // An issue heads itself with its trail, the way to close at its end;
         // the form has no trail, so the panel draws one over it.
         let (bar, body) = match self.root.clone() {
+            _ if let Some(Some(line)) = reading => (None, line),
             Some(root) if !self.drafting() && self.selected_number().is_some() => {
                 match self.issues_of(&root, cx).cloned() {
                     Some(issues) => (None, self.detail(&root, &issues, Some(nav), window, cx)),

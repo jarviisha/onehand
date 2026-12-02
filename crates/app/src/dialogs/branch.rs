@@ -13,6 +13,7 @@ use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, S
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
 use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Works as _;
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";
@@ -123,7 +124,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                         .short()
                         .primary()
                         .label("Create worktree")
-                        .loading(busy);
+                        .works("create-worktree", busy, cx);
                     let why = match (busy, named) {
                         (true, _) => Some(MAKING_WORKTREE),
                         (false, false) => Some("Name the branch first"),
@@ -208,7 +209,7 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                         .short()
                         .primary()
                         .label("Rename")
-                        .loading(busy);
+                        .works("commit-branch-rename", busy, cx);
                     match busy {
                         true => rename.refuses(Some(RENAMING_BRANCH)),
                         false => rename.on_click(cx.listener(

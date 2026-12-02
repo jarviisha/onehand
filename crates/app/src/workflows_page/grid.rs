@@ -328,8 +328,11 @@ pub(super) fn grid_page(
             .child(rows(cards, columns))
     };
     let left_out = listed.matched.saturating_sub(listed.shown.len());
-    let foot = if entries.is_empty() {
+    let reading = onehand_ui::wait::waiting("workflows-reading", entries.is_empty(), cx);
+    let foot = if reading {
         Some("Reading the workflows…".to_string())
+    } else if entries.is_empty() {
+        None
     } else if listed.matched == 0 {
         Some("No workflows match".to_string())
     } else if !text.trim().is_empty() {

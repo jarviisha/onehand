@@ -12,6 +12,7 @@ use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::config::drive::Tested;
 use onehand_core::config::{AgentSpec, Preset, Runs};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// What a row's code line says an agent runs: a built-in agent's adapter, or
@@ -92,32 +93,34 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
     // about. Keyed by the command line rather than the row, so it follows the
     // agent through a reorder and is dropped the moment the line is edited. It
     // names the program because the program is all it looked for.
-    let check = crate::state::Shared::global(cx)
-        .settings
-        .tested(spec)
-        .map(|check| match check {
-            Tested::Running => ("Checking…".to_string(), muted),
-            // Found is the state at rest: muted, as a fact is.
-            Tested::Found(at, version) => {
-                let what = match (spec.preset(), version) {
-                    (Some(_), Some(version)) => version.clone(),
-                    (Some(preset), None) => preset.info().binary.to_string(),
-                    (None, _) => spec.command.clone(),
-                };
-                (format!("{what} found at {}", at.display()), muted)
-            }
-            // A built-in agent is missing in the words a start would use.
-            Tested::Missing => (
-                match spec.launch(Some(std::ffi::OsStr::new(""))) {
-                    Err(why) if spec.preset().is_some() => why,
-                    _ => format!(
-                        "{} was not found: check the command, or give its full path",
-                        spec.command
-                    ),
-                },
-                ink.warning,
-            ),
-        });
+    let tested = crate::state::Shared::global(cx).settings.tested(spec);
+    // Said once the check has run a moment, its place kept till then.
+    let key = SharedString::from(format!("agent-check-{}", spec.name));
+    let says = onehand_ui::wait::waiting(key, matches!(tested, Some(Tested::Running)), cx);
+    let check = tested.map(|check| match check {
+        Tested::Running if says => ("Checking…".to_string(), muted),
+        Tested::Running => (String::new(), muted),
+        // Found is the state at rest: muted, as a fact is.
+        Tested::Found(at, version) => {
+            let what = match (spec.preset(), version) {
+                (Some(_), Some(version)) => version.clone(),
+                (Some(preset), None) => preset.info().binary.to_string(),
+                (None, _) => spec.command.clone(),
+            };
+            (format!("{what} found at {}", at.display()), muted)
+        }
+        // A built-in agent is missing in the words a start would use.
+        Tested::Missing => (
+            match spec.launch(Some(std::ffi::OsStr::new(""))) {
+                Err(why) if spec.preset().is_some() => why,
+                _ => format!(
+                    "{} was not found: check the command, or give its full path",
+                    spec.command
+                ),
+            },
+            ink.warning,
+        ),
+    });
     // A command line is code, and set in the face code is set in so a flag and
     // a path read as what they are.
     let about = div()
@@ -194,7 +197,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                         .secondary()
                         .short()
                         .label("Test")
-                        .loading(running)
+                        .works(("check-agent", idx), running, cx)
                         .tooltip("Look for the command without starting it")
                         .on_click({
                             let shell = shell.clone();

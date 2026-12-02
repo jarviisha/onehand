@@ -24,6 +24,7 @@ use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
 use onehand_ui::TallIcon as _;
+use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -318,7 +319,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                                 .tall()
                                 .secondary()
                                 .tall_label("Browse")
-                                .loading(browsing && !waits)
+                                .works("host-project-browse", browsing && !waits, cx)
                                 .refuses(browse_refusal.clone())
                                 .on_click({
                                     let shell = shell.clone();
@@ -385,7 +386,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                         .tall()
                         .primary()
                         .tall_label(act)
-                        .loading(busy && !waits)
+                        .works("add-host-project", busy && !waits, cx)
                         .refuses(refusal.clone())
                         .on_click(
                             cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
@@ -497,9 +498,14 @@ fn folder_list(
         .min_w_0()
         // Content on its way, until the first listing lands; a busy host's
         // wait says itself in its own line.
-        .when(!listed && browse.loading && !waits, |list| {
-            list.child(meta(format!("Reading the folders on {}…", browse.host)))
-        })
+        .when(
+            onehand_ui::wait::waiting(
+                "host-browse-reading",
+                !listed && browse.loading && !waits,
+                cx,
+            ),
+            |list| list.child(meta(format!("Reading the folders on {}…", browse.host))),
+        )
         .when(listed, |list| {
             list.child(meta(format!(
                 "Folders in {} on {}",

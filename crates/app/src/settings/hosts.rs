@@ -19,6 +19,7 @@ use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
+use onehand_ui::Works as _;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 
@@ -218,7 +219,7 @@ fn host_row(
                     .secondary()
                     .short()
                     .label("Check")
-                    .loading(running)
+                    .works(("check-host", idx), running, cx)
                     .tooltip(match declared {
                         true => "Ask the host what it is and what it has",
                         false => "Ask the host what it is, and declare it",
@@ -269,8 +270,12 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
         Some((_, HostProbe::Running)) => true,
         Some((_, HostProbe::Found(_) | HostProbe::Failed(_))) | None => false,
     };
+    let says = onehand_ui::wait::waiting("host-add-check", running, cx);
     let said = adding.and_then(|(host, probe)| match probe {
-        HostProbe::Running => Some((format!("Checking {host}…"), cx.theme().muted_foreground)),
+        HostProbe::Running if says => {
+            Some((format!("Checking {host}…"), cx.theme().muted_foreground))
+        }
+        HostProbe::Running => None,
         HostProbe::Failed(why) => Some((
             format!("{host} was not added: {why}"),
             crate::theme::status_ink(cx).danger,
@@ -320,7 +325,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
                     .tall()
                     .secondary()
                     .tall_label("Add")
-                    .loading(running)
+                    .works("add-host", running, cx)
                     .refuses(refusal)
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         add.update(cx, |shell, cx| shell.add_host(window, cx));

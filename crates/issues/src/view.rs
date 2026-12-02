@@ -599,6 +599,12 @@ impl IssuesView {
         if !self.files.contains_key(&root) {
             return hint("Issues are kept for the projects on this machine", cx);
         }
+        let key = gpui::SharedString::from(format!("issues-reading-{}", root.display()));
+        let reading = self.issues_of(&root, cx).is_none();
+        if let Some(line) = onehand_ui::wait::hold(key, reading, cx, || hint("Reading issues…", cx))
+        {
+            return line;
+        }
         let Some(issues) = self.issues_of(&root, cx).cloned() else {
             return hint("Reading issues…", cx);
         };

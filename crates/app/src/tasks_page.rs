@@ -18,6 +18,7 @@ use gpui::{
 use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::{Group, Section};
+use onehand_ui::Works as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -485,7 +486,11 @@ impl TaskAct {
         let button = crate::controls::action(SharedString::from(format!("{key}-{}", self.label())))
             .short()
             .label(self.label())
-            .loading(self == Self::Stop && row.stopping);
+            .works(
+                SharedString::from(format!("{key}-{}", self.label())),
+                self == Self::Stop && row.stopping,
+                cx,
+            );
         let button = match self.tooltip() {
             Some(tip) => button.tooltip(tip),
             None => button,

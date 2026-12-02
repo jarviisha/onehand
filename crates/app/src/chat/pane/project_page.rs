@@ -13,6 +13,7 @@ use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::ConvMeta;
+use onehand_ui::Works as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -480,8 +481,14 @@ impl ChatPane {
         // same one: telling a user with a hundred conversations that they have
         // none, for the half-second a directory read takes, is worse than
         // saying nothing.
+        let says = onehand_ui::wait::waiting(
+            gpui::SharedString::from(format!("project-history-{}", project.path.display())),
+            project.history.is_none(),
+            cx,
+        );
         let note = match &project.history {
-            None => Some("Reading past conversations…"),
+            None if says => Some("Reading past conversations…"),
+            None => None,
             Some(all) if all.is_empty() => Some("No conversations in this project yet"),
             Some(_) => None,
         };
@@ -556,7 +563,7 @@ impl ChatPane {
                         .short()
                         .secondary()
                         .label("Run check")
-                        .loading(checking)
+                        .works("project-run-check", checking, cx)
                         .tooltip("Run the project's check command")
                         .on_click(cx.listener(|_: &mut Self, _, _, cx| {
                             cx.emit(ChatPaneEvent::RunCheck);

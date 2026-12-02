@@ -22,6 +22,7 @@ use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -290,7 +291,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
         .short_icon()
         .quiet_icon(false, cx)
         .icon(Icon::new(crate::icons::Icon::RefreshCw))
-        .loading(listing)
+        .works("host-sessions-refresh", listing, cx)
         .named(format!("Refresh the sessions on {host}"))
         .on_click(cx.listener(|pane: &mut ChatPane, _, _, cx| {
             pane.list_host_sessions(cx);
@@ -371,7 +372,7 @@ pub(super) fn host_sessions(
                     .secondary()
                     .short()
                     .label("Try again")
-                    .loading(listing)
+                    .works("host-sessions-retry", listing, cx)
                     .on_click(cx.listener(|pane: &mut ChatPane, _, _, cx| {
                         pane.list_host_sessions(cx);
                     }))

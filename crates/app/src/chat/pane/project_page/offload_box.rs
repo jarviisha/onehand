@@ -14,6 +14,7 @@ use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
+use onehand_ui::Works as _;
 use std::path::Path;
 
 /// How many of a stopped copy's changes the box lists.
@@ -101,7 +102,7 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
         .secondary()
         .short()
         .label("Update host from laptop")
-        .loading(moving == Some(Moving::Up))
+        .works("offload-update-host", moving == Some(Moving::Up), cx)
         .refuses((moving == Some(Moving::Back)).then_some("The branch is being fetched"))
         .on_click(cx.listener({
             let path = path.to_path_buf();
@@ -186,7 +187,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
             .secondary()
             .short()
             .label("Check again")
-            .loading(moving == Some(Moving::Back))
+            .works("offload-check-again", moving == Some(Moving::Back), cx)
             .refuses(busy)
             .on_click(cx.listener({
                 let path = path.to_path_buf();

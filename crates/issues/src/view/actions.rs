@@ -19,6 +19,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 use onehand_ui::{action, menu_below, menu_item};
 use std::path::Path;
 
@@ -203,7 +204,7 @@ fn more_menu(
     let trigger = action("issue-more")
         .short_icon()
         .quiet_icon(false, cx)
-        .loading(doing.publishing)
+        .works("issue-more", doing.publishing, cx)
         .icon(Icon::new(IconName::Ellipsis))
         .named("More actions");
     // Named by the project and the issue, so a menu held open across a switch

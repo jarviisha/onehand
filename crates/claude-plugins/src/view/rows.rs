@@ -9,6 +9,7 @@ use gpui::{
 use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope, Verb};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::Works as _;
 use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
@@ -124,7 +125,7 @@ impl PluginsView {
                     .short()
                     .quiet(cx)
                     .label(format!("Update {}", update.to))
-                    .loading(running)
+                    .works(("plugin-update", i), running, cx)
                     .refuses(busy.then_some(ONE_AT_A_TIME))
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                         view.change(change.clone(), cx)
@@ -454,7 +455,7 @@ impl PluginsView {
                     .quiet(cx)
                     .label("Enable")
                     .tooltip("Installed but off here; turn it on on this machine only")
-                    .loading(running)
+                    .works(("plugin-enable", i), running, cx)
                     .refuses(busy.then_some(ONE_AT_A_TIME))
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                         view.change(enable.clone(), cx)
@@ -573,7 +574,7 @@ impl PluginsView {
             .quiet(cx)
             .label("Install")
             .tooltip(format!("Install for: {}", scope.meaning()))
-            .loading(running)
+            .works(("plugin-install", i), running, cx)
             .refuses(busy.then_some(ONE_AT_A_TIME))
             .on_click(
                 cx.listener(move |view, _: &ClickEvent, _, cx| view.change(install.clone(), cx)),

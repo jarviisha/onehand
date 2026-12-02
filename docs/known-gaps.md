@@ -92,8 +92,12 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   own keys where it has them, and otherwise by the pointer alone.
 - **No failure toast carries its way out.** A failure says what failed and why, and where
   there is something to do it says so in words; none offers the button that does it.
-- **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
-  the frame the work starts, so a read that answers within a frame or two flashes its line.
+- **A few waiting lines still show at once, or go the moment their content comes.** The
+  Overview's project tiles say *Looking for open issues…* and the offload box *Reading what was
+  kept…* in the frame the read starts. Of the lines that wait their moment, only the panes'
+  reading lines (files, documents, plugins, issues, schedules, recent conversations) hold their
+  content back for the line's least; the rest, a status word beside a row (*Checking…*), a
+  menu's or a box's note, the board's Backlog, go as soon as their content comes.
 - **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
   `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
   a host, a column, a build host, a branch, a route or an offload. At the smallest window,

@@ -492,16 +492,21 @@ impl WorkspacePage {
         // A section, not a box: a list read down the page, which the boxes
         // above set apart from the rest.
         let recent_n = page.recent.is_some().then_some(recent.len());
-        let recent =
-            page_card("Recent conversations", recent_n, None, cx).child(match page.recent {
-                None => div().child(muted_line("Reading past conversations…".to_string())),
-                Some(_) => list(
+        let held = onehand_ui::wait::hold("workspace-recent", page.recent.is_none(), cx, || {
+            muted_line("Reading past conversations…".to_string()).into_any_element()
+        });
+        let recent = page_card("Recent conversations", recent_n, None, cx).child(
+            match (held, &page.recent) {
+                (Some(line), _) => div().child(line),
+                (None, None) => div().child(muted_line("Reading past conversations…".to_string())),
+                (None, Some(_)) => list(
                     recent,
                     PAGE_RECENT,
                     "older",
                     "No past conversations to pick up",
                 ),
-            });
+            },
+        );
 
         let unbound = keeps_no_issues(&page.projects);
         let this = cx.entity();
@@ -518,9 +523,12 @@ impl WorkspacePage {
             },
             cx,
         );
+        let wait = onehand_ui::wait::line("workspace-issues", !unbound && page.read.is_none(), cx);
+        let held = wait == onehand_ui::wait::Line::Shows;
         let note = match &page.read {
             _ if unbound => Some("Issues are kept for the projects on this machine".to_string()),
-            None => Some("Looking for open issues…".to_string()),
+            _ if held => Some("Looking for open issues…".to_string()),
+            None => None,
             Some(_) if page.shown.rows.is_empty() => Some("No open issues".to_string()),
             Some(_) => None,
         };
@@ -528,6 +536,7 @@ impl WorkspacePage {
             .shown
             .rows
             .iter()
+            .filter(|_| !held)
             .enumerate()
             .map(|(i, row)| {
                 let (root, number) = (row.root.clone(), row.number);

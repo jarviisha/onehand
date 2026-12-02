@@ -18,6 +18,7 @@ use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div};
 use gpui_component::button::ButtonVariants as _;
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::config::{self, AgentSpec};
+use onehand_ui::Works as _;
 use std::path::{Path, PathBuf};
 
 pub(crate) use onehand_core::config::drive::Checking;
@@ -97,7 +98,7 @@ pub(crate) fn button(id: usize, ask: &Ask, cx: &App) -> AnyElement {
             crate::controls::action(("check-agent-modes", id))
                 .secondary()
                 .short()
-                .loading(running)
+                .works(("check-agent-modes", id), running, cx)
                 .label("Check the agent")
                 .on_click(move |_, window: &mut Window, cx: &mut App| check(&ask, window, cx)),
         )
