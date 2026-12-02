@@ -472,7 +472,7 @@ fn nav_row(
     page: SettingsPage,
     current: SettingsPage,
     handle: &Entity<Shell>,
-    (focus, window): (&FocusHandle, &Window),
+    (focus, window, beside): (&FocusHandle, &Window, bool),
     cx: &App,
 ) -> Div {
     let ring = focus.is_focused(window) && window.last_input_was_keyboard();
@@ -503,14 +503,16 @@ fn nav_row(
             .child(onehand_ui::mark_slot(page.icon().small()))
             .child(page.label())
             .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                // The keyboard goes with the page it showed: where the nav
-                // and the page show one at a time, the row is about to leave
-                // the frame.
                 let focus = handle.update(cx, |shell, cx| {
                     shell.show_settings_page(page, cx);
                     shell.settings_focus()
                 });
-                focus.focus(window, cx);
+                // Where the nav and the page show one at a time, the row is
+                // about to leave the frame: the keyboard goes with the page
+                // it showed. Beside the page, it stays on the nav.
+                if !beside {
+                    focus.focus(window, cx);
+                }
             })
             .children(ring.then(|| crate::rail::key_ring(cx))),
     )
@@ -644,7 +646,8 @@ fn settings(
         .into_iter()
         .zip(nav_focus)
         .map(|(page, focus)| {
-            nav_row(page, current, &handle, (focus, window), cx).into_any_element()
+            let beside = matches!(shown, Halves::Both);
+            nav_row(page, current, &handle, (focus, window, beside), cx).into_any_element()
         })
         .collect::<Vec<_>>();
     let page = || match current {

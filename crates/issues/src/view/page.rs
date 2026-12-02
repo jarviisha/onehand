@@ -17,6 +17,7 @@
 
 use super::IssuesView;
 use crate::{IssuesClose, IssuesDown, IssuesUp};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
@@ -284,6 +285,10 @@ impl IssuesView {
         }
         let (top, rows, foot) = self.page_list(&projects, selected.as_ref(), window, cx);
         let open = self.page.as_ref().is_some_and(|page| page.open);
+        let has_rows = self
+            .page
+            .as_ref()
+            .is_some_and(|page| !page.shown.is_empty());
         let panel = (open && self.has_page_issue()).then(|| self.page_panel(window, cx));
         div()
             .id("issues-page")
@@ -309,7 +314,14 @@ impl IssuesView {
                     .flex_1()
                     .min_h_0()
                     .on_drag_move(cx.listener(Self::drag_panel))
-                    .child(div().size_full().track_focus(&list_focus).child(rows))
+                    // A stop only while there are rows to step: an empty
+                    // list would hold the keys with nothing to show for it.
+                    .child(
+                        div()
+                            .size_full()
+                            .when(has_rows, |list| list.track_focus(&list_focus))
+                            .child(rows),
+                    )
                     .children(panel),
             )
             .children(foot)
