@@ -6,6 +6,7 @@
 
 use super::IssuesView;
 use super::detail::Doing;
+use super::work::PrRead;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div,
@@ -19,7 +20,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{action, menu_below, menu_item};
+use onehand_ui::{action, menu_below, menu_item, menu_refused};
 use std::path::Path;
 
 /// How many actions get a button of their own; the rest are in the ⋯ menu,
@@ -27,18 +28,44 @@ use std::path::Path;
 /// title's row.
 const SHOWN: usize = 1;
 
-/// What to offer about `issue`, as core decides it: no task works an issue,
-/// so only a session on it and the issue itself.
+/// What to offer about `issue`, as core decides it from the task in hand and
+/// what was read of its pull request.
 pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
     next_action(
-        None,
+        doing.work.in_hand.as_ref().map(|worked| &worked.work),
         Around {
             open: issue.open(),
-            pr: PrSeen::Unread,
+            pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
             session: doing.session.is_some(),
             now: onehand_core::issues::now(),
         },
     )
+}
+
+impl IssuesView {
+    /// *Add to board* for issue `number` of `root`: none while its project
+    /// has no board, else offered, or refused while the board cannot be read,
+    /// the issue is on it, or core will not have it there.
+    pub(super) fn board_offer(
+        &self,
+        root: &Path,
+        number: u64,
+        cx: &App,
+    ) -> Option<Result<(), String>> {
+        let board = (self.board_of)(&self.files.get(root)?.file, cx)?;
+        if let Some(why) = board.refused {
+            return Some(Err(why));
+        }
+        if board.issues.contains(&number) {
+            return Some(Err("On the board".into()));
+        }
+        let state = self.roots.get(root)?;
+        let file = state.file.read(cx);
+        let issues = file.issues.as_ref()?;
+        Some(onehand_core::board::addable_issue(
+            issues, file.forge, number,
+        ))
+    }
 }
 
 /// The actions, at the end of the title's row: the first that has a button,
@@ -52,10 +79,13 @@ pub(super) fn actions(
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let number = issue.number();
+    // No forge call gives a branch's address, so *Open branch* has nothing to
+    // open; *Show task* stands beside it.
     let mut rest: Vec<Act> = next
         .primary
         .into_iter()
         .chain(next.secondary.clone())
+        .filter(|act| *act != Act::OpenBranch)
         .collect();
     // *Edit* lives in ⋯, beside what is done to the issue.
     let shown: Vec<Act> = rest
@@ -85,7 +115,6 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
         Act::Edit | Act::ReopenIssue => None,
-        // Never offered here: no task works an issue.
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -126,22 +155,41 @@ fn act_button(
 /// A press of an action, holding the session it was drawn for, so it acts
 /// on that one even if another took its place meanwhile.
 #[derive(Clone)]
-struct Pressed {
+pub(super) struct Pressed {
     act: Act,
     number: u64,
     session: Option<String>,
+    /// The task in hand, which a task's act is about.
+    task: Option<String>,
+    /// Where the pull request is, once read.
+    pub(super) url: Option<String>,
 }
 
 impl Pressed {
-    fn of(act: Act, number: u64, doing: &Doing) -> Self {
+    pub(super) fn of(act: Act, number: u64, doing: &Doing) -> Self {
         Self {
             act,
             number,
             session: doing.session.clone(),
+            task: doing.work.in_hand.as_ref().map(|w| w.task.clone()),
+            url: doing
+                .pr
+                .as_ref()
+                .and_then(|pr| pr.read.as_ref()?.as_ref().ok()?.as_ref())
+                .map(|pr| pr.url.clone())
+                .or_else(|| {
+                    let kept = doing.work.in_hand.as_ref()?.kept.as_ref()?;
+                    Some(kept.url.clone())
+                }),
         }
     }
 
-    fn run(self, view: &mut IssuesView, window: &mut Window, cx: &mut Context<IssuesView>) {
+    pub(super) fn run(
+        self,
+        view: &mut IssuesView,
+        window: &mut Window,
+        cx: &mut Context<IssuesView>,
+    ) {
         let number = self.number;
         match self.act {
             Act::WorkHere => view.work_here(number, window, cx),
@@ -152,7 +200,6 @@ impl Pressed {
             }
             Act::Edit => view.open_form(Some(number), window, cx),
             Act::ReopenIssue => view.set_open(number, true, cx),
-            // Never offered here: no task works an issue.
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -162,10 +209,28 @@ impl Pressed {
             | Act::Resume
             | Act::Retry
             | Act::RetryCurrent
-            | Act::RemoveWorktree
-            | Act::OpenPullRequest
-            | Act::OpenBranch
-            | Act::Refresh => {}
+            | Act::RemoveWorktree => {
+                if let Some(id) = self.task {
+                    view.tell_task(id, self.act, window, cx);
+                }
+            }
+            Act::OpenPullRequest => {
+                match self.url {
+                    Some(url) => cx.open_url(&url),
+                    // Neither the forge nor the run gave an address: said,
+                    // not swallowed.
+                    None => {
+                        view.failed = Some((
+                            "Opening the pull request",
+                            "No address for it is known yet".into(),
+                        ));
+                        cx.notify();
+                    }
+                }
+            }
+            Act::Refresh => view.refresh_pr(cx),
+            // Left out of what is offered, so a press never arrives.
+            Act::OpenBranch => {}
         }
     }
 }
@@ -198,6 +263,7 @@ fn more_menu(
             (said, Pressed::of(act, number, doing))
         })
         .collect();
+    let board = doing.board.clone();
     // The tab leads to the page, where there is room to read the issue.
     let in_tab = !doing.page;
     let trigger = action("issue-more")
@@ -220,6 +286,20 @@ fn more_menu(
                     view.update(cx, |view, cx| pressed.run(view, window, cx))
                 }));
             }
+            match &board {
+                Some(Ok(())) => {
+                    let view = view.clone();
+                    menu = menu.item(menu_item("Add to board").on_click(
+                        move |_, window, cx: &mut App| {
+                            view.update(cx, |view, cx| view.add_to_board(number, window, cx))
+                        },
+                    ));
+                }
+                Some(Err(why)) => {
+                    menu = menu.item(menu_refused("Add to board", why.clone()));
+                }
+                None => {}
+            }
             if let Some(forge) = publish_to {
                 let view = view.clone();
                 menu = menu.item(
@@ -241,7 +321,7 @@ fn more_menu(
                         }),
                 );
             }
-            if !overflow.is_empty() || publish_to.is_some() || in_tab {
+            if !overflow.is_empty() || board.is_some() || publish_to.is_some() || in_tab {
                 menu = menu.separator();
             }
             issue_items(menu, &view, number, open, forge.as_deref())

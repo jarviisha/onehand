@@ -111,7 +111,7 @@ impl Shell {
                         }
                         Signal::Refused(why) => {
                             #[cfg(test)]
-                            self.refused.push(refused(why));
+                            self.refused.push(refused(why).into());
                             crate::toast::warning(refused(why))
                         }
                         Signal::Removed(label) => crate::toast::info(format!("Removed {label}")),

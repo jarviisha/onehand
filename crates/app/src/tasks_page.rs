@@ -46,6 +46,8 @@ pub(crate) struct TasksPage {
     /// The rows' focus, by task: a tab stop each, so the keys reach a row's
     /// actions and Enter opens it, and stay on that task as the cards move.
     rows: std::cell::RefCell<std::collections::HashMap<String, FocusHandle>>,
+    /// The forges a task's pull request is read from.
+    connectors: &'static [&'static dyn onehand_core::connector::Connector],
 }
 
 /// What the Tasks page asks of the window, which owns tasks' sessions,
@@ -72,9 +74,23 @@ pub(crate) enum TasksPageEvent {
     StopTask(String),
     /// Give task `id`'s run, which ran out of time, its timeout again.
     ExtendTask(String),
+    /// Show the issue a task works, `named` as its link names it.
+    OpenIssue {
+        issue: onehand_core::task::IssueRef,
+        named: String,
+    },
 }
 
 impl EventEmitter<TasksPageEvent> for TasksPage {}
+
+/// Whether task `id`'s detail shows a way out, its pull request not read
+/// yet. For a test that holds the detail to what the task is doing.
+#[cfg(test)]
+pub(crate) fn shows_way_out(id: &str, cx: &App) -> bool {
+    crate::task::task(id, cx).is_some_and(|task| {
+        detail::way_of(&task, onehand_core::task::work::PrSeen::Unread, cx).is_some()
+    })
+}
 
 // The Tasks page's key: the task open in place of the cards closed, the
 // cards back.
@@ -103,6 +119,7 @@ impl TasksPage {
             open: None,
             focus: cx.focus_handle(),
             rows: Default::default(),
+            connectors: crate::features::connectors(),
         }
     }
 
@@ -270,22 +287,28 @@ impl TasksPage {
                 .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
         };
         let attention = card(
-            "Needs attention",
+            Section::NeedsAttention.heading(),
             "tasks-attention",
             needs_attention,
             "Nothing needs you",
             cx,
         );
         let running = card(
-            "Running",
+            Section::Running.heading(),
             "tasks-running",
             running,
             "Nothing is running",
             cx,
         );
-        let queued = card("Queued", "tasks-queued", queued, "Nothing is queued", cx);
+        let queued = card(
+            Section::Queued.heading(),
+            "tasks-queued",
+            queued,
+            "Nothing is queued",
+            cx,
+        );
         let finished = card(
-            "Finished",
+            Section::Finished.heading(),
             "tasks-finished",
             finished,
             "Nothing has finished yet",
@@ -354,6 +377,7 @@ fn column(body: Vec<gpui::AnyElement>, width: gpui::Rems) -> gpui::AnyElement {
 
 impl Render for TasksPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.read_pr(cx);
         self.page(cx)
     }
 }

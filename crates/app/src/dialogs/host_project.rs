@@ -2,7 +2,7 @@
 //! cloned there, and the words of the question asked when that host runs
 //! another build.
 
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
@@ -252,7 +252,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
             ],
             |shell, window, cx| shell.commit_host_project(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             let ways = onehand_ui::switch(
                 "host-project-way",
                 &["Open a folder".into(), "Clone a repository".into()],
@@ -267,8 +267,9 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 },
                 cx,
             );
-            content
-                .child(title_row("Add a project on a host", cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(ways)
                 .child(field(
                     "Host",
@@ -366,7 +367,15 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                             )
                             .child(restart),
                     )
-                })
+                });
+            super::form(
+                content,
+                "host-project-form",
+                "Add a project on a host",
+                body,
+                window,
+                cx,
+            )
         })
         .footer(
             footer_row()

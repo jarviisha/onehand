@@ -335,10 +335,38 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn dropping_on_the_backlog_takes_it_off_the_board(cx: &mut TestAppContext) {
-    let (id, _, _, cx) = open_board("drop-backlog", 74, worked_todo(), cx);
+fn removing_takes_it_off_the_board(cx: &mut TestAppContext) {
+    let (id, _, _, cx) = open_board("remove-off", 74, worked_todo(), cx);
     let i = id.clone();
     cx.update(|window, cx| crate::board::remove(&i, 4, Some("a"), window, cx));
     cx.run_until_parked();
     assert_eq!(order(&id, cx), [9]);
+}
+
+/// Adding an issue a column holds says why it is refused, and writes
+/// nothing.
+#[gpui::test]
+fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContext) {
+    let (id, store, _, cx) = open_board("add-on-column", 75, worked_todo(), cx);
+    until(cx, |_| !file_of(&store, &id).is_empty());
+    let before = file_of(&store, &id);
+    let notes = |cx: &mut VisualTestContext| {
+        use gpui_component::WindowExt as _;
+        cx.update(|window, cx| window.notifications(cx).len())
+    };
+    let said = notes(cx);
+    let i = id.clone();
+    cx.update(|window, cx| crate::board::add(&i, 4, window, cx));
+    until(cx, |cx| notes(cx) == said + 1);
+    assert_eq!(file_of(&store, &id), before, "nothing written");
+    let backlog = cx.update(|_, cx| {
+        Shared::global(cx)
+            .boards
+            .board(&id)
+            .unwrap()
+            .backlog()
+            .len()
+    });
+    assert_eq!(backlog, 0);
+    assert_eq!(order(&id, cx), [4, 9]);
 }

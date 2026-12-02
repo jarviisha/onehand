@@ -1,6 +1,7 @@
 //! What a person does to a board's columns and to where an issue stands:
-//! a column added, edited, removed or moved; an issue placed in a column or
-//! in Done; a run started on a press.
+//! a column added, edited, removed or moved; an issue added to the Backlog,
+//! put back in it, or placed in a column or in Done; a run started on a
+//! press.
 
 use super::look::workflow_of;
 use super::{BoardDrive, Effect};
@@ -136,6 +137,54 @@ impl BoardDrive {
         Ok(fx)
     }
 
+    /// Add `issue` last to project `id`'s Backlog, the one way an issue
+    /// enters it: refused with `can`'s reason (whether the issue may go on a
+    /// board at all), when it is on the board already, and when the project
+    /// has no board. The board is looked at again.
+    pub fn add(
+        &mut self,
+        id: &ProjectId,
+        issue: u64,
+        can: Result<(), String>,
+        now: Now,
+    ) -> Result<Vec<Effect>, String> {
+        match self.boards.board(id) {
+            Some(board) if board.on_entry(issue) => {
+                return Err(format!("#{issue} is already on the board"));
+            }
+            None if !self.boards.kept(id) => return Err("There is no board here".into()),
+            // One that cannot be read is refused below, saying why.
+            Some(_) | None => {}
+        }
+        can?;
+        let mut fx = self.change(id, |board| Ok(board.added(issue, now.secs)))?;
+        fx.push(Effect::ReadIssues { id: id.clone() });
+        Ok(fx)
+    }
+
+    /// Put `issue` of project `id`'s board back in its Backlog, just before
+    /// `before` when it stands there, else last, its task kept: refused while
+    /// its task works (`working`) or its start is on its way. The board is
+    /// looked at again.
+    pub fn back(
+        &mut self,
+        id: &ProjectId,
+        issue: u64,
+        before: Option<u64>,
+        working: bool,
+        now: Now,
+    ) -> Result<Vec<Effect>, String> {
+        if working {
+            return Err("It is at work: Stop it first".to_string());
+        }
+        if self.starting.get(id).is_some_and(|s| s.contains(&issue)) {
+            return Err("It is starting: wait for it to start".to_string());
+        }
+        let mut fx = self.change(id, |board| Ok(board.backed(issue, before, now.secs)))?;
+        fx.push(Effect::ReadIssues { id: id.clone() });
+        Ok(fx)
+    }
+
     /// Start `issue` of project `id`'s board in its column, on a press: past
     /// a full team, which caps only what the board starts by itself. A new
     /// task when no task works it or its task was never kept (`task_lost`),
@@ -199,8 +248,8 @@ impl BoardDrive {
         id: &ProjectId,
         make: impl FnOnce(&crate::board::Board) -> Result<crate::board::Board, String>,
     ) -> Result<Vec<Effect>, String> {
-        if let Some(why) = self.boards.unreadable(id) {
-            return Err(format!("Its board cannot be read: {why}"));
+        if let Some(why) = self.boards.refuses(id) {
+            return Err(why);
         }
         let board = self.boards.board(id).ok_or("The board is gone")?;
         let changed = make(board)?;

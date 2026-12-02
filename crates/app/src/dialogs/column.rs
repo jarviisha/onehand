@@ -1,12 +1,13 @@
 //! The form that adds or changes one of a board's columns.
 
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
+use gpui_component::StyledExt as _;
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
 use onehand_core::board::{MovesOn, Starts};
@@ -53,7 +54,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
             vec![name.focus_handle(cx), limit.focus_handle(cx)],
             |shell, window, cx| shell.save_column(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             let pick = |set: fn(&mut Shell, &mut Context<Shell>)| {
                 let weak = weak.clone();
                 move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
@@ -165,8 +166,9 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                 ),
                 cx,
             );
-            content
-                .child(title_row(title.clone(), cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(field(
                     "Name",
                     crate::settings::about("What its head says on the board"),
@@ -190,7 +192,8 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                 ))
                 .when_some(error.clone(), |form, why| {
                     form.child(div().text_xs().text_color(danger).child(why))
-                })
+                });
+            super::form(content, "column-form", title.clone(), body, window, cx)
         })
         .footer(
             footer_row()

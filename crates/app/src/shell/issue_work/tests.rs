@@ -8,7 +8,7 @@ use gpui_component::WindowExt as _;
 use std::path::Path;
 
 /// The refusals the window said since the last ask.
-fn said(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<&'static str> {
+fn said(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| shell.update(cx, |shell, _| std::mem::take(&mut shell.refused)))
 }
 

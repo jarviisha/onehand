@@ -155,6 +155,28 @@ pub(crate) fn hold_place(task: Task, window: AnyWindowHandle, cx: &mut App) {
     });
 }
 
+/// Keep `task` as one read at boot is kept, doing nothing. For a test that
+/// needs a task that ran.
+#[cfg(test)]
+pub(crate) fn keep(task: Task, cx: &mut App) {
+    cx.update_global::<Tasks, _>(|t, _| {
+        let _ = t.drive.add(task);
+    });
+}
+
+/// Give task `id` a new run `run`, as a Retry does, without carrying out
+/// what the drive asks next.
+#[cfg(test)]
+pub(crate) fn retry_quietly(id: &str, run: &str, window: AnyWindowHandle, cx: &mut App) {
+    cx.update_global::<Tasks, _>(|t, _| {
+        let template = t.drive.task(id).unwrap().runs()[0].template.clone();
+        let (made, _) = t
+            .drive
+            .retry(id, run.to_string(), template, None, None, window);
+        assert!(made, "task {id} could not be retried");
+    });
+}
+
 /// Give the tasks' drive `command`, and carry out what it says.
 pub(crate) fn with_drive<R>(
     cx: &mut App,
@@ -373,6 +395,25 @@ pub(crate) fn each<R>(cx: &App, look: impl Fn(&Task, bool) -> Option<R>) -> Vec<
         .collect()
 }
 
+/// The work on each issue kept in `file`, from every task that names one of
+/// its project's issues, read by reference: asked while a view draws.
+pub(crate) fn work_of_file(
+    file: &std::path::Path,
+    cx: &App,
+) -> onehand_core::issues::work::ByNumber {
+    let Some(t) = cx.try_global::<Tasks>() else {
+        return Default::default();
+    };
+    onehand_core::issues::work::of_file(file, t.tasks().iter(), |task| t.working(task.id()))
+}
+
+/// The session task `id`'s run is on, with the window that holds it, if a
+/// run is under way on one.
+pub(crate) fn session_of(id: &str, cx: &App) -> Option<(u64, AnyWindowHandle)> {
+    let driven = cx.try_global::<Tasks>()?.live.get(id)?;
+    Some((driven.uid()?, driven.window))
+}
+
 /// What a person pressed on task `id` that is still being done, Stop
 /// included, so its button waits.
 pub(crate) fn pressed(id: &str, cx: &App) -> Option<onehand_core::task::work::Act> {
@@ -392,6 +433,15 @@ pub(crate) fn remove_worktree(id: &str, confirmed: bool, window: AnyWindowHandle
 /// Task `id` as it is kept.
 pub(crate) fn task(id: &str, cx: &App) -> Option<Task> {
     cx.try_global::<Tasks>()?.task(id).cloned()
+}
+
+/// `task` as what to do about it is decided from, given what it is doing
+/// now: without that, a task at work reads as one cut off.
+pub(crate) fn work_now(task: &Task, cx: &App) -> onehand_core::task::work::Work {
+    let working = cx.try_global::<Tasks>().and_then(|t| t.working(task.id()));
+    let mut work = onehand_core::task::work::Work::of(task, working, None);
+    work.timeout_moved = facts::timeout_moved(task, cx);
+    work
 }
 
 /// Why Resume cannot carry `task` on now: the first thing the preflight of

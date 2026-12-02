@@ -1,7 +1,7 @@
 //! The form that adds or changes one of a project's build hosts.
 
 use super::host_project::{PickHost, host_menu};
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
@@ -59,15 +59,16 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
             vec![host.focus_handle(cx), into.focus_handle(cx)],
             |shell, window, cx| shell.save_build_host(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             let pick = {
                 let weak = weak.clone();
                 Rc::new(move |host: String, window: &mut Window, cx: &mut App| {
                     let _ = weak.update(cx, |shell, cx| shell.pick_build_host(host, window, cx));
                 }) as PickHost
             };
-            content
-                .child(title_row(title.clone(), cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(field(
                     "Host",
                     crate::settings::about("A host declared in Settings, as ssh names it"),
@@ -98,7 +99,8 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 ))
                 .when_some(error.clone(), |form, why| {
                     form.child(div().text_xs().text_color(danger).child(why))
-                })
+                });
+            super::form(content, "build-host-form", title.clone(), body, window, cx)
         })
         .footer(
             footer_row()

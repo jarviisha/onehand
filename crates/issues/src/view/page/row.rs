@@ -2,6 +2,7 @@
 
 use super::super::detail::moment;
 use super::super::detail::priority::{priority, priority_icon, priority_name};
+use super::super::detail::work::work_mark;
 use super::super::list::chip;
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
@@ -12,6 +13,7 @@ use gpui::{
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::LabelKind;
+use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -55,11 +57,14 @@ pub(super) struct Place {
     pub(super) picked: bool,
     /// The page is wide enough for the labels and the project.
     pub(super) columns: bool,
+    /// How the work on its issue stands, when a task works it or waits on
+    /// a person.
+    pub(super) mark: Option<Mark>,
 }
 
 /// One issue on one line: whether it is open, the reference, the title, the
-/// priority's mark and where it went if it stopped matching; at the end its
-/// labels, its project and how long ago it changed.
+/// priority's mark, the work's mark and where it went if it stopped
+/// matching; at the end its labels, its project and how long ago it changed.
 pub(super) fn issue_row(
     i: usize,
     place: Place,
@@ -227,6 +232,11 @@ pub(super) fn issue_row(
                 )
                 .child(title)
                 .children(priority)
+                .children(
+                    place
+                        .mark
+                        .map(|mark| work_mark(("issues-page-work", i), mark, muted, cx)),
+                )
                 .children(note.map(|note| note.flex_none().max_w(NOTE_MAX).truncate().text_xs())),
         )
         .when(place.columns, |line| line.child(labels).child(project))

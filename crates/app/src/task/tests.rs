@@ -221,6 +221,10 @@ fn a_check_that_fails_ends_under_needs_attention(cx: &mut TestAppContext) {
     );
     assert_eq!(group(&id, cx), Group::Ended);
     assert!(!holds(&id, cx));
+    assert!(
+        cx.update(|cx| crate::tasks_page::shows_way_out(&id, cx)),
+        "an ended task's detail shows its way out"
+    );
 }
 
 /// A Stop pressed while the first mark is pinned ends the run once the pin
@@ -647,6 +651,36 @@ fn a_run_out_of_time_waits_and_extend_carries_on(cx: &mut TestAppContext) {
         cx.update(|cx| super::shown(9, cx))
             .is_some_and(|s| s.out_of_time.is_none())
     );
+}
+
+/// A task's detail shows no way out while its task is at work or waits on
+/// a person: its run has not ended, and is not cut off.
+#[gpui::test]
+fn a_task_at_work_or_waiting_shows_no_way_out(cx: &mut TestAppContext) {
+    let (work, store) = (repo("agent-no-way-out"), temp_dir("store"));
+    let window = app(cx, &store);
+    let mut template = one_agent_step();
+    // The run's clock reads the real time; the executor's only fires the timer.
+    template.timeout = "1s".into();
+    let id = placed(
+        Task::new("13".into(), template, brief(), setup(&work)),
+        window,
+        cx,
+    );
+    let (session, mut tx, _seen) = carrier::driven(cx, Chat::default());
+    let started = begun(&id, cx);
+    cx.update(|cx| start(10, &session, window, id.clone(), started, cx));
+    cx.run_until_parked();
+    let _requests = carrier::up(&mut tx);
+    cx.run_until_parked();
+    let shows = |cx: &mut TestAppContext| cx.update(|cx| crate::tasks_page::shows_way_out(&id, cx));
+    assert_eq!(group(&id, cx), Group::Running);
+    assert!(!shows(cx), "a running task has no way out");
+    std::thread::sleep(Duration::from_millis(1100));
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    assert_eq!(group(&id, cx), Group::Waiting);
+    assert!(!shows(cx), "a task waiting on a person has no way out");
 }
 
 /// An extend waiting for a team place reads as queued, saying so, and once

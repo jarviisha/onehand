@@ -45,6 +45,8 @@ pub fn workbench_modes(
             connectors(),
             ask.clone(),
             tell,
+            work_of(),
+            board_of(),
             cx,
         )),
     ];
@@ -55,6 +57,18 @@ pub fn workbench_modes(
     // its own rather than a view of the project.
     modes.push(Box::new(onehand_neovim::Mode::new(ask, font_size, cx)));
     modes
+}
+
+/// How an Issues view finds the tasks working an issue: asked of the tasks
+/// this process holds.
+pub fn work_of() -> onehand_issues::WorkOf {
+    std::rc::Rc::new(crate::task::work_of_file)
+}
+
+/// How an Issues view finds the board of the project keeping an issues
+/// file: asked of the boards this process holds.
+pub fn board_of() -> onehand_issues::BoardOf {
+    std::rc::Rc::new(crate::board::on_board_of_file)
 }
 
 /// The outside systems a project can be connected to, in the order a project

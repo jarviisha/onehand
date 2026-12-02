@@ -13,7 +13,7 @@ fn notes(cx: &mut VisualTestContext) -> usize {
 }
 
 /// What the window was told of each refusal, in the words it was told.
-fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<&'static str> {
+fn refusals(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| shell.read(cx).refused.clone())
 }
 
@@ -88,5 +88,194 @@ fn a_conversation_resumes_on_its_folder_kept_again(cx: &mut TestAppContext) {
     });
     assert_eq!(sessions, 1);
     assert!(active, "and selected");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A task holding the one place of `root`, then a second one waiting behind
+/// it.
+fn hold_two(root: &std::path::Path, window: gpui::AnyWindowHandle, cx: &mut gpui::App) {
+    for id in ["first", "second"] {
+        let task = onehand_core::task::Task::new(
+            id.into(),
+            onehand_core::workflow::builtin::all().remove(0),
+            onehand_core::workflow::Brief {
+                title: id.into(),
+                body: String::new(),
+                instructions: None,
+                closes: None,
+            },
+            onehand_core::workflow::Setup {
+                repo: root.to_path_buf(),
+                dir: root.to_path_buf(),
+                branch: None,
+                agent: None,
+                check: None,
+                mode: None,
+                forge: None,
+            },
+        );
+        crate::task::hold_place(task, window, cx);
+    }
+}
+
+/// An issue's *Stop* on a task is the Tasks page's: the task waiting for its
+/// place no longer waits.
+#[gpui::test]
+fn an_issues_stop_on_a_task_stops_it(cx: &mut TestAppContext) {
+    use onehand_core::task::work::Act;
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-task-stop");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("run");
+    std::fs::create_dir_all(&root).unwrap();
+    cx.update(|window, cx| hold_two(&root, window.window_handle(), cx));
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| crate::task::is_working("second", cx)));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(
+                IssuesEvent::Task {
+                    id: "second".into(),
+                    act: Act::Stop,
+                },
+                window,
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    assert!(!cx.update(|_, cx| crate::task::is_working("second", cx)));
+    assert!(cx.update(|_, cx| crate::task::is_working("first", cx)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// *Show task* on an issue puts the Tasks page on screen.
+#[gpui::test]
+fn an_issues_show_task_shows_the_tasks_page(cx: &mut TestAppContext) {
+    use onehand_core::task::work::Act;
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-task-show");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(
+                IssuesEvent::Task {
+                    id: "t1".into(),
+                    act: Act::ShowTask,
+                },
+                window,
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    let shown = cx.update(|_, cx| shell.read(cx).shown_page(cx));
+    assert!(shown == Some(crate::chat::pane::PageKind::Tasks));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// *Add to board* on an issue puts it last in its project's Backlog, with no
+/// board page ever opened.
+#[gpui::test]
+fn an_issues_add_to_board_puts_it_in_the_backlog(cx: &mut TestAppContext) {
+    use crate::shell::rig::keep_projects;
+    use gpui::BorrowAppContext as _;
+    use onehand_core::project::{Project, ProjectId};
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-add-board");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let root = std::fs::canonicalize(root).unwrap();
+    let project = Project::new(ProjectId::mint(937), None, root.clone());
+    let id = project.id.clone();
+    let file = onehand_core::project::file::issues_file(&id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, r#"{"next":3,"issues":[{"number":2,"title":"b"}]}"#).unwrap();
+    keep_projects(handle, &shell, vec![project], cx);
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let none = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
+    assert!(none.is_none(), "no board yet, so nothing offered");
+    let i = id.clone();
+    cx.update(|_, cx| {
+        let board = onehand_core::board::Board::made("w".into(), 2, &[], 0);
+        let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
+            shared.boards.set_board(&i, Some(board))
+        });
+        crate::board::carry(fx, cx);
+    });
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(IssuesEvent::AddToBoard { root, number: 2 }, window, cx)
+        })
+    });
+    let backlog = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let boards = &crate::state::Shared::global(cx).boards;
+            let board = boards.board(&id).unwrap();
+            board.backlog().iter().map(|e| e.issue).collect::<Vec<_>>()
+        })
+    };
+    for _ in 0..300 {
+        cx.run_until_parked();
+        if !backlog(cx).is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let on = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
+    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_dir_all(dir);
+    assert_eq!(backlog(cx), [2]);
+    assert!(
+        on.is_some_and(|on| on.issues.contains(&2)),
+        "the view reads it on the board"
+    );
+}
+
+/// A project whose board cannot be read is read by the Issues view as one
+/// refusing every addition, in the drive's words.
+#[gpui::test]
+fn an_unreadable_board_refuses_additions_up_front(cx: &mut TestAppContext) {
+    use crate::shell::rig::keep_projects;
+    use gpui::BorrowAppContext as _;
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("issues-unread-board");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let project = Project::new(ProjectId::mint(941), None, root);
+    let id = project.id.clone();
+    keep_projects(handle, &shell, vec![project], cx);
+    let (i, store) = (id.clone(), dir.join("projects"));
+    cx.update(|_, cx| {
+        cx.update_global::<crate::state::Shared, _>(|shared, _| {
+            let unreadable = [(i, "bad".to_string())].into();
+            shared.boards =
+                onehand_core::board::drive::BoardDrive::new(Default::default(), unreadable, store);
+        })
+    });
+    let file = onehand_core::project::file::issues_file(&id);
+    let on = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
+    let _ = std::fs::remove_dir_all(dir);
+    let on = on.expect("a board kept, unread, is still a board");
+    assert_eq!(on.refused.as_deref(), Some("Its board cannot be read: bad"));
+}
+
+/// *Add to board* for a folder of no project kept here says so.
+#[gpui::test]
+fn an_add_to_board_off_every_project_says_so(cx: &mut TestAppContext) {
+    use onehand_issues::IssuesEvent;
+    let dir = folder("issues-add-nowhere");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("elsewhere");
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(IssuesEvent::AddToBoard { root, number: 2 }, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(refusals(&shell, cx), ["Its project is not kept here"]);
     let _ = std::fs::remove_dir_all(dir);
 }

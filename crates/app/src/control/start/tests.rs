@@ -38,6 +38,7 @@ fn starting(project: PathBuf, origin: Origin) -> Starting {
         template: checkout(),
         brief: brief(),
         origin,
+        issue: None,
         grant: Grant::default(),
         agent: None,
         mode: None,
@@ -109,5 +110,43 @@ fn a_start_off_screen_is_kept_quietly_and_says_where_it_landed(cx: &mut TestAppC
     });
     assert!(listed, "its project is kept");
     assert_eq!(after, before, "and not put on screen");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A tool's start on an issue keeps that issue on its task, apart from what
+/// started it.
+#[gpui::test]
+fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext) {
+    let dir = folder("issue-kept");
+    let agent = AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let issue = onehand_core::task::IssueRef {
+        project: onehand_core::project::ProjectId::mint(4),
+        number: 4,
+    };
+    let kept = issue.clone();
+    let start = cx.update(|_, cx| {
+        cx.spawn(async move |cx| {
+            start(window, shell, root, checkout(), brief(), Some(kept), cx).await
+        })
+    });
+    cx.run_until_parked();
+    let said = cx.foreground_executor().block_test(start).expect("started");
+    let id = said
+        .split_whitespace()
+        .nth(1)
+        .expect("a task id")
+        .to_string();
+    let task = cx
+        .update(|_, cx| crate::task::task(&id, cx))
+        .expect("kept as a task");
+    assert_eq!(task.issue(), Some(issue));
+    assert!(matches!(task.origin(), Some(Origin::Tool)));
     let _ = std::fs::remove_dir_all(dir);
 }

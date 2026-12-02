@@ -460,6 +460,7 @@ impl IssuesView {
                 .map(|(_, label)| label.clone())
                 .unwrap_or_default()
         };
+        let work = self.work_of_files(listed.rows.iter().map(|row| &row.item.key.file), cx);
         let rows: Vec<AnyElement> = listed
             .rows
             .iter()
@@ -467,7 +468,15 @@ impl IssuesView {
             .map(|(i, row)| {
                 let picked = selected == Some(&row.item.key);
                 let project = label_of(row.item.root);
-                let place = row::Place { picked, columns };
+                let mark = work
+                    .get(&row.item.key.file)
+                    .and_then(|by| by.get(&row.item.key.number))
+                    .and_then(|work| work.mark(row.item.issue.open()));
+                let place = row::Place {
+                    picked,
+                    columns,
+                    mark,
+                };
                 issue_row(i, place, row, project, cx)
             })
             .collect();

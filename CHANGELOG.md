@@ -48,6 +48,11 @@ minor bump may break any of them.
 - Only one onehand runs on a config directory. A second launch hands the folder it was given to
   the running one, which opens it as a project in its front window, and exits; more windows still
   open in the one process.
+- A board's Backlog holds only what a person adds, through *Add issue…* at the Backlog's head or
+  *Add to board* in an issue's `⋯`; it no longer fills itself with the project's open issues, and
+  it is empty after the upgrade. *Back to Backlog* keeps an issue on the board and *Remove from
+  board* takes it off. The board file moves to version 4 the first time the board changes; an
+  earlier build cannot read it after that.
 - In a Telegram group on `remote.telegram.allowed_chats`, only members whose own ids are listed
   too reach the app. Before, every member of a listed group could prompt and answer permissions.
 - A schedule whose tools let its agent open workers with *Open session* has to switch on *Open
@@ -136,6 +141,13 @@ minor bump may break any of them.
   went, and the Issues views no longer show the work, pull request or review of an issue. A
   `[unattended]` table or a project's `unattended` key left by an earlier build is ignored and
   dropped at the next save, and a task an earlier build kept for an issue reads as a workflow task.
+- An issue shows the task working it, what that task waits on, its pull request and earlier work,
+  with the task's actions beside them, then *Open session* while a *Work here* session is on it,
+  else *Work here* unless a task is at work on it. A list row marks an issue whose work is at work,
+  waits for its place or needs a person. A task's detail names its issue, and a board row offers
+  *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
+  out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
+  tool's task keeps the issue it was started on.
 
 ### Hosts
 

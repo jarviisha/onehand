@@ -193,6 +193,7 @@ pub(crate) fn run_with(
         os: asked.os.clone(),
         command: &command,
         asked_by: AskedBy::Person,
+        left_there: &[],
     };
     // An interrupt at the terminal reaches this process and its ssh alike.
     let built = build(&job, &mut |line| {
@@ -222,6 +223,13 @@ pub(crate) fn told(built: Built, note: &mut dyn FnMut(&str)) -> i32 {
             .map(|path| path.display().to_string())
             .collect();
         note(&format!("brought back {}", brought.join(", ")));
+    }
+    if !built.left.is_empty() {
+        let left: Vec<String> = built.left.iter().map(|p| p.display().to_string()).collect();
+        note(&format!(
+            "{} built and left on the host: this routed command names no artifacts to bring back",
+            left.join(", ")
+        ));
     }
     match built.exit {
         Some(code) => code,

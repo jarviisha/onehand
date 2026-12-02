@@ -37,7 +37,7 @@ impl Shell {
             Err(why) => {
                 let said = not_here(why);
                 #[cfg(test)]
-                self.refused.push(said);
+                self.refused.push(said.into());
                 window.push_notification(crate::toast::warning(said), cx);
                 return;
             }

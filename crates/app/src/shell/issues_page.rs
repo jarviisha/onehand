@@ -8,6 +8,7 @@
 use super::Shell;
 use crate::workbench::WorkbenchEvent;
 use gpui::{Context, Focusable as _, SharedString, Window};
+use onehand_core::task::work::Act;
 use onehand_issues::{IssuesEvent, Page, Tell};
 use onehand_workbench::{Ask, Asker, Request};
 use std::path::Path;
@@ -38,7 +39,14 @@ impl Shell {
                 }
             });
         });
-        Page::new(crate::features::connectors(), ask, tell, cx)
+        Page::new(
+            crate::features::connectors(),
+            ask,
+            tell,
+            crate::features::work_of(),
+            crate::features::board_of(),
+            cx,
+        )
     }
 
     /// Answer what the Workbench asked for.
@@ -62,7 +70,12 @@ impl Shell {
     }
 
     /// Answer what an Issues view asked for.
-    fn on_issues_event(&mut self, event: IssuesEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_issues_event(
+        &mut self,
+        event: IssuesEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         use IssuesEvent as E;
         match event {
             E::WorkIssueHere {
@@ -72,7 +85,53 @@ impl Shell {
             } => self.work_issue_here(&root, number, &prompt, window, cx),
             E::OpenConversation(session) => self.open_conversation(&session, window, cx),
             E::OpenInIssues { root, number } => self.open_issue_on_page(&root, number, window, cx),
+            E::Task { id, act } => self.on_issue_task(id, act, window, cx),
+            E::AddToBoard { root, number } => {
+                // Found by its issues file, as the view that offered it did,
+                // among every project on this machine, not this window's only.
+                let project = (self.issues_file(&root, cx))
+                    .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
+                match project {
+                    Some(id) => crate::board::add(&id, number, window, cx),
+                    None => self.say_refused("Its project is not kept here".into(), window, cx),
+                }
+            }
         }
+    }
+
+    /// Carry out `act` on the task `id`, which an issue's next action offered:
+    /// what the Tasks page does for the same press is what is done here.
+    fn on_issue_task(&mut self, id: String, act: Act, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::tasks_page::TasksPageEvent as T;
+        let event = match act {
+            Act::OpenSession | Act::AnswerInSession => {
+                match crate::task::session_of(&id, cx) {
+                    Some((uid, at)) => self.show_session_in(uid, at, window, cx),
+                    None => self.show_task(&id, window, cx),
+                }
+                return;
+            }
+            Act::Review | Act::ShowTask => {
+                self.show_task(&id, window, cx);
+                return;
+            }
+            Act::Resume => T::ResumeTask(id),
+            Act::Retry => T::RetryTask(id),
+            Act::RetryCurrent => T::RetryTaskCurrent(id),
+            Act::RemoveWorktree => T::RemoveWorktree(id),
+            Act::Stop => T::StopTask(id),
+            Act::Extend => T::ExtendTask(id),
+            // The issue's own acts, which its view carries out itself and
+            // never sends here.
+            Act::WorkHere
+            | Act::OpenWorkingSession
+            | Act::Edit
+            | Act::ReopenIssue
+            | Act::OpenPullRequest
+            | Act::OpenBranch
+            | Act::Refresh => return,
+        };
+        self.on_tasks_page(&event, window, cx);
     }
 
     /// Show the Issues page, as it was left. Left the way the other pages
