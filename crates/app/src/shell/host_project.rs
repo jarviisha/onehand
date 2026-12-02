@@ -599,8 +599,16 @@ impl Shell {
             .filter(|draft| draft.waiting.as_ref() == Some(host));
         match form {
             Some(draft) => draft.failed(why),
-            None => window
-                .push_notification(crate::toast::failed("Restarting the host service", why), cx),
+            None => {
+                let (this, host) = (cx.entity().downgrade(), host.clone());
+                let again = move |window: &mut Window, cx: &mut App| {
+                    let host = host.clone();
+                    let _ = this.update(cx, |shell, cx| shell.ask_restart_host(host, window, cx));
+                };
+                let what = "Restarting the host service";
+                let note = crate::toast::failed_then(what, why, "Try again", again);
+                window.push_notification(note, cx)
+            }
         }
         cx.notify();
     }

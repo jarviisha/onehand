@@ -249,10 +249,14 @@ impl MarkdownView {
                     }
                     Err(e) => {
                         use gpui_component::WindowExt as _;
-                        window.push_notification(
-                            onehand_ui::toast::failed(&format!("Opening {label}"), e),
-                            cx,
-                        );
+                        let (this, path) = (cx.entity().downgrade(), path.clone());
+                        let again = move |window: &mut Window, cx: &mut App| {
+                            let path = path.clone();
+                            let _ = this.update(cx, |view, cx| view.open_doc(path, window, cx));
+                        };
+                        let what = format!("Opening {label}");
+                        let note = onehand_ui::toast::failed_then(&what, e, "Try again", again);
+                        window.push_notification(note, cx);
                     }
                 }
                 cx.notify();

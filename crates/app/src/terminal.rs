@@ -350,7 +350,12 @@ impl TerminalPanel {
             }
             Err(e) if had_tabs => {
                 use gpui_component::WindowExt as _;
-                window.push_notification(crate::toast::failed("Opening a shell", e), cx);
+                let this = cx.entity().downgrade();
+                let again = move |window: &mut Window, cx: &mut App| {
+                    let _ = this.update(cx, |terminal, cx| terminal.open_shell(window, cx));
+                };
+                let note = crate::toast::failed_then("Opening a shell", e, "Try again", again);
+                window.push_notification(note, cx);
             }
             Err(e) => self.status = Some(e),
         }

@@ -830,11 +830,13 @@ impl ChatPane {
                 .await;
             if let Some(error) = saved {
                 let _ = pane.update_in(cx, |_: &mut Self, window, cx| {
-                    gpui_component::WindowExt::push_notification(
-                        window,
-                        crate::toast::failed("Exporting the conversation", error),
-                        cx,
-                    );
+                    let this = cx.entity().downgrade();
+                    let again = move |window: &mut Window, cx: &mut App| {
+                        let _ = this.update(cx, |pane, cx| pane.export(window, cx));
+                    };
+                    let what = "Exporting the conversation";
+                    let note = crate::toast::failed_then(what, error, "Try again", again);
+                    gpui_component::WindowExt::push_notification(window, note, cx);
                 });
             }
         })
