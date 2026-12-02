@@ -6,15 +6,23 @@ use super::*;
 impl Conn {
     /// Open the session: a fresh one.
     pub(super) async fn new_session(&mut self) -> Result<(), String> {
-        let params = self.with_dirs(json!({
+        let params = self.with_opts(json!({
             "cwd": self.opts.cwd.display().to_string(),
             "mcpServers": self.opts.mcp_servers,
         }));
         self.send("session/new", params, Pending::NewSession).await
     }
 
-    /// `params` with the session's further folders, when it has any.
-    fn with_dirs(&self, mut params: Value) -> Value {
+    /// `params` with the session's further folders, when it has any, and
+    /// what the agent is told of the programs routed, when it takes it.
+    fn with_opts(&self, mut params: Value) -> Value {
+        if self.steered && !self.opts.routed.is_empty() {
+            let note = crate::host::route::shim::agent_note(&self.opts.routed);
+            params["systemPrompt"] = json!({
+                "mode": "append",
+                "content": [{ "type": "text", "text": note }],
+            });
+        }
         if !self.opts.dirs.is_empty() {
             let dirs: Vec<String> = self
                 .opts
@@ -51,12 +59,16 @@ impl Conn {
             .and_then(|c| c.get("sessionCapabilities"))
             .and_then(|s| s.get("fork"))
             .is_some_and(Value::is_object);
+        self.steered = capabilities
+            .and_then(|c| c.get("sessionCapabilities"))
+            .and_then(|s| s.get("systemPrompt"))
+            .is_some_and(Value::is_object);
         match self.opts.opening.clone() {
             Opening::Resume(prev) if load_supported => self.load(prev).await,
             Opening::Fresh | Opening::Resume(_) => self.new_session().await,
             Opening::Fork { .. } if !self.forkable => Err(not_forked("this agent cannot fork")),
             Opening::Fork { from, message } => {
-                let params = self.with_dirs(json!({
+                let params = self.with_opts(json!({
                     "sessionId": from,
                     "cwd": self.opts.cwd.display().to_string(),
                     "mcpServers": self.opts.mcp_servers,
@@ -72,7 +84,7 @@ impl Conn {
 
     /// Load the saved session `sid`.
     async fn load(&mut self, sid: String) -> Result<(), String> {
-        let params = self.with_dirs(json!({
+        let params = self.with_opts(json!({
             "sessionId": sid,
             "cwd": self.opts.cwd.display().to_string(),
             "mcpServers": self.opts.mcp_servers,
@@ -193,6 +205,33 @@ impl Conn {
             })
             .await;
         self.ready = true;
+    }
+}
+
+impl Conn {
+    /// What the transcript says of a command the agent runs that names a
+    /// routed program by its path, once per command: the shims stand only
+    /// on PATH, so it ran on this machine. Only once the session is open, so
+    /// a conversation loaded back does not say it of its old commands.
+    pub(super) fn named_by_path(&mut self, update: &parse::Update) -> Option<String> {
+        if !self.ready || self.opts.routed.is_empty() {
+            return None;
+        }
+        let (id, command) = match update {
+            parse::Update::ToolCall(tc) if tc.kind == crate::acp::ToolKind::Execute => {
+                self.commands.entry(tc.id.clone()).or_insert(false);
+                (&tc.id, tc.title.as_str())
+            }
+            parse::Update::ToolUpdate(tu) => (&tu.id, tu.title.as_deref()?),
+            _ => return None,
+        };
+        let said = self.commands.get_mut(id).filter(|said| !**said)?;
+        let program = crate::host::route::shim::named_by_path(command, &self.opts.routed)?;
+        *said = true;
+        Some(format!(
+            "`{program}` named by its path skips onehand's routing: this command runs on this \
+             machine, not on a build host"
+        ))
     }
 }
 

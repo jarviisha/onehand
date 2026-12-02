@@ -77,6 +77,10 @@ pub struct SessionOpts {
     /// What every terminal the agent asks for gets in its environment,
     /// before what the request sets itself.
     pub term_env: Vec<(String, String)>,
+    /// The programs onehand routes to a build host through shims on the
+    /// agent's PATH: the agent is told to name them plainly, and a command
+    /// that names one by its path is said in the transcript.
+    pub routed: Vec<String>,
 }
 
 /// What a fork that did not open says first.
@@ -212,6 +216,8 @@ async fn run(
         session_id: None,
         images: false,
         forkable: false,
+        steered: false,
+        commands: HashMap::new(),
         muted: false,
         auth_advice: None,
         opts,
@@ -334,6 +340,11 @@ struct Conn {
     auth_advice: Option<String>,
     /// Whether the agent said it forks sessions.
     forkable: bool,
+    /// Whether the agent said it takes an addition to its system prompt.
+    steered: bool,
+    /// The commands the agent ran, by call id, and whether one was already
+    /// said to name a routed program by its path.
+    commands: HashMap<String, bool>,
     /// A fork's history is being loaded: the transcript already shows it, so
     /// the conversation the agent replays meanwhile is not said again.
     muted: bool,
@@ -493,6 +504,7 @@ impl Conn {
                         if self.muted && is_replay(&u) {
                             continue;
                         }
+                        let skipped = self.named_by_path(&u);
                         let ev = match u {
                             parse::Update::Agent { text, message } => {
                                 AcpEvent::AgentChunk { text, message }
@@ -523,6 +535,9 @@ impl Conn {
                             None => ev,
                         };
                         let _ = self.output.send(ev).await;
+                        if let Some(notice) = skipped {
+                            let _ = self.output.send(AcpEvent::Notice(notice)).await;
+                        }
                     }
                 }
             }

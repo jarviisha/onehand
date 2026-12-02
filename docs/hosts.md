@@ -225,8 +225,9 @@ nothing in a worktree here.
   own binary and socket, so a `make dev` build and the installed one never route through each
   other. The binary is named as its file is, never with the ` (deleted)` Linux adds once a newer
   build replaced it; a shim whose binary is not there (that build removed or moved) takes its
-  folder off `PATH` and runs the real program here itself, asking nothing, by design: there is no
-  onehand of its own left to ask. They are written at every agent start from the project files on disk,
+  folder off `PATH` and runs the real program here itself, asking nothing, as there is no
+  onehand of its own left to ask, but never in silence: it first says *onehand: <binary> is gone,
+  so <program> is not routed; it runs on this machine* on stderr. They are written at every agent start from the project files on disk,
   and again at every change to any project's routed commands (`Effect::Shims`,
   `refresh_blocking`), so an agent already running with the folder on its `PATH` reaches a new
   program at once; a shim for a program no longer named is removed, and only a plain program
@@ -239,6 +240,23 @@ nothing in a worktree here.
   terminal dock, not a check command, not a session on a host. A shell profile the agent's shell tool
   reads that puts a toolchain's folder first again (`export PATH="$HOME/.cargo/bin:$PATH"`)
   puts the real program ahead of the shim, and nothing is routed for that agent.
+- **A program named by its path never meets its shim.** `/usr/bin/cargo build`, or
+  `make CARGO=/usr/bin/cargo`, runs on this machine whatever the project routes, and onehand,
+  which sees only what reaches its socket, cannot stop it. What onehand does instead:
+  - **It tells the agent.** An agent that offers an addition to its system prompt
+    (`sessionCapabilities.systemPrompt`) is sent one with the session (`systemPrompt`, mode
+    `append`, on `session/new`, `session/load` and `session/fork`): the programs routed, to be run
+    by their plain name, and a local run asked of the person first (`agent_note`). An agent that
+    does not offer it is told nothing.
+  - **It says it in the transcript.** A command the agent runs (an `execute` call) that names a
+    routed program by a path, its own word or a `NAME=` value, is followed by a line, once per
+    command: *`<program>` named by its path skips onehand's routing: this command runs on this
+    machine, not on a build host* (`named_by_path`). It reads the command as written, so a script
+    or a Makefile that names the program by its path is not seen, and a conversation loaded back
+    does not say it of its old commands.
+  - **Refusing it is the agent's sandbox's.** Only the agent's own permission rules or sandbox can
+    refuse such a command, for instance a Claude Code rule denying `Bash(/usr/bin/cargo:*)`, and
+    a rule matching words is stepped around as easily; onehand writes none of them.
 - **`onehand --route`** is answered in `main` before the instance lock, as `--build` is
   (`route_main`). It sends the command to the socket (`onehand/route`,
   [control.md](control.md#a-routed-command)) and prints what comes back as it comes: the

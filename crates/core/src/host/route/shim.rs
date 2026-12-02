@@ -161,10 +161,13 @@ pub(crate) fn write_shims_blocking(
     }
     for program in programs {
         // With its onehand gone (a newer build replaced the file), the
-        // shim takes itself off PATH and runs the real program.
+        // shim takes itself off PATH and runs the real program, saying so:
+        // a build that quietly ran here instead of on its build host is the
+        // one nobody would look for.
         let text = format!(
             "#!/bin/sh\n\
              [ -x {exe} ] && exec {exe} --route {socket} {shims} {program} \"$@\"\n\
+             printf '%s\\n' \"onehand: \"{exe}\" is gone, so {program} is not routed; it runs on this machine\" >&2\n\
              set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = {shims} ] || p=${{p:+$p:}}$d; done; \
              unset IFS; set +f; PATH=$p; export PATH\n\
              exec {program} \"$@\"\n"
@@ -181,10 +184,18 @@ pub(crate) fn write_shims_blocking(
     Ok(())
 }
 
-/// The PATH an agent starts with: the shim folder first, then `base`, the
-/// PATH it would have had; `None` when no project routes a command, or the
-/// shims could not be written. Blocking: it reads every project file.
-pub fn agent_path_blocking(base: Option<&OsStr>) -> Option<OsString> {
+/// What an agent starts with when some project routes a command.
+pub struct Routing {
+    /// The shim folder first, then the PATH it would have had.
+    pub path: OsString,
+    /// Every program a shim stands for, sorted.
+    pub programs: Vec<String>,
+}
+
+/// What an agent starts with: its PATH, the shim folder first, then `base`,
+/// the PATH it would have had; `None` when no project routes a command, or
+/// the shims could not be written. Blocking: it reads every project file.
+pub fn agent_path_blocking(base: Option<&OsStr>) -> Option<Routing> {
     let config = crate::config::config_dir();
     let (projects, _) =
         crate::project::file::load_all_blocking(&crate::config::projects_in(&config));
@@ -198,7 +209,43 @@ pub fn agent_path_blocking(base: Option<&OsStr>) -> Option<OsString> {
         return None;
     }
     let dir = refresh_blocking(&programs).ok()?;
-    Some(agent_path(&dir, base))
+    Some(Routing {
+        path: agent_path(&dir, base),
+        programs,
+    })
+}
+
+/// What an agent is told of `programs`, the ones routed, when it starts.
+/// The shims stand only on PATH, so nothing but the agent itself can keep a
+/// program named by its path going through them.
+pub(crate) fn agent_note(programs: &[String]) -> String {
+    let names = programs
+        .iter()
+        .map(|p| format!("`{p}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "onehand routes some commands of {names} to the project's build host, through a \
+         program of that name first on PATH. Run {names} by its plain name, never by a path \
+         (`/usr/bin/cargo`) or a variable set to one (`make CARGO=/usr/bin/cargo`): named \
+         that way it skips onehand and runs on this machine. Ask the person before running one \
+         here on purpose."
+    )
+}
+
+/// The routed program `command` names by a path, if any: `/usr/bin/cargo
+/// build`, or `make CARGO=/usr/bin/cargo`. Named so, it never meets its
+/// shim, and runs on this machine whatever the project routes. Read off the
+/// words of the command as written, so one a script runs is not seen.
+pub(crate) fn named_by_path<'a>(command: &str, programs: &'a [String]) -> Option<&'a str> {
+    command
+        .split(|c: char| c.is_whitespace() || ";|&()`'\"<>".contains(c))
+        .map(|word| word.split_once('=').map_or(word, |(_, value)| value))
+        .filter(|word| word.contains('/'))
+        .find_map(|word| {
+            let name = Path::new(word).file_name()?.to_str()?;
+            programs.iter().find(|p| *p == name).map(String::as_str)
+        })
 }
 
 /// Write the shim folder for `programs`, every one any project routes, a

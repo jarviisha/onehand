@@ -27,6 +27,7 @@ fn connect(
             mcp_servers: Vec::new(),
             dirs: Vec::new(),
             term_env: Vec::new(),
+            routed: Vec::new(),
         },
     )
 }
@@ -104,6 +105,15 @@ fn client_with(
     opening: Opening,
     dirs: Vec<PathBuf>,
 ) -> (Agent, tokio::sync::mpsc::UnboundedReceiver<AcpEvent>) {
+    client_routing(opening, dirs, Vec::new())
+}
+
+/// [`client_with`], `routed` the programs routed to a build host.
+fn client_routing(
+    opening: Opening,
+    dirs: Vec<PathBuf>,
+    routed: Vec<String>,
+) -> (Agent, tokio::sync::mpsc::UnboundedReceiver<AcpEvent>) {
     let (transport, agent) = Transport::scripted();
     let (read, out) = tokio::io::split(agent);
     let (tx, events) = tokio::sync::mpsc::unbounded_channel();
@@ -116,6 +126,7 @@ fn client_with(
                 mcp_servers: vec![json!({"name": "onehand"})],
                 dirs,
                 term_env: Vec::new(),
+                routed,
             },
         );
         futures::pin_mut!(stream);
@@ -1059,6 +1070,7 @@ async fn the_last_answer_before_an_exit_is_not_lost() {
                 mcp_servers: Vec::new(),
                 dirs: Vec::new(),
                 term_env: Vec::new(),
+                routed: Vec::new(),
             },
         );
         futures::pin_mut!(stream);
@@ -1727,4 +1739,81 @@ async fn ending_the_adapters_takes_every_group_with_it() {
     );
     drop(transport);
     let _ = std::fs::remove_file(pid);
+}
+
+/// **A routed program is the agent's to name plainly.** An agent that takes
+/// an addition to its system prompt is told which programs are routed; a
+/// command naming one by its path is said once, after the call, and one
+/// naming it plainly is not.
+#[tokio::test]
+async fn a_routed_program_named_by_its_path_is_said() {
+    let (mut agent, mut events) = client_routing(Opening::Fresh, Vec::new(), vec!["cargo".into()]);
+    let hello = agent.heard().await;
+    agent
+        .say(
+            json!({"jsonrpc": "2.0", "id": hello["id"], "result": { "protocolVersion": 1,
+            "agentCapabilities": { "sessionCapabilities": { "systemPrompt": {} } } }}),
+        )
+        .await;
+    let new = agent.heard().await;
+    let told = &new["params"]["systemPrompt"];
+    assert_eq!(told["mode"], "append");
+    assert!(
+        told["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("`cargo`"),
+        "{told}"
+    );
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": new["id"], "result": { "sessionId": "s" }}))
+        .await;
+    let call = |id: &str, title: &str| {
+        json!({"jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "s",
+            "update": { "sessionUpdate": "tool_call", "toolCallId": id, "title": title,
+            "kind": "execute", "status": "pending" }}})
+    };
+    agent.say(call("t1", "/usr/bin/cargo build")).await;
+    agent
+        .say(
+            json!({"jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "s",
+            "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "title": "/usr/bin/cargo build", "status": "completed" }}}),
+        )
+        .await;
+    agent.say(call("t2", "cargo build")).await;
+    let mut said = Vec::new();
+    while let Some(event) = events.recv().await {
+        let last = matches!(&event, AcpEvent::ToolCall(tc) if tc.id == "t2");
+        said.push(event);
+        if last {
+            break;
+        }
+    }
+    let notices: Vec<&String> = said
+        .iter()
+        .filter_map(|e| match e {
+            AcpEvent::Notice(text) => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1, "{said:?}");
+    assert!(
+        notices[0].contains("`cargo` named by its path"),
+        "{notices:?}"
+    );
+}
+
+/// An agent that does not take an addition to its system prompt is sent
+/// none.
+#[tokio::test]
+async fn an_agent_without_the_capability_is_not_told() {
+    let (mut agent, _events) = client_routing(Opening::Fresh, Vec::new(), vec!["cargo".into()]);
+    let hello = agent.heard().await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": hello["id"],
+            "result": { "protocolVersion": 1, "agentCapabilities": {} }}))
+        .await;
+    let new = agent.heard().await;
+    assert!(new["params"].get("systemPrompt").is_none(), "{new}");
 }
