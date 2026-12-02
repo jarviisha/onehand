@@ -24,7 +24,6 @@ use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
 use onehand_ui::TallIcon as _;
-use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -319,7 +318,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                                 .tall()
                                 .secondary()
                                 .tall_label("Browse")
-                                .works("host-project-browse", browsing && !waits, cx)
+                                .loading(browsing && !waits)
                                 .refuses(browse_refusal.clone())
                                 .on_click({
                                     let shell = shell.clone();
@@ -386,7 +385,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                         .tall()
                         .primary()
                         .tall_label(act)
-                        .works("add-host-project", busy && !waits, cx)
+                        .loading(busy && !waits)
                         .refuses(refusal.clone())
                         .on_click(
                             cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {

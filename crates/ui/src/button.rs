@@ -92,32 +92,6 @@ impl Refuses for Button {
     }
 }
 
-/// A button whose press starts work: it refuses a second press from the
-/// frame the work starts, and shows its spinner only once the work has run
-/// a moment and for a moment at least ([`crate::wait`]), so a quick answer
-/// never flashes it. The label stays throughout.
-///
-/// `key` names this button among those on screen together, as its id does.
-pub trait Works: Sized {
-    /// Refuse presses while `busy`, and spin while the wait shows.
-    fn works(self, key: impl Into<ElementId>, busy: bool, cx: &App) -> Self;
-}
-
-impl Works for Button {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a press already running refuses the next before its spinner shows, with nothing to say yet"
-    )]
-    fn works(self, key: impl Into<ElementId>, busy: bool, cx: &App) -> Self {
-        use gpui_component::Disableable as _;
-        let spins = crate::wait::waiting(key, busy, cx);
-        match busy && !spins {
-            true => resting(self).disabled(true),
-            false => self.loading(spins),
-        }
-    }
-}
-
 /// An icon with no words named twice: in its tooltip, for the pointer, and as
 /// its accessible name, for a screen reader. The library names a button by its
 /// label, and an icon alone has none, so a tooltip by itself left the button

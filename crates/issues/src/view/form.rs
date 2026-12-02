@@ -14,7 +14,6 @@ use onehand_core::issues::{self, Draft};
 use onehand_ui::Quiet as _;
 use onehand_ui::Refuses as _;
 use onehand_ui::Short as _;
-use onehand_ui::Works as _;
 use onehand_ui::text_area;
 use onehand_ui::text_input;
 use onehand_ui::{action, field, status_ink};
@@ -279,7 +278,7 @@ pub(super) fn form_view(
                     action("issue-form-save")
                         .short()
                         .primary()
-                        .works("issue-form-save", writing, cx)
+                        .loading(writing)
                         .label(match form.editing {
                             Some(_) => "Save",
                             None => "Create issue",

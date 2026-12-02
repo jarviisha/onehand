@@ -393,7 +393,11 @@ impl MarkdownView {
         };
         // The walk was asked for and has not landed; the list says so for
         // itself once there is one.
-        let key = gpui::SharedString::from(format!("documents-walk-{}", root.display()));
+        let key = gpui::SharedString::from(format!(
+            "{}-documents-walk-{}",
+            cx.entity_id(),
+            root.display()
+        ));
         if let Some(line) = onehand_ui::wait::hold(key, !self.docs.contains_key(&root), cx, || {
             hint("Looking for documents…", cx)
         }) {
@@ -533,12 +537,6 @@ impl MarkdownView {
 
     /// The document list, a click on a document opening it in front.
     fn list(&self, root: &std::path::Path, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let key = gpui::SharedString::from(format!("documents-walk-{}", root.display()));
-        if let Some(line) = onehand_ui::wait::hold(key, !self.docs.contains_key(root), cx, || {
-            hint("Looking for documents…", cx)
-        }) {
-            return line;
-        }
         let Some(docs) = self.docs.get(root) else {
             return hint("Looking for documents…", cx);
         };

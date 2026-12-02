@@ -9,7 +9,6 @@ use gpui::{Context, IntoElement, ParentElement, Styled, div};
 use gpui_component::button::ButtonVariants as _;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::task::Approval;
-use onehand_ui::Works as _;
 
 impl ChatPane {
     /// Where the run driving this session stands: its template's
@@ -126,7 +125,7 @@ impl ChatPane {
                                 .short()
                                 .quiet(cx)
                                 .label("Stop")
-                                .works("workflow-stop", shown.stopping, cx)
+                                .loading(shown.stopping)
                                 .tooltip("Cancel the turn and end the run here")
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.emit(ChatPaneEvent::StopWorkflow(uid))

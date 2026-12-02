@@ -492,9 +492,12 @@ impl WorkspacePage {
         // A section, not a box: a list read down the page, which the boxes
         // above set apart from the rest.
         let recent_n = page.recent.is_some().then_some(recent.len());
-        let held = onehand_ui::wait::hold("workspace-recent", page.recent.is_none(), cx, || {
-            muted_line("Reading past conversations…".to_string()).into_any_element()
-        });
+        let held = onehand_ui::wait::hold(
+            gpui::SharedString::from(format!("{}-workspace-recent", cx.entity_id())),
+            page.recent.is_none(),
+            cx,
+            || muted_line("Reading past conversations…".to_string()).into_any_element(),
+        );
         let recent = page_card("Recent conversations", recent_n, None, cx).child(
             match (held, &page.recent) {
                 (Some(line), _) => div().child(line),
@@ -523,7 +526,11 @@ impl WorkspacePage {
             },
             cx,
         );
-        let wait = onehand_ui::wait::line("workspace-issues", !unbound && page.read.is_none(), cx);
+        let wait = onehand_ui::wait::line(
+            gpui::SharedString::from(format!("{}-workspace-issues", cx.entity_id())),
+            !unbound && page.read.is_none(),
+            cx,
+        );
         let held = wait == onehand_ui::wait::Line::Shows;
         let note = match &page.read {
             _ if unbound => Some("Issues are kept for the projects on this machine".to_string()),

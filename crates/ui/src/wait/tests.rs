@@ -74,3 +74,31 @@ fn a_shown_line_stays_though_no_frame_was_drawn_for_long() {
         [false, true, true]
     );
 }
+
+#[test]
+fn work_done_then_started_again_waits_afresh() {
+    // Quick work that ended is forgotten, so the next waits its own time.
+    assert_eq!(
+        run(&[
+            (0, true),
+            (100, false),
+            (150, true),
+            (300, true),
+            (350, true)
+        ]),
+        [false, false, false, false, true]
+    );
+}
+
+#[test]
+fn one_place_idle_beside_another_waiting_leaves_its_wait_be() {
+    // Two places under one key, drawn in one frame: the idle one does not
+    // start the waiting one's time again.
+    let start = Instant::now();
+    let at = |us: u64| start + Duration::from_micros(us);
+    let (_, wait, _) = step(None, true, at(0));
+    let (shows, wait, _) = step(wait, false, at(100));
+    assert!(!shows, "the idle place draws its content");
+    let (shows, _, _) = step(wait, true, at(200_000));
+    assert!(shows, "the waiting place shows on time");
+}

@@ -19,7 +19,6 @@ use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
-use onehand_ui::Works as _;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 
@@ -219,7 +218,7 @@ fn host_row(
                     .secondary()
                     .short()
                     .label("Check")
-                    .works(("check-host", idx), running, cx)
+                    .loading(running)
                     .tooltip(match declared {
                         true => "Ask the host what it is and what it has",
                         false => "Ask the host what it is, and declare it",
@@ -325,7 +324,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
                     .tall()
                     .secondary()
                     .tall_label("Add")
-                    .works("add-host", running, cx)
+                    .loading(running)
                     .refuses(refusal)
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         add.update(cx, |shell, cx| shell.add_host(window, cx));

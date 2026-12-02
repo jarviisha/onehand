@@ -9,7 +9,6 @@ use gpui::{
 use gpui_component::button::ButtonVariants;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::Appearance;
-use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// How many entries a Settings list draws before it counts the rest.
@@ -229,7 +228,7 @@ pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                             crate::controls::action("connections-recheck")
                                 .short()
                                 .secondary()
-                                .works("connections-recheck", checking, cx)
+                                .loading(checking)
                                 .label("Check again")
                                 .on_click(|_: &ClickEvent, _: &mut Window, cx: &mut App| {
                                     crate::accounts::check(cx);

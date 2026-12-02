@@ -92,12 +92,18 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   own keys where it has them, and otherwise by the pointer alone.
 - **No failure toast carries its way out.** A failure says what failed and why, and where
   there is something to do it says so in words; none offers the button that does it.
-- **A few waiting lines still show at once, or go the moment their content comes.** The
-  Overview's project tiles say *Looking for open issues…* and the offload box *Reading what was
-  kept…* in the frame the read starts. Of the lines that wait their moment, only the panes'
-  reading lines (files, documents, plugins, issues, schedules, recent conversations) hold their
-  content back for the line's least; the rest, a status word beside a row (*Checking…*), a
-  menu's or a box's note, the board's Backlog, go as soon as their content comes.
+- **An icon's spinner shows the moment its work starts.** The library draws it in the frame
+  a button starts loading, in place of the icon: *Sync now* and the ⋯ of an issue or a task, a
+  host's refresh. A worded button draws none: it keeps its colours and refuses at once.
+- **Some waiting lines still show at once:** *Opening the file…*, *Opening the session…*,
+  *Connecting…* (a session's and Telegram's), *Attaching to …*, the Overview's tiles' *Looking for
+  open issues…* and the offload box's *Reading what was kept…*.
+- **Of the lines that wait their moment, only the panes' keep their place.** The reading lines of
+  the files, documents, plugins, issues, schedules, recent conversations and the Overview's open
+  issues hold their place while due and their content for their least. The rest (a status word
+  beside a row, a menu's or a box's note, the board's Backlog, the workflows' foot, a host's
+  folders) take no place until shown, so showing moves what stands under them; the workflows'
+  foot and a host's folders line stay their least beside what came meanwhile.
 - **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
   `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
   a host, a column, a build host, a branch, a route or an offload. At the smallest window,

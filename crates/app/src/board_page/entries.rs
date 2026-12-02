@@ -50,7 +50,11 @@ impl BoardPage {
                 ..
             })
         ) && kept.and_then(|kept| kept.failed.as_ref()).is_none();
-        let says_reading = onehand_ui::wait::waiting("board-reading", reading, cx);
+        let says_reading = onehand_ui::wait::waiting(
+            gpui::SharedString::from(format!("{}-board-reading", cx.entity_id())),
+            reading,
+            cx,
+        );
         let (backlog_rows, backlog_note, titles) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),

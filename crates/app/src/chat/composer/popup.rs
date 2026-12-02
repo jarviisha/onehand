@@ -413,6 +413,13 @@ impl Composer {
                 TriggerKind::Command => false,
             },
         });
+        // Asked every frame the popup is drawn, rows or none, so a look that
+        // ended is known to have; the line says it once it has run a moment.
+        let says = onehand_ui::wait::waiting(
+            gpui::SharedString::from(format!("{}-composer-looking", cx.entity_id())),
+            pending,
+            cx,
+        );
         // Measured once, on the frame the popup opens, against an empty query,
         // and held until it closes: the list never moves under the hand aiming
         // at it because typing narrowed it.
@@ -521,9 +528,6 @@ impl Composer {
                                 ),
                                 None => (String::new(), "matches"),
                             };
-                            // Asked every frame, so a look that ended is
-                            // known to have.
-                            let says = onehand_ui::wait::waiting("composer-looking", pending, cx);
                             list.child(notice(cx).text_xs().child(
                                 match (pending, query.is_empty()) {
                                     // Said once the look has run a moment.

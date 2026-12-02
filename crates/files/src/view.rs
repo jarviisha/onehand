@@ -273,7 +273,11 @@ impl Render for FilesView {
         }
         // Until the root's first listing lands there is nothing to draw, and a
         // blank panel reads as an empty project.
-        let key = gpui::SharedString::from(format!("files-reading-{}", root.display()));
+        let key = gpui::SharedString::from(format!(
+            "{}-files-reading-{}",
+            cx.entity_id(),
+            root.display()
+        ));
         if let Some(line) =
             onehand_ui::wait::hold(key, !tree.listings.contains_key(&root), cx, || {
                 hint("Reading the project's files…", cx)

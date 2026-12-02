@@ -12,7 +12,6 @@ use gpui::{
 };
 use gpui_component::button::ButtonVariants as _;
 use gpui_component::{ActiveTheme as _, IconName, StyledExt as _};
-use onehand_ui::Works as _;
 use onehand_ui::{ControlSize, Short as _, ShortIcon as _, Tall as _};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -122,7 +121,7 @@ pub(super) fn head(
         crate::controls::action("schedule-save")
             .short()
             .primary()
-            .works("schedule-save", writing, cx)
+            .loading(writing)
             .label("Save")
             .refuses(problems.first().cloned())
             .on_click(move |_, window: &mut Window, cx: &mut App| {

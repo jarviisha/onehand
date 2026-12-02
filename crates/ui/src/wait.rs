@@ -14,10 +14,15 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// How long work runs before its waiting shows.
-pub const SHOW_AFTER: Duration = Duration::from_millis(200);
+const SHOW_AFTER: Duration = Duration::from_millis(200);
 
 /// How long waiting stays once it has shown, its work done or not.
-pub const SHOW_AT_LEAST: Duration = Duration::from_millis(400);
+const SHOW_AT_LEAST: Duration = Duration::from_millis(400);
+
+/// Two places drawn under one key within this of each other are drawn in
+/// the same frame: a place found idle then leaves the other's wait be, since
+/// one of the two still waits.
+const SAME_FRAME: Duration = Duration::from_millis(2);
 
 /// A place not drawn for this long before its waiting showed starts its next
 /// wait afresh: it left the screen, since the redraw asked for when its line
@@ -65,6 +70,7 @@ fn step(wait: Option<Wait>, busy: bool, now: Instant) -> (bool, Option<Wait>, Op
                 let wake = ask(&mut wait, Some(at + SHOW_AT_LEAST));
                 (true, Some(wait), wake)
             }
+            None if now.duration_since(wait.seen) < SAME_FRAME => (false, Some(wait), None),
             _ => (false, None, None),
         },
         (false, None) => (false, None, None),

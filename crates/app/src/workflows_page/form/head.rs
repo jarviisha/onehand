@@ -15,7 +15,6 @@ use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::{IconName, StyledExt};
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Works as _;
 use std::path::{Path, PathBuf};
 
 /// *Run…*: which project to start the workflow of id `workflow` on, the
@@ -188,7 +187,7 @@ pub(in crate::workflows_page) fn editor_head(
             crate::controls::action("save-workflow")
                 .short()
                 .primary()
-                .works("save-workflow", writing, cx)
+                .loading(writing)
                 .label("Save")
                 .refuses(problems.first().cloned())
                 .on_click(click(handle, |page, window, cx| {

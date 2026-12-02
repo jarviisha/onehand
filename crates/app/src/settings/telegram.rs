@@ -14,7 +14,6 @@ use gpui_component::button::ButtonVariants as _;
 use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
-use onehand_ui::Works as _;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.
@@ -175,7 +174,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                         .short()
                         .text_color(ink.danger)
                         .label("Delete…")
-                        .works("telegram-token-delete", writing, cx)
+                        .loading(writing)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                             remove.update(cx, |shell, cx| {
                                 shell.confirm_delete_telegram_token(window, cx)
@@ -214,7 +213,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                         .tall()
                         .secondary()
                         .tall_label("Save")
-                        .works("telegram-token-save", writing, cx)
+                        .loading(writing)
                         .refuses(empty.then_some("Paste the bot token first"))
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                             save.update(cx, |shell, cx| shell.save_telegram_token(window, cx));

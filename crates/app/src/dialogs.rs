@@ -21,7 +21,6 @@ use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::{Dialog, DialogClose, DialogTitle};
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -496,7 +495,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                         .tall()
                         .primary()
                         .tall_label("Run")
-                        .works("run-workflow", busy, cx);
+                        .loading(busy);
                     let why = match busy {
                         true => Some(STARTING.to_string()),
                         false => blocked(blocking),

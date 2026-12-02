@@ -14,7 +14,6 @@ use gpui_component::StyledExt as _;
 use gpui_component::button::ButtonVariants;
 use gpui_component::dialog::Dialog;
 use onehand_core::workspace::HostName;
-use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::rc::Rc;
 
@@ -138,7 +137,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                         .tall()
                         .primary()
                         .tall_label(act)
-                        .works("commit-offload", sending.is_some(), cx)
+                        .loading(sending.is_some())
                         .refuses(refusal)
                         .on_click(
                             cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {

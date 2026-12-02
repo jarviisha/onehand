@@ -428,7 +428,11 @@ impl IssuesView {
         let muted = cx.theme().muted_foreground;
         // The line shows once the read has run a moment, and stays its least
         // over rows that came meanwhile; until it is due, nothing shows.
-        let wait = onehand_ui::wait::line("issues-page-reading", reading, cx);
+        let wait = onehand_ui::wait::line(
+            gpui::SharedString::from(format!("{}-issues-page-reading", cx.entity_id())),
+            reading,
+            cx,
+        );
         let held = wait == onehand_ui::wait::Line::Shows;
         let empty = if held {
             Some("Reading the issues…")

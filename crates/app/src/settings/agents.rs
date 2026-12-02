@@ -12,7 +12,6 @@ use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::config::drive::Tested;
 use onehand_core::config::{AgentSpec, Preset, Runs};
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Works as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// What a row's code line says an agent runs: a built-in agent's adapter, or
@@ -197,7 +196,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                         .secondary()
                         .short()
                         .label("Test")
-                        .works(("check-agent", idx), running, cx)
+                        .loading(running)
                         .tooltip("Look for the command without starting it")
                         .on_click({
                             let shell = shell.clone();

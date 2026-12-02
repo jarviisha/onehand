@@ -222,7 +222,11 @@ impl ChatPane {
         // The read is said once it has run a moment; a quick one says
         // nothing till it answers.
         let says = onehand_ui::wait::waiting(
-            SharedString::from(format!("history-reading-{}", folder.display())),
+            SharedString::from(format!(
+                "{}-history-reading-{}",
+                cx.entity_id(),
+                folder.display()
+            )),
             held.is_none(),
             cx,
         );

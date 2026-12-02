@@ -27,7 +27,6 @@ use onehand_core::task::work::{
     ANSWER_LINES, Act, Around, PrSeen, UnderReview, Work, last_lines, next_action,
 };
 use onehand_ui::ShortIcon as _;
-use onehand_ui::Works as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -377,7 +376,7 @@ fn trail(
             .quiet_icon(false, cx)
             .icon(IconName::Ellipsis)
             .named("More actions")
-            .works("task-more", waits, cx)
+            .loading(waits)
             .refuses(empty.then_some("Nothing more to do with this task")),
         move |mut menu, _, _| {
             for (label, press) in &rest {
