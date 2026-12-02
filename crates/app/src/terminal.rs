@@ -350,9 +350,15 @@ impl TerminalPanel {
             }
             Err(e) if had_tabs => {
                 use gpui_component::WindowExt as _;
-                let this = cx.entity().downgrade();
+                // Again on the folder it failed on: on another one by then,
+                // the press would open a shell nobody asked for.
+                let (this, home) = (cx.entity().downgrade(), self.root.clone());
                 let again = move |window: &mut Window, cx: &mut App| {
-                    let _ = this.update(cx, |terminal, cx| terminal.open_shell(window, cx));
+                    let _ = this.update(cx, |terminal, cx| {
+                        if terminal.root == home {
+                            terminal.open_shell(window, cx)
+                        }
+                    });
                 };
                 let note = crate::toast::failed_then("Opening a shell", e, "Try again", again);
                 window.push_notification(note, cx);

@@ -23,27 +23,30 @@ pub fn failed(what: &str, why: impl Display) -> Notification {
 /// An action a person started that failed, with the one way out the person
 /// has from here: a button saying `then`, which does `press` and closes the
 /// toast. The toast stays until it is answered or closed, since a way out
-/// that hid itself would be gone before it was read.
+/// that hid itself would be gone before it was read; the same failure again
+/// takes the place of the one standing rather than piling up beside it. The
+/// library sizes the button to the toast's words.
 pub fn failed_then(
     what: &str,
     why: impl Display,
     then: impl Into<gpui::SharedString>,
     press: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Notification {
-    use crate::Short as _;
     use gpui_component::button::ButtonVariants as _;
+    struct WayOut;
     let (then, press) = (then.into(), std::rc::Rc::new(press));
-    failed(what, why).action(move |_, _, cx| {
-        let press = press.clone();
-        crate::action("toast-way-out")
-            .short()
-            .secondary()
-            .label(then.clone())
-            .on_click(cx.listener(move |note: &mut Notification, _, window, cx| {
-                press(window, cx);
-                note.dismiss(window, cx);
-            }))
-    })
+    failed(what, why)
+        .id1::<WayOut>(gpui::SharedString::from(what.to_string()))
+        .action(move |_, _, cx| {
+            let press = press.clone();
+            crate::action("toast-way-out")
+                .secondary()
+                .label(then.clone())
+                .on_click(cx.listener(move |note: &mut Notification, _, window, cx| {
+                    press(window, cx);
+                    note.dismiss(window, cx);
+                }))
+        })
 }
 
 /// An action that failed with no reason to give beyond its own name.

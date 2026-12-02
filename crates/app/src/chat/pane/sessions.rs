@@ -815,7 +815,20 @@ impl ChatPane {
         let suggested = chat
             .conversation_title()
             .unwrap_or_else(|| "conversation".to_string());
+        self.write_export(markdown, suggested, window, cx);
+    }
 
+    /// Ask where `markdown` goes, under `suggested`, and write it there. A
+    /// failed write offers to write the same text again, whatever the pane
+    /// shows by the time it is pressed.
+    fn write_export(
+        &mut self,
+        markdown: String,
+        suggested: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let again = (markdown.clone(), suggested.clone());
         cx.spawn_in(window, async move |pane, cx| {
             // Picker *and* write both go to the background executor: the dialog
             // blocks until the user is done, and the write can be megabytes.
@@ -832,7 +845,10 @@ impl ChatPane {
                 let _ = pane.update_in(cx, |_: &mut Self, window, cx| {
                     let this = cx.entity().downgrade();
                     let again = move |window: &mut Window, cx: &mut App| {
-                        let _ = this.update(cx, |pane, cx| pane.export(window, cx));
+                        let (markdown, suggested) = again.clone();
+                        let _ = this.update(cx, |pane, cx| {
+                            pane.write_export(markdown, suggested, window, cx)
+                        });
                     };
                     let what = "Exporting the conversation";
                     let note = crate::toast::failed_then(what, error, "Try again", again);

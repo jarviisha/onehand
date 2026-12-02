@@ -90,12 +90,18 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   plugin's, the Project page's), but a rail row past *New session*, a Settings nav row and a
   row of the Tasks, Schedules or Issues lists take no stop: they are reached by their region's
   own keys where it has them, and otherwise by the pointer alone.
-- **Most failure toasts still give their way out in words.** Opening a shell, opening a
+- **Most failure toasts still give their way out in words.** Opening a local shell, opening a
   document, exporting a conversation and restarting a host's service offer *Try again* on the
-  toast. The rest say what failed and why, and where there is something to do say so in
-  words: a save in the editor (its failure names the file but not the buffer to save again),
-  removing a worktree, dismissing a task, deleting a conversation, saving the workspace, a
-  settings write, a workflow saved or imported, and the board's and the issues' writes.
+  toast, kept on what failed (the folder, the project, the text). The rest say what failed and
+  why, and where there is something to do say so in words: among them a shell on a host, a file
+  in the editor opened or saved (its failure names the file but not the buffer), a worktree
+  made or removed, a task saved or dismissed, a conversation forked, saved or deleted, the
+  workspace saved or created, a settings write, a workflow saved or imported, a schedule saved,
+  and the board's and the issues' writes. A document too large or not text still offers *Try
+  again*, which fails the same way.
+- **A toast that waits on its button cannot be reached from the keyboard.** Its button and its
+  close mark take no tab stop, and the close mark shows only under the pointer, so a failure
+  that offers a way out stands until the pointer answers or closes it.
 - **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
   the frame the work starts, so a read that answers within a frame or two flashes its line.
 - **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
