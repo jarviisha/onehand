@@ -3,9 +3,9 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
-use super::Holder;
+use super::{Hold, Holder};
 use crate::project::file::issues_file;
-use crate::task::work::Work;
+use crate::task::work::{Held, Work};
 use crate::task::{Group, PrAsk, Task, Working};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -31,7 +31,7 @@ pub struct Worked {
 }
 
 /// All the work on one issue.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct OnIssue {
     /// The task holding the issue, when it is among the issue's tasks; none
     /// while a session holds it; otherwise, with no hold or one of a task
@@ -55,6 +55,19 @@ pub enum Mark {
 }
 
 impl OnIssue {
+    /// What holds the issue, from `hold` as its file keeps it: a task's hold
+    /// is at work while that task, in hand, is queued, running or waiting.
+    pub fn held(&self, hold: Option<&Hold>) -> Held {
+        match hold.map(|hold| &hold.by) {
+            None => Held::Free,
+            Some(Holder::Session { .. }) => Held::Session,
+            Some(Holder::Task { task, .. }) => Held::Task {
+                at_work: (self.in_hand.as_ref())
+                    .is_some_and(|worked| &worked.task == task && worked.work.active()),
+            },
+        }
+    }
+
     /// The mark on the row of an issue, `open` or closed, by its work in
     /// hand: none for an issue no task works, for work that is history, and
     /// for a closed issue whose work is over, which its view draws quieter.

@@ -213,3 +213,35 @@ fn an_issue_is_marked_by_its_work_and_a_closed_one_only_while_it_works() {
     };
     assert_eq!(none.mark(true), None);
 }
+
+#[test]
+fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
+    use crate::issues::Hold;
+    use crate::task::work::Held;
+    let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
+    let hold = |by: Holder| Hold { by, since: 1 };
+    let task = |id: &str| {
+        hold(Holder::Task {
+            task: id.into(),
+            run: "r".into(),
+        })
+    };
+    let running = |task: &Task| (task.id == "t10").then_some(Working::Running);
+    let on = |held: &Hold| {
+        let holder = held.by.clone();
+        of_file(&issues_file(&p1()), tasks.iter(), running, move |n| {
+            (n == 5).then(|| holder.clone())
+        })
+        .remove(&5)
+        .unwrap()
+    };
+    let (t10, t30) = (task("t10"), task("t30"));
+    assert_eq!(on(&t10).held(Some(&t10)), Held::Task { at_work: true });
+    assert_eq!(on(&t30).held(Some(&t30)), Held::Task { at_work: false });
+    // A hold naming a task no longer kept is not at work, whatever is in hand.
+    let gone = task("gone");
+    assert_eq!(on(&gone).held(Some(&gone)), Held::Task { at_work: false });
+    let session = hold(Holder::Session { conversation: None });
+    assert_eq!(on(&session).held(Some(&session)), Held::Session);
+    assert_eq!(on(&t10).held(None), Held::Free);
+}

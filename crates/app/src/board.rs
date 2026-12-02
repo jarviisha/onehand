@@ -494,10 +494,10 @@ fn start(
                 project: root,
                 template,
                 brief,
-                origin: Origin::Board {
+                origin: Some(Origin::Board {
                     project: project.clone(),
                     issue,
-                },
+                }),
                 issue: Some(IssueRef {
                     project: project.clone(),
                     number: issue,

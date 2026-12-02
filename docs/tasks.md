@@ -34,14 +34,17 @@ running, what needs me, and what has finished.
   started with *by a tool*. Kept on the task, so it holds after the schedule is renamed or
   deleted. See [schedules.md](schedules.md). A board's task reads *from the board · <workflow>*,
   fails unwatched and closes its session when done, as a schedule's does. See [board.md](board.md).
-- **A task keeps the issue it was started on**, apart from what started it: a board's start and
-  the `start_issue` tool both name it, by the project and the project's own number for the issue.
+- **A task keeps the issue it was started on**, apart from what started it: a board's start,
+  the `start_issue` tool and *Start task…* on an issue all name it, by the project and the project's own number for the issue.
   A board's task from before the issue was kept still names its issue through where it came from.
   The Issues views read it to show the work on each issue, and a task's detail and the board
   lead back to the issue by it.
 - **A start takes its issue first** (`issues::link::take_for`), with the task's id, before
-  anything is made or a worktree cut (`control::start_task_as`): `start_issue` and the board's
-  start alike. Held by other work, or closed, the start makes nothing and says why (*#N is being
+  anything is made or a worktree cut (`control::start_task_as`): `start_issue`, *Start task…* and
+  the board's start alike. *Start task…* starts as `start_issue` does, a supervised task from the
+  issue's brief, with no origin, since a person started it; offered while the issue is open and
+  free, it asks only the workflow (*Work an issue* first, never one that works in the checkout),
+  and what refuses it is said on its dialog, which stays. Held by other work, or closed, the start makes nothing and says why (*#N is being
   worked by another task*). One that took the issue and then failed before its task was kept
   gives it back, guarded by the task's id (`link::give_back`). Retry, Resume and Extend of a task
   naming an issue take it the same way for the run they make or continue; refused, the task is

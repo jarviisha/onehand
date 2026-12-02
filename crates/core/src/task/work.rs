@@ -350,6 +350,10 @@ fn pr_step(run: &Run) -> PrStep {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
     WorkHere,
+    /// Start a task on the issue, picking its workflow first.
+    StartTask,
+    /// Let the issue go from the work that holds it.
+    HandOn,
     /// Show the session *Work here* started, still working the issue: a
     /// second one there would be two agents editing one checkout.
     OpenWorkingSession,
@@ -379,6 +383,8 @@ impl Act {
     pub fn label(self) -> &'static str {
         match self {
             Self::WorkHere => "Work here",
+            Self::StartTask => "Start task…",
+            Self::HandOn => "Hand on",
             Self::OpenWorkingSession => "Open session",
             Self::Edit => "Edit",
             Self::OpenSession => "Open session",
@@ -409,13 +415,27 @@ pub enum PrSeen<'a> {
     Failed(&'a str),
 }
 
+/// What holds an issue, as what to offer on it is decided from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    Free,
+    /// A task's run, its task at work (queued, running or waiting) or not.
+    Task {
+        at_work: bool,
+    },
+    /// A person's session, which is never at work in that sense.
+    Session,
+}
+
 /// What the issue around the work allows.
 #[derive(Debug, Clone, Copy)]
 pub struct Around<'a> {
     /// The issue is open.
     pub open: bool,
-    /// A session *Work here* started still works the issue.
+    /// A session *Work here* started still works the issue, or the session
+    /// holding it is known.
     pub session: bool,
+    pub held: Held,
     pub pr: PrSeen<'a>,
     /// Seconds past the epoch, for how long a step has worked.
     pub now: u64,
@@ -433,6 +453,15 @@ pub struct Next {
     pub muted: bool,
     /// The issue is closed while its work is still active, which is said.
     pub still_active: bool,
+    /// The one act offered that refuses, and why.
+    refusal: Option<(Act, &'static str)>,
+}
+
+impl Next {
+    /// Why `act`, offered, refuses a press; `None` when it goes.
+    pub fn refused(&self, act: Act) -> Option<&'static str> {
+        self.refusal.filter(|(a, _)| *a == act).map(|(_, why)| why)
+    }
 }
 
 /// What `work` waits on, given what is around it: the sentence, the one
@@ -445,21 +474,60 @@ pub struct Next {
 /// at work on the issue, which would put two agents on one checkout. With a
 /// task in hand these follow its own acts, its primary staying the primary.
 ///
+/// What holds the issue decides the rest. Free and open, *Start task…*
+/// stands beside *Work here*. Held, neither is offered, since either would
+/// be refused; *Hand on* is, refusing while the holding task is at work,
+/// with *Stop* at hand. A session holding it is said, and shown when known.
+///
 /// **The issue's state never hides what an active run needs.**
 pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
-    let Some(work) = work else {
-        let here = match around.session {
-            true => Act::OpenWorkingSession,
-            false => Act::WorkHere,
-        };
-        let mut next = row(None, None, &[here]);
-        // A closed issue is not worked; marking its state opens it again.
-        if !around.open {
-            next.secondary.clear();
+    let mut next = match (around.held, work) {
+        (Held::Session, _) => {
+            let mut next = row(Some("A session holds it".into()), None, &[]);
+            if around.session {
+                next.secondary.push(Act::OpenWorkingSession);
+            }
+            next
         }
-        next.secondary.push(Act::Edit);
-        return next;
+        (Held::Free | Held::Task { .. }, None) => {
+            let mut next = row(None, None, &[]);
+            match (around.session, around.held) {
+                (true, _) => next.secondary.push(Act::OpenWorkingSession),
+                (false, Held::Free) => next.secondary.push(Act::WorkHere),
+                (false, Held::Task { .. } | Held::Session) => {}
+            }
+            // A closed issue is not worked; marking its state opens it again.
+            if !around.open {
+                next.secondary.clear();
+            }
+            next
+        }
+        (Held::Free | Held::Task { .. }, Some(work)) => with_work(work, around),
     };
+    let startable =
+        around.open && around.held == Held::Free && work.is_none_or(|work| !work.active());
+    if startable {
+        next.secondary.push(Act::StartTask);
+    }
+    match around.held {
+        Held::Free => {}
+        Held::Task { at_work } => {
+            if at_work {
+                if next.primary != Some(Act::Stop) && !next.secondary.contains(&Act::Stop) {
+                    next.secondary.push(Act::Stop);
+                }
+                next.refusal = Some((Act::HandOn, crate::issues::AT_WORK));
+            }
+            next.secondary.push(Act::HandOn);
+        }
+        Held::Session => next.secondary.push(Act::HandOn),
+    }
+    next.secondary.push(Act::Edit);
+    next
+}
+
+/// What the work in hand asks, on an issue no session holds.
+fn with_work(work: &Work, around: Around<'_>) -> Next {
     let mut next = by_stand(work, around);
     if !around.open {
         if work.active() {
@@ -474,12 +542,11 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             }
         }
     }
-    match (around.session, work.active()) {
-        (true, _) => next.secondary.push(Act::OpenWorkingSession),
-        (false, false) => next.secondary.push(Act::WorkHere),
-        (false, true) => {}
+    match (around.session, work.active(), around.held) {
+        (true, _, _) => next.secondary.push(Act::OpenWorkingSession),
+        (false, false, Held::Free) => next.secondary.push(Act::WorkHere),
+        (false, true, _) | (false, false, Held::Task { .. } | Held::Session) => {}
     }
-    next.secondary.push(Act::Edit);
     next
 }
 
@@ -512,6 +579,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
     let around = Around {
         open: true,
         session: false,
+        held: Held::Free,
         pr,
         now,
     };
@@ -525,6 +593,8 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
         .filter(|act| match act {
             Act::RetryCurrent | Act::Refresh => true,
             Act::WorkHere
+            | Act::StartTask
+            | Act::HandOn
             | Act::OpenWorkingSession
             | Act::Edit
             | Act::OpenSession
@@ -555,6 +625,7 @@ fn row(said: Option<String>, primary: Option<Act>, secondary: &[Act]) -> Next {
         secondary: secondary.to_vec(),
         muted: false,
         still_active: false,
+        refusal: None,
     }
 }
 

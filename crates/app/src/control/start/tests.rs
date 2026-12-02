@@ -37,7 +37,7 @@ fn starting(project: PathBuf, origin: Origin) -> Starting {
         project,
         template: checkout(),
         brief: brief(),
-        origin,
+        origin: Some(origin),
         issue: None,
         grant: Grant::default(),
         agent: None,
@@ -133,7 +133,18 @@ fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext
     let kept = issue.clone();
     let start = cx.update(|_, cx| {
         cx.spawn(async move |cx| {
-            start(window, shell, root, checkout(), brief(), Some(kept), cx).await
+            let tool = Some(Origin::Tool);
+            start(
+                window,
+                shell,
+                root,
+                checkout(),
+                brief(),
+                Some(kept),
+                tool,
+                cx,
+            )
+            .await
         })
     });
     cx.run_until_parked();

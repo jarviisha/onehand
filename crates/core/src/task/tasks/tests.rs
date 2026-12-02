@@ -955,7 +955,7 @@ fn starting(place: crate::workflow::Place) -> crate::task::Starting {
             instructions: None,
             closes: None,
         },
-        origin: Origin::Tool,
+        origin: Some(Origin::Tool),
         issue: None,
         grant: Default::default(),
         agent: None,

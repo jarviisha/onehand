@@ -279,3 +279,59 @@ fn an_add_to_board_off_every_project_says_so(cx: &mut TestAppContext) {
     assert_eq!(refusals(&shell, cx), ["Its project is not kept here"]);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// *Start task…* on an issue puts its dialog up, on that issue.
+#[gpui::test]
+fn start_task_on_an_issue_opens_its_dialog(cx: &mut TestAppContext) {
+    let dir = folder("issues-start-task");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    let event = onehand_issues::IssuesEvent::StartTask {
+        root: root.clone(),
+        number: 4,
+    };
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.on_issues_event(event, window, cx)));
+    let open = cx.update(|_, cx| {
+        let draft = shell.read(cx).start_task_draft();
+        draft.map(|draft| (draft.root.clone(), draft.number))
+    });
+    assert_eq!(open, Some((root, 4)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The work on an issue reads the issue's hold from its file: the task
+/// holding it is in hand, over a newer one.
+#[gpui::test]
+fn the_work_on_an_issue_has_its_holder_in_hand(cx: &mut TestAppContext) {
+    use crate::holds::tests::{project, until};
+    use onehand_core::issues::work::fixture;
+    let dir = folder("issues-holder-in-hand");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, root, file) = project(74, &dir, None, window, &shell, cx);
+    let on = onehand_core::task::IssueRef {
+        project: id,
+        number: 4,
+    };
+    for task in ["t1", "t2"] {
+        let task = fixture::on_issue(fixture::done_task(task, "b", "Forge"), on.clone(), None);
+        cx.update(|_, cx| crate::task::keep(task, cx));
+    }
+    let in_hand = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| {
+            let by = crate::task::work_of_file(&file, cx);
+            by.get(&4)
+                .and_then(|w| w.in_hand.as_ref())
+                .map(|w| w.task.clone())
+        })
+    };
+    // With no hold, one of them is in hand; the hold names the other.
+    let newest = in_hand(cx).expect("a task in hand");
+    let holder = if newest == "t1" { "t2" } else { "t1" };
+    let issues = serde_json::json!({"next": 5, "issues": [{
+        "number": 4, "title": "Ship it", "open_as": "in_progress",
+        "held": {"by": {"kind": "task", "task": holder, "run": "r"}, "since": 1}}]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    let _view = cx.update(|_, cx| onehand_issues::testing::OpenView::new(&root, &file, cx));
+    until(cx, |cx| in_hand(cx).as_deref() == Some(holder));
+    let _ = std::fs::remove_dir_all(dir);
+}

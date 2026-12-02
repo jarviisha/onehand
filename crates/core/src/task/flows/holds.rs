@@ -53,7 +53,7 @@ fn starting(project: &Path, template: &Template) -> Starting {
             instructions: None,
             closes: None,
         },
-        origin: Origin::Tool,
+        origin: Some(Origin::Tool),
         issue: Some(issue()),
         grant: Default::default(),
         agent: None,

@@ -27,6 +27,7 @@ pub mod sync;
 pub mod template;
 pub mod work;
 
+pub(crate) use hold::AT_WORK;
 pub use hold::{Hold, Holder, PullRef, RunEnd};
 pub use state::{ClosedAs, OpenAs, State};
 

@@ -51,6 +51,15 @@ pub enum IssuesEvent {
     Task { id: String, act: Act },
     /// Put issue `number` of project `root` last in its board's Backlog.
     AddToBoard { root: PathBuf, number: u64 },
+    /// Ask which workflow to start a task with on issue `number` of project
+    /// `root`, and start it.
+    StartTask { root: PathBuf, number: u64 },
+}
+
+/// What holds issue `number` of the issues file `file`, as the views of it
+/// last read it: what the work on each issue is worked out with.
+pub fn holder(file: &Path, number: u64, cx: &App) -> Option<onehand_core::issues::Holder> {
+    view::holder(file, number, cx)
 }
 
 /// How an Issues view reaches the shell. Handed to the view when it is

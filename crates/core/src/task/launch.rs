@@ -17,7 +17,8 @@ pub struct Starting {
     pub project: PathBuf,
     pub template: Template,
     pub brief: Brief,
-    pub origin: Origin,
+    /// Who started it; `None` for a person.
+    pub origin: Option<Origin>,
     /// The issue it works on, when it was started on one.
     pub issue: Option<IssueRef>,
     pub grant: Grant,
@@ -111,7 +112,7 @@ impl Launch {
             template: starting.template,
             brief: starting.brief,
             setup: on_agent(setup, first),
-            origin: Some(starting.origin),
+            origin: starting.origin,
             issue: starting.issue,
             grant: starting.grant,
             column: starting.column,
@@ -299,7 +300,7 @@ mod tests {
             project: "/a".into(),
             template: builtin::all().remove(0),
             brief: brief(""),
-            origin: Origin::Tool,
+            origin: Some(Origin::Tool),
             issue: None,
             grant: Grant::default(),
             agent: None,

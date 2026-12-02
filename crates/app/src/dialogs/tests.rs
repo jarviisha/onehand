@@ -299,3 +299,120 @@ fn every_dialog_builds_its_content_through_form() {
         );
     }
 }
+
+/// A workflow of `id` working at `place`.
+fn workflow(id: &str, place: onehand_core::workflow::Place) -> onehand_core::workflow::Template {
+    let mut template = onehand_core::workflow::Template::blank(id);
+    template.id = id.into();
+    template.place = place;
+    template
+}
+
+/// *Start task…* offers *Work an issue* first, and never a workflow that
+/// works in the checkout, which a board would refuse.
+#[test]
+fn start_task_offers_work_an_issue_first_and_no_checkout_workflow() {
+    use onehand_core::workflow::Place;
+    let entries: Vec<crate::workflow::Entry> = [
+        workflow("mine", Place::Worktree),
+        workflow("builtin:checkout", Place::Checkout),
+        workflow("builtin:issue", Place::Worktree),
+        workflow("builtin:branch", Place::Worktree),
+    ]
+    .into_iter()
+    .map(|template| crate::workflow::Entry {
+        template: Ok(template),
+        file: None,
+    })
+    .collect();
+    let ids: Vec<&str> = super::start_offers(&entries)
+        .iter()
+        .map(|t| t.id.as_str())
+        .collect();
+    assert_eq!(ids, ["builtin:issue", "mine", "builtin:branch"]);
+}
+
+/// Its *Start* starts a task naming the issue, with no origin since a
+/// person started it, which holds the issue; the dialog goes once it is
+/// kept.
+#[gpui::test]
+fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{holder, project, until};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-dialog");
+    let agent = onehand_core::config::AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
+    let (id, root, file) = project(72, &dir, None, window, &shell, cx);
+    let mut checkout = onehand_core::workflow::builtin::all()
+        .into_iter()
+        .find(|t| t.place == onehand_core::workflow::Place::Checkout)
+        .unwrap();
+    checkout
+        .steps
+        .retain(|step| matches!(step.kind, onehand_core::workflow::StepKind::Agent { .. }));
+    checkout.steps.truncate(1);
+    let picked = checkout.id.clone();
+    cx.update(|window, cx| {
+        crate::workflow::offer(vec![checkout], cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, window, cx);
+            shell.pick_start_workflow(picked, cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| shell.read(cx).start_task_draft().is_none())
+    });
+    let task = cx
+        .update(|_, cx| crate::task::each(cx, |task, _| Some(task.clone())))
+        .pop()
+        .expect("a task kept");
+    assert_eq!(task.origin(), None);
+    assert_eq!(
+        task.issue(),
+        Some(onehand_core::task::IssueRef {
+            project: id,
+            number: 4
+        })
+    );
+    until(cx, |_| {
+        holder(&file)
+            == Some(onehand_core::issues::Holder::Task {
+                task: task.id().to_string(),
+                run: task.id().to_string(),
+            })
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A start the issue's hold refuses is said on the dialog, which stays.
+#[gpui::test]
+fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{other, project, until};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-held");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, _) = project(73, &dir, Some(other()), window, &shell, cx);
+    cx.update(|window, cx| {
+        crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, window, cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| {
+            shell
+                .read(cx)
+                .start_task_draft()
+                .is_some_and(|d| d.error.is_some())
+        })
+    });
+    let said = cx.update(|_, cx| shell.read(cx).start_task_draft().unwrap().error.clone());
+    assert_eq!(said.as_deref(), Some("#4 is being worked by another task"));
+    let _ = std::fs::remove_dir_all(dir);
+}

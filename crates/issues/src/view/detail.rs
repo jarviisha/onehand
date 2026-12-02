@@ -15,6 +15,7 @@ use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
+use onehand_core::task::work::Held;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
@@ -42,6 +43,8 @@ pub(super) struct Doing {
     /// for.
     pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
+    /// What holds the issue.
+    pub(super) held: Held,
     /// Drawn on the Issues page rather than in the Workbench's tab.
     pub(super) page: bool,
     /// The issue is being sent to its forge.

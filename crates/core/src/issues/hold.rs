@@ -74,7 +74,7 @@ pub struct PullRef {
 
 /// The words refusing a release, or a mark that would release, while the
 /// holding task is at work.
-const AT_WORK: &str = "It is at work: Stop it first";
+pub(crate) const AT_WORK: &str = "It is at work: Stop it first";
 
 impl LocalIssue {
     /// The work that holds it, if any.

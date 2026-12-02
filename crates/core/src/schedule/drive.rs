@@ -429,10 +429,10 @@ fn starting(s: &Schedule, library: &[Template]) -> Result<Starting, String> {
         project: s.project.clone(),
         template: super::fill(template, s.mode.as_deref(), &s.options),
         brief: super::brief(s),
-        origin: Origin::Schedule {
+        origin: Some(Origin::Schedule {
             id: s.id.clone(),
             name: s.name.clone(),
-        },
+        }),
         issue: None,
         grant: Grant {
             tools: s.tools.clone(),

@@ -315,6 +315,12 @@ impl Render for Shell {
                     .is_some()
                     .then(|| crate::dialogs::column(self, window, cx)),
             )
+            // And *Start task…*, opened from an issue.
+            .children(
+                self.start_task_draft
+                    .is_some()
+                    .then(|| crate::dialogs::start_task(self, window, cx)),
+            )
             // And the agent form, opened from Settings' rows, rebuilt every
             // frame.
             .children(
@@ -389,6 +395,7 @@ impl Shell {
             || self.build_host_draft.is_some()
             || self.route_draft.is_some()
             || self.column_draft.is_some()
+            || self.start_task_draft.is_some()
             || self.workflow_launcher.is_some()
             || self.agent_form
     }

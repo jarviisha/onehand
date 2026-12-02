@@ -59,6 +59,15 @@ impl IssuesView {
         });
     }
 
+    /// Ask the shell to start a task on issue `number`, its workflow picked
+    /// in a dialog of the shell's.
+    pub(super) fn start_task(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.tell_later(window, cx, move |root| IssuesEvent::StartTask {
+            root: root.to_path_buf(),
+            number,
+        });
+    }
+
     /// Put issue `number` of the project on screen on the Issues page.
     pub(super) fn open_in_issues(
         &mut self,
