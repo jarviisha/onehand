@@ -200,7 +200,7 @@ impl Hub {
             mcp_servers: vec![],
             dirs: vec![],
             term_env: Vec::new(),
-            routed: Vec::new(),
+            routes: None,
         };
         let events = connector(launch, opts);
         // Spawned with the hub held, so the session is never without its

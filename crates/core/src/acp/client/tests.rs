@@ -27,7 +27,7 @@ fn connect(
             mcp_servers: Vec::new(),
             dirs: Vec::new(),
             term_env: Vec::new(),
-            routed: Vec::new(),
+            routes: None,
         },
     )
 }
@@ -105,14 +105,14 @@ fn client_with(
     opening: Opening,
     dirs: Vec<PathBuf>,
 ) -> (Agent, tokio::sync::mpsc::UnboundedReceiver<AcpEvent>) {
-    client_routing(opening, dirs, Vec::new())
+    client_routing(opening, dirs, None)
 }
 
-/// [`client_with`], `routed` the programs routed to a build host.
+/// [`client_with`], `routes` the programs routed to a build host.
 fn client_routing(
     opening: Opening,
     dirs: Vec<PathBuf>,
-    routed: Vec<String>,
+    routes: Option<super::Routes>,
 ) -> (Agent, tokio::sync::mpsc::UnboundedReceiver<AcpEvent>) {
     let (transport, agent) = Transport::scripted();
     let (read, out) = tokio::io::split(agent);
@@ -126,7 +126,7 @@ fn client_routing(
                 mcp_servers: vec![json!({"name": "onehand"})],
                 dirs,
                 term_env: Vec::new(),
-                routed,
+                routes,
             },
         );
         futures::pin_mut!(stream);
@@ -1070,7 +1070,7 @@ async fn the_last_answer_before_an_exit_is_not_lost() {
                 mcp_servers: Vec::new(),
                 dirs: Vec::new(),
                 term_env: Vec::new(),
-                routed: Vec::new(),
+                routes: None,
             },
         );
         futures::pin_mut!(stream);
@@ -1741,13 +1741,26 @@ async fn ending_the_adapters_takes_every_group_with_it() {
     let _ = std::fs::remove_file(pid);
 }
 
+/// Cargo routed, and `cargo build` (or any cargo command, its words unknown)
+/// going to `h1`.
+fn cargo_routed() -> Option<super::Routes> {
+    Some(super::Routes {
+        programs: vec!["cargo".into()],
+        host_of: std::sync::Arc::new(|program: &str, args: Option<&[String]>| {
+            let build = args.is_none_or(|args| args.first().is_some_and(|w| w == "build"));
+            (program == "cargo" && build).then(|| "h1".to_string())
+        }),
+    })
+}
+
 /// **A routed program is the agent's to name plainly.** An agent that takes
 /// an addition to its system prompt is told which programs are routed; a
-/// command naming one by its path is said once, after the call, and one
-/// naming it plainly is not.
+/// command naming one by its path that would have gone to a build host is
+/// said once, after the call, and one naming it plainly, or one that would
+/// have run here anyway, is not.
 #[tokio::test]
 async fn a_routed_program_named_by_its_path_is_said() {
-    let (mut agent, mut events) = client_routing(Opening::Fresh, Vec::new(), vec!["cargo".into()]);
+    let (mut agent, mut events) = client_routing(Opening::Fresh, Vec::new(), cargo_routed());
     let hello = agent.heard().await;
     agent
         .say(
@@ -1768,39 +1781,62 @@ async fn a_routed_program_named_by_its_path_is_said() {
     agent
         .say(json!({"jsonrpc": "2.0", "id": new["id"], "result": { "sessionId": "s" }}))
         .await;
+    let update = |update: Value| {
+        json!({"jsonrpc": "2.0", "method": "session/update",
+            "params": { "sessionId": "s", "update": update }})
+    };
     let call = |id: &str, title: &str| {
-        json!({"jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "s",
-            "update": { "sessionUpdate": "tool_call", "toolCallId": id, "title": title,
-            "kind": "execute", "status": "pending" }}})
+        update(
+            json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": title,
+            "kind": "execute", "status": "pending" }),
+        )
     };
     agent.say(call("t1", "/usr/bin/cargo build")).await;
     agent
-        .say(
-            json!({"jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "s",
-            "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t1",
-            "title": "/usr/bin/cargo build", "status": "completed" }}}),
-        )
+        .say(update(
+            json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1",
+            "title": "/usr/bin/cargo build", "status": "completed" }),
+        ))
         .await;
     agent.say(call("t2", "cargo build")).await;
+    agent.say(call("t3", "/usr/bin/cargo fmt")).await;
+    agent.say(call("t4", "ls -l /usr/bin/cargo")).await;
+    // Read from the agent's own words when the title is not the command.
+    agent
+        .say(update(
+            json!({ "sessionUpdate": "tool_call", "toolCallId": "t5",
+            "title": "Run a build", "kind": "execute", "status": "pending",
+            "rawInput": { "command": ["bash", "-lc", "/usr/bin/cargo build"] } }),
+        ))
+        .await;
     let mut said = Vec::new();
     while let Some(event) = events.recv().await {
-        let last = matches!(&event, AcpEvent::ToolCall(tc) if tc.id == "t2");
+        let notice = matches!(&event, AcpEvent::Notice(_));
         said.push(event);
-        if last {
+        if notice
+            && said
+                .iter()
+                .filter(|e| matches!(e, AcpEvent::Notice(_)))
+                .count()
+                == 2
+        {
             break;
         }
     }
-    let notices: Vec<&String> = said
+    let shown: Vec<String> = said
         .iter()
         .filter_map(|e| match e {
-            AcpEvent::Notice(text) => Some(text),
+            AcpEvent::ToolCall(tc) => Some(tc.id.clone()),
+            AcpEvent::Notice(text) => Some(text.clone()),
             _ => None,
         })
         .collect();
-    assert_eq!(notices.len(), 1, "{said:?}");
-    assert!(
-        notices[0].contains("`cargo` named by its path"),
-        "{notices:?}"
+    let notice = "`cargo` named by its path skips onehand's routing: this command runs on this \
+                  machine, not on h1";
+    assert_eq!(
+        shown,
+        ["t1", notice, "t2", "t3", "t4", "t5", notice],
+        "{said:?}"
     );
 }
 
@@ -1808,7 +1844,7 @@ async fn a_routed_program_named_by_its_path_is_said() {
 /// none.
 #[tokio::test]
 async fn an_agent_without_the_capability_is_not_told() {
-    let (mut agent, _events) = client_routing(Opening::Fresh, Vec::new(), vec!["cargo".into()]);
+    let (mut agent, _events) = client_routing(Opening::Fresh, Vec::new(), cargo_routed());
     let hello = agent.heard().await;
     agent
         .say(json!({"jsonrpc": "2.0", "id": hello["id"],

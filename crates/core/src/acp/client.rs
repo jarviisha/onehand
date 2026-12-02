@@ -36,12 +36,13 @@ use futures::channel::mpsc::Sender as EventTx;
 use futures::stream::{self, Stream, StreamExt};
 use futures::SinkExt;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::io::AsyncBufReadExt;
 use tokio::sync::mpsc;
 
+mod bypass;
 mod forms;
 mod handshake;
 mod transport;
@@ -78,10 +79,25 @@ pub struct SessionOpts {
     /// before what the request sets itself.
     pub term_env: Vec<(String, String)>,
     /// The programs onehand routes to a build host through shims on the
-    /// agent's PATH: the agent is told to name them plainly, and a command
-    /// that names one by its path is said in the transcript.
-    pub routed: Vec<String>,
+    /// agent's PATH, when it routes any.
+    pub routes: Option<Routes>,
 }
+
+/// The programs routed to a build host through shims on the agent's PATH:
+/// the agent is told to name them plainly, and a command that names one by
+/// its path, and would have gone to a build host, is said in the transcript.
+#[derive(Clone)]
+pub struct Routes {
+    /// Every program a shim stands for.
+    pub programs: Vec<String>,
+    /// The build host a command of a program, with its words when known,
+    /// would go to named plainly; `None` where it would run here anyway.
+    /// Blocking.
+    pub host_of: HostOf,
+}
+
+/// See [`Routes::host_of`].
+pub type HostOf = std::sync::Arc<dyn Fn(&str, Option<&[String]>) -> Option<String> + Send + Sync>;
 
 /// What a fork that did not open says first.
 pub(crate) const FORK_FAILED: &str = "Could not fork the conversation";
@@ -216,8 +232,8 @@ async fn run(
         session_id: None,
         images: false,
         forkable: false,
-        steered: false,
-        commands: HashMap::new(),
+        appends_system_prompt: false,
+        unsaid: HashSet::new(),
         muted: false,
         auth_advice: None,
         opts,
@@ -341,10 +357,10 @@ struct Conn {
     /// Whether the agent said it forks sessions.
     forkable: bool,
     /// Whether the agent said it takes an addition to its system prompt.
-    steered: bool,
-    /// The commands the agent ran, by call id, and whether one was already
-    /// said to name a routed program by its path.
-    commands: HashMap<String, bool>,
+    appends_system_prompt: bool,
+    /// The commands the agent runs, by call id, not yet ended nor said to
+    /// name a routed program by its path.
+    unsaid: HashSet<String>,
     /// A fork's history is being loaded: the transcript already shows it, so
     /// the conversation the agent replays meanwhile is not said again.
     muted: bool,
@@ -500,11 +516,11 @@ impl Conn {
             if method == "session/update" {
                 if let Some(update) = msg.get("params").and_then(|p| p.get("update")) {
                     let child = self.child_of(msg.get("params").unwrap_or(&Value::Null));
+                    let bypass = self.bypass_in(update);
                     for u in parse::parse_session_update(update) {
                         if self.muted && is_replay(&u) {
                             continue;
                         }
-                        let skipped = self.named_by_path(&u);
                         let ev = match u {
                             parse::Update::Agent { text, message } => {
                                 AcpEvent::AgentChunk { text, message }
@@ -535,9 +551,14 @@ impl Conn {
                             None => ev,
                         };
                         let _ = self.output.send(ev).await;
-                        if let Some(notice) = skipped {
-                            let _ = self.output.send(AcpEvent::Notice(notice)).await;
-                        }
+                    }
+                    let host_of = self.opts.routes.as_ref().map(|r| r.host_of.clone());
+                    let notice = match bypass.zip(host_of) {
+                        Some((bypass, host_of)) => bypass::notice(bypass, host_of).await,
+                        None => None,
+                    };
+                    if let Some(notice) = notice {
+                        let _ = self.output.send(AcpEvent::Notice(notice)).await;
                     }
                 }
             }

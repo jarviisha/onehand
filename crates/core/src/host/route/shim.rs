@@ -167,7 +167,7 @@ pub(crate) fn write_shims_blocking(
         let text = format!(
             "#!/bin/sh\n\
              [ -x {exe} ] && exec {exe} --route {socket} {shims} {program} \"$@\"\n\
-             printf '%s\\n' \"onehand: \"{exe}\" is gone, so {program} is not routed; it runs on this machine\" >&2\n\
+             printf '%s\\n' \"onehand: \"{exe}\" is gone; {program} runs on this machine, whatever its project routes\" >&2\n\
              set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = {shims} ] || p=${{p:+$p:}}$d; done; \
              unset IFS; set +f; PATH=$p; export PATH\n\
              exec {program} \"$@\"\n"
@@ -228,24 +228,8 @@ pub(crate) fn agent_note(programs: &[String]) -> String {
         "onehand routes some commands of {names} to the project's build host, through a \
          program of that name first on PATH. Run {names} by its plain name, never by a path \
          (`/usr/bin/cargo`) or a variable set to one (`make CARGO=/usr/bin/cargo`): named \
-         that way it skips onehand and runs on this machine. Ask the person before running one \
-         here on purpose."
+         that way it skips onehand and runs on this machine."
     )
-}
-
-/// The routed program `command` names by a path, if any: `/usr/bin/cargo
-/// build`, or `make CARGO=/usr/bin/cargo`. Named so, it never meets its
-/// shim, and runs on this machine whatever the project routes. Read off the
-/// words of the command as written, so one a script runs is not seen.
-pub(crate) fn named_by_path<'a>(command: &str, programs: &'a [String]) -> Option<&'a str> {
-    command
-        .split(|c: char| c.is_whitespace() || ";|&()`'\"<>".contains(c))
-        .map(|word| word.split_once('=').map_or(word, |(_, value)| value))
-        .filter(|word| word.contains('/'))
-        .find_map(|word| {
-            let name = Path::new(word).file_name()?.to_str()?;
-            programs.iter().find(|p| *p == name).map(String::as_str)
-        })
 }
 
 /// Write the shim folder for `programs`, every one any project routes, a

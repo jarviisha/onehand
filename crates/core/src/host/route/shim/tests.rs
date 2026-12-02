@@ -64,7 +64,7 @@ fn shims_are_written_and_pruned() {
         format!(
             "#!/bin/sh\n\
              [ -x '/opt/onehand' ] && exec '/opt/onehand' --route '/run/onehand.sock' '{d}' cargo \"$@\"\n\
-             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone, so cargo is not routed; it runs on this machine\" >&2\n\
+             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone; cargo runs on this machine, whatever its project routes\" >&2\n\
              set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = '{d}' ] || p=${{p:+$p:}}$d; done; \
              unset IFS; set +f; PATH=$p; export PATH\n\
              exec cargo \"$@\"\n",
@@ -175,7 +175,7 @@ fn a_shim_without_its_onehand_runs_the_real_program() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains(&format!(
-            "onehand: {} is gone, so {program} is not routed",
+            "onehand: {} is gone; {program} runs on this machine",
             gone.display()
         )),
         "{said}"
@@ -192,32 +192,6 @@ fn a_replaced_binary_is_named_as_its_file() {
         live_exe(PathBuf::from("/t/onehand")),
         PathBuf::from("/t/onehand")
     );
-}
-
-#[test]
-fn a_routed_program_named_by_its_path_is_seen() {
-    let programs = vec!["cargo".to_string(), "dotnet".to_string()];
-    for command in [
-        "/usr/bin/cargo build",
-        "cd crates && ~/.cargo/bin/cargo test -p x",
-        "make clippy CARGO=/usr/bin/cargo",
-        "bash -c '/usr/bin/cargo build'",
-    ] {
-        assert_eq!(
-            named_by_path(command, &programs),
-            Some("cargo"),
-            "{command}"
-        );
-    }
-    for command in [
-        "cargo build",
-        "make clippy CARGO=cargo",
-        "cat crates/cargo.toml",
-        "/usr/bin/make test",
-        "ls target/cargo-x/",
-    ] {
-        assert_eq!(named_by_path(command, &programs), None, "{command}");
-    }
 }
 
 #[test]
