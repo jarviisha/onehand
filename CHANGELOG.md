@@ -155,6 +155,14 @@ minor bump may break any of them.
   `list_issues` tool says each issue's state. An older build still reads every issue as open or
   closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues
   tab's list is now at least 13rem wide.
+- An issue is held by the task or session a person started on it. A second start that names it,
+  a task, *Work here* or a board pull, is refused with *#N is being worked by another task* or *by
+  a session*. A run's end moves the issue only while the run still holds it: done leaves it free
+  and *In review*, a failed or stopped run keeps it held, and a take over hands it to the session.
+  A dismissal and the start of the app settle what a run's end still owed; the start takes no hold.
+  The issue says who holds it, *Hand on* in its `⋯` lets it go while the holding task is not at
+  work, and *Start task…* chooses a workflow, `builtin:issue` first, and starts a task on it. An
+  older build that rewrites the issues file forgets the holds.
 
 ### Hosts
 
