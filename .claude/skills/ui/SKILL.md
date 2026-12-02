@@ -123,64 +123,27 @@ div().p_3().border_1().border_color(theme.border).bg(theme.muted).shadow(lift(cx
 div().v_flex().gap_2().child(heading).child(group)
 ```
 
-## The reviewers
+## Who checks what
 
-A change a person can see ends with two reviews its author does not write: one reads the
-pictures, the other the code. Each finds what the other misses: a picture shows a fault the
-diff hides, and the code shows a state no picture held (a hover, a long name, a zoom, a frame
-that depends on the one before).
+The author builds the change and proves what code and tests can prove; the owner looks at it in
+the running app. The author never starts the GUI, a headless session, a screenshot or a
+picture review to check a UI change: not for a feature, a fix, an audit or making a component.
+The `drive` skill runs only when the owner asks for it in so many words; a request to build or
+fix something is not that.
 
-**When.** Every change a person can see, before it is called finished. Skip it for a change to
-words alone, or one no screenshot can show (a key binding, focus order, a refusal's tooltip
-text), and say so in one line in the report and the pull request: *Not pictured: words only*,
-or *Not pictured: nothing a screenshot shows*. Where no headless session can run, the pull
-request says *Not pictured: no headless session here*. A contract-only change takes the
-contract path below and no reviewer.
+Tests in the harness are not looks. A strain test, a bounds test, a key, focus or state test
+holds the part it is named for; a rule checked by *look* (`DESIGN.md`, *How a rule reads*) stays
+unchecked until the owner has looked, whatever passed. So the author never calls a change
+good-looking, visually consistent or visually verified from the code and tests alone.
 
-**The author first.** Build the app and drive the changed view with the `drive` skill's
-`matrix`: both palettes, at the narrowest width the view's region allows and a wide one. A dock
-is pictured at the width the window gives it, and where the
-window cannot hold the conversation beside the narrowest useful Workbench (at 720 wide), the
-Workbench takes the whole area under a way back to the conversation: a dock's own narrowest
-width beside the conversation goes under what the reviewer could not see.
-Picture the states the change touches with more steps files: every name the view shows at its
-longest (a title, an agent's name, a branch, a path), an empty list and one past its cap, and
-a hover over each control the change can cut or wrap, so its tooltip is in the picture; where
-a rule is checked at a zoom, the steps press the zoom keys before the shot. Read each picture
-yourself first.
-
-**The picture reviewer is fresh**: an agent with no part in the change, started for this
-alone. A subagent, or a second session where the host has no subagents (in Claude Code, for
-example, the Agent tool with `general-purpose`). Never the author answering for it. Where no second agent
-can be started, the pull request says *Not reviewed: no second agent*, and the owner's look
-stands alone.
-
-**Its brief**, filled in and handed over whole:
-
-```text
-You review a UI change you did not write. Intent, in one line: <what the change is for>.
-The diff, pasted whole: the output of
-  git diff BASE...HEAD -- crates .claude docs DESIGN.md AGENTS.md CONTEXT.md
-  (BASE the branch's base, main as a rule).
-The pictures, each with its width, palette and state: <path> (<width>, <light|dark>, <state>) …
-First, before any rule: for each picture, go down every row, bar and line the change touches
-and say what each part of it shows (its words, whole or cut and where, its place in the row),
-one line per row. A fault is most often missed in a row read as a whole.
-The rules the change touches, by id; read each in DESIGN.md or docs/ui-patterns.md before
-answering: <T-23, L-04, …>
-Every view also answers to DESIGN.md's Principles 2 (a signal only where something needs the
-person), 5 (nothing said twice) and 6 (every list bounded, saying so): answer those three too.
-Answer one line per rule: holds; broken (which picture and where on it, the file and line in
-the diff); or cannot see (why: a hover not pictured, a zoom, text the view did not hold).
-Then "What I could not see": the states and widths no picture shows.
-Then anything else a picture shows wrong that no rule above names.
-```
-
-It is told nothing of the author's own judgment of the work.
-
-**The code reviewer** is a second fresh agent, apart from the picture reviewer, given the diff
-alone and no pictures, and told what the change is for, which rules it touches, and the risks
-of its kind, each to be checked in the source rather than taken on trust:
+**The code review.** An implementation change in this skill's reach ends with a review its
+author does not write: a fresh agent with no part in the change, started for this alone (in
+Claude Code, the Agent tool with `general-purpose`), or a second session where the host has no
+subagents. Where none can be started, the report says *Not reviewed: no second agent*. It
+reads the code; it never runs the app. It is given the diff
+(`git diff BASE...HEAD -- crates .claude docs DESIGN.md AGENTS.md CONTEXT.md`, BASE the
+branch's base, main as a rule), told what the change is for and which rules it touches, by id,
+and the risks of its kind, each to be checked in the source rather than taken on trust:
 
 - a layout under strain: how the library divides a shortfall, rounds a width or truncates a
   text (read in gpui's and taffy's own source); any width where a part is cut early, overlaps
@@ -190,17 +153,35 @@ of its kind, each to be checked in the source rather than taken on trust:
 - a custom element: its three phases, the rem size and zoom in each, a panic (an index, an
   unwrap, a newline handed to the text shaper);
 - a test: whether it fails when the fault it is named for is put back;
+- every view's answer to DESIGN.md's Principles 2 (a signal only where something needs the
+  person), 5 (nothing said twice) and 6 (every list bounded, saying so), as far as the code
+  shows it;
 - the repository's rules: the lints, the guards, the size census, no document cited in code.
 
-It answers with findings ranked Critical, Important and Minor, each with its file and line,
-the case that breaks, and whether it read that in the source or inferred it.
+It is told nothing of the author's own judgment of the work, and answers with findings ranked
+Critical, Important and Minor, each with its file and line, the case that breaks, and whether
+it read that in the source or inferred it. Its findings are fixed in the change and checked
+again by the same reviewer, or by a fresh one given the earlier findings; at most two rounds,
+after which what is left is listed as open. Nothing is dropped silently.
 
-**Their findings** are fixed in the change, with the affected pictures taken again and given to the
-same reviewer, or to a fresh one given the earlier findings where it cannot be continued; at most
-two rounds, after which what is left is listed in the pull request as open. The pull request
-says in words what was pictured (the view, the widths, the palettes, the states) and what the
-reviewer found, fixed or left open. It gives no path: a picture under `/tmp` means nothing to a
-later reader. Nothing is dropped silently.
+## Handing over
+
+Every implementation change a person can see ends with a short handover to the owner. The
+author does not wait for the owner's answer to finish the work; when the owner reports a
+problem, the author goes on and fixes it.
+
+- **Changed**: what the change does, in a few lines, and the rules it touches, by id.
+- **Checked**: the checks run, each with its result, and their limits: what no test here holds.
+- **To open**: the build that shows it, `make dev` or `make showcase` (with `ROOT=` where a
+  project is needed), and on which branch or worktree.
+- **To look at**: the view to open and a few concrete cases tied to the change, among both
+  palettes, the narrowest and a wide container, a zoom other than 100%, the longest names, an
+  empty list and one past its cap, a hover, the keyboard on a row, and each state it touches;
+  and each rule checked by *look* it touches.
+- **Not yet looked at by the owner.** Said as such until the owner has answered; implemented
+  and passing the automated checks is never reported as visually checked.
+
+The pull request carries the same, without paths under `/tmp`.
 
 ## Finishing
 
@@ -235,7 +216,7 @@ Take the path the diff needs; neither path's evidence proves the other complete.
    (`docs/rules-and-gotchas.md`, *Guard coverage*); a site that needs one of the banned calls
    takes `#[expect(clippy::disallowed_methods, reason = "…")]` on the narrowest item, its reason
    in its own words.
-2. **Picture and review**, both reviewers as *The reviewers* says, or say why one was skipped.
+2. **Have the code reviewed** as *Who checks what* says, or say why it was not.
 3. **Carry the documents** in the same change: what a screen holds or its order to
    `docs/screens.md` (or the feature's own document); a principle, the frame or the transcript
    to `DESIGN.md`, which gets at most one line per new region; a rule to `DESIGN.md` or
@@ -243,8 +224,6 @@ Take the path the diff needs; neither path's evidence proves the other complete.
    departure the change leaves standing is recorded in `docs/known-gaps.md` with its reason.
 4. **Compare peers and report**: the rules the change touches, by id; the same-role component
    compared; the shared builder or tokens checked; a changed shared default's callers inspected;
-   failures, fixes, remaining gaps and checks run. Report what was pictured, the picture
-   reviewer's line for each rule and the code reviewer's findings; passing tests are not
-   evidence of visual consistency. The owner's look stays, for taste: hand them a focused visual
-   check in `make dev` or `make showcase` (both themes, narrow and wide containers, zoom, long
-   text, the states that apply), and keep what was observed apart from what is pending.
+   failures, fixes, remaining gaps and checks run; the code reviewer's findings, fixed or open.
+   Passing tests are not evidence of visual consistency. End on the handover (*Handing over*),
+   keeping what the owner observed apart from what is pending.

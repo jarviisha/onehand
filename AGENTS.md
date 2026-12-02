@@ -22,8 +22,8 @@ How the repository is held together:
   binding at the level written, as DESIGN.md is.
 - [docs/ui-patterns.md](docs/ui-patterns.md): the patterns every screen repeats (pages, boxes,
   lists, forms, dialogs) and how they behave (waiting, empty, failing, confirming, keys, words).
-- **Every UI change** follows the `ui` skill; a visible one is pictured and reviewed as the
-  skill says before it is finished.
+- **Every UI change** follows the `ui` skill: checks, a code review, and a handover the owner
+  checks in the running app.
   Read [.claude/skills/ui/](.claude/skills/ui/) when your host does not load skills.
   Contract-only work follows the skill's contract path; it does not imply a UI migration.
 - [docs/drives.md](docs/drives.md): drives and carriers, the standard for where behaviour lives;
@@ -75,8 +75,8 @@ Availability or installation does not authorize a skill's side effects.
 
 | Tool or workflow | Fit for this repository |
 |---|---|
-| `ui` | Any visible change (tokens, controls, layout, states, keys and words) and, before it is finished, the checks, the pictures and two reviews, one of the pictures and one of the code. |
-| `drive` | Before a visible change is called finished, to picture the view it changed; or when the owner asks to test in the app. It runs onehand in a headless sway session of its own and drives it end to end. Unrelated to a *drive*, the glossary's term. |
+| `ui` | Any visible change (tokens, controls, layout, states, keys and words) and, before it is finished, the checks, a code review and the handover for the owner's look. |
+| `drive` | Only when the owner explicitly asks to run, drive or picture the app; never as a step of a feature, a fix or a review. It runs onehand in a headless sway session of its own and drives it end to end. Unrelated to a *drive*, the glossary's term. |
 | Matt Pocock review, debugging, domain modeling | Use for the requested concern; keep the existing glossary and document ownership. Tracker/triage workflows publish to this repository's GitHub issues: a spec gets `ready-for-agent`. A proposal under `docs/proposals/` keeps its own table of which step has a spec. |
 | Matt Pocock `setup-pre-commit`, TypeScript setup | Do not apply npm/Husky/Prettier or TypeScript defaults to this Rust workspace. Use the Makefile and Cargo checks. |
 | `ponytail` | Simplify within the requested behaviour. Preserve the module seams, guards, rendering bounds and deliberate exceptions; fewer files is not a reason to bypass them. |
@@ -172,7 +172,7 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   Each guard was added after the same mistake appeared in several places. Remove one only
   after a probe shows a lint covers it, or when the rule it holds is dropped. `clippy.toml`
   and the guards hold where a colour, a size, a button and the pointer are written; each
-  other UI rule names what holds it: a test, a picture a second agent reads, or review
+  other UI rule names what holds it: a test, the owner's look in the running app, or review
   (`DESIGN.md`, *How a rule reads*).
 
 ## GPUI model
@@ -225,10 +225,11 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   module (`foo.rs` + `foo/bar.rs`, or a file beside it in the same directory). Tests move to
   `foo/tests.rs` first. When a change would push a file past the line, split it in the same PR.
   Never split mid-thought just to hit a number.
-- **Drive what you changed, never the owner's app.** The agent does not open the owner's app or
-  desktop, and does drive what it changed in the headless session (`/drive`,
-  [.claude/skills/drive/](.claude/skills/drive/)) before it says a visible change is finished;
-  the `ui` skill says how, who reviews the pictures and the code, and which changes skip it.
+- **The agent does not run the app; the owner looks.** The agent never opens the owner's app or
+  desktop, and starts no GUI, headless session, screenshot or picture review of its own to
+  check a change. It runs the build, lints and tests, and hands the owner what to open and
+  look at; the `ui` skill says how. `/drive` ([.claude/skills/drive/](.claude/skills/drive/))
+  runs only when the owner explicitly asks for it.
 
 ## Load-bearing specifics
 

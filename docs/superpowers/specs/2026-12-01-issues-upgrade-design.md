@@ -51,7 +51,8 @@ file (it stays a known gap, see *Known gaps kept*).
   drops fields it does not know. Nothing written by this change may read wrongly there.
 - The board file has a checked version (`board::model::SCHEMA_VERSION`): an older build leaves a
   newer file alone.
-- Every visible change follows the `ui` skill: pictured, reviewed, its contract lines updated.
+- Every visible change follows the `ui` skill: checked, its code reviewed, its contract lines
+  updated, and handed to the owner to look at in the running app.
 - Words follow `CONTEXT.md`. This design adds two terms to it (below) and uses no avoided word.
 
 ## Approaches considered
@@ -337,8 +338,8 @@ Core first, as the drives' own tests and as flows across the link with the real 
   entering the Backlog by creating one, importing one, marking one, a task ending, a session
   closing, or a second boot.
 
-Carriers get their contract tests; every visible pull request is pictured and reviewed as the
-`ui` skill says.
+Carriers get their contract tests; every visible pull request has its code reviewed and is
+handed to the owner to look at, as the `ui` skill says.
 
 ## Known gaps kept
 

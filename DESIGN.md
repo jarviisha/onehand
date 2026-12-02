@@ -32,9 +32,9 @@ they size.
 | lint | a call banned outside a named place, in `clippy.toml` |
 | guard | a scan of the sources, in `crates/app/src/guards.rs`, `guards/visual.rs` and `guards/words.rs` |
 | test | a test named here: a view drawn under strain, a contrast, a value |
-| picture | the changed view driven in the headless session and read by a reviewer that did not write the change (the `ui` skill, *The reviewers*) |
+| look | the owner opens the changed view in the running app (`make dev` or `make showcase`) from the author's handover (the `ui` skill, *Handing over*); until they have, the rule is unchecked, not passed |
 | owner | taste: a value, a place for a thing; settled in the running app before the documents |
-| review | a judgment on the whole view, by that same reviewer from the diff and the pictures |
+| review | a judgment on the whole change, by a reviewer that did not write it, from the diff; it never runs the app |
 
 A rule's id stays out of the code: no comment, test name, lint reason or drawn word names one.
 The rules point at the tests, never the reverse. Where no rule decides, the same-role part
@@ -294,7 +294,7 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
 
 - When: a navigation row or a tab is the chosen one.
 - Then: its fill alone says so (T-23); its weight stays its kind's.
-- Checked by: picture.
+- Checked by: look.
 
 #### T-04 Neutral text takes one of three inks, by role
 
@@ -396,7 +396,7 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
   fill a step off it, parted from its neighbours and the window's edge by `REGION_GAP`, which
   shows the window's fill.
 - Checked by: tests `the_regions_stand_a_step_apart`, `a_box_stands_apart_from_the_window` for
-  the fills' step; picture for the hairline and the gap.
+  the fills' step; look for the hairline and the gap.
 
 #### T-16 Lines part content inside a region
 
@@ -456,7 +456,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - Then: it says a state, a link, a label's kind or code in prose, or it is the primary action,
   the palette's one blue. Focus and selection are greys. *Principles*, 2, holds the one other
   place a hue may stand: the mark of a control that switched a mode on.
-- Checked by: test `hover_stays_neutral` for the greys; picture.
+- Checked by: test `hover_stays_neutral` for the greys; look.
 
 #### T-21 A role takes its token
 
@@ -491,7 +491,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
   takes the library's own hover; a secondary button rests on a fill of its own and takes its
   pointed-at step, the selected step being a chosen row's alone. Hover changes a fill, never an
   ink or a layout (K-04).
-- Checked by: test `hover_stays_neutral` for the greys; picture.
+- Checked by: test `hover_stays_neutral` for the greys; look.
 
 #### T-23 The chosen item stands on the selected grey
 
@@ -499,7 +499,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - Then: `chosen_fill`, a step past the hover step and solid (a row's fade and the controls over
   a row are painted in it), its name in `chosen_ink`; in a popup the same step (`accent`). A
   hovered selected row stays recognisably selected.
-- Checked by: test `the_chosen_row_reads_and_stands_off_a_hovered_one`; picture.
+- Checked by: test `the_chosen_row_reads_and_stands_off_a_hovered_one`; look.
 
 #### T-24 Keyboard focus is the ring, drawn only when the keyboard moved it
 
@@ -508,7 +508,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - Unless: a field, and the input surface, are edged in `input` and show focus by the caret
   alone, the edge unchanged; a list whose arrow keys move the selection itself draws no ring
   (K-17).
-- Checked by: picture.
+- Checked by: look.
 
 #### T-25 At most one primary in a view
 
@@ -561,7 +561,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - Then: edged in `input` on the page's fill, its edge unchanged by focus (T-24). A search adds
   the search mark and the clear button.
 - Unless: a search that stands on a bar is drawn as that bar's entry in `docs/screens.md` says.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-04 A button names its variant by its role
 
@@ -594,14 +594,14 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
   its padding sets its words in from the edge the text above and below starts on, and nothing
   drawn says where it begins.
 - Unless: a ghost ending a line or centred on it may stand alone.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-07 A ghost is known by where it stands
 
 - When: an action stands beside a sentence (a finding, a notice, a status line).
 - Then: it takes the secondary fill, since a ghost there reads as more of the text. A ghost
   belongs in a strip, a toolbar, a footer, a row's action slot, beside other controls.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-08 An action with a menu of alternatives is one control
 
@@ -663,7 +663,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - When: an icon is given a colour.
 - Then: at rest `muted_foreground`; one that carries state a semantic token; one beside text
   that text's colour.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-14 An icon's size and slot are its role's
 
@@ -672,7 +672,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
   correction belongs there. An icon beside text is no taller than that text's line and sits on
   its centre. Icons down a column share one slot width (`mark_slot`), so the labels after them
   start on one edge.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-15 An icon is added only when it helps
 

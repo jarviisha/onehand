@@ -36,7 +36,7 @@ holds, and a feature's own document its screens' detail. Code never cites this f
 - Then: each stands in a box, so what belongs together reads as one object rather than as
   text loose on the page; what groups inside a box (a form's fields, a box's rows) takes the
   plain treatments.
-- Checked by: picture.
+- Checked by: look.
 
 ### Hierarchy
 
@@ -52,7 +52,7 @@ The neutral inks of T-04, on a neutral surface:
 | A page's head | its name, bold at the title size | none | its line under it, at the meta size: what the page is for, then its facts |
 | A strip | what it names | none | a count beside the name |
 
-- Checked by: picture.
+- Checked by: look.
 
 #### K-04 Hover changes a fill, never an ink or a layout
 
@@ -60,7 +60,7 @@ The neutral inks of T-04, on a neutral surface:
 - Then: its fill changes (T-22); its inks and its layout do not. Weight follows the role
   (T-02), never a row's urgency: what needs the person says so in its state's ink and a word.
 - Unless: a line row answers by its ink instead (K-23).
-- Checked by: picture.
+- Checked by: look.
 
 ### Spacing and density
 
@@ -96,7 +96,7 @@ The neutral inks of T-04, on a neutral surface:
   below a title shares its axis. Marks down one column (icons, state dots) share one centre
   line, each in a slot of one width. A number or a time in a column takes a fixed-width slot,
   so a longer value does not push its neighbours.
-- Checked by: picture.
+- Checked by: look.
 
 #### K-07 Density follows the task
 
@@ -108,7 +108,7 @@ The neutral inks of T-04, on a neutral surface:
   fit by shrinking its font, icons or hit targets: it uses overflow, wrapping and the
   list-and-detail pattern.
 - Unless: a list page's rows are a density of their own (K-16).
-- Checked by: picture.
+- Checked by: look.
 
 #### K-08 A row is `ROW_H`, and grows for a second line
 
@@ -117,7 +117,7 @@ The neutral inks of T-04, on a neutral surface:
   minimum and grows to fit its lines at shared padding and leading, never clipping to that
   height. Multi-line variants align their primary labels and second lines across peers.
 - Checked by: tests `a_project_row_stays_inside_the_rail`,
-  `every_history_row_keeps_its_height_and_its_trailing_slot` for one height; picture for a
+  `every_history_row_keeps_its_height_and_its_trailing_slot` for one height; look for a
   second line.
 
 ### Control sizes
@@ -187,7 +187,7 @@ The neutral inks of T-04, on a neutral surface:
 - Then: it is centred in the row (`items_center`), never stretched to the height of the
   controls beside it. Spacing inside a library control is the library's; the gap between two
   controls is `gap_2`.
-- Checked by: picture.
+- Checked by: look.
 
 #### C-21 Under zoom, parts line up by centring, never by matching a number
 
@@ -195,7 +195,7 @@ The neutral inks of T-04, on a neutral surface:
   track and thumb, a field's inner padding, the library's table rows).
 - Then: line them up by centring them; a part equal to one of those at 100% parts from it at
   another zoom.
-- Checked by: picture, at a zoom other than 100%.
+- Checked by: look, at a zoom other than 100%.
 
 ### Window
 
@@ -220,7 +220,7 @@ The neutral inks of T-04, on a neutral surface:
 - Unless: a control that shows a region the strip's own panel hid may lead (the way back to a
   list, a list's toggle). A bar whose content fades out under it draws no line, nor does the
   conversation's header.
-- Checked by: picture.
+- Checked by: look.
 
 ### Cuts
 
@@ -232,7 +232,7 @@ The neutral inks of T-04, on a neutral surface:
   from the clear surface to the solid one over its end. Text inside a row that has no fade
   truncates on an ellipsis. Nothing else is drawn see-through.
 - Checked by: tests `a_long_workspace_name_stays_inside_its_slot`,
-  `a_long_project_name_truncates_and_its_tail_keeps_its_width` for the bound; picture for the
+  `a_long_project_name_truncates_and_its_tail_keeps_its_width` for the bound; look for the
   fade or the ellipsis itself.
 
 ### Under strain
@@ -245,7 +245,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - When: a control holds words.
 - Then: they never wrap; a control that cannot hold them truncates them or gives way as L-07 says.
 - Checked by: test `a_page_heads_actions_share_one_height_and_one_line` for one height on the
-  test platform's text; picture, since only the real font shows where a line would break.
+  test platform's text; look, since only the real font shows where a line would break.
 
 #### L-04 A long name never moves its neighbours
 
@@ -314,7 +314,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - When: columns or content are wider than the container.
 - Then: the container scrolls sideways with every column at its own width, or the content
   reflows, as its pattern says. Nothing is cut off with no way to reach it.
-- Checked by: test `columns_past_the_width_scroll_sideways_and_keep_their_width`; picture at
+- Checked by: test `columns_past_the_width_scroll_sideways_and_keep_their_width`; look at
   the narrowest window.
 
 #### L-11 A popup never covers the field it serves
@@ -322,7 +322,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - When: a list or a menu opens for a field or a control.
 - Then: it opens beside it (under a field, just above a control at the window's foot) and
   leaves the field in view.
-- Checked by: test `the_palettes_list_opens_below_its_field`; picture.
+- Checked by: test `the_palettes_list_opens_below_its_field`; look.
 
 #### L-12 A split or a stack reads its container, never the window
 
@@ -339,7 +339,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Unless: text that is not a name (a description, a line of facts) is cut without one.
 - Checked by: tests `the_workspace_hint_says_the_name_whole_before_what_a_press_does`,
   `a_projects_hover_carries_every_part_the_row_cut` for the two that build their words apart;
-  picture, with a hover, elsewhere. `docs/known-gaps.md` lists where it does not hold yet.
+  look, with a hover, elsewhere. `docs/known-gaps.md` lists where it does not hold yet.
 
 #### L-14 A dialog never runs past the window
 
@@ -347,7 +347,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: it stays inside the window, its body scrolling while its title and its footer stay in
   view. Its buttons go in the library's footer (`.footer(..)`), never at the end of its body,
   so a short window never pushes them out of reach.
-- Checked by: picture at the smallest window (L-01); review for the footer.
+- Checked by: look at the smallest window (L-01); review for the footer.
 
 ### Pages
 
@@ -384,7 +384,7 @@ large or its list overfull. Each came from a fault seen in the app.
   them.
 - Unless: a page reached from one of these (one thing's own page, a form, a project's page)
   scrolls as one column under its trail back.
-- Checked by: picture.
+- Checked by: look.
 
 #### K-13 A page's head holds its actions in one order
 
@@ -403,7 +403,7 @@ large or its list overfull. Each came from a fault seen in the app.
   the row runs short), then the filter bar's choices and filters (K-18), kept to the row's
   end; the row wraps when narrow. A page with filters and no search keeps them at the row's
   end all the same.
-- Checked by: picture at the narrowest window.
+- Checked by: look at the narrowest window.
 
 ### Column pages
 
@@ -429,7 +429,7 @@ large or its list overfull. Each came from a fault seen in the app.
   and ink rather than size, the rest at the regular weight. Trailing slots drop, least needed first, where the pane is too narrow to
   leave the name room. Rows keep their place while a person reads. The foot, parted from the
   list by a `faint_rule` line the pane's whole width, says *Showing N of M <things>*.
-- Checked by: picture.
+- Checked by: look.
 
 #### K-17 A list page's keys move the selection itself
 
@@ -463,7 +463,7 @@ large or its list overfull. Each came from a fault seen in the app.
   shrinks instead. A dock's bar that stands over a list and its detail both leaves the choices
   out: they split the list, so they stand over its rows, under the bar's line. The content's foot says how many it shows of how many match, and a
   filter's choice and the search are kept while the view is left and shown again.
-- Checked by: picture.
+- Checked by: look.
 
 ### Boxes
 
@@ -475,7 +475,7 @@ large or its list overfull. Each came from a fault seen in the app.
   muted count, and at most one control at the end, at a fixed height so boxes side by side
   line up. Boxes sit side by side while the measured column holds two, and stack when it does
   not (L-12).
-- Checked by: picture.
+- Checked by: look.
 
 #### K-20 A box that opens what it shows is pressed on its body
 
@@ -484,7 +484,7 @@ large or its list overfull. Each came from a fault seen in the app.
   and rings on focus, Enter opening it. Its actions stand in its foot, and a press on them
   stays theirs. Cards stand in rows of as many as the measured column holds at their least
   width, up to four, a short last row keeping the column's width.
-- Checked by: picture.
+- Checked by: look.
 
 ### Lists
 
@@ -498,7 +498,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Unless: rows inside a box are the box's parts: their fills run to its edge, as the hairlines
   between them do (K-25).
 - Checked by: test `a_project_row_stays_inside_the_rail` for one height and staying inside;
-  picture for the fills.
+  look for the fills.
 
 #### K-22 Two fills never touch
 
@@ -508,7 +508,7 @@ large or its list overfull. Each came from a fault seen in the app.
   track's choices likewise (`switch` draws a filled, edgeless track at the role's height, holds
   its choices in 3px from its rim and parts them `gap_0p5`).
 - Unless: a list in which nothing is ever selected may run its hover fills together.
-- Checked by: test `tree_row_fill_is_odd_and_rows_stack_at_the_pitch`; picture.
+- Checked by: test `tree_row_fill_is_odd_and_rows_stack_at_the_pitch`; look.
 
 #### K-23 A row inside reading content is a line, not a list row
 
@@ -516,7 +516,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: it is as tall as its text, takes no focus, and answers the pointer by raising its ink
   rather than with a fill, which would break the reading column into tiles. Its actions are
   the block's (one copy control, one show-more control).
-- Checked by: picture.
+- Checked by: look.
 
 #### K-24 A row's actions show when the row is the one in hand
 
@@ -531,7 +531,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Unless: a row waiting on the person keeps its actions drawn as buttons beside its `⋯`, since
   they are its point; a row the keys only pass through, whose content is open on screen
   already holding those actions, lays none.
-- Checked by: picture, with a hover and with the keyboard on the row.
+- Checked by: look, with a hover and with the keyboard on the row.
 
 #### K-25 Rows in a box are parted by hairlines
 
@@ -543,7 +543,7 @@ large or its list overfull. Each came from a fault seen in the app.
   inset. A row's trailing facts
   reach the box's edge.
 - Unless: a list page's table keeps the list page's rows, with no lines between them (K-16).
-- Checked by: picture.
+- Checked by: look.
 
 #### K-26 Every list has a named cap, and says why it is short
 
@@ -644,7 +644,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: titles, content axes and action slots stay where they were. Feedback belongs to the
   affected content or action; it does not restyle the whole page. A state is said by a word
   or a recognisable mark as well as colour, and a quieter state is still readable.
-- Checked by: picture of both states.
+- Checked by: look at both states.
 
 #### S-02 Content on its way is one meta line
 
@@ -823,7 +823,7 @@ Keyboard focus and its ring are T-24.
   label's text never spells a key.
 - Unless: answers whose keys reach them from elsewhere carry theirs beside their words, in
   the button's own ink.
-- Checked by: picture, with a hover.
+- Checked by: look, with a hover.
 
 #### W-03 A tooltip stands for what is under the pointer, one at a time
 
@@ -832,7 +832,7 @@ Keyboard focus and its ring are T-24.
   just pressed shows none again until the pointer moves from where it was pressed, so none
   stands over the menu it opened. What a row's hover actions lie over shows no tooltip while
   the pointer is on them.
-- Checked by: picture, with a hover after a press.
+- Checked by: look, with a hover after a press.
 
 #### W-04 A layer opens with focus inside it, and gives it back
 
