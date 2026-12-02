@@ -569,6 +569,52 @@ impl Shell {
         self.workbench
             .update(cx, |panel, cx| panel.show_issue(number, cx));
     }
+
+    /// Show `issue` as [`Shell::open_issue`] does, on its project's folder
+    /// here. Said in a notification instead, naming the issue as `named`, the
+    /// way the press that asked named it, when its project is not in this
+    /// window, or, once its file is read off the UI thread, when the file no
+    /// longer keeps its number: an empty view would say nothing of why.
+    pub(super) fn open_issue_ref(
+        &mut self,
+        issue: &onehand_core::task::IssueRef,
+        named: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let root = (self.window.workspace.roots.iter())
+            .filter(|root| root.project.as_ref() == Some(&issue.project))
+            .find_map(|root| root.local_path().map(Path::to_path_buf));
+        let Some(root) = root else {
+            self.say_refused("Its project is not in this window".into(), window, cx);
+            return;
+        };
+        let file = onehand_core::project::file::issues_file(&issue.project);
+        let (number, named) = (issue.number, named.to_string());
+        cx.spawn_in(window, async move |shell, cx| {
+            let kept = cx
+                .background_executor()
+                .spawn(async move { onehand_core::issues::load_blocking(&file) })
+                .await;
+            let _ = shell.update_in(cx, |shell: &mut Self, window, cx| match kept {
+                Ok(issues) if issues.get(number).is_none() => shell.say_refused(
+                    format!("Issue {named} is not kept here any more"),
+                    window,
+                    cx,
+                ),
+                // A file that cannot be read is the Issues view's to say.
+                Ok(_) | Err(_) => shell.open_issue(&root, number, window, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Say `why` something asked of the window was not done.
+    pub(super) fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        self.refused.push(why.clone());
+        gpui_component::WindowExt::push_notification(window, crate::toast::warning(why), cx);
+    }
 }
 
 /// Put the terminal into the bottom dock at `height`: a fresh dock every time,

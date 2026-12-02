@@ -24,29 +24,42 @@ fn five() -> Issues {
 }
 
 #[test]
-fn backlog_leaves_out_todo_and_taken() {
+fn addable_leaves_out_what_is_on_the_board() {
     let kept = five();
-    let got = backlog(&kept, None, &board(2, &[2]), &HashSet::from([3]));
-    assert_eq!(numbers(got), [5, 4, 1]);
+    let mut on = board(2, &[2]);
+    on.backlog.push(Entry {
+        issue: 3,
+        ..Entry::default()
+    });
+    on.done.push(Entry {
+        issue: 4,
+        task: Some("t".into()),
+        ..Entry::default()
+    });
+    assert_eq!(numbers(addable(&kept, None, &on)), [5, 1]);
+    assert_eq!(
+        numbers(addable(&kept, None, &board(2, &[]))),
+        [5, 4, 3, 2, 1]
+    );
 }
 
 #[test]
-fn backlog_includes_issue_taken_from_todo_without_task() {
-    let kept = five();
-    let got = backlog(&kept, None, &board(2, &[]), &HashSet::new());
-    assert_eq!(numbers(got), [5, 4, 3, 2, 1]);
-}
-
-#[test]
-fn backlog_leaves_out_unworkable() {
+fn addable_leaves_out_closed_and_unworkable() {
     let kept = issues(
         r#"{"next":4,"issues":[
         {"number":1,"title":"mine"},
         {"number":2,"title":"theirs","imported_from":"github"},
         {"number":3,"title":"closed","open":false}]}"#,
     );
-    let got = backlog(&kept, None, &board(2, &[]), &HashSet::new());
-    assert_eq!(numbers(got), [1]);
+    assert_eq!(numbers(addable(&kept, None, &board(2, &[]))), [1]);
+    assert_eq!(addable_issue(&kept, None, 1), Ok(()));
+    let closed = Err("Only an open issue can go on the board".to_string());
+    assert_eq!(addable_issue(&kept, None, 3), closed);
+    assert_eq!(addable_issue(&kept, None, 9), closed, "gone");
+    assert_eq!(
+        addable_issue(&kept, None, 2),
+        Err("An issue brought in from a forge no longer in step cannot be worked here".to_string())
+    );
 }
 
 fn template(place: Place) -> Template {
@@ -153,55 +166,6 @@ fn extends_waiting_are_listed_by_when_they_asked() {
 }
 
 #[test]
-fn done_closes_only_local_issue() {
-    let kept = issues(
-        r#"{"next":3,"issues":[
-        {"number":1,"title":"open"},{"number":2,"title":"closed","open":false}]}"#,
-    );
-    let open = kept.get(1).unwrap();
-    assert!(after_end(open, false, true));
-    assert!(
-        !after_end(open, true, true),
-        "the forge closes a synced issue"
-    );
-    assert!(
-        !after_end(open, false, false),
-        "a task that did not finish leaves it open"
-    );
-    assert!(!after_end(kept.get(2).unwrap(), false, true));
-}
-
-#[test]
-fn taken_holds_the_issues_entries_name_and_done_ones_off_it() {
-    let with = |id: &str, project: &str, issue: u64, outcome: Option<Outcome>| {
-        let mut t = task(id, project, 0, outcome);
-        t.origin = Some(Origin::Board {
-            project: serde_json::from_str(&format!("\"{project}\"")).unwrap(),
-            issue,
-        });
-        t
-    };
-    let mut dismissed = with("6", "p", 6, Some(Outcome::Done));
-    dismissed.dismissed = true;
-    let tasks = [
-        with("1", "p", 1, None),
-        with("2", "p", 2, Some(Outcome::Done)),
-        with("4", "p", 4, Some(Outcome::Stopped(Stop::ByPerson))),
-        with("5", "q", 5, Some(Outcome::Done)),
-        with("7", "p", 7, Some(Outcome::Failed("x".into()))),
-        dismissed,
-    ];
-    let project: ProjectId = serde_json::from_str("\"p\"").unwrap();
-    let on = holding(&[("1", 1), ("4", 4)], &[("8", 8)]);
-    let got = taken(&on, tasks.iter(), &project);
-    assert_eq!(
-        got,
-        HashSet::from([1, 4, 8, 2]),
-        "a done issue fallen off Done stays out of the Backlog; one removed does not"
-    );
-}
-
-#[test]
 fn a_board_works_only_on_a_project_here() {
     let mut project = Project::new(ProjectId::mint(1), None, "/code/a".into());
     let (root, file) = local(&project).unwrap();
@@ -293,19 +257,4 @@ fn a_board_holds_only_its_work_columns_tasks() {
     assert!(on.holds("1"));
     assert!(!on.holds("2"));
     assert!(!on.holds("3"));
-}
-
-/// An issue a task works in the first column is the board's, not the
-/// Backlog's.
-#[test]
-fn taken_counts_every_column() {
-    let mut on = holding(&[], &[]);
-    on.columns[0].entries.push(Entry {
-        issue: 6,
-        task: Some("t".into()),
-        ..Entry::default()
-    });
-    let project: ProjectId = serde_json::from_str("\"p\"").unwrap();
-    let none: [Task; 0] = [];
-    assert!(taken(&on, none.iter(), &project).contains(&6));
 }

@@ -17,11 +17,14 @@ use onehand_core::project::ProjectId;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+mod add;
 mod column;
 mod entries;
 mod rows;
 
 use column::ColumnKey;
+#[cfg(test)]
+use entries::press;
 #[cfg(test)]
 use rows::{task_line, task_offers};
 
@@ -29,9 +32,9 @@ use rows::{task_line, task_offers};
 pub(crate) struct BoardPage {
     /// The project whose board it shows; none before it is first shown.
     project: Option<ProjectId>,
-    /// The project's issues, as every view of them holds them, so an issue
-    /// an agent writes reaches the Backlog as it lands; with the file they
-    /// are kept in.
+    /// The project's issues, as every view of them holds them, so the rows'
+    /// titles and *Add issue…*'s picks follow an issue an agent writes as
+    /// it lands; with the file they are kept in.
     issues: Option<(PathBuf, onehand_issues::Held)>,
     _issues_seen: Option<Subscription>,
     /// One tab stop per row drawn, so the keyboard reaches each row's `⋯`.
@@ -62,6 +65,8 @@ enum RowKey {
 pub(crate) enum BoardPageEvent {
     /// Show task `id` in full, on the Tasks page.
     OpenTask(String),
+    /// Show issue `number` of the board's project.
+    OpenIssue(u64),
     /// Do to a task what the Tasks page would.
     Task(crate::tasks_page::TasksPageEvent),
     /// Open the settings of the project at this folder, where its board is
@@ -281,7 +286,39 @@ impl BoardPage {
                     .text_size(crate::tokens::CHROME_TEXT)
                     .children(columns),
             )
-            .child(onehand_ui::scrollbar_horizontal(&self.across).id("board-columns-bar"))
+            .child(onehand_ui::scrollbar_horizontal(&self.across).id("board-columns-bar"));
+        // How the read of the issues stands, said once along the page's foot
+        // while it is not done: the rows wait on it for their titles.
+        let read = self.issues.as_ref().and_then(|(_, held)| {
+            let kept = held.kept(cx);
+            // Core's reason names the file and says it could not be read.
+            match (&kept.failed, &kept.issues) {
+                (Some(why), _) => Some((
+                    why.clone(),
+                    crate::theme::status_ink(cx).danger,
+                    "board-issues-failed",
+                )),
+                (None, None) => Some((
+                    "Reading the issues…".to_string(),
+                    cx.theme().muted_foreground,
+                    "board-issues-reading",
+                )),
+                (None, Some(_)) => None,
+            }
+        });
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .v_flex()
+            .child(body)
+            .children(read.map(|(said, ink, selector)| {
+                // Inset with the line's own, to the page's edge.
+                div()
+                    .debug_selector(|| selector.into())
+                    .px_5()
+                    .pb_2()
+                    .child(onehand_ui::status_line(said, ink))
+            }))
             .into_any_element();
         self.frame(head, body)
     }

@@ -41,7 +41,7 @@ mod search;
 mod session;
 mod workspace;
 pub(crate) use model::needs_attention;
-pub(crate) use row::page_fill;
+pub(crate) use row::{key_ring, page_fill};
 pub(crate) use search::workspace_control;
 pub(crate) use session::{session_label, signal_mark, status_icon, word_ink};
 pub(crate) use workspace::ellipsize_front;
@@ -81,10 +81,14 @@ pub(crate) struct RailState {
     /// Groups shown in full past the cap: a project, or `None` for a flat list.
     uncapped: Vec<Option<PathBuf>>,
     /// The list's own focus, so Enter and the arrows reach it and not a field.
+    /// A tab stop: Tab lands on the list, and its arrows walk the rows.
     focus: FocusHandle,
     /// *New session*'s focus: a tab stop, so the keyboard reaches the
     /// chevron that opens its menu.
     new_focus: FocusHandle,
+    /// The page rows' focus, Overview to Schedules: a tab stop each, Enter
+    /// or Space opening its page.
+    page_focus: [FocusHandle; pages::PAGES],
     /// Says every session's age again while the rail shows.
     _tick: Task<()>,
 }
@@ -110,8 +114,9 @@ impl RailState {
             cursor: None,
             keyed: false,
             uncapped: Vec::new(),
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             new_focus: cx.focus_handle().tab_stop(true),
+            page_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             _tick,
         }
     }
@@ -131,11 +136,14 @@ impl RailState {
         self.uncapped.clear();
     }
 
-    /// Whether the caret is in the rail: its list or *New session*.
+    /// Whether the caret is in the rail: its list, *New session* or a page's
+    /// row.
     /// Whoever takes the rail off screen has to move it first, or the window
     /// is left pointing at an element no frame draws and no shortcut reaches.
     pub(crate) fn holds_focus(&self, window: &Window, cx: &App) -> bool {
-        self.focus.contains_focused(window, cx) || self.new_focus.contains_focused(window, cx)
+        self.focus.contains_focused(window, cx)
+            || self.new_focus.contains_focused(window, cx)
+            || self.page_focus.iter().any(|f| f.is_focused(window))
     }
 }
 
@@ -232,8 +240,10 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
     let state = shell.rail_state();
     let focused = state.focus.is_focused(window);
     // The keyboard's row is ringed only while the list holds the keys and the
-    // keys put it there; a click marks what it picked by what then shows.
-    let keyed = focused && state.keyed;
+    // keys put it there, Tab included; a click marks what it picked by what
+    // then shows.
+    let keyed = focused && (state.keyed || window.last_input_was_keyboard());
+    let cursor = shell.rail_cursor(cx);
     let list = List::of(shell, cx);
     let window_state = shell.workspace_window();
     let workspace = &window_state.workspace;
@@ -262,8 +272,7 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                     open,
                     chosen: project_page == Some(root),
                     ring: keyed
-                        && state.cursor
-                            == Some(Cursor::Project(workspace.roots[root].path.clone())),
+                        && cursor == Some(Cursor::Project(workspace.roots[root].path.clone())),
                     badge: model::badge(&list.items, root),
                     asks: !shell.removal_losses(root, cx).is_empty(),
                 },
@@ -281,7 +290,7 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                     place,
                     session::Mark {
                         shown: shown == Some((it.root, it.session)),
-                        at: keyed && state.cursor == Some(Cursor::Session(it.uid)),
+                        at: keyed && cursor == Some(Cursor::Session(it.uid)),
                         resend: shell.can_resend(it.uid, cx),
                     },
                     cx,
@@ -322,7 +331,7 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                     cx,
                 )),
         )
-        .child(pages::pages(shell, cx))
+        .child(pages::pages(shell, &state.page_focus, window, cx))
         .child(search::sessions_header(state, list.waiting, cx))
         .child(
             div()
@@ -523,8 +532,50 @@ impl Shell {
         cx.notify();
     }
 
+    /// The keyboard's row, always one the list draws: where the keys last
+    /// put it; else the row of what shows (its session, or its project's
+    /// page); else the row last clicked; else the first. So Tab into the list
+    /// lands on a ringed row, whatever the pane shows.
+    fn rail_cursor(&self, cx: &App) -> Option<Cursor> {
+        let rows = self.cursor_rows(&List::of(self, cx));
+        let drawn = |cursor: Option<Cursor>| cursor.filter(|c| rows.contains(c));
+        let state = self.rail_state();
+        let current = (!self.page_shown(cx))
+            .then(|| match self.active_session_uid() {
+                Some(uid) => Some(Cursor::Session(uid)),
+                None => self
+                    .workspace_window()
+                    .workspace
+                    .active_root()
+                    .map(|root| Cursor::Project(root.path.clone())),
+            })
+            .flatten();
+        drawn(state.cursor.clone().filter(|_| state.keyed))
+            .or_else(|| drawn(current))
+            .or_else(|| drawn(state.cursor.clone()))
+            .or_else(|| rows.first().cloned())
+    }
+
+    /// The rows the keyboard's row can stand on, in the order drawn.
+    fn cursor_rows(&self, list: &List) -> Vec<Cursor> {
+        let roots = &self.workspace_window().workspace.roots;
+        list.rows
+            .iter()
+            .filter_map(|row| match *row {
+                Row::Project { root, .. } => Some(Cursor::Project(roots[root].path.clone())),
+                Row::Session { item, .. } => Some(Cursor::Session(list.items[item].uid)),
+                Row::Gap
+                | Row::Empty
+                | Row::More { .. }
+                | Row::NoMatch
+                | Row::AddProject
+                | Row::AddHostProject => None,
+            })
+            .collect()
+    }
+
     fn rail_open_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.rail_state().cursor.clone() {
+        match self.rail_cursor(cx) {
             Some(Cursor::Session(uid)) => {
                 if let Some((root, session)) = self.find_session(uid) {
                     self.rail_open_session(root, session, true, window, cx);
@@ -543,7 +594,7 @@ impl Shell {
     /// the cursor up to its project, so it stays on a row that is drawn.
     fn rail_fold_cursor(&mut self, fold: bool, cx: &mut Context<Self>) {
         let roots = &self.workspace_window().workspace.roots;
-        let path = match self.rail_state().cursor.clone() {
+        let path = match self.rail_cursor(cx) {
             Some(Cursor::Project(path)) => path,
             // A worker folds with its lead's project, which it is drawn in.
             Some(Cursor::Session(uid)) => match self.home_of(uid) {
@@ -563,27 +614,10 @@ impl Shell {
     /// Moves the keyboard's row to the project or session drawn above or
     /// below it, from the first or last when it is on none.
     fn rail_move(&mut self, down: bool, cx: &mut Context<Self>) {
-        let list = List::of(self, cx);
-        let roots = &self.workspace_window().workspace.roots;
-        let rows: Vec<Cursor> = list
-            .rows
-            .iter()
-            .filter_map(|row| match *row {
-                Row::Project { root, .. } => Some(Cursor::Project(roots[root].path.clone())),
-                Row::Session { item, .. } => Some(Cursor::Session(list.items[item].uid)),
-                Row::Gap
-                | Row::Empty
-                | Row::More { .. }
-                | Row::NoMatch
-                | Row::AddProject
-                | Row::AddHostProject => None,
-            })
-            .collect();
+        let rows = self.cursor_rows(&List::of(self, cx));
         let at = self
-            .rail_state()
-            .cursor
-            .as_ref()
-            .and_then(|cursor| rows.iter().position(|row| row == cursor));
+            .rail_cursor(cx)
+            .and_then(|cursor| rows.iter().position(|row| *row == cursor));
         let next = match (at, down) {
             (Some(at), true) => rows.get(at + 1).or(rows.last()),
             (Some(at), false) => rows.get(at.saturating_sub(1)),

@@ -628,5 +628,24 @@ pub fn listed(lines: Vec<String>, empty: &str) -> String {
     said.join("\n")
 }
 
+/// What `list_issues` answers from `kept`: its open issues, one per line
+/// with where each stands.
+pub fn open_issues(kept: &crate::issues::Issues) -> String {
+    let lines = kept
+        .listed()
+        .into_iter()
+        .filter(|issue| issue.open())
+        .map(|issue| {
+            format!(
+                "#{} — {} — {}",
+                issue.number(),
+                issue.title(),
+                issue.state().words()
+            )
+        })
+        .collect();
+    listed(lines, "No open issue in this project")
+}
+
 #[cfg(test)]
 mod tests;

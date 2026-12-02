@@ -8,8 +8,9 @@ use std::collections::HashSet;
 impl Board {
     /// Whether a board of any columns is one this build keeps: at least one
     /// column, ids unique and names said, limits of at least 1, an issue on
-    /// one entry at most, and a run or a finished run only where a workflow
-    /// runs, a run only beside its task.
+    /// one entry at most, the Backlog counted, and a run or a finished run
+    /// only where a workflow runs, a run only beside its task: never in the
+    /// Backlog, which starts nothing.
     pub(super) fn any_shape(&self) -> Result<(), String> {
         if self.columns.is_empty() {
             return Err("it has no columns".into());
@@ -41,11 +42,12 @@ impl Board {
                 return Err(format!("column `{}` holds an entry it cannot", column.id));
             }
         }
+        if !(self.backlog.iter()).all(|e| e.run.is_none() && !e.done) {
+            return Err("the Backlog holds an entry it cannot".into());
+        }
         let mut issues = HashSet::new();
-        let all = self
-            .columns
-            .iter()
-            .flat_map(|c| c.entries.iter())
+        let all = (self.backlog.iter())
+            .chain(self.columns.iter().flat_map(|c| c.entries.iter()))
             .chain(&self.done);
         for entry in all {
             if !issues.insert(entry.issue) {
@@ -99,8 +101,9 @@ impl Board {
 
     /// The board with `issue` in the column at `to`, just before `before`
     /// when that stands there, else last, entered at `now`: taken from where
-    /// it was, its task kept and what it did in its old column forgotten, or
-    /// made new, with no task, from the Backlog or Done.
+    /// it was (the Backlog, a column or Done), its task kept and what it did
+    /// in its old column forgotten, or made new, with no task, when it was on
+    /// no entry.
     pub(crate) fn placed(&self, issue: u64, to: usize, before: Option<u64>, now: u64) -> Board {
         if before == Some(issue) || self.stands(issue, to, before) {
             return self.clone();
@@ -126,6 +129,68 @@ impl Board {
             .unwrap_or(column.entries.len());
         column.entries.insert(at, entry);
         board
+    }
+
+    /// The board with `issue` last in the Backlog, with no task, entered at
+    /// `now`; as it is when `issue` is on any entry already.
+    pub(crate) fn added(&self, issue: u64, now: u64) -> Board {
+        let mut board = self.clone();
+        if !self.on_entry(issue) {
+            board.backlog.push(Entry {
+                issue,
+                since: now,
+                ..Entry::default()
+            });
+        }
+        board
+    }
+
+    /// The board with `issue` taken from where it stands (a column, Done or
+    /// the Backlog itself) and put in the Backlog just before `before` when
+    /// that stands there, else last: from elsewhere entered at `now`, its
+    /// task kept and its run forgotten; within the Backlog kept as it was.
+    /// As it is when `issue` is on no entry: only an add puts one there.
+    pub(crate) fn backed(&self, issue: u64, before: Option<u64>, now: u64) -> Board {
+        let standing = (self.backlog.iter().position(|e| e.issue == issue))
+            .map(|at| self.backlog.get(at + 1).map(|e| e.issue));
+        if before == Some(issue) || standing == Some(before) {
+            return self.clone();
+        }
+        let mut board = self.clone();
+        let within = standing.is_some();
+        let Some(taken) = board.take(issue) else {
+            return board;
+        };
+        let entry = match within {
+            true => taken,
+            false => Entry {
+                issue,
+                task: taken.task,
+                since: now,
+                ..Entry::default()
+            },
+        };
+        let at = (before.and_then(|b| board.backlog.iter().position(|e| e.issue == b)))
+            .unwrap_or(board.backlog.len());
+        board.backlog.insert(at, entry);
+        board
+    }
+
+    /// Every entry: in the Backlog, a column or Done.
+    fn entered(&self) -> impl Iterator<Item = &Entry> {
+        (self.backlog.iter())
+            .chain(self.columns.iter().flat_map(|column| &column.entries))
+            .chain(&self.done)
+    }
+
+    /// Whether `issue` is on any entry: in the Backlog, a column or Done.
+    pub(crate) fn on_entry(&self, issue: u64) -> bool {
+        self.entered().any(|entry| entry.issue == issue)
+    }
+
+    /// Every issue on an entry, as [`Board::on_entry`] answers for each.
+    pub fn on_board(&self) -> HashSet<u64> {
+        self.entered().map(|entry| entry.issue).collect()
     }
 
     /// The board with `issue` at the front of Done, entered at `now`, Done
@@ -215,6 +280,9 @@ impl Board {
 
     /// Take `issue`'s entry out of wherever it stands.
     fn take(&mut self, issue: u64) -> Option<Entry> {
+        if let Some(at) = self.backlog.iter().position(|e| e.issue == issue) {
+            return Some(self.backlog.remove(at));
+        }
         for column in &mut self.columns {
             if let Some(at) = column.entries.iter().position(|e| e.issue == issue) {
                 return Some(column.entries.remove(at));

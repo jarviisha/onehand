@@ -203,11 +203,9 @@ pub(crate) fn room_at(
     cx.try_global::<Tasks>()?.drive.room(root, template, at)
 }
 
-/// The tasks of project `project`'s board, as the pages list them, by id,
-/// and the issues the board holds out of the Backlog.
+/// The tasks of project `project`'s board, as the pages list them, by id.
 pub(crate) struct BoardView {
     pub(crate) rows: std::collections::HashMap<String, Row>,
-    pub(crate) taken: std::collections::HashSet<u64>,
 }
 
 /// What project `project`'s board page reads of the tasks.
@@ -218,7 +216,6 @@ pub(crate) fn board_view(project: &onehand_core::project::ProjectId, cx: &App) -
     ) else {
         return BoardView {
             rows: Default::default(),
-            taken: Default::default(),
         };
     };
     let named = |task: &Task| board.names(task.id()).is_some();
@@ -228,7 +225,6 @@ pub(crate) fn board_view(project: &onehand_core::project::ProjectId, cx: &App) -
             // The board's own rows stand in their column already.
             .map(|task| (task.id().to_string(), row_of(t, task, None)))
             .collect(),
-        taken: onehand_core::board::taken(board, t.tasks().iter(), project),
     }
 }
 

@@ -3,7 +3,7 @@
 //! what it keeps; *Retry with current settings* runs it with what Settings
 //! say now, and says first what changes and where that makes it start.
 //! Resume, judged first by the run's own setup, is here too, and so is
-//! answering what the Tasks page asks of a task.
+//! answering what the Tasks page asks of a task, its issue included.
 
 use super::Shell;
 use crate::controls::Quiet as _;
@@ -530,6 +530,7 @@ impl Shell {
                 let id = id.clone();
                 cx.defer(move |cx| crate::task::extend_task(&id, cx));
             }
+            E::OpenIssue { issue, named } => self.open_issue_ref(issue, named, window, cx),
         }
         cx.notify();
     }

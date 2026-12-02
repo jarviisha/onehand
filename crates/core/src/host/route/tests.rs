@@ -207,3 +207,20 @@ fn builds_says_where_the_next_routed_command_goes() {
     down.reached(&host, true);
     assert_eq!(builds(&project(), &down, &linux(&[])), Builds::On(host));
 }
+
+#[test]
+fn a_command_named_by_its_path_would_have_gone_where_its_route_goes() {
+    let host = Some(HostName("100-52".into()));
+    let would =
+        |found, on, args: Option<&[String]>| would_route(found, on, &linux(&[]), "cargo", args);
+    let build = ["build".to_string()];
+    let fmt = ["fmt".to_string()];
+    assert_eq!(would(found(project()), true, Some(&build)), host);
+    assert_eq!(would(found(project()), true, None), host);
+    assert_eq!(would(found(project()), true, Some(&fmt)), None);
+    assert_eq!(would(found(project()), false, Some(&build)), None);
+    assert_eq!(would(Err("no".into()), true, Some(&build)), None);
+    let mut unpicked = project();
+    unpicked.builds_on = None;
+    assert_eq!(would(found(unpicked), true, None), None);
+}

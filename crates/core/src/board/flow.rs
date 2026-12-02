@@ -1,8 +1,9 @@
 //! A look at a board of any columns, decided whole: the closed issues no
-//! task works dropped, the entries ready to move on that move on by
-//! themselves moved, and the entries waiting in a column that starts on
-//! entry started, within the team's places and each workflow's first-step
-//! room. What the look decides, the board's drive writes and carries out.
+//! task works dropped, from the Backlog as from a column, the entries ready
+//! to move on that move on by themselves moved, and the entries waiting in
+//! a column that starts on entry started, within the team's places and each
+//! workflow's first-step room. Nothing in the Backlog starts or moves by
+//! itself. What the look decides, the board's drive writes and carries out.
 
 use super::model::{Board, Column};
 use super::{Entry, MovesOn, Starts, Work};
@@ -25,7 +26,7 @@ pub(crate) struct Decided {
     /// What to start, in order.
     pub(crate) starts: Vec<Begin>,
     /// The issues that entered Done.
-    pub(crate) closing: Vec<u64>,
+    pub(crate) entered: Vec<u64>,
 }
 
 /// A start a look decided, in the column at `column`.
@@ -56,11 +57,12 @@ pub(crate) fn look(
     let workable =
         |issue: u64| (issues.get(issue)).is_some_and(|i| i.open() && issues.workable(i, forge));
     let mut board = board.clone();
+    board.backlog.retain(|e| e.task.is_some() || open(e.issue));
     for column in &mut board.columns {
         column.entries.retain(|e| e.task.is_some() || open(e.issue));
     }
     let mut starts = Vec::new();
-    let mut closing = Vec::new();
+    let mut entered = Vec::new();
     let mut started: HashSet<u64> = HashSet::new();
     // Last first, so the room a move leaves downstream is seen by the column
     // before, and an entry moves at most once.
@@ -76,7 +78,7 @@ pub(crate) fn look(
         for entry in ready {
             let Some(next) = board.columns.get(at + 1) else {
                 board = board.to_done(entry.issue, now);
-                closing.push(entry.issue);
+                entered.push(entry.issue);
                 continue;
             };
             if next
@@ -123,7 +125,7 @@ pub(crate) fn look(
     Decided {
         board,
         starts,
-        closing,
+        entered,
     }
 }
 

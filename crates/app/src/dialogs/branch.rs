@@ -1,7 +1,7 @@
 //! The worktree split and the branch rename: the two dialogs a branch chip
 //! and a project's menu open.
 
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
@@ -49,40 +49,46 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             vec![input.focus_handle(cx)],
             |shell, _, cx| shell.commit_worktree(cx),
         ))
-        .content(move |content, _, cx: &mut App| {
-            content.child(title_row("New worktree", cx)).child(
-                div()
-                    .v_flex()
-                    .gap_2()
-                    .w_full()
-                    .child(field(
-                        "Branch",
-                        Some(
-                            format!("A second checkout of {label}, on its own branch")
-                                .into_any_element(),
-                        ),
-                        text_input(&input, cx).short(),
-                        cx,
-                    ))
-                    // Where it lands, in full, in the face a path is set in. A
-                    // worktree is a folder that appears on disk without anyone
-                    // browsing to it, so the one thing this form owes the reader
-                    // is the path it is about to create -- before it exists, not
-                    // in a toast afterwards.
-                    .child(match target.clone() {
-                        Some(path) => div()
-                            .text_xs()
-                            .text_color(muted)
-                            .font_family(cx.theme().mono_font_family.clone())
-                            .child(path),
-                        None => div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child("Name the branch to see where its folder goes"),
-                    })
-                    .when_some(error.clone(), |col, why| {
-                        col.child(div().text_xs().text_color(danger).child(why))
-                    }),
+        .content(move |content, window, cx: &mut App| {
+            let body = div()
+                .v_flex()
+                .gap_2()
+                .w_full()
+                .child(field(
+                    "Branch",
+                    Some(
+                        format!("A second checkout of {label}, on its own branch")
+                            .into_any_element(),
+                    ),
+                    text_input(&input, cx).short(),
+                    cx,
+                ))
+                // Where it lands, in full, in the face a path is set in. A
+                // worktree is a folder that appears on disk without anyone
+                // browsing to it, so the one thing this form owes the reader
+                // is the path it is about to create -- before it exists, not
+                // in a toast afterwards.
+                .child(match target.clone() {
+                    Some(path) => div()
+                        .text_xs()
+                        .text_color(muted)
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .child(path),
+                    None => div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child("Name the branch to see where its folder goes"),
+                })
+                .when_some(error.clone(), |col, why| {
+                    col.child(div().text_xs().text_color(danger).child(why))
+                });
+            super::form(
+                content,
+                "new-worktree-form",
+                "New worktree",
+                body,
+                window,
+                cx,
             )
         })
         .footer(
@@ -168,26 +174,32 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             vec![input.focus_handle(cx)],
             |shell, _, cx| shell.commit_branch_rename(cx),
         ))
-        .content(move |content, _, cx: &mut App| {
-            content.child(title_row("Rename branch", cx)).child(
-                div()
-                    .v_flex()
-                    .gap_2()
-                    .w_full()
-                    .child(field(
-                        "New name",
-                        Some(format!("The branch checked out here is {from}").into_any_element()),
-                        text_input(&input, cx).short(),
-                        cx,
-                    ))
-                    // git's own words where git refused, and the name rule's
-                    // where it never got that far. Shown against the name that
-                    // caused it, which is why the form is still up.
-                    .children(
-                        error
-                            .clone()
-                            .map(|why| div().text_xs().text_color(danger).child(why)),
-                    ),
+        .content(move |content, window, cx: &mut App| {
+            let body = div()
+                .v_flex()
+                .gap_2()
+                .w_full()
+                .child(field(
+                    "New name",
+                    Some(format!("The branch checked out here is {from}").into_any_element()),
+                    text_input(&input, cx).short(),
+                    cx,
+                ))
+                // git's own words where git refused, and the name rule's
+                // where it never got that far. Shown against the name that
+                // caused it, which is why the form is still up.
+                .children(
+                    error
+                        .clone()
+                        .map(|why| div().text_xs().text_color(danger).child(why)),
+                );
+            super::form(
+                content,
+                "rename-branch-form",
+                "Rename branch",
+                body,
+                window,
+                cx,
             )
         })
         .footer(

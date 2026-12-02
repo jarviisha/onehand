@@ -7,7 +7,7 @@ use super::{BoardPage, BoardPageEvent};
 use crate::drag::DragGhost;
 use gpui::{
     App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, WeakEntity, div,
 };
 use gpui_component::ActiveTheme as _;
 use onehand_core::board::line::{EntryAct, Line};
@@ -21,10 +21,14 @@ use std::rc::Rc;
 /// hands a drop only to a target of its type.
 #[derive(Clone)]
 pub(super) struct EntryDrag {
-    issue: u64,
-    /// The task working it, when one does: off the board, it leaves too.
-    task: Option<String>,
+    pub(super) issue: u64,
+    /// The task working it, when one does: back in the Backlog, it goes with
+    /// the issue.
+    pub(super) task: Option<String>,
 }
+
+/// What an empty Backlog says.
+const BACKLOG_EMPTY: &str = "No issues yet";
 
 impl BoardPage {
     /// Every column, left to right: the Backlog, the board's own, Done.
@@ -42,102 +46,33 @@ impl BoardPage {
         // What the rows need of the issues, taken out first so the rows can
         // be drawn while the page is borrowed to make their focus handles.
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
-        // The reading line shows once the read has run a moment.
-        let reading = !matches!(
-            kept,
-            Some(onehand_core::issues::drive::Kept {
-                issues: Some(_),
-                ..
-            })
-        ) && kept.and_then(|kept| kept.failed.as_ref()).is_none();
-        let says_reading = onehand_ui::wait::waiting(
-            gpui::SharedString::from(format!("{}-board-reading", cx.entity_id())),
-            reading,
-            cx,
-        );
-        let (backlog_rows, backlog_note, titles) = match kept {
+        // Unread, the titles wait and *Add issue…* refuses saying why; the
+        // page's foot says how the read stands.
+        let (titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
                 forge,
                 ..
             }) => {
-                let listed: Vec<(u64, String)> =
-                    onehand_core::board::backlog(issues, *forge, board, &view.taken)
-                        .into_iter()
-                        .map(|issue| (issue.number(), issue.title().to_string()))
-                        .collect();
-                let note = listed.is_empty().then(|| {
-                    "No open issues; talk one through with an agent, which can write it here \
-                     with create_issue"
-                        .to_string()
-                });
-                let titles: std::collections::HashMap<u64, String> = (board.columns.iter())
-                    .flat_map(|c| c.entries.iter())
+                let titles: std::collections::HashMap<u64, String> = (board.backlog().iter())
+                    .chain(board.columns.iter().flat_map(|c| c.entries.iter()))
                     .chain(board.done())
                     .filter_map(|e| Some((e.issue, issues.get(e.issue)?.title().to_string())))
                     .collect();
-                (listed, note, titles)
+                (titles, Ok(super::add::picks(issues, *forge, board)))
             }
-            unread => (
-                Vec::new(),
-                match unread.and_then(|kept| kept.failed.as_ref()) {
-                    Some(why) => Some(format!("The issues could not be read: {why}")),
-                    None => says_reading.then(|| "Reading the issues…".to_string()),
-                },
-                Default::default(),
-            ),
+            unread => {
+                let why = match unread.and_then(|kept| kept.failed.as_ref()) {
+                    // Core's reason names the file and says it could not be
+                    // read: said as it stands, once.
+                    Some(why) => why.clone(),
+                    None => "Reading the issues…".to_string(),
+                };
+                (Default::default(), Err(why))
+            }
         };
         let title_of = |n: u64| titles.get(&n).cloned().unwrap_or_else(|| format!("#{n}"));
-        // The first column, refused while it is full, as a row's moves are.
-        let first = board.columns.first().map(|c| {
-            let full = c
-                .limit
-                .is_some_and(|limit| c.entries.len() >= limit as usize);
-            (c.id.clone(), c.name.clone(), full)
-        });
-        let count = backlog_rows.len();
-        let drawn = backlog_rows
-            .into_iter()
-            .take(BOARD_SHOWN)
-            .map(|(n, title)| {
-                let acts: Rc<[RowAct]> = first
-                    .iter()
-                    .map(|(column, name, full)| {
-                        RowAct::new(
-                            format!("Move to {name}"),
-                            place(id, n, Some(column.clone()), None),
-                        )
-                        .refuses(*full)
-                    })
-                    .collect();
-                let line = (format!("#{n}"), crate::theme::meta_ink(cx));
-                let drags = draggable(n, None, title.clone());
-                self.issue_row(n, title, line, acts, None, drags, cx)
-            })
-            .collect();
-        // A drop on the Backlog takes the issue off the board.
-        let backlog = {
-            let id = id.clone();
-            column(
-                ColumnParts {
-                    title: "Backlog".into(),
-                    end: None,
-                    count,
-                    said: count.to_string().into(),
-                    rows: drawn,
-                    note: backlog_note.map(|note| (note, muted)),
-                    control: None,
-                    scroll: self.column_scroll(&ColumnKey::Backlog),
-                    key: ColumnKey::Backlog,
-                },
-                cx,
-            )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
-            .on_drop(move |drag: &EntryDrag, window, cx| {
-                crate::board::remove(&id, drag.issue, drag.task.as_deref(), window, cx)
-            })
-            .into_any_element()
-        };
+        let backlog = self.backlog(id, board, &title_of, picks, cx);
         let mut columns = vec![backlog];
         let now = onehand_core::chat::now_secs();
         // Read once, from the library as it stands, before the rows borrow the
@@ -170,24 +105,13 @@ impl BoardPage {
             // Not past the cap: under the last row drawn, a drop would land
             // after rows not drawn.
             let end = (!empty && col.entries.len() <= BOARD_SHOWN).then(|| {
-                let group = SharedString::from(format!("board-column-{}-end", col.id));
                 let last = place_last(id, col.id.clone());
-                // Already last, it stays where it is.
-                let still = col.entries.last().map(|e| e.issue).into_iter().collect();
-                // Over the card's padding under its rows, so it takes no room
-                // of its own: its line falls just under the last row, inset
-                // as the rows are, so it is as long as a row's.
-                div()
-                    .id(group.clone())
-                    .group(group.clone())
-                    .absolute()
-                    .bottom_0()
-                    .left_3()
-                    .right_3()
-                    .h_3()
-                    .child(drop_line(group, still, cx))
-                    .on_drop(move |drag: &EntryDrag, window, cx| last(drag.issue, window, cx))
-                    .into_any_element()
+                end_line(
+                    &col.id,
+                    &col.entries,
+                    move |drag, window, cx| last(drag.issue, window, cx),
+                    cx,
+                )
             });
             columns.push(
                 column(
@@ -219,7 +143,7 @@ impl BoardPage {
         }
         let done: Vec<gpui::AnyElement> = (board.done().iter())
             .take(BOARD_SHOWN)
-            .map(|entry| self.done_row(id, entry, &view, title_of(entry.issue), cx))
+            .map(|entry| self.done_row(id, board, entry, &view, title_of(entry.issue), cx))
             .collect();
         columns.push(
             column(
@@ -248,6 +172,76 @@ impl BoardPage {
             .into_any_element(),
         );
         columns
+    }
+
+    /// The Backlog: its entries in the person's order, each its issue's row
+    /// even when the entry keeps a task (no work starts from the Backlog, so
+    /// a task's acts are not offered there), *Add issue…* at its head offering `picks` (or why it
+    /// cannot yet), and a line saying so when it holds none. A drop on a
+    /// row puts the issue just before it, anywhere else last.
+    fn backlog(
+        &mut self,
+        id: &ProjectId,
+        board: &Board,
+        title_of: &dyn Fn(u64) -> String,
+        picks: Result<Vec<super::add::Pick>, String>,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let page = cx.entity().downgrade();
+        let entries = board.backlog();
+        let drawn = (entries.iter().enumerate())
+            .take(BOARD_SHOWN)
+            .map(|(at, entry)| {
+                let n = entry.issue;
+                let working =
+                    (entry.task.as_deref()).is_some_and(|t| crate::task::is_working(t, cx));
+                let standing = Standing {
+                    working,
+                    ..Default::default()
+                };
+                let offered = offers(board, n, None, &standing);
+                let acts = row_acts(&page, id, board, n, &offered);
+                let key = super::RowKey::Issue(n);
+                // A drop before itself, or before the row after it, moves nothing.
+                let above = at.checked_sub(1).map(|i| entries[i].issue);
+                let still = std::iter::once(n).chain(above).collect();
+                let line = drop_line(super::rows::row_group(&key), still, cx);
+                let land = to_backlog(id, Some(n));
+                let drag = (!working).then(|| draggable(n, entry.task.clone(), title_of(n)));
+                let drags = move |row: Stateful<gpui::Div>| {
+                    let row = row.relative().child(line).on_drop(land);
+                    match drag {
+                        Some(drag) => drag(row),
+                        None => row,
+                    }
+                };
+                let line = (format!("#{n}"), crate::theme::meta_ink(cx));
+                self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
+            })
+            .collect();
+        let empty = entries.is_empty();
+        let end = (!empty && entries.len() <= BOARD_SHOWN)
+            .then(|| end_line("backlog", entries, to_backlog(id, None), cx));
+        column(
+            ColumnParts {
+                title: "Backlog".into(),
+                end,
+                count: entries.len(),
+                said: entries.len().to_string().into(),
+                rows: drawn,
+                note: empty.then(|| (BACKLOG_EMPTY.to_string(), cx.theme().muted_foreground)),
+                control: Some(super::add::add_issue(id, picks, cx)),
+                scroll: self.column_scroll(&ColumnKey::Backlog),
+                key: ColumnKey::Backlog,
+            },
+            cx,
+        )
+        .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
+            true => style.bg(cx.theme().list_hover),
+            false => style,
+        })
+        .on_drop(to_backlog(id, None))
+        .into_any_element()
     }
 
     /// The row of `entry` of `board`: a task's when a kept task works it, an
@@ -285,25 +279,16 @@ impl BoardPage {
             start: facts.start,
         };
         let offered = offers(board, issue, act.as_ref(), &standing);
-        let has_task = row.is_some();
         let button = act.as_ref().and_then(|act| {
             let (offer, refused) = offered.iter().find(|(o, _)| is_act(o, act))?.clone();
             Some(Button {
-                label: offer.words(has_task),
-                press: press(id, board, issue, &offer),
+                label: offer.words(),
+                press: press(&cx.entity().downgrade(), id, board, issue, &offer),
                 refused,
             })
         });
-        let moves: Vec<RowAct> = (offered.iter())
-            .map(|(offer, refused)| {
-                let act = RowAct::new(offer.words(has_task), press(id, board, issue, offer))
-                    .refuses(refused.is_some());
-                match offer {
-                    Offer::Back => act.danger(),
-                    Offer::Start | Offer::MoveTo { .. } | Offer::Up | Offer::Down => act,
-                }
-            })
-            .collect();
+        let page = cx.entity().downgrade();
+        let moves = row_acts(&page, id, board, issue, &offered);
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -371,10 +356,12 @@ impl BoardPage {
         }
     }
 
-    /// A row of Done: its task's, which it opens, or its issue's.
+    /// A row of Done: its task's, which it opens, or its issue's. Taken off
+    /// the board from Done too, as from any column.
     fn done_row(
         &mut self,
         id: &ProjectId,
+        board: &Board,
         entry: &Entry,
         view: &crate::task::BoardView,
         title: String,
@@ -385,27 +372,14 @@ impl BoardPage {
             .as_deref()
             .and_then(|t| view.rows.get(t))
             .cloned();
-        // Taken off the board from Done too, as from any column.
-        let back = {
-            let (id, issue, task) = (id.clone(), entry.issue, entry.task.clone());
-            let press: onehand_ui::Press = Rc::new(move |_, window, cx| {
-                crate::board::remove(&id, issue, task.as_deref(), window, cx)
-            });
-            RowAct::new(Offer::Back.words(row.is_some()), press).danger()
-        };
+        let page = cx.entity().downgrade();
+        let offered = offers(board, entry.issue, None, &Default::default());
+        let acts = row_acts(&page, id, board, entry.issue, &offered);
         match row {
-            Some(row) => self.task_row(row, None, vec![back], None, |row| row, cx),
+            Some(row) => self.task_row(row, None, acts, None, |row| row, cx),
             None => {
                 let line = (format!("#{}", entry.issue), crate::theme::meta_ink(cx));
-                self.issue_row(
-                    entry.issue,
-                    title,
-                    line,
-                    Rc::new([back]),
-                    None,
-                    |row| row,
-                    cx,
-                )
+                self.issue_row(entry.issue, title, line, acts.into(), None, |row| row, cx)
             }
         }
     }
@@ -456,47 +430,138 @@ fn is_act(offer: &Offer, act: &EntryAct) -> bool {
         (Offer::Start, EntryAct::Start) => true,
         (Offer::MoveTo { column, .. }, EntryAct::MoveTo(to)) => column == to,
         (
-            Offer::Start | Offer::MoveTo { .. } | Offer::Up | Offer::Down | Offer::Back,
+            Offer::ShowIssue
+            | Offer::Start
+            | Offer::MoveTo { .. }
+            | Offer::Up
+            | Offer::Down
+            | Offer::Back
+            | Offer::Remove,
             EntryAct::Start | EntryAct::MoveTo(_),
         ) => false,
     }
 }
 
-/// The press of `offer` on `issue` of project `id`'s `board`.
-fn press(id: &ProjectId, board: &Board, issue: u64, offer: &Offer) -> onehand_ui::Press {
+/// A row's menu, from what core `offered` it: each refusing where core
+/// said why, taking it off the board in the danger ink.
+fn row_acts(
+    page: &WeakEntity<BoardPage>,
+    id: &ProjectId,
+    board: &Board,
+    issue: u64,
+    offered: &[(Offer, Option<String>)],
+) -> Vec<RowAct> {
+    (offered.iter())
+        .map(|(offer, refused)| {
+            let act = RowAct::new(offer.words(), press(page, id, board, issue, offer))
+                .refuses(refused.is_some());
+            match offer {
+                Offer::Remove => act.danger(),
+                Offer::ShowIssue
+                | Offer::Start
+                | Offer::MoveTo { .. }
+                | Offer::Up
+                | Offer::Down
+                | Offer::Back => act,
+            }
+        })
+        .collect()
+}
+
+/// The press of `offer` on `issue` of project `id`'s `board`, the page
+/// asking the window for what is not the board's to do.
+pub(super) fn press(
+    page: &WeakEntity<BoardPage>,
+    id: &ProjectId,
+    board: &Board,
+    issue: u64,
+    offer: &Offer,
+) -> onehand_ui::Press {
     let id = id.clone();
+    // The task of the entry holding it, wherever that stands.
+    let task = (board.at(issue).map(|(_, e)| e))
+        .or_else(|| (board.backlog().iter().chain(board.done())).find(|e| e.issue == issue))
+        .and_then(|e| e.task.clone());
     match offer {
+        Offer::ShowIssue => {
+            let page = page.clone();
+            Rc::new(move |_, _, cx| {
+                let _ = page.update(cx, |_, cx| cx.emit(BoardPageEvent::OpenIssue(issue)));
+            })
+        }
         Offer::Start => {
             Rc::new(move |_, window, cx| crate::board::start_on_press(&id, issue, window, cx))
         }
         Offer::MoveTo { column, .. } => place(&id, issue, column.clone(), None),
         Offer::Up | Offer::Down => {
-            let Some((at, _)) = board.at(issue) else {
-                return Rc::new(|_, _, _| {});
-            };
-            let column = &board.columns[at];
-            let place_at = column
-                .entries
-                .iter()
-                .position(|e| e.issue == issue)
-                .unwrap_or(0);
+            let column = board.at(issue).map(|(at, _)| &board.columns[at]);
+            let entries = column.map_or(board.backlog(), |c| &c.entries[..]);
+            let place_at = entries.iter().position(|e| e.issue == issue).unwrap_or(0);
             // Just before the one above, or before the one two below: the
             // one below then stands above it.
             let before = match offer {
-                Offer::Up => place_at.checked_sub(1).map(|i| column.entries[i].issue),
-                Offer::Start | Offer::MoveTo { .. } | Offer::Back | Offer::Down => {
-                    column.entries.get(place_at + 2).map(|e| e.issue)
-                }
+                Offer::Up => place_at.checked_sub(1).map(|i| entries[i].issue),
+                Offer::ShowIssue
+                | Offer::Start
+                | Offer::MoveTo { .. }
+                | Offer::Back
+                | Offer::Remove
+                | Offer::Down => entries.get(place_at + 2).map(|e| e.issue),
             };
-            place(&id, issue, Some(column.id.clone()), before)
+            match column {
+                Some(column) => place(&id, issue, Some(column.id.clone()), before),
+                None => Rc::new(move |_, window, cx| {
+                    crate::board::back(&id, issue, before, task.as_deref(), window, cx)
+                }),
+            }
         }
-        Offer::Back => {
-            let task = (board.at(issue)).and_then(|(_, e)| e.task.clone());
-            Rc::new(move |_, window, cx| {
-                crate::board::remove(&id, issue, task.as_deref(), window, cx)
-            })
+        Offer::Back => Rc::new(move |_, window, cx| {
+            crate::board::back(&id, issue, None, task.as_deref(), window, cx)
+        }),
+        Offer::Remove => Rc::new(move |_, window, cx| {
+            crate::board::remove(&id, issue, task.as_deref(), window, cx)
+        }),
+    }
+}
+
+/// What a drop on project `id`'s Backlog does: the issue goes back there,
+/// just before `before` when it stands there, else last, its task kept.
+pub(super) fn to_backlog(
+    id: &ProjectId,
+    before: Option<u64>,
+) -> impl Fn(&EntryDrag, &mut gpui::Window, &mut App) + 'static {
+    let id = id.clone();
+    move |drag, window, cx| {
+        if Some(drag.issue) != before {
+            crate::board::back(&id, drag.issue, before, drag.task.as_deref(), window, cx)
         }
     }
+}
+
+/// Under the last of `entries`, a column's (by `key`), where a drop puts the
+/// issue last through `land`; the last itself stays where it is.
+fn end_line(
+    key: &str,
+    entries: &[Entry],
+    land: impl Fn(&EntryDrag, &mut gpui::Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui::AnyElement {
+    let group = SharedString::from(format!("board-column-{key}-end"));
+    let still = entries.last().map(|e| e.issue).into_iter().collect();
+    // Over the card's padding under its rows, so it takes no room of its
+    // own: its line falls just under the last row, inset as the rows are, so
+    // it is as long as a row's.
+    div()
+        .id(group.clone())
+        .group(group.clone())
+        .absolute()
+        .bottom_0()
+        .left_3()
+        .right_3()
+        .h_3()
+        .child(drop_line(group, still, cx))
+        .on_drop(land)
+        .into_any_element()
 }
 
 /// What makes a row of `issue`, worked by `task` and titled `title`, drag.

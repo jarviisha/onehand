@@ -7,7 +7,6 @@ use crate::issues::{Issues, LocalIssue};
 use crate::project::{Project, ProjectId};
 use crate::task::{Task, Working};
 use crate::workflow::{Outcome, Place, Stop, Template};
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 pub mod drive;
@@ -50,29 +49,38 @@ pub fn local(project: &Project) -> Result<(PathBuf, PathBuf), String> {
     }
 }
 
-/// The issues a person may put in To do: open ones a brief can be made from,
-/// not already in To do and not `taken` by a task of the board, in the order
-/// a list of issues reads.
-pub fn backlog<'a>(
+/// The issues a person may add to `board`: open ones a brief can be made
+/// from, on no entry of it (the Backlog and Done counted), in the order a
+/// list of issues reads.
+pub fn addable<'a>(
     issues: &'a Issues,
     forge: Option<&'static dyn Connector>,
     board: &Board,
-    taken: &HashSet<u64>,
 ) -> Vec<&'a LocalIssue> {
-    let todo = board.todo();
     issues
         .listed()
         .into_iter()
         .filter(|issue| issues.workable(issue, forge))
-        .filter(|issue| !todo.contains(&issue.number()) && !taken.contains(&issue.number()))
+        .filter(|issue| !board.on_entry(issue.number()))
         .collect()
 }
 
-/// Whether a board task's end closes its issue: it finished, and the issue
-/// is open and the project's own, since one kept in step with a forge is
-/// closed there, by what merges its work.
-pub fn after_end(issue: &LocalIssue, synced: bool, done: bool) -> bool {
-    done && !synced && issue.open()
+/// Whether issue `issue` may go on a board, by what it is alone: open, and
+/// one a brief can be made from.
+pub fn addable_issue(
+    issues: &Issues,
+    forge: Option<&'static dyn Connector>,
+    issue: u64,
+) -> Result<(), String> {
+    match issues.get(issue) {
+        Some(found) if found.open() => match issues.workable(found, forge) {
+            true => Ok(()),
+            false => Err(
+                "An issue brought in from a forge no longer in step cannot be worked here".into(),
+            ),
+        },
+        Some(_) | None => Err("Only an open issue can go on the board".into()),
+    }
 }
 
 /// Whether a board task that ended as `outcome` lets the board start the
@@ -188,30 +196,6 @@ pub fn seen(task: &Task, working: Option<Working>) -> Option<drive::Seen> {
         standing: on_board(task, &|_| working),
         recency: task.recency(),
     })
-}
-
-/// The issues `board` holds out of the Backlog: those its columns and Done
-/// name, and those of `project`'s board tasks that finished and are not let
-/// go, so an issue whose task fell off Done does not come back.
-pub fn taken<'a>(
-    board: &Board,
-    tasks: impl Iterator<Item = &'a Task>,
-    project: &ProjectId,
-) -> HashSet<u64> {
-    let named = (board.columns.iter())
-        .flat_map(|column| column.entries.iter())
-        .chain(board.done())
-        .map(|entry| entry.issue);
-    let done = tasks.filter_map(|task| match task.board_issue() {
-        Some((of, issue)) if of == project && !task.dismissed() => match task.outcome() {
-            Some(Outcome::Done) => Some(issue),
-            Some(Outcome::Stopped(_) | Outcome::Exhausted { .. } | Outcome::Failed(_)) | None => {
-                None
-            }
-        },
-        Some(_) | None => None,
-    });
-    named.chain(done).collect()
 }
 
 #[cfg(test)]

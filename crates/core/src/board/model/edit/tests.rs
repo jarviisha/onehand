@@ -236,3 +236,73 @@ fn placed_within_its_column_keeps_its_state() {
         (Some("r"), true, 7)
     );
 }
+
+fn backlog_of(board: &Board) -> Vec<u64> {
+    board.backlog().iter().map(|e| e.issue).collect()
+}
+
+/// An issue is added last, with no task; one on any entry already is not.
+#[test]
+fn added_puts_an_issue_last_once() {
+    let board = four().added(7, 20).added(8, 21);
+    assert_eq!(backlog_of(&board), [7, 8]);
+    assert_eq!(
+        board.backlog()[0],
+        entry(7, None, None, false).with_since(20)
+    );
+    assert_eq!(board.added(7, 30), board, "in the Backlog already");
+    assert_eq!(board.added(4, 30), board, "in a column already");
+    let mut done = four();
+    done.done.push(entry(5, Some("d"), None, false));
+    assert_eq!(done.added(5, 30), done, "in Done already");
+}
+
+#[test]
+fn backed_from_a_column_or_done_keeps_the_task_and_forgets_the_run() {
+    let mut board = four();
+    board.columns[1]
+        .entries
+        .push(entry(5, Some("t"), Some("r"), true));
+    board.done.push(entry(6, Some("d"), None, false));
+    let board = board.backed(5, None, 40).backed(6, None, 41);
+    assert!(board.columns[1].entries.is_empty() && board.done.is_empty());
+    assert_eq!(
+        board.backlog(),
+        [
+            entry(5, Some("t"), None, false).with_since(40),
+            entry(6, Some("d"), None, false).with_since(41)
+        ]
+    );
+    assert!(board.shape().is_ok(), "{:?}", board.shape());
+}
+
+#[test]
+fn backed_within_the_backlog_reorders_before() {
+    let board = four().added(7, 1).added(8, 1).added(10, 1);
+    assert_eq!(backlog_of(&board.backed(10, Some(7), 5)), [10, 7, 8]);
+    assert_eq!(backlog_of(&board.backed(7, None, 5)), [8, 10, 7]);
+    assert_eq!(board.backed(7, Some(8), 5), board, "where it stands");
+    assert_eq!(board.backed(99, None, 5), board, "an issue off the board");
+}
+
+#[test]
+fn placed_from_the_backlog_takes_it_out() {
+    let board = four().added(7, 1).placed(7, 1, None, 9);
+    assert!(board.backlog().is_empty());
+    assert_eq!(
+        board.columns[1].entries,
+        [entry(7, None, None, false).with_since(9)]
+    );
+}
+
+#[test]
+fn removed_takes_it_out_of_the_backlog_too() {
+    let board = four().added(7, 1).removed(7);
+    assert!(board.backlog().is_empty());
+}
+
+impl Entry {
+    fn with_since(self, since: u64) -> Entry {
+        Entry { since, ..self }
+    }
+}

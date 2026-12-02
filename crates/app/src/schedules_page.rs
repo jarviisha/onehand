@@ -42,6 +42,11 @@ pub(crate) struct SchedulesPage {
     draft: Option<ScheduleDraft>,
     /// A save or a delete is being written.
     writing: bool,
+    /// The rows' focus, by schedule: a tab stop each, which Enter or Space
+    /// opens in the form as a click does, and which stays on its schedule as
+    /// the list changes.
+    // ponytail: kept for every schedule the page has drawn; there are tens.
+    rows: std::collections::HashMap<String, FocusHandle>,
 }
 
 impl Focusable for SchedulesPage {
@@ -58,6 +63,7 @@ impl SchedulesPage {
             filter: None,
             draft: None,
             writing: false,
+            rows: Default::default(),
         })
     }
 
@@ -352,7 +358,15 @@ impl Render for SchedulesPage {
             .iter()
             .take(SCHEDULES_SHOWN)
             .enumerate()
-            .map(|(i, s)| schedule_row(&handle, i, s, &self.label_of(&s.project), now, cx))
+            .map(|(i, s)| {
+                let label = self.label_of(&s.project);
+                let focus = self
+                    .rows
+                    .entry(s.id.clone())
+                    .or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone();
+                schedule_row(&handle, (&focus, i), s, &label, now, cx)
+            })
             .collect();
         let empty = rows.is_empty();
         let meta = crate::theme::meta_ink(cx);
@@ -479,14 +493,14 @@ impl SchedulesPage {
 
 /// One schedule, as a task's row is drawn: its name, then when it runs, its
 /// project and when it runs next, then what its last look said; its switch
-/// at the end.
+/// at the end. A tab stop, which Enter or Space opens as its words do.
 #[expect(
     clippy::disallowed_methods,
     reason = "a schedule row and its switch, made by hand, which no shared builder draws"
 )]
 fn schedule_row(
     handle: &Entity<SchedulesPage>,
-    i: usize,
+    (focus, i): (&FocusHandle, usize),
     s: &Schedule,
     project: &SharedString,
     now: u64,
@@ -515,7 +529,30 @@ fn schedule_row(
     } else {
         "Switch it on"
     };
+    let ring = cx.theme().ring;
+    let open = {
+        let (handle, id) = (handle.clone(), s.id.clone());
+        move |window: &mut Window, cx: &mut App| {
+            handle.update(cx, |page, cx| page.edit_schedule(&id, window, cx))
+        }
+    };
+    let keyed = open.clone();
     onehand_ui::row(false, cx)
+        .id(("schedule-row", i))
+        .track_focus(focus)
+        .rounded_none()
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |row| row.border_color(ring))
+        // The words open it on a click; this is the keys' way, the row being
+        // what holds them.
+        .on_click(
+            move |event: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                if event.is_keyboard() {
+                    keyed(window, cx);
+                }
+            },
+        )
         .h_flex()
         .items_center()
         .gap_2()
@@ -530,12 +567,7 @@ fn schedule_row(
                 .flex_1()
                 .min_w_0()
                 .cursor_pointer()
-                .on_click({
-                    let (handle, id) = (handle.clone(), s.id.clone());
-                    move |_, window: &mut Window, cx: &mut App| {
-                        handle.update(cx, |page, cx| page.edit_schedule(&id, window, cx))
-                    }
-                })
+                .on_click(move |_, window: &mut Window, cx: &mut App| open(window, cx))
                 .child(div().truncate().child(s.name.clone()))
                 .child(
                     div()

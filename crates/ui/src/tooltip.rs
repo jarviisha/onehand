@@ -1,6 +1,8 @@
 //! Tooltips that stand for what is under the pointer, one at a time.
 
-use gpui::{AnyView, App, AppContext as _, IntoElement, Render, Window};
+use gpui::{
+    AnyView, App, AppContext as _, IntoElement, ParentElement as _, Render, Styled as _, Window,
+};
 
 /// Put every tooltip away whenever what it stood for may have gone: a key
 /// pressed, as gpui's own tooltips do, a press of the pointer, and one of the
@@ -124,6 +126,26 @@ pub fn tip(
             build(window, cx)
         }
     }
+}
+
+/// The widest a long tooltip stands before it wraps: a menu's least width,
+/// so a reason naming a long path, or a long title, stays inside a narrow
+/// window.
+const WRAPPING_TIP_W: gpui::Rems = gpui::rems(24.);
+
+/// A tooltip saying `words`, wrapping past [`WRAPPING_TIP_W`] (at the
+/// window's own scale, not a page's zoom), kept away as [`tip`] keeps one.
+pub fn wrapping_tip(
+    words: impl Into<gpui::SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let words = words.into();
+    tip(move |window, cx| {
+        let words = words.clone();
+        gpui_component::tooltip::Tooltip::element(move |_, _| {
+            gpui::div().max_w(WRAPPING_TIP_W).child(words.clone())
+        })
+        .build(window, cx)
+    })
 }
 
 /// What a tooltip kept away draws.

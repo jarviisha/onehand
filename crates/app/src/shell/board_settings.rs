@@ -44,7 +44,7 @@ impl Shell {
             let ask = Confirm {
                 id: "remove-board",
                 title: format!("Remove the board from {}?", name).into(),
-                description: "Its To do list goes; the issues stay open, in no list. Tasks \
+                description: "Its Backlog and To do go; the issues stay open, in no list. Tasks \
                               already started run on."
                     .into(),
                 act: "Remove",

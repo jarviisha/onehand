@@ -2,7 +2,7 @@
 //! on a copy of its folder the host keeps.
 
 use super::host_project::{PickHost, host_choices, host_menu};
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
@@ -75,7 +75,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
             vec![host.focus_handle(cx)],
             |shell, window, cx| shell.commit_offload(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             let pick = {
                 let weak = weak.clone();
                 Rc::new(move |host: String, window: &mut Window, cx: &mut App| {
@@ -95,8 +95,9 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 },
                 cx,
             );
-            content
-                .child(title_row(title.clone(), cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(modes)
                 .child(
                     div()
@@ -118,7 +119,8 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 ))
                 .when_some(error.clone(), |form, why| {
                     form.child(div().text_xs().text_color(danger).child(why))
-                })
+                });
+            super::form(content, "offload-form", title.clone(), body, window, cx)
         })
         .footer(
             footer_row()

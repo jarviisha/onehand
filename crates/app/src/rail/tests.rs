@@ -902,3 +902,58 @@ mod strain {
         wide.quit();
     }
 }
+
+/// Tab from *New session* walks each page's row in turn and then lands on the
+/// session list, where the arrows take over: none is reached by the pointer
+/// alone.
+#[gpui::test]
+fn tab_walks_the_page_rows_then_the_list(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("rail-tab");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let draw = |cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    draw(cx);
+    let (new, pages, list) = cx.update(|_, cx| {
+        let rail = shell.read(cx).rail_state();
+        (
+            rail.new_focus.clone(),
+            rail.page_focus.clone(),
+            rail.focus.clone(),
+        )
+    });
+    cx.update(|window, cx| new.focus(window, cx));
+    draw(cx);
+    let mut reached = Vec::new();
+    for _ in 0..40 {
+        cx.simulate_keystrokes("tab");
+        draw(cx);
+        let at = cx.update(|window, _| {
+            pages
+                .iter()
+                .position(|f| f.is_focused(window))
+                .or_else(|| list.is_focused(window).then_some(pages.len()))
+        });
+        if let Some(at) = at {
+            reached.push(at);
+            if at == pages.len() {
+                break;
+            }
+        }
+    }
+    assert_eq!(
+        reached,
+        (0..=pages.len()).collect::<Vec<_>>(),
+        "Tab reaches each page's row in order, then the list"
+    );
+    // With a page on screen there is no session or project showing; the
+    // list still rings a row it draws, so the keys can see where they are.
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_tasks(None, window, cx)));
+    cx.update(|window, cx| list.focus(window, cx));
+    draw(cx);
+    let at = cx.update(|_, cx| shell.read(cx).rail_cursor(cx));
+    assert!(at.is_some(), "the list rings a row while a page shows");
+    let _ = std::fs::remove_dir_all(dir);
+}

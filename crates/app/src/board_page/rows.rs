@@ -210,10 +210,10 @@ pub(super) fn task_line(row: &Row, column: &str) -> String {
         return row.at.clone();
     }
     let word = match row.group.section() {
-        Section::NeedsAttention => Some("Needs attention"),
-        Section::Running => Some("Running"),
-        Section::Queued => Some("Queued"),
         Section::Finished => None,
+        section @ (Section::NeedsAttention | Section::Running | Section::Queued) => {
+            Some(section.heading())
+        }
     };
     let at = match &row.waits {
         Some(waits) => Some(waits.as_str()),

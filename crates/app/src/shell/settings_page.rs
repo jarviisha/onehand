@@ -85,6 +85,12 @@ impl Shell {
         self.settings_page
     }
 
+    /// The view that draws Settings, for a test to read its nav from.
+    #[cfg(test)]
+    pub(crate) fn settings_view(&self) -> &gpui::Entity<crate::settings::SettingsView> {
+        &self.settings_view
+    }
+
     /// The project the Projects page shows: the one picked while the window
     /// still offers it, else the first it offers.
     pub(crate) fn settings_project(&self, _cx: &App) -> Option<std::path::PathBuf> {
