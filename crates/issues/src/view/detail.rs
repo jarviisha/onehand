@@ -54,6 +54,9 @@ pub(super) struct Doing {
     /// On the Issues page, where the issue stands in the list and the way to
     /// close it, at the end of the trail.
     pub(super) nav: Option<AnyElement>,
+    /// *Add to board*, while the issue's project has a board: offered, or
+    /// refused for the reason given.
+    pub(super) board: Option<Result<(), String>>,
 }
 
 /// The sections an issue's head switches between: what it says, everything

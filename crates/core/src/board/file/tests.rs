@@ -244,3 +244,40 @@ fn a_version_two_board_breaking_this_versions_rules_is_unreadable() {
         BoardLoad::Found(_) | BoardLoad::Missing => panic!("read"),
     }
 }
+
+/// A version 3 board read and written again is of this version, all it
+/// held kept.
+#[test]
+fn a_version_three_board_is_written_again_as_version_four() {
+    let dir = scratch("third");
+    let mut old = made();
+    old.schema_version = 3;
+    save_blocking(&dir, Some(&old)).unwrap();
+    let BoardLoad::Found(board) = load_from(&dir) else {
+        panic!("not read back")
+    };
+    assert_eq!(board.schema_version, 4);
+    save_blocking(&dir, Some(&board)).unwrap();
+    let BoardLoad::Found(again) = load_from(&dir) else {
+        panic!("not read again")
+    };
+    assert_eq!(
+        again,
+        Board {
+            schema_version: 4,
+            ..old
+        }
+    );
+}
+
+#[test]
+fn a_backlog_round_trips() {
+    let dir = scratch("backlog");
+    let board = made().added(7, 5).added(8, 6);
+    save_blocking(&dir, Some(&board)).unwrap();
+    let BoardLoad::Found(read) = load_from(&dir) else {
+        panic!("not read back")
+    };
+    assert_eq!(read, board);
+    assert_eq!(read.backlog().len(), 2);
+}

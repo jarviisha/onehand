@@ -1,8 +1,9 @@
 //! A look at a board of any columns, decided whole: the closed issues no
-//! task works dropped, the entries ready to move on that move on by
-//! themselves moved, and the entries waiting in a column that starts on
-//! entry started, within the team's places and each workflow's first-step
-//! room. What the look decides, the board's drive writes and carries out.
+//! task works dropped, from the Backlog as from a column, the entries ready
+//! to move on that move on by themselves moved, and the entries waiting in
+//! a column that starts on entry started, within the team's places and each
+//! workflow's first-step room. Nothing in the Backlog starts or moves by
+//! itself. What the look decides, the board's drive writes and carries out.
 
 use super::model::{Board, Column};
 use super::{Entry, MovesOn, Starts, Work};
@@ -56,6 +57,7 @@ pub(crate) fn look(
     let workable =
         |issue: u64| (issues.get(issue)).is_some_and(|i| i.open() && issues.workable(i, forge));
     let mut board = board.clone();
+    board.backlog.retain(|e| e.task.is_some() || open(e.issue));
     for column in &mut board.columns {
         column.entries.retain(|e| e.task.is_some() || open(e.issue));
     }

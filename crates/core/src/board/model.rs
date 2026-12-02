@@ -1,6 +1,5 @@
-//! A project's board as it is kept: its columns between the Backlog, which
-//! is the tracker's and not kept, and Done, each column's issues in the
-//! person's order.
+//! A project's board as it is kept: the Backlog a person adds issues to,
+//! its columns, and Done, each holding its issues in the person's order.
 //!
 //! Any columns a person defines are read at this version. A board of an
 //! earlier version is read only in the shape it had then: To do, a person's
@@ -10,7 +9,11 @@
 use serde::{Deserialize, Serialize};
 
 /// The version of the board file this build writes and reads.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
+
+/// The version a board was written at before it kept a Backlog: read with
+/// an empty one, all else as it is.
+const THIRD_VERSION: u32 = 3;
 
 /// The version a board was written at while it had To do and one work
 /// column alone: read as it is.
@@ -43,6 +46,9 @@ pub struct Board {
     pub team: u8,
     /// Between the Backlog and Done, in order.
     pub columns: Vec<Column>,
+    /// The issues a person added that no column holds, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub backlog: Vec<Entry>,
     /// What is done, newest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub done: Vec<Entry>,
@@ -145,6 +151,7 @@ impl Board {
                     entries: Vec::new(),
                 },
             ],
+            backlog: Vec::new(),
             done: Vec::new(),
         }
     }
@@ -214,7 +221,7 @@ impl Board {
     /// Whether this build can keep the board: its version, and the one shape
     /// it knows.
     pub(crate) fn shape(&self) -> Result<(), String> {
-        let known = [FIRST_VERSION, SECOND_VERSION, SCHEMA_VERSION];
+        let known = [FIRST_VERSION, SECOND_VERSION, THIRD_VERSION, SCHEMA_VERSION];
         if !known.contains(&self.schema_version) {
             return Err(format!(
                 "it was written as version {}, and this build of onehand reads version \
@@ -222,7 +229,7 @@ impl Board {
                 self.schema_version
             ));
         }
-        if self.schema_version == SCHEMA_VERSION {
+        if [THIRD_VERSION, SCHEMA_VERSION].contains(&self.schema_version) {
             return self.any_shape();
         }
         let known = match self.columns.as_slice() {
@@ -272,10 +279,11 @@ impl Board {
 
     /// The board at this version once read: one of version two is one of
     /// this version in a single shape, its work column's entries already
-    /// naming their tasks, so it changes as any board of this version does.
+    /// naming their tasks, so it changes as any board of this version does;
+    /// one of version three is one of this version with an empty Backlog.
     /// One of version one waits for its tasks to be taken up.
     pub(crate) fn read_up(mut self) -> Board {
-        if self.schema_version == SECOND_VERSION {
+        if [SECOND_VERSION, THIRD_VERSION].contains(&self.schema_version) {
             self.schema_version = SCHEMA_VERSION;
         }
         self
@@ -305,6 +313,16 @@ impl Board {
     /// What is done, newest first.
     pub fn done(&self) -> &[Entry] {
         &self.done
+    }
+
+    /// The Backlog, in the person's order.
+    pub fn backlog(&self) -> &[Entry] {
+        &self.backlog
+    }
+
+    /// Whether `issue` stands in the Backlog.
+    pub(crate) fn in_backlog(&self, issue: u64) -> bool {
+        self.backlog.iter().any(|e| e.issue == issue)
     }
 
     /// Whether the board holds task `task`: one of its columns names it. One
@@ -343,9 +361,11 @@ impl Board {
         board
     }
 
-    /// The board with `issue` in no column and not in Done.
+    /// The board with `issue` on no entry: not in the Backlog, in no column
+    /// and not in Done.
     pub(crate) fn removed(&self, issue: u64) -> Board {
         let mut board = self.clone();
+        board.backlog.retain(|e| e.issue != issue);
         for column in &mut board.columns {
             column.entries.retain(|e| e.issue != issue);
         }

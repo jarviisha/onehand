@@ -77,6 +77,15 @@ fn add_todo_appends_once() {
 }
 
 #[test]
+fn add_todo_leaves_an_issue_in_the_backlog() {
+    let mut d = drive_with_todo(&[]);
+    let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
+    assert!(d.add_todo(&id(), 7, now()).is_empty());
+    assert!(todo_of(&d).is_empty());
+    assert_eq!(backlog_of(&d), [7]);
+}
+
+#[test]
 fn set_team_clamps() {
     let mut d = drive_with_todo(&[]);
     let _ = d.set_team(&id(), 0);
@@ -304,4 +313,84 @@ fn column_holding_names_the_column_whose_entry_names_the_task() {
     let name = d.board(&id()).unwrap().columns[1].name.clone();
     assert_eq!(d.column_holding("t"), Some(name.as_str()));
     assert_eq!(d.column_holding("other"), None);
+}
+
+fn reads(fx: &[Effect]) -> bool {
+    fx.iter().any(|e| match e {
+        Effect::ReadIssues { .. } => true,
+        Effect::Write(_)
+        | Effect::Arm { .. }
+        | Effect::Changed(_)
+        | Effect::Signal(_)
+        | Effect::GivePlace { .. }
+        | Effect::Start { .. }
+        | Effect::NextRun { .. }
+        | Effect::CloseIssue { .. }
+        | Effect::Held { .. } => false,
+    })
+}
+
+fn backlog_of(d: &BoardDrive) -> Vec<u64> {
+    (d.board(&id()).unwrap().backlog().iter())
+        .map(|e| e.issue)
+        .collect()
+}
+
+#[test]
+fn add_writes_the_issue_into_the_backlog_and_looks() {
+    let mut d = drive_with_todo(&[4]);
+    let fx = d.add(&id(), 7, Ok(()), now()).unwrap();
+    assert!(reads(&fx));
+    let w = write_of(fx);
+    assert!(w.board.unwrap().in_backlog(7));
+    assert_eq!(backlog_of(&d), [7]);
+}
+
+#[test]
+fn add_refuses_three_ways() {
+    let mut d = drive_with_todo(&[4]);
+    let why = "Only an open issue can go on the board".to_string();
+    assert_eq!(d.add(&id(), 7, Err(why.clone()), now()).err().unwrap(), why);
+    assert_eq!(
+        d.add(&id(), 4, Ok(()), now()).err().unwrap(),
+        "#4 is already on the board"
+    );
+    let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
+    assert_eq!(
+        d.add(&id(), 7, Ok(()), now()).err().unwrap(),
+        "#7 is already on the board"
+    );
+    assert_eq!(
+        drive().add(&id(), 7, Ok(()), now()).err().unwrap(),
+        "There is no board here"
+    );
+}
+
+#[test]
+fn back_refuses_while_its_task_works_and_else_writes() {
+    let mut d = drive_with_todo(&[4]);
+    assert_eq!(
+        d.back(&id(), 4, None, true, now()).err().unwrap(),
+        "It is at work: Stop it first"
+    );
+    let fx = d.back(&id(), 4, None, false, now()).unwrap();
+    assert!(reads(&fx));
+    assert_eq!(backlog_of(&d), [4]);
+    assert!(todo_of(&d).is_empty());
+}
+
+#[test]
+fn unbinding_asks_over_a_backlog_alone() {
+    let mut d = drive_with_todo(&[]);
+    let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
+    assert!(d.unbinding_asks(&id()));
+}
+
+#[test]
+fn a_board_made_again_starts_with_an_empty_backlog() {
+    let mut d = drive_with_todo(&[]);
+    let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
+    let _ = d.unbind(&id());
+    let _ = d.bind(&id(), Some(&flow(Place::Worktree)), now()).unwrap();
+    assert!(backlog_of(&d).is_empty());
 }

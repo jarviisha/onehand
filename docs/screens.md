@@ -393,7 +393,11 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page.
+  on the Issues page. Here and in the Issues page's issue panel alike, while its project has a
+  board, ⋯ offers *Add to board*, which puts it last in the Backlog; it refuses (muted, the
+  reason in its tooltip anywhere on the row) while the board cannot be read (*Its board cannot be
+  read: …*), the issue is on the board (*On the board*), or it cannot go on one (closed, or
+  brought in from a forge no longer in step). A project with no board offers none.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.
 - On a project on a host, the Workbench offers the Editor (with Files) only, and says *Attaching to
   <host>…* or a standing failure with *Try again* until the host answers; the terminal dock shows
@@ -613,18 +617,27 @@ room and leaves the terminal as it is.
   pressed). A row waiting on a person draws its one act as a button beside its `⋯`: *Start*, *Move to
   <column>*, *Move to Done*. Its `⋯` and right-click offer, in order, *Show task* and the Tasks page's
   acts but *Dismiss* (with a task), *Show issue*, that act, *Move to <next>*, *Move back to <previous>*, *Move to
-  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog*, or *Remove
-  from board* with a task, in the danger ink; while its task works the moves are listed refusing,
-  and one into a full column refuses. A Backlog row's `⋯` offers *Show issue* and *Move to <first
-  column>*; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog* or
-  *Remove from board*. *Show
-  issue* shows the issue in the Workbench's Issues mode. Every row
+  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog* and *Remove from
+  board*, the last in the danger ink; while its task works the moves are listed refusing,
+  and one into a full column refuses. The Backlog holds the issues a person added, in their order, each
+  its issue's row (its title over `#N`), even when its entry keeps a task; its head ends in *Add
+  issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
+  in a slot of one width, and the title, cut to the menu's width, whole in its tooltip), 50 at
+  most, then *N more: add them from the issue*, or *No open issue to add*; while the issues are
+  read, or could not be, it refuses, saying why in its tooltip, and a line along the page's foot
+  says how the read stands (*Reading the issues…*, or why the file could not be read, in
+  the danger ink) while rows show `#N` for their titles. Picking one adds it last. An empty Backlog
+  says *No issues yet*. A Backlog row's `⋯` offers *Show
+  issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
+  danger ink; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog*
+  and *Remove from board*. *Show issue* shows the issue in the Workbench's Issues mode. Every row
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
-  that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
+  that row, onto a column elsewhere last, onto the Backlog back there (before the row it lands on,
+  else last, its task kept), onto Done into Done.
   Where it would land is marked while it is held: a line in the `ring` ink along the top of the
   row it would land before, or under a column's last row where a drop puts it last (not past the column's cap, where the
   last row drawn is not its last); none where a
-  drop there would leave the issue where it is. A column with no rows, the Backlog and Done fill
+  drop there would leave the issue where it is. A column or the Backlog with no rows, and Done, fill
   with the hover step instead. Held near the board's left or right edge, within it, it scrolls the
   board that way until it leaves the edge or the board ends. A refused
   drop says why in a notification. Empty columns say so (*Nothing here*, *Nothing done yet*); a board on a host says
