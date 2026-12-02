@@ -210,3 +210,92 @@ fn enter_on_a_refused_entry_keeps_the_form_and_what_was_typed(cx: &mut gpui::Tes
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A form taller than the window scrolls to its last field, its frame inside
+/// the dialog and the dialog inside the window, its footer still there: in
+/// the smallest window, the agent form for another agent ran past the
+/// window's foot and the wheel moved nothing.
+#[gpui::test]
+fn a_form_taller_than_the_window_scrolls_to_its_end(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::strain::{NARROWEST, SHORT_WINDOW_H, SLACK, assert_inside, bounds};
+    use crate::shell::rig::{folder, shell};
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point, px, size};
+    let dir = folder("dialog-form-scrolls");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    cx.simulate_resize(size(NARROWEST, SHORT_WINDOW_H));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_agent_form(None, window, cx);
+            shell.set_agent_kind(None, window, cx);
+        })
+    });
+    cx.run_until_parked();
+    let window =
+        cx.update(|window, _| gpui::Bounds::new(point(px(0.), px(0.)), window.viewport_size()));
+    let dialog = bounds(cx, "dialog-0");
+    let (frame, column) = (bounds(cx, "agent-form-frame"), bounds(cx, "agent-form"));
+    assert_inside(dialog, window, "the dialog");
+    assert_inside(frame, dialog, "the form's frame");
+    assert!(
+        frame.size.height > px(0.),
+        "the frame holds its room: {frame:?}"
+    );
+    assert!(
+        column.size.height > frame.size.height + SLACK,
+        "the form is taller than its room here, or this test holds nothing: \
+         {column:?} in {frame:?}"
+    );
+    cx.simulate_event(ScrollWheelEvent {
+        position: frame.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100_000.))),
+        modifiers: Modifiers::none(),
+        touch_phase: TouchPhase::Moved,
+    });
+    cx.run_until_parked();
+    let column = bounds(cx, "agent-form");
+    assert!(
+        (column.bottom() - frame.bottom()).abs() <= SLACK,
+        "scrolled to its end, the form's last field stands in its frame: \
+         {column:?} in {frame:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Every dialog here builds its content through `form`, so its body scrolls
+/// in a short window. One built on the library's content alone is a column
+/// that never shrinks, and is cut off at the window's foot.
+#[test]
+fn every_dialog_builds_its_content_through_form() {
+    // Assembled at run time so this test is not a match for itself.
+    let (built, call) = (format!(".{}(", "content"), format!("{}(", "form"));
+    let calls = |text: &str| {
+        text.match_indices(&call)
+            .filter(|(at, _)| {
+                let before = text[..*at].chars().next_back();
+                !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    && !text[..*at].ends_with("fn ")
+            })
+            .count()
+    };
+    for (file, text) in [
+        ("dialogs.rs", include_str!("../dialogs.rs")),
+        ("dialogs/agent.rs", include_str!("agent.rs")),
+        ("dialogs/branch.rs", include_str!("branch.rs")),
+        ("dialogs/build_host.rs", include_str!("build_host.rs")),
+        ("dialogs/column.rs", include_str!("column.rs")),
+        ("dialogs/host_project.rs", include_str!("host_project.rs")),
+        ("dialogs/offload.rs", include_str!("offload.rs")),
+        ("dialogs/route.rs", include_str!("route.rs")),
+        (
+            "workflows_page/prompt_dialog.rs",
+            include_str!("../workflows_page/prompt_dialog.rs"),
+        ),
+    ] {
+        let (dialogs, forms) = (text.matches(&built).count(), calls(text));
+        assert_eq!(
+            dialogs, forms,
+            "{file}: {dialogs} dialogs built, {forms} through `form`; give each \
+             content builder `form(content, ..)`, or its body runs past a short window"
+        );
+    }
+}

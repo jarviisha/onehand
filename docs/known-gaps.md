@@ -24,6 +24,12 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   at its own size, so *Change scope* in the Plugins mode's ⋯ stands a step over the rows around
   it. Fixing it means submenus of the app's own. For the same reason a group's heading in a menu
   stands as tall as a row: the library sets that height on every row drawn as an element.
+- **A form dialog's body does not follow the keyboard.** In a window too short for the form, its
+  body scrolls with the wheel, but Tab to a field under the cut leaves that field out of view,
+  and a refusal or a blocking line said at the body's end appears there without being scrolled
+  to. A list inside the form (a host's folders) scrolls the form with it under the wheel. The
+  library's inputs never ask to be scrolled into view, and gpui hands a wheel to every box that
+  scrolls under the pointer.
 - **A long menu's scrollbar lies over the ends of its rows.** The library lays the thumb over a
   scrolling menu's rows itself (a session's history, the Issues page's label filters), where
   every other scrolling region keeps a lane clear for it. Fixing it means a menu of the app's own.
@@ -94,11 +100,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   there is something to do it says so in words; none offers the button that does it.
 - **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
   the frame the work starts, so a read that answers within a frame or two flashes its line.
-- **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
-  `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
-  a host, a column, a build host, a branch, a route or an offload. At the smallest window,
-  *Add an agent* for another agent hides *Arguments* and *Environment* out of reach; its
-  footer stays in view. The dialog that starts a run measures its room and scrolls its form.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports every
   step as pending until it ends, so pending reads as running, and a step that is truly queued
   shimmers with the rest.
