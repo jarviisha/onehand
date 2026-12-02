@@ -363,12 +363,18 @@ room and leaves the terminal as it is.
   with a line under it: the search, a bare field with no clearing cross filling the bar's height
   and framed by the bar's lines above and below, with no line between it and the label picker
   (text running past its end fades into the filters, always standing at the field's end), the
-  filters centred in the bar, while the search or a label narrows the list *Clear filters*
+  filters centred in the bar, while the search, a label or a state is set *Clear filters*
   (secondary, the one way to clear them), and *New issue* (its `+` and its word, primary,
   secondary while the form holds that) at the end; when narrow the search shrinks to its floor, then the label picker
   gives way (its name truncating), *New issue* keeps only its `+` (its name in its tooltip), and
   the filters never wrap, so nothing in the bar is ever cut off; a filter picked while the issue shows alone shows the list. Over
-  the rows, *Open* and *Closed* with their counts; *Showing N of M open issues* at the list's end
+  the rows, *Open* and *Closed* with their counts, then at the row's end, in a slot as wide as
+  its widest pick, a picker narrowing the open issues to one state (*Any state* while it
+  narrows nothing, then *New*, *Ready*, *In progress*, *In review*), ending a line of its own
+  under the switch where the list is too narrow for both; it stays while *Closed* is chosen,
+  keeping its place and its pick for the return, and refuses (*Closed issues have no open
+  state*); *Clear filters* clears it, and a switch of project keeps it while the label goes;
+  the list is never narrower than the switch with its counts whole; *Showing N of M open issues* at the list's end
   while it is narrowed, *No issues match* when nothing is left. `↑`/`↓` step the list as on the
   Issues page (where the list shows alone, the first press opens the row picked); Esc closes the
   form, else goes back from the issue to the list where the two show one at a time. A row's meta
@@ -380,7 +386,8 @@ room and leaves the terminal as it is.
 - The Issues tab's issue: a trail (project › reference, linked to its forge, or *Draft*) with its
   actions (the next one secondary, one other a ghost, ⋯; here and on the Issues page, *New
   issue* holds the view's primary);
-  its tags (a neutral state badge, labels); the title, large; one line of facts; where its work
+  its tags (its state, a picker naming it in its words, *New*, *Ready*, *In progress*,
+  *In review*, *Done* or *Dropped*, on the set picker's fill with its caret; then labels); the title, large; one line of facts; where its work
   stands, when a task works it (what it waits on, in the warning ink while it needs a person and
   muted once the work is over and the issue closed; *Closed while its task still works* over it
   for a closed issue whose task is still active; then, in meta text, the task's workflow and where
@@ -393,7 +400,11 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page. Here and in the Issues page's issue panel alike, while its project has a
+  on the Issues page. Here and in the Issues page's issue panel alike, the state's picker opens the
+  six states, the four open ones, a separator, then *Done* and *Dropped*, the current one checked;
+  picking one marks it, picking the current one writes nothing; ⋯ holds no *Close issue*, and a
+  closed issue's actions no *Reopen issue*: the picker is the one way to change the state. A
+  conflict's lines keep saying open and closed, the forge's words. While its project has a
   board, ⋯ offers *Add to board*, which puts it last in the Backlog; it refuses (muted, the
   reason in its tooltip anywhere on the row) while the board cannot be read (*Its board cannot be
   read: …*), the issue is on the board (*On the board*), or it cannot go on one (closed, or
@@ -665,11 +676,14 @@ room and leaves the terminal as it is.
   label.
 - *Issues*, a list page (`docs/ui-patterns.md`, *List pages*): a head (*Issues*, then *Refresh*
   and *New issue*, its primary, at the end); the row under it (the search, then *Open* and
-  *Closed* as choices, each its count in a badge after its word, then pickers for project and
-  label and *Clear filters* at the row's end), the two kept in place;
+  *Closed* as choices, each its count in a badge after its word, and on their line the state
+  picker (narrowing *Open* only, refusing under *Closed* as on the Issues tab); then pickers
+  for project and label and *Clear filters* at the row's end, wrapping once under the
+  choices when narrow), the two kept in place;
   the rows a table under a head naming each column (*Issue*, *Title*, *Labels*, *Project*,
   *Updated*) in the meta ink, drawn only while there are rows;
-  a row is its state mark (open in the success ink, closed in the closed ink), reference, title,
+  a row is its state mark (open in the success ink, closed in the closed ink, the state's name,
+  *Ready* or *Dropped*, in its tooltip and accessible name), reference, title,
   priority, the work's mark (the Issues tab's marks and words, standing alone after the priority
   with no `·`) and note, then its labels, project and age in slots at the end, the labels and project
   dropped first; *Showing N of M open issues* at the foot. *Reading the issues…* until the first

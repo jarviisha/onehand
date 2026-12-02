@@ -107,9 +107,9 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::CloseIssue { id, issue } => {
+            Effect::EnteredDone { id, issue, forge } => {
                 if let Some((root, file)) = local(&id, cx) {
-                    close_issue(&root, file, issue, cx);
+                    entered_done(root, file, issue, forge, cx);
                 }
             }
         }
@@ -603,22 +603,21 @@ fn next_run(
     .detach();
 }
 
-fn close_issue(root: &Path, file: PathBuf, number: u64, cx: &mut App) {
-    let change = Change::SetOpen {
-        number,
-        open: false,
-    };
-    let at = root.to_path_buf();
+/// Write that issue `number` entered Done, `forge` being the name of the
+/// forge the board read its issues with: what that comes to is the change's.
+fn entered_done(root: PathBuf, file: PathBuf, number: u64, forge: Option<String>, cx: &mut App) {
+    let change = Change::BoardDone { number, forge };
+    let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {
-            let note = crate::toast::failed(&format!("Closing #{number} on the board"), why);
+            let note = crate::toast::failed(&format!("Entering #{number} into Done"), why);
             if let Some((window, _)) = crate::windows::holding_root(&at, cx).into_iter().next() {
                 let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
             }
         }
     };
     onehand_issues::write(
-        root,
+        &root,
         file,
         change,
         crate::features::connectors(),

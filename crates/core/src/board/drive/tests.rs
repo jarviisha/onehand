@@ -53,7 +53,7 @@ fn write_of(fx: Vec<Effect>) -> Box<BoardWrite> {
             | Effect::GivePlace { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::CloseIssue { .. }
+            | Effect::EnteredDone { .. }
             | Effect::Held { .. } => None,
         })
         .expect("a write")
@@ -179,7 +179,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. }
+        | Effect::EnteredDone { .. }
         | Effect::Held { .. } => false,
     });
     let said = fx.iter().any(|e| match e {
@@ -192,7 +192,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. }
+        | Effect::EnteredDone { .. }
         | Effect::Held { .. } => false,
     });
     assert!(changed && said);
@@ -212,7 +212,7 @@ fn set_team_waits_then_writes_once() {
                 | Effect::GivePlace { .. }
                 | Effect::Start { .. }
                 | Effect::NextRun { .. }
-                | Effect::CloseIssue { .. }
+                | Effect::EnteredDone { .. }
                 | Effect::Held { .. } => None,
             })
             .expect("a wait")
@@ -271,7 +271,7 @@ fn a_change_says_changed() {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. }
+        | Effect::EnteredDone { .. }
         | Effect::Held { .. } => false,
     }));
 }
@@ -325,7 +325,7 @@ fn reads(fx: &[Effect]) -> bool {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. }
+        | Effect::EnteredDone { .. }
         | Effect::Held { .. } => false,
     })
 }

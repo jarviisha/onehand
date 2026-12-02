@@ -126,7 +126,6 @@ impl Shell {
             Act::WorkHere
             | Act::OpenWorkingSession
             | Act::Edit
-            | Act::ReopenIssue
             | Act::OpenPullRequest
             | Act::OpenBranch
             | Act::Refresh => return,

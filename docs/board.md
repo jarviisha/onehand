@@ -121,9 +121,14 @@ limits only narrow a look, never raise the team.
   the board) is not the board's: it moves nothing and closes nothing.
 - **A run that ends done** marks its entry done, and the look that follows moves it on as its
   column says.
-- **Entering Done closes the issue** when the project's own tracker keeps it, by a move by itself
-  or by a person. An issue kept in step with a forge is left open: the pull request's merge closes
-  it there (`board::after_end`). Nothing closes it again later: a person may have reopened it.
+- **Entering Done closes the issue as *Done***, by a move by itself or by a person, whether or not
+  a run just ended (`Change::BoardDone`, which the board asks for with `Effect::EnteredDone`,
+  naming the forge it read the issues with). An
+  issue kept in step with a forge and linked to it is left open at *In review* instead (one never
+  published there is closed as *Done*, having no close to wait for): the pull request's merge
+  closes it there, and the next sync brings *Done*. Entering Done is later than any mark a person
+  made while the issue was on its way there, and stands over it; an issue already closed (a person
+  dropped it, say) is left alone. Nothing closes it again later: a person may have reopened it.
 - **A task a person stopped or took over stays in its column**, holding its issue, and its place on
   the team frees, so the board looks again. A task that ended without finishing (failed, ran out,
   timed out, or lost its agent or session) stays there too, under *Needs attention*, and the board

@@ -1065,3 +1065,25 @@ fn review_verdict_is_for_sessions_only() {
     // Not a schedule's to give: only a review's run grants it.
     assert!(!tool_names().contains(&"review_verdict"));
 }
+
+/// `list_issues` says each open issue with its state; the closed are left
+/// out, and none open says so.
+#[test]
+fn list_issues_says_each_open_issue_with_its_state() {
+    let kept: crate::issues::Issues = serde_json::from_str(
+        r#"{"next": 4, "issues": [
+            {"number": 1, "title": "Add search"},
+            {"number": 2, "title": "Old draft", "open": false},
+            {"number": 3, "title": "Fix the build", "open_as": "ready"}
+        ]}"#,
+    )
+    .unwrap();
+    let said = open_issues(&kept);
+    assert!(said.contains("#3 — Fix the build — Ready"), "{said}");
+    assert!(said.contains("#1 — Add search — New"), "{said}");
+    assert!(!said.contains("Old draft"), "{said}");
+    assert_eq!(
+        open_issues(&crate::issues::Issues::default()),
+        "No open issue in this project"
+    );
+}

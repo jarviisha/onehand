@@ -65,7 +65,7 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
             | Effect::GivePlace { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::CloseIssue { .. }
+            | Effect::EnteredDone { .. }
             | Effect::Held { .. }) => rest.push(other),
         }
     }
@@ -126,7 +126,7 @@ fn said(fx: &[Effect]) -> Vec<String> {
             Effect::NextRun {
                 issue, task, run, ..
             } => format!("next {issue} of {task} as {run}"),
-            Effect::CloseIssue { issue, .. } => format!("close {issue}"),
+            Effect::EnteredDone { issue, .. } => format!("entered {issue}"),
             Effect::Held { .. } => "held".into(),
         })
         .collect()
@@ -385,7 +385,7 @@ fn a_done_end_moves_the_entry_to_done_and_closes_once() {
     assert!(d.board(&id()).unwrap().work()[0].done, "done in its column");
     let fx = read(&mut d, issues(&[4], &[]), facts(0));
     assert!(
-        said(&fx).contains(&"close 4".to_string()),
+        said(&fx).contains(&"entered 4".to_string()),
         "{:?}",
         said(&fx)
     );
@@ -405,19 +405,19 @@ fn done_and_moved(d: &mut BoardDrive, open: &[u64], closed: &[u64]) -> Vec<Effec
     land(d, fx)
 }
 
+/// Entering Done is said once, whatever the issue's state: what it comes
+/// to is the issues file's.
 #[test]
-fn a_closed_issue_is_not_closed_again() {
+fn an_issue_already_closed_enters_done_once() {
     let mut d = started(4);
     let fx = done_and_moved(&mut d, &[], &[4]);
-    assert!(
-        said(&fx).iter().all(|e| !e.starts_with("close")),
-        "{:?}",
-        said(&fx)
-    );
+    let entered = said(&fx).iter().filter(|e| *e == "entered 4").count();
+    assert_eq!(entered, 1, "{:?}", said(&fx));
+    assert!(read(&mut d, issues(&[], &[4]), facts(0)).is_empty());
 }
 
 #[test]
-fn a_synced_issue_is_left_open() {
+fn an_issue_kept_in_step_enters_done_once() {
     let mut d = started(4);
     let _ = {
         let fx = ended(&mut d, 4, "id0", Outcome::Done);
@@ -435,11 +435,23 @@ fn a_synced_issue_is_left_open() {
         },
         now(),
     );
-    assert!(
-        said(&fx).iter().all(|e| !e.starts_with("close")),
-        "{:?}",
-        said(&fx)
-    );
+    let fx = land(&mut d, fx);
+    let entered = said(&fx).iter().filter(|e| *e == "entered 4").count();
+    assert_eq!(entered, 1, "{:?}", said(&fx));
+    // It carries the forge the look read the issues with.
+    let carried = fx.iter().find_map(|e| match e {
+        Effect::EnteredDone { forge, .. } => Some(forge.clone()),
+        Effect::Write(_)
+        | Effect::Arm { .. }
+        | Effect::Changed(_)
+        | Effect::Signal(_)
+        | Effect::ReadIssues { .. }
+        | Effect::GivePlace { .. }
+        | Effect::Start { .. }
+        | Effect::NextRun { .. }
+        | Effect::Held { .. } => None,
+    });
+    assert_eq!(carried, Some(Some(forge.name().to_string())));
 }
 
 #[test]
@@ -527,7 +539,7 @@ fn a_start_left_on_the_board_by_a_failed_write_waits_for_the_next() {
             | Effect::GivePlace { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::CloseIssue { .. }
+            | Effect::EnteredDone { .. }
             | Effect::Held { .. } => None,
         })
         .unwrap();
@@ -664,7 +676,7 @@ fn a_done_end_closes_with_no_window() {
     f.window = false;
     let fx = read(&mut d, issues(&[4], &[]), f);
     assert!(
-        said(&fx).contains(&"close 4".to_string()),
+        said(&fx).contains(&"entered 4".to_string()),
         "{:?}",
         said(&fx)
     );

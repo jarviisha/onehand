@@ -8,11 +8,10 @@ use super::IssuesView;
 use super::detail::Doing;
 use super::work::PrRead;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
-    Window, div,
+    AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
+    div,
 };
 use gpui_component::button::Button;
-use gpui_component::menu::PopupMenu;
 use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::LocalIssue;
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
@@ -69,7 +68,7 @@ impl IssuesView {
 }
 
 /// The actions, at the end of the title's row: the first that has a button,
-/// then ⋯ for the rest, *Edit* among them, and for the issue itself.
+/// then ⋯ for the rest, *Edit* among them.
 pub(super) fn actions(
     root: &Path,
     issue: &LocalIssue,
@@ -87,7 +86,7 @@ pub(super) fn actions(
         .chain(next.secondary.clone())
         .filter(|act| *act != Act::OpenBranch)
         .collect();
-    // *Edit* lives in ⋯, beside what is done to the issue.
+    // *Edit* lives in ⋯, never in a button of its own.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
@@ -114,7 +113,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
     match act {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
-        Act::Edit | Act::ReopenIssue => None,
+        Act::Edit => None,
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -199,7 +198,6 @@ impl Pressed {
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
-            Act::ReopenIssue => view.set_open(number, true, cx),
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -235,10 +233,74 @@ impl Pressed {
     }
 }
 
-/// The ⋯ menu: the secondary actions that did not get a button, publishing,
-/// where the issue lives on its forge, and closing it. Closing is here
-/// rather than a button of its own because a bare *Close* beside an issue
-/// reads as closing the view.
+/// One row of the ⋯ menu, in the order drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum MoreRow {
+    Act(Act),
+    AddToBoard,
+    /// *Add to board*, refused for the reason given.
+    BoardRefused(String),
+    /// *Publish to* the forge named.
+    Publish(&'static str),
+    OpenInIssues,
+    Separator,
+    /// *Open on* the forge named.
+    OpenOnForge(String),
+    CopyLink,
+}
+
+impl MoreRow {
+    /// The row's words; none for a separator.
+    pub(super) fn said(&self) -> Option<String> {
+        Some(match self {
+            // A menu row has no tooltip: *Work here* says what it does in its
+            // own words.
+            MoreRow::Act(Act::WorkHere) => "Work here: a session on this checkout".into(),
+            MoreRow::Act(act) => act.label().into(),
+            MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to board".into(),
+            MoreRow::Publish(forge) => {
+                format!("Publish to {forge}: open it there and keep the two in step")
+            }
+            MoreRow::OpenInIssues => "Open in Issues".into(),
+            MoreRow::Separator => return None,
+            MoreRow::OpenOnForge(forge) => format!("Open on {forge}"),
+            MoreRow::CopyLink => "Copy link".into(),
+        })
+    }
+}
+
+/// What the ⋯ menu holds: the acts that got no button, *Add to board* while
+/// the project has a board, publishing, the way to the Issues page from the
+/// tab, then where the issue lives on its forge, parted from what is above
+/// it. Its state is the state picker's to change, never this menu's.
+pub(super) fn more_rows(
+    overflow: &[Act],
+    board: Option<&Result<(), String>>,
+    publish_to: Option<&'static str>,
+    in_tab: bool,
+    forge: Option<&str>,
+) -> Vec<MoreRow> {
+    let mut rows: Vec<MoreRow> = overflow.iter().copied().map(MoreRow::Act).collect();
+    match board {
+        Some(Ok(())) => rows.push(MoreRow::AddToBoard),
+        Some(Err(why)) => rows.push(MoreRow::BoardRefused(why.clone())),
+        None => {}
+    }
+    rows.extend(publish_to.map(MoreRow::Publish));
+    if in_tab {
+        rows.push(MoreRow::OpenInIssues);
+    }
+    if let Some(forge) = forge {
+        if !rows.is_empty() {
+            rows.push(MoreRow::Separator);
+        }
+        rows.push(MoreRow::OpenOnForge(forge.to_string()));
+        rows.push(MoreRow::CopyLink);
+    }
+    rows
+}
+
+/// The ⋯ menu, drawing [`more_rows`].
 fn more_menu(
     root: &Path,
     issue: &LocalIssue,
@@ -248,24 +310,20 @@ fn more_menu(
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let number = issue.number();
-    let open = issue.open();
     let forge = issue.link().map(|link| link.connector.clone());
     let view = cx.entity();
-    let overflow: Vec<(&'static str, Pressed)> = overflow
-        .into_iter()
-        .map(|act| {
-            // A menu row has no tooltip: *Work here* says what it does in
-            // its own words.
-            let said = match act {
-                Act::WorkHere => "Work here: a session on this checkout",
-                act => act.label(),
-            };
-            (said, Pressed::of(act, number, doing))
-        })
-        .collect();
-    let board = doing.board.clone();
     // The tab leads to the page, where there is room to read the issue.
-    let in_tab = !doing.page;
+    let rows = more_rows(
+        &overflow,
+        doing.board.as_ref(),
+        publish_to,
+        !doing.page,
+        forge.as_deref(),
+    );
+    let pressed: Vec<(Act, Pressed)> = overflow
+        .into_iter()
+        .map(|act| (act, Pressed::of(act, number, doing)))
+        .collect();
     let trigger = action("issue-more")
         .short_icon()
         .quiet_icon(false, cx)
@@ -277,104 +335,72 @@ fn more_menu(
     let id = SharedString::from(format!("issue-more-menu-{}-{number}", root.display()));
     div()
         .flex_none()
-        .child(menu_below(id, trigger, move |menu, _, _| {
-            let mut menu = menu;
-            for (said, pressed) in &overflow {
-                let (view, pressed) = (view.clone(), pressed.clone());
-                menu = menu.item(menu_item(*said).on_click(move |_, window, cx: &mut App| {
-                    let pressed = pressed.clone();
-                    view.update(cx, |view, cx| pressed.run(view, window, cx))
-                }));
-            }
-            match &board {
-                Some(Ok(())) => {
-                    let view = view.clone();
-                    menu = menu.item(menu_item("Add to board").on_click(
-                        move |_, window, cx: &mut App| {
+        .child(menu_below(id, trigger, move |mut menu, _, _| {
+            for row in &rows {
+                let said = row.said().unwrap_or_default();
+                let view = view.clone();
+                menu = match row {
+                    MoreRow::Act(act) => {
+                        let Some((_, pressed)) = pressed.iter().find(|(a, _)| a == act) else {
+                            continue;
+                        };
+                        let pressed = pressed.clone();
+                        menu.item(menu_item(said).on_click(move |_, window, cx: &mut App| {
+                            let pressed = pressed.clone();
+                            view.update(cx, |view, cx| pressed.run(view, window, cx))
+                        }))
+                    }
+                    MoreRow::AddToBoard => {
+                        menu.item(menu_item(said).on_click(move |_, window, cx: &mut App| {
                             view.update(cx, |view, cx| view.add_to_board(number, window, cx))
-                        },
-                    ));
-                }
-                Some(Err(why)) => {
-                    menu = menu.item(menu_refused("Add to board", why.clone()));
-                }
-                None => {}
+                        }))
+                    }
+                    MoreRow::BoardRefused(why) => menu.item(menu_refused(said, why.clone())),
+                    MoreRow::Publish(_) => {
+                        menu.item(menu_item(said).on_click(move |_, _, cx: &mut App| {
+                            view.update(cx, |view, cx| view.publish(number, cx))
+                        }))
+                    }
+                    MoreRow::OpenInIssues => menu.item(
+                        menu_item(said)
+                            .icon(Icon::new(IconName::Maximize))
+                            .on_click(move |_, window, cx: &mut App| {
+                                view.update(cx, |view, cx| view.open_in_issues(number, window, cx))
+                            }),
+                    ),
+                    MoreRow::Separator => menu.separator(),
+                    MoreRow::OpenOnForge(_) => menu.item(
+                        menu_item(said)
+                            .icon(Icon::new(IconName::ExternalLink))
+                            .on_click(move |_, _, cx: &mut App| {
+                                view.update(cx, |view, cx| {
+                                    view.with_url(number, |url, cx| cx.open_url(&url), cx)
+                                })
+                            }),
+                    ),
+                    MoreRow::CopyLink => {
+                        menu.item(menu_item(said).icon(Icon::new(IconName::Copy)).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |view, cx| {
+                                    view.with_url(
+                                        number,
+                                        |url, cx| {
+                                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                                url,
+                                            ))
+                                        },
+                                        cx,
+                                    )
+                                })
+                            },
+                        ))
+                    }
+                };
             }
-            if let Some(forge) = publish_to {
-                let view = view.clone();
-                menu = menu.item(
-                    menu_item(format!(
-                        "Publish to {forge}: open it there and keep the two in step"
-                    ))
-                    .on_click(move |_, _, cx: &mut App| {
-                        view.update(cx, |view, cx| view.publish(number, cx))
-                    }),
-                );
-            }
-            if in_tab {
-                let view = view.clone();
-                menu = menu.item(
-                    menu_item("Open in Issues")
-                        .icon(Icon::new(IconName::Maximize))
-                        .on_click(move |_, window, cx: &mut App| {
-                            view.update(cx, |view, cx| view.open_in_issues(number, window, cx))
-                        }),
-                );
-            }
-            if !overflow.is_empty() || board.is_some() || publish_to.is_some() || in_tab {
-                menu = menu.separator();
-            }
-            issue_items(menu, &view, number, open, forge.as_deref())
+            menu
         }))
         .into_any_element()
 }
 
-/// What is done to the issue itself, at the end of the ⋯ menu.
-fn issue_items(
-    mut menu: PopupMenu,
-    view: &Entity<IssuesView>,
-    number: u64,
-    open: bool,
-    forge: Option<&str>,
-) -> PopupMenu {
-    if let Some(forge) = forge {
-        let (open_view, copy_view) = (view.clone(), view.clone());
-        menu = menu
-            .item(
-                menu_item(format!("Open on {forge}"))
-                    .icon(Icon::new(IconName::ExternalLink))
-                    .on_click(move |_, _, cx: &mut App| {
-                        open_view.update(cx, |view, cx| {
-                            view.with_url(number, |url, cx| cx.open_url(&url), cx)
-                        })
-                    }),
-            )
-            .item(
-                menu_item("Copy link")
-                    .icon(Icon::new(IconName::Copy))
-                    .on_click(move |_, _, cx: &mut App| {
-                        copy_view.update(cx, |view, cx| {
-                            view.with_url(
-                                number,
-                                |url, cx| {
-                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(url))
-                                },
-                                cx,
-                            )
-                        })
-                    }),
-            )
-            .separator();
-    }
-    let view = view.clone();
-    // Reopening is an action of a closed issue instead. A plain word:
-    // closing can be taken back, so it neither warns nor asks.
-    if open {
-        menu = menu.item(
-            menu_item("Close issue").on_click(move |_, _, cx: &mut App| {
-                view.update(cx, |view, cx| view.set_open(number, false, cx))
-            }),
-        );
-    }
-    menu
-}
+#[cfg(test)]
+mod tests;

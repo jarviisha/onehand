@@ -1,4 +1,5 @@
 use super::*;
+use onehand_core::issues::{OpenAs, State};
 
 /// GitHub's #6 and #12, both open, and a closed draft, read the way the mode
 /// reads them: from the file.
@@ -18,6 +19,11 @@ fn kept() -> Issues {
         link(6),
         link(12)
     );
+    load(&text)
+}
+
+/// The issues `text`, an issue file, holds.
+fn load(text: &str) -> Issues {
     // One file per call: the tests run side by side, and one removing the
     // file another is reading fails that one.
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -39,7 +45,11 @@ fn titles(rows: &[&LocalIssue]) -> Vec<String> {
 #[test]
 fn a_hash_query_narrows_by_reference_and_names_the_exact_one() {
     let issues = kept();
-    let by = |query| Narrowing { query, label: None };
+    let by = |query| Narrowing {
+        query,
+        label: None,
+        state: None,
+    };
     let (rows, open, closed) = listed(&issues, &by("#1"), Showing::Open);
     assert_eq!(titles(&rows), ["Add search"]);
     assert_eq!((open, closed), (1, 0));
@@ -57,6 +67,7 @@ fn a_word_narrows_by_title_and_the_counts_follow_it() {
         &Narrowing {
             query: "DRAFT",
             label: None,
+            state: None,
         },
         Showing::Open,
     );
@@ -72,10 +83,53 @@ fn a_label_narrows_to_the_issues_carrying_it() {
         &Narrowing {
             query: "",
             label: Some("bug"),
+            state: None,
         },
         Showing::Open,
     );
     assert_eq!(titles(&rows), ["Fix the footer"]);
+}
+
+/// The state narrows the open issues, and the line under them counts what
+/// it left of the open ones; the counts on the switch stay whole.
+#[test]
+fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
+    let issues = load(
+        r#"{"next": 5, "issues": [
+            {"number": 1, "title": "Fix the build", "open_as": "in_review"},
+            {"number": 2, "title": "Add search", "open_as": "ready"},
+            {"number": 3, "title": "Tidy up"},
+            {"number": 4, "title": "Old draft", "open": false}
+        ]}"#,
+    );
+    let narrowing = Narrowing {
+        query: "",
+        label: None,
+        state: Some(OpenAs::InReview),
+    };
+    let (rows, open, closed) = listed(&issues, &narrowing, Showing::Open);
+    assert_eq!(titles(&rows), ["Fix the build"]);
+    assert_eq!((open, closed), (3, 1));
+    assert_eq!(
+        showing_line(&issues, &narrowing, Showing::Open, rows.len()).as_deref(),
+        Some("Showing 1 of 3 open issues")
+    );
+    // The closed ones take no state.
+    let (rows, ..) = listed(&issues, &narrowing, Showing::Closed);
+    assert_eq!(titles(&rows), ["Old draft"]);
+    assert_eq!(showing_line(&issues, &narrowing, Showing::Closed, 1), None);
+}
+
+/// A jump to an issue the state filter would hide drops the filter; one to
+/// an issue in it, or to a closed one, keeps it.
+#[test]
+fn a_jump_drops_a_state_filter_only_where_it_would_hide_the_issue() {
+    use onehand_core::issues::ClosedAs;
+    let ready = Some(OpenAs::Ready);
+    assert_eq!(after_jump(ready, State::Open(OpenAs::New)), None);
+    assert_eq!(after_jump(ready, State::Open(OpenAs::Ready)), ready);
+    assert_eq!(after_jump(ready, State::Closed(ClosedAs::Done)), ready);
+    assert_eq!(after_jump(None, State::Open(OpenAs::New)), None);
 }
 
 /// *New issue* drops its word under the threshold and keeps it at and past

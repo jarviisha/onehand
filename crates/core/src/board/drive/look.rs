@@ -1,6 +1,6 @@
 //! A look at a board: its tracker read, the extends waiting for a place given
-//! one, the issues of its To do that fit started, and the issues of tasks
-//! that ended done closed.
+//! one, the issues of its To do that fit started, and every issue whose entry
+//! entered Done said.
 
 use super::{BoardDrive, Effect, Signal};
 use crate::board::{extends_given, flow, pulls_next, usable, Work};
@@ -49,7 +49,7 @@ impl BoardDrive {
     }
 
     /// What [`super::Input::IssuesRead`] brought: places to the extends
-    /// waiting, first; then, with the issues read, the issues closed that
+    /// waiting, first; then, with the issues read, every issue that
     /// entered Done, and, with a window to start in, what a look decides
     /// (`flow::look`), written whole and its starts held for that write.
     pub(super) fn issues_read(
@@ -68,8 +68,8 @@ impl BoardDrive {
         let Ok((issues, forge)) = read else {
             return fx;
         };
-        let mut closing: Vec<u64> = self
-            .closing
+        let mut entered: Vec<u64> = self
+            .entered
             .remove(id)
             .unwrap_or_default()
             .into_iter()
@@ -78,24 +78,19 @@ impl BoardDrive {
         // works on it, and taking them up would write over what it started.
         let looks = self.boards.board(id).is_some_and(|b| !b.adopts());
         if looks {
-            fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut closing));
+            fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut entered));
         }
-        let synced = forge.is_some_and(|forge| issues.in_step_with(forge.name()));
-        for number in closing {
-            let close = (issues.get(number))
-                .is_some_and(|issue| crate::board::after_end(issue, synced, true));
-            if close {
-                fx.push(Effect::CloseIssue {
-                    id: id.clone(),
-                    issue: number,
-                });
-            }
-        }
+        let forge = forge.map(|forge| forge.name().to_string());
+        fx.extend(entered.into_iter().map(|issue| Effect::EnteredDone {
+            id: id.clone(),
+            issue,
+            forge: forge.clone(),
+        }));
         fx
     }
 
     /// What a look at project `id`'s board decides, written, its starts held
-    /// for that write, what entered Done added to `closing`.
+    /// for that write, what entered Done added to `entered`.
     #[allow(clippy::too_many_arguments)]
     fn decide(
         &mut self,
@@ -105,7 +100,7 @@ impl BoardDrive {
         facts: Facts,
         starting: usize,
         now: Now,
-        closing: &mut Vec<u64>,
+        entered: &mut Vec<u64>,
     ) -> Vec<Effect> {
         let Some(board) = self.boards.board(id) else {
             return Vec::new();
@@ -139,7 +134,7 @@ impl BoardDrive {
                 .collect(),
         };
         let decided = flow::look(board, issues, forge, room, &usable, now.secs);
-        closing.extend(decided.closing);
+        entered.extend(decided.entered);
         // Each start paired with its id first, so an entry is begun only with
         // a start to stand for it; one left without waits for the next look.
         let mut ids = facts.ids.into_iter();

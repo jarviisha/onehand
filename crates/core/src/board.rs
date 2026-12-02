@@ -83,13 +83,6 @@ pub fn addable_issue(
     }
 }
 
-/// Whether a board task's end closes its issue: it finished, and the issue
-/// is open and the project's own, since one kept in step with a forge is
-/// closed there, by what merges its work.
-pub fn after_end(issue: &LocalIssue, synced: bool, done: bool) -> bool {
-    done && !synced && issue.open()
-}
-
 /// Whether a board task that ended as `outcome` lets the board start the
 /// next of its To do: one done, or one a person stopped or took over, gave
 /// its place on the team back by a choice. One

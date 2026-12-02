@@ -158,7 +158,8 @@ fn acts(next: &Next) -> (Option<Act>, Vec<Act>) {
 #[test]
 fn a_closed_issue_with_no_run_offers_no_start() {
     let next = next_action(None, closed());
-    assert_eq!(acts(&next), (None, vec![Act::ReopenIssue, Act::Edit]));
+    // The state badge is the way back to open; the next action offers none.
+    assert_eq!(acts(&next), (None, vec![Act::Edit]));
 }
 
 #[test]
@@ -637,10 +638,7 @@ fn an_ended_task_on_a_closed_issue_mutes() {
     assert!(next.muted && !next.still_active);
     assert_eq!(
         acts(&next),
-        (
-            None,
-            vec![Act::ReopenIssue, Act::ShowTask, Act::WorkHere, Act::Edit]
-        )
+        (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit])
     );
     // Done where no forge serves: the issue is closed already, so closing it
     // is no longer asked.
@@ -660,10 +658,7 @@ fn an_active_task_on_a_closed_issue_keeps_its_controls() {
     assert!(next.still_active && !next.muted);
     assert_eq!(
         acts(&next),
-        (
-            Some(Act::AnswerInSession),
-            vec![Act::Stop, Act::ReopenIssue, Act::Edit]
-        )
+        (Some(Act::AnswerInSession), vec![Act::Stop, Act::Edit])
     );
 }
 

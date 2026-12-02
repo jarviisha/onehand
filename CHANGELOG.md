@@ -148,6 +148,13 @@ minor bump may break any of them.
   *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
   out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
   tool's task keeps the issue it was started on.
+- An issue carries a state a person marks from its state picker: *New*, *Ready*, *In progress*, *In
+  review*, *Done* or *Dropped*. *Close issue* and *Reopen issue* give way to it, and a picker
+  above the list narrows open issues by state. Entering Done on the board closes an issue as
+  *Done*, or marks one kept in step with a forge *In review* until the forge closes it. The
+  `list_issues` tool says each issue's state. An older build still reads every issue as open or
+  closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues
+  tab's list is now at least 13rem wide.
 
 ### Hosts
 

@@ -221,6 +221,11 @@ onehand ships. It fills the body in and puts its labels on; its headings are wha
 is read against, as advice.
 _Avoid_: template on its own (that is a workflow)
 
+**State** (of an issue):
+Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
+*Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
+_Avoid_: status
+
 **Mark**:
 A point in the work a run measures from: where an agent step started (the commit and the
 fingerprint of the uncommitted work), and the commit a command last passed on. Each step visit's

@@ -15,7 +15,7 @@ use gpui_component::StyledExt;
 use gpui_component::input::InputState;
 use gpui_component::text::TextViewState;
 use onehand_core::connector::Connector;
-use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
@@ -182,6 +182,8 @@ pub(crate) struct IssuesView {
     /// The one label the list is narrowed to, if any. Dropped on a switch of
     /// project, whose issues carry labels of their own.
     label: Option<String>,
+    /// The one open state the open issues are narrowed to, if any.
+    state_filter: Option<issues::OpenAs>,
     /// How the mode asks the Workbench for something — a file opened in the
     /// editor.
     ask: Asker,
@@ -296,6 +298,7 @@ impl IssuesView {
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
             label: None,
+            state_filter: None,
             ask,
             tell,
             work_of,
@@ -347,6 +350,8 @@ impl IssuesView {
             return;
         }
         self.look_at(Some(root.to_path_buf()), cx);
+        // A project's labels are its own, so the label goes; the states are
+        // the same in every project, so the state filter stays.
         self.label = None;
         // Arriving reads the project's file again: a session may have written it
         // while another project was on screen.
@@ -566,9 +571,9 @@ impl IssuesView {
         .detach();
     }
 
-    fn set_open(&mut self, number: u64, open: bool, cx: &mut Context<Self>) {
+    fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
         self.change_now(
-            onehand_core::issues::drive::Change::SetOpen { number, open },
+            onehand_core::issues::drive::Change::SetState { number, state },
             cx,
         );
     }

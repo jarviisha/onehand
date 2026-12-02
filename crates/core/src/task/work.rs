@@ -372,7 +372,6 @@ pub enum Act {
     OpenPullRequest,
     OpenBranch,
     Refresh,
-    ReopenIssue,
 }
 
 impl Act {
@@ -395,7 +394,6 @@ impl Act {
             Self::OpenPullRequest => "Open pull request",
             Self::OpenBranch => "Open branch",
             Self::Refresh => "Refresh",
-            Self::ReopenIssue => "Reopen issue",
         }
     }
 }
@@ -455,8 +453,9 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             false => Act::WorkHere,
         };
         let mut next = row(None, None, &[here]);
+        // A closed issue is not worked; marking its state opens it again.
         if !around.open {
-            next.secondary = vec![Act::ReopenIssue];
+            next.secondary.clear();
         }
         next.secondary.push(Act::Edit);
         return next;
@@ -465,10 +464,9 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     if !around.open {
         if work.active() {
             next.still_active = true;
-            next.secondary.push(Act::ReopenIssue);
         } else {
             next.primary = None;
-            next.secondary = vec![Act::ReopenIssue, Act::ShowTask];
+            next.secondary = vec![Act::ShowTask];
             next.muted = true;
             // Closing it was what the row asked for.
             if work.stand == Stand::Done && work.forge.is_none() {
@@ -539,8 +537,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::Retry
             | Act::RemoveWorktree
             | Act::OpenPullRequest
-            | Act::OpenBranch
-            | Act::ReopenIssue => false,
+            | Act::OpenBranch => false,
         })
         .collect();
     let primary = next.primary.filter(|act| acts.contains(act));

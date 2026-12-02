@@ -166,25 +166,6 @@ fn extends_waiting_are_listed_by_when_they_asked() {
 }
 
 #[test]
-fn done_closes_only_local_issue() {
-    let kept = issues(
-        r#"{"next":3,"issues":[
-        {"number":1,"title":"open"},{"number":2,"title":"closed","open":false}]}"#,
-    );
-    let open = kept.get(1).unwrap();
-    assert!(after_end(open, false, true));
-    assert!(
-        !after_end(open, true, true),
-        "the forge closes a synced issue"
-    );
-    assert!(
-        !after_end(open, false, false),
-        "a task that did not finish leaves it open"
-    );
-    assert!(!after_end(kept.get(2).unwrap(), false, true));
-}
-
-#[test]
 fn a_board_works_only_on_a_project_here() {
     let mut project = Project::new(ProjectId::mint(1), None, "/code/a".into());
     let (root, file) = local(&project).unwrap();

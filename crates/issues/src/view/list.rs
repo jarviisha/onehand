@@ -20,7 +20,7 @@ use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::search_input;
 use onehand_ui::{
-    ControlSize, Tint, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
+    ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
 };
 use std::collections::BTreeSet;
 
@@ -39,6 +39,15 @@ const SEARCH_MIN: Rems = rems(6.);
 /// *Clear filters* comes and goes.
 const NEW_ISSUE_WORD_MIN: Rems = rems(26.);
 
+/// The least the Open/Closed switch is squeezed to, room for both its words
+/// with counts in the hundreds whole; past it the state picker wraps under
+/// it. The list's floor is this and the row's insets.
+const SWITCH_MIN: Rems = rems(11.);
+
+/// The state picker's slot: room for its widest pick, *In progress*, and its
+/// caret.
+const STATE_SLOT_W: Rems = rems(7.);
+
 /// Whether *New issue* says its word, the bar being `width` wide.
 fn new_issue_worded(width: Rems) -> bool {
     width.0 >= NEW_ISSUE_WORD_MIN.0
@@ -53,26 +62,6 @@ pub(super) enum Showing {
     Closed,
 }
 
-/// What the list is narrowed to: the search, and a label if one is picked.
-/// Whether an issue is open is decided apart, since the counts on the
-/// open/closed switch are counts of what this lets through.
-struct Narrowing<'a> {
-    query: &'a str,
-    label: Option<&'a str>,
-}
-
-impl Narrowing<'_> {
-    /// Whether `issue` gets through. A query starting with `#` is a forge
-    /// reference and matches by its start, so `#1` finds `#12` while typing;
-    /// anything else is looked for in the title, case aside.
-    fn lets_through(&self, issue: &LocalIssue) -> bool {
-        issues::matches_query(issue, self.query)
-            && self
-                .label
-                .is_none_or(|label| issue.labels().iter().any(|l| l == label))
-    }
-}
-
 /// The issue a query names outright — `#6` when the forge's `#6` is kept here —
 /// which the search jumps to rather than only narrowing the list.
 pub(super) fn named<'a>(issues: &'a Issues, query: &str) -> Option<&'a LocalIssue> {
@@ -82,28 +71,6 @@ pub(super) fn named<'a>(issues: &'a Issues, query: &str) -> Option<&'a LocalIssu
         .listed()
         .into_iter()
         .find(|issue| issue.reference() == Some(query))
-}
-
-/// The rows the list draws and the counts its switch carries: the issues the
-/// narrowing lets through on the side `showing` picks, in the core's order, and
-/// how many it lets through open and closed.
-fn listed<'a>(
-    issues: &'a Issues,
-    narrowing: &Narrowing<'_>,
-    showing: Showing,
-) -> (Vec<&'a LocalIssue>, usize, usize) {
-    let through: Vec<&LocalIssue> = issues
-        .listed()
-        .into_iter()
-        .filter(|issue| narrowing.lets_through(issue))
-        .collect();
-    let open = through.iter().filter(|issue| issue.open()).count();
-    let closed = through.len() - open;
-    let rows = through
-        .into_iter()
-        .filter(|issue| issue.open() == (showing == Showing::Open))
-        .collect();
-    (rows, open, closed)
 }
 
 impl IssuesView {
@@ -117,6 +84,7 @@ impl IssuesView {
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
+            state: self.state_filter,
         };
         listed(issues, &narrowing, self.showing)
             .0
@@ -126,13 +94,14 @@ impl IssuesView {
             .collect()
     }
 
-    /// The search and the label back to where they start; which half shows
-    /// is a choice, not a filter, and stays.
+    /// The search, the label and the state back to where they start; which
+    /// half shows is a choice, not a filter, and stays.
     fn clear_tab_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
             query.update(cx, |input, cx| input.set_value("", window, cx));
         }
         self.label = None;
+        self.state_filter = None;
         self.detail = false;
         cx.notify();
     }
@@ -185,10 +154,10 @@ impl IssuesView {
         if self.state_mut().is_none_or(|state| state.form.is_some()) {
             return;
         }
-        let Some((number, open, labels)) = self
+        let Some((number, state, labels)) = self
             .issues_of(&root, cx)
             .and_then(|kept| named(kept, query))
-            .map(|issue| (issue.number(), issue.open(), issue.labels().to_vec()))
+            .map(|issue| (issue.number(), issue.state(), issue.labels().to_vec()))
         else {
             return;
         };
@@ -198,7 +167,12 @@ impl IssuesView {
         if let Some(state) = self.state_mut() {
             state.selected = Some(number);
         }
-        self.showing = if open { Showing::Open } else { Showing::Closed };
+        self.showing = if state.open() {
+            Showing::Open
+        } else {
+            Showing::Closed
+        };
+        self.state_filter = after_jump(self.state_filter, state);
         if self
             .label
             .as_ref()
@@ -230,7 +204,11 @@ impl IssuesView {
             self.label = None;
         }
         let query = self.query(window, cx);
-        let narrowed = !query.read(cx).value().is_empty() || self.label.is_some();
+        // The state counts while the closed issues show too: it is kept,
+        // and *Clear filters* staying put keeps the bar still on a switch.
+        let narrowed = !query.read(cx).value().is_empty()
+            || self.label.is_some()
+            || self.state_filter.is_some();
         // The form's *Save* holds the tab's one primary while it shows.
         let drafting = self.state_mut().is_some_and(|state| state.form.is_some());
         // The bar spans the tab, so the tab's width is the bar's.
@@ -325,8 +303,8 @@ impl IssuesView {
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
+            state: self.state_filter,
         };
-        let narrowed = !text.is_empty() || self.label.is_some();
         let (rows, open, closed) = listed(issues, &narrowing, self.showing);
         let selected = self
             .root
@@ -336,12 +314,28 @@ impl IssuesView {
         let muted = cx.theme().muted_foreground;
 
         let view = cx.entity();
+        // The state narrows the open half only; it stands beside the switch,
+        // at the row's end.
+        let state = state_filter(
+            "issues-state-filter",
+            self.state_filter,
+            self.showing == Showing::Closed,
+            |view, state, cx| {
+                view.state_filter = state;
+                cx.notify();
+            },
+            cx,
+        );
         let choices = div()
             .w_full()
             .flex_none()
+            .h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
             .px(onehand_ui::tokens::ROW_INSET)
             .py_2()
-            .child(switch(
+            .child(div().flex_1().min_w(SWITCH_MIN).child(switch(
                 "issues-showing",
                 &[
                     SharedString::from(format!("Open {open}")),
@@ -363,7 +357,19 @@ impl IssuesView {
                     })
                 },
                 cx,
-            ));
+            )))
+            // A slot as wide as the widest pick, so a pick never resizes the
+            // switch; the picker ends it, and ends its own line when a narrow
+            // list wraps it under the switch.
+            .child(
+                div()
+                    .flex_none()
+                    .w(STATE_SLOT_W)
+                    .ml_auto()
+                    .h_flex()
+                    .justify_end()
+                    .child(state),
+            );
 
         let cut = rows.len().saturating_sub(LIST_CAP);
         let empty = if issues.listed().is_empty() {
@@ -385,20 +391,7 @@ impl IssuesView {
                 self.row(issue, selected == Some(issue.number()), mark, now, cx)
             })
             .collect();
-        // How many a search or a label left of the half that shows, said only
-        // while one narrows it: unnarrowed, the count on the choice says it.
-        let of = issues
-            .listed()
-            .iter()
-            .filter(|issue| issue.open() == (self.showing == Showing::Open))
-            .count();
-        let showing = (narrowed && !drawn.is_empty()).then(|| {
-            let which = match self.showing {
-                Showing::Open => "open",
-                Showing::Closed => "closed",
-            };
-            format!("Showing {} of {of} {which} issues", drawn.len())
-        });
+        let showing = showing_line(issues, &narrowing, self.showing, drawn.len());
         let footer = self.sync_footer(issues, cx);
 
         div()
@@ -660,19 +653,11 @@ pub(super) fn chip(label: String, cx: &App) -> Tag {
     onehand_ui::label_badge(label, cx)
 }
 
-/// A tag that is not a label (the *Draft* mark, a project's name), always
-/// neutral, so a name that happens to read like a label is never drawn as
-/// one.
-pub(super) fn plain_tag(text: String, cx: &App) -> Tag {
-    tag(text, onehand_ui::neutral_tint(cx))
-}
-
-/// A badge that keeps its width in a row.
-fn tag(text: String, tint: Tint) -> Tag {
-    onehand_ui::badge(text, tint).flex_none()
-}
-
 mod row;
+mod state;
+
+pub(super) use state::state_filter;
+use state::{Narrowing, after_jump, listed, showing_line};
 
 #[cfg(test)]
 mod tests;

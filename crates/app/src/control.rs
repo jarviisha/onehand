@@ -315,15 +315,7 @@ fn perform_now(
                     .background_executor()
                     .spawn(async move { onehand_core::issues::load_blocking(&file) })
                     .await;
-                let outcome = read.map(|kept| {
-                    let lines = kept
-                        .listed()
-                        .into_iter()
-                        .filter(|issue| issue.open())
-                        .map(|issue| format!("#{} — {}", issue.number(), issue.title()))
-                        .collect();
-                    control::listed(lines, "No open issue in this project")
-                });
+                let outcome = read.map(|kept| control::open_issues(&kept));
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }

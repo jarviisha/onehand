@@ -166,10 +166,14 @@ pub enum Effect {
         template: Template,
         column: String,
     },
-    /// Close issue `issue` of project `id`'s own tracker.
-    CloseIssue {
+    /// Issue `issue` of project `id` entered Done, by a move by itself or
+    /// by a person's: what that comes to is the issues file's to say.
+    EnteredDone {
         id: ProjectId,
         issue: u64,
+        /// The name of the forge the look read the issues with, if any,
+        /// so the carrier does not look for it again.
+        forge: Option<String>,
     },
     /// The tasks the boards hold now, every one of them: none of them is let
     /// go of as history, nor dismissed.
@@ -240,9 +244,9 @@ pub struct BoardDrive {
     /// Each board's issues taken out of To do to start whose task has not
     /// landed yet. Never written: a start cut off by an exit is just gone.
     starting: HashMap<ProjectId, BTreeSet<u64>>,
-    /// The issues whose board task ended done, waiting for their tracker to
-    /// be read to tell whether to close them.
-    closing: HashMap<ProjectId, BTreeSet<u64>>,
+    /// The issues whose entry entered Done, said once their tracker is read,
+    /// as a look there may add to them.
+    entered: HashMap<ProjectId, BTreeSet<u64>>,
     /// The writes made, counted.
     seq: u64,
     /// Each board's newest write.
@@ -275,7 +279,7 @@ impl BoardDrive {
             soon: None,
             minted: 0,
             starting: HashMap::new(),
-            closing: HashMap::new(),
+            entered: HashMap::new(),
             seq: 0,
             newest: HashMap::new(),
             held: Vec::new(),

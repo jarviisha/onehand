@@ -152,11 +152,11 @@ fn a_person_moves_on_column_keeps_its_entries() {
 }
 
 #[test]
-fn entering_done_closes() {
+fn entering_done_is_said() {
     let mut board = Board::made("a".into(), 2, &[], 1);
     board.columns[1].entries.push(task(4, "t", true));
     let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
-    assert_eq!(got.closing, [4]);
+    assert_eq!(got.entered, [4]);
     assert_eq!(got.board.done[0].issue, 4);
 }
 

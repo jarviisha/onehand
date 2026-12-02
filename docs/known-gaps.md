@@ -537,3 +537,12 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   is squeezed the same way: its trail's last crumb, *on the board at <column> · <workflow>*, keeps
   its room and cuts the project's crumb to nothing, the column read whole on the line under the
   title.
+- **An issue *In review* reads *Done* at the next sync, not at the merge.** A sync comes round only
+  while an Issues view is on the file, so the forge's close of an issue left *In review* shows when
+  a view is opened, a change is written or the app starts. Syncing in the background means a clock
+  of its own for every synced project.
+- **A failing forge probe at a board's read reads as no forge.** The board probes for its forge
+  once, as it reads the issues, and an entry entering Done carries what that probe found. When it
+  failed, an issue kept in step with that forge is closed here as *Done*, and the next sync pushes
+  the close to the forge; it is not held at *In review*. Telling a failed probe from no forge means
+  the read carrying a third answer.
