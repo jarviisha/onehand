@@ -98,12 +98,17 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
 - **Some waiting lines still show at once:** *Opening the file…*, *Opening the session…*,
   *Connecting…* (a session's and Telegram's), *Attaching to …*, the Overview's tiles' *Looking for
   open issues…* and the offload box's *Reading what was kept…*.
-- **Of the lines that wait their moment, only the panes' keep their place.** The reading lines of
-  the files, documents, plugins, issues, schedules, recent conversations and the Overview's open
-  issues hold their place while due and their content for their least. The rest (a status word
-  beside a row, a menu's or a box's note, the board's Backlog, the workflows' foot, a host's
-  folders) take no place until shown, so showing moves what stands under them; the workflows'
-  foot and a host's folders line stay their least beside what came meanwhile.
+- **Of the lines that wait their moment, only some keep their place.** The reading lines of the
+  files, documents, plugins, schedules, recent conversations and the Issues tab hold their place
+  while due and their content for their least. The Issues page's and the Overview's open issues
+  hold their content but take no place until shown, as does the rest (a status word beside a
+  row, a menu's or a box's note, the board's Backlog, the workflows' foot, a host's folders), so
+  showing moves what stands under them; the workflows' foot and a host's folders line stay
+  their least beside what came meanwhile.
+- **A few waiting lines share their key between windows.** A project's worktrees read is keyed
+  by view, but a document index's and the host folder list's are not: two windows on one project
+  reading at once can start each other's wait again or borrow each other's line. A composer's
+  popup closed while it says it is looking says so at once the next time it opens on a look.
 - **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
   `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
   a host, a column, a build host, a branch, a route or an offload. At the smallest window,

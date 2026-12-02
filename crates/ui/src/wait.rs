@@ -1,6 +1,6 @@
-//! Waiting that ends at once never shows: a waiting line or a button's
-//! spinner appears only once its work has run [`SHOW_AFTER`], and once shown
-//! it stays [`SHOW_AT_LEAST`], so a quick answer never flashes it.
+//! Waiting that ends at once never shows: a waiting line appears only once
+//! its work has run [`SHOW_AFTER`], and once shown it stays
+//! [`SHOW_AT_LEAST`], so a quick answer never flashes it.
 //!
 //! The work's start is not kept by whoever started it: most places know
 //! only whether they are waiting this frame. So the start is noted here, the
@@ -19,9 +19,10 @@ const SHOW_AFTER: Duration = Duration::from_millis(200);
 /// How long waiting stays once it has shown, its work done or not.
 const SHOW_AT_LEAST: Duration = Duration::from_millis(400);
 
-/// Two places drawn under one key within this of each other are drawn in
-/// the same frame: a place found idle then leaves the other's wait be, since
-/// one of the two still waits.
+/// A place found idle this soon after another drew the same key busy is
+/// drawn in that frame: it leaves the other's wait be, since one of the two
+/// still waits. Only that order: an idle place drawn first in the frame ends
+/// the wait, so places that can be drawn together take keys of their own.
 const SAME_FRAME: Duration = Duration::from_millis(2);
 
 /// A place not drawn for this long before its waiting showed starts its next
@@ -95,8 +96,8 @@ thread_local! {
 /// whether its work runs. Ask every frame the place is drawn, busy or not:
 /// that is how a wait that ended is known to have ended.
 ///
-/// `key` names one place, unique among those on screen together: a row's
-/// action carries its row in it, as its element's id does.
+/// `key` names one place, unique among those on screen together and across
+/// windows: a view's place carries the view's entity id in it.
 pub fn waiting(key: impl Into<ElementId>, busy: bool, cx: &App) -> bool {
     let key = key.into();
     let now = Instant::now();

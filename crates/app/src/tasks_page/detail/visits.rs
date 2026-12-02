@@ -188,7 +188,7 @@ fn visit_body(
     // Asked every frame, so a read that ended is known to have.
     let read = detail.changes.get(&(from.clone(), to.clone()));
     let says = onehand_ui::wait::waiting(
-        SharedString::from(format!("visit-changes-{from:?}-{to:?}")),
+        SharedString::from(format!("{}-visit-changes-{from:?}-{to:?}", cx.entity_id())),
         !matches!(read, Some(Some(_))),
         cx,
     );
@@ -253,7 +253,11 @@ fn visit_body(
             .into_any_element(),
         );
         let says = onehand_ui::wait::waiting(
-            SharedString::from(format!("visit-diff-{from:?}-{to:?}-{}", change.path)),
+            SharedString::from(format!(
+                "{}-visit-diff-{from:?}-{to:?}-{}",
+                cx.entity_id(),
+                change.path
+            )),
             matches!(opened, Some(None)),
             cx,
         );
