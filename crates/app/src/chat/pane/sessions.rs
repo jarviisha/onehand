@@ -828,20 +828,23 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let again = (markdown.clone(), suggested.clone());
         cx.spawn_in(window, async move |pane, cx| {
             // Picker *and* write both go to the background executor: the dialog
             // blocks until the user is done, and the write can be megabytes.
+            // A write that failed hands its text back for the retry, so
+            // only a failure keeps a copy.
             let saved = cx
                 .background_executor()
                 .spawn(async move {
                     let path = rfd::FileDialog::new()
                         .set_file_name(format!("{suggested}.md"))
                         .save_file()?;
-                    std::fs::write(&path, markdown).err().map(|e| e.to_string())
+                    let error = std::fs::write(&path, &markdown).err()?;
+                    Some((error.to_string(), markdown, suggested))
                 })
                 .await;
-            if let Some(error) = saved {
+            if let Some((error, markdown, suggested)) = saved {
+                let again = (markdown, suggested);
                 let _ = pane.update_in(cx, |_: &mut Self, window, cx| {
                     let this = cx.entity().downgrade();
                     let again = move |window: &mut Window, cx: &mut App| {
