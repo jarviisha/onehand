@@ -22,7 +22,7 @@ Every session is an ACP agent, started from an entry in the agent list (`[[agent
 - **The agent is the person's own.** The adapter is installed without the agent bundled inside it
   (`npm_config_omit=optional`) and pointed at the binary on `PATH`, so a session runs the same
   agent as the person's terminal. An agent update needs no onehand release.
-- **A missing binary is said before anything starts**: `` `codex` is not on this machine —
+- **A missing binary is said before anything starts**: `` `codex` is not on this machine:
   install it again, or remove Codex in Settings ▸ Agents ``. Without the check one adapter hangs at
   the first prompt and another dies with its reason on stderr only.
 - **The transcript, diffs, permission and question cards, modes, the model/effort/fast chips,

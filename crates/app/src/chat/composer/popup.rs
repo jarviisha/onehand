@@ -539,7 +539,7 @@ impl Composer {
                 // be narrowed by typing and says so; a menu cannot.
                 .when(more_line, |popup| {
                     popup.child(more_text(cx).children((more > 0).then(|| match completion {
-                        true => format!("{more} more — keep typing to narrow"),
+                        true => format!("{more} more; keep typing to narrow"),
                         false => format!("{more} more"),
                     })))
                 }),

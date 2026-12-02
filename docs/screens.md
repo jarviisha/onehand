@@ -300,10 +300,10 @@ number anywhere in the conversation, and each row's `Kbd` names the Alt one, whi
 wherever the caret is. The footer's answers answer to Alt anywhere in the conversation too: a permission's
 Alt+Y once, Alt+A always, Alt+N deny (refusing once where the agent offers both refusals,
 and only that button carries the key); a question's Alt+Enter on, Alt+S skip.
-A question's forward answer (*Next*, *Submit* on the last) refuses until the question showing
+A question's forward answer (*Next*, *Send* on the last) refuses until the question showing
 has an answer. On a multi-select none is an answer: moving on with nothing picked sends an empty
 list, where *Skip* sends no answer for it. A card asking one pick-one question answers on the
-pick, so its footer holds *Skip* alone, and *Submit* beside it once an answer is typed; every
+pick, so its footer holds *Skip* alone, and *Send* beside it once an answer is typed; every
 question card carries *Skip*, so passing on one never takes *Stop*.
 
 ## Docks
@@ -393,7 +393,11 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* unless a task is at work on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page.
+  on the Issues page. Here and in the Issues page's issue panel alike, while its project has a
+  board, ⋯ offers *Add to board*, which puts it last in the Backlog; it refuses (muted, the
+  reason in its tooltip anywhere on the row) while the board cannot be read (*Its board cannot be
+  read: …*), the issue is on the board (*On the board*), or it cannot go on one (closed, or
+  brought in from a forge no longer in step). A project with no board offers none.
 - Hiding a dock keeps its buffers and processes; the terminal's open state follows the project.
 - On a project on a host, the Workbench offers the Editor (with Files) only, and says *Attaching to
   <host>…* or a standing failure with *Try again* until the host answers; the terminal dock shows
@@ -613,18 +617,27 @@ room and leaves the terminal as it is.
   pressed). A row waiting on a person draws its one act as a button beside its `⋯`: *Start*, *Move to
   <column>*, *Move to Done*. Its `⋯` and right-click offer, in order, *Show task* and the Tasks page's
   acts but *Dismiss* (with a task), *Show issue*, that act, *Move to <next>*, *Move back to <previous>*, *Move to
-  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog*, or *Remove
-  from board* with a task, in the danger ink; while its task works the moves are listed refusing,
-  and one into a full column refuses. A Backlog row's `⋯` offers *Show issue* and *Move to <first
-  column>*; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog* or
-  *Remove from board*. *Show
-  issue* shows the issue in the Workbench's Issues mode. Every row
+  Done*, *Move to <column>* for each other, *Move up*, *Move down*, then *Back to Backlog* and *Remove from
+  board*, the last in the danger ink; while its task works the moves are listed refusing,
+  and one into a full column refuses. The Backlog holds the issues a person added, in their order, each
+  its issue's row (its title over `#N`), even when its entry keeps a task; its head ends in *Add
+  issue…*, a short ghost button opening a menu of the project's open issues not on the board (`#N`
+  in a slot of one width, and the title, cut to the menu's width, whole in its tooltip), 50 at
+  most, then *N more: add them from the issue*, or *No open issue to add*; while the issues are
+  read, or could not be, it refuses, saying why in its tooltip, and a line along the page's foot
+  says how the read stands (*Reading the issues…*, or why the file could not be read, in
+  the danger ink) while rows show `#N` for their titles. Picking one adds it last. An empty Backlog
+  says *No issues yet*. A Backlog row's `⋯` offers *Show
+  issue*, *Move to <first column>*, *Move up*, *Move down*, then *Remove from board* in the
+  danger ink; a Done row's offers *Show task* (with a task), *Show issue*, then *Back to Backlog*
+  and *Remove from board*. *Show issue* shows the issue in the Workbench's Issues mode. Every row
   drags, its title following the pointer, but one whose task works and those of Done: onto a row it lands just before
-  that row, onto a column elsewhere last, onto the Backlog off the board, onto Done into Done.
+  that row, onto a column elsewhere last, onto the Backlog back there (before the row it lands on,
+  else last, its task kept), onto Done into Done.
   Where it would land is marked while it is held: a line in the `ring` ink along the top of the
   row it would land before, or under a column's last row where a drop puts it last (not past the column's cap, where the
   last row drawn is not its last); none where a
-  drop there would leave the issue where it is. A column with no rows, the Backlog and Done fill
+  drop there would leave the issue where it is. A column or the Backlog with no rows, and Done, fill
   with the hover step instead. Held near the board's left or right edge, within it, it scrolls the
   board that way until it leaves the edge or the board ends. A refused
   drop says why in a notification. Empty columns say so (*Nothing here*, *Nothing done yet*); a board on a host says
@@ -692,7 +705,7 @@ room and leaves the terminal as it is.
   ↓ too, never while a field holds the caret) or closes it (Esc closes it before the editor);
   then its kind, id and label on one line, then its kind's fields (an agent step's prompt
   growing with what is written, *Write larger…* under it opening it in a dialog the width of a
-  page, with what a prompt may use, *Cancel* and *Done*). With none open it says *Pick a step to
+  page, with what a prompt may use, *Cancel* and *Use prompt*). With none open it says *Pick a step to
   change it*. Where the three do not fit, the first two stack into one column; where two do not
   either, the steps stand alone and an open step takes their place under *Steps* (back). Going
   back to the cards over unsaved changes asks first. Along the page's foot, the whole width,
@@ -714,7 +727,8 @@ under the head holds the nav beside a readable page; else one at a time: the nav
 whole width, and a row picked there, or a way in that opens a sub-page (*Project settings…*, *Open
 the agent settings*), shows the sub-page alone under *Settings* (back) and its name. Back shows the
 nav again, the same row picked and the keyboard on Settings; Esc does neither. Every button there is secondary:
-Settings holds no primary. The Projects page, its scope *Project*, shows one project of the
+Settings holds no primary. The Appearance page, its scope *App*, holds the theme's track
+(*System*, *Light*, *Dark*) and *Reduce motion*. The Projects page, its scope *Project*, shows one project of the
 window whose sessions run here, a worker's row aside: *Project*, a menu of them (capped at 50,
 *N more not shown*), the one last picked while the window still has it, else the first; then one
 box with its *Check command* field, *Build hosts* (one row per host the project builds on, at

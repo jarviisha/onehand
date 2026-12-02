@@ -54,6 +54,9 @@ pub(super) struct Doing {
     /// On the Issues page, where the issue stands in the list and the way to
     /// close it, at the end of the trail.
     pub(super) nav: Option<AnyElement>,
+    /// *Add to board*, while the issue's project has a board: offered, or
+    /// refused for the reason given.
+    pub(super) board: Option<Result<(), String>>,
 }
 
 /// The sections an issue's head switches between: what it says, everything
@@ -447,10 +450,10 @@ fn conflict_view(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> Option<Any
         .into_iter()
         .map(|field| match field {
             sync::Field::Title => {
-                format!("Title — here: {}; on {forge}: {}", ours.title, theirs.title)
+                format!("Title · here: {}; on {forge}: {}", ours.title, theirs.title)
             }
             sync::Field::State => format!(
-                "State — here: {}; on {forge}: {}",
+                "State · here: {}; on {forge}: {}",
                 open(ours.open),
                 open(theirs.open)
             ),
@@ -459,9 +462,9 @@ fn conflict_view(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> Option<Any
                 if here == there {
                     // Both begin alike and part further on, past what the line
                     // shows: said, or the two would read as one.
-                    format!("Description — the two differ further on; here it begins: {here}")
+                    format!("Description · the two differ further on; here it begins: {here}")
                 } else {
-                    format!("Description — here: {here}\non {forge}: {there}")
+                    format!("Description · here: {here}\non {forge}: {there}")
                 }
             }
         })

@@ -44,9 +44,26 @@ fn appearance_picker(
     )
 }
 
-/// The appearance page. One control, and it is app-wide -- said on the page,
-/// since every other page here is about one workspace and nothing else marks
-/// the difference.
+/// The switch that holds still what moves on its own. App-wide, as the
+/// theme is: the window toolkit keeps one such flag for every window.
+fn motion_toggle(shell: &Entity<Shell>, cx: &App) -> impl IntoElement + use<> {
+    let shell = shell.clone();
+    let on = shell.read(cx).reduce_motion(cx);
+    div().h_flex().child(onehand_ui::labelled_toggle(
+        "appearance-reduce-motion",
+        on,
+        "Reduce motion",
+        false,
+        move |on: &bool, window: &mut Window, cx: &mut App| {
+            shell.update(cx, |shell, cx| shell.set_reduce_motion(*on, window, cx));
+        },
+        cx,
+    ))
+}
+
+/// The appearance page. Its controls are app-wide -- said on the page, since
+/// every other page here is about one workspace and nothing else marks the
+/// difference.
 pub(super) fn appearance_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let current = handle.read(cx).appearance(cx);
     div()
@@ -58,12 +75,21 @@ pub(super) fn appearance_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             APP,
             cx,
         ))
-        .child(section(None, None, cx).child(field(
-            "Theme",
-            about("Following the system keeps up with it as it changes"),
-            appearance_picker(handle, current, cx),
-            cx,
-        )))
+        .child(
+            section(None, None, cx)
+                .child(field(
+                    "Theme",
+                    about("Following the system keeps up with it as it changes"),
+                    appearance_picker(handle, current, cx),
+                    cx,
+                ))
+                .child(field(
+                    "Motion",
+                    about("With it on, the shimmer over what runs and the spinners stand still"),
+                    motion_toggle(handle, cx),
+                    cx,
+                )),
+        )
         .into_any_element()
 }
 
@@ -227,7 +253,7 @@ fn outside_section(cx: &App) -> AnyElement {
     section(
         Some("Outside control"),
         Some(SharedString::from(
-            "A program you run — a script, a scheduled job — may use onehand's tools over its \
+            "A program you run (a script, a scheduled job) may use onehand's tools over its \
              socket: list projects, agents, workflows and tasks, list and write a project's \
              issues, open a session, start a workflow or an issue, stop a task and open a \
              file. It never answers a card, a permission or an approval; those wait for you",

@@ -24,7 +24,11 @@ impl RemoteDrive {
                 self.set_allowed(chats.clone());
                 Vec::new()
             }
-            Value::Appearance(_) | Value::Outside(_) | Value::Agents | Value::Hosts => Vec::new(),
+            Value::Appearance(_)
+            | Value::ReduceMotion(_)
+            | Value::Outside(_)
+            | Value::Agents
+            | Value::Hosts => Vec::new(),
         }
     }
 

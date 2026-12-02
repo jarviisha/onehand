@@ -116,6 +116,18 @@ fn a_failed_appearance_write_puts_it_back_and_says_once() {
     assert_eq!(drive.appearance, Appearance::System);
 }
 
+/// A failed motion write lets things move again and says so once.
+#[test]
+fn a_failed_motion_write_puts_it_back_and_says_once() {
+    let mut drive = drive();
+    let fx = drive.set_reduce_motion(true);
+    assert_eq!(shown(&fx), [Value::ReduceMotion(true)]);
+    let fx = written(&mut drive, fx, Err("disk full".into()));
+    assert_eq!(shown(&fx), [Value::ReduceMotion(false)]);
+    assert_eq!(failed(&fx), ["Saving the motion setting"]);
+    assert!(!drive.reduce_motion);
+}
+
 /// A failure whose setting a later write carries puts nothing back: that
 /// write's answer decides.
 #[test]

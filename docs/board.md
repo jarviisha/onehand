@@ -12,7 +12,7 @@ on this machine. A project on a host has none: its issues are not kept here.
 ## Columns and entries
 
 A board is its columns, in order, between the **Backlog** and **Done** (`board::Board`,
-`board::model`). Neither end is a column: the Backlog is not kept, and Done is a list of its own.
+`board::model`). Neither end is a column: each is a list of its own, kept with the columns.
 
 - **A column** (`board::Column`) has an id of its own, stable across a rename, a name, who works
   it (`Work::Person`, or `Work::Workflow` naming a workflow by id), when its run starts
@@ -21,27 +21,31 @@ A board is its columns, in order, between the **Backlog** and **Done** (`board::
   how many issues it holds at most, those waiting to move on counted.
 - **An entry** (`board::Entry`) is one issue's place in a column, in the person's order: the issue,
   the task working it once a workflow column took it, the run the board last asked for, when it
-  entered the column, and whether its run there ended done. An issue is on one entry at most.
+  entered the column, and whether its run there ended done. An issue is on one entry at most, the
+  Backlog and Done counted.
 - **A new board** is made with two columns (`Board::made`): *To do*, a person's column moving its
   issues on by itself, then *Work*, running the workflow picked, starting on entry and moving on by
   itself. Its team is 2. Anything past that is the person's to define.
-- **The Backlog** is the project's open issues a brief can be made from (`Issues::workable`) that
-  no entry names and no done task of the board holds until it is dismissed or let go of as
-  history (`board::backlog`, `board::taken`), so an issue kept in step with a forge whose done task
-  fell off Done does not come back.
+- **The Backlog** (`Board::backlog`) is the issues a person put on the board that no column holds,
+  in the person's order, each an entry as a column's is. An issue enters it only when a person adds
+  it (`BoardDrive::add`): open, one a brief can be made from (`Issues::workable`,
+  `board::addable_issue`), and on no entry (`board::addable` lists those). Being in it is not a
+  state of the issue and holds nothing: the issue is free until a start takes it. The Backlog
+  never starts anything, whatever the first column's start, and an entry in it holds no run. A new
+  board, and a board removed and made again, starts with an empty Backlog.
 - **Done** holds the board's finished issues, newest first, 50 at most (`DONE_KEPT`).
 - **What the board allows** is core's (`Board::any_shape`): at least one column, ids unique, names
-  said and not used twice whatever their case, limits of at least 1, an issue on one entry, and a
-  run or a finished run only in a workflow column. A change that would leave the board otherwise
-  is refused.
+  said and not used twice whatever their case, limits of at least 1, an issue on one entry, the
+  Backlog counted, and a run or a finished run only in a workflow column, never in the Backlog. A
+  change that would leave the board otherwise is refused.
 
 ## Starting and moving on
 
 **A look** (`board::flow::look`, carried by `BoardDrive::look`) decides it all at once, over the
 issues as just read:
 
-- An issue in a column, closed and worked by no task, is dropped from it, with no word: that is
-  what closing it asks. One with a task stays.
+- An issue in the Backlog or in a column, closed or gone and worked by no task, is dropped from it,
+  with no word: that is what closing it asks. One with a task stays.
 - **An entry is ready to move on** at once in a person's column, and in a workflow column once its
   run there ended done (`Entry::done`). A column that moves on by itself moves each ready entry
   into the next, or into Done from the last column. The columns are taken last first, so the room
@@ -60,19 +64,22 @@ issues as just read:
 **A person** acts on an entry from its row (below), by menu or drag, one rule for both:
 
 - **A move** (`BoardDrive::place`) puts the issue in another column, before a row there or last,
-  or in Done. It is refused while its task works (*It is at work: Stop it first*), while its start
-  is on its way, and into a full column (*<column> is full*). A person's move is taken on the limit
-  alone: an issue moved into a column that starts on entry then waits there for the team. Within
-  its own column an issue keeps what it did there; into another it starts afresh, its task kept.
-  An issue moved back into a workflow column it already passed starts there as any entry does,
-  with a next run on the same worktree, its commits and pull request as they are. Every move is
-  followed by a look.
+  or in Done; from the Backlog, *Move to <first column>* takes it out of the Backlog. It is refused
+  while its task works (*It is at work: Stop it first*), while its start is on its way, and into a
+  full column (*<column> is full*). A person's move is taken on the limit alone: an issue moved
+  into a column that starts on entry then waits there for the team. Within its own column an issue
+  keeps what it did there; into another it starts afresh, its task kept. An issue moved back into a
+  workflow column it already passed starts there as any entry does, with a next run on the same
+  worktree, its commits and pull request as they are. Every move is followed by a look.
 - **Start** (`BoardDrive::start`), on an entry of a column that starts on a press, or on one whose
   start did not land, goes past a full team, which caps only what the board starts by itself. It
   makes a new task when none works the issue or its task was never kept, else a next run.
-- **Taking it off the board** (`BoardDrive::remove`): *Back to Backlog* for an issue no task works,
-  *Remove from board* with one. The entry goes, from a column or from Done; the task stays as
-  history. Refused while its task works or its start is on its way.
+- **Back to Backlog** (`BoardDrive::back`) puts the issue from a column or Done into the Backlog,
+  before a row there or last, its task kept and what it did in its column forgotten; within the
+  Backlog it reorders it. Refused while its task works or its start is on its way.
+- **Remove from board** (`BoardDrive::remove`) takes the issue off the board, from the Backlog, a
+  column or Done; the task stays as history. Refused while its task works or its start is on its
+  way.
 
 **A start is written before it is asked for.** The look, or the press, writes the entry with its
 task and run first, and the start is asked only once that write is answered; a write that fails
@@ -156,6 +163,17 @@ column. A column's head is its name and how many it holds (*n of limit* with a l
 offers *Edit column…*, the column dialog, and *Edit workflow* on a column whose workflow is on
 offer.
 
+**The Backlog's head** ends in *Add issue…*: a menu of `board::addable` for the project, the first
+`ADD_SHOWN` (50) as `#N` and the title (cut to the menu's width, whole in its tooltip), then *N
+more: add them from the issue* when it cuts, or *No open issue to add*. While the issues are read,
+or could not be, it refuses and says why in its tooltip; a line along the page's foot says how the
+read stands (*Reading the issues…*, or why it failed, in the danger ink). Picking one adds
+it last (`BoardDrive::add`, through `crate::board::add`, which reads the issues by itself and needs
+no page open). An issue's own `⋯` offers *Add to board* too, by the same way, while its project
+has a board. An empty Backlog says *No issues yet*. A Backlog row is always its issue's: no work starts
+from the Backlog, so a task's acts are not offered there. A task its entry names stays kept on the
+entry and goes with the issue to the column it moves to next.
+
 **A row** is an issue's until a task works it, then the task's, which it opens. What it says
 under its title is core's (`board::line`, its `Line`'s words):
 
@@ -179,23 +197,24 @@ What it offers is core's too (`board::offers`), each with why it refuses:
   moved on by a person). `board::line::waiting` counts these.
 - **The moves**: to the next column, back to the one before, to Done, to each other column, then
   *Move up* and *Move down* in its column, refusing at its ends.
-- **Back to Backlog**, or **Remove from board** with a task, in the danger ink.
+- **Back to Backlog**, then **Remove from board** in the danger ink.
 - A task's row offers the Tasks page's acts ahead of these, *Show task* leading, but *Dismiss*: a
   task the board holds is let go of from the board.
 
 Start, every move and taking it off the board refuse while its task works (*It is at work: Stop it
-first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full column refuses; a start its column
-cannot make refuses with its reason. The moves stay listed, so the menu keeps its shape. A
-Backlog row offers *Show issue* and *Move to <first column>*, refusing while that column is full; a
-Done row offers *Show issue* and *Back to Backlog* or *Remove from board*, after *Show task* on a
-task's row. A press goes through `BoardDrive::{place, start,
-remove}`, and what refuses it is said in a notification.
+first*) or its start is on its way (*It is starting: wait for it to start*); a move into a full
+column refuses; a start its column cannot make refuses with its reason. The moves stay listed, so
+the menu keeps its shape. A Backlog row offers *Show issue*, *Move to <first column>*, refusing while that column is full,
+*Move up* and *Move down* in the Backlog, refusing at its ends, and *Remove from board*; a Done row
+offers *Show issue*, *Back to Backlog* and *Remove from board*, after *Show task* on a task's row.
+A press goes through `BoardDrive::{place, start, back, remove}`, and what refuses it is said in a
+notification.
 
 **Dragging** does what the row menus do, which stay for the keyboard. Every row but one whose task
 works, and those of Done, drags: dropped on a row it lands just before it, dropped elsewhere on a
-column it lands last, dropped on the Backlog it leaves the board, and dropped on Done it goes to
-Done. A drop that changes nothing writes nothing (`Board::placed`). A refused drop says why in a
-notification.
+column it lands last, dropped on the Backlog it goes back there, just before the row it lands on or
+else last, its task kept (`BoardDrive::back`), and dropped on Done it goes to Done. A drop that
+changes nothing writes nothing (`Board::placed`). A refused drop says why in a notification.
 
 ## Setting it up
 
@@ -260,9 +279,9 @@ notification.
 ## What is kept
 
 - **`board.toml`**, in the project's folder beside its `project.toml` (`projects/<id>/`), holds
-  the board, written whole (`board::file`): its `schema_version`, `team`, its columns with their
-  entries in order, and Done. *Remove the board…* removes the file. What is in memory only: the
-  starts on their way and the drive's view of the tasks.
+  the board, written whole (`board::file`): its `schema_version` (4), `team`, its columns with their
+  entries in order, its Backlog in order, and Done. *Remove the board…* removes the file. What is
+  in memory only: the starts on their way and the drive's view of the tasks.
 - **A file of a newer version, or of a shape this build does not know**, is not read: the board
   page and Settings say why, and nothing writes over it (`BoardLoad::Unreadable`).
 - **A board task** is an ordinary task with `Origin::Board { project, issue }`, kept like any other.
@@ -278,10 +297,14 @@ notification.
 - **Version 1**, a board before its entries named their tasks (To do and one work column, no
   entries past To do), takes its tasks up the first time the tasks are read: those on it in the
   work column, oldest first, and the done ones in Done, newest first (`BoardDrive`'s `TasksRead`).
-  It is then written as version 3. Until then it starts nothing.
-- **Version 2**, the same two columns with entries naming their tasks, is read as version 3 at
-  once (`Board::read_up`): it is a version 3 board in one shape, and changes as any does.
-- **Version 3** is any board of the shape above.
+  It is then written as version 4. Until then it starts nothing.
+- **Version 2**, the same two columns with entries naming their tasks, is read as version 4 at
+  once (`Board::read_up`): it is a version 4 board in one shape, with an empty Backlog, and changes
+  as any does.
+- **Version 3**, any columns but no Backlog, is read as version 4 at once with an empty Backlog,
+  everything else as it was; its To do stays in its first column. The file itself stays version 3
+  until the board's first change writes it as version 4.
+- **Version 4** is any board of the shape above.
 
 **A board an earlier build kept in `project.toml`** is moved into `board.toml` at the first start of
 this build, before any project is read (`board::file::migrate_blocking`), as a version 1 board of
@@ -312,10 +335,10 @@ the project's own, are untouched.
   cover the rest.
 - **No agent runs the board.** Starting, team size, limits and moving on are the engine's, decided
   in core; no coordinator agent dispatches, and no rule lives in a prompt.
-- **Only a person puts an issue on the board.** An agent writes into the Backlog with
-  `create_issue`; no tool moves an issue past it.
+- **Only a person puts an issue on the board.** An agent writes an issue with `create_issue`, and
+  a person adds it to the Backlog; no tool adds an issue or moves one past it.
 - **The board's tasks are the ones it started.** A task started any other way (the launcher, a
   schedule, `start_issue`, *Run check*) is not on the board, even when it runs a column's
-  workflow, and its issue stays in the Backlog.
+  workflow, and its issue stays where it was, in the Backlog or off the board.
 - **No column merges.** The end of the line is a pull request or an approval a person gives;
   merging is the person's, or a later forge step's.

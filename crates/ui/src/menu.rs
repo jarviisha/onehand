@@ -75,6 +75,24 @@ pub fn menu_still<E: IntoElement>(
     .disabled(true)
 }
 
+/// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
+/// in its tooltip wherever on the row the pointer rests, its inset counted.
+pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> PopupMenuItem {
+    let (label, why) = (label.into(), why.into());
+    PopupMenuItem::element(move |_, _| {
+        // Grown rather than sized: the menu is as wide as its rows, so a share
+        // of its width resolves to nothing while it is measured.
+        said(&label)
+            .flex_1()
+            .mx(-MENU_INSET)
+            .px(MENU_INSET)
+            .text_size(crate::tokens::CHROME_TEXT)
+            .child(label.clone())
+            .tooltip(crate::wrapping_tip(why.clone()))
+    })
+    .disabled(true)
+}
+
 /// A plain worded menu row that does something.
 ///
 /// The shape almost every entry in the app's menus has, so it is spelled once:

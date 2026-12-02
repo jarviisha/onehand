@@ -81,6 +81,7 @@ fn view(cx: &mut TestAppContext, dir: &Path, project: &Path) -> Entity<IssuesVie
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _| Default::default()),
+            Rc::new(|_, _| None),
             false,
             cx,
         )
@@ -148,6 +149,7 @@ fn two_folders_of_one_file_show_one_list(cx: &mut TestAppContext) {
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _| Default::default()),
+            Rc::new(|_, _| None),
             false,
             cx,
         )
@@ -179,6 +181,7 @@ fn a_file_asked_for_from_a_worktree_belongs_to_its_project(cx: &mut TestAppConte
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _| Default::default()),
+            Rc::new(|_, _| None),
             false,
             cx,
         )
@@ -206,6 +209,7 @@ fn a_folder_told_no_file_keeps_nothing(cx: &mut TestAppContext) {
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _, _| {}),
             Rc::new(|_, _| Default::default()),
+            Rc::new(|_, _| None),
             false,
             cx,
         )

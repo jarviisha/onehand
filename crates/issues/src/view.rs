@@ -6,7 +6,7 @@
 //! forge. What is here is the half that needs a window: the list, the reading,
 //! the form, and when a sync runs.
 
-use crate::{IssuesEvent, Tell, WorkOf};
+use crate::{BoardOf, IssuesEvent, Tell, WorkOf};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div,
@@ -91,6 +91,7 @@ pub mod testing {
                 Rc::new(|_, _, _| {}),
                 Rc::new(|_, _, _| {}),
                 Rc::new(|_, _| Default::default()),
+                Rc::new(|_, _| None),
                 false,
                 cx,
             );
@@ -188,6 +189,8 @@ pub(crate) struct IssuesView {
     tell: Tell,
     /// Which task works each issue of a file, as the tasks stand now.
     work_of: WorkOf,
+    /// The board of a file's project, as it stands now.
+    board_of: BoardOf,
     /// The selected issue's pull request, as last read.
     pr: Option<work::PrRead>,
     /// The project and issue `pr` was read for: opening another issue
@@ -248,6 +251,7 @@ impl IssuesView {
         ask: Asker,
         tell: Tell,
         work_of: WorkOf,
+        board_of: BoardOf,
         page: bool,
         cx: &mut App,
     ) -> Entity<Self> {
@@ -261,7 +265,7 @@ impl IssuesView {
                 }
             })
             .detach();
-            Self::made(connectors, ask, tell, work_of, page, cx)
+            Self::made(connectors, ask, tell, work_of, board_of, page, cx)
         })
     }
 
@@ -270,6 +274,7 @@ impl IssuesView {
         ask: Asker,
         tell: Tell,
         work_of: WorkOf,
+        board_of: BoardOf,
         page: bool,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -294,6 +299,7 @@ impl IssuesView {
             ask,
             tell,
             work_of,
+            board_of,
             pr: None,
             pr_issue: None,
             live: Vec::new(),
@@ -670,6 +676,7 @@ impl IssuesView {
                 .unwrap_or_else(|| project_name(root)),
             tab: self.issue_tab,
             nav,
+            board: self.board_offer(root, issue.number(), cx),
         };
         issue_view(root, &issue, body, publish_to, doing, window, cx)
     }

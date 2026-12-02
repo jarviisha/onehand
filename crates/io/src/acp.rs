@@ -300,8 +300,13 @@ impl<P: Pass> AcpRuntime<P> {
             .ok()
             .flatten();
             let mut term_env = Vec::new();
-            if let Some(path) = path {
-                let path = path.to_string_lossy().into_owned();
+            let mut routes = None;
+            if let Some(routing) = path {
+                routes = Some(acp::Routes {
+                    programs: routing.programs,
+                    host_of: route::bypass::host_of(cwd.clone()),
+                });
+                let path = routing.path.to_string_lossy().into_owned();
                 match own {
                     Some(at) => launch.env[at].1 = path.clone(),
                     None => launch.env.push(("PATH".to_string(), path.clone())),
@@ -314,6 +319,7 @@ impl<P: Pass> AcpRuntime<P> {
                 mcp_servers,
                 dirs,
                 term_env,
+                routes,
             };
             forward(acp::connect(launch, opts), tx, alive).await;
         });

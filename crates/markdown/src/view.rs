@@ -344,7 +344,7 @@ impl MarkdownView {
                         // standing warning naming a file that is not on screen.
                         Err(e) => docs
                             .stamp(&path, fresh)
-                            .then(|| format!("{} — {e}", path.display())),
+                            .then(|| format!("{}: {e}", path.display())),
                     };
                     if let Some(message) = failed {
                         view.status = Some(message);

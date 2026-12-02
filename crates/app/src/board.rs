@@ -148,6 +148,90 @@ pub(crate) fn place(
     }
 }
 
+/// The project on this machine keeping the issues `file`.
+pub(crate) fn project_of_file(file: &std::path::Path, cx: &App) -> Option<ProjectId> {
+    (Shared::global(cx).projects.iter())
+        .find(|p| p.host.is_none() && onehand_core::project::file::issues_file(&p.id) == file)
+        .map(|p| p.id.clone())
+}
+
+/// The board of the project on this machine keeping the issues `file`, as
+/// an Issues view reads it: none when it has no board, and why nothing can
+/// be added to one that cannot be read.
+pub(crate) fn on_board_of_file(
+    file: &std::path::Path,
+    cx: &App,
+) -> Option<onehand_issues::OnBoard> {
+    let id = project_of_file(file, cx)?;
+    let boards = &Shared::global(cx).boards;
+    boards.kept(&id).then(|| onehand_issues::OnBoard {
+        issues: (boards.board(&id))
+            .map(board::Board::on_board)
+            .unwrap_or_default(),
+        refused: boards.refuses(&id),
+    })
+}
+
+/// Add `issue` last to `project`'s Backlog, once its issues are read off the
+/// UI thread to say whether it may go on a board; what refuses it is said in
+/// `window`. Needs no board page open: the project and the number are
+/// enough.
+pub(crate) fn add(project: &ProjectId, issue: u64, window: &mut gpui::Window, cx: &mut App) {
+    let (project, handle) = (project.clone(), window.window_handle());
+    let local = (Shared::global(cx).projects.get(&project))
+        .ok_or_else(|| "The project is no longer kept".to_string())
+        .and_then(board::local);
+    cx.spawn(async move |cx| {
+        let can = match local {
+            Ok((root, file)) => cx
+                .background_executor()
+                .spawn(async move { read_blocking(&file, &root) })
+                .await
+                .and_then(|(issues, forge)| board::addable_issue(&issues, forge, issue)),
+            Err(why) => Err(why),
+        };
+        cx.update(|cx| {
+            let now = onehand_core::Now::read();
+            let added = cx.update_global::<Shared, _>(|shared, _| {
+                shared.boards.add(&project, issue, can, now)
+            });
+            match added {
+                Ok(fx) => carry(fx, cx),
+                Err(why) => {
+                    let note = crate::toast::failed(&format!("Adding #{issue} to the board"), why);
+                    let _ = handle.update(cx, |_, window, cx| window.push_notification(note, cx));
+                }
+            }
+        });
+    })
+    .detach();
+}
+
+/// Put `issue` of `project`'s board back in its Backlog, just before
+/// `before` when it stands there, else last, unless its task works; what
+/// refuses it is said in `window`.
+pub(crate) fn back(
+    project: &ProjectId,
+    issue: u64,
+    before: Option<u64>,
+    task: Option<&str>,
+    window: &mut gpui::Window,
+    cx: &mut App,
+) {
+    let working = task.is_some_and(|id| crate::task::is_working(id, cx));
+    let now = onehand_core::Now::read();
+    let backed = cx.update_global::<Shared, _>(|shared, _| {
+        shared.boards.back(project, issue, before, working, now)
+    });
+    match backed {
+        Ok(fx) => carry(fx, cx),
+        Err(why) => window.push_notification(
+            crate::toast::failed(&format!("Moving #{issue} back to the Backlog"), why),
+            cx,
+        ),
+    }
+}
+
 /// Start `issue` of `project`'s board in its column, on a press; what
 /// refuses it is said in `window`.
 pub(crate) fn start_on_press(
@@ -285,8 +369,8 @@ pub(crate) fn tasks_read(cx: &mut App) {
     handle(Input::TasksRead { tasks }, cx);
 }
 
-/// Take `issue` off `project`'s board, back to the Backlog, unless its task
-/// works; what refuses it is said in `window`.
+/// Take `issue` off `project`'s board, from whatever entry holds it,
+/// unless its task works; what refuses it is said in `window`.
 pub(crate) fn remove(
     project: &ProjectId,
     issue: u64,

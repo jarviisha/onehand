@@ -129,7 +129,7 @@ pub(super) fn new_session_hint(root: Option<&str>, agent: Option<&str>) -> Share
         (Some(root), None) => format!("Start a new session in {root}").into(),
         // Nothing to start one *in*. Saying so beats naming a project that is
         // not there, and beats a tooltip that promises what the click cannot do.
-        (None, _) => "Add a project first — every session belongs to one".into(),
+        (None, _) => "Add a project first: every session belongs to one".into(),
     }
 }
 

@@ -63,8 +63,8 @@ impl PluginsView {
             .locked(busy)
             .tooltip(match (busy, on_here) {
                 (true, _) => ONE_AT_A_TIME,
-                (false, true) => "On in this project — turn it off on this machine only",
-                (false, false) => "Off in this project — turn it on on this machine only",
+                (false, true) => "On in this project; turn it off on this machine only",
+                (false, false) => "Off in this project; turn it on on this machine only",
             })
             .on_click({
                 let here = here.clone();
@@ -453,7 +453,7 @@ impl PluginsView {
                     .short()
                     .quiet(cx)
                     .label("Enable")
-                    .tooltip("Installed but off here — turn it on on this machine only")
+                    .tooltip("Installed but off here; turn it on on this machine only")
                     .loading(running)
                     .refuses(busy.then_some(ONE_AT_A_TIME))
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {

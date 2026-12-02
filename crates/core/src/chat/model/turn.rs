@@ -32,7 +32,7 @@ impl SubmitBlock {
         match self {
             Self::Empty => "Write a prompt first".to_string(),
             Self::Busy => "The agent is still working on the last turn".to_string(),
-            Self::UnreadableAttachment(name) => format!("{name} could not be read — remove it"),
+            Self::UnreadableAttachment(name) => format!("{name} could not be read; remove it"),
             Self::NotConnected => "The agent is not connected".to_string(),
             Self::Waiting(why) => why.clone(),
         }

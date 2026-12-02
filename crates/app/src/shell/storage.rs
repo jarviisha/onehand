@@ -154,7 +154,7 @@ impl Shell {
                     say(
                         &shell,
                         crate::toast::info(format!(
-                            "{} already has a workspace — opened it",
+                            "{} already has a workspace, so it was opened",
                             root.display()
                         )),
                         cx,
@@ -310,7 +310,7 @@ async fn workspace_in(dir: &Path, cx: &mut gpui::AsyncApp) -> Result<Option<Work
         }))),
         WorkspaceLoad::Missing => Ok(None),
         WorkspaceLoad::Unreadable(_) => Err(format!(
-            "{} already holds a workspace config that cannot be read — nothing was changed",
+            "{} already holds a workspace config that cannot be read; nothing was changed",
             dir.display()
         )),
     }

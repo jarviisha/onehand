@@ -610,7 +610,7 @@ impl Shell {
     }
 
     /// Say `why` something asked of the window was not done.
-    fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(test)]
         self.refused.push(why.clone());
         gpui_component::WindowExt::push_notification(window, crate::toast::warning(why), cx);

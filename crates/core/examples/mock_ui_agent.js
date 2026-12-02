@@ -953,7 +953,7 @@ const step = {
   },
 
   // The quick shape: one single-select field, which commits on the click and
-  // carries no Submit to hunt for. Enough choices, with long enough
+  // carries no Send to hunt for. Enough choices, with long enough
   // descriptions, that the list outgrows its cap and scrolls.
   question() {
     pending = 'question';

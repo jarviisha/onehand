@@ -89,9 +89,22 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   so a turn a run's agent ended at a limit shows *Continue* as any other does, the same reach as
   *Send the last prompt again* in the rail. The run has already read the turn as failed; pressing
   it is a person's prompt in that session.
-- **Nothing turns the transcript's motion off.** The words of what runs shimmer for everybody:
-  onehand has no motion setting and does not read the platform's. The animation would stand
-  still under the window toolkit's reduced-motion flag, which nothing sets yet.
+- **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings ▸
+  Appearance holds still what moves on its own, but it starts off whatever the desktop asks.
+- **Tab skips some rows the app draws.** It walks the buttons, fields and switches, the title
+  bar's first, and the rows that hold a focus of their own (a workflow's card, a board's row, a
+  plugin's, the Project page's), but a rail row past *New session*, a Settings nav row and a
+  row of the Tasks, Schedules or Issues lists take no stop: they are reached by their region's
+  own keys where it has them, and otherwise by the pointer alone.
+- **No failure toast carries its way out.** A failure says what failed and why, and where
+  there is something to do it says so in words; none offers the button that does it.
+- **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
+  the frame the work starts, so a read that answers within a frame or two flashes its line.
+- **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
+  `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
+  a host, a column, a build host, a branch, a route or an offload. At the smallest window,
+  *Add an agent* for another agent hides *Arguments* and *Environment* out of reach; its
+  footer stays in view. The dialog that starts a run measures its room and scrolls its form.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports every
   step as pending until it ends, so pending reads as running, and a step that is truly queued
   shimmers with the rest.
@@ -501,6 +514,11 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   workflow, saved from a column's *Edit workflow*, leaves the column on the original; it is set in
   the column dialog. Their own is edited in place, so a copy of it is taken as a new workflow, not
   the column's.
+- **A closed issue sent back to the Backlog from Done stays there for good.** *Back to Backlog*
+  keeps the entry's task, and a look drops a closed issue only when no task is kept on its entry,
+  so the entry is never dropped; moved on to a workflow column it never starts, as its issue is
+  closed. *Remove from board* takes it off. Telling such an entry apart means the board knowing an
+  entry's state beyond where it stands, which it does not keep yet.
 - **A refused move on the board is said after the drop, not while dragging.** The line and the
   fill mark where a dragged issue would land, but not that the column there is full: the
   notification comes once it is dropped. A column's own rows do not scroll under a drag held

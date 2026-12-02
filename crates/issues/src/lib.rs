@@ -11,6 +11,7 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::work::ByNumber;
 use onehand_core::task::work::Act;
 use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -48,6 +49,8 @@ pub enum IssuesEvent {
     /// Do `act` on the task `id`, one of those an issue's next action
     /// offers: the shell knows the tasks and carries it out.
     Task { id: String, act: Act },
+    /// Put issue `number` of project `root` last in its board's Backlog.
+    AddToBoard { root: PathBuf, number: u64 },
 }
 
 /// How an Issues view reaches the shell. Handed to the view when it is
@@ -58,6 +61,21 @@ pub type Tell = Rc<dyn Fn(IssuesEvent, &mut Window, &mut App)>;
 /// it is given: asked while the view draws, so what it shows follows the
 /// tasks as they change.
 pub type WorkOf = Rc<dyn Fn(&Path, &App) -> ByNumber>;
+
+/// How an Issues view learns the board of the project keeping the issues
+/// file it is given: none when the project has no board here (one on a host
+/// has none), asked while the view draws, so what it offers follows the
+/// board as it changes.
+pub type BoardOf = Rc<dyn Fn(&Path, &App) -> Option<OnBoard>>;
+
+/// A project's board, as an Issues view reads it.
+#[derive(Clone)]
+pub struct OnBoard {
+    /// The issues on any of its entries: in its Backlog, a column or Done.
+    pub issues: HashSet<u64>,
+    /// Why nothing can be added to it, when it cannot be read.
+    pub refused: Option<String>,
+}
 
 /// The Issues mode: a view and nothing else.
 pub struct Mode {
@@ -70,10 +88,11 @@ impl Mode {
         ask: Asker,
         tell: Tell,
         work_of: WorkOf,
+        board_of: BoardOf,
         cx: &mut App,
     ) -> Self {
         Self {
-            view: IssuesView::new(connectors, ask, tell, work_of, false, cx),
+            view: IssuesView::new(connectors, ask, tell, work_of, board_of, false, cx),
         }
     }
 }
@@ -113,10 +132,11 @@ impl Page {
         ask: Asker,
         tell: Tell,
         work_of: WorkOf,
+        board_of: BoardOf,
         cx: &mut App,
     ) -> Self {
         Self {
-            view: IssuesView::new(connectors, ask, tell, work_of, true, cx),
+            view: IssuesView::new(connectors, ask, tell, work_of, board_of, true, cx),
         }
     }
 

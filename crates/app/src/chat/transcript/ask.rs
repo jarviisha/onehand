@@ -116,7 +116,7 @@ fn ask_key_hint(n: usize, cx: &App) -> Option<Kbd> {
 /// strip with only the active field's choices below it: stacking every question
 /// made the card taller than the pane and the overflow was lost off the top. A
 /// single single-select form is the *quick* shape — clicking a choice answers
-/// on the spot, with no Submit to hunt for.
+/// on the spot, with no Send to hunt for.
 ///
 /// **The forward button is what moves the form on**, not the pick. A
 /// single-select press used to walk itself to the next open question, on the
@@ -414,7 +414,7 @@ impl AskForm<'_> {
         let (session, idx, active) = (self.session, self.idx, self.active);
         let forward = !self.quick || self.typed();
         // The forward button is about *this* question: a form is walked through
-        // one at a time, so arming Submit off an answer three tabs back would
+        // one at a time, so arming Send off an answer three tabs back would
         // offer to send while the question on screen is blank.
         let can_advance = self.a.may_advance(active);
         let last = self.a.is_last(active);
@@ -455,7 +455,7 @@ impl AskForm<'_> {
                                 .items_center()
                                 .gap_1()
                                 .child(match last {
-                                    true => "Submit",
+                                    true => "Send",
                                     false => "Next",
                                 })
                                 .when(!last, |label| {

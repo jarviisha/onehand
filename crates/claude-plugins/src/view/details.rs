@@ -115,7 +115,7 @@ fn details(plugin: &Plugin, cx: &App) -> AnyElement {
                     .font_semibold()
                     .text_color(muted)
                     .child(format!(
-                        "Hooks · {} — run on their own",
+                        "Hooks · {}, run on their own",
                         inventory.hooks.len()
                     )),
             )
@@ -173,7 +173,7 @@ fn details(plugin: &Plugin, cx: &App) -> AnyElement {
                 )
                 .when(inventory.cut, |body| {
                     body.child(div().text_xs().text_color(muted).child(
-                        "Not every file was read — the folder is larger than the walk allows, so \
+                        "Not every file was read: the folder is larger than the walk allows, so \
                          what is listed here is not all of it.",
                     ))
                 })

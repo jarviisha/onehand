@@ -311,6 +311,19 @@ impl Shell {
         cx.notify();
     }
 
+    /// Whether what moves on its own is held still. App-wide, as the theme is.
+    pub fn reduce_motion(&self, cx: &App) -> bool {
+        Shared::global(cx).settings.reduce_motion
+    }
+
+    /// Hold still what moves on its own, or let it move again; shown at once
+    /// and written after, as the appearance is.
+    pub fn set_reduce_motion(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let fx = cx.update_global::<Shared, _>(|shared, _| shared.settings.set_reduce_motion(on));
+        crate::saves::carry_settings(fx, window, cx);
+        cx.notify();
+    }
+
     // ── Hosts ───────────────────────────────────────────────────────────────
 
     pub fn host_draft(&self) -> &HostDraft {
