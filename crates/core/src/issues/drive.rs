@@ -104,7 +104,8 @@ pub enum Applied {
     /// It opened a new issue, so numbered.
     New(u64),
     /// The issue so numbered already says what the change says: an open
-    /// one has the title, or it stands at the state marked. Nothing changed.
+    /// one has the title, it stands at the state marked, or, entering Done,
+    /// it is closed, gone or already *In review*. Nothing changed.
     Already(u64),
 }
 

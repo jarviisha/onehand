@@ -213,6 +213,13 @@ fn entering_done_closes_an_issue_of_the_projects_own_tracker() {
 fn entering_done_puts_an_issue_kept_in_step_at_in_review() {
     let mut issues = one_issue();
     issues.sync_with(Some("Forge".into()));
+    issues.find_mut(1).unwrap().link = Some(crate::issues::Link {
+        connector: "Forge".into(),
+        key: "1".into(),
+        reference: "#1".into(),
+        base: Snapshot::default(),
+        conflict: None,
+    });
     assert_eq!(
         enter_done(&mut issues, Some("Forge")),
         Ok(Applied::Named(1))
@@ -260,6 +267,20 @@ fn entering_done_leaves_a_closed_issue_alone() {
         enter_done(&mut none, None),
         Ok(Applied::Already(1)),
         "a gone issue"
+    );
+}
+
+#[test]
+fn entering_done_closes_an_unpublished_issue_of_a_synced_project() {
+    let mut issues = one_issue();
+    issues.sync_with(Some("Forge".into()));
+    assert_eq!(
+        enter_done(&mut issues, Some("Forge")),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Done)
     );
 }
 

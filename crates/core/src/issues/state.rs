@@ -174,17 +174,19 @@ impl Issues {
     /// Issue `number`'s board entry entered Done, the project's connector
     /// being the one named `forge`, if any; and whether that changed
     /// anything. An open one is closed as *Done*, unless the file is kept
-    /// in step with that forge: then it is left open at *In review*, for the
-    /// forge's own close, which merging its work makes, to bring *Done*.
+    /// in step with that forge and the issue is linked to it: then it is left
+    /// open at *In review*, for the forge's own close, which merging its work
+    /// makes, to bring *Done*. One never published has no close to wait for.
     /// Later than any mark a person made on its way there, it stands over
     /// it; one closed already, or gone, is left alone.
     pub(crate) fn board_done(&mut self, number: u64, forge: Option<&str>, now: u64) -> bool {
-        let to = match forge.is_some_and(|forge| self.in_step_with(forge)) {
-            true => State::Open(OpenAs::InReview),
-            false => State::Closed(ClosedAs::Done),
-        };
+        let kept = forge.filter(|forge| self.in_step_with(forge));
         let Ok(issue) = self.find_mut(number) else {
             return false;
+        };
+        let to = match kept.is_some_and(|forge| issue.link_on(forge).is_some()) {
+            true => State::Open(OpenAs::InReview),
+            false => State::Closed(ClosedAs::Done),
         };
         if !issue.open {
             return false;

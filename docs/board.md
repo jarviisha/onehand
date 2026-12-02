@@ -123,7 +123,8 @@ limits only narrow a look, never raise the team.
   column says.
 - **Entering Done closes the issue as *Done***, by a move by itself or by a person, whether or not
   a run just ended (`Change::BoardDone`, which the board asks for with `Effect::EnteredDone`). An
-  issue kept in step with a forge is left open at *In review* instead: the pull request's merge
+  issue kept in step with a forge and linked to it is left open at *In review* instead (one never
+  published there is closed as *Done*, having no close to wait for): the pull request's merge
   closes it there, and the next sync brings *Done*. Entering Done is later than any mark a person
   made while the issue was on its way there, and stands over it; an issue already closed (a person
   dropped it, say) is left alone. Nothing closes it again later: a person may have reopened it.
