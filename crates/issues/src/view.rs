@@ -182,6 +182,8 @@ pub(crate) struct IssuesView {
     /// The one label the list is narrowed to, if any. Dropped on a switch of
     /// project, whose issues carry labels of their own.
     label: Option<String>,
+    /// The one open state the open issues are narrowed to, if any.
+    state_filter: Option<issues::OpenAs>,
     /// How the mode asks the Workbench for something — a file opened in the
     /// editor.
     ask: Asker,
@@ -296,6 +298,7 @@ impl IssuesView {
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
             label: None,
+            state_filter: None,
             ask,
             tell,
             work_of,

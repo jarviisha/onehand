@@ -363,12 +363,16 @@ room and leaves the terminal as it is.
   with a line under it: the search, a bare field with no clearing cross filling the bar's height
   and framed by the bar's lines above and below, with no line between it and the label picker
   (text running past its end fades into the filters, always standing at the field's end), the
-  filters centred in the bar, while the search or a label narrows the list *Clear filters*
+  filters centred in the bar, while the search, a label or a state is set *Clear filters*
   (secondary, the one way to clear them), and *New issue* (its `+` and its word, primary,
   secondary while the form holds that) at the end; when narrow the search shrinks to its floor, then the label picker
   gives way (its name truncating), *New issue* keeps only its `+` (its name in its tooltip), and
   the filters never wrap, so nothing in the bar is ever cut off; a filter picked while the issue shows alone shows the list. Over
-  the rows, *Open* and *Closed* with their counts; *Showing N of M open issues* at the list's end
+  the rows, *Open* and *Closed* with their counts, and while *Open* is chosen a picker at the
+  row's end narrowing the open issues to one state (*Any state* while it narrows nothing, then
+  *New*, *Ready*, *In progress*, *In review*); while *Closed* is chosen it keeps its place
+  and its pick, kept for the return, and refuses (*Closed issues have no open state*);
+  *Clear filters* clears it; *Showing N of M open issues* at the list's end
   while it is narrowed, *No issues match* when nothing is left. `↑`/`↓` step the list as on the
   Issues page (where the list shows alone, the first press opens the row picked); Esc closes the
   form, else goes back from the issue to the list where the two show one at a time. A row's meta
@@ -670,11 +674,13 @@ room and leaves the terminal as it is.
   label.
 - *Issues*, a list page (`docs/ui-patterns.md`, *List pages*): a head (*Issues*, then *Refresh*
   and *New issue*, its primary, at the end); the row under it (the search, then *Open* and
-  *Closed* as choices, each its count in a badge after its word, then pickers for project and
-  label and *Clear filters* at the row's end), the two kept in place;
+  *Closed* as choices, each its count in a badge after its word, then pickers for the state
+  (narrowing *Open* only, as on the Issues tab), project and label and *Clear filters* at the
+  row's end), the two kept in place;
   the rows a table under a head naming each column (*Issue*, *Title*, *Labels*, *Project*,
   *Updated*) in the meta ink, drawn only while there are rows;
-  a row is its state mark (open in the success ink, closed in the closed ink), reference, title,
+  a row is its state mark (open in the success ink, closed in the closed ink, the state's name,
+  *Ready* or *Dropped*, in its tooltip and accessible name), reference, title,
   priority, the work's mark (the Issues tab's marks and words, standing alone after the priority
   with no `·`) and note, then its labels, project and age in slots at the end, the labels and project
   dropped first; *Showing N of M open issues* at the foot. *Reading the issues…* until the first

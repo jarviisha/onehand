@@ -307,7 +307,8 @@ fn centred(inner: gpui::Div) -> gpui::Div {
 /// ones, then the closed ones, the current one checked. Picking the current
 /// one writes nothing, which core decides.
 fn state_picker(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView>) -> AnyElement {
-    let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx);
+    let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx)
+        .accessibility_label(format!("State: {}", now.words()));
     let view = cx.entity();
     // Named by the project and the issue, so a menu held open across a switch
     // never marks whichever issue took its place.

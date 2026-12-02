@@ -196,9 +196,12 @@ impl IssuesView {
                     })),
             );
         // Anything narrowing the list but the tab, which is what is listed
-        // rather than a filter on it.
-        let narrowed =
-            !filters.query.is_empty() || filters.project.is_some() || filters.label.is_some();
+        // rather than a filter on it; the state too while the closed issues
+        // show, kept as it is, so a switch moves nothing.
+        let narrowed = !filters.query.is_empty()
+            || filters.project.is_some()
+            || filters.label.is_some()
+            || filters.state.is_some();
         // Only while a filter is set, after the pickers, so nothing moves as
         // it comes and goes. A plain ghost: undoing a narrowing destroys
         // nothing, so it takes no danger ink.
@@ -237,6 +240,13 @@ impl IssuesView {
                     .flex_wrap()
                     .items_center()
                     .gap_2()
+                    .child(super::super::list::state_filter(
+                        "issues-page-state",
+                        filters.state,
+                        filters.closed,
+                        |view, state, cx| view.filter(|f| f.state = state, cx),
+                        cx,
+                    ))
                     .child(project)
                     .children(label)
                     .children(clear),

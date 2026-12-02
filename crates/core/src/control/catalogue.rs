@@ -229,8 +229,8 @@ fn catalogue() -> Vec<Tool> {
         (
             "list_issues",
             false,
-            "The project's own open issues, as its Issues tab keeps them. Read them before \
-             writing one, so a problem already written is not written twice",
+            "The project's own open issues, as its Issues tab keeps them, each with its state. \
+             Read them before writing one, so a problem already written is not written twice",
             schema(
                 json!({"project": text("A project of the window; this session's when left out")}),
                 &[],

@@ -104,12 +104,21 @@ pub(super) fn issue_row(
         .child(Icon::new(IconName::Folder).xsmall())
         .child(div().min_w_0().truncate().child(project));
     // Whether it is open, in the hue of its state, the one coloured mark on
-    // the line: open in the success ink, closed in the closed ink.
+    // the line: open in the success ink, closed in the closed ink; the state
+    // itself in its tooltip and its name.
     let (glyph, hue) = match issue.open() {
         true => (Icon::from(AppIcon::CircleDot), ink.success),
         false => (Icon::new(IconName::CircleCheck), ink.closed),
     };
-    let state = Icon::new(glyph).small().text_color(hue);
+    let said_state = issue.state().words();
+    let state = div()
+        .id(("issues-page-state", i))
+        .role(gpui::accesskit::Role::Image)
+        .aria_label(said_state)
+        .tooltip(onehand_ui::tip(move |window, cx| {
+            Tooltip::new(said_state).build(window, cx)
+        }))
+        .child(Icon::new(glyph).small().text_color(hue));
     let title = issue.title().to_string();
     // The title is what the row is, so it takes weight, as the age does; the
     // reference, the note and the project are context, in the regular weight
