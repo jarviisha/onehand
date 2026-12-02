@@ -54,6 +54,14 @@ impl TakenUp {
         };
         Some((self.file.clone(), vec![note, named]))
     }
+
+    /// The session closed, or never came up: the file and the change giving
+    /// the issue back, unless its conversation was named, after which the
+    /// hold is that conversation's and outlives the session.
+    #[must_use = "the change is to be written"]
+    pub fn gone(&self) -> Option<(PathBuf, Change)> {
+        (!self.told).then(|| (self.file.clone(), give_back_unnamed(self.number)))
+    }
 }
 
 /// Why an issue cannot be worked by hand where it was asked.
@@ -127,6 +135,13 @@ pub fn give_back(number: u64, task: &str) -> Change {
         task: Some(task.to_string()),
         at_work: false,
     }
+}
+
+/// Issue `number`'s hold given back by a session that took it and closed,
+/// or never came up, before its conversation was named: it lets go only a
+/// hold of a session not named yet.
+pub fn give_back_unnamed(number: u64) -> Change {
+    Change::GiveBackUnnamed { number }
 }
 
 /// What a cut-off write left owed to `issues`, the tasks `kept` as read at

@@ -80,3 +80,76 @@ fn an_issue_held_by_a_task_starts_nothing(cx: &mut TestAppContext) {
     assert_eq!(holder(&file), Some(other()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Issue 4 of project `mint`, free, worked here with `agents` configured:
+/// the window's shell, the issues file and the test's folder.
+fn taken_here(
+    mint: u64,
+    agents: Vec<onehand_core::config::AgentSpec>,
+    cx: &mut TestAppContext,
+) -> (
+    gpui::Entity<super::Shell>,
+    std::path::PathBuf,
+    std::path::PathBuf,
+    &mut VisualTestContext,
+) {
+    use crate::holds::tests::project;
+    let dir = folder(&format!("work-here-{mint}"));
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), agents);
+    let (_, root, file) = project(mint, &dir, None, handle, &shell, cx);
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.work_issue_here(&root, 4, "work it", window, cx)
+        })
+    });
+    (shell, file, dir, cx)
+}
+
+/// Whether issue 4 of `file` was taken by a session at some point.
+fn was_taken(file: &Path) -> bool {
+    let kept = onehand_core::issues::load_blocking(file).unwrap();
+    let notes = kept.get(4).unwrap().notes();
+    notes.iter().any(|note| note.text == "Taken by a session")
+}
+
+/// Taken, and then no session could start (no agent): the issue is given
+/// back.
+#[gpui::test]
+fn an_issue_taken_with_no_session_to_hold_it_is_given_back(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, until};
+    let (shell, file, dir, cx) = taken_here(78, Vec::new(), cx);
+    until(cx, |_| was_taken(&file) && holder(&file).is_none());
+    let sessions = cx.update(|_, cx| {
+        let roots = &shell.read(cx).window.workspace.roots;
+        roots.iter().map(|root| root.sessions.len()).sum::<usize>()
+    });
+    assert_eq!(sessions, 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The session closed before its agent named the conversation: the issue
+/// is given back.
+#[gpui::test]
+fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, until};
+    use onehand_core::issues::Holder;
+    let agent = crate::shell::rig::nowhere();
+    let (shell, file, dir, cx) = taken_here(79, vec![agent], cx);
+    let unnamed = Holder::Session { conversation: None };
+    until(cx, |_| holder(&file) == Some(unnamed.clone()));
+    let uid = cx.update(|_, cx| {
+        let roots = &shell.read(cx).window.workspace.roots;
+        roots
+            .iter()
+            .flat_map(|root| &root.sessions)
+            .next()
+            .unwrap()
+            .uid
+    });
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.end_session(uid, window, cx)));
+    until(cx, |_| holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

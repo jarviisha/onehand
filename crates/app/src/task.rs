@@ -140,9 +140,17 @@ impl Tasks {
 #[cfg(test)]
 pub(crate) fn hold_place(task: Task, window: AnyWindowHandle, cx: &mut App) {
     let id = task.id().to_string();
-    let place = task.setup().dir.clone();
+    keep(task, cx);
+    occupy(&id, window, cx);
+}
+
+/// Put kept task `id` at work holding its place, from `window`, as
+/// [`hold_place`] does.
+#[cfg(test)]
+pub(crate) fn occupy(id: &str, window: AnyWindowHandle, cx: &mut App) {
+    let id = id.to_string();
+    let place = task(&id, cx).unwrap().setup().dir.clone();
     cx.update_global::<Tasks, _>(|t, _| {
-        let _ = t.drive.add(task);
         let _ = t.drive.request(&id, window);
         let _ = t
             .drive
@@ -298,8 +306,33 @@ pub(crate) fn review_of(id: &str, cx: &App) -> Option<UnderReview> {
 
 /// Extend the run that ran out of time at what `approval` names. A board's
 /// task asks its team for a place first, given at once when there is one;
-/// any other goes on at once.
+/// any other goes on at once. One naming an issue takes it for the run it
+/// continues first: refused, nothing is extended and why is said in a
+/// window holding its project.
 pub(crate) fn extend(approval: onehand_core::task::Approval, cx: &mut App) {
+    let task = task(&approval.task, cx);
+    let issue = task.as_ref().and_then(Task::issue);
+    let by = onehand_core::issues::link::take_for(&approval.task, &approval.at.run);
+    let repo = task.map(|t| t.setup().repo.clone());
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| match taken {
+            Ok(()) => extend_held(approval, cx),
+            Err(why) => {
+                let at = repo
+                    .and_then(|repo| crate::windows::holding_root(&repo, cx).into_iter().next());
+                if let Some((window, _)) = at {
+                    crate::holds::refused(window, why, cx);
+                }
+            }
+        },
+        cx,
+    );
+}
+
+/// [`extend`], its issue, if it names one, held for the run it continues.
+fn extend_held(approval: onehand_core::task::Approval, cx: &mut App) {
     use onehand_core::board::ExtendWay;
     let holds = cx
         .try_global::<Tasks>()
@@ -479,6 +512,14 @@ pub(crate) fn stop_task(id: &str, cx: &mut App) {
     }
 }
 
+/// Why task `id` can have no next run now, if it cannot.
+pub(crate) fn next_run_refused(id: &str, cx: &App) -> Option<String> {
+    match cx.try_global::<Tasks>() {
+        Some(t) => t.drive.next_run_refused(id),
+        None => Some("no tasks are kept yet".to_string()),
+    }
+}
+
 /// Give task `id` a new run of `template`, from step `from` when that is
 /// earlier than where it would start, and ask for its place from `window`.
 pub(crate) fn retry(
@@ -492,7 +533,6 @@ pub(crate) fn retry(
     let (made, from) = (id.to_string(), from.map(str::to_string));
     renew(id, run.clone(), window, cx, move |d| {
         d.retry(&made, run, template, from.as_deref(), None, window)
-            .1
     });
 }
 
@@ -518,31 +558,33 @@ pub(crate) fn retry_with(
     });
 }
 
-/// Make task `id` its new run `run` with `make`, its issue, if it names one,
-/// taken for that run first: refused, nothing is made and why is said in
-/// `window`.
+/// Make task `id` its new run `run` with `make`, which answers whether it
+/// made one, its issue, if it names one, taken for that run first: refused,
+/// nothing is made and why is said in `window`. A task at work is refused by
+/// the drive before anything is taken; one refused only after the take
+/// holds its issue again for the run it last made.
 fn renew(
     id: &str,
     run: String,
     window: AnyWindowHandle,
     cx: &mut App,
-    make: impl FnOnce(&mut TasksDrive<AnyWindowHandle>) -> Vec<Effect<AnyWindowHandle>> + 'static,
+    make: impl FnOnce(&mut TasksDrive<AnyWindowHandle>) -> (bool, Vec<Effect<AnyWindowHandle>>)
+    + 'static,
 ) {
-    let issue = task(id, cx).and_then(|task| task.issue());
+    let issue = (task(id, cx).and_then(|task| task.issue())).filter(|_| !is_working(id, cx));
     let by = onehand_core::issues::link::take_for(id, &run);
+    let (id, held) = (id.to_string(), issue.clone());
     crate::holds::then(
         issue,
         by,
         move |taken, cx| match taken {
             Ok(()) => {
-                with_drive(cx, |d| ((), make(d)));
+                let made = with_drive(cx, make).unwrap_or(false);
+                if let Some(issue) = held.filter(|_| !made) {
+                    crate::holds::back_to_last_run(&issue, &id, cx);
+                }
             }
-            Err(why) => {
-                use gpui_component::WindowExt as _;
-                let _ = window.update(cx, |_, window, cx| {
-                    window.push_notification(crate::toast::warning(why), cx)
-                });
-            }
+            Err(why) => crate::holds::refused(window, why, cx),
         },
         cx,
     );

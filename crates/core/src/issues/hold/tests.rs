@@ -394,3 +394,27 @@ fn an_older_reader_reads_a_held_issue_rightly() {
     let free = serde_json::to_string(one_issue(State::Open(OpenAs::New)).get(1).unwrap()).unwrap();
     assert!(!free.contains("held"), "a free issue is written as before");
 }
+
+/// A session's give-back before it named its conversation lets go only a
+/// hold of a session not named yet: never a named one's, never a task's.
+#[test]
+fn an_unnamed_sessions_give_back_lets_go_of_nothing_else() {
+    let give_back = |issues: &mut Issues| Change::GiveBackUnnamed { number: 1 }.apply(issues, 9);
+    let unnamed = Holder::Session { conversation: None };
+    let named = Holder::Session {
+        conversation: Some("c".into()),
+    };
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(give_back(&mut issues), Ok(Applied::Already(1)));
+    take(&mut issues, unnamed, 2).unwrap();
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), None);
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "said nowhere");
+    take(&mut issues, named.clone(), 3).unwrap();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), Some(&named));
+    let mut issues = held_ready();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+}

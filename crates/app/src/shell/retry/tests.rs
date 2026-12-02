@@ -59,28 +59,40 @@ fn a_checks_retry_runs_it_again_at_once(cx: &mut TestAppContext) {
 }
 
 mod hold {
-    //! A Retry or Resume of a task on an issue takes it for the run first:
-    //! refused while other work holds it, the task untouched; free, taken.
+    //! A Retry, Resume or Extend of a task on an issue takes it for the run
+    //! first: refused while other work holds it, the task untouched; free,
+    //! taken; refused by the tasks after the take, held again for the run
+    //! the task last made.
 
     use crate::holds::tests::{holder, other, project, until};
     use crate::shell::rig::{folder, shell};
-    use gpui::TestAppContext;
+    use gpui::{TestAppContext, VisualTestContext};
     use onehand_core::issues::Holder;
     use onehand_core::task::{IssueRef, Task};
-    use onehand_core::workflow::{Brief, Setup};
+    use onehand_core::workflow::{Brief, Setup, Template};
+    use std::path::PathBuf;
 
-    /// Task `t1` on issue 4 of project `mint`, held by `by` when some, kept
-    /// as one that ran: retried, then how many runs it has, the last one's
-    /// id, and what holds the issue once that has landed.
-    fn retried(
-        mint: u64,
-        by: Option<Holder>,
-        cx: &mut TestAppContext,
-    ) -> (usize, String, Option<Holder>) {
+    /// What a hold test stands on: the window, its shell, the issues file,
+    /// the task's workflow and the test's folder.
+    struct Kept<'a> {
+        window: gpui::AnyWindowHandle,
+        shell: gpui::Entity<crate::shell::Shell>,
+        issue: IssueRef,
+        file: PathBuf,
+        template: Template,
+        dir: PathBuf,
+        cx: &'a mut VisualTestContext,
+    }
+
+    /// Task `t1` on issue 4 of project `mint`, open in a window, the issue
+    /// held by `by` when some, kept as one that ran.
+    fn kept(mint: u64, by: Option<Holder>, cx: &mut TestAppContext) -> Kept<'_> {
         let dir = folder(&format!("retry-hold-{mint}"));
         let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
-        let held = by.is_some();
         let (id, root, file) = project(mint, &dir, by, window, &shell, cx);
+        let at = root.clone();
+        cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+        cx.run_until_parked();
         let template = onehand_core::workflow::builtin::all()
             .into_iter()
             .find(|t| t.id == "builtin:branch")
@@ -105,44 +117,103 @@ mod hold {
             project: id,
             number: 4,
         };
-        let task = onehand_core::issues::work::fixture::on_issue(task, issue, None);
+        let task = onehand_core::issues::work::fixture::on_issue(task, issue.clone(), None);
         cx.update(|_, cx| crate::task::keep(task, cx));
-        cx.update(|_, cx| crate::task::retry("t1", template, None, window, cx));
-        let runs = |cx: &mut gpui::VisualTestContext| {
-            cx.update(|_, cx| crate::task::task("t1", cx).unwrap().runs().len())
-        };
-        match held {
-            true => until(cx, |cx| {
-                use gpui_component::WindowExt as _;
-                cx.update(|window, cx| !window.notifications(cx).is_empty())
-            }),
-            false => until(cx, |cx| runs(cx) == 2),
+        Kept {
+            window,
+            shell,
+            issue,
+            file,
+            template,
+            dir,
+            cx,
         }
-        let last = cx.update(|_, cx| {
+    }
+
+    /// `t1`'s runs, then its last run's id.
+    fn runs(cx: &mut VisualTestContext) -> (usize, String) {
+        cx.update(|_, cx| {
             let task = crate::task::task("t1", cx).unwrap();
             (task.runs().len(), task.runs().last().unwrap().id.clone())
+        })
+    }
+
+    /// What the window refused since the last ask, once something was.
+    fn refused(k: &mut Kept<'_>) -> Vec<String> {
+        let shell = k.shell.clone();
+        until(k.cx, |cx| {
+            cx.update(|_, cx| !shell.read(cx).refused.is_empty())
         });
-        let landed = holder(&file);
-        let _ = std::fs::remove_dir_all(dir);
-        (last.0, last.1, landed)
+        k.cx.update(|_, cx| shell.update(cx, |shell, _| std::mem::take(&mut shell.refused)))
     }
 
     #[gpui::test]
     fn a_retry_after_the_issue_went_to_other_work_is_refused(cx: &mut TestAppContext) {
-        let (runs, _, held) = retried(73, Some(other()), cx);
-        assert_eq!(runs, 1, "the task keeps its runs");
-        assert_eq!(held, Some(other()));
+        let mut k = kept(73, Some(other()), cx);
+        let (window, template) = (k.window, k.template.clone());
+        k.cx.update(|_, cx| crate::task::retry("t1", template, None, window, cx));
+        assert_eq!(refused(&mut k), ["#4 is being worked by another task"]);
+        assert_eq!(runs(k.cx).0, 1, "the task keeps its runs");
+        assert_eq!(holder(&k.file), Some(other()));
+        let _ = std::fs::remove_dir_all(k.dir);
     }
 
     #[gpui::test]
     fn a_retry_on_a_free_issue_takes_it_for_the_new_run(cx: &mut TestAppContext) {
-        let (runs, run, held) = retried(74, None, cx);
-        assert_eq!(runs, 2);
+        let k = kept(74, None, cx);
+        let (window, template) = (k.window, k.template.clone());
+        k.cx.update(|_, cx| crate::task::retry("t1", template, None, window, cx));
+        until(k.cx, |cx| runs(cx).0 == 2);
         let by = Holder::Task {
             task: "t1".into(),
-            run,
+            run: runs(k.cx).1,
         };
-        assert_eq!(held, Some(by));
+        assert_eq!(holder(&k.file), Some(by));
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
+    /// The task set to work while the take was on its way: the tasks refuse
+    /// the retry, the hold names the run the task last made, and that run's
+    /// report lets the issue go.
+    #[gpui::test]
+    fn a_retry_refused_after_the_take_holds_the_last_run_again(cx: &mut TestAppContext) {
+        use onehand_core::workflow::Outcome;
+        let k = kept(76, None, cx);
+        let (window, template) = (k.window, k.template.clone());
+        k.cx.update(|_, cx| {
+            crate::task::retry("t1", template, None, window, cx);
+            crate::task::occupy("t1", window, cx);
+        });
+        let last = Holder::Task {
+            task: "t1".into(),
+            run: "t1".into(),
+        };
+        until(k.cx, |_| holder(&k.file) == Some(last.clone()));
+        assert_eq!(runs(k.cx).0, 1, "no run made");
+        let issue = k.issue.clone();
+        k.cx.update(|_, cx| {
+            let report =
+                onehand_core::issues::link::owed_by_end(4, "t1", "t1", &Outcome::Done, None, None);
+            crate::holds::write(&issue, report, "Reporting", cx);
+        });
+        until(k.cx, |_| holder(&k.file).is_none());
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
+    #[gpui::test]
+    fn an_extend_after_the_issue_went_to_other_work_is_refused(cx: &mut TestAppContext) {
+        let mut k = kept(77, Some(other()), cx);
+        let approval = onehand_core::task::Approval {
+            task: "t1".into(),
+            at: onehand_core::workflow::ApprovalAt {
+                run: "t1".into(),
+                visit: 0,
+            },
+        };
+        k.cx.update(|_, cx| crate::task::extend(approval, cx));
+        assert_eq!(refused(&mut k), ["#4 is being worked by another task"]);
+        assert_eq!(holder(&k.file), Some(other()));
+        let _ = std::fs::remove_dir_all(k.dir);
     }
 }
 

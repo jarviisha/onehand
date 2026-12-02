@@ -254,6 +254,26 @@ impl Issues {
             (true, false) => Applied::Stale(number),
         })
     }
+
+    /// Issue `number`'s hold let go if it is a session's not named yet: see
+    /// [`super::drive::Change::GiveBackUnnamed`]. Said nowhere, as a failed
+    /// start's give-back is.
+    pub(super) fn give_back_unnamed(&mut self, number: u64) -> Applied {
+        let Ok(issue) = self.find_mut(number) else {
+            return Applied::Stale(number);
+        };
+        match &issue.held {
+            None => Applied::Already(number),
+            Some(Hold {
+                by: Holder::Session { conversation: None },
+                ..
+            }) => {
+                issue.held = None;
+                Applied::Named(number)
+            }
+            Some(_) => Applied::Stale(number),
+        }
+    }
 }
 
 #[cfg(test)]

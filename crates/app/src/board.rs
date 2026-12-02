@@ -75,11 +75,9 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                 });
             }
             Effect::Signal(Signal::NotStarted { id, issue, why }) => {
-                let note = crate::toast::warning(format!(
-                    "Could not start #{issue} from the board: {why}"
-                ));
                 if let Some((window, _)) = holding(&id, cx) {
-                    let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+                    let why = format!("Could not start #{issue} from the board: {why}");
+                    crate::holds::refused(window, why, cx);
                 }
             }
             Effect::ReadIssues { id } => read_issues(id, cx),
@@ -571,18 +569,6 @@ fn next_run(
         number: issue,
     };
     cx.spawn(async move |cx| {
-        // Taken first: refused, the row reads *Did not start* with why.
-        let by = onehand_core::issues::link::take_for(&task, &run);
-        if let Err(why) = crate::holds::take(&held, by, cx).await {
-            let landed = Input::Landed {
-                id: project,
-                issue,
-                task,
-                kept: false,
-                result: Err(why),
-            };
-            return cx.update(|cx| handle(landed, cx));
-        }
         let against = match end {
             Some(end) => cx
                 .background_executor()
@@ -591,17 +577,28 @@ fn next_run(
                 .ok(),
             None => None,
         };
+        let landed = |result: Result<(), String>, kept: bool| Input::Landed {
+            id: project.clone(),
+            issue,
+            task: task.clone(),
+            kept,
+            result,
+        };
+        // What refuses it before anything is taken: the work, and the task
+        // as it stands.
+        let before = cx.update(|cx| {
+            (against.as_ref().and_then(|a| a.refuses_retry()))
+                .or_else(|| crate::task::next_run_refused(&task, cx))
+        });
+        if let Some(why) = before {
+            return cx.update(|cx| handle(landed(Err(why), false), cx));
+        }
+        // Taken first: refused, the row reads *Did not start* with why.
+        let by = onehand_core::issues::link::take_for(&task, &run);
+        if let Err(why) = crate::holds::take(&held, by, cx).await {
+            return cx.update(|cx| handle(landed(Err(why), false), cx));
+        }
         cx.update(|cx| {
-            if let Some(why) = against.as_ref().and_then(|a| a.refuses_retry()) {
-                let landed = Input::Landed {
-                    id: project,
-                    issue,
-                    task,
-                    kept: false,
-                    result: Err(why),
-                };
-                return handle(landed, cx);
-            }
             let current = crate::task::facts::now_for(check, cx);
             let made = crate::task::with_drive(cx, |d| {
                 match d.next_run(&task, run, template, current, column, window) {
@@ -610,16 +607,14 @@ fn next_run(
                 }
             })
             .unwrap_or_else(|| Err("no tasks are kept yet".to_string()));
+            // Refused meanwhile, after the take: the hold goes back to the
+            // run the task last made.
+            if made.is_err() {
+                crate::holds::back_to_last_run(&held, &task, cx);
+            }
             // A next run refused made no run, so nobody else says why.
             let kept = made.is_ok();
-            let landed = Input::Landed {
-                id: project,
-                issue,
-                task,
-                kept,
-                result: made,
-            };
-            handle(landed, cx);
+            handle(landed(made, kept), cx);
         });
     })
     .detach();

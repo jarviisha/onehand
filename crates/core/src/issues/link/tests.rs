@@ -42,6 +42,21 @@ fn a_sessions_note_is_owed_once_its_conversation_is_named() {
     assert!(owed.heard(&drive).is_none());
 }
 
+/// A session gone before its conversation is named gives the issue back;
+/// once named, the hold is the conversation's and nothing is owed.
+#[test]
+fn a_session_gone_before_it_is_named_gives_the_issue_back() {
+    let mut drive = SessionDrive::new(Chat::default());
+    let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3);
+    assert_eq!(
+        owed.gone(),
+        Some((PathBuf::from("/store/p.json"), give_back_unnamed(3)))
+    );
+    let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
+    let _ = owed.heard(&drive);
+    assert_eq!(owed.gone(), None);
+}
+
 /// A project gone, or a workspace keeping no issues, is said; otherwise the
 /// file the note goes in.
 #[test]

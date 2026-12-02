@@ -350,7 +350,7 @@ pub struct Shell {
     /// The words of each refusal this window put up, in order, for a test:
     /// a toast's own words cannot be read back off the window.
     #[cfg(test)]
-    refused: Vec<String>,
+    pub(crate) refused: Vec<String>,
     /// How many times this window asked for the workspace to be saved, for
     /// a test: with no storage bound, the ask itself writes nothing.
     #[cfg(test)]

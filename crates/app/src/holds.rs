@@ -74,10 +74,14 @@ pub(crate) fn then(
 /// Write `change` into `issue`'s file and leave it: a failure is said, as
 /// `what` went wrong, in a window holding the project.
 pub(crate) fn write(issue: &IssueRef, change: Change, what: &str, cx: &mut App) {
-    let Some((root, file)) = crate::board::local(&issue.project, cx) else {
-        return;
-    };
-    let (what, at) = (what.to_string(), root.clone());
+    if let Some((root, file)) = crate::board::local(&issue.project, cx) {
+        write_in(&root, file, change, what, cx);
+    }
+}
+
+/// [`write`], into the issues file `file` of the project at `root`.
+pub(crate) fn write_in(root: &Path, file: PathBuf, change: Change, what: &str, cx: &mut App) {
+    let (what, at) = (what.to_string(), root.to_path_buf());
     let answer = move |done: Result<_, String>, cx: &mut App| {
         let Err(why) = done else {
             return;
@@ -88,13 +92,44 @@ pub(crate) fn write(issue: &IssueRef, change: Change, what: &str, cx: &mut App) 
         }
     };
     onehand_issues::write(
-        &root,
+        root,
         file,
         change,
         crate::features::connectors(),
         answer,
         cx,
     );
+}
+
+/// Task `id`, which took `issue` for a run that was then refused, holding
+/// it again for the run it last made, so the hold names a run that is.
+/// Always taken: the issue is that task's.
+pub(crate) fn back_to_last_run(issue: &IssueRef, id: &str, cx: &mut App) {
+    let Some(run) = crate::task::task(id, cx).and_then(|t| t.runs().last().map(|r| r.id.clone()))
+    else {
+        return;
+    };
+    let by = onehand_core::issues::link::take_for(id, &run);
+    let change = Change::Take {
+        number: issue.number,
+        by,
+    };
+    write(issue, change, &format!("Holding #{}", issue.number), cx);
+}
+
+/// Say `why` a start was refused, in `window`, and, for a test, on that
+/// window's shell.
+pub(crate) fn refused(window: gpui::AnyWindowHandle, why: String, cx: &mut App) {
+    #[cfg(test)]
+    if let Some((_, shell)) = crate::windows::live(cx)
+        .into_iter()
+        .find(|(w, _)| *w == window)
+    {
+        shell.update(cx, |shell, _| shell.refused.push(why.clone()));
+    }
+    let _ = window.update(cx, |_, window, cx| {
+        window.push_notification(crate::toast::warning(why), cx)
+    });
 }
 
 #[cfg(test)]

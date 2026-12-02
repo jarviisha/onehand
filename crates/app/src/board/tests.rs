@@ -133,12 +133,17 @@ fn a_held_set_reaches_the_tasks(cx: &mut TestAppContext) {
 
 /// Task `t1` on issue 4 of project `mint`, open in a window, the issue held
 /// by `by` when some, and the board asking for its next run `r2`: the
-/// project's issues file.
+/// project, the window's shell and the project's issues file.
 fn next_run(
     mint: u64,
     by: Option<onehand_core::issues::Holder>,
     cx: &mut TestAppContext,
-) -> (std::path::PathBuf, &mut VisualTestContext) {
+) -> (
+    ProjectId,
+    gpui::Entity<crate::shell::Shell>,
+    std::path::PathBuf,
+    &mut VisualTestContext,
+) {
     use onehand_core::board::drive::Effect;
     let dir = folder(&format!("board-next-run-{mint}"));
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
@@ -181,14 +186,14 @@ fn next_run(
         };
         crate::board::carry(vec![next], cx);
     });
-    (file, cx)
+    (id, shell, file, cx)
 }
 
 /// A next run the board asks for takes the issue for that run, and lands on
 /// the same task, as its second run, started in the column it entered.
 #[gpui::test]
 fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
-    let (file, cx) = next_run(65, None, cx);
+    let (_, _, file, cx) = next_run(65, None, cx);
     until(cx, |cx| {
         cx.update(|_, cx| crate::task::task("t1", cx).is_some_and(|t| t.runs().len() == 2))
     });
@@ -212,18 +217,45 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
 }
 
 /// A next run on an issue another task holds is refused: no run is made,
-/// the hold stays the other's, and the board says it did not start.
+/// the hold stays the other's, the board says why it did not start, and the
+/// row asking for that run reads *Did not start*.
 #[gpui::test]
 fn a_next_run_on_an_issue_held_by_other_work_does_not_start(cx: &mut TestAppContext) {
     use crate::holds::tests::{holder, other};
-    use gpui_component::WindowExt as _;
-    let (file, cx) = next_run(72, Some(other()), cx);
+    use onehand_core::board::Entry;
+    let (id, shell, file, cx) = next_run(72, Some(other()), cx);
     until(cx, |cx| {
-        cx.update(|window, cx| !window.notifications(cx).is_empty())
+        cx.update(|_, cx| !shell.read(cx).refused.is_empty())
     });
+    let said = cx.update(|_, cx| shell.update(cx, |s, _| std::mem::take(&mut s.refused)));
+    assert_eq!(
+        said,
+        ["Could not start #4 from the board: #4 is being worked by another task"]
+    );
     let runs = cx.update(|_, cx| crate::task::task("t1", cx).unwrap().runs().len());
     assert_eq!(runs, 1, "no run made");
     assert_eq!(holder(&file), Some(other()));
+    let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+    let entry = Entry {
+        issue: 4,
+        task: Some("t1".into()),
+        run: Some("r2".into()),
+        since: 0,
+        done: false,
+    };
+    board.columns[1].entries.push(entry.clone());
+    let (line, _) = cx.update(|_, cx| {
+        let facts = crate::board::entry_facts(&id, &entry, None, cx);
+        onehand_core::board::line::line(
+            &board,
+            4,
+            facts.run_here,
+            facts.working,
+            facts.starting,
+            facts.start.as_deref(),
+        )
+    });
+    assert_eq!(line.words(), "Did not start");
 }
 
 /// A project open in a window, its board `board` written in `store`.

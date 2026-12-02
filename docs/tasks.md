@@ -40,13 +40,20 @@ running, what needs me, and what has finished.
   The Issues views read it to show the work on each issue, and a task's detail and the board
   lead back to the issue by it.
 - **A start takes its issue first** (`issues::link::take_for`), with the task's id, before
-  anything is made or a worktree cut (`control::start_task_as`): *Start task…*, `start_issue` and
-  the board's start alike. Held by other work, or closed, the start makes nothing and says why
-  (*#N is being worked by another task*). One that took the issue and then failed before its task
-  was kept gives it back, guarded by the task's id (`link::give_back`). Retry and Resume of a task
+  anything is made or a worktree cut (`control::start_task_as`): `start_issue` and the board's
+  start alike. Held by other work, or closed, the start makes nothing and says why (*#N is being
+  worked by another task*). One that took the issue and then failed before its task was kept
+  gives it back, guarded by the task's id (`link::give_back`). Retry, Resume and Extend of a task
   naming an issue take it the same way for the run they make or continue; refused, the task is
-  untouched and the reason is said in the window, a Resume's as *Not resumed: <why>*. A project
-  with no issues file on this machine, on a host, holds nothing and refuses nothing.
+  untouched and the reason is said in the window, a Resume's as *Not resumed: <why>*. An issue
+  since deleted refuses them too (*There is no issue #N.*). What refuses a renewal without the
+  issue (the task at work, its worktree removed, the work moved) is asked before the take; one the
+  tasks refuse only after it holds the issue again for the run the task last made. A project with
+  no issues file on this machine, on a host, holds nothing and refuses nothing.
+- ***Work here* takes the issue for a session** whose conversation is named once its agent names
+  it. Refused, it starts nothing. Taken, and then no session to hold it (none could start, the
+  window closed, or the session closed before its conversation was named), it is given back,
+  letting go only a session's hold not named yet (`link::give_back_unnamed`).
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses it (*It is on its board; remove it from the board first*), the
   board's *Remove from board* letting it go instead. Between two runs, while it is not queued,

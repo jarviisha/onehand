@@ -48,6 +48,11 @@ pub enum Change {
         task: Option<String>,
         at_work: bool,
     },
+    /// Issue `number`'s hold let go if a session holds it whose
+    /// conversation is not named yet: one that took it and never came up,
+    /// or closed first. Stale for any other hold, a named session's or a
+    /// task's, which it never drops.
+    GiveBackUnnamed { number: u64 },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -147,6 +152,7 @@ impl Change {
                 task,
                 at_work,
             } => kept.release(number, task.as_deref(), at_work, at),
+            Self::GiveBackUnnamed { number } => Ok(kept.give_back_unnamed(number)),
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -189,7 +195,8 @@ impl Change {
             Self::CreateUnlessOpen(_)
             | Self::Take { .. }
             | Self::Report { .. }
-            | Self::Release { .. } => false,
+            | Self::Release { .. }
+            | Self::GiveBackUnnamed { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }
             | Self::SetState { .. }
