@@ -276,3 +276,21 @@ fn entering_done_for_a_forge_no_longer_in_step_closes() {
         State::Closed(ClosedAs::Done)
     );
 }
+
+/// The open states are the open ones of every state, in the same order; an
+/// issue is in the open state named, or in any when none is.
+#[test]
+fn an_issue_is_in_the_open_state_named() {
+    let open: Vec<State> = State::ALL.into_iter().filter(|s| s.open()).collect();
+    assert_eq!(open, OpenAs::ALL.map(State::Open));
+    let mut issues = one_issue();
+    issues.set_state(1, State::Open(OpenAs::Ready), 2).unwrap();
+    let issue = issues.get(1).unwrap();
+    assert!(issue.in_open_state(None));
+    assert!(issue.in_open_state(Some(OpenAs::Ready)));
+    assert!(!issue.in_open_state(Some(OpenAs::New)));
+    issues
+        .set_state(1, State::Closed(ClosedAs::Done), 3)
+        .unwrap();
+    assert!(!issues.get(1).unwrap().in_open_state(Some(OpenAs::Ready)));
+}

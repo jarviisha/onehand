@@ -350,6 +350,8 @@ impl IssuesView {
             return;
         }
         self.look_at(Some(root.to_path_buf()), cx);
+        // A project's labels are its own, so the label goes; the states are
+        // the same in every project, so the state filter stays.
         self.label = None;
         // Arriving reads the project's file again: a session may have written it
         // while another project was on screen.

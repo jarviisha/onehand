@@ -368,11 +368,13 @@ room and leaves the terminal as it is.
   secondary while the form holds that) at the end; when narrow the search shrinks to its floor, then the label picker
   gives way (its name truncating), *New issue* keeps only its `+` (its name in its tooltip), and
   the filters never wrap, so nothing in the bar is ever cut off; a filter picked while the issue shows alone shows the list. Over
-  the rows, *Open* and *Closed* with their counts, and while *Open* is chosen a picker at the
-  row's end narrowing the open issues to one state (*Any state* while it narrows nothing, then
-  *New*, *Ready*, *In progress*, *In review*); while *Closed* is chosen it keeps its place
-  and its pick, kept for the return, and refuses (*Closed issues have no open state*);
-  *Clear filters* clears it; *Showing N of M open issues* at the list's end
+  the rows, *Open* and *Closed* with their counts, then at the row's end, in a slot as wide as
+  its widest pick, a picker narrowing the open issues to one state (*Any state* while it
+  narrows nothing, then *New*, *Ready*, *In progress*, *In review*), ending a line of its own
+  under the switch where the list is too narrow for both; it stays while *Closed* is chosen,
+  keeping its place and its pick for the return, and refuses (*Closed issues have no open
+  state*); *Clear filters* clears it, and a switch of project keeps it while the label goes;
+  the list is never narrower than the switch with its counts whole; *Showing N of M open issues* at the list's end
   while it is narrowed, *No issues match* when nothing is left. `↑`/`↓` step the list as on the
   Issues page (where the list shows alone, the first press opens the row picked); Esc closes the
   form, else goes back from the issue to the list where the two show one at a time. A row's meta
@@ -674,9 +676,10 @@ room and leaves the terminal as it is.
   label.
 - *Issues*, a list page (`docs/ui-patterns.md`, *List pages*): a head (*Issues*, then *Refresh*
   and *New issue*, its primary, at the end); the row under it (the search, then *Open* and
-  *Closed* as choices, each its count in a badge after its word, then pickers for the state
-  (narrowing *Open* only, as on the Issues tab), project and label and *Clear filters* at the
-  row's end), the two kept in place;
+  *Closed* as choices, each its count in a badge after its word, and on their line the state
+  picker (narrowing *Open* only, refusing under *Closed* as on the Issues tab); then pickers
+  for project and label and *Clear filters* at the row's end, wrapping once under the
+  choices when narrow), the two kept in place;
   the rows a table under a head naming each column (*Issue*, *Title*, *Labels*, *Project*,
   *Updated*) in the meta ink, drawn only while there are rows;
   a row is its state mark (open in the success ink, closed in the closed ink, the state's name,

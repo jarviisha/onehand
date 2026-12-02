@@ -40,6 +40,15 @@ const SEARCH_MIN: Rems = rems(6.);
 /// *Clear filters* comes and goes.
 const NEW_ISSUE_WORD_MIN: Rems = rems(26.);
 
+/// The least the Open/Closed switch is squeezed to, room for both its words
+/// with counts in the hundreds whole; past it the state picker wraps under
+/// it. The list's floor is this and the row's insets.
+const SWITCH_MIN: Rems = rems(11.);
+
+/// The state picker's slot: room for its widest pick, *In progress*, and its
+/// caret.
+const STATE_SLOT_W: Rems = rems(7.);
+
 /// Whether *New issue* says its word, the bar being `width` wide.
 fn new_issue_worded(width: Rems) -> bool {
     width.0 >= NEW_ISSUE_WORD_MIN.0
@@ -75,9 +84,9 @@ impl Narrowing<'_> {
 
     /// Whether `issue`, on the half that shows, is in the state picked.
     fn in_state(&self, issue: &LocalIssue, showing: Showing) -> bool {
-        match (showing, self.state) {
-            (Showing::Open, Some(open_as)) => issue.state() == State::Open(open_as),
-            (Showing::Open, None) | (Showing::Closed, _) => true,
+        match showing {
+            Showing::Open => issue.in_open_state(self.state),
+            Showing::Closed => true,
         }
     }
 
@@ -150,12 +159,13 @@ fn showing_line(
     })
 }
 
-/// The open states as a filter offers them, after *Any state*.
-fn open_states() -> impl Iterator<Item = OpenAs> {
-    State::ALL.into_iter().filter_map(|state| match state {
-        State::Open(open_as) => Some(open_as),
-        State::Closed(_) => None,
-    })
+/// The state filter once the search jumped to an issue at `to`: dropped
+/// where it would hide that issue's row, else kept, as it is under *Closed*.
+fn after_jump(filter: Option<OpenAs>, to: State) -> Option<OpenAs> {
+    match to {
+        State::Open(now) => filter.filter(|open_as| *open_as == now),
+        State::Closed(_) => filter,
+    }
 }
 
 /// The picker narrowing the open issues to one state: *Any state* while
@@ -199,7 +209,7 @@ pub(super) fn state_filter(
                 )
             };
             let mut menu = menu.item(row("Any state", None));
-            for open_as in open_states() {
+            for open_as in OpenAs::ALL {
                 menu = menu.item(row(State::Open(open_as).words(), Some(open_as)));
             }
             menu
@@ -307,11 +317,7 @@ impl IssuesView {
         } else {
             Showing::Closed
         };
-        if let State::Open(now) = state
-            && self.state_filter.is_some_and(|open_as| open_as != now)
-        {
-            self.state_filter = None;
-        }
+        self.state_filter = after_jump(self.state_filter, state);
         if self
             .label
             .as_ref()
@@ -469,12 +475,12 @@ impl IssuesView {
             .w_full()
             .flex_none()
             .h_flex()
+            .flex_wrap()
             .items_center()
-            .justify_between()
             .gap_2()
             .px(onehand_ui::tokens::ROW_INSET)
             .py_2()
-            .child(switch(
+            .child(div().flex_1().min_w(SWITCH_MIN).child(switch(
                 "issues-showing",
                 &[
                     SharedString::from(format!("Open {open}")),
@@ -496,8 +502,19 @@ impl IssuesView {
                     })
                 },
                 cx,
-            ))
-            .child(state);
+            )))
+            // A slot as wide as the widest pick, so a pick never resizes the
+            // switch; the picker ends it, and ends its own line when a narrow
+            // list wraps it under the switch.
+            .child(
+                div()
+                    .flex_none()
+                    .w(STATE_SLOT_W)
+                    .ml_auto()
+                    .h_flex()
+                    .justify_end()
+                    .child(state),
+            );
 
         let cut = rows.len().saturating_sub(LIST_CAP);
         let empty = if issues.listed().is_empty() {

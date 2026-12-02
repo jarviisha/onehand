@@ -11,7 +11,7 @@
 //! issue opened from elsewhere that the filters leave out is pinned at the
 //! top.
 
-use crate::issues::{matches_query, IssueKey, LocalIssue, OpenAs, State};
+use crate::issues::{matches_query, IssueKey, LocalIssue, OpenAs};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -122,12 +122,11 @@ pub fn list<'a>(items: &'a [Item<'a>], filters: &Filters, held: &Held) -> Listed
                 .is_none_or(|label| item.issue.labels.contains(label))
             && matches_query(item.issue, &filters.query)
     };
-    let in_state = |item: &Item<'_>| match (filters.closed, filters.state) {
-        (false, Some(open_as)) => item.issue.state() == State::Open(open_as),
-        (true, _) | (false, None) => true,
+    let matches = |item: &Item<'_>| {
+        base(item)
+            && item.issue.open != filters.closed
+            && (filters.closed || item.issue.in_open_state(filters.state))
     };
-    let matches =
-        |item: &Item<'_>| base(item) && item.issue.open != filters.closed && in_state(item);
 
     let through: Vec<&Item<'_>> = items.iter().filter(|item| base(item)).collect();
     let open = through.iter().filter(|item| item.issue.open).count();

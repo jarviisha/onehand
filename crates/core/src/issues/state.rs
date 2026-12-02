@@ -22,6 +22,16 @@ pub enum OpenAs {
     InReview,
 }
 
+impl OpenAs {
+    /// Every open state, in the order a person meets them.
+    pub const ALL: [OpenAs; 4] = [
+        OpenAs::New,
+        OpenAs::Ready,
+        OpenAs::InProgress,
+        OpenAs::InReview,
+    ];
+}
+
 /// How a closed issue ended.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,6 +106,12 @@ impl LocalIssue {
         } else {
             State::Closed(self.closed_as.unwrap_or_default())
         }
+    }
+
+    /// Whether it stands at the open state `only`, or anywhere when none is
+    /// named: what a list narrowed to one open state keeps.
+    pub fn in_open_state(&self, only: Option<OpenAs>) -> bool {
+        only.is_none_or(|open_as| self.state() == State::Open(open_as))
     }
 
     /// Put it at `state`: the bit, and the field of the side it lands on.

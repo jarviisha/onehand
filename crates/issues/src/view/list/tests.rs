@@ -119,6 +119,18 @@ fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
     assert_eq!(showing_line(&issues, &narrowing, Showing::Closed, 1), None);
 }
 
+/// A jump to an issue the state filter would hide drops the filter; one to
+/// an issue in it, or to a closed one, keeps it.
+#[test]
+fn a_jump_drops_a_state_filter_only_where_it_would_hide_the_issue() {
+    use onehand_core::issues::ClosedAs;
+    let ready = Some(OpenAs::Ready);
+    assert_eq!(after_jump(ready, State::Open(OpenAs::New)), None);
+    assert_eq!(after_jump(ready, State::Open(OpenAs::Ready)), ready);
+    assert_eq!(after_jump(ready, State::Closed(ClosedAs::Done)), ready);
+    assert_eq!(after_jump(None, State::Open(OpenAs::New)), None);
+}
+
 /// *New issue* drops its word under the threshold and keeps it at and past
 /// it; a tab not measured yet draws as though there were room.
 #[test]

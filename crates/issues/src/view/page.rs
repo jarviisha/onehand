@@ -529,7 +529,7 @@ impl IssuesView {
     }
 
     /// Every filter but the tab back to where it starts: the search, the
-    /// project and the label.
+    /// state, the project and the label.
     fn clear_narrowing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
             query.update(cx, |input, cx| input.set_value("", window, cx));

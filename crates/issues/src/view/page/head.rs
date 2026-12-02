@@ -230,7 +230,22 @@ impl IssuesView {
                     .items_center()
                     .gap_1()
                     .child(choose(false, "Open", listed.open, cx))
-                    .child(choose(true, "Closed", listed.closed, cx)),
+                    .child(choose(true, "Closed", listed.closed, cx))
+                    // The state narrows *Open* only, so it keeps to the
+                    // choices' line, the first filter after them: a narrow
+                    // pane wraps the other pickers once, under it.
+                    .child(
+                        div()
+                            .flex_none()
+                            .ml_1()
+                            .child(super::super::list::state_filter(
+                                "issues-page-state",
+                                filters.state,
+                                filters.closed,
+                                |view, state, cx| view.filter(|f| f.state = state, cx),
+                                cx,
+                            )),
+                    ),
             )
             .child(
                 // Its own wrap, so a pane too narrow for the pickers in one
@@ -240,13 +255,6 @@ impl IssuesView {
                     .flex_wrap()
                     .items_center()
                     .gap_2()
-                    .child(super::super::list::state_filter(
-                        "issues-page-state",
-                        filters.state,
-                        filters.closed,
-                        |view, state, cx| view.filter(|f| f.state = state, cx),
-                        cx,
-                    ))
                     .child(project)
                     .children(label)
                     .children(clear),
