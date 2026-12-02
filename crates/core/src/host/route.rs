@@ -1,6 +1,7 @@
 //! Whether an agent's command goes to its project's build host: a pure
 //! decision over the project found for the folder and what the machine is.
 
+pub mod bypass;
 pub mod call;
 pub mod drive;
 pub mod shim;
@@ -108,6 +109,29 @@ pub(crate) fn decide(
         within,
         command,
     })
+}
+
+/// The build host a command of `program` would go to from the project found,
+/// were it named plainly: with `args`, that command; without them (a program
+/// named through a variable, its words unknown), any the project routes of
+/// `program`. `None` where it would run here anyway.
+pub(crate) fn would_route(
+    found: Result<Found, String>,
+    hosts_on: bool,
+    machine: &Machine,
+    program: &str,
+    args: Option<&[String]>,
+) -> Option<HostName> {
+    let project = found.ok()?.project;
+    let host = picked(&project, machine).filter(|_| hosts_on)?;
+    project
+        .routes
+        .iter()
+        .any(|route| match args {
+            Some(args) => route.matches(program, args),
+            None => route.program() == program,
+        })
+        .then_some(host)
 }
 
 /// The build hosts of `project` a command of it can be routed to: a Linux
