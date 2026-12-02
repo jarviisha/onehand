@@ -335,10 +335,121 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn dropping_on_the_backlog_takes_it_off_the_board(cx: &mut TestAppContext) {
-    let (id, _, _, cx) = open_board("drop-backlog", 74, worked_todo(), cx);
+fn removing_takes_it_off_the_board(cx: &mut TestAppContext) {
+    let (id, _, _, cx) = open_board("remove-off", 74, worked_todo(), cx);
     let i = id.clone();
     cx.update(|window, cx| crate::board::remove(&i, 4, Some("a"), window, cx));
     cx.run_until_parked();
     assert_eq!(order(&id, cx), [9]);
+}
+
+/// Adding an issue a column holds says why it is refused, and writes
+/// nothing.
+#[gpui::test]
+fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContext) {
+    let (id, store, _, cx) = open_board("add-on-column", 75, worked_todo(), cx);
+    until(cx, |_| !file_of(&store, &id).is_empty());
+    let before = file_of(&store, &id);
+    let notes = |cx: &mut VisualTestContext| {
+        use gpui_component::WindowExt as _;
+        cx.update(|window, cx| window.notifications(cx).len())
+    };
+    let said = notes(cx);
+    let i = id.clone();
+    cx.update(|window, cx| crate::board::add(&i, 4, window, cx));
+    until(cx, |cx| notes(cx) == said + 1);
+    assert_eq!(file_of(&store, &id), before, "nothing written");
+    let backlog = cx.update(|_, cx| {
+        Shared::global(cx)
+            .boards
+            .board(&id)
+            .unwrap()
+            .backlog()
+            .len()
+    });
+    assert_eq!(backlog, 0);
+    assert_eq!(order(&id, cx), [4, 9]);
+}
+
+/// Entering Done is written into the project's issues file: an issue of its
+/// own tracker, marked *Ready* on its way there, reads *Done* afterwards.
+#[gpui::test]
+fn entering_done_closes_the_issue_as_done(cx: &mut TestAppContext) {
+    use onehand_core::issues::{ClosedAs, State};
+    let issues = serde_json::json!({
+        "next": 5,
+        "issues": [{"number": 4, "title": "Ship it", "open_as": "ready"}],
+    });
+    let state = entered_done(cx, 66, issues, None);
+    assert_eq!(state, State::Closed(ClosedAs::Done));
+}
+
+/// The carrier writes the forge the board read its issues with: an issue
+/// linked to that forge, in a file kept in step with it, waits at
+/// *In review* for the forge's own close.
+#[gpui::test]
+fn entering_done_waits_in_review_on_the_forge_the_board_read(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let issues = serde_json::json!({
+        "next": 5,
+        "synced_with": "Forge",
+        "issues": [{
+            "number": 4,
+            "title": "Ship it",
+            "open_as": "ready",
+            "link": {"connector": "Forge", "key": "4", "reference": "#4",
+                     "base": {"title": "Ship it", "open": true}},
+        }],
+    });
+    let state = entered_done(cx, 67, issues, Some("Forge"));
+    assert_eq!(state, State::Open(OpenAs::InReview));
+}
+
+/// Issue 4 of project `mint`, whose issues file holds `issues`, entering
+/// Done, the board having read it with the forge named `forge`: where it
+/// stands once the write lands.
+fn entered_done(
+    cx: &mut TestAppContext,
+    mint: u64,
+    issues: serde_json::Value,
+    forge: Option<&str>,
+) -> onehand_core::issues::State {
+    use onehand_core::board::drive::Effect;
+    use onehand_core::issues::{OpenAs, State};
+    use onehand_core::project::Project;
+    let dir = folder(&format!("board-entered-done-{mint}"));
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let project = Project::new(
+        ProjectId::mint(mint),
+        None,
+        std::fs::canonicalize(root).unwrap(),
+    );
+    let id = project.id.clone();
+    let file = onehand_core::project::file::issues_file(&id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, issues.to_string()).unwrap();
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let forge = forge.map(str::to_string);
+    cx.update(|_, cx| {
+        crate::board::carry(
+            vec![Effect::EnteredDone {
+                id,
+                issue: 4,
+                forge,
+            }],
+            cx,
+        );
+    });
+    let state = || {
+        let kept = onehand_core::issues::load_blocking(&file).ok()?;
+        Some(kept.get(4)?.state())
+    };
+    until(cx, |_| {
+        state().is_some_and(|s| s != State::Open(OpenAs::Ready))
+    });
+    let landed = state().unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+    landed
 }

@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::connector::fake::Fake;
-use crate::issues::Draft;
+use crate::issues::{ClosedAs, Draft, OpenAs, State};
+
+const CLOSED: State = State::Closed(ClosedAs::Done);
 
 static FORGE: Fake = Fake::SERVING;
 static CONNECTORS: [&'static dyn Connector; 1] = [&FORGE];
@@ -200,9 +202,9 @@ fn a_write_landing_syncs_and_the_newest_refused_reads_again() {
     synced(&mut drive, 100);
     assert_eq!(
         names(&drive.show(
-            &Change::SetOpen {
+            &Change::SetState {
                 number: 1,
-                open: false
+                state: CLOSED,
             },
             at(2)
         )),
@@ -249,9 +251,9 @@ fn a_change_that_does_not_apply_is_left_for_its_write() {
     let (mut drive, _) = read(issues(false), 1);
     assert!(drive
         .show(
-            &Change::SetOpen {
+            &Change::SetState {
                 number: 9,
-                open: false
+                state: CLOSED,
             },
             at(2)
         )
@@ -318,7 +320,7 @@ fn written(name: &str, writes: usize) -> Issues {
 }
 
 fn close_first(kept: &mut Issues) -> Result<(), String> {
-    kept.set_open(1, false, 2)
+    kept.set_state(1, CLOSED, 2).map(drop)
 }
 
 fn first_open(shown: &Option<Issues>) -> bool {
@@ -377,7 +379,11 @@ fn an_older_write_landing_waits_for_the_newer_one() {
     let mut shown = Some(written("two", 1));
     close_first(shown.as_mut().unwrap()).unwrap();
     pending.send(Maker::View);
-    shown.as_mut().unwrap().set_open(1, true, 3).unwrap();
+    shown
+        .as_mut()
+        .unwrap()
+        .set_state(1, State::Open(OpenAs::New), 3)
+        .unwrap();
     pending.send(Maker::View);
     let mut first = written("two", 2);
     close_first(&mut first).unwrap();
@@ -421,9 +427,9 @@ fn a_change_is_made_as_it_is_named() {
     .apply(&mut kept, 2);
     assert_eq!(made, Ok(Applied::New(2)));
     assert_eq!(
-        Change::SetOpen {
+        Change::SetState {
             number: 2,
-            open: false
+            state: CLOSED,
         }
         .apply(&mut kept, 3),
         Ok(Applied::Named(2))
@@ -434,9 +440,9 @@ fn a_change_is_made_as_it_is_named() {
         Ok(Applied::Nothing)
     );
     assert!(kept.in_step_with("Forge"));
-    assert!(Change::SetOpen {
+    assert!(Change::SetState {
         number: 9,
-        open: false
+        state: CLOSED,
     }
     .apply(&mut kept, 5)
     .is_err());
@@ -707,4 +713,30 @@ fn a_write_that_wrote_nothing_asks_no_sync() {
         now: at(101),
     });
     assert_eq!(names(&fx), ["Changed", "Signal", "Changed", "Sync"]);
+}
+
+/// Marking the state an issue already has writes nothing: the file's bytes
+/// stay as they were.
+#[test]
+fn marking_the_state_it_has_writes_nothing() {
+    let path = std::env::temp_dir().join(format!(
+        "onehand-issues-drive-same-state-{}.json",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let draft = Draft {
+        title: "one".into(),
+        ..Draft::default()
+    };
+    crate::issues::update_blocking(&path, move |kept| kept.create(draft, 1)).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let same = Change::SetState {
+        number: 1,
+        state: State::Open(OpenAs::New),
+    };
+    let (_, applied) = write_blocking(&path, same, 2).unwrap();
+    assert_eq!(applied, Applied::Already(1));
+    assert!(!applied.wrote());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    let _ = std::fs::remove_file(&path);
 }

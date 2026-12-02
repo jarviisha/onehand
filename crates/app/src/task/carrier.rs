@@ -652,7 +652,8 @@ fn run_command(
                 // goes to its build host, as the agent's own would.
                 let path = onehand_core::host::route::shim::agent_path_blocking(
                     std::env::var_os("PATH").as_deref(),
-                );
+                )
+                .map(|routing| routing.path);
                 let ran = run_command_blocking(&dir, &command, limit, path, &cancel);
                 drop(running);
                 ran

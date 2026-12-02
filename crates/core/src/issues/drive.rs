@@ -26,7 +26,7 @@
 
 use super::sync::Report;
 use super::template::{self, IssueTemplate};
-use super::{Draft, Issues, LocalIssue};
+use super::{Draft, Issues, LocalIssue, State};
 use crate::connector::{self, Connector};
 use crate::Now;
 use std::ops::Deref;
@@ -68,8 +68,11 @@ pub enum Change {
     Create(Draft),
     /// Issue `number` as the form redrafted it.
     Edit { number: u64, draft: Draft },
-    /// Issue `number` opened or closed.
-    SetOpen { number: u64, open: bool },
+    /// Issue `number` marked as standing at `state`.
+    SetState { number: u64, state: State },
+    /// Issue `number`'s board entry entered Done, the project's connector
+    /// being the one so named, if any.
+    BoardDone { number: u64, forge: Option<String> },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -100,13 +103,15 @@ pub enum Applied {
     Named(u64),
     /// It opened a new issue, so numbered.
     New(u64),
-    /// An open issue, so numbered, already has the title: nothing changed.
+    /// The issue so numbered already says what the change says: an open
+    /// one has the title, it stands at the state marked, or, entering Done,
+    /// it is closed, gone or already *In review*. Nothing changed.
     Already(u64),
 }
 
 impl Applied {
     /// Whether the change changed the file, which is then written: all but
-    /// a title already open.
+    /// one the issue already says.
     pub fn wrote(self) -> bool {
         match self {
             Self::Nothing | Self::Named(_) | Self::New(_) => true,
@@ -132,9 +137,19 @@ impl Change {
             Self::Edit { number, draft } => kept
                 .edit(number, draft, at)
                 .map(|()| Applied::Named(number)),
-            Self::SetOpen { number, open } => kept
-                .set_open(number, open, at)
-                .map(|()| Applied::Named(number)),
+            Self::SetState { number, state } => kept.set_state(number, state, at).map(|changed| {
+                if changed {
+                    Applied::Named(number)
+                } else {
+                    Applied::Already(number)
+                }
+            }),
+            Self::BoardDone { number, forge } => {
+                Ok(match kept.board_done(number, forge.as_deref(), at) {
+                    true => Applied::Named(number),
+                    false => Applied::Already(number),
+                })
+            }
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -177,7 +192,8 @@ impl Change {
             Self::CreateUnlessOpen(_) => false,
             Self::Create(_)
             | Self::Edit { .. }
-            | Self::SetOpen { .. }
+            | Self::SetState { .. }
+            | Self::BoardDone { .. }
             | Self::Resolve { .. }
             | Self::SyncWith(_)
             | Self::Note { .. }

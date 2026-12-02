@@ -69,9 +69,9 @@ fn a_write_lands_once_and_its_maker_hears_it(cx: &mut TestAppContext) {
     });
     let of = file.update(cx, |file, cx| {
         file.write(
-            onehand_core::issues::drive::Change::SetOpen {
+            onehand_core::issues::drive::Change::SetState {
                 number: 1,
-                open: false,
+                state: onehand_core::issues::State::Closed(onehand_core::issues::ClosedAs::Done),
             },
             cx,
         )
@@ -148,6 +148,8 @@ fn a_file_syncs_on_its_own_clock_while_a_view_is_on_it(cx: &mut TestAppContext) 
                 &CONNECTORS,
                 std::rc::Rc::new(|_, _, _| {}),
                 std::rc::Rc::new(|_, _, _| {}),
+                std::rc::Rc::new(|_, _| Default::default()),
+                std::rc::Rc::new(|_, _| None),
                 false,
                 cx,
             )

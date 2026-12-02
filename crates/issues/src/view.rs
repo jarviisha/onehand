@@ -6,7 +6,7 @@
 //! forge. What is here is the half that needs a window: the list, the reading,
 //! the form, and when a sync runs.
 
-use crate::{IssuesEvent, Tell};
+use crate::{BoardOf, IssuesEvent, Tell, WorkOf};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div,
@@ -15,7 +15,7 @@ use gpui_component::StyledExt;
 use gpui_component::input::InputState;
 use gpui_component::text::TextViewState;
 use onehand_core::connector::Connector;
-use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
@@ -33,6 +33,7 @@ mod page;
 mod requests;
 mod store;
 mod tab;
+mod work;
 use detail::{Doing, issue_view};
 use form::{Form, form_view};
 use list::Showing;
@@ -85,8 +86,15 @@ pub mod testing {
 
     impl OpenView {
         pub fn new(root: &Path, file: &Path, cx: &mut App) -> Self {
-            let view =
-                IssuesView::new(&[], Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), false, cx);
+            let view = IssuesView::new(
+                &[],
+                Rc::new(|_, _, _| {}),
+                Rc::new(|_, _, _| {}),
+                Rc::new(|_, _| Default::default()),
+                Rc::new(|_, _| None),
+                false,
+                cx,
+            );
             view.update(cx, |view, cx| {
                 let kept = onehand_core::workbench::KeptIssues {
                     file: file.to_path_buf(),
@@ -174,11 +182,22 @@ pub(crate) struct IssuesView {
     /// The one label the list is narrowed to, if any. Dropped on a switch of
     /// project, whose issues carry labels of their own.
     label: Option<String>,
+    /// The one open state the open issues are narrowed to, if any.
+    state_filter: Option<issues::OpenAs>,
     /// How the mode asks the Workbench for something — a file opened in the
     /// editor.
     ask: Asker,
     /// How the view reaches the shell with what is the app's own to do.
     tell: Tell,
+    /// Which task works each issue of a file, as the tasks stand now.
+    work_of: WorkOf,
+    /// The board of a file's project, as it stands now.
+    board_of: BoardOf,
+    /// The selected issue's pull request, as last read.
+    pr: Option<work::PrRead>,
+    /// The project and issue `pr` was read for: opening another issue
+    /// forgets it, so coming back reads again.
+    pr_issue: Option<(PathBuf, u64)>,
     /// The conversations with a live session in this window, by the agent's
     /// session id: an issue whose history names one of them is being worked.
     live: Vec<String>,
@@ -233,6 +252,8 @@ impl IssuesView {
         connectors: &'static [&'static dyn Connector],
         ask: Asker,
         tell: Tell,
+        work_of: WorkOf,
+        board_of: BoardOf,
         page: bool,
         cx: &mut App,
     ) -> Entity<Self> {
@@ -246,7 +267,7 @@ impl IssuesView {
                 }
             })
             .detach();
-            Self::made(connectors, ask, tell, page, cx)
+            Self::made(connectors, ask, tell, work_of, board_of, page, cx)
         })
     }
 
@@ -254,6 +275,8 @@ impl IssuesView {
         connectors: &'static [&'static dyn Connector],
         ask: Asker,
         tell: Tell,
+        work_of: WorkOf,
+        board_of: BoardOf,
         page: bool,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -275,8 +298,13 @@ impl IssuesView {
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
             label: None,
+            state_filter: None,
             ask,
             tell,
+            work_of,
+            board_of,
+            pr: None,
+            pr_issue: None,
             live: Vec::new(),
             viewer: cx.entity_id().as_u64(),
             watching: None,
@@ -322,6 +350,8 @@ impl IssuesView {
             return;
         }
         self.look_at(Some(root.to_path_buf()), cx);
+        // A project's labels are its own, so the label goes; the states are
+        // the same in every project, so the state filter stays.
         self.label = None;
         // Arriving reads the project's file again: a session may have written it
         // while another project was on screen.
@@ -541,9 +571,9 @@ impl IssuesView {
         .detach();
     }
 
-    fn set_open(&mut self, number: u64, open: bool, cx: &mut Context<Self>) {
+    fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
         self.change_now(
-            onehand_core::issues::drive::Change::SetOpen { number, open },
+            onehand_core::issues::drive::Change::SetState { number, state },
             cx,
         );
     }
@@ -599,6 +629,16 @@ impl IssuesView {
         if !self.files.contains_key(&root) {
             return hint("Issues are kept for the projects on this machine", cx);
         }
+        let key = gpui::SharedString::from(format!(
+            "{}-issues-reading-{}",
+            cx.entity_id(),
+            root.display()
+        ));
+        let reading = self.issues_of(&root, cx).is_none();
+        if let Some(line) = onehand_ui::wait::hold(key, reading, cx, || hint("Reading issues…", cx))
+        {
+            return line;
+        }
         let Some(issues) = self.issues_of(&root, cx).cloned() else {
             return hint("Reading issues…", cx);
         };
@@ -636,7 +676,10 @@ impl IssuesView {
         let templates = state.file.read(cx).templates.clone();
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
+        let (work, pr) = self.work_on(root, issue.number(), cx);
         let doing = Doing {
+            work,
+            pr,
             publishing,
             page: self.page.is_some(),
             session: issue.working_in(&self.live).map(str::to_string),
@@ -648,6 +691,7 @@ impl IssuesView {
                 .unwrap_or_else(|| project_name(root)),
             tab: self.issue_tab,
             nav,
+            board: self.board_offer(root, issue.number(), cx),
         };
         issue_view(root, &issue, body, publish_to, doing, window, cx)
     }

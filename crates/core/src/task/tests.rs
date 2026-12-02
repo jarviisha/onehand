@@ -563,6 +563,22 @@ fn a_group_is_listed_under_its_section() {
     }
 }
 
+/// A section's heading is the word every list of tasks says a task stands
+/// by, so the Tasks page, a board and an issue name it alike.
+#[test]
+fn a_section_is_said_in_one_word_or_two() {
+    let said: Vec<&str> = [
+        Section::NeedsAttention,
+        Section::Running,
+        Section::Queued,
+        Section::Finished,
+    ]
+    .into_iter()
+    .map(Section::heading)
+    .collect();
+    assert_eq!(said, ["Needs attention", "Running", "Queued", "Finished"]);
+}
+
 /// Groups in page order; finished newest first, every other group oldest
 /// first, and the same answer whatever order the rows came in.
 #[test]
@@ -841,4 +857,52 @@ fn a_held_task_is_not_capped() {
     let mut gone = history::over_cap(&listed, &held);
     gone.sort();
     assert_eq!(gone, ["1"], "the held one is passed over");
+}
+
+#[test]
+fn a_task_names_the_issue_it_was_started_on() {
+    let mut t = task("t1");
+    assert_eq!(t.issue(), None);
+    t.issue = Some(IssueRef {
+        project: crate::project::ProjectId::of_folder("p1"),
+        number: 12,
+    });
+    let kept: serde_json::Value = serde_json::to_value(&t).unwrap();
+    assert_eq!(kept["issue"]["number"], 12);
+    let read: Task = serde_json::from_value(kept).unwrap();
+    assert_eq!(read.issue().unwrap().number, 12);
+}
+
+#[test]
+fn a_task_with_no_issue_writes_none_and_a_board_task_from_before_still_names_its_own() {
+    let t = task("t1");
+    let json = serde_json::to_value(&t).unwrap();
+    assert!(!json.as_object().unwrap().contains_key("issue"));
+    let project = crate::project::ProjectId::of_folder("p1");
+    let mut board = task("t2");
+    board.origin = Some(Origin::Board {
+        project: project.clone(),
+        issue: 7,
+    });
+    assert_eq!(board.issue(), Some(IssueRef { project, number: 7 }));
+}
+
+#[test]
+fn a_pull_request_read_stands_only_for_the_task_and_run_it_was_asked_for() {
+    let ask = |run: &str| PrAsk {
+        task: "t".into(),
+        run: run.into(),
+        repo: PathBuf::from("/repo"),
+        branch: "b".into(),
+        forge: "Forge".into(),
+    };
+    let mut read = PrRead::asked(&ask("r1"));
+    assert!(read.stands_for(&ask("r1")));
+    assert!(!read.stands_for(&ask("r2")));
+    assert!(matches!(read.seen(), work::PrSeen::Unread));
+    // A late answer for another run is dropped; this run's is taken.
+    assert!(!read.land(&("t".into(), "r0".into()), Err("stale".into())));
+    assert!(read.read.is_none());
+    assert!(read.land(&("t".into(), "r1".into()), Ok(None)));
+    assert!(matches!(read.seen(), work::PrSeen::Read(None)));
 }

@@ -402,9 +402,19 @@ impl MarkdownView {
         let Some(root) = self.root.clone() else {
             return hint("No project selected", cx);
         };
+        // The walk was asked for and has not landed; the list says so for
+        // itself once there is one.
+        let key = gpui::SharedString::from(format!(
+            "{}-documents-walk-{}",
+            cx.entity_id(),
+            root.display()
+        ));
+        if let Some(line) = onehand_ui::wait::hold(key, !self.docs.contains_key(&root), cx, || {
+            hint("Looking for documents…", cx)
+        }) {
+            return line;
+        }
         let Some(docs) = self.docs.get(&root) else {
-            // The walk was asked for and has not landed; the list says so for
-            // itself once there is one.
             return hint("Looking for documents…", cx);
         };
 

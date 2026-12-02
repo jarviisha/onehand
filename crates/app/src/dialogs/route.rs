@@ -1,6 +1,6 @@
 //! The form that adds or changes one of a project's routed commands.
 
-use super::{field, footer_row, title_row};
+use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
@@ -45,7 +45,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             vec![words.focus_handle(cx)],
             |shell, window, cx| shell.save_route(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
             let last = offered.len().saturating_sub(1);
             let suggested = (!offered.is_empty()).then(|| {
@@ -76,8 +76,9 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                             .into_any_element()
                     }))
             });
-            content
-                .child(title_row(title.clone(), cx))
+            let body = div()
+                .v_flex()
+                .gap_4()
                 .child(field(
                     "Command",
                     crate::settings::about(
@@ -100,7 +101,8 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 ))
                 .when_some(error.clone(), |form, why| {
                     form.child(div().text_xs().text_color(danger).child(why))
-                })
+                });
+            super::form(content, "route-form", title.clone(), body, window, cx)
         })
         .footer(
             footer_row()

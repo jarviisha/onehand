@@ -21,6 +21,7 @@ pub(super) async fn start(
     root: PathBuf,
     template: Template,
     brief: Brief,
+    issue: Option<onehand_core::task::IssueRef>,
     cx: &mut gpui::AsyncApp,
 ) -> Result<String, String> {
     let title = brief.title.clone();
@@ -29,6 +30,7 @@ pub(super) async fn start(
         template,
         brief,
         origin: onehand_core::task::Origin::Tool,
+        issue,
         grant: onehand_core::task::Grant::default(),
         agent: None,
         mode: None,

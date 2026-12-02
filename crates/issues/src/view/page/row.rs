@@ -2,6 +2,7 @@
 
 use super::super::detail::moment;
 use super::super::detail::priority::{priority, priority_icon, priority_name};
+use super::super::detail::work::work_mark;
 use super::super::list::chip;
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
@@ -12,6 +13,7 @@ use gpui::{
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::LabelKind;
+use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -55,11 +57,14 @@ pub(super) struct Place {
     pub(super) picked: bool,
     /// The page is wide enough for the labels and the project.
     pub(super) columns: bool,
+    /// How the work on its issue stands, when a task works it or waits on
+    /// a person.
+    pub(super) mark: Option<Mark>,
 }
 
 /// One issue on one line: whether it is open, the reference, the title, the
-/// priority's mark and where it went if it stopped matching; at the end its
-/// labels, its project and how long ago it changed.
+/// priority's mark, the work's mark and where it went if it stopped
+/// matching; at the end its labels, its project and how long ago it changed.
 pub(super) fn issue_row(
     i: usize,
     place: Place,
@@ -99,12 +104,21 @@ pub(super) fn issue_row(
         .child(Icon::new(IconName::Folder).xsmall())
         .child(div().min_w_0().truncate().child(project));
     // Whether it is open, in the hue of its state, the one coloured mark on
-    // the line: open in the success ink, closed in the closed ink.
+    // the line: open in the success ink, closed in the closed ink; the state
+    // itself in its tooltip and its name.
     let (glyph, hue) = match issue.open() {
         true => (Icon::from(AppIcon::CircleDot), ink.success),
         false => (Icon::new(IconName::CircleCheck), ink.closed),
     };
-    let state = Icon::new(glyph).small().text_color(hue);
+    let said_state = issue.state().words();
+    let state = div()
+        .id(("issues-page-state", i))
+        .role(gpui::accesskit::Role::Image)
+        .aria_label(said_state)
+        .tooltip(onehand_ui::tip(move |window, cx| {
+            Tooltip::new(said_state).build(window, cx)
+        }))
+        .child(Icon::new(glyph).small().text_color(hue));
     let title = issue.title().to_string();
     // The title is what the row is, so it takes weight, as the age does; the
     // reference, the note and the project are context, in the regular weight
@@ -227,6 +241,11 @@ pub(super) fn issue_row(
                 )
                 .child(title)
                 .children(priority)
+                .children(
+                    place
+                        .mark
+                        .map(|mark| work_mark(("issues-page-work", i), mark, muted, cx)),
+                )
                 .children(note.map(|note| note.flex_none().max_w(NOTE_MAX).truncate().text_xs())),
         )
         .when(place.columns, |line| line.child(labels).child(project))

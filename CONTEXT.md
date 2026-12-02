@@ -221,6 +221,11 @@ onehand ships. It fills the body in and puts its labels on; its headings are wha
 is read against, as advice.
 _Avoid_: template on its own (that is a workflow)
 
+**State** (of an issue):
+Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
+*Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
+_Avoid_: status
+
 **Mark**:
 A point in the work a run measures from: where an agent step started (the commit and the
 fingerprint of the uncommitted work), and the commit a command last passed on. Each step visit's
@@ -282,8 +287,8 @@ at most, those waiting to move on counted.
 _Avoid_: lane, stage, step (that is a workflow's), swimlane, WIP limit
 
 **Backlog**:
-The open issues of a project's own tracker that a brief can be made from and that no column holds.
-An issue goes back to it only when a person takes it off the board.
+The issues of a project's own tracker a person has put on its board and that no column holds, in
+their order. An issue enters it only when a person adds it; it never starts anything.
 _Avoid_: icebox, inbox
 
 **To do**:

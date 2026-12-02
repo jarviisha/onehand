@@ -36,6 +36,7 @@ pub mod toast;
 mod toggle;
 pub mod tokens;
 mod tooltip;
+pub mod wait;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use button::{Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{SegmentFills, choice, choice_track, picker, segment, segment_fills, switch};
@@ -54,7 +55,8 @@ pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
 pub use menu::{
-    key_hint, menu_below, menu_command, menu_item, menu_label, menu_row, menu_still, split_action,
+    key_hint, menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
+    split_action,
 };
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
@@ -73,4 +75,4 @@ pub use tabs::{
     unmeasured,
 };
 pub use toggle::{Locked, labelled_toggle, toggle};
-pub use tooltip::{put_tooltips_away, tip, tooltip_guard};
+pub use tooltip::{put_tooltips_away, tip, tooltip_guard, wrapping_tip};

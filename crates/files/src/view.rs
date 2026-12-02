@@ -273,8 +273,17 @@ impl Render for FilesView {
         }
         // Until the root's first listing lands there is nothing to draw, and a
         // blank panel reads as an empty project.
-        if !tree.listings.contains_key(&root) {
-            return hint("Reading the project's files…", cx).into_any_element();
+        let key = gpui::SharedString::from(format!(
+            "{}-files-reading-{}",
+            cx.entity_id(),
+            root.display()
+        ));
+        if let Some(line) =
+            onehand_ui::wait::hold(key, !tree.listings.contains_key(&root), cx, || {
+                hint("Reading the project's files…", cx)
+            })
+        {
+            return line;
         }
         // The failure stands under the rows rather than over them, so the
         // folder it names can still be folded away.

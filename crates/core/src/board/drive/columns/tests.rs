@@ -51,7 +51,7 @@ fn starts(fx: &[Effect]) -> usize {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
-            | Effect::CloseIssue { .. }
+            | Effect::EnteredDone { .. }
             | Effect::Held { .. } => false,
         })
         .count()
@@ -82,7 +82,7 @@ fn land(d: &mut BoardDrive, fx: Vec<Effect>) -> Vec<Effect> {
             | Effect::GivePlace { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::CloseIssue { .. }
+            | Effect::EnteredDone { .. }
             | Effect::Held { .. }) => rest.push(other),
         }
     }
@@ -166,7 +166,7 @@ fn place_refuses_a_full_column_and_a_task_at_work() {
 }
 
 #[test]
-fn place_into_done_closes_once_read() {
+fn place_into_done_is_said_once_read() {
     let mut d = drive(Board::made("a".into(), 2, &[4], 1));
     let fx = d.place(&id(), 4, None, None, false, now()).unwrap();
     assert!(fx.iter().any(|e| match e {
@@ -178,11 +178,11 @@ fn place_into_done_closes_once_read() {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::CloseIssue { .. }
+        | Effect::EnteredDone { .. }
         | Effect::Held { .. } => false,
     }));
     assert_eq!(d.board(&id()).unwrap().done[0].issue, 4);
-    assert!(d.closing.get(&id()).is_some_and(|c| c.contains(&4)));
+    assert!(d.entered.get(&id()).is_some_and(|c| c.contains(&4)));
 }
 
 #[test]

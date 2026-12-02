@@ -18,7 +18,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::{Dialog, DialogClose, DialogTitle};
+use gpui_component::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
@@ -174,10 +174,16 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             vec![input.focus_handle(cx)],
             |shell, _, cx| shell.commit_rename(cx),
         ))
-        .content(move |content, _, cx: &mut App| {
-            content
-                .child(title_row("Rename conversation", cx))
-                .child(field("Title", None, text_input(&input, cx).short(), cx))
+        .content(move |content, window, cx: &mut App| {
+            let body = field("Title", None, text_input(&input, cx).short(), cx);
+            form(
+                content,
+                "rename-session-form",
+                "Rename conversation",
+                body,
+                window,
+                cx,
+            )
         })
         .footer(
             footer_row()
@@ -242,13 +248,16 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             vec![input.focus_handle(cx)],
             |shell, _, cx| shell.commit_project_rename(cx),
         ))
-        .content(move |content, _, cx: &mut App| {
-            content.child(title_row("Rename project", cx)).child(field(
-                "Name",
-                None,
-                text_input(&input, cx).short(),
+        .content(move |content, window, cx: &mut App| {
+            let body = field("Name", None, text_input(&input, cx).short(), cx);
+            form(
+                content,
+                "rename-project-form",
+                "Rename project",
+                body,
+                window,
                 cx,
-            ))
+            )
         })
         .footer(
             footer_row()
@@ -331,11 +340,9 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .as_ref()
         .and_then(|entry| entry.template.clone().ok());
     let picker_name = picked.map_or_else(|| "Pick a workflow".to_string(), |e| e.name());
-    let (margin, room) = form_room(window);
 
     Dialog::new(cx)
         .w(form_width(window))
-        .margin_top(margin)
         .p_4()
         .close_button(false)
         .on_ok(enter_presses(
@@ -344,7 +351,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             vec![title.focus_handle(cx)],
             |shell, window, cx| shell.commit_workflow(window, cx),
         ))
-        .content(move |content, _, cx: &mut App| {
+        .content(move |content, window, cx: &mut App| {
             // Read here, as it is typed, so the preview follows the brief.
             let shown = runnable.as_ref().map(|template| {
                 let brief = crate::shell::brief(&title, &body, &instructions, cx);
@@ -399,82 +406,72 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     menu
                 },
             );
-            // The column sits in the scrolling box rather than being it, or
-            // its fields would shrink to fit instead of scrolling.
-            content.child(title_row(heading.clone(), cx)).child(
-                div()
-                    .id("workflow-launcher-body")
-                    .w_full()
-                    .max_h(room)
-                    .overflow_y_scroll()
-                    .child(
-                        div()
-                            .v_flex()
-                            .gap_4()
-                            .w_full()
-                            // What it runs, what it is asked, and what stands
-                            // in the way: each a section of its own.
-                            .child(sections(
-                                [
-                                    Some(
-                                        div()
-                                            .v_flex()
-                                            .gap_4()
-                                            .child(field(
-                                                "Workflow",
-                                                Some(about.clone().into_any_element()),
-                                                div().h_flex().child(picker),
-                                                cx,
-                                            ))
-                                            .children(shown)
-                                            .into_any_element(),
-                                    ),
-                                    Some(
-                                        div()
-                                            .v_flex()
-                                            .gap_4()
-                                            .child(field(
-                                                "Title",
-                                                None,
-                                                text_input(&title, cx).tall(),
-                                                cx,
-                                            ))
-                                            .child(field(
-                                                "Details",
-                                                None,
-                                                text_area(&body, cx).h(DETAILS_H),
-                                                cx,
-                                            ))
-                                            .child(field(
-                                                "Instructions",
-                                                None,
-                                                text_area(&instructions, cx).h(INSTRUCTIONS_H),
-                                                cx,
-                                            ))
-                                            .into_any_element(),
-                                    ),
-                                    // What blocks it, above the footer's primary.
-                                    (!lines.is_empty() || error.is_some()).then(|| {
-                                        div()
-                                            .v_flex()
-                                            .gap_2()
-                                            .children(lines)
-                                            .when_some(error.clone(), |col, why| {
-                                                col.child(
-                                                    div().text_xs().text_color(danger).child(why),
-                                                )
-                                            })
-                                            .into_any_element()
-                                    }),
-                                ]
-                                .into_iter()
-                                .flatten(),
-                                cx,
-                            ))
-                            // How many of them block it, last, standing over
-                            // the footer's primary.
-                            .children(blocking_note(blocking, danger)),
-                    ),
+            let column = div()
+                .v_flex()
+                .gap_4()
+                .w_full()
+                // What it runs, what it is asked, and what stands
+                // in the way: each a section of its own.
+                .child(sections(
+                    [
+                        Some(
+                            div()
+                                .v_flex()
+                                .gap_4()
+                                .child(field(
+                                    "Workflow",
+                                    Some(about.clone().into_any_element()),
+                                    div().h_flex().child(picker),
+                                    cx,
+                                ))
+                                .children(shown)
+                                .into_any_element(),
+                        ),
+                        Some(
+                            div()
+                                .v_flex()
+                                .gap_4()
+                                .child(field("Title", None, text_input(&title, cx).tall(), cx))
+                                .child(field(
+                                    "Details",
+                                    None,
+                                    text_area(&body, cx).h(DETAILS_H),
+                                    cx,
+                                ))
+                                .child(field(
+                                    "Instructions",
+                                    None,
+                                    text_area(&instructions, cx).h(INSTRUCTIONS_H),
+                                    cx,
+                                ))
+                                .into_any_element(),
+                        ),
+                        // What blocks it, above the footer's primary.
+                        (!lines.is_empty() || error.is_some()).then(|| {
+                            div()
+                                .v_flex()
+                                .gap_2()
+                                .children(lines)
+                                .when_some(error.clone(), |col, why| {
+                                    col.child(div().text_xs().text_color(danger).child(why))
+                                })
+                                .into_any_element()
+                        }),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                    cx,
+                ))
+                // How many of them block it, last, standing over
+                // the footer's primary.
+                .children(blocking_note(blocking, danger));
+            form(
+                content,
+                "workflow-launcher-body",
+                heading.clone(),
+                column,
+                window,
+                cx,
             )
         })
         .footer(
@@ -517,27 +514,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         }))
 }
 
-/// A form dialog's margin from the top of the window, and the room its form
-/// has under the heading and over the footer.
-///
-/// The dialog sits its margin down from the top of the window, inside any
-/// frame the window draws, and keeps at least that margin under it; the form
-/// takes what is left and scrolls past that, so an open preview never pushes
-/// *Run* off screen. The padding is in rems, so the room set aside for the
-/// rest is too.
-fn form_room(window: &Window) -> (gpui::Pixels, gpui::Pixels) {
-    let rem = window.rem_size();
-    let frame = gpui_component::window_paddings(window);
-    let margin = rem * LAUNCHER_MARGIN;
-    let room = (window.viewport_size().height
-        - frame.top
-        - frame.bottom
-        - margin * 2.
-        - rem * LAUNCHER_CHROME)
-        .max(gpui::px(0.));
-    (margin, room)
-}
-
 /// How wide a dialog that holds a form stands: [`crate::tokens::DIALOG_FORM`],
 /// or the window less its margin on each side when that is narrower, since the
 /// library centres a dialog by its width and never shrinks it.
@@ -565,12 +541,66 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
     )
 }
 
+/// A form dialog's content: its title (`name`, through [`title_row`]), then
+/// `body`, which scrolls when the window is too short to hold it, the title
+/// and the footer kept in view.
+///
+/// The library holds the dialog inside the window, but the content it is
+/// handed is a column that never shrinks, so a long form was cut off at the
+/// window's foot with no way to reach its last fields. Here the content may
+/// shrink, and what shrinks is a box that scrolls with a bar, `body` inside it
+/// at its own height. The frame reaches back through the dialog's padding
+/// on the right and the box gives that much back, as [`scrolled`]'s does, so
+/// the thumb runs in the padding and over none of the fields.
+pub(crate) fn form(
+    content: DialogContent,
+    id: &'static str,
+    name: impl Into<SharedString>,
+    body: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> DialogContent {
+    let scroll = window
+        .use_keyed_state(id, cx, |_, _| gpui::ScrollHandle::new())
+        .read(cx)
+        .clone();
+    let lane = crate::tokens::SCROLLBAR_W;
+    content.min_h_0().child(title_row(name, cx)).child(
+        // A column only to hand its one child, the scrolling box, the height
+        // it shrank to; the fields are laid out inside that box, not here.
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .mr(-lane)
+            .debug_selector(move || format!("{id}-frame"))
+            .child(
+                div()
+                    .id(id)
+                    .pr(lane)
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .child(div().debug_selector(move || id.to_string()).child(body)),
+            )
+            .child(
+                onehand_ui::scrollbar(&scroll)
+                    .id(gpui::ElementId::Name(format!("{id}-bar").into()))
+                    // Shown at rest, and only when the body runs past its
+                    // room: the cut can fall between two fields, where
+                    // nothing else says that more lies under it.
+                    .mode(gpui_component::scroll::ScrollbarMode::Always),
+            ),
+    )
+}
+
 /// `width`, or the window less a dialog's margin on each side when that is
 /// narrower: the library centres a dialog by its width and never shrinks it.
 pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
     let frame = gpui_component::window_paddings(window);
-    let room = window.viewport_size().width - frame.left - frame.right - rem * LAUNCHER_MARGIN * 2.;
+    let room =
+        window.viewport_size().width - frame.left - frame.right - rem * DIALOG_SIDE_MARGIN * 2.;
     (rem * width.0).min(room).max(gpui::px(0.))
 }
 
@@ -668,12 +698,9 @@ fn blocked(blocking: usize) -> Option<String> {
 const STARTING: &str = "The run is starting";
 const BLOCKED: &str = "Clear what blocks the start first";
 
-/// The launcher's margin above it, and the least below it, in rems.
-const LAUNCHER_MARGIN: f32 = 3.;
-
-/// What the launcher takes besides its form, in rems: its heading, its
-/// footer, its padding and the gaps between them, with room to spare.
-const LAUNCHER_CHROME: f32 = 10.;
+/// The margin a form dialog keeps from the window's left and right edges, in
+/// rems; above and below it the library keeps its own.
+const DIALOG_SIDE_MARGIN: f32 = 3.;
 
 /// How many steps the launcher's preview lists before saying how many more
 /// there are.

@@ -167,6 +167,7 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
         os: HostOs::Linux,
         command: &routed.command,
         asked_by: AskedBy::Route,
+        left_there: &routed.left_there,
     };
     // The command's lines and onehand's notes both go to the one `emit`.
     let emit = RefCell::new(emit);

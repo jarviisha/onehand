@@ -1,6 +1,7 @@
 use super::actions;
-use super::list::{chip, plain_tag};
+use super::list::chip;
 use super::mentions::FILE_LINK;
+use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -8,16 +9,19 @@ use gpui::{
     IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
     WeakEntity, Window, div, rems,
 };
-use gpui_component::tag::Tag;
 use gpui_component::text::{TextView, TextViewState, TextViewStyle};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
-use onehand_core::issues::{LocalIssue, sync};
+use onehand_core::issues::work::OnIssue;
+use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, middle_ink, row, status_ink, tab_chip};
+use onehand_ui::{
+    ControlSize, action, card_box, menu_below, menu_item, middle_ink, picker, row, status_ink,
+    tab_chip,
+};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -32,6 +36,11 @@ const CODE_INSET: Rems = rems(0.75);
 /// What is being done with an issue, and where it is drawn: the live session
 /// its history names, and whether this is the Issues page.
 pub(super) struct Doing {
+    /// The tasks that work the issue.
+    pub(super) work: OnIssue,
+    /// The pull request of the task in hand, as read, when it has been asked
+    /// for.
+    pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
     /// Drawn on the Issues page rather than in the Workbench's tab.
     pub(super) page: bool,
@@ -47,21 +56,26 @@ pub(super) struct Doing {
     /// On the Issues page, where the issue stands in the list and the way to
     /// close it, at the end of the trail.
     pub(super) nav: Option<AnyElement>,
+    /// *Add to board*, while the issue's project has a board: offered, or
+    /// refused for the reason given.
+    pub(super) board: Option<Result<(), String>>,
 }
 
-/// The sections an issue's head switches between: what it says, and
-/// everything that happened to it.
+/// The sections an issue's head switches between: what it says, everything
+/// that happened to it, and the tasks that worked it.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) enum IssueTab {
     #[default]
     Description,
     Activity,
+    /// The tasks that worked the issue, drawn only while there are any.
+    Work,
 }
 
 /// One issue, read: a trail naming it with its actions at the end; its state,
-/// project and labels; the title; one line of facts; then, before any of
-/// what it says, a conflict it waits on; and under two tabs its description
-/// and its activity.
+/// project and labels; the title; one line of facts; where the work on it
+/// stands; then, before any of what it says, a conflict it waits on; and
+/// under its tabs its description, its activity and the tasks on it.
 pub(super) fn issue_view(
     root: &Path,
     issue: &LocalIssue,
@@ -99,14 +113,14 @@ pub(super) fn issue_view(
         .child(actions::actions(root, issue, &doing, &next, publish_to, cx))
         .children(nav);
 
-    // What it is at a glance: open or closed, and what it is filed under.
-    // Where it lives is the trail's to say.
+    // What it is at a glance: its state, and what it is filed under. Where
+    // it lives is the trail's to say.
     let tags = div()
         .h_flex()
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_badge(issue.open(), cx))
+        .child(state_picker(root, number, issue.state(), cx))
         .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
 
     // The title, the largest words on the issue: the whole of it, wrapped on
@@ -161,14 +175,20 @@ pub(super) fn issue_view(
     }
 
     let events = usize::from(issue.created() > 0) + issue.notes().len();
-    let tabs = [IssueTab::Description, IssueTab::Activity];
+    let tasks = work::count(&doing.work);
+    let mut tabs = vec![IssueTab::Description, IssueTab::Activity];
+    if tasks > 0 {
+        tabs.push(IssueTab::Work);
+    }
     let at = tabs.iter().position(|tab| *tab == doing.tab).unwrap_or(0);
     let shown = tabs[at];
     let view = cx.entity();
-    // Two chips, as every strip of tabs here is: the chosen one on the
-    // selected fill. Nothing slides between them.
+    // Chips, as every strip of tabs here is: the chosen one on the selected
+    // fill. Nothing slides between them. A narrow, zoomed tab wraps the last
+    // one under the others rather than cutting it off.
     let picker = div()
         .h_flex()
+        .flex_wrap()
         .items_center()
         .gap_1()
         .px_4()
@@ -178,6 +198,7 @@ pub(super) fn issue_view(
             let (name, count) = match tab {
                 IssueTab::Description => ("Description", None),
                 IssueTab::Activity => ("Activity", Some(events)),
+                IssueTab::Work => ("Work", Some(tasks)),
             };
             let chosen = i == at;
             let view = view.clone();
@@ -208,7 +229,8 @@ pub(super) fn issue_view(
         .pt_4()
         .child(tags)
         .child(title)
-        .child(facts);
+        .child(facts)
+        .children(work::work_line(&doing, &next, issue.open(), cx));
 
     let section = match shown {
         IssueTab::Description => div()
@@ -237,6 +259,7 @@ pub(super) fn issue_view(
             })
             .children(body.and_then(|(_, files)| referenced(files, cx))),
         IssueTab::Activity => div().v_flex().child(activity(issue, cx)),
+        IssueTab::Work => div().v_flex().child(work::work_list(&doing.work, cx)),
     };
 
     // Under the trail everything scrolls as one, so a long title never pins
@@ -279,17 +302,65 @@ fn centred(inner: gpui::Div) -> gpui::Div {
         .child(inner.w_full().max_w(PAGE_PROSE))
 }
 
-/// Whether the issue is open or closed, as a neutral badge with its word: a
-/// state an issue rests in, not one that asks for anything.
-fn state_badge(open: bool, cx: &App) -> Tag {
-    plain_tag(
-        match open {
-            true => "Open",
-            false => "Closed",
+/// The issue's state, a picker naming it in its words, on the set picker's
+/// fill since an issue always has one, opening the six states: the open
+/// ones, then the closed ones, the current one checked. Picking the current
+/// one writes nothing, which core decides.
+fn state_picker(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView>) -> AnyElement {
+    let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx)
+        .accessibility_label(format!("State: {}", now.words()));
+    let view = cx.entity();
+    // Named by the project and the issue, so a menu held open across a switch
+    // never marks whichever issue took its place.
+    let id = SharedString::from(format!("issue-state-menu-{}-{number}", root.display()));
+    div()
+        .flex_none()
+        .child(menu_below(id, trigger, move |mut menu, _, _| {
+            for row in state_rows(now) {
+                menu = match row {
+                    StateRow::Separator => menu.separator(),
+                    StateRow::Pick { state, marked } => {
+                        let view = view.clone();
+                        menu.item(menu_item(state.words()).checked(marked).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |view, cx| view.set_state(number, state, cx))
+                            },
+                        ))
+                    }
+                };
+            }
+            menu
+        }))
+        .into_any_element()
+}
+
+/// One row of the state's menu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StateRow {
+    Pick {
+        state: State,
+        marked: bool,
+    },
+    /// Between the open states and the closed ones.
+    Separator,
+}
+
+/// The six states as the state's menu offers them, in order, the one `now`
+/// marked, the closed ones parted from the open ones.
+fn state_rows(now: State) -> Vec<StateRow> {
+    let mut rows = Vec::new();
+    let mut was_open = None;
+    for state in State::ALL {
+        if was_open.is_some_and(|open| open != state.open()) {
+            rows.push(StateRow::Separator);
         }
-        .to_string(),
-        cx,
-    )
+        was_open = Some(state.open());
+        rows.push(StateRow::Pick {
+            state,
+            marked: state == now,
+        });
+    }
+    rows
 }
 
 /// The issue's reference in the trail: in the link's ink and opening it on
@@ -608,3 +679,7 @@ fn excerpt(text: &str) -> String {
 }
 
 pub(super) mod priority;
+pub(super) mod work;
+
+#[cfg(test)]
+mod tests;

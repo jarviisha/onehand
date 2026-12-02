@@ -7,8 +7,8 @@
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, Div, Entity, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    AnyElement, App, AppContext, ClickEvent, Context, Div, Entity, FocusHandle, InteractiveElement,
+    IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
@@ -465,7 +465,17 @@ const NAV_ROW_H: gpui::Rems = gpui::rems(1.625);
 /// of banners rather than as a list. Each leads with its page's mark on the
 /// rail's own icon column, so the column reads as the same kind of list the
 /// rail beside it is.
-fn nav_row(page: SettingsPage, current: SettingsPage, handle: &Entity<Shell>, cx: &App) -> Div {
+///
+/// A page's row in the nav: a tab stop, ringed while the keyboard holds it,
+/// which Enter or Space presses as a click does.
+fn nav_row(
+    page: SettingsPage,
+    current: SettingsPage,
+    handle: &Entity<Shell>,
+    (focus, window, beside): (&FocusHandle, &Window, bool),
+    cx: &App,
+) -> Div {
+    let ring = focus.is_focused(window) && window.last_input_was_keyboard();
     let handle = handle.clone();
     #[expect(
         clippy::disallowed_methods,
@@ -481,6 +491,8 @@ fn nav_row(page: SettingsPage, current: SettingsPage, handle: &Entity<Shell>, cx
         .px_2()
         .rounded(cx.theme().radius)
         .cursor_pointer()
+        .relative()
+        .track_focus(focus)
         .text_size(crate::tokens::CHROME_TEXT);
 
     // A list row as the rail's page rows are, in their fills and inks: the
@@ -490,9 +502,19 @@ fn nav_row(page: SettingsPage, current: SettingsPage, handle: &Entity<Shell>, cx
         crate::rail::page_fill(row, page == current, cx)
             .child(onehand_ui::mark_slot(page.icon().small()))
             .child(page.label())
-            .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                handle.update(cx, |shell, cx| shell.show_settings_page(page, cx));
-            }),
+            .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                let focus = handle.update(cx, |shell, cx| {
+                    shell.show_settings_page(page, cx);
+                    shell.settings_focus()
+                });
+                // Where the nav and the page show one at a time, the row is
+                // about to leave the frame: the keyboard goes with the page
+                // it showed. Beside the page, it stays on the nav.
+                if !beside {
+                    focus.focus(window, cx);
+                }
+            })
+            .children(ring.then(|| crate::rail::key_ring(cx))),
     )
 }
 
@@ -536,14 +558,18 @@ pub struct SettingsView {
     /// rather than the nav. Which half shows at a width is the view's alone;
     /// which page is picked is the shell's, kept in both layouts.
     page_alone: bool,
+    /// The nav rows' focus, in [`SettingsPage::ALL`]'s order: a tab stop
+    /// each, Enter or Space showing its page.
+    nav_focus: [FocusHandle; SettingsPage::ALL.len()],
 }
 
 impl SettingsView {
-    pub fn new(shell: gpui::WeakEntity<Shell>) -> Self {
+    pub fn new(shell: gpui::WeakEntity<Shell>, cx: &mut App) -> Self {
         Self {
             shell,
             width: onehand_ui::unmeasured(),
             page_alone: false,
+            nav_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
         }
     }
 
@@ -563,16 +589,22 @@ impl gpui::Render for SettingsView {
         // Falling to one at a time with the keyboard inside the page keeps
         // the page: drawing the nav instead would take what holds the
         // keyboard out of the frame, and the keyboard out of Settings with
-        // it. The nav holds nothing that takes focus, so focus inside
-        // Settings but not on its own handle is inside the page, as the
-        // last frame drew it.
+        // it. Focus inside Settings but neither on its own handle nor on a
+        // nav row is inside the page, as the last frame drew it.
         let focus = handle.read(cx).settings_focus();
+        let on_nav = self.nav_focus.iter().any(|f| f.is_focused(window));
         if !side_by_side
             && !self.page_alone
             && focus.contains_focused(window, cx)
             && !focus.is_focused(window)
+            && !on_nav
         {
             self.page_alone = true;
+        }
+        // A nav row holding the keyboard keeps the nav drawn: pressing one
+        // hands the keyboard to the page before the nav can go.
+        if !side_by_side && on_nav {
+            self.page_alone = false;
         }
         let shown = match (side_by_side, self.page_alone) {
             (true, _) => Halves::Both,
@@ -581,7 +613,14 @@ impl gpui::Render for SettingsView {
         };
         let view = cx.entity();
         let measure = onehand_ui::measure_width(self.width.clone(), view.downgrade());
-        settings(&handle, &view, shown, measure, cx)
+        settings(
+            &handle,
+            &view,
+            shown,
+            measure,
+            (&self.nav_focus, window),
+            cx,
+        )
     }
 }
 
@@ -597,6 +636,7 @@ fn settings(
     view: &Entity<SettingsView>,
     shown: Halves,
     measure: impl IntoElement,
+    (nav_focus, window): (&[FocusHandle; SettingsPage::ALL.len()], &Window),
     cx: &App,
 ) -> AnyElement {
     let handle = handle.clone();
@@ -604,7 +644,11 @@ fn settings(
     let focus = handle.read(cx).settings_focus();
     let nav = SettingsPage::ALL
         .into_iter()
-        .map(|page| nav_row(page, current, &handle, cx).into_any_element())
+        .zip(nav_focus)
+        .map(|(page, focus)| {
+            let beside = matches!(shown, Halves::Both);
+            nav_row(page, current, &handle, (focus, window, beside), cx).into_any_element()
+        })
         .collect::<Vec<_>>();
     let page = || match current {
         SettingsPage::Appearance => appearance_page(&handle, cx),

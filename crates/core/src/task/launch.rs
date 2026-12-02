@@ -2,7 +2,7 @@
 //! starts one off screen, before its place is asked for: what blocks it,
 //! where it works, the agent it runs and where it came from.
 
-use super::{Grant, Origin, Task};
+use super::{Grant, IssueRef, Origin, Task};
 use crate::config::AgentSpec;
 use crate::preflight::Finding;
 use crate::workflow::{Brief, Current, Offer, Place, Setup, Template};
@@ -18,6 +18,8 @@ pub struct Starting {
     pub template: Template,
     pub brief: Brief,
     pub origin: Origin,
+    /// The issue it works on, when it was started on one.
+    pub issue: Option<IssueRef>,
     pub grant: Grant,
     pub agent: Option<String>,
     pub mode: Option<String>,
@@ -33,6 +35,7 @@ pub struct Launch {
     brief: Brief,
     setup: Setup,
     origin: Option<Origin>,
+    issue: Option<IssueRef>,
     grant: Grant,
     column: Option<String>,
 }
@@ -71,6 +74,7 @@ impl Launch {
             brief,
             setup,
             origin: None,
+            issue: None,
             grant: Grant::default(),
             column: None,
         })
@@ -108,6 +112,7 @@ impl Launch {
             brief: starting.brief,
             setup: on_agent(setup, first),
             origin: Some(starting.origin),
+            issue: starting.issue,
             grant: starting.grant,
             column: starting.column,
         })
@@ -149,6 +154,7 @@ impl Launch {
     pub fn task(self, id: String) -> Task {
         let mut task = Task {
             origin: self.origin,
+            issue: self.issue,
             grant: self.grant,
             ..Task::new(id, self.template, self.brief, self.setup)
         };
@@ -294,6 +300,7 @@ mod tests {
             template: builtin::all().remove(0),
             brief: brief(""),
             origin: Origin::Tool,
+            issue: None,
             grant: Grant::default(),
             agent: None,
             mode: Some("plan".into()),
@@ -340,6 +347,22 @@ mod tests {
         assert_eq!(task.setup.mode.as_deref(), Some("plan"));
         assert_eq!(task.setup.check.as_deref(), Some("make"));
         assert_eq!(task.setup.dir, PathBuf::from("/a"));
+    }
+
+    #[test]
+    fn a_start_on_an_issue_makes_a_task_that_names_it() {
+        let issue = IssueRef {
+            project: crate::project::ProjectId::of_folder("p1"),
+            number: 3,
+        };
+        let given = Starting {
+            issue: Some(issue.clone()),
+            ..starting()
+        };
+        let task = Launch::off_screen(&[], given, None, None)
+            .unwrap()
+            .task("t".into());
+        assert_eq!(task.issue(), Some(issue));
     }
 
     #[test]

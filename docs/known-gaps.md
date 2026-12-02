@@ -24,6 +24,12 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   at its own size, so *Change scope* in the Plugins mode's ⋯ stands a step over the rows around
   it. Fixing it means submenus of the app's own. For the same reason a group's heading in a menu
   stands as tall as a row: the library sets that height on every row drawn as an element.
+- **A form dialog's body does not follow the keyboard.** In a window too short for the form, its
+  body scrolls with the wheel, but Tab to a field under the cut leaves that field out of view,
+  and a refusal or a blocking line said at the body's end appears there without being scrolled
+  to. A list inside the form (a host's folders) scrolls the form with it under the wheel. The
+  library's inputs never ask to be scrolled into view, and gpui hands a wheel to every box that
+  scrolls under the pointer.
 - **A long menu's scrollbar lies over the ends of its rows.** The library lays the thumb over a
   scrolling menu's rows itself (a session's history, the Issues page's label filters), where
   every other scrolling region keeps a lane clear for it. Fixing it means a menu of the app's own.
@@ -85,11 +91,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   it is a person's prompt in that session.
 - **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings ▸
   Appearance holds still what moves on its own, but it starts off whatever the desktop asks.
-- **Tab skips some rows the app draws.** It walks the buttons, fields and switches, the title
-  bar's first, and the rows that hold a focus of their own (a workflow's card, a board's row, a
-  plugin's, the Project page's), but a rail row past *New session*, a Settings nav row and a
-  row of the Tasks, Schedules or Issues lists take no stop: they are reached by their region's
-  own keys where it has them, and otherwise by the pointer alone.
 - **Most failure toasts still give their way out in words.** Opening a local shell, opening a
   document, exporting a conversation and restarting a host's service offer *Try again* on the
   toast, kept on what failed (the folder, the project, the text). The rest say what failed and
@@ -102,13 +103,24 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
 - **A toast that waits on its button cannot be reached from the keyboard.** Its button and its
   close mark take no tab stop, and the close mark shows only under the pointer, so a failure
   that offers a way out stands until the pointer answers or closes it.
-- **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
-  the frame the work starts, so a read that answers within a frame or two flashes its line.
-- **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
-  `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
-  a host, a column, a build host, a branch, a route or an offload. At the smallest window,
-  *Add an agent* for another agent hides *Arguments* and *Environment* out of reach; its
-  footer stays in view. The dialog that starts a run measures its room and scrolls its form.
+- **An icon's spinner shows the moment its work starts.** The library draws it in the frame
+  a button starts loading, in place of the icon: *Sync now* and the ⋯ of an issue or a task, a
+  host's refresh. A worded button draws none: it keeps its colours and refuses at once.
+- **Some waiting lines still show at once:** *Opening the file…*, *Opening the session…*,
+  *Connecting…* (a session's and Telegram's), *Attaching to …*, the Overview's tiles' *Looking for
+  open issues…*, the board's *Reading the issues…* and the offload box's *Reading what was
+  kept…*.
+- **Of the lines that wait their moment, only some keep their place.** The reading lines of the
+  files, documents, plugins, schedules, recent conversations and the Issues tab hold their place
+  while due and their content for their least. The Issues page's and the Overview's open issues
+  hold their content but take no place until shown, as does the rest (a status word beside a
+  row, a menu's or a box's note, the workflows' foot, a host's folders), so
+  showing moves what stands under them; the workflows' foot and a host's folders line stay
+  their least beside what came meanwhile.
+- **A few waiting lines share their key between windows.** A project's worktrees read is keyed
+  by view, but a document index's and the host folder list's are not: two windows on one project
+  reading at once can start each other's wait again or borrow each other's line. A composer's
+  popup closed while it says it is looking says so at once the next time it opens on a look.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports every
   step as pending until it ends, so pending reads as running, and a step that is truly queued
   shimmers with the rest.
@@ -266,9 +278,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   *Delete…* on one line; at 150% in a 720-wide window it does not. Fixing it means putting the
   least needed of them behind a menu when the row is short of room, and which go there is the
   owner's call.
-- **The Issues views say nothing of the work on an issue.** A task started on an issue (a
-  lead's `start_issue`) is a task like any other, on the Tasks page; the issue it was briefed from shows no progress, pull request or review. *Work here* is
-  the one way an issue leads to a session.
 - **The task detail's review leaves the files to the timeline.** Its *Awaiting approval* draws the
   answer and the two answers, not what the step under review changed or the check: those are the
   visits just below it, each opening onto its files.
@@ -521,6 +530,11 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   workflow, saved from a column's *Edit workflow*, leaves the column on the original; it is set in
   the column dialog. Their own is edited in place, so a copy of it is taken as a new workflow, not
   the column's.
+- **A closed issue sent back to the Backlog from Done stays there for good.** *Back to Backlog*
+  keeps the entry's task, and a look drops a closed issue only when no task is kept on its entry,
+  so the entry is never dropped; moved on to a workflow column it never starts, as its issue is
+  closed. *Remove from board* takes it off. Telling such an entry apart means the board knowing an
+  entry's state beyond where it stands, which it does not keep yet.
 - **A refused move on the board is said after the drop, not while dragging.** The line and the
   fill mark where a dragged issue would land, but not that the column there is full: the
   notification comes once it is dropped. A column's own rows do not scroll under a drag held
@@ -544,3 +558,12 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   is squeezed the same way: its trail's last crumb, *on the board at <column> · <workflow>*, keeps
   its room and cuts the project's crumb to nothing, the column read whole on the line under the
   title.
+- **An issue *In review* reads *Done* at the next sync, not at the merge.** A sync comes round only
+  while an Issues view is on the file, so the forge's close of an issue left *In review* shows when
+  a view is opened, a change is written or the app starts. Syncing in the background means a clock
+  of its own for every synced project.
+- **A failing forge probe at a board's read reads as no forge.** The board probes for its forge
+  once, as it reads the issues, and an entry entering Done carries what that probe found. When it
+  failed, an issue kept in step with that forge is closed here as *Done*, and the next sync pushes
+  the close to the forge; it is not held at *In review*. Telling a failed probe from no forge means
+  the read carrying a third answer.

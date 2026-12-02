@@ -1,6 +1,7 @@
 //! Whether an agent's command goes to its project's build host: a pure
 //! decision over the project found for the folder and what the machine is.
 
+pub mod bypass;
 pub mod call;
 pub mod drive;
 pub mod shim;
@@ -42,6 +43,9 @@ pub(crate) struct Routed {
     pub entry: BuildHost,
     /// The whole line, for the host's POSIX shell.
     pub command: String,
+    /// What the host's own entry brings back, for a route that names
+    /// nothing: said when the run writes it, as left on the host.
+    pub left_there: Vec<PathBuf>,
 }
 
 /// The machine a command is asked from: its system, and the hosts it
@@ -97,7 +101,17 @@ pub(crate) fn decide(
     let Ok(command) = command_line(&words, &HostOs::Linux) else {
         return Decision::Here { settled: false };
     };
+    let left_there = match route.artifacts.is_empty() {
+        true => project
+            .builds
+            .iter()
+            .find(|entry| entry.host == host)
+            .map(|entry| entry.artifacts.clone())
+            .unwrap_or_default(),
+        false => Vec::new(),
+    };
     Decision::Host(Routed {
+        left_there,
         entry: BuildHost {
             host: host.clone(),
             artifacts: route.artifacts.clone(),
@@ -108,6 +122,29 @@ pub(crate) fn decide(
         within,
         command,
     })
+}
+
+/// The build host a command of `program` would go to from the project found,
+/// were it named plainly: with `args`, that command; without them (a program
+/// named through a variable, its words unknown), any the project routes of
+/// `program`. `None` where it would run here anyway.
+pub(crate) fn would_route(
+    found: Result<Found, String>,
+    hosts_on: bool,
+    machine: &Machine,
+    program: &str,
+    args: Option<&[String]>,
+) -> Option<HostName> {
+    let project = found.ok()?.project;
+    let host = picked(&project, machine).filter(|_| hosts_on)?;
+    project
+        .routes
+        .iter()
+        .any(|route| match args {
+            Some(args) => route.matches(program, args),
+            None => route.program() == program,
+        })
+        .then_some(host)
 }
 
 /// The build hosts of `project` a command of it can be routed to: a Linux

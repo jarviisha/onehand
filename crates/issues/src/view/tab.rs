@@ -17,8 +17,9 @@ use std::path::Path;
 
 /// The list's width before anybody drags it, and the range a drag may take it
 /// through, in rems so they follow the panel's zoom. A row's title wraps to two
-/// lines, so the floor is what the filters above the rows need.
-const LIST: ListWidths = ListWidths::new(15., 10., 26.25);
+/// lines, so the floor is what the choices above the rows need: the
+/// Open/Closed switch at its least, its counts whole, and the row's insets.
+const LIST: ListWidths = ListWidths::new(15., 13., 26.25);
 
 impl IssuesView {
     pub(super) fn tab_body(

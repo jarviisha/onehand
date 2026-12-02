@@ -163,3 +163,127 @@ fn names_tells_work_from_done() {
     assert_eq!(board.names("c"), Some(Place::Done));
     assert_eq!(board.names("z"), None);
 }
+
+#[test]
+fn a_version_three_board_reads_up_with_an_empty_backlog_and_all_else_as_it_was() {
+    let v3 = r#"
+schema_version = 3
+team = 3
+
+[[columns]]
+id = "todo"
+name = "To do"
+work = { kind = "person" }
+starts = "on_entry"
+moves_on = "by_itself"
+
+[[columns.entries]]
+issue = 4
+since = 10
+
+[[columns]]
+id = "work"
+name = "Work"
+work = { kind = "workflow", id = "w" }
+starts = "on_entry"
+moves_on = "by_itself"
+
+[[columns.entries]]
+issue = 5
+task = "a"
+run = "a"
+since = 11
+
+[[done]]
+issue = 7
+task = "b"
+since = 12
+
+[[done]]
+issue = 8
+task = "c"
+since = 13
+"#;
+    let board: Board = toml::from_str(v3).unwrap();
+    board.shape().unwrap();
+    let written = board.clone();
+    let board = board.read_up();
+    assert_eq!(board.schema_version, SCHEMA_VERSION);
+    assert_eq!(SCHEMA_VERSION, 4);
+    assert!(board.backlog().is_empty());
+    assert_eq!(board.columns, written.columns);
+    assert_eq!(board.done(), written.done());
+    assert_eq!(board.columns[1].entries[0].task.as_deref(), Some("a"));
+    assert_eq!(board.done().len(), 2);
+    assert_eq!(board.team, 3);
+}
+
+#[test]
+fn an_issue_in_the_backlog_and_in_a_column_is_a_board_of_no_shape() {
+    let mut board = made();
+    board.backlog.push(Entry {
+        issue: 4,
+        ..Entry::default()
+    });
+    assert!(board
+        .any_shape()
+        .unwrap_err()
+        .contains("issue 4 is on the board twice"));
+}
+
+#[test]
+fn a_backlog_entry_with_a_run_or_done_is_refused() {
+    let mut run = made();
+    run.backlog.push(Entry {
+        issue: 3,
+        task: Some("t".into()),
+        run: Some("t".into()),
+        ..Entry::default()
+    });
+    assert_eq!(
+        run.any_shape().unwrap_err(),
+        "the Backlog holds an entry it cannot"
+    );
+    let mut done = made();
+    done.backlog.push(Entry {
+        issue: 3,
+        task: Some("t".into()),
+        done: true,
+        ..Entry::default()
+    });
+    assert!(done.any_shape().is_err());
+    let mut kept = made();
+    kept.backlog.push(Entry {
+        issue: 3,
+        task: Some("t".into()),
+        ..Entry::default()
+    });
+    assert!(kept.any_shape().is_ok());
+    assert!(kept.in_backlog(3) && !kept.in_backlog(4));
+}
+
+#[test]
+fn removed_takes_it_out_of_the_backlog() {
+    let mut board = made();
+    board.backlog.push(Entry {
+        issue: 3,
+        ..Entry::default()
+    });
+    assert!(board.removed(3).backlog().is_empty());
+}
+
+#[test]
+fn on_board_is_every_entry_the_backlog_and_done_counted() {
+    let mut board = made();
+    board.backlog.push(Entry {
+        issue: 2,
+        ..Entry::default()
+    });
+    board.done.push(done(7, "t7"));
+    let on: Vec<u64> = {
+        let mut on: Vec<u64> = board.on_board().into_iter().collect();
+        on.sort();
+        on
+    };
+    assert_eq!(on, [2, 4, 7, 9]);
+}

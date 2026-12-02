@@ -163,6 +163,12 @@ pub(crate) fn list(
     on_open: impl Fn(&PathBuf, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> gpui::AnyElement {
+    let key = gpui::SharedString::from(format!("documents-index-{}", root.display()));
+    if let Some(line) = onehand_ui::wait::hold(key, docs.index.is_none(), cx, || {
+        note("Looking for documents…", cx)
+    }) {
+        return line;
+    }
     let Some(index) = docs.index.as_ref() else {
         return note("Looking for documents…", cx);
     };

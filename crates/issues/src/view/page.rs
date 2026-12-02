@@ -17,6 +17,7 @@
 
 use super::IssuesView;
 use crate::{IssuesClose, IssuesDown, IssuesUp};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
@@ -61,6 +62,9 @@ pub(super) struct PageState {
     /// Where the arrow keys and Esc land: the page itself, once a row is
     /// picked.
     focus: Option<FocusHandle>,
+    /// The list's own stop: Tab lands on the rows, under the head and the
+    /// filters it reads after, and the page's arrow keys step them.
+    list_focus: Option<FocusHandle>,
     /// An issue was opened from outside the page: the page takes the
     /// keyboard on its next draw, so Esc and the arrow keys answer at once.
     claim_focus: bool,
@@ -266,9 +270,12 @@ impl IssuesView {
         }
 
         let selected = self.selected_key();
-        let (focus, claim) = match self.page.as_mut() {
+        let (focus, list_focus, claim) = match self.page.as_mut() {
             Some(page) => (
                 page.focus.get_or_insert_with(|| cx.focus_handle()).clone(),
+                page.list_focus
+                    .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone(),
                 std::mem::take(&mut page.claim_focus),
             ),
             None => return hint("No page", cx),
@@ -278,6 +285,10 @@ impl IssuesView {
         }
         let (top, rows, foot) = self.page_list(&projects, selected.as_ref(), window, cx);
         let open = self.page.as_ref().is_some_and(|page| page.open);
+        let has_rows = self
+            .page
+            .as_ref()
+            .is_some_and(|page| !page.shown.is_empty());
         let panel = (open && self.has_page_issue()).then(|| self.page_panel(window, cx));
         div()
             .id("issues-page")
@@ -303,7 +314,14 @@ impl IssuesView {
                     .flex_1()
                     .min_h_0()
                     .on_drag_move(cx.listener(Self::drag_panel))
-                    .child(rows)
+                    // A stop only while there are rows to step: an empty
+                    // list would hold the keys with nothing to show for it.
+                    .child(
+                        div()
+                            .size_full()
+                            .when(has_rows, |list| list.track_focus(&list_focus))
+                            .child(rows),
+                    )
                     .children(panel),
             )
             .children(foot)
@@ -426,8 +444,18 @@ impl IssuesView {
         let reading = items.is_empty() && self.reading_issues(projects, cx);
         let (head, filter_row) = self.page_head(&listed, &filters, projects, labels, &query, cx);
         let muted = cx.theme().muted_foreground;
-        let empty = if reading {
+        // The line shows once the read has run a moment, and stays its least
+        // over rows that came meanwhile; until it is due, nothing shows.
+        let wait = onehand_ui::wait::line(
+            gpui::SharedString::from(format!("{}-issues-page-reading", cx.entity_id())),
+            reading,
+            cx,
+        );
+        let held = wait == onehand_ui::wait::Line::Shows;
+        let empty = if held {
             Some("Reading the issues…")
+        } else if reading {
+            None
         } else if items.is_empty() {
             Some("No issues yet")
         } else if listed.rows.is_empty() {
@@ -442,6 +470,7 @@ impl IssuesView {
                 .map(|(_, label)| label.clone())
                 .unwrap_or_default()
         };
+        let work = self.work_of_files(listed.rows.iter().map(|row| &row.item.key.file), cx);
         let rows: Vec<AnyElement> = listed
             .rows
             .iter()
@@ -449,7 +478,15 @@ impl IssuesView {
             .map(|(i, row)| {
                 let picked = selected == Some(&row.item.key);
                 let project = label_of(row.item.root);
-                let place = row::Place { picked, columns };
+                let mark = work
+                    .get(&row.item.key.file)
+                    .and_then(|by| by.get(&row.item.key.number))
+                    .and_then(|work| work.mark(row.item.issue.open()));
+                let place = row::Place {
+                    picked,
+                    columns,
+                    mark,
+                };
                 issue_row(i, place, row, project, cx)
             })
             .collect();
@@ -501,8 +538,8 @@ impl IssuesView {
             .pb_2()
             // The table's head over its rows, only while there are rows to
             // name the columns of.
-            .children((!rows.is_empty()).then(|| head_row(columns, cx)))
-            .children(rows)
+            .children((!held && !rows.is_empty()).then(|| head_row(columns, cx)))
+            .children(if held { Vec::new() } else { rows })
             .children(empty.map(|empty| line(empty.to_string())))
             .into_any_element();
         (top, rows, foot)
@@ -520,7 +557,7 @@ impl IssuesView {
     }
 
     /// Every filter but the tab back to where it starts: the search, the
-    /// project and the label.
+    /// state, the project and the label.
     fn clear_narrowing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
             query.update(cx, |input, cx| input.set_value("", window, cx));

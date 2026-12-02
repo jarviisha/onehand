@@ -1,4 +1,5 @@
 use super::*;
+use crate::issues::OpenAs;
 
 const A: &str = "/a";
 const B: &str = "/b";
@@ -9,6 +10,8 @@ fn issue(number: u64, title: &str, open: bool, updated: u64) -> LocalIssue {
         title: title.into(),
         body: String::new(),
         open,
+        open_as: None,
+        closed_as: None,
         labels: Vec::new(),
         created: 1,
         updated,
@@ -199,4 +202,32 @@ fn the_switch_counts_open_and_closed_through_the_other_filters() {
         ..Filters::default()
     };
     assert_eq!(titles(&list(&items, &in_a, &Held::default())), ["open"]);
+}
+
+/// The state narrows the open issues and leaves the counts whole; while the
+/// closed ones are listed it is not read.
+#[test]
+fn the_state_narrows_the_open_issues_only() {
+    let mut ready = issue(2, "ready", true, 2);
+    ready.open_as = Some(OpenAs::Ready);
+    let fixture = Fixture {
+        issues: vec![
+            (A, issue(1, "new", true, 1)),
+            (A, ready),
+            (A, issue(3, "closed", false, 3)),
+        ],
+    };
+    let items = fixture.items();
+    let ready_only = Filters {
+        state: Some(OpenAs::Ready),
+        ..Filters::default()
+    };
+    let listed = list(&items, &ready_only, &Held::default());
+    assert_eq!(titles(&listed), ["ready"]);
+    assert_eq!((listed.open, listed.closed), (2, 1));
+    let closed = Filters {
+        closed: true,
+        ..ready_only
+    };
+    assert_eq!(titles(&list(&items, &closed, &Held::default())), ["closed"]);
 }

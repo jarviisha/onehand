@@ -6,15 +6,24 @@ use super::*;
 impl Conn {
     /// Open the session: a fresh one.
     pub(super) async fn new_session(&mut self) -> Result<(), String> {
-        let params = self.with_dirs(json!({
+        let params = self.with_session_params(json!({
             "cwd": self.opts.cwd.display().to_string(),
             "mcpServers": self.opts.mcp_servers,
         }));
         self.send("session/new", params, Pending::NewSession).await
     }
 
-    /// `params` with the session's further folders, when it has any.
-    fn with_dirs(&self, mut params: Value) -> Value {
+    /// `params` with the session's further folders, when it has any, and
+    /// what the agent is told of the programs routed, when it takes it.
+    fn with_session_params(&self, mut params: Value) -> Value {
+        let routes = self.opts.routes.as_ref();
+        if let Some(routes) = routes.filter(|_| self.appends_system_prompt) {
+            let note = crate::host::route::shim::agent_note(&routes.programs);
+            params["systemPrompt"] = json!({
+                "mode": "append",
+                "content": [{ "type": "text", "text": note }],
+            });
+        }
         if !self.opts.dirs.is_empty() {
             let dirs: Vec<String> = self
                 .opts
@@ -47,16 +56,14 @@ impl Conn {
             .and_then(|p| p.get("image"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        self.forkable = capabilities
-            .and_then(|c| c.get("sessionCapabilities"))
-            .and_then(|s| s.get("fork"))
-            .is_some_and(Value::is_object);
+        self.forkable = session_capability(capabilities, "fork");
+        self.appends_system_prompt = session_capability(capabilities, "systemPrompt");
         match self.opts.opening.clone() {
             Opening::Resume(prev) if load_supported => self.load(prev).await,
             Opening::Fresh | Opening::Resume(_) => self.new_session().await,
             Opening::Fork { .. } if !self.forkable => Err(not_forked("this agent cannot fork")),
             Opening::Fork { from, message } => {
-                let params = self.with_dirs(json!({
+                let params = self.with_session_params(json!({
                     "sessionId": from,
                     "cwd": self.opts.cwd.display().to_string(),
                     "mcpServers": self.opts.mcp_servers,
@@ -72,7 +79,7 @@ impl Conn {
 
     /// Load the saved session `sid`.
     async fn load(&mut self, sid: String) -> Result<(), String> {
-        let params = self.with_dirs(json!({
+        let params = self.with_session_params(json!({
             "sessionId": sid,
             "cwd": self.opts.cwd.display().to_string(),
             "mcpServers": self.opts.mcp_servers,
@@ -194,6 +201,14 @@ impl Conn {
             .await;
         self.ready = true;
     }
+}
+
+/// Whether the agent offers the session capability `name`.
+fn session_capability(capabilities: Option<&Value>, name: &str) -> bool {
+    capabilities
+        .and_then(|c| c.get("sessionCapabilities"))
+        .and_then(|s| s.get(name))
+        .is_some_and(Value::is_object)
 }
 
 /// Why a fork did not open, as the session's failure says it.

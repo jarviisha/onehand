@@ -52,6 +52,12 @@ impl Boards {
         self.unreadable.get(id).map(String::as_str)
     }
 
+    /// Why project `id`'s board takes no change: it cannot be read. Said
+    /// before a change is asked for, in the words a refused one gives.
+    pub fn refuses(&self, id: &ProjectId) -> Option<String> {
+        (self.unreadable(id)).map(|why| format!("Its board cannot be read: {why}"))
+    }
+
     /// Whether project `id` has a board, read or not.
     pub fn kept(&self, id: &ProjectId) -> bool {
         self.boards.contains_key(id) || self.unreadable.contains_key(id)
@@ -160,10 +166,14 @@ pub enum Effect {
         template: Template,
         column: String,
     },
-    /// Close issue `issue` of project `id`'s own tracker.
-    CloseIssue {
+    /// Issue `issue` of project `id` entered Done, by a move by itself or
+    /// by a person's: what that comes to is the issues file's to say.
+    EnteredDone {
         id: ProjectId,
         issue: u64,
+        /// The name of the forge the look read the issues with, if any,
+        /// so the carrier does not look for it again.
+        forge: Option<String>,
     },
     /// The tasks the boards hold now, every one of them: none of them is let
     /// go of as history, nor dismissed.
@@ -234,9 +244,9 @@ pub struct BoardDrive {
     /// Each board's issues taken out of To do to start whose task has not
     /// landed yet. Never written: a start cut off by an exit is just gone.
     starting: HashMap<ProjectId, BTreeSet<u64>>,
-    /// The issues whose board task ended done, waiting for their tracker to
-    /// be read to tell whether to close them.
-    closing: HashMap<ProjectId, BTreeSet<u64>>,
+    /// The issues whose entry entered Done, said once their tracker is read,
+    /// as a look there may add to them.
+    entered: HashMap<ProjectId, BTreeSet<u64>>,
     /// The writes made, counted.
     seq: u64,
     /// Each board's newest write.
@@ -269,7 +279,7 @@ impl BoardDrive {
             soon: None,
             minted: 0,
             starting: HashMap::new(),
-            closing: HashMap::new(),
+            entered: HashMap::new(),
             seq: 0,
             newest: HashMap::new(),
             held: Vec::new(),
@@ -339,8 +349,9 @@ impl BoardDrive {
         fx
     }
 
-    /// Take `issue` off project `id`'s board, back to the Backlog: its task
-    /// stays as history. Refused while its task works (`working`).
+    /// Take `issue` off project `id`'s board, from whatever entry holds it,
+    /// the Backlog included: its task stays as history. Refused while its
+    /// task works (`working`).
     pub fn remove(
         &mut self,
         id: &ProjectId,
@@ -360,10 +371,10 @@ impl BoardDrive {
         Ok(fx)
     }
 
-    /// Whether taking project `id`'s board away asks a person first: its To
-    /// do goes with it and cannot be had back.
+    /// Whether taking project `id`'s board away asks a person first: its
+    /// Backlog and its To do go with it and cannot be had back.
     pub fn unbinding_asks(&self, id: &ProjectId) -> bool {
-        self.boards.board(id).is_some_and(|b| !b.todo().is_empty())
+        (self.boards.board(id)).is_some_and(|b| !b.backlog().is_empty() || !b.todo().is_empty())
     }
 
     /// Set the size of project `id`'s team, kept within 1 to 8; written once
@@ -373,13 +384,19 @@ impl BoardDrive {
         self.edit(id, true, |b| b.map(|b| b.with_team(team)))
     }
 
-    /// Put `issue` last in project `id`'s To do, unless it is there.
+    /// Put `issue` last in project `id`'s To do, unless it is on an entry
+    /// already (the Backlog, a column or Done): an issue is on one entry.
     #[must_use = "its effects are to be carried"]
     pub fn add_todo(&mut self, id: &ProjectId, issue: u64, now: Now) -> Vec<Effect> {
-        self.edit_todo(id, now, |todo| {
-            if !todo.contains(&issue) {
-                todo.push(issue);
-            }
+        self.edit(id, false, |board| {
+            board.map(|b| match b.on_entry(issue) {
+                true => b,
+                false => {
+                    let mut todo = b.todo();
+                    todo.push(issue);
+                    b.with_todo(&todo, now.secs)
+                }
+            })
         })
     }
 
@@ -446,21 +463,6 @@ impl BoardDrive {
             } => self.ended(&id, issue, &task, outcome.as_ref()),
             Input::TasksRead { tasks } => self.tasks_read(&tasks, now),
         }
-    }
-
-    fn edit_todo(
-        &mut self,
-        id: &ProjectId,
-        now: Now,
-        edit: impl FnOnce(&mut Vec<u64>),
-    ) -> Vec<Effect> {
-        self.edit(id, false, |board| {
-            board.map(|b| {
-                let mut todo = b.todo();
-                edit(&mut todo);
-                b.with_todo(&todo, now.secs)
-            })
-        })
     }
 
     /// Replace project `id`'s board by what `make` answers of it, written now

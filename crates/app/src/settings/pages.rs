@@ -183,8 +183,13 @@ pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         .map(|connector| {
             // Each connector's own answer, or *checking* until the first look
             // lands; what to do about a failure is the failure's own words.
-            let (status, ink) = match crate::accounts::of(connector.name(), cx) {
-                None => ("Checking…".to_string(), muted),
+            let account = crate::accounts::of(connector.name(), cx);
+            // Said once the look has run a moment, its place kept till then.
+            let key = SharedString::from(format!("connector-check-{}", connector.name()));
+            let says = onehand_ui::wait::waiting(key, account.is_none(), cx);
+            let (status, ink) = match account {
+                None if says => ("Checking…".to_string(), muted),
+                None => (String::new(), muted),
                 // Signed in is the state at rest: muted, as a fact is. Only a
                 // failure, which needs the person, takes an ink.
                 Some(Ok(who)) => (who, muted),

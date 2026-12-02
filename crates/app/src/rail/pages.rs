@@ -5,16 +5,26 @@ use super::page_fill;
 use crate::shell::Shell;
 use crate::tokens::ROW_H;
 use gpui::{
-    App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
+    App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, Window, div,
 };
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::{Tint, badge, mark_slot};
 
+/// How many page rows the rail draws, each with a focus of its own.
+pub(super) const PAGES: usize = 5;
+
 /// Overview, Tasks with how many tasks need a person, Issues, Workflows and
-/// Schedules.
-pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
+/// Schedules, in the order of `focus`.
+pub(super) fn pages(
+    shell: &Shell,
+    focus: &[FocusHandle; PAGES],
+    window: &Window,
+    cx: &mut Context<Shell>,
+) -> impl IntoElement + use<> {
+    let [overview, tasks_focus, issues, workflows, schedules] = focus;
+    let ring = |focus: &FocusHandle| focus.is_focused(window) && window.last_input_was_keyboard();
     let tasks = attention_pill(crate::task::attention(&shell.page_roots(), cx));
     div()
         .v_flex()
@@ -23,7 +33,7 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
         .pb_3()
         .gap_0p5()
         .child(page_row(
-            ("rail-overview", "Overview"),
+            (overview, ring(overview), "rail-overview", "Overview"),
             Icon::new(IconName::LayoutDashboard),
             shell.workspace_shown(cx),
             None,
@@ -35,7 +45,7 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
             |shell, window, cx| shell.show_workspace(window, cx),
         ))
         .child(page_row(
-            ("rail-tasks", "Tasks"),
+            (tasks_focus, ring(tasks_focus), "rail-tasks", "Tasks"),
             Icon::new(IconName::Inbox),
             shell.tasks_shown(cx),
             tasks,
@@ -47,7 +57,7 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
             |shell, window, cx| shell.show_tasks(None, window, cx),
         ))
         .child(page_row(
-            ("rail-issues", "Issues"),
+            (issues, ring(issues), "rail-issues", "Issues"),
             Icon::new(crate::icons::Icon::CircleDot),
             shell.issues_shown(cx),
             None,
@@ -59,7 +69,7 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
             |shell, window, cx| shell.show_issues(window, cx),
         ))
         .child(page_row(
-            ("rail-workflows", "Workflows"),
+            (workflows, ring(workflows), "rail-workflows", "Workflows"),
             Icon::new(IconName::Play),
             shell.workflows_shown(cx),
             None,
@@ -68,7 +78,7 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
             |shell, window, cx| shell.show_workflows(window, cx),
         ))
         .child(page_row(
-            ("rail-schedules", "Schedules"),
+            (schedules, ring(schedules), "rail-schedules", "Schedules"),
             Icon::new(IconName::Calendar),
             shell.schedules_shown(cx),
             None,
@@ -81,9 +91,11 @@ pub(super) fn pages(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement 
         ))
 }
 
-/// A page's row, on the selected fill in full ink while its page shows.
+/// A page's row, on the selected fill in full ink while its page shows: a
+/// tab stop, ringed while the keyboard holds it, which Enter or Space opens
+/// as a click does.
 fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
-    (id, label): (&'static str, &'static str),
+    (focus, ring, id, label): (&FocusHandle, bool, &'static str, &'static str),
     icon: Icon,
     on: bool,
     count: Option<String>,
@@ -103,7 +115,9 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         .px_2()
         .gap_2()
         .rounded(cx.theme().radius)
-        .cursor_pointer();
+        .cursor_pointer()
+        .relative()
+        .track_focus(focus);
     page_fill(row, on, cx)
         .tooltip(onehand_ui::tip(move |window, cx| {
             let tip = Tooltip::new(tip);
@@ -119,6 +133,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         .child(mark_slot(icon.small()))
         .child(div().flex_1().child(label))
         .children(count.map(|n| badge(n, rail_badge(cx.theme().secondary_foreground, cx))))
+        .children(ring.then(|| super::row::key_ring(cx)))
 }
 
 /// A badge in the rail: sunk on the ramp's inset step, which stands off the

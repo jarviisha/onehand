@@ -102,6 +102,19 @@ pub enum Section {
     Finished,
 }
 
+impl Section {
+    /// Its heading over a page of tasks, and the words a task's row says it
+    /// stands by wherever tasks are listed.
+    pub fn heading(self) -> &'static str {
+        match self {
+            Self::NeedsAttention => "Needs attention",
+            Self::Running => "Running",
+            Self::Queued => "Queued",
+            Self::Finished => "Finished",
+        }
+    }
+}
+
 impl Group {
     /// Whether a person should act on a task listed here: one waiting on
     /// them, or one that ended on something nobody chose.
@@ -160,10 +173,82 @@ pub struct Task {
     /// still says so after the schedule is renamed or deleted.
     #[serde(default)]
     pub(crate) origin: Option<Origin>,
+    /// The issue it was started on, apart from what started it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) issue: Option<IssueRef>,
     /// What its sessions' agent may use of onehand's tools, copied from what
     /// started it, so a Retry or a Resume is never given more.
     #[serde(default)]
     pub(crate) grant: Grant,
+}
+
+/// An issue of a project, by the project's own number for it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct IssueRef {
+    pub project: crate::project::ProjectId,
+    pub number: u64,
+}
+
+/// What it takes to read a task's pull request: where the branch was pushed
+/// from and the forge it went to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrAsk {
+    pub task: String,
+    pub run: String,
+    pub repo: std::path::PathBuf,
+    pub branch: String,
+    pub forge: String,
+}
+
+/// What the forge said of the pull request a [`PrAsk`] named, held with the
+/// task and run it was asked for: once the task is on another run, the
+/// answer is not that run's, and a late answer for an earlier ask is
+/// dropped.
+#[derive(Debug, Clone)]
+pub struct PrRead {
+    /// The task and its run.
+    pub key: (String, String),
+    /// `None` while the read is on its way.
+    pub read: Option<Result<Option<crate::connector::PullRequest>, String>>,
+}
+
+impl PrRead {
+    /// A read of what `ask` names, on its way.
+    pub fn asked(ask: &PrAsk) -> Self {
+        Self {
+            key: (ask.task.clone(), ask.run.clone()),
+            read: None,
+        }
+    }
+
+    /// Whether this read still stands for `ask`: the same task on the same
+    /// run.
+    pub fn stands_for(&self, ask: &PrAsk) -> bool {
+        self.key.0 == ask.task && self.key.1 == ask.run
+    }
+
+    /// Take the answer for `key` if it is this read's, else drop it; says
+    /// whether it was taken.
+    pub fn land(
+        &mut self,
+        key: &(String, String),
+        read: Result<Option<crate::connector::PullRequest>, String>,
+    ) -> bool {
+        if self.key != *key {
+            return false;
+        }
+        self.read = Some(read);
+        true
+    }
+
+    /// What core's rules are told of it.
+    pub fn seen(&self) -> work::PrSeen<'_> {
+        match &self.read {
+            None => work::PrSeen::Unread,
+            Some(Ok(pr)) => work::PrSeen::Read(pr.as_ref()),
+            Some(Err(why)) => work::PrSeen::Failed(why),
+        }
+    }
 }
 
 /// What started a task, when it was not a person.
@@ -245,6 +330,40 @@ impl Task {
         }
     }
 
+    /// The issue it was started on: the one kept for it, else the one a board
+    /// pulled it for, which a task from before the issue was kept names only
+    /// there.
+    pub fn issue(&self) -> Option<IssueRef> {
+        self.issue.clone().or_else(|| {
+            self.board_issue().map(|(project, number)| IssueRef {
+                project: project.clone(),
+                number,
+            })
+        })
+    }
+
+    /// How a person names the issue it works: by the forge's reference
+    /// when its brief closes one there, else by the project's own number.
+    pub fn issue_named(&self) -> Option<String> {
+        let issue = self.issue()?;
+        Some((self.brief.closes.clone()).unwrap_or_else(|| format!("#{}", issue.number)))
+    }
+
+    /// What to read its pull request by: only for a task that opened one,
+    /// on a branch a forge serves.
+    pub fn pull_request_ask(&self) -> Option<PrAsk> {
+        if !self.opened_pull_request() {
+            return None;
+        }
+        Some(PrAsk {
+            task: self.id.clone(),
+            run: self.runs.last()?.id.clone(),
+            repo: self.setup.repo.clone(),
+            branch: self.setup.branch.clone()?,
+            forge: self.setup.forge.clone()?,
+        })
+    }
+
     /// A task of `template` on `brief`, its one run not started.
     pub fn new(id: String, template: Template, brief: Brief, setup: Setup) -> Self {
         Self {
@@ -256,6 +375,7 @@ impl Task {
             worktree_removed: false,
             source: Source::Workflow,
             origin: None,
+            issue: None,
             grant: Grant::default(),
         }
     }

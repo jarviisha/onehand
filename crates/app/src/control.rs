@@ -262,7 +262,7 @@ fn perform_now(
             };
             let answer = answer.take();
             cx.spawn(async move |cx| {
-                let outcome = start(handle, shell, root, template, brief, cx).await;
+                let outcome = start(handle, shell, root, template, brief, None, cx).await;
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }
@@ -279,6 +279,10 @@ fn perform_now(
             let workflow = control::calls::workflow_of(workflow);
             let template = template(&workflow, cx)?;
             let issues = shell.read(cx).issues_file(&root, cx).map(|kept| kept.file);
+            let of = crate::projects::of(&root, cx).map(|p| onehand_core::task::IssueRef {
+                project: p.id,
+                number: issue,
+            });
             let answer = answer.take();
             cx.spawn(async move |cx| {
                 let outcome = async {
@@ -293,7 +297,7 @@ fn perform_now(
                             onehand_core::issues::supervised_brief_blocking(issues, forge, issue)
                         })
                         .await?;
-                    start(handle, shell, root, template, brief, cx).await
+                    start(handle, shell, root, template, brief, of, cx).await
                 }
                 .await;
                 if let Some(answer) = answer {
@@ -311,15 +315,7 @@ fn perform_now(
                     .background_executor()
                     .spawn(async move { onehand_core::issues::load_blocking(&file) })
                     .await;
-                let outcome = read.map(|kept| {
-                    let lines = kept
-                        .listed()
-                        .into_iter()
-                        .filter(|issue| issue.open())
-                        .map(|issue| format!("#{} — {}", issue.number(), issue.title()))
-                        .collect();
-                    control::listed(lines, "No open issue in this project")
-                });
+                let outcome = read.map(|kept| control::open_issues(&kept));
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }
@@ -410,6 +406,7 @@ fn perform_now(
                             os,
                             command: &command,
                             asked_by: AskedBy::Person,
+                            left_there: &[],
                         };
                         // The tools have no way to call a build off: its own
                         // limit ends it.

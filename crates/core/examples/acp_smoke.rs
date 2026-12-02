@@ -58,6 +58,7 @@ async fn main() {
             mcp_servers: Vec::new(),
             dirs: Vec::new(),
             term_env: Vec::new(),
+            routes: None,
         },
     );
     let mut stream = std::pin::pin!(stream);
