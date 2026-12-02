@@ -185,7 +185,14 @@ fn visit_body(
         out.push(muted_line(said, cx));
         return out;
     };
-    let changes = match detail.changes.get(&(from.clone(), to.clone())) {
+    // Asked every frame, so a read that ended is known to have.
+    let read = detail.changes.get(&(from.clone(), to.clone()));
+    let says = onehand_ui::wait::waiting(
+        SharedString::from(format!("{}-visit-changes-{from:?}-{to:?}", cx.entity_id())),
+        !matches!(read, Some(Some(_))),
+        cx,
+    );
+    let changes = match read {
         Some(Some(Ok(changes))) => changes,
         Some(Some(Err(why))) => {
             out.push(warning_line(
@@ -195,7 +202,10 @@ fn visit_body(
             return out;
         }
         Some(None) | None => {
-            out.push(muted_line("Reading what changed…", cx));
+            // Said once the read has run a moment; a quick one says nothing.
+            if says {
+                out.push(muted_line("Reading what changed…", cx));
+            }
             return out;
         }
     };
@@ -242,6 +252,15 @@ fn visit_body(
             .children(counts.map(|counts| counts.text_xs()))
             .into_any_element(),
         );
+        let says = onehand_ui::wait::waiting(
+            SharedString::from(format!(
+                "{}-visit-diff-{from:?}-{to:?}-{}",
+                cx.entity_id(),
+                change.path
+            )),
+            matches!(opened, Some(None)),
+            cx,
+        );
         match opened {
             Some(Some(Ok(rows))) => {
                 let mut budget = DIFF_LINES;
@@ -260,7 +279,9 @@ fn visit_body(
             Some(Some(Err(why))) => {
                 out.push(warning_line(&format!("Reading the diff failed: {why}"), cx))
             }
-            Some(None) => out.push(muted_line("Reading the diff…", cx)),
+            // Said once the read has run a moment.
+            Some(None) if says => out.push(muted_line("Reading the diff…", cx)),
+            Some(None) => {}
             None => {}
         }
     }

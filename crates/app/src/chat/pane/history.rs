@@ -219,8 +219,20 @@ impl ChatPane {
         // never been prompted. One is a wait and the other is an answer, and a
         // menu that gives the second while the first is true tells somebody with
         // a hundred conversations that they have none.
+        // The read is said once it has run a moment; a quick one says
+        // nothing till it answers.
+        let says = onehand_ui::wait::waiting(
+            SharedString::from(format!(
+                "{}-history-reading-{}",
+                cx.entity_id(),
+                folder.display()
+            )),
+            held.is_none(),
+            cx,
+        );
         let standing = match held {
-            None => Some(SharedString::from("Reading past conversations…")),
+            None if says => Some(SharedString::from("Reading past conversations…")),
+            None => None,
             Some(all) if all.is_empty() => {
                 Some(SharedString::from("No conversations in this project yet"))
             }

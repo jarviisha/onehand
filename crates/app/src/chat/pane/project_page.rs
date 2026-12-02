@@ -480,8 +480,18 @@ impl ChatPane {
         // same one: telling a user with a hundred conversations that they have
         // none, for the half-second a directory read takes, is worse than
         // saying nothing.
+        let says = onehand_ui::wait::waiting(
+            gpui::SharedString::from(format!(
+                "{}-project-history-{}",
+                cx.entity_id(),
+                project.path.display()
+            )),
+            project.history.is_none(),
+            cx,
+        );
         let note = match &project.history {
-            None => Some("Reading past conversations…"),
+            None if says => Some("Reading past conversations…"),
+            None => None,
             Some(all) if all.is_empty() => Some("No conversations in this project yet"),
             Some(_) => None,
         };

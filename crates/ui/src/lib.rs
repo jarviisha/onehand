@@ -36,6 +36,7 @@ pub mod toast;
 mod toggle;
 pub mod tokens;
 mod tooltip;
+pub mod wait;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use button::{Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{SegmentFills, choice, choice_track, picker, segment, segment_fills, switch};

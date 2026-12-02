@@ -269,8 +269,12 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
         Some((_, HostProbe::Running)) => true,
         Some((_, HostProbe::Found(_) | HostProbe::Failed(_))) | None => false,
     };
+    let says = onehand_ui::wait::waiting("host-add-check", running, cx);
     let said = adding.and_then(|(host, probe)| match probe {
-        HostProbe::Running => Some((format!("Checking {host}…"), cx.theme().muted_foreground)),
+        HostProbe::Running if says => {
+            Some((format!("Checking {host}…"), cx.theme().muted_foreground))
+        }
+        HostProbe::Running => None,
         HostProbe::Failed(why) => Some((
             format!("{host} was not added: {why}"),
             crate::theme::status_ink(cx).danger,

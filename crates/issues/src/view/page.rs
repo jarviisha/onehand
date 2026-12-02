@@ -444,8 +444,18 @@ impl IssuesView {
         let reading = items.is_empty() && self.reading_issues(projects, cx);
         let (head, filter_row) = self.page_head(&listed, &filters, projects, labels, &query, cx);
         let muted = cx.theme().muted_foreground;
-        let empty = if reading {
+        // The line shows once the read has run a moment, and stays its least
+        // over rows that came meanwhile; until it is due, nothing shows.
+        let wait = onehand_ui::wait::line(
+            gpui::SharedString::from(format!("{}-issues-page-reading", cx.entity_id())),
+            reading,
+            cx,
+        );
+        let held = wait == onehand_ui::wait::Line::Shows;
+        let empty = if held {
             Some("Reading the issues…")
+        } else if reading {
+            None
         } else if items.is_empty() {
             Some("No issues yet")
         } else if listed.rows.is_empty() {
@@ -528,8 +538,8 @@ impl IssuesView {
             .pb_2()
             // The table's head over its rows, only while there are rows to
             // name the columns of.
-            .children((!rows.is_empty()).then(|| head_row(columns, cx)))
-            .children(rows)
+            .children((!held && !rows.is_empty()).then(|| head_row(columns, cx)))
+            .children(if held { Vec::new() } else { rows })
             .children(empty.map(|empty| line(empty.to_string())))
             .into_any_element();
         (top, rows, foot)

@@ -506,9 +506,14 @@ fn folder_list(
         .min_w_0()
         // Content on its way, until the first listing lands; a busy host's
         // wait says itself in its own line.
-        .when(!listed && browse.loading && !waits, |list| {
-            list.child(meta(format!("Reading the folders on {}…", browse.host)))
-        })
+        .when(
+            onehand_ui::wait::waiting(
+                "host-browse-reading",
+                !listed && browse.loading && !waits,
+                cx,
+            ),
+            |list| list.child(meta(format!("Reading the folders on {}…", browse.host))),
+        )
         .when(listed, |list| {
             list.child(meta(format!(
                 "Folders in {} on {}",

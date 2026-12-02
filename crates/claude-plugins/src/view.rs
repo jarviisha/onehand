@@ -320,6 +320,15 @@ impl PluginsView {
         {
             self.filter = Filter::All;
         }
+        let reading = self.drive.catalog().is_none();
+        if let Some(line) = onehand_ui::wait::hold(
+            gpui::SharedString::from(format!("{}-plugins-reading", cx.entity_id())),
+            reading,
+            cx,
+            || hint("Reading Claude Code's plugins…", cx),
+        ) {
+            return line;
+        }
         let catalog = match self.drive.catalog() {
             None => return hint("Reading Claude Code's plugins…", cx),
             Some(Err(why)) => return self.failed(why.clone(), cx),

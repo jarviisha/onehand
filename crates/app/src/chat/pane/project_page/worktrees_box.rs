@@ -135,6 +135,14 @@ pub(super) fn worktrees_box(
     cx: &mut Context<ChatPane>,
 ) -> Div {
     let (lines, note) = lines(project, page.worktrees.as_ref(), &page.worktree_sessions);
+    // The read is said once it has run a moment; a quick one says nothing.
+    let key = gpui::SharedString::from(format!(
+        "{}-worktrees-reading-{}",
+        cx.entity_id(),
+        project.path.display()
+    ));
+    let says = onehand_ui::wait::waiting(key, page.worktrees.is_none(), cx);
+    let note = note.filter(|_| says || page.worktrees.is_some());
     let muted = cx.theme().muted_foreground;
     let said = |line: String| div().text_xs().text_color(muted).child(line);
     let more = more_not_shown(lines.len());

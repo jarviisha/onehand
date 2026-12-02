@@ -93,8 +93,24 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   Appearance holds still what moves on its own, but it starts off whatever the desktop asks.
 - **No failure toast carries its way out.** A failure says what failed and why, and where
   there is something to do it says so in words; none offers the button that does it.
-- **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
-  the frame the work starts, so a read that answers within a frame or two flashes its line.
+- **An icon's spinner shows the moment its work starts.** The library draws it in the frame
+  a button starts loading, in place of the icon: *Sync now* and the ⋯ of an issue or a task, a
+  host's refresh. A worded button draws none: it keeps its colours and refuses at once.
+- **Some waiting lines still show at once:** *Opening the file…*, *Opening the session…*,
+  *Connecting…* (a session's and Telegram's), *Attaching to …*, the Overview's tiles' *Looking for
+  open issues…*, the board's *Reading the issues…* and the offload box's *Reading what was
+  kept…*.
+- **Of the lines that wait their moment, only some keep their place.** The reading lines of the
+  files, documents, plugins, schedules, recent conversations and the Issues tab hold their place
+  while due and their content for their least. The Issues page's and the Overview's open issues
+  hold their content but take no place until shown, as does the rest (a status word beside a
+  row, a menu's or a box's note, the workflows' foot, a host's folders), so
+  showing moves what stands under them; the workflows' foot and a host's folders line stay
+  their least beside what came meanwhile.
+- **A few waiting lines share their key between windows.** A project's worktrees read is keyed
+  by view, but a document index's and the host folder list's are not: two windows on one project
+  reading at once can start each other's wait again or borrow each other's line. A composer's
+  popup closed while it says it is looking says so at once the next time it opens on a look.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports every
   step as pending until it ends, so pending reads as running, and a step that is truly queued
   shimmers with the rest.

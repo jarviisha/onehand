@@ -374,12 +374,19 @@ impl Render for SchedulesPage {
         let read = crate::schedules::read(cx);
         let narrowed = self.filter.is_some();
 
+        // The line shows once the read has run a moment, held unseen until
+        // then, and the list waits for it to have stood its least.
+        let wait = onehand_ui::wait::line("schedules-reading", read.is_none(), cx);
+        let reading = wait != onehand_ui::wait::Line::Done;
+        let empty = empty && !reading;
+        let rows = if reading { Vec::new() } else { rows };
         let list = page_card("Schedules", Some(mine.len()), None, cx)
-            .when(read.is_none(), |card| {
+            .when(reading, |card| {
                 card.child(
                     div()
                         .text_xs()
                         .text_color(meta)
+                        .when(wait == onehand_ui::wait::Line::Due, |line| line.invisible())
                         .child("Reading the schedules…"),
                 )
             })
