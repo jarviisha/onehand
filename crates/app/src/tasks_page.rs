@@ -43,6 +43,9 @@ pub(crate) struct TasksPage {
     /// through the cards moves no focus, and a page that held none would hear
     /// no key at all.
     focus: FocusHandle,
+    /// The rows' focus, by task: a tab stop each, so the keys reach a row's
+    /// actions and Enter opens it, and stay on that task as the cards move.
+    rows: std::cell::RefCell<std::collections::HashMap<String, FocusHandle>>,
     /// The forges a task's pull request is read from.
     connectors: &'static [&'static dyn onehand_core::connector::Connector],
 }
@@ -115,6 +118,7 @@ impl TasksPage {
             filter: None,
             open: None,
             focus: cx.focus_handle(),
+            rows: Default::default(),
             connectors: crate::features::connectors(),
         }
     }
@@ -149,6 +153,24 @@ impl TasksPage {
         }
         self.projects = projects;
         cx.notify();
+    }
+
+    /// Task `id`'s row's focus, made the first time the row is drawn.
+    // ponytail: kept for every task the page has drawn, a few hundred at
+    // most; let go of with the page.
+    fn row_focus(&self, id: &str, cx: &mut App) -> FocusHandle {
+        self.rows
+            .borrow_mut()
+            .entry(id.to_string())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
+    }
+
+    /// Open task `id` from its row. The keyboard goes to the page first: the
+    /// row that may hold it leaves the frame with the cards.
+    fn open_from_row(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.clone().focus(window, cx);
+        self.open_task(Some(id), cx);
     }
 
     fn filter_tasks(&mut self, only: Option<PathBuf>, cx: &mut Context<Self>) {
@@ -254,7 +276,10 @@ impl TasksPage {
                 .into_iter()
                 .take(TASKS_SHOWN)
                 .enumerate()
-                .map(|(i, row)| task_row((key, i), row, page, cx))
+                .map(|(i, row)| {
+                    let focus = page.row_focus(&row.id, cx);
+                    task_row((key, i), row, &focus, page, cx)
+                })
                 .collect();
             page_card(title, Some(count), None, cx)
                 .children((count == 0).then(|| muted_line(empty.to_string())))
@@ -374,10 +399,12 @@ fn row_said(row: &Row, page: &TasksPage) -> String {
 /// One task: its title, then its workflow, where it is and its project,
 /// then what can be done with it from here, in its ⋯ and on a right-click.
 /// A row needing attention also keeps those actions drawn as buttons.
-/// Pressing the text opens the task.
+/// Pressing the text opens the task; the row is a tab stop, its actions
+/// shown while the keyboard holds it, and Enter or Space opens it too.
 fn task_row(
     key: (&'static str, usize),
     row: Row,
+    focus: &FocusHandle,
     page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
@@ -401,6 +428,8 @@ fn task_row(
     });
     let group = SharedString::from(format!("{name}-row-{i}"));
     let id = row.id.clone();
+    let keyed = row.id.clone();
+    let ring = cx.theme().ring;
     #[expect(
         clippy::disallowed_methods,
         reason = "a task's words open it, a hand-made press no shared builder draws"
@@ -414,22 +443,39 @@ fn task_row(
         .child(div().truncate().child(row.title))
         .child(div().text_xs().text_color(muted).truncate().child(said))
         .cursor_pointer()
-        .on_click(
-            cx.listener(move |page: &mut TasksPage, _, _, cx| page.open_task(Some(id.clone()), cx)),
-        );
+        .on_click(cx.listener(move |page: &mut TasksPage, _, window, cx| {
+            page.open_from_row(id.clone(), window, cx)
+        }));
     onehand_ui::row(false, cx)
         .id(SharedString::from(format!("{name}-task-{i}")))
         .group(group.clone())
+        .track_focus(focus)
+        .rounded_none()
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |row| row.border_color(ring))
+        // The text opens it on a click; this is the keys' way, the row
+        // being what holds them.
+        .on_click(cx.listener(
+            move |page: &mut TasksPage, event: &gpui::ClickEvent, window, cx| {
+                if event.is_keyboard() {
+                    page.open_from_row(keyed.clone(), window, cx);
+                }
+            },
+        ))
         .h_flex()
         .items_center()
         .gap_2()
         .py_1p5()
         .child(text)
-        .child(onehand_ui::hover_slot(
-            group,
-            earned,
-            div().h_flex().gap_1().children(actions).children(more),
-        ))
+        .child(
+            onehand_ui::hover_slot(
+                group,
+                earned,
+                div().h_flex().gap_1().children(actions).children(more),
+            )
+            .focus(focus),
+        )
         // The library opens no menu for an empty list.
         .context_menu(move |menu, _, cx| onehand_ui::row_menu_items(menu, &acts, cx))
         .into_any_element()

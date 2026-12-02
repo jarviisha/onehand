@@ -494,7 +494,7 @@ impl Shell {
             keymap_editor: cx.new(|cx| crate::keymap::Editor::new(window, cx)),
             settings_view: {
                 let shell = cx.weak_entity();
-                cx.new(|_| crate::settings::SettingsView::new(shell))
+                cx.new(|cx| crate::settings::SettingsView::new(shell, cx))
             },
             held_commands: Default::default(),
             close_guard,
