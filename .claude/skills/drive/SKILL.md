@@ -1,15 +1,16 @@
 ---
 name: drive
-description: Launch onehand in a headless sway session of its own and drive it (click, type, resize, switch palette, screenshot) to picture a visible change before calling it finished, or to test end to end when the owner asks.
+description: Launch onehand in a headless sway session of its own and drive it (click, type, resize, switch palette, screenshot). Use only when the owner explicitly asks to run, drive or screenshot the app; never as a step of building, fixing or reviewing a change.
 ---
 
 # Drive
 
 Run the real app on a Wayland compositor of its own: one headless output of 1600x1000, a data
 root under `/tmp`, and a pointer and keyboard the agent controls. The person's own onehand and
-desktop are never touched. Use it to picture the view a visible change touched before calling
-the change finished (the `ui` skill says how, and who reviews the pictures), or when the owner
-asks you to test in the app.
+desktop are never touched. Use it only when the owner asks in so many words to run, drive or
+picture the app. A request to build, fix or review a change does not ask for it, and a visible
+change is not finished by it: the owner looks at that in the running app (the `ui` skill,
+*Who checks what*).
 
 The scripts are in `scripts/` beside this file; run them from anywhere. `DRIVE_ROOT` (default
 `/tmp/onehand-drive`) holds everything: logs, pids, screenshots, the data root and the project.
@@ -76,8 +77,8 @@ The scripts are in `scripts/` beside this file; run them from anywhere. `DRIVE_R
      sleep 1
      ```
 
-   Done when every behaviour the change touches has been seen working on a screenshot, or a
-   failure has been captured with its log.
+   Done when every behaviour the owner asked to see has been seen working on a screenshot, or
+   a failure has been captured with its log.
 4. **Start over** without restarting sway: `scripts/session.sh restart`. It wipes tasks and
    conversations, resets the project (its worktrees, branches and step marks included) and the
    workspace to `proj` alone, makes the held keyboard afresh, and starts the app again.
