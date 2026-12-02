@@ -100,11 +100,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   there is something to do it says so in words; none offers the button that does it.
 - **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in
   the frame the work starts, so a read that answers within a frame or two flashes its line.
-- **A form dialog does not scroll in a short window.** The dialogs whose body is the library's
-  `content` cut it at the window's foot instead of scrolling it: adding an agent, a project on
-  a host, a column, a build host, a branch, a route or an offload. At the smallest window,
-  *Add an agent* for another agent hides *Arguments* and *Environment* out of reach; its
-  footer stays in view. The dialog that starts a run measures its room and scrolls its form.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports every
   step as pending until it ends, so pending reads as running, and a step that is truly queued
   shimmers with the rest.
