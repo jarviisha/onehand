@@ -408,8 +408,14 @@ fn an_issue_is_worked_by_the_latest_session_it_names_that_is_still_live() {
             1,
         )
         .unwrap();
-    issues.taken_up(n, "first", "old".into(), 2).unwrap();
-    issues.taken_up(n, "second", "new".into(), 3).unwrap();
+    for (text, session, at) in [("first", "old", 2), ("second", "new", 3)] {
+        let by = crate::issues::Holder::Session {
+            conversation: Some(session.into()),
+        };
+        issues.take(n, by, at).unwrap();
+        issues.taken_up(n, text, session.into(), at).unwrap();
+        issues.release(n, None, false, at).unwrap();
+    }
     let issue = issues.get(n).unwrap();
     let live = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     assert_eq!(issue.working_in(&live(&["old", "new"])), Some("new"));
@@ -472,6 +478,13 @@ fn the_outside_writers_changes_are_made_as_they_are_named() {
         text: " said ".into(),
     };
     assert_eq!(note.apply(&mut kept, 2), Ok(Applied::Named(1)));
+    let take = Change::Take {
+        number: 1,
+        by: crate::issues::Holder::Session {
+            conversation: Some("s1".into()),
+        },
+    };
+    assert_eq!(take.apply(&mut kept, 3), Ok(Applied::Named(1)));
     let taken = Change::TakenUp {
         number: 1,
         text: "Taken up".into(),
@@ -489,7 +502,14 @@ fn the_outside_writers_changes_are_made_as_they_are_named() {
         .iter()
         .map(|n| (n.text.as_str(), n.session.as_deref()))
         .collect();
-    assert_eq!(said, [("said", None), ("Taken up", Some("s1"))]);
+    assert_eq!(
+        said,
+        [
+            ("said", None),
+            ("Taken by a session", None),
+            ("Taken up", Some("s1"))
+        ]
+    );
     assert!(issue.labels.is_empty());
     let blank = Change::Note {
         number: 1,

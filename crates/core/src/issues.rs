@@ -373,22 +373,30 @@ impl Issues {
     }
 
     /// Say on issue `number` that the conversation `session` took it up, in
-    /// the words `text`.
+    /// the words `text`: only while that conversation holds it, so a take
+    /// refused before it leaves no note behind.
     pub(crate) fn taken_up(
         &mut self,
         number: u64,
         text: &str,
         session: String,
         now: u64,
-    ) -> Result<(), String> {
+    ) -> Result<drive::Applied, String> {
         let issue = self.find_mut(number)?;
+        let holds = matches!(
+            issue.held(),
+            Some(Hold { by: Holder::Session { conversation: Some(c) }, .. }) if *c == session
+        );
+        if !holds {
+            return Ok(drive::Applied::Stale(number));
+        }
         issue.notes.push(Note {
             at: now,
             text: text.to_string(),
             session: Some(session),
         });
         issue.updated = now;
-        Ok(())
+        Ok(drive::Applied::Named(number))
     }
 
     /// Add `text` to what has been said about issue `number`.

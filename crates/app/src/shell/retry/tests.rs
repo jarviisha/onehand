@@ -87,8 +87,23 @@ mod hold {
     /// Task `t1` on issue 4 of project `mint`, open in a window, the issue
     /// held by `by` when some, kept as one that ran.
     fn kept(mint: u64, by: Option<Holder>, cx: &mut TestAppContext) -> Kept<'_> {
+        kept_as(mint, by, false, cx)
+    }
+
+    /// [`kept`], `resumable` when an agent is configured and the run's own
+    /// setup names a check, as a Resume's preflight asks of the workflow.
+    fn kept_as(
+        mint: u64,
+        by: Option<Holder>,
+        resumable: bool,
+        cx: &mut TestAppContext,
+    ) -> Kept<'_> {
         let dir = folder(&format!("retry-hold-{mint}"));
-        let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+        let agents = match resumable {
+            true => vec![crate::shell::rig::nowhere()],
+            false => Vec::new(),
+        };
+        let (window, shell, cx) = shell(cx, dir.join("tasks"), agents);
         let (id, root, file) = project(mint, &dir, by, window, &shell, cx);
         let at = root.clone();
         cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
@@ -108,7 +123,7 @@ mod hold {
             dir: root,
             branch: None,
             agent: None,
-            check: None,
+            check: resumable.then(|| "true".to_string()),
             mode: None,
             forge: None,
         };
@@ -197,6 +212,38 @@ mod hold {
             crate::holds::write(&issue, report, "Reporting", cx);
         });
         until(k.cx, |_| holder(&k.file).is_none());
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
+    /// The issue handed on to another task: Resume is refused with why,
+    /// the task keeps its runs and the other task keeps the issue.
+    #[gpui::test]
+    fn a_resume_after_the_issue_went_to_other_work_is_refused(cx: &mut TestAppContext) {
+        let mut k = kept_as(81, Some(other()), true, cx);
+        let window = k.window;
+        k.cx.update(|_, cx| crate::task::resume("t1", window, cx));
+        assert_eq!(
+            refused(&mut k),
+            ["Not resumed: #4 is being worked by another task"]
+        );
+        assert_eq!(runs(k.cx).0, 1, "the task keeps its runs");
+        assert_eq!(holder(&k.file), Some(other()));
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
+    /// The issue free: Resume takes it for the run it continues, the task's
+    /// last.
+    #[gpui::test]
+    fn a_resume_on_a_free_issue_takes_it_for_the_last_run(cx: &mut TestAppContext) {
+        let k = kept_as(82, None, true, cx);
+        let window = k.window;
+        k.cx.update(|_, cx| crate::task::resume("t1", window, cx));
+        let last = Holder::Task {
+            task: "t1".into(),
+            run: runs(k.cx).1,
+        };
+        until(k.cx, |_| holder(&k.file) == Some(last.clone()));
+        assert_eq!(runs(k.cx).0, 1, "a Resume makes no run");
         let _ = std::fs::remove_dir_all(k.dir);
     }
 

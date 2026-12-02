@@ -35,10 +35,11 @@ impl TakenUp {
     }
 
     /// The session is as `chat` says: the file and the changes to write in
-    /// it, the first time its conversation is named, and never again: the
-    /// note, and the session's hold naming that conversation.
+    /// it, in this order, the first time its conversation is named, and
+    /// never again: the session's hold naming that conversation, then the
+    /// note, which lands only if that take went through.
     #[must_use = "the changes are to be written"]
-    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Vec<Change>)> {
+    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change, Change)> {
         let session = chat.session_id.clone().filter(|_| !self.told)?;
         self.told = true;
         let named = Change::Take {
@@ -52,7 +53,7 @@ impl TakenUp {
             text: TAKEN_UP_HERE.to_string(),
             session,
         };
-        Some((self.file.clone(), vec![note, named]))
+        Some((self.file.clone(), named, note))
     }
 
     /// The session closed, or never came up: the file and the change giving

@@ -19,27 +19,59 @@ fn a_sessions_note_is_owed_once_its_conversation_is_named() {
     let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3);
     assert!(owed.heard(&drive).is_none());
     let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
-    let (file, changes) = owed.heard(&drive).expect("named");
+    let (file, named, note) = owed.heard(&drive).expect("named");
     assert_eq!(file, PathBuf::from("/store/p.json"));
     assert_eq!(
-        changes,
-        [
-            Change::TakenUp {
-                number: 3,
-                text: TAKEN_UP_HERE.into(),
-                session: "s-1".into(),
+        named,
+        Change::Take {
+            number: 3,
+            by: Holder::Session {
+                conversation: Some("s-1".into()),
             },
-            Change::Take {
-                number: 3,
-                by: Holder::Session {
-                    conversation: Some("s-1".into()),
-                },
-            },
-        ]
+        }
+    );
+    assert_eq!(
+        note,
+        Change::TakenUp {
+            number: 3,
+            text: TAKEN_UP_HERE.into(),
+            session: "s-1".into(),
+        }
     );
     assert!(owed.heard(&drive).is_none());
     let _ = drive.apply(AcpEvent::SessionId("s-2".into()), now());
     assert!(owed.heard(&drive).is_none());
+}
+
+/// Written in the order heard, the note follows only a take that went
+/// through: the issue handed on to other work meanwhile refuses the take,
+/// and the note changes nothing.
+#[test]
+fn a_sessions_note_follows_only_a_take_that_went_through() {
+    let mut issues = Issues::default();
+    let a = Draft {
+        title: "a".into(),
+        ..Draft::default()
+    };
+    let n = issues.create(a, 1).unwrap();
+    let mut drive = SessionDrive::new(Chat::default());
+    let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
+    let unnamed = Holder::Session { conversation: None };
+    let (_, named, note) = TakenUp::new(PathBuf::new(), n).heard(&drive).unwrap();
+    let mut handed = issues.clone();
+    handed.take(n, unnamed.clone(), 2).unwrap();
+    handed.release(n, None, false, 3).unwrap();
+    handed.take(n, take_for("t", "r"), 3).unwrap();
+    assert!(named.clone().apply(&mut handed, 4).is_err());
+    let before = handed.get(n).unwrap().notes.len();
+    assert_eq!(note.clone().apply(&mut handed, 4), Ok(Applied::Stale(n)));
+    assert_eq!(handed.get(n).unwrap().notes.len(), before);
+    // Still held as taken, unnamed: the take names it, and the note lands.
+    issues.take(n, unnamed, 2).unwrap();
+    assert_eq!(named.apply(&mut issues, 4), Ok(Applied::Named(n)));
+    assert_eq!(note.apply(&mut issues, 4), Ok(Applied::Named(n)));
+    let last = issues.get(n).unwrap().notes.last().unwrap().clone();
+    assert_eq!(last.session.as_deref(), Some("s-1"));
 }
 
 /// A session gone before its conversation is named gives the issue back;
@@ -73,6 +105,7 @@ fn an_issue_is_worked_here_only_on_a_project_kept_with_its_issues() {
 
 // ── What the work owes its issue ─────────────────────────────────────────
 
+use super::super::drive::Applied;
 use super::super::{Draft, Holder, Issues, PullRef, RunEnd};
 use crate::task::Task;
 use crate::workflow::{builtin, Brief, Outcome, PrOpened, Setup, Stop};

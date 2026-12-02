@@ -4,7 +4,9 @@
 
 use super::Shell;
 use gpui::{Context, FocusHandle, Window};
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// The dialog's fields, for issue `number` of the project at `root`.
 pub(crate) struct StartTaskDraft {
@@ -13,8 +15,13 @@ pub(crate) struct StartTaskDraft {
     /// The issue's title, which the dialog names it by.
     pub(crate) title: String,
     /// What the dialog's body tracks, given the keyboard as it opens, so its
-    /// keys (Esc, Tab to its controls) are the dialog's.
+    /// keys (Esc, Tab to its controls) are the dialog's until its first
+    /// control is drawn to take them.
     pub(crate) focus: FocusHandle,
+    /// The keyboard is still to move from the body to its first control,
+    /// the workflow's picker, once the dialog is first drawn: before that,
+    /// no control of it is there to take it.
+    pub(crate) seat: Rc<Cell<bool>>,
     /// The workflow to run, by id, while one is on offer.
     pub(crate) workflow: Option<String>,
     /// Its start is on its way.
@@ -60,6 +67,7 @@ impl Shell {
             number,
             title,
             focus,
+            seat: Rc::new(Cell::new(true)),
             workflow,
             starting: false,
             error: None,

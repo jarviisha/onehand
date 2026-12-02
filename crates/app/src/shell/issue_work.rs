@@ -96,36 +96,43 @@ impl Shell {
         let heard = (owed.clone(), place.clone());
         cx.subscribe(&session, move |_, session, _: &ChatEvent, cx| {
             let (owed, place) = &heard;
-            let Some((file, changes)) = owed.borrow_mut().heard(session.read(cx).chat()) else {
+            let Some((file, named, note)) = owed.borrow_mut().heard(session.read(cx).chat()) else {
                 return;
             };
-            // Through the file's drive, which every view of it shares: each
-            // shows the note as it lands.
-            for change in changes {
+            // Through the file's drive, which every view of it shares, in
+            // order: the take naming the conversation, then the note, which
+            // lands only if the take went through. Each said once: written
+            // once per session.
+            let said = move |done: Result<_, String>, cx: &mut gpui::App, note: bool| {
+                let Err(why) = done else {
+                    return;
+                };
+                let _ = at.update(cx, |_, window, cx| {
+                    // A refused take is the issue handed on meanwhile: the
+                    // session works on, holding nothing.
+                    let toast = match note {
+                        true => crate::toast::failed("Noting the session on the issue", why),
+                        false => crate::toast::warning(why),
+                    };
+                    window.push_notification(toast, cx)
+                });
+            };
+            for (change, note) in [(named, false), (note, true)] {
                 onehand_issues::write(
                     place,
                     file.clone(),
                     change,
                     crate::features::connectors(),
-                    move |done, cx| {
-                        // Said once each: written once per session.
-                        if let Err(why) = done {
-                            let _ = at.update(cx, |_, window, cx| {
-                                window.push_notification(
-                                    crate::toast::failed("Noting the session on the issue", why),
-                                    cx,
-                                )
-                            });
-                        }
-                    },
+                    move |done, cx| said(done, cx, note),
                     cx,
                 );
             }
         })
         .detach();
         // Closed before its conversation was named: nothing will ever name
-        // the hold, so it is given back.
-        cx.observe_release(&session, move |_, _, cx| {
+        // the hold, so it is given back. Observed by the app, not the shell:
+        // a closing window lets its shell go before its sessions.
+        gpui::App::observe_release(cx, &session, move |_, cx| {
             if let Some((file, back)) = owed.borrow().gone() {
                 give_back(&place, file, back, cx);
             }

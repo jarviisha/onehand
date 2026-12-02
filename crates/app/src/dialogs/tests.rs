@@ -437,3 +437,41 @@ fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppConte
     assert_eq!(said.as_deref(), Some("#4 is being worked by another task"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// It opens with the keyboard on its first field, the workflow's picker,
+/// not on its body; with nothing on offer the picker refuses, and the
+/// keyboard stays on the body, the dialog's keys still its own.
+#[gpui::test]
+fn start_task_opens_on_its_picker(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::project;
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-focus");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, _) = project(74, &dir, None, window, &shell, cx);
+    let open = |offered: Vec<_>, cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            crate::workflow::offer(offered, cx);
+            shell.update(cx, |shell, cx| {
+                shell.cancel_start_task(cx);
+                shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            })
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let body = shell.read(cx).start_task_draft().unwrap().focus.clone();
+            (body.contains_focused(window, cx), body.is_focused(window))
+        })
+    };
+    assert_eq!(
+        open(vec![on_a_worktree()], cx),
+        (true, false),
+        "on the picker"
+    );
+    // Enter on it presses nothing: the dialog stays, nothing starting.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let draft = cx.update(|_, cx| shell.read(cx).start_task_draft().map(|d| d.starting));
+    assert_eq!(draft, Some(false));
+    assert_eq!(open(Vec::new(), cx), (true, true), "on the body");
+    let _ = std::fs::remove_dir_all(dir);
+}

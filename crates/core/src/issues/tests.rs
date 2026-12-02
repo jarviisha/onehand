@@ -81,12 +81,30 @@ fn a_change_of_state_is_noted_once_with_its_time() {
 fn a_session_taking_an_issue_up_is_kept_with_it() {
     let mut issues = Issues::default();
     let n = issues.create(draft("a"), 1).unwrap();
+    let by = |id: &str| Holder::Session {
+        conversation: Some(id.into()),
+    };
+    // Only the session holding it says it took it up: a take refused
+    // before the note leaves none.
+    assert_eq!(
+        issues.taken_up(n, "Worked here", "s-1".into(), 3),
+        Ok(drive::Applied::Stale(n))
+    );
+    issues.take(n, by("s-2"), 3).unwrap();
+    assert_eq!(
+        issues.taken_up(n, "Worked here", "s-1".into(), 3),
+        Ok(drive::Applied::Stale(n))
+    );
+    let notes = &issues.get(n).unwrap().notes;
+    assert!(notes.iter().all(|note| note.session.is_none()));
+    issues.release(n, None, false, 3).unwrap();
+    issues.take(n, by("s-1"), 4).unwrap();
     issues.taken_up(n, "Worked here", "s-1".into(), 4).unwrap();
     let note = issues.get(n).unwrap().notes.last().unwrap().clone();
     assert_eq!((note.at, note.session.as_deref()), (4, Some("s-1")));
     // A note with no session is written without the field, so a file from
     // before it existed reads back the same.
-    let text = serde_json::to_string(&issues).unwrap();
+    let text = serde_json::to_string(&issues.get(n).unwrap().notes).unwrap();
     assert_eq!(text.matches("\"session\"").count(), 1);
 }
 

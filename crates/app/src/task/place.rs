@@ -433,13 +433,9 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
     match signal {
         Signal::Queued { window, said } => toast(window, crate::toast::info(said), cx),
         // Deferred: a Resume is pressed inside that window.
-        Signal::NotResumed { window, why } => cx.defer(move |cx| {
-            toast(
-                window,
-                crate::toast::warning(format!("Not resumed: {why}")),
-                cx,
-            )
-        }),
+        Signal::NotResumed { window, why } => {
+            cx.defer(move |cx| crate::holds::refused(window, format!("Not resumed: {why}"), cx))
+        }
         Signal::NotRemoved { window, why } => {
             let why = format!("Not removed, as things stand now: {}", why.join(" "));
             toast(window, crate::toast::warning(why), cx)

@@ -54,9 +54,12 @@ running, what needs me, and what has finished.
   tasks refuse only after it holds the issue again for the run the task last made. A project with
   no issues file on this machine, on a host, holds nothing and refuses nothing.
 - ***Work here* takes the issue for a session** whose conversation is named once its agent names
-  it. Refused, it starts nothing. Taken, and then no session to hold it (none could start, the
-  window closed, or the session closed before its conversation was named), it is given back,
-  letting go only a session's hold not named yet (`link::give_back_unnamed`).
+  it, and then notes on the issue that the session took it up; the note lands only if that
+  naming take went through. Refused, it starts nothing. Taken, and then no session to hold it
+  (none could start, the window closed, or the session, or its window, closed before its
+  conversation was named), it is given back, letting go only a session's hold not named yet
+  (`link::give_back_unnamed`). The give-back is heard by the app, not the window, so it is
+  written after the window has gone.
 - **A run's end reports to its issue** (`link::owed_by_end`), as the tasks say it
   (`Signal::IssueEnded`), for every task naming an issue, whoever started it: ended done, it lets
   the issue go, *In progress* moving to *In review*; taken over by a person, the issue passes to

@@ -153,3 +153,21 @@ fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppCon
     until(cx, |_| holder(&file).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The window closed while its session was not named yet: the shell goes
+/// before the session does, and the issue is given back all the same.
+#[gpui::test]
+fn a_window_closed_before_its_session_was_named_gives_the_issue_back(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, until};
+    use onehand_core::issues::Holder;
+    let agent = crate::shell::rig::nowhere();
+    let (shell, file, dir, cx) = taken_here(80, vec![agent], cx);
+    let unnamed = Holder::Session { conversation: None };
+    until(cx, |_| holder(&file) == Some(unnamed.clone()));
+    cx.update(|window, _| window.remove_window());
+    drop(shell);
+    // An update of the app's own, so what was let go is released.
+    cx.cx.update(|_| {});
+    until(cx, |_| holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

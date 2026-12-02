@@ -61,7 +61,7 @@ pub enum Change {
     /// `text` added to what has been said about issue `number`.
     Note { number: u64, text: String },
     /// Said on issue `number`, in the words `text`, that the conversation
-    /// `session` took it up.
+    /// `session` took it up. Stale unless that conversation holds it.
     TakenUp {
         number: u64,
         text: String,
@@ -167,9 +167,7 @@ impl Change {
                 number,
                 text,
                 session,
-            } => kept
-                .taken_up(number, &text, session, at)
-                .map(|()| Applied::Named(number)),
+            } => kept.taken_up(number, &text, session, at),
             Self::RemoveLabel { number, label } => kept
                 .remove_label(number, &label, at)
                 .map(|()| Applied::Named(number)),
@@ -196,7 +194,8 @@ impl Change {
             | Self::Take { .. }
             | Self::Report { .. }
             | Self::Release { .. }
-            | Self::GiveBackUnnamed { .. } => false,
+            | Self::GiveBackUnnamed { .. }
+            | Self::TakenUp { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }
             | Self::SetState { .. }
@@ -204,7 +203,6 @@ impl Change {
             | Self::Resolve { .. }
             | Self::SyncWith(_)
             | Self::Note { .. }
-            | Self::TakenUp { .. }
             | Self::RemoveLabel { .. } => true,
         }
     }
