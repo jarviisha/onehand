@@ -169,30 +169,53 @@ impl Shell {
         })
     }
 
-    /// In `dir`, name on stdout each of `paths` holding something newer
-    /// than the file `mark`, each ended by a NUL and the list by an empty
-    /// one, then send those as a tar. A path not there is simply not named.
+    /// In `dir`, name on stdout each of `paths` to bring back, each ended by
+    /// a NUL and the list by an empty one, then their size in bytes, ended
+    /// by a NUL, then send them as a tar. A path is brought back when it
+    /// holds something newer than the file `mark`, or when it is a file
+    /// newer than the copy here, whose time is given beside it: a copy that
+    /// once failed to arrive would otherwise stay stale for good. A path not
+    /// there is simply not named.
     pub(crate) fn send_fresh(
         self,
         dir: &str,
-        paths: &[PathBuf],
+        paths: &[(PathBuf, Option<i64>)],
         mark: &str,
     ) -> Result<String, String> {
+        if self == Self::Cmd {
+            return Err(ROUTED_ON_LINUX.to_string());
+        }
         let dir = self.word(dir)?;
         let mark = self.word(mark)?;
-        let paths = paths
-            .iter()
-            .map(|path| self.word(&path.display().to_string()))
-            .collect::<Result<Vec<_>, _>>()?
-            .join(" ");
+        let mut picks = String::new();
+        for (path, here) in paths {
+            let path = self.word(&path.display().to_string())?;
+            let here = here.map(|t| t.to_string()).unwrap_or_default();
+            picks.push_str(&format!(
+                "p={path}; t='{here}'; \
+                 if test -n \"$(find \"./$p\" -newer {mark} -print -quit 2>/dev/null)\" || \
+                 {{ test -n \"$t\" && test -f \"./$p\" && \
+                 test \"$(stat -c %Y \"./$p\")\" -gt \"$t\"; }}; then set -- \"$@\" \"$p\"; fi; "
+            ));
+        }
+        Ok(format!(
+            "cd {dir} || exit 1; set --; {picks}\
+             for p in \"$@\"; do printf '%s\\0' \"$p\"; done; printf '\\0'; \
+             test $# -eq 0 && {{ printf '0\\0'; exit 0; }}; \
+             printf '%s\\0' \"$(du -cbs -- \"$@\" | tail -n 1 | cut -f1)\"; \
+             exec tar -cf - -- \"$@\""
+        ))
+    }
+
+    /// What `df` says of the disk holding `dir`, or of the home when the
+    /// folder is not there yet. `None` for `cmd.exe`.
+    pub(crate) fn room(self, dir: &str) -> Option<String> {
         match self {
-            Self::Posix => Ok(format!(
-                "cd {dir} || exit 1; set --; for p in {paths}; do \
-                 test -n \"$(find \"./$p\" -newer {mark} -print -quit 2>/dev/null)\" && \
-                 set -- \"$@\" \"$p\"; done; for p in \"$@\"; do printf '%s\\0' \"$p\"; done; \
-                 printf '\\0'; test $# -eq 0 || exec tar -cf - -- \"$@\""
+            Self::Posix => Some(format!(
+                "df -Pk {} 2>/dev/null || df -Pk .",
+                self.word(dir).expect("any text")
             )),
-            Self::Cmd => Err(ROUTED_ON_LINUX.to_string()),
+            Self::Cmd => None,
         }
     }
 

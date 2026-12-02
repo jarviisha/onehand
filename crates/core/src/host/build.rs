@@ -15,6 +15,7 @@
 //!
 //! Blocking throughout; a front end runs it off its UI.
 
+mod bring;
 pub mod cli;
 pub(crate) mod shell;
 
@@ -265,6 +266,13 @@ impl<'a> Place<'a> {
         Ok(out)
     }
 
+    /// Why a step failed, when the disk the host builds on is all but full:
+    /// what the step itself says of it names something else.
+    fn full(&self) -> Option<String> {
+        let df = self.ask(&self.shell.room(&self.dir)?).ok()?;
+        bring::full(&self.host.0, &df.stdout)
+    }
+
     /// `script` as the host is to run it.
     fn on_host(&self, script: &str) -> Command {
         on_host(&self.addr, self.shell, script)
@@ -281,7 +289,7 @@ impl<'a> Place<'a> {
         if !made.status.success() {
             return Err(format!(
                 "{host} could not make the folder to build in: {}",
-                said(&made.stderr)
+                self.full().unwrap_or_else(|| said(&made.stderr))
             ));
         }
         // On Windows the push is received through PowerShell, for the same
@@ -302,7 +310,7 @@ impl<'a> Place<'a> {
             true => Ok(()),
             false => Err(format!(
                 "The code did not reach {host}: {}",
-                git_message(&pushed.stderr)
+                self.full().unwrap_or_else(|| git_message(&pushed.stderr))
             )),
         }
     }
@@ -369,23 +377,30 @@ impl<'a> Place<'a> {
     /// Bring the job's artifacts back from the host, into the working folder
     /// or the folder under it the entry names. All of them or none: one the
     /// build did not make fails the lot before anything is written here. A
-    /// job that wants only what its run wrote gets those, and no failure for
-    /// the rest.
+    /// job that wants only what its run wrote gets those, with any copy here
+    /// older than the host's, and no failure for the rest. What comes back
+    /// is unpacked beside its place and moved there only once whole, so a
+    /// copy that cannot be written leaves the one here as it was.
     fn send_back(&self, job: &Job<'_>) -> Result<Vec<PathBuf>, String> {
         let host = self.host;
         let entry = job.entry;
         if entry.artifacts.is_empty() {
             return Ok(Vec::new());
         }
-        let script = match job.asked_by {
-            AskedBy::Route => self
-                .shell
-                .send_fresh(&self.dir, &entry.artifacts, ROUTE_MARK)?,
-            AskedBy::Person => self.shell.send(&self.dir, &entry.artifacts)?,
-        };
         let into = match &entry.into {
             Some(into) => job.top.join(into),
             None => job.top.to_path_buf(),
+        };
+        let script = match job.asked_by {
+            AskedBy::Route => {
+                let here: Vec<(PathBuf, Option<i64>)> = entry
+                    .artifacts
+                    .iter()
+                    .map(|path| (path.clone(), bring::time_here(&into.join(path))))
+                    .collect();
+                self.shell.send_fresh(&self.dir, &here, ROUTE_MARK)?
+            }
+            AskedBy::Person => self.shell.send(&self.dir, &entry.artifacts)?,
         };
         let mut sent = self
             .on_host(&script)
@@ -394,50 +409,56 @@ impl<'a> Place<'a> {
             .spawn()
             .map_err(|e| format!("ssh: {e}"))?;
         let mut out = BufReader::new(sent.stdout.take().expect("piped"));
-        let paths = match job.asked_by {
-            AskedBy::Route => fresh_named(&mut out, &entry.artifacts),
-            AskedBy::Person => entry.artifacts.clone(),
+        let (paths, size) = match job.asked_by {
+            AskedBy::Route => bring::fresh_named(&mut out, &entry.artifacts),
+            AskedBy::Person => (entry.artifacts.clone(), 0),
         };
+        let incoming = bring::incoming(&into);
         let unpacked = match paths.is_empty() {
-            true => None,
-            false => {
-                std::fs::create_dir_all(&into).map_err(|e| format!("{}: {e}", into.display()))?;
-                let mut tar = unpack(&into, &paths)
-                    .stdin(Stdio::piped())
-                    .stderr(Stdio::piped())
-                    .spawn()
-                    .map_err(|e| format!("tar: {e}"))?;
-                // A tar that gave up has said why; what it was still being
-                // fed is of no use.
-                let _ = std::io::copy(&mut out, &mut tar.stdin.take().expect("piped"));
-                Some(tar.wait_with_output().map_err(|e| format!("tar: {e}"))?)
-            }
+            true => Ok(None),
+            false => self.unpack(&mut out, &into, &incoming, &paths, size),
         };
         // Closed before the wait, so a host still sending to a tar that gave
         // up is not left writing to nobody.
         drop(out);
-        let sent = sent.wait_with_output().map_err(|e| format!("ssh: {e}"))?;
-        ssh::unreached(&self.addr, &sent.status, &sent.stderr)?;
-        match sent.status.code() {
-            Some(0) => {}
-            Some(shell::NOT_BUILT) => {
-                return Err(format!(
-                    "{} was not built on {host}",
-                    String::from_utf8_lossy(&sent.stderr).trim()
-                ));
-            }
-            _ => {
-                return Err(format!(
-                    "{host} could not send what it built: {}",
-                    said(&sent.stderr)
-                ));
-            }
+        let fail = |why: String| {
+            let _ = std::fs::remove_dir_all(&incoming);
+            Err(why)
+        };
+        let sent = match sent.wait_with_output() {
+            Ok(sent) => sent,
+            Err(e) => return fail(format!("ssh: {e}")),
+        };
+        if let Err(why) = ssh::unreached(&self.addr, &sent.status, &sent.stderr) {
+            return fail(why);
         }
-        if let Some(unpacked) = unpacked.filter(|unpacked| !unpacked.status.success()) {
-            return Err(format!(
-                "What {host} built could not be written here: {}",
-                said(&unpacked.stderr)
+        // A path the build did not make is said first: the tar here, fed
+        // nothing, fails for it. Then what failed here, which ends the
+        // host's send too, before what the host says of that.
+        if sent.status.code() == Some(shell::NOT_BUILT) {
+            return fail(format!(
+                "{} was not built on {host}",
+                String::from_utf8_lossy(&sent.stderr).trim()
             ));
+        }
+        match unpacked {
+            Err(why) => return fail(why),
+            Ok(Some(unpacked)) if !unpacked.status.success() => {
+                return fail(format!(
+                    "What {host} built could not be written here: {}",
+                    said(&unpacked.stderr)
+                ));
+            }
+            Ok(_) => {}
+        }
+        if !sent.status.success() {
+            return fail(format!(
+                "{host} could not send what it built: {}",
+                self.full().unwrap_or_else(|| said(&sent.stderr))
+            ));
+        }
+        if !paths.is_empty() {
+            bring::settle(&incoming, &into, &paths)?;
         }
         Ok(paths
             .iter()
@@ -447,22 +468,30 @@ impl<'a> Place<'a> {
             })
             .collect())
     }
-}
 
-/// The paths a host's [`Shell::send_fresh`] names before its tar, each ended
-/// by a NUL and the list by an empty one; kept only where they are among
-/// those `asked`, since what a host says is the host's to choose.
-fn fresh_named(out: &mut impl BufRead, asked: &[PathBuf]) -> Vec<PathBuf> {
-    let mut named = Vec::new();
-    loop {
-        let mut word = Vec::new();
-        if out.read_until(0, &mut word).is_err() || word.pop() != Some(0) || word.is_empty() {
-            return named;
-        }
-        let path = PathBuf::from(String::from_utf8_lossy(&word).into_owned());
-        if asked.contains(&path) {
-            named.push(path);
-        }
+    /// Unpack the tar on `out`, `size` bytes, into `incoming` under `into`,
+    /// refused first when the disk here has less room than that.
+    fn unpack(
+        &self,
+        out: &mut impl std::io::Read,
+        into: &Path,
+        incoming: &Path,
+        paths: &[PathBuf],
+        size: u64,
+    ) -> Result<Option<Output>, String> {
+        std::fs::create_dir_all(incoming).map_err(|e| format!("{}: {e}", into.display()))?;
+        bring::refuse_no_room(into, size, &self.host.0)?;
+        let mut tar = bring::unpack(incoming, paths)
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("tar: {e}"))?;
+        // A tar that gave up has said why; what it was still being fed is of
+        // no use.
+        let _ = std::io::copy(out, &mut tar.stdin.take().expect("piped"));
+        Ok(Some(
+            tar.wait_with_output().map_err(|e| format!("tar: {e}"))?,
+        ))
     }
 }
 
@@ -737,15 +766,6 @@ fn run_streaming(
         Some(code) => Ran::Exited(code),
         None => Ran::Stopped,
     })
-}
-
-/// `tar` unpacking, into `into`, only `paths` of what it is fed: what a host
-/// sends is the host's to choose, and nothing but what was asked for is
-/// written here, whatever else its answer holds.
-fn unpack(into: &Path, paths: &[PathBuf]) -> Command {
-    let mut tar = Command::new("tar");
-    tar.args(["-xf", "-", "-C"]).arg(into).arg("--").args(paths);
-    tar
 }
 
 #[cfg(test)]

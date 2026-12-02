@@ -581,6 +581,57 @@ fn routed_ignores_an_artifact_left_from_an_earlier_run() {
     assert_eq!(built.map(|b| b.brought), Ok(Vec::new()));
 }
 
+/// A copy here older than the host's, as one that once failed to arrive
+/// is, comes back though this run did not write it; one here as new as the
+/// host's does not.
+#[test]
+fn routed_brings_back_a_stale_copy() {
+    let (home, scratch) = (Scratch::new("home"), Scratch::new("work"));
+    let top = repo(&scratch, "proj");
+    let host = on_local(&["target/a"], None);
+    let never = AtomicBool::new(false);
+    let (built, _) = routed(
+        &home,
+        &top,
+        &host,
+        "mkdir -p target && echo a > target/a",
+        AskedBy::Route,
+        &never,
+    );
+    assert_eq!(
+        built.map(|b| b.brought),
+        Ok(vec![PathBuf::from("target/a")])
+    );
+    let (built, _) = routed(&home, &top, &host, "true", AskedBy::Route, &never);
+    assert_eq!(
+        built.map(|b| b.brought),
+        Ok(Vec::new()),
+        "as new as the host's"
+    );
+    write(&top, "target/a", "stale\n");
+    let aged = Command::new("touch")
+        .args(["-d", "@1"])
+        .arg(top.join("target/a"))
+        .status()
+        .expect("touch runs");
+    assert!(aged.success());
+    let (built, _) = routed(&home, &top, &host, "true", AskedBy::Route, &never);
+    assert_eq!(
+        built.map(|b| b.brought),
+        Ok(vec![PathBuf::from("target/a")])
+    );
+    assert_eq!(
+        std::fs::read_to_string(top.join("target/a")).unwrap(),
+        "a\n"
+    );
+    let left = std::fs::read_dir(&top).unwrap().flatten().any(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .starts_with(".onehand-incoming")
+    });
+    assert!(!left, "the folder unpacked into is gone");
+}
+
 #[test]
 fn waiting_job_waits_for_the_lock() {
     let (home, scratch) = (Scratch::new("home"), Scratch::new("work"));
@@ -757,7 +808,7 @@ fn a_lock_that_cannot_be_made_is_an_error_not_a_build_running() {
 #[test]
 fn a_windows_host_cannot_bring_back_only_what_a_run_wrote() {
     assert_eq!(
-        shell::Shell::Cmd.send_fresh("d", &[PathBuf::from("a")], ROUTE_MARK),
+        shell::Shell::Cmd.send_fresh("d", &[(PathBuf::from("a"), None)], ROUTE_MARK),
         Err("routed commands build on Linux hosts only".to_string())
     );
 }
@@ -1047,7 +1098,7 @@ fn only_the_paths_named_are_unpacked_whatever_the_host_sends() {
         .output()
         .expect("tar runs")
         .stdout;
-    let mut unpack = unpack(&here, &[PathBuf::from("made.txt"), PathBuf::from("dist")])
+    let mut unpack = bring::unpack(&here, &[PathBuf::from("made.txt"), PathBuf::from("dist")])
         .stdin(std::process::Stdio::piped())
         .spawn()
         .expect("tar runs");
