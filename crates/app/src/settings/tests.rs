@@ -529,3 +529,66 @@ mod strain {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Tab reaches a nav row and Enter shows its page, as a click does, the
+/// keyboard staying in Settings at every width: where the nav and the page
+/// show one at a time, the page takes it as the nav leaves the frame.
+#[gpui::test]
+fn tab_reaches_a_nav_row_and_enter_shows_its_page(_: &mut gpui::TestAppContext) {
+    use crate::shell::rig::strain::{NARROWEST, SHORT_WINDOW_H};
+    use crate::shell::rig::{folder, shell};
+    use gpui::{px, size};
+    for (n, width) in [px(1600.), NARROWEST].into_iter().enumerate() {
+        let dir = folder(&format!("settings-tab-{n}"));
+        let mut app = gpui::TestAppContext::single();
+        let (_, shell, cx) = shell(&mut app, dir.join("tasks"), Vec::new());
+        cx.simulate_resize(size(width, SHORT_WINDOW_H));
+        let draw = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        };
+        cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_settings(window, cx)));
+        draw(cx);
+        let (page, nav) = cx.update(|_, cx| {
+            let shell = shell.read(cx);
+            (
+                shell.settings_focus(),
+                shell.settings_view().read(cx).nav_focus.clone(),
+            )
+        });
+        let agents = super::SettingsPage::ALL
+            .iter()
+            .position(|p| *p == super::SettingsPage::Agents)
+            .unwrap();
+        let mut found = false;
+        for _ in 0..40 {
+            cx.simulate_keystrokes("tab");
+            draw(cx);
+            if cx.update(|window, _| nav[agents].is_focused(window)) {
+                found = true;
+                break;
+            }
+        }
+        assert!(found, "at {width:?}, Tab never reached the Agents row");
+        // The test window sends a key's press alone; a focused element is
+        // clicked on the release, as the platform sends it.
+        cx.simulate_keystrokes("enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        draw(cx);
+        let (shown, kept) = cx.update(|window, cx| {
+            (
+                shell.read(cx).settings_page(),
+                page.contains_focused(window, cx),
+            )
+        });
+        assert!(
+            shown == super::SettingsPage::Agents,
+            "at {width:?}, Enter shows Agents"
+        );
+        assert!(kept, "at {width:?}, the keyboard is still in Settings");
+        let _ = std::fs::remove_dir_all(dir);
+        app.quit();
+    }
+}

@@ -85,11 +85,6 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   it is a person's prompt in that session.
 - **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings ▸
   Appearance holds still what moves on its own, but it starts off whatever the desktop asks.
-- **Tab skips some rows the app draws.** It walks the buttons, fields and switches, the title
-  bar's first, and the rows that hold a focus of their own (a workflow's card, a board's row, a
-  plugin's, the Project page's), but a rail row past *New session*, a Settings nav row and a
-  row of the Tasks, Schedules or Issues lists take no stop: they are reached by their region's
-  own keys where it has them, and otherwise by the pointer alone.
 - **No failure toast carries its way out.** A failure says what failed and why, and where
   there is something to do it says so in words; none offers the button that does it.
 - **A waiting line shows at once.** Every *Reading …* line and every button's spinner shows in

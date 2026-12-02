@@ -268,7 +268,9 @@ impl IssuesView {
         let selected = self.selected_key();
         let (focus, claim) = match self.page.as_mut() {
             Some(page) => (
-                page.focus.get_or_insert_with(|| cx.focus_handle()).clone(),
+                page.focus
+                    .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone(),
                 std::mem::take(&mut page.claim_focus),
             ),
             None => return hint("No page", cx),
