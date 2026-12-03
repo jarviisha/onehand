@@ -562,6 +562,18 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   while an Issues view is on the file, so the forge's close of an issue left *In review* shows when
   a view is opened, a change is written or the app starts. Syncing in the background means a clock
   of its own for every synced project.
+- **A session that holds an issue says nothing of its progress.** Its turns ending are not the
+  work ending, so the issue stays *In progress* until a person marks it or hands it on.
+- **A session says nothing of the issue it holds.** The issue leads to its session (*Open
+  session*), but the session's header does not lead back to the issue; a task's detail and a board
+  row do.
+- **An older build that rewrites an issues file drops every issue's state and hold.** The open bit
+  is kept as it was, so it reads every issue as open or closed rightly, and the issue reads back
+  here as *New* or *Done*, held by nothing; a run's later report on it is stale. The file has no
+  version an older build checks, so it cannot be told to leave the file alone.
+- **An older build that rewrites the tasks file drops a task's choice to finish its issue.** The
+  task reads back as not finishing, so its run ending done leaves the issue *In review* rather than
+  closing it as *Done*; a person marks it.
 - **A failing forge probe at a board's read reads as no forge.** The board probes for its forge
   once, as it reads the issues, and an entry entering Done carries what that probe found. When it
   failed, an issue kept in step with that forge is closed here as *Done*, and the next sync pushes
