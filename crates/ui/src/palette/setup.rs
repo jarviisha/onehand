@@ -402,7 +402,7 @@ mod tests {
     fn a_segment_pick_is_raised_off_its_track() {
         for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
             let theme = installed(mode);
-            let fills = crate::segment_fills(&theme);
+            let fills = crate::choice::segment_fills(&theme);
             for (surface, fill) in [("page", theme.background), ("dialog", theme.popover)] {
                 let ratio = contrast(fills.track, fill);
                 assert!(ratio >= 1.04, "{name}: track on {surface} {ratio:.3}");

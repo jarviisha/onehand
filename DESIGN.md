@@ -29,8 +29,9 @@ they size.
 
 | Checker | What it is |
 |---|---|
+| api | the only way to draw it is an `onehand_ui` builder or type, so a caller outside `crates/ui` cannot break it; the builder's doc comment says the rule and its tests hold it |
 | lint | a call banned outside a named place, in `clippy.toml` |
-| guard | a scan of the sources, in `crates/app/src/guards.rs`, `guards/visual.rs` and `guards/words.rs` |
+| guard | a scan of the sources, in `crates/app/src/guards.rs`, `guards/visual.rs`, `guards/words.rs` and `guards/seam.rs` |
 | test | a test named here: a view drawn under strain, a contrast, a value |
 | look | the owner opens the changed view in the running app (`make dev` or `make showcase`) from the author's handover (the `ui` skill, *Handing over*); until they have, the rule is unchecked, not passed |
 | owner | taste: a value, a place for a thing; settled in the running app before the documents |
@@ -417,7 +418,7 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 #### T-17 A colour is a theme token, read at the call site
 
 - When: anything is given a colour.
-- Then: `cx.theme()`'s slot named for the role (T-21). A step no slot holds is derived in
+- Then: `cx.palette()`'s slot named for the role (T-21). A step no slot holds is derived in
   `crate::theme` or `onehand_ui::ink` from the slots, with its contrast asserted there, and a
   step between two tokens is mixed perceptually (`mix_oklab`), so both modes derive it by one
   rule. Never a value in a view: a hex literal is a bug even when it looks right, as no theme
@@ -536,16 +537,17 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 
 ## Components
 
-#### C-01 Reuse the library before building
+#### C-01 Draw with `onehand_ui` before building
 
 - When: a control, an overlay or a container is needed.
-- Then: in this order: a builder `.claude/skills/ui/catalog.md` lists, a gpui-component part
-  (`Root`, `DockArea`, `Sidebar`, `Dialog`, `Switch`, `InputState`, `Editor`, `TextView`, gpui's
-  own `list`), a builder of your own. A second place that needs something drawn inline lifts it
-  into a shared builder in that change.
-- Unless: the app owns what the library cannot draw: the transcript renderers, the icon
-  registry, the terminal panel, per-panel zoom and the input surface's popup.
-- Checked by: review.
+- Then: in this order: an `onehand_ui` builder or type (`.claude/skills/ui/catalog.md` maps
+  them), gpui's own elements, a builder of your own. Outside `crates/ui` the component library
+  is not reachable at all; inside it, a gpui-component part comes before a builder of its own. A
+  second place that needs something drawn inline lifts it into a shared builder in that change.
+- Unless: the app owns what the library cannot draw: the transcript renderers, the terminal
+  panel, per-panel zoom and the input surface's popup.
+- Checked by: guard (`only_the_ui_crate_reaches_the_component_library`,
+  `the_ui_crate_exposes_no_library_item`); review for the order.
 
 #### C-02 A button is made by `action`, a field by the field builders
 
@@ -651,12 +653,13 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 #### C-12 Every icon is an SVG from the library's set
 
 - When: an icon is drawn.
-- Then: gpui-component's `IconName`, the library's default subset of Lucide. `crate::icons`
-  holds only what that set cannot draw: shapes picked from the kit's complete Lucide catalog,
-  and brand marks and forks of bundled shapes, synced from `assets/icons/manifest.toml` by
+- Then: an `onehand_ui::Icon`, drawn with `glyph`: the library's default subset of Lucide
+  where it has the shape, else a shape picked from the kit's complete Lucide catalog, or a
+  brand mark or a fork of a bundled shape synced from `assets/icons/manifest.toml` by
   `scripts/sync-icons.sh`. Never a Unicode or emoji glyph. Where the bundled set lacks a shape,
   an approximate icon is accepted.
-- Checked by: review.
+- Checked by: api (an icon is an `Icon`; every one names a path the window serves, test
+  `every_icon_names_a_served_path`); review for the choice of shape.
 
 #### C-13 An icon takes its ink from what it says
 
@@ -668,11 +671,10 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 #### C-14 An icon's size and slot are its role's
 
 - When: an icon stands in a row, a control or a line of text.
-- Then: equivalent roles use the same library size through a shared builder, and an optical
-  correction belongs there. An icon beside text is no taller than that text's line and sits on
-  its centre. Icons down a column share one slot width (`mark_slot`), so the labels after them
-  start on one edge.
-- Checked by: look.
+- Then: an icon beside text takes its line's size, `Glyph::beside_meta` or `beside_chrome`,
+  and an optical correction belongs there. Icons down a column share one slot width
+  (`mark_slot`), so the labels after them start on one edge.
+- Checked by: api for the sizes (no other size is reachable); look for the slot.
 
 #### C-15 An icon is added only when it helps
 

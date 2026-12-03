@@ -21,7 +21,6 @@ mod dock;
 mod field;
 mod icon;
 mod ink;
-pub mod kit;
 mod layout;
 mod lead_row;
 mod list_detail;
@@ -47,9 +46,7 @@ mod tooltip;
 pub mod wait;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
-pub use choice::{
-    SegmentFills, choice, choice_track, picker, segment, segment_fills, switch, warned_picker,
-};
+pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, warned_picker};
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
@@ -99,9 +96,7 @@ pub use parts::{
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
-pub use resize::{
-    Split, SplitPanel, SplitState, edge_handle, h_resizable, seam_line, split_panel, v_resizable,
-};
+pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
 pub use row::{cut_name, mark_slot, row, tree_row};
 pub use row_actions::{HoverSlot, Press, RowAct, hover_slot, row_menu_items, row_more};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
@@ -114,5 +109,5 @@ pub use tabs::{
     Measured, TAB_MAX_W, measure_width, panel_tab_frame, tab_bar, tab_chip, tab_close, tab_select,
     unmeasured,
 };
-pub use toggle::{Locked, labelled_toggle, toggle};
+pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
 pub use tooltip::{lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};

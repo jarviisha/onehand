@@ -82,7 +82,7 @@ impl DockAreaRenderer for DockSkin {
             _ => ("dock-edge-side", HandleEdge::Leading, Axis::Horizontal),
         };
         let resizing = self.resizing.clone();
-        let handle = crate::edge_handle(id, axis, edge)
+        let handle = crate::resize::edge_handle(id, axis, edge)
             .with_appearance(Rc::new(|handle, _, cx| Some(gap_seam(handle, cx))))
             .on_drag(ResizeDock, move |drag, _, _, cx| {
                 cx.stop_propagation();
@@ -154,7 +154,7 @@ impl DockSkin {
 /// centres it. Nothing at rest, as every seam in the app.
 fn gap_seam(handle: &ResizeHandleContext, cx: &App) -> AnyElement {
     let mid = REGION_GAP / 2.;
-    crate::seam_line(handle, cx.palette().ring)
+    crate::resize::seam_line(handle, cx.palette().ring)
         .map(|line| match handle.axis() {
             Axis::Horizontal => line.ml(mid),
             Axis::Vertical => line.mt(mid),

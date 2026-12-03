@@ -2,9 +2,9 @@
 //!
 //! The library moves under the app at every release, and is to be replaced by
 //! one of the owner's own; both are cheap only while one crate names it. These
-//! guards hold that door: no other member may depend on the library, and what
-//! callers still take through the UI crate's temporary `kit` module is listed,
-//! so the list shrinks as each family gets a type of the UI crate's own.
+//! guards hold that door: no other member may depend on the library, and the
+//! UI crate's own surface names none of the library's items, so a caller
+//! never reaches one through it.
 
 use super::{ui_sources, workspace_root};
 
@@ -78,38 +78,76 @@ fn members_naming(crates: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// Each path a source outside the UI crate takes through `onehand_ui::kit`,
-/// braces expanded, sorted and without repeats.
-fn kit_paths_taken() -> Vec<String> {
-    const KIT: &str = "onehand_ui::kit::";
-    let mut out = std::collections::BTreeSet::new();
+/// The library's items a public signature of the UI crate names: a `pub use`
+/// of a library path, or a public function, trait or type alias naming a
+/// library path or a library item its file imports. A tuple struct's private
+/// field, a sealed trait in a private module and the hidden `__private`
+/// module the dock's panel macro expands to are not its surface.
+///
+/// A partial check, as every scan here is: an item reached through a
+/// re-exported module, or named in a signature split across lines past its
+/// first, is not seen.
+fn library_items_exposed_by_ui() -> Vec<String> {
+    const LIBRARY: &[&str] = &["gpui_component::", "gpui_base::", "gpui_kit_assets::"];
+    let mut out = Vec::new();
     for (path, text) in ui_sources() {
-        // This file names the module it watches.
-        if path.contains("/crates/ui/src/") || path.ends_with("guards/seam.rs") {
+        if !path.contains("/crates/ui/src/") || path.ends_with("tests.rs") {
             continue;
         }
-        let mut rest = text.as_str();
-        while let Some(at) = rest.find(KIT) {
-            rest = &rest[at + KIT.len()..];
-            let end = rest
-                .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':' || c == '{'))
-                .unwrap_or(rest.len());
-            let head = &rest[..end];
-            if let Some(open) = head.find('{') {
-                let prefix = &head[..open];
-                let close = rest.find('}').expect("a brace closes");
-                for item in rest[open + 1..close].split(',') {
-                    let item = item.split_whitespace().next().unwrap_or("");
-                    if !item.is_empty() && item != "self" {
-                        out.insert(format!("{prefix}{item}"));
-                    }
+        let mut imported = Vec::new();
+        for statement in text.split(';') {
+            let statement = statement.trim();
+            let Some(body) = LIBRARY.iter().find_map(|lib| {
+                statement
+                    .strip_prefix("use ")
+                    .and_then(|s| s.strip_prefix(*lib))
+            }) else {
+                continue;
+            };
+            for word in body.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+                if word.starts_with(|c: char| c.is_ascii_uppercase()) {
+                    imported.push(word.to_string());
                 }
-            } else {
-                out.insert(head.trim_end_matches(':').to_string());
+            }
+            // `X as _` brings no name in.
+            imported.retain(|name| !body.contains(&format!("{name} as _")));
+        }
+        let mut in_private = false;
+        for line in text.lines() {
+            let code = line.trim_start();
+            if code.starts_with("mod private") || code.starts_with("pub mod __private") {
+                in_private = true;
+            }
+            if in_private && line.starts_with('}') {
+                in_private = false;
+                continue;
+            }
+            if in_private {
+                continue;
+            }
+            let public = [
+                "pub fn ",
+                "pub trait ",
+                "pub type ",
+                "pub use ",
+                "pub const ",
+            ]
+            .iter()
+            .any(|kind| code.starts_with(kind));
+            if !public || code.starts_with("pub use dock::__private") {
+                continue;
+            }
+            let names_library = LIBRARY.iter().any(|lib| code.contains(lib))
+                || imported.iter().any(|name| {
+                    code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .any(|word| word == name)
+                });
+            if names_library {
+                out.push(format!("{path}: {code}"));
             }
         }
     }
-    out.into_iter().collect()
+    out
 }
 
 /// Only the UI crate depends on the component library. Any other member
@@ -125,22 +163,16 @@ fn only_the_ui_crate_reaches_the_component_library() {
     );
 }
 
-/// What callers still take through `onehand_ui::kit` is the listed set. A
-/// family given a type of the UI crate's own leaves the list in that change;
-/// a new path on it is a caller reaching for the library again.
+/// The UI crate's surface names none of the library's items: what the app
+/// draws with is the UI crate's own, so moving to the library's next release,
+/// or to a set of the owner's own, changes the UI crate alone.
 #[test]
-fn kit_paths_taken_are_the_listed_ones() {
-    let taken = kit_paths_taken();
-    let listed: Vec<String> = include_str!("kit_open.txt")
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(str::to_string)
-        .collect();
-    assert_eq!(
-        taken,
-        listed,
-        "update crates/app/src/guards/kit_open.txt to what callers take through onehand_ui::kit:\n{}",
-        taken.join("\n")
+fn the_ui_crate_exposes_no_library_item() {
+    let exposed = library_items_exposed_by_ui();
+    assert!(
+        exposed.is_empty(),
+        "these public items name the component library; give them a type of the UI crate's own:\n{}",
+        exposed.join("\n")
     );
 }
 

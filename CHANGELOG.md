@@ -208,6 +208,12 @@ minor bump may break any of them.
 
 ### The window
 
+- A host's sessions on a project page and the folders in *Add a project on a host* are rows
+  pressed whole: anywhere on the row, or Enter while the keyboard holds it, opens it, a long name
+  is cut before the facts beside it, and a session's acts stay behind its `⋯` and a right-click.
+- Under the window, everything the app draws goes through one crate of its own, so a release of
+  the component library it is built on, or its replacement, changes that crate alone. Nothing is
+  meant to look different.
 - *Reduce motion* in Settings ▸ Appearance holds still what moves on its own: the shimmer over
   what runs, the spinners, and the dialogs, popovers and toasts as they open and close. It is kept
   as `reduce_motion` in `onehand.toml`.

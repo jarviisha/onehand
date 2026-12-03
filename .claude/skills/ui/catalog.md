@@ -7,17 +7,29 @@ This is an implementation inventory. Choose the container through
 [UI patterns](../../../docs/ui-patterns.md#choose-the-container), then find its builder here.
 An existing use may still need migration to the contract; copying it is not a consistency check.
 
-## gpui-component
+## The UI crate is the one door
 
-The app uses the library for: `Button` (always through `action`), `Input` (always through
-`text_input` or `search_input`) and `InputState`, `Textarea` (always through `text_area`), `Switch`
-(always through `toggle`, and locked with `.locked(…)`),
-`Tag`, `Kbd`, `Spinner`, `Tooltip`, `Dialog` (`window.open_dialog`, `window.open_alert_dialog`, with
-`DialogFooter` and `DialogClose`), `Notification` (`window.push_notification`), `PopupMenu` and
-`DropdownMenu` (through the menu builders below), `Popover`, `Scrollbar`, the resizable panels,
-`DockArea` (drawn by `crate::shell::dock_skin`), `Root` and `TextView`; gpui's own `list` draws the transcript. Icons are
-`gpui_component::IconName`; what that set lacks is `crate::icons` (picked from the kit's Lucide
-catalog, or synced through `assets/icons/manifest.toml`).
+Only `crates/ui` depends on gpui-component; every other crate draws with `onehand_ui`, whose
+public items name none of the library's. Each type's rustdoc says its roles; this map says where
+to look.
+
+| Part | Types and builders | Where |
+|---|---|---|
+| Buttons | `Action` (from `action`), its role traits `Quiet`, `Short`, `ShortIcon`, `Tall`, `TallIcon`, `TallLabel`, `Named`, `Refuses` | `button.rs`, `control_size.rs` |
+| Text boxes | `TextBox`, `TextArea`, `CodeBuffer` (handles a view keeps), `BoxEvent`, `on_typed`; drawn by `text_input`, `search_input`, `text_area` (`Field`, `AreaField`), `code_buffer_view` | `field.rs`, `field/boxes.rs` |
+| Icons | `Icon` (every shape the app draws), `glyph`, `glyph_at`, `Glyph::beside_meta`/`beside_chrome`, `Assets` | `icon.rs` |
+| Palette | `cx.palette()` (`Paint`), `Palette`, `Mode`, `set_mode`, `set_mono_family`, `install` | `palette.rs`, `palette/setup.rs` |
+| Layout | `Layout` (`h_flex`, `v_flex`, the weights), `h_flex()`, `v_flex()` | `layout.rs` |
+| Menus | `Menu`, `MenuRow`, `MenuCx`, `MenuBelow`, `Popup`, `ContextMenu`, `Action::menu` | `menu.rs` |
+| Small parts | `Tip`, `KeyCap`/`key_cap_for`, `Waiting` (`spinner`), `Badge`, `progress_ring`, `PromptBubble`, `FloatingSurface`, `SelectionScope` | `parts.rs`, `badge.rs` |
+| Overlays | `Overlays` on `Window` (`toast`, `open_dialog`, `open_alert`, `open_sheet`), `Dialog`, `Alert`, `Sheet`, `Toast`, `dialog_title`, `dialog_footer`, `dialog_close`, `init`, `window_root`, `title_bar`, `hear_key_up` | `overlay.rs`, `toast.rs`, `confirm.rs` |
+| Scrolling, splits | `scrollbar` (`Bar`), `Scrolls`, `scroll_mask`; `h_resizable` (`Split`), `split_panel`, `SplitState` | `surface.rs`, `resize.rs` |
+| Markdown | `MarkdownState`, `MarkdownStyle`, `markdown`, `markdown_view` (`Markdown`) | `prose.rs` |
+| The dock | `Dock`, `Side`, `DockPanel` and `dock_panel!` | `dock.rs` |
+| Rows | `named_row`, `lead_row`, `row`, `tree_row`, `hover_slot`, `RowAct` | `named_row.rs`, `lead_row.rs`, `row.rs`, `row_actions.rs` |
+
+A test in another crate drives a box (`compose`, `type_text`), a window root (`add_root_window`,
+`toasts_shown`) or a part's bounds (`OnLanded`) through `onehand-ui`'s `test-support` feature.
 
 Draw none of these by hand: a `div` that looks like a button, a label, a key cap spelled in text.
 
@@ -37,13 +49,14 @@ Draw none of these by hand: a `div` that looks like a button, a label, a key cap
 | A button whose words are its children | `.accessibility_label(words)` beside `.child(..)`: the library names a button by its `.label` alone, so words drawn as children say nothing to a screen reader (the composer's chips, `tab_select`, a card's answers) | `crates/app/src/chat/composer/card.rs` |
 | A ghost button | `.quiet(cx)`; an icon with no words `.quiet_icon(on, cx)`, the library's ghost marked selected while `on` (the `Quiet` trait, re-exported by `crates/app/src/controls.rs`) | `crates/ui/src/button.rs` |
 | A region's toggle in the title bar (the rail's at the start; the terminal's and the Workbench's at the end, in `toggle_order`) | `panel_toggle`: a `.quiet(cx)` ghost at `.short_icon()` with no fill at rest, open shown by its glyph's ink alone (`foreground` while open, `muted_foreground` while closed), its key in its tooltip | `crates/app/src/shell/frame.rs` |
-| A tooltip on anything that is not a library control | `.tooltip(tip(|window, cx| Tooltip::new(words).build(window, cx)))`: gpui's own tooltip, kept away while a press rests where it landed | `crates/ui/src/tooltip.rs` |
+| A tooltip on anything that is not a library control | `.tooltip(tip(|window, cx| Tip::new(words).build(window, cx)))`: gpui's own tooltip, kept away while a press rests where it landed | `crates/ui/src/tooltip.rs` |
 | A waiting line in place of content | `wait::hold(key, busy, cx, line)`: the line once the read has run a moment, held unseen in its place until then, kept its least over content that came meanwhile; `wait::line` for the three states, `wait::waiting` for a line or a status word that only delays | `crates/ui/src/wait.rs` |
 | A tooltip whose words can run long (a refusing menu row's reason, a title cut short) | `.tooltip(wrapping_tip(words))`: `tip` around words that wrap at a menu's least width; several lines, one under another, `lines_tip(lines)` | `crates/ui/src/tooltip.rs` |
 | A button that can refuse | `.refuses(why)`: refusing while `why` is `Some`, its reason the tooltip; called after the control's own tooltip (the `Refuses` trait, re-exported by `crates/app/src/controls.rs`) | `crates/ui/src/button.rs` |
 | A small label, a badge | `badge(text, tint)`: the library's `Tag` at `radius`, micro words at medium weight on a slim inset, edged in `badge_edge`, in a `Tint`'s fill and ink (`tint(base, cx)` for a hue, `neutral_tint(cx)` for none) | `crates/ui/src/badge.rs` |
 | The name of a thing a person opens or picks, cut where its room ends | `cut_name(id, name)`: one line, cut, said whole in a wrapping tooltip (L-13); the caller gives its share of the line (`flex_1`, a basis) and its weight. Not for a path cut from its start or middle, nor for a row whose own tooltip says more | `crates/ui/src/row.rs` |
 | A mark down a column (an icon, a state's mark, a dot) | `mark_slot(mark)`: one icon wide, centred, so marks share a line and labels an edge | `crates/ui/src/row.rs` |
+| A row pressed whole (a host's session, a folder in a host's browser) | `lead_row(name, &focus, title)`, then `.lead(mark)`, `.facts(element)`, `.tip(words)`, `.opens(press)`, `.acts(what, acts)`: the whole row and Enter (a dialog's own included) open it, its facts kept whole at its line's end | `crates/ui/src/lead_row.rs` |
 | A row's actions shown on hover | `hover_slot(group, shown, child)`, then `.focus(&row_handle)`: a trailing slot keeping its width, visible while the row named `group` is hovered, while the keyboard holds the row, or while `shown` (selected, or its action running). A hidden slot's controls are not tab stops, so the row itself is one | `crates/ui/src/row_actions.rs` |
 | A row's `⋯` and its right-click, one list of acts for both | `RowAct` (`.danger()`, `.refuses(why)`, `.tip(words)`, `.loading(bool)`, `.answer(waits)`), `row_more`, `row_menu_items` (with `context_menu`) | `crates/ui/src/row_actions.rs` |
 | An issue's label | `label_badge(label, cx)`: a badge tinted by the label's kind; `label_tint(label, cx)` the kind's tint, whose ink writes a label inside a line of meta text | `crates/ui/src/badge.rs` |
@@ -62,7 +75,7 @@ Draw none of these by hand: a `div` that looks like a button, a label, a key cap
 | One choice inside a track | `segment(id, label, on, size, cx)`: chosen, a step lighter than the track (`segment_fills`: the page fill by day, `accent` by night) in the prose ink under a tight lift, pressing it changing nothing; unchosen, the muted ink on the track, its hover a step between the track and the pick | `crates/ui/src/choice.rs` |
 | A setting turned on or off | `toggle(id, on)`: the library's `Switch` at `.small()`; with words beside it `labelled_toggle(id, on, words, locked, change, cx)`, the words at `CHROME_TEXT` and flipping it too, since the library letters its own label at 14; with no focus ring a pointer press would leave; `.locked(bool)` for a switch a person cannot flip now | `crates/ui/src/toggle.rs` |
 | A split, or a dock's edge | `h_resizable`, `v_resizable`, `edge_handle`: nothing drawn at rest or under the pointer, one `ring` line while held; `seam_line` for a skin that draws that line elsewhere in its band (the dock area, down the middle of the gap between boxes) | `crates/ui/src/resize.rs` |
-| Rendered Markdown | `no_code_label(view)` on every `TextView`; `unedged_code()` as the style of one with none of its own (a code block is a well, no edge) | `crates/ui/src/prose.rs` |
+| Rendered Markdown | `markdown(id, text)` or `markdown_view(&state)`: code blocks unlabelled unless the caller fills their corner (`code_block_actions`), `MarkdownStyle::unedged()` for a view with no style of its own, `MarkdownStyle::document(rem)` for a document's headings | `crates/ui/src/prose.rs` |
 | A choice between a few views, or a dialog form's few kinds, every one the same width | `switch` (a `segment` per view at `flex_1`, in one track on the `muted` fill with no edge, at the `ControlSize`'s height, its segments held in `SEGMENT_INSET` (3px) and parted `gap_0p5`) | `crates/ui/src/choice.rs` |
 | One of more choices than a switch holds, each at its own width (a setting's values) | `choice_track` (`segment`s in the switch's filled track, inset and parted as a switch's, as wide as its choices, wrapping) | `crates/ui/src/choice.rs` |
 | An agent's setting picked from what it offers (a mode, a model, an effort): a first choice leaving it to what runs, the values, one not offered marked | `setting_row(id, none_label, offered, current, strict, refused, pick, cx)` (a `choice_track`, capped, *N more*) | `crates/app/src/controls/setting_row.rs` |
@@ -124,11 +137,11 @@ How a key and a focus are wired (the rules: UI patterns, *Keys and focus*):
   `QuestionCard`, `PermissionCard`, `ShellRow`): a key without a modifier adds `&& !Input`, and Escape
   `&& !Dialog && !Input`. One key serves one command per region; `validate` refuses the rest.
 - A control bound to one shows its key through the library's lookup, so a rebound key shows:
-  `.tooltip_with_action(tip, &action, None)` on a button, a `Tooltip::new(tip).action(&action,
+  `.tooltip_with_action(tip, &action, None)` on a button, a `Tip::new(tip).action(&action,
   None)` built in `.tooltip(tip(…))` on anything else.
 - An element you draw that takes focus tracks it and rings for the keyboard only:
-  `.track_focus(&handle).focus_visible(|s| s.border_color(cx.theme().ring))`. Esc in a field
-  reaches the view as the library's `gpui_component::input::Escape` action.
+  `.track_focus(&handle).focus_visible(|s| s.border_color(cx.palette().ring))`. Esc a field
+  lets pass reaches the view through `.on_field_escape(…)` (`OnFieldEscape`).
 
 ## Patterns
 

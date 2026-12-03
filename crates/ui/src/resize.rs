@@ -123,7 +123,7 @@ pub fn v_resizable(id: impl Into<ElementId>) -> Split {
 
 /// A lone handle hugging `edge` of its container, for an edge no split owns:
 /// a dock's. What the drag resizes is the caller's.
-pub fn edge_handle<T: 'static, E: 'static + Render>(
+pub(crate) fn edge_handle<T: 'static, E: 'static + Render>(
     id: impl Into<ElementId>,
     axis: Axis,
     edge: HandleEdge,
@@ -141,7 +141,7 @@ fn seam() -> ResizeHandleRenderer {
 /// line while held. Never `None`, which would put the library's own resting
 /// line back. Public for a skin that draws a handle's line somewhere else in
 /// its band (the dock area, down the middle of the gap between boxes).
-pub fn seam_line(handle: &ResizeHandleContext, ink: gpui::Hsla) -> gpui::Div {
+pub(crate) fn seam_line(handle: &ResizeHandleContext, ink: gpui::Hsla) -> gpui::Div {
     div()
         .flex_none()
         .map(|line| match handle.axis() {

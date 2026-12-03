@@ -139,7 +139,7 @@ pub struct SegmentFills {
 /// [`SegmentFills`] from a resolved theme. `pub` for the reason
 /// [`control_fill_of`](crate::control_fill_of) is: the app's contrast test
 /// works from a resolved ramp.
-pub fn segment_fills(theme: &Theme) -> SegmentFills {
+pub(crate) fn segment_fills(theme: &Theme) -> SegmentFills {
     SegmentFills {
         track: theme.muted,
         pick: match theme.mode.is_dark() {
