@@ -75,7 +75,7 @@ impl RenderOnce for CommandBlock {
         let more_below = scroll.max_offset().y - scroll.offset().y.abs() > SCROLL_SLACK;
 
         // Every well's fill, a step off the card it sits in.
-        let well = cx.theme().muted;
+        let well = cx.palette().muted;
         let toggle = (overflows || open).then(|| {
             crate::controls::action(("perm-command-all", key))
                 .quiet(cx)
@@ -135,7 +135,7 @@ impl RenderOnce for CommandBlock {
                                 // column: wrapped, they would renumber
                                 // themselves down the side of the command.
                                 .whitespace_nowrap()
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!("{}", n + 1)),
                         )
                         .child(

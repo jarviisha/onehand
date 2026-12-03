@@ -13,7 +13,8 @@ use gpui::{
 use onehand_core::chat::ConvMeta;
 use onehand_core::rel_time;
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::Paint;
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -287,7 +288,7 @@ impl WorkspacePage {
             })
             .unwrap_or_default();
         let signal = |uid: u64| sessions.get(&uid).and_then(|(signal, _)| *signal);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let warning = crate::theme::status_ink(cx).warning;
         let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let here = window.window_handle();

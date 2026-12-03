@@ -27,6 +27,7 @@ mod menu;
 mod named_row;
 mod notice;
 mod page;
+mod palette;
 mod prose;
 mod resize;
 mod row;
@@ -66,6 +67,10 @@ pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
 pub use page::{page_head, page_search, page_top, surface_title};
+pub use palette::{
+    Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,
+    set_mode, set_mono_family,
+};
 pub use prose::{no_code_label, unedged_code};
 pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};
 pub use row::{cut_name, mark_slot, row, tree_row};

@@ -16,10 +16,11 @@ use gpui::{
 };
 use onehand_core::workflow::{self as core, StepKind};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, IconName};
 use std::path::PathBuf;
 
 /// The least a card takes before the row holds one fewer: room for a name,
@@ -68,8 +69,8 @@ pub(super) fn tone(kind: &StepKind) -> Tone {
 /// The ink a mark of `tone` is drawn in.
 fn tone_ink(tone: Tone, cx: &App) -> gpui::Hsla {
     match tone {
-        Tone::Agent => cx.theme().foreground,
-        Tone::Command => cx.theme().muted_foreground,
+        Tone::Agent => cx.palette().foreground,
+        Tone::Command => cx.palette().muted_foreground,
         Tone::Approval => crate::theme::status_ink(cx).warning,
         Tone::Forge => crate::theme::status_ink(cx).success,
     }
@@ -149,8 +150,8 @@ fn card(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let (ring, raised) = (cx.theme().ring, cx.theme().muted_foreground);
-    let muted = cx.theme().muted_foreground;
+    let (ring, raised) = (cx.palette().ring, cx.palette().muted_foreground);
+    let muted = cx.palette().muted_foreground;
     let key = pick::pick_of(entry);
     let acts = pick::card_acts(entry);
     let more = more_menu(
@@ -366,7 +367,7 @@ pub(super) fn grid_page(
                     ))
                     .child(
                         div()
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .child(core::store::dir().display().to_string()),
                     ),
             )

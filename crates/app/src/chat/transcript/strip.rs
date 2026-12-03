@@ -15,7 +15,8 @@ use onehand_core::chat::ChatItem;
 use onehand_core::chat::activity;
 use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme, IconName};
+use onehand_ui::Paint;
+use onehand_ui::kit::IconName;
 
 // ── activity strip ──────────────────────────────────────────────────────────
 
@@ -291,10 +292,10 @@ fn file_row(
     let shown = onehand_core::chat::activity::display_path(&root, &file.path);
     // The folder is context for the name, so it is a step quieter than it.
     let folder = shown.rfind('/').map_or(0, |at| at + 1);
-    let lit = cx.theme().foreground;
+    let lit = cx.palette().foreground;
     let name_ink = match gone {
-        true => cx.theme().muted_foreground,
-        false => cx.theme().foreground,
+        true => cx.palette().muted_foreground,
+        false => cx.palette().foreground,
     };
     let ink = |color| gpui::HighlightStyle {
         color: Some(color),
@@ -322,7 +323,7 @@ fn file_row(
         .min_w_0()
         .cursor_pointer()
         .text_size(TEXT_SM)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         // **Ink, not a plate**, as every other row in the transcript answers.
         .hover(move |row| row.text_color(lit))
         .on_click({
@@ -348,7 +349,7 @@ fn file_row(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis_start()
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .when(gone, |path| path.line_through())
                 .child(path),
         )
@@ -442,9 +443,9 @@ fn ratio_bar(file: &onehand_core::chat::FileChange, cx: &App) -> gpui::Div {
         .items_center()
         .w(RATIO_W)
         .h(RATIO_H)
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .overflow_hidden()
-        .bg(cx.theme().border)
+        .bg(cx.palette().border)
         .children((file.added > 0).then(|| div().h_full().w(share(file.added)).bg(status.success)))
         .children(
             (file.removed > 0).then(|| div().h_full().w(share(file.removed)).bg(status.danger)),

@@ -19,9 +19,10 @@ use gpui::{
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::kbd::Kbd;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Selectable as _, Sizable as _};
 
 mod keys;
 mod record;
@@ -296,7 +297,7 @@ impl AskForm<'_> {
                     // taken row's, and no frame.
                     .when(
                         !on && cursor == Some(onehand_core::chat::AskRow::Choice(o)),
-                        |row| row.bg(cx.theme().list_hover),
+                        |row| row.bg(cx.palette().list_hover),
                     )
                     // **One child, holding the row's own layout.** A `Button`
                     // wraps what it is given in a content box of its own, so a
@@ -381,16 +382,20 @@ impl AskForm<'_> {
                 .gap_2()
                 .w_full()
                 .pr_3()
-                .rounded(cx.theme().radius)
+                .rounded(cx.palette().radius)
                 .border_1()
                 .border_color(match cursor {
-                    true => cx.theme().ring,
-                    false => cx.theme().input,
+                    true => cx.palette().ring,
+                    false => cx.palette().input,
                 })
-                .child(div().flex_1().min_w_0().child(
-                    // On the well's own fill: the well is the field.
-                    text_area(&state, cx).bg(cx.theme().transparent).border_0(),
-                ))
+                .child(
+                    div().flex_1().min_w_0().child(
+                        // On the well's own fill: the well is the field.
+                        text_area(&state, cx)
+                            .bg(cx.palette().transparent)
+                            .border_0(),
+                    ),
+                )
                 .children(key),
         )
     }
@@ -683,7 +688,7 @@ fn ask_form(
                 .px(CARD_PAD)
                 .pt_2()
                 .when(has_lead, |list| {
-                    list.border_t_1().border_color(cx.theme().border)
+                    list.border_t_1().border_color(cx.palette().border)
                 })
                 .child(BlockingBody {
                     target,
@@ -702,7 +707,7 @@ fn ask_form(
                 .pt_3()
                 .pb_2()
                 .border_t_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.palette().border)
                 .child(row)
         }))
         .child(form.footer(cx).when(has_custom, |foot| foot.border_t_0()));

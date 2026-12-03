@@ -14,7 +14,7 @@ use gpui::{
 };
 use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::text::{TextView, TextViewStyle};
 
 // ── agent answer ────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ pub(super) fn agent(
                 .items_center()
                 .gap_2()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child(copy_turn_button(session, target, cx))
                 .children(closing)
         }))
@@ -88,8 +88,8 @@ pub(super) fn md_view(
                         div()
                             .flex_none()
                             .text_xs()
-                            .font_family(cx.theme().font_family.clone())
-                            .text_color(cx.theme().muted_foreground)
+                            .font_family(cx.palette().font_family.clone())
+                            .text_color(cx.palette().muted_foreground)
                             .child(lang)
                     }))
                     .child(copy_button("copy-code", code.clone(), "Copy the code", cx))
@@ -154,8 +154,8 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
         // restore its filled fallback. Colour alone marks it, because the
         // highlight carries no font family and weight already means bold.
         .inline_code(HighlightStyle {
-            color: Some(crate::theme::hue_ink(cx.theme().blue, cx)),
-            background_color: Some(cx.theme().transparent),
+            color: Some(crate::theme::hue_ink(cx.palette().blue, cx)),
+            background_color: Some(cx.palette().transparent),
             ..HighlightStyle::default()
         })
         // A fenced block sits in the same well as a tool's output: the sunk
@@ -165,8 +165,8 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
                 .max_h(MAX_CODE_BLOCK_H)
                 .overflow_hidden()
                 .p(CODE_BLOCK_PAD)
-                .rounded(cx.theme().radius_lg)
-                .bg(cx.theme().muted)
+                .rounded(cx.palette().radius_lg)
+                .bg(cx.palette().muted)
                 .border_0()
                 .text_size(crate::tokens::CODE_TEXT)
                 .line_height(relative(LEADING)),

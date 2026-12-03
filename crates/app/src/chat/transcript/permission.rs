@@ -17,9 +17,10 @@ use onehand_core::acp::{PermissionWeight, ToolKind};
 use onehand_core::chat::activity;
 use onehand_core::chat::{PermItem, TranscriptItemId};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //
@@ -103,7 +104,7 @@ fn permission_record(
                             .min_w_0()
                             .py(STACK_GAP)
                             .px(FRAME_PAD)
-                            .text_color(cx.theme().foreground)
+                            .text_color(cx.palette().foreground)
                             .child(onehand_core::chat::redact(p.command())),
                     )
                     .children(
@@ -112,10 +113,10 @@ fn permission_record(
                                 .w_full()
                                 .min_w_0()
                                 .border_t_1()
-                                .border_color(cx.theme().border)
+                                .border_color(cx.palette().border)
                                 .py(STACK_GAP)
                                 .px(FRAME_PAD)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!("in {shown}"))
                         }),
                     ),

@@ -3,7 +3,7 @@
 //! Follows the design language's **structure** — the block types, the user's
 //! right-hand bubble against the agent's full-width lane —
 //! while every colour, radius and size comes from
-//! `cx.theme()`. That split is deliberate: the component library's theme is
+//! `cx.palette()`. That split is deliberate: the component library's theme is
 //! this app's look, so no token table is carried anywhere and nothing here can
 //! drift away from the rest of the window.
 //!
@@ -17,8 +17,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod ask;
 mod code_view;
@@ -268,8 +269,8 @@ fn notice(
         }
     };
     let (tone, words) = match past {
-        true => (cx.theme().muted_foreground, cx.theme().muted_foreground),
-        false => (crate::theme::status_ink(cx).danger, cx.theme().foreground),
+        true => (cx.palette().muted_foreground, cx.palette().muted_foreground),
+        false => (crate::theme::status_ink(cx).danger, cx.palette().foreground),
     };
     parts::floating_card(false, cx)
         .h_flex()
@@ -303,7 +304,7 @@ fn notice(
                 // error ran out past the column.
                 .child(div().min_w_0().text_color(words).child(text.to_string()))
                 .children(restart.map(|key| restart_line(key).text_color(words)))
-                .children(detail(cx.theme().muted_foreground)),
+                .children(detail(cx.palette().muted_foreground)),
         )
         .into_any_element()
 }
@@ -319,8 +320,8 @@ fn cut_short(
     cx: &App,
 ) -> gpui::AnyElement {
     let (head, words) = match past {
-        true => (cx.theme().muted_foreground, cx.theme().muted_foreground),
-        false => (cx.theme().foreground, cx.theme().foreground),
+        true => (cx.palette().muted_foreground, cx.palette().muted_foreground),
+        false => (cx.palette().foreground, cx.palette().foreground),
     };
     let button = carry_on.map(|session| {
         let session = session.clone();
@@ -345,7 +346,7 @@ fn cut_short(
                 .flex_none()
                 .h_flex()
                 .items_center()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child(Icon::new(IconName::Info).xsmall()),
         )
         .child(
@@ -400,7 +401,7 @@ fn notice_divider(
     detail: impl Fn(gpui::Hsla) -> Option<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
-    let (ink, rule) = (cx.theme().muted_foreground, cx.theme().border);
+    let (ink, rule) = (cx.palette().muted_foreground, cx.palette().border);
     let line = || div().flex_1().min_w(RULE_MIN_W).h_px().bg(rule);
     div()
         .v_flex()
@@ -505,7 +506,7 @@ fn notice_detail(
                 div()
                     .w_full()
                     .min_w_0()
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .text_size(crate::tokens::CODE_TEXT)
                     .child(detail.to_string()),
             )

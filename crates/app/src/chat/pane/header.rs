@@ -7,7 +7,8 @@ use gpui::{
 };
 use onehand_core::chat::{Chat, ConvMeta};
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme, IconName};
+use onehand_ui::Paint;
+use onehand_ui::kit::IconName;
 use onehand_ui::strip_control;
 use std::path::PathBuf;
 
@@ -272,7 +273,7 @@ impl ChatPane {
                 // name that clips shrinks to nothing: without a floor the
                 // menu read `sleep…` with the window's width to spare.
                 let menu = menu.min_w(BACKGROUND_MENU_MIN_W.to_pixels(window.rem_size()));
-                let muted = cx.theme().muted_foreground;
+                let muted = cx.palette().muted_foreground;
                 let menu = rows.iter().fold(menu, |menu, (id, name, aside)| {
                     let (row_id, label, name, aside) = (
                         gpui::SharedString::from(format!("background-stop-{id}")),
@@ -367,7 +368,7 @@ impl ChatPane {
         let name = div()
             .min_w_0()
             .truncate()
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .font_medium()
             .child(title);
         if !live && project.is_none() {

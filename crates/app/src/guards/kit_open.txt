@@ -1,6 +1,3 @@
-ActiveTheme
-ActiveTheme::theme
-Colorize
 ElementExt
 Icon
 Icon::new
@@ -19,13 +16,6 @@ Root::new
 Selectable
 Sizable
 Sizable::small
-Theme
-Theme::update
-ThemeColor
-ThemeConfig
-ThemeConfigColors
-ThemeMode
-ThemeRegistry
 ThemeStyled
 TitleBar
 TitleBar::window_options

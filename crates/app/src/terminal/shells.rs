@@ -10,7 +10,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
+use onehand_ui::Paint as _;
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 // The keys of a row in the list, keymap commands bound in `ShellRow`, the
 // context only a row of the list carries.
@@ -174,7 +175,7 @@ impl TerminalPanel {
         focus: Vec<FocusHandle>,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
+        let theme = cx.palette();
         let (secondary, ring, info, muted) = (
             theme.secondary,
             theme.ring,
@@ -190,7 +191,7 @@ impl TerminalPanel {
             .h_full()
             // Parted from the grid by a line on the side facing it.
             .border_l_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.palette().border)
             .overflow_y_scroll();
         let (shown, left_out) = shown_rows(rows.len());
         for (i, (row, handle)) in rows.into_iter().zip(focus).take(shown).enumerate() {

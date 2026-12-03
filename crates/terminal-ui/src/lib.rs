@@ -10,7 +10,7 @@ pub mod ansi;
 
 use gpui::{App, AppContext as _, Entity, SharedString, Window};
 use gpui_terminal::{ColorPalette, TerminalConfig, TerminalView};
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use portable_pty::{CommandBuilder, NativePtySystem, PtySize, PtySystem as _};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -226,9 +226,9 @@ pub struct TerminalThemeKey {
 
 impl TerminalThemeKey {
     pub fn current(cx: &App) -> Self {
-        let theme = cx.theme();
+        let theme = cx.palette();
         Self {
-            dark: theme.mode.is_dark(),
+            dark: theme.dark,
             colors: [
                 // The fills a dock's surface has been or could be (the
                 // window's, the well's, the reading surface the panels now
@@ -413,7 +413,7 @@ fn grid_config(font_size: gpui::Pixels, surface: gpui::Hsla, cx: &App) -> Termin
         scrollback: SCROLLBACK,
         font_size,
         colors: terminal_palette(surface, cx),
-        font_family: cx.theme().mono_font_family.to_string(),
+        font_family: cx.palette().mono_font_family.to_string(),
         ..TerminalConfig::default()
     }
 }
@@ -517,8 +517,8 @@ pub fn terminal_palette(surface: gpui::Hsla, cx: &App) -> ColorPalette {
         let c = |v: f32| (v.clamp(0., 1.) * 255.).round() as u8;
         (c(color.r), c(color.g), c(color.b))
     }
-    let t = cx.theme();
-    let a = ansi::of(t.mode.is_dark());
+    let t = cx.palette();
+    let a = ansi::of(t.dark);
     let background = rgb(surface);
     let foreground = rgb(t.foreground);
     let cursor = rgb(t.caret);

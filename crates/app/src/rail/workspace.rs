@@ -8,9 +8,10 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -211,8 +212,8 @@ pub(super) fn new_session_row(
         .h(ROW_H)
         .px_2()
         .gap_2()
-        .rounded(cx.theme().radius)
-        .text_color(cx.theme().foreground)
+        .rounded(cx.palette().radius)
+        .text_color(cx.palette().foreground)
         .font_semibold()
         .tooltip(onehand_ui::tip(move |window, cx| {
             Tooltip::new(hint.clone())
@@ -235,7 +236,7 @@ pub(super) fn new_session_row(
                 .flex_none()
                 .font_normal()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child(onehand_ui::kit::kbd::Kbd::new(key).appearance(false))
         }))
         .child(

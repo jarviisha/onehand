@@ -10,7 +10,8 @@ use gpui::{
 use onehand_core::acp::PlanStatus;
 use onehand_core::chat::{PlanItem, TranscriptItemId};
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::Paint;
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 /// Plan entries drawn before the list is truncated.
 const MAX_TODO_ITEMS: usize = 50;
@@ -35,7 +36,7 @@ pub(super) fn plan(
         .filter(|e| e.status == PlanStatus::Completed)
         .count();
     let hidden = p.entries.len().saturating_sub(MAX_TODO_ITEMS);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // Only the running turn's plan is worked through now.
     let busy = session.read(cx).chat().in_running_turn(target);
 
@@ -102,7 +103,7 @@ pub(super) fn plan(
                                 (PlanStatus::InProgress | PlanStatus::Pending, _) => div()
                                     .min_w_0()
                                     .truncate()
-                                    .text_color(cx.theme().foreground)
+                                    .text_color(cx.palette().foreground)
                                     .child(label(&entry.content, cx)),
                             };
                             div()
@@ -140,7 +141,7 @@ fn label(text: &str, cx: &App) -> StyledText {
 
 /// The ink of what a step sets in backticks.
 fn code_ink(cx: &App) -> gpui::Hsla {
-    crate::theme::hue_ink(cx.theme().blue, cx)
+    crate::theme::hue_ink(cx.palette().blue, cx)
 }
 
 /// `text` without its backticks, and where each backticked span fell in what

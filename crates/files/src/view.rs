@@ -13,8 +13,9 @@ use gpui::{
 use onehand_core::gitstat::{FileChange, GitStatus};
 use onehand_core::tree::{FileTree, TreeEntry};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::menu::ContextMenuExt as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{hint, mark_slot, menu_item, status_ink, status_line, tokens, tree_row};
 use onehand_workbench::{Ask, Asker, Disk};
 use std::collections::{BTreeMap, HashMap};
@@ -368,7 +369,7 @@ fn rows(
     let send = send.map(std::rc::Rc::new);
     let (rows, left_out) = tree.visible_rows(root);
     let on_click = std::rc::Rc::new(on_click);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
 
     let column = div()
         .v_flex()

@@ -13,7 +13,7 @@ use gpui::{
 };
 use onehand_core::project::ProjectId;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -301,7 +301,7 @@ impl BoardPage {
                 )),
                 (None, None) => Some((
                     "Reading the issues…".to_string(),
-                    cx.theme().muted_foreground,
+                    cx.palette().muted_foreground,
                     "board-issues-reading",
                 )),
                 (None, Some(_)) => None,
@@ -370,7 +370,7 @@ fn refusal(
         .justify_center()
         .gap_3()
         .text_size(crate::tokens::CHROME_TEXT)
-        .child(div().text_color(cx.theme().muted_foreground).child(why))
+        .child(div().text_color(cx.palette().muted_foreground).child(why))
         .child(
             crate::controls::action("board-project-settings")
                 .short()

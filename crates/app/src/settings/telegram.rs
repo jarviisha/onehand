@@ -12,7 +12,7 @@ use gpui::{
 };
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
@@ -84,7 +84,7 @@ pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
 /// What the bridge is doing, in the muted ink at rest and the warning ink
 /// when it needs the person; *Try again* once it stopped.
 fn state_line(state: &BridgeState, cx: &App) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let warning = crate::theme::status_ink(cx).warning;
     let (line, ink, stopped) = match state {
         BridgeState::Off => ("Off".to_string(), muted, false),
@@ -127,14 +127,14 @@ fn state_line(state: &BridgeState, cx: &App) -> AnyElement {
 fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let draft = handle.read(cx).telegram_draft();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let ink = crate::theme::status_ink(cx);
     let writing = drive.token_write() == Some(&TokenWrite::Writing);
     let failed = match drive.token_write() {
         Some(TokenWrite::Failed(why)) => Some(format!("The token was not saved: {why}")),
         Some(TokenWrite::Writing) | None => None,
     };
-    let mono = cx.theme().mono_font_family.clone();
+    let mono = cx.palette().mono_font_family.clone();
     let body = match drive.source() {
         Some(TokenSource::Env(name)) => div()
             .text_size(crate::tokens::CHROME_TEXT)
@@ -238,7 +238,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let allowed = drive.allowed().to_vec();
     let draft = handle.read(cx).telegram_draft();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let danger = crate::theme::status_ink(cx).danger;
     let more = allowed.len().saturating_sub(super::pages::LIST_SHOWN);
     let rows = allowed
@@ -318,7 +318,7 @@ fn ignored(handle: &Entity<Shell>, cx: &App) -> Option<AnyElement> {
     if rows.is_empty() {
         return None;
     }
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let rows = rows
         .iter()
         .enumerate()

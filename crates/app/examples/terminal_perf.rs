@@ -54,7 +54,7 @@ fn main() {
                 cx.activate(true);
                 return;
             }
-            onehand_ui::kit::Theme::global_mut(cx).mono_font_family = "Liberation Mono".into();
+            onehand_ui::set_mono_family("Liberation Mono", cx);
             let handle = cx
                 .open_window(
                     gpui::WindowOptions {

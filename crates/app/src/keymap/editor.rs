@@ -108,7 +108,7 @@ impl Render for Editor {
         use crate::settings::{APP, field, lead_section, list_row, list_rows, page_head, section};
 
         let overrides = Shared::global(cx).keymap.clone();
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let danger = crate::theme::status_ink(cx).danger;
         if let Some(index) = self.editing {
             let command = &COMMANDS[index];
@@ -320,7 +320,7 @@ fn keys<'a>(
     if caps.is_empty() {
         return div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(none)
             .into_any_element();
     }

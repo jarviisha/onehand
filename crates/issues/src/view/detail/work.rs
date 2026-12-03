@@ -15,8 +15,9 @@ use gpui::{
 use onehand_core::issues::work::{Mark, OnIssue};
 use onehand_core::task::work::{Act, Next, pull_request_said};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::status_ink;
 use std::rc::Rc;
 
@@ -61,7 +62,7 @@ pub(crate) fn work_mark(
 /// task is in its workflow and what its pull request says once read. `None`
 /// for an issue with nothing to say there.
 pub(super) fn work_line(doing: &Doing, next: &Next, open: bool, cx: &App) -> Option<AnyElement> {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let muted = theme.muted_foreground;
     let warning = status_ink(cx).warning;
     let said_ink = match (next.muted, doing.work.mark(open)) {
@@ -133,7 +134,7 @@ pub(super) fn work_list(
     focus: &[gpui::FocusHandle],
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let left_out = work.earlier_left_out;
     let now = onehand_core::issues::now();
     div()

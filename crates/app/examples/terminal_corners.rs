@@ -6,14 +6,14 @@ use gpui::{
     Pixels, Point, Render, Styled, Window, canvas, div, fill, point, px, size,
 };
 use gpui_terminal::box_drawing::draw_box_character;
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 
 struct Gallery;
 
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         eprintln!("corner_gallery scale_factor={}", window.scale_factor());
-        let theme = cx.theme();
+        let theme = cx.palette();
         let (surface, panel_fill, ink) = (theme.background, theme.muted, theme.foreground);
         let checks = [theme.blue, theme.red];
         div()

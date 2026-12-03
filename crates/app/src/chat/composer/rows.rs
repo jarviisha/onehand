@@ -4,8 +4,9 @@ use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::Button;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, middle_ink};
 
 /// The leading column every popup row's name stands in.
@@ -67,7 +68,7 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         .min_w_0()
         .overflow_hidden()
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         // No border and no ring, on either state. The library leaves a ghost
         // button's border transparent already, so what is turned off here is
         // the focus ring it would draw over the top — a second rectangle around
@@ -75,8 +76,8 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         // an outline would be claiming otherwise.
         .border_0()
         .when(highlighted, |el| {
-            el.bg(cx.theme().accent)
-                .text_color(cx.theme().accent_foreground)
+            el.bg(cx.palette().accent)
+                .text_color(cx.palette().accent_foreground)
         })
 }
 
@@ -111,8 +112,8 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
     // that could never share — the detail and the *name lying beside it on the
     // same line* — is now two whole steps apart.
     let name_ink = match highlighted {
-        true => cx.theme().accent_foreground,
-        false => cx.theme().foreground,
+        true => cx.palette().accent_foreground,
+        false => cx.palette().foreground,
     };
     // The middle step, for the detail and for the type icon. Both are context
     // for the name rather than part of it, and both sit on the same line as it,
@@ -293,7 +294,10 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Bu
 /// name there too.
 fn detail_ink(highlighted: bool, cx: &App) -> gpui::Hsla {
     match highlighted {
-        true => middle_ink(cx.theme().accent_foreground, cx.theme().muted_foreground),
+        true => middle_ink(
+            cx.palette().accent_foreground,
+            cx.palette().muted_foreground,
+        ),
         false => crate::theme::meta_ink(cx),
     }
 }

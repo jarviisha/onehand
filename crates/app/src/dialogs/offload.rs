@@ -102,7 +102,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 .child(
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
-                        .text_color(onehand_ui::kit::ActiveTheme::theme(cx).muted_foreground)
+                        .text_color(onehand_ui::Paint::palette(cx).muted_foreground)
                         .child(about.clone()),
                 )
                 .child(field(

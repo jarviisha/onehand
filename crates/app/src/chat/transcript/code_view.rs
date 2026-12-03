@@ -12,9 +12,10 @@ use crate::tokens::{CHROME_TEXT, CODE_TEXT, LEADING};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, rems};
 use onehand_ui::Layout as _;
+use onehand_ui::Paint;
+use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::text::{TextView, TextViewStyle};
-use onehand_ui::kit::{ActiveTheme, WindowExt as _};
 
 /// The most lines the dialog draws; past it, it says how many it left out
 /// and Copy still takes them all.
@@ -111,7 +112,7 @@ pub(super) fn open(
                         col.child(
                             div()
                                 .text_size(CHROME_TEXT)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!(
                                     "Showing the first {CODE_VIEW_MAX_LINES} of {total} lines. \
                                      Copy takes them all."

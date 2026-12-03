@@ -12,9 +12,10 @@ use gpui::{
 };
 use onehand_core::attachment::AttachmentSource;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
+use onehand_ui::kit::{Icon, Sizable as _};
 
 impl Composer {
     /// The page's card: `agent` the chip picking who runs the session,
@@ -78,7 +79,7 @@ impl Composer {
         // tooltip below it, so neither stands over the other.
         .anchor(gpui::Anchor::BottomLeft);
         let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.theme().ring;
+        let drop_ring = cx.palette().ring;
         let anchors = self.anchors.clone();
         div()
             .debug_selector(|| "page-card".into())
@@ -102,9 +103,9 @@ impl Composer {
             )
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.theme().input)
+            .border_color(cx.palette().input)
             .shadow(lift.clone())
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.palette().radius_lg)
             // A file dragged onto what is being written goes with it, as on a
             // session's card, ringed while it is held over the card.
             .when(!locked, |card| {
@@ -162,7 +163,7 @@ impl Composer {
                     ))
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.theme().transparent)
+                            .bg(cx.palette().transparent)
                             .border_0()
                             .disabled(locked)
                             .on_paste({

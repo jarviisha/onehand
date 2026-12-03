@@ -9,10 +9,10 @@ use onehand_core::issues::drive::Change;
 use onehand_core::issues::template::{self, IssueTemplate};
 use onehand_core::issues::{self, Draft};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Refuses as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::{InputState, TextareaState};
 use onehand_ui::text_area;
@@ -176,7 +176,7 @@ fn templates_row(
     if form.editing.is_some() || !template::fillable(&form.body.read(cx).value(), templates) {
         return None;
     }
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     Some(
         div()
             .h_flex()
@@ -206,7 +206,7 @@ pub(super) fn form_view(
     writing: bool,
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // The one rule core holds a draft to, said above the submit once the
     // person has written something, and the reason the submit refuses.
     let problem = issues::title_problem(&form.title.read(cx).value());

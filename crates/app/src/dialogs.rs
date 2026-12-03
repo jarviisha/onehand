@@ -18,10 +18,11 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -611,7 +612,7 @@ pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
 /// works and what blocks it run together as one paragraph on space alone.
 /// The line sits on a wrapper of the section's own, as a box's rows' does.
 fn sections(groups: impl IntoIterator<Item = AnyElement>, cx: &App) -> gpui::Div {
-    let rule = cx.theme().border;
+    let rule = cx.palette().border;
     div()
         .v_flex()
         .gap_4()
@@ -643,7 +644,7 @@ pub(crate) fn finding_line(
     };
     let (danger, muted) = (
         crate::theme::status_ink(cx).danger,
-        cx.theme().muted_foreground,
+        cx.palette().muted_foreground,
     );
     let (mark, ink) = match finding.blocks {
         true => (IconName::TriangleAlert, danger),
@@ -722,7 +723,7 @@ fn workflow_preview(
     handle: &Entity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let toggle = {
         let handle = handle.clone();
         onehand_ui::fold_toggle("workflow-preview", "Preview", open).on_click(

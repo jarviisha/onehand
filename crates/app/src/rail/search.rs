@@ -11,10 +11,11 @@ use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Anchor, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, div};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
 use onehand_ui::kit::menu::DropdownMenu as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _};
+use onehand_ui::kit::{Icon, IconName, Selectable as _};
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its
 /// own, which opens the workspace menu when pressed and on Enter. It stands at
@@ -36,7 +37,7 @@ pub(crate) fn workspace_control(
         .next()
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
-    let theme = cx.theme();
+    let theme = cx.palette();
     // A letter tile before the name, so the workspace reads as the window's
     // owner rather than one more control in the bar. It stands outside the
     // button: it marks the workspace, and only the name opens its menu. A
@@ -122,11 +123,11 @@ pub(super) fn sessions_header(
         .gap_2()
         // Under the header, so it is also the edge the list scrolls under.
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .text_xs()
         .child(
             div()
-                .text_color(cx.theme().foreground)
+                .text_color(cx.palette().foreground)
                 .font_semibold()
                 .child("Sessions"),
         )

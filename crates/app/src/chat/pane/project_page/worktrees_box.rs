@@ -17,7 +17,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div};
 use onehand_core::project::Project;
 use onehand_core::project::worktrees::WorktreeRow;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -144,7 +144,7 @@ pub(super) fn worktrees_box(
     ));
     let says = onehand_ui::wait::waiting(key, page.worktrees.is_none(), cx);
     let note = note.filter(|_| says || page.worktrees.is_some());
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let said = |line: String| div().text_xs().text_color(muted).child(line);
     let more = more_not_shown(lines.len());
     let none = lines.is_empty() && matches!(page.worktrees, Some(Ok(_)));

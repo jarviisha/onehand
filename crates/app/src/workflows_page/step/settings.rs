@@ -18,9 +18,10 @@ use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::TallIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::Path;
 use std::rc::Rc;
@@ -397,7 +398,7 @@ fn typed_options(
             col.child(
                 div()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("No options set"),
             )
         })

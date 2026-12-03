@@ -12,8 +12,8 @@ use gpui::{
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope};
 use onehand_core::claude_plugins::drive::{Effect, Input, PluginsDrive};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Short as _;
-use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::{InputEvent, InputState};
 use onehand_ui::search_input;
@@ -398,7 +398,7 @@ impl PluginsView {
                                 .pb_1()
                                 .text_xs()
                                 .font_semibold()
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!("Disabled · {}", off.len()))
                                 .into_any_element(),
                         );
@@ -480,14 +480,14 @@ impl PluginsView {
                     .child(
                         div()
                             .v_flex()
-                            .rounded(cx.theme().radius_lg)
+                            .rounded(cx.palette().radius_lg)
                             .border_1()
-                            .border_color(cx.theme().border)
+                            .border_color(cx.palette().border)
                             .overflow_hidden()
                             .children(rows.into_iter().enumerate().map(|(i, row)| {
                                 div()
                                     .when(i > 0, |row| {
-                                        row.border_t_1().border_color(cx.theme().border)
+                                        row.border_t_1().border_color(cx.palette().border)
                                     })
                                     .child(row)
                             })),
@@ -594,9 +594,9 @@ impl PluginsView {
                 .gap_2()
                 .px_3()
                 .py_2()
-                .rounded(cx.theme().radius_lg)
+                .rounded(cx.palette().radius_lg)
                 .border_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.palette().border)
                 .text_size(onehand_ui::tokens::CHROME_TEXT)
                 .child(
                     div()

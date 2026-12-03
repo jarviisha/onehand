@@ -15,11 +15,12 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, tokens, tree_row};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -208,7 +209,7 @@ pub(crate) fn list(
                     .pl(tokens::ROW_INSET)
                     .py_1()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("More documents not shown"),
             )
         });
@@ -236,7 +237,7 @@ fn doc_row(
     let path = row.path.clone();
     let is_dir = row.is_dir;
 
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let mark = Icon::new(match (is_dir, shut) {
         (true, true) => IconName::ChevronRight,
         (true, false) => IconName::ChevronDown,
@@ -315,7 +316,7 @@ pub(crate) fn reader(
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_color(cx.theme().foreground)
+                        .text_color(cx.palette().foreground)
                         .child(match doc {
                             Some(doc) => doc.label.clone(),
                             None => String::new(),
@@ -397,7 +398,7 @@ fn doc_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
                 // sits so near the well that a block filled with it showed only its
                 // padding. Written out, a panel that changes surface again is one
                 // edit in one place rather than a block that quietly disappears.
-                .bg(cx.theme().secondary),
+                .bg(cx.palette().secondary),
         )
         .heading_font_size(|level, rem| rem * tokens::doc_heading(level).0);
     style.heading_base_font_size = rem;

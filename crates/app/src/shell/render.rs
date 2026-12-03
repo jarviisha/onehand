@@ -13,8 +13,9 @@ use gpui::{
 };
 use onehand_core::config::PanelLayout;
 use onehand_ui::Layout;
+use onehand_ui::Paint as _;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ActiveTheme as _, ResizableState, WindowExt as _, resizable_panel};
+use onehand_ui::kit::{ResizableState, WindowExt as _, resizable_panel};
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -78,7 +79,7 @@ impl Render for Shell {
             .w_full()
             .pr(onehand_ui::tokens::REGION_GAP)
             .pb(onehand_ui::tokens::REGION_GAP)
-            .bg(cx.theme().sidebar)
+            .bg(cx.palette().sidebar)
             .child(body);
         let frame = div()
             .size_full()
@@ -247,7 +248,7 @@ impl Render for Shell {
             // mounted here instead, so without this they stand on the app's
             // own surface and read as part of the page behind them.
             .children(self.dialog_up().then(|| {
-                let dim = cx.theme().overlay;
+                let dim = cx.palette().overlay;
                 div().absolute().inset_0().bg(dim)
             }))
             // Above the frame, below the library's own layers: this one is

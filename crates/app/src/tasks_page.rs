@@ -17,7 +17,7 @@ use gpui::{
 };
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -182,7 +182,7 @@ impl TasksPage {
     /// runs: a task moving already refreshes every window.
     fn page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let page = self;
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let roots: Vec<PathBuf> = match &page.filter {
             Some(only) => vec![only.clone()],

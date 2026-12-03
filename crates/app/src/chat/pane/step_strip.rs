@@ -8,8 +8,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
 use onehand_core::task::Approval;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 impl ChatPane {
     /// Where the run driving this session stands: its template's
@@ -27,8 +28,8 @@ impl ChatPane {
     ) -> Option<impl IntoElement + use<>> {
         let uid = self.active?;
         let shown = crate::task::shown(uid, cx)?;
-        let muted = cx.theme().muted_foreground;
-        let foreground = cx.theme().foreground;
+        let muted = cx.palette().muted_foreground;
+        let foreground = cx.palette().foreground;
         let at_step = shown.at;
         let steps = shown.steps.into_iter().enumerate().map(move |(i, label)| {
             div()

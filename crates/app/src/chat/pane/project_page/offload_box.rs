@@ -13,7 +13,7 @@ use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout as _;
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::Path;
 
@@ -90,11 +90,11 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
         failed,
     } = on;
     let name = branch.name.clone();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let line = |text: String, cx: &App| {
         div()
             .text_size(crate::tokens::CHROME_TEXT)
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .child(text)
     };
     let danger = crate::theme::status_ink(cx).danger;
@@ -145,11 +145,11 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
         };
         return Some(branch_box(path, on, cx));
     }
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let line = |text: String, cx: &App| {
         div()
             .text_size(crate::tokens::CHROME_TEXT)
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .child(text)
     };
     let stopped = o
@@ -159,7 +159,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
         .and_then(|s| s.stopped.clone());
     let ink = match stopped.is_some() {
         true => crate::theme::status_ink(cx).warning,
-        false => cx.theme().foreground,
+        false => cx.palette().foreground,
     };
     let moved = o.state.as_ref().map(|s| s.moved).filter(|at| *at > 0);
     let now = onehand_core::chat::now_secs();

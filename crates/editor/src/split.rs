@@ -25,8 +25,9 @@ use gpui::{
     Subscription, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ActiveTheme, ResizableState, resizable_panel};
+use onehand_ui::kit::{ResizableState, resizable_panel};
 use onehand_ui::{ListWidths, Measured, list_detail, measure_width};
 
 /// Where the divider starts, and how far it can be dragged.
@@ -144,7 +145,7 @@ impl Render for CodeView {
                                     // A line down the tree's side facing
                                     // the editor; no fill.
                                     .border_l_1()
-                                    .border_color(cx.theme().border)
+                                    .border_color(cx.palette().border)
                                     .child(self.files.clone()),
                             ),
                     ),

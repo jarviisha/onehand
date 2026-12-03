@@ -10,8 +10,8 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::back_link;
-use onehand_ui::kit::ActiveTheme;
 use std::path::PathBuf;
 
 /// The workflow column's width: room for a field's hint to run a line or
@@ -93,7 +93,7 @@ pub(super) fn editor(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let edge = cx.theme().border;
+    let edge = cx.palette().border;
     let info = || workflow_column(handle, draft, cx);
     let steps = || steps_column(handle, draft, cx);
     // A project the window has open, the one selected first, is where

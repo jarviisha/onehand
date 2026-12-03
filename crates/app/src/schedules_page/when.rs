@@ -12,7 +12,7 @@ use gpui::{
 };
 use onehand_core::schedule::{self, Missed, Overlap};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use onehand_ui::{ControlSize, Tall as _};
 
 /// How many coming times the form shows.
@@ -137,7 +137,7 @@ pub(super) fn when_section(
                     .text_color(meta)
                     .child(
                         div()
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .child(expr),
                     )
                     .child(next)

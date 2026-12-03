@@ -11,7 +11,7 @@ use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
 
@@ -38,7 +38,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .map(|dir| SharedString::from(dir.display().to_string()));
     let named = target.is_some();
     let (muted, danger) = (
-        cx.theme().muted_foreground,
+        cx.palette().muted_foreground,
         crate::theme::status_ink(cx).danger,
     );
 
@@ -73,7 +73,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                     Some(path) => div()
                         .text_xs()
                         .text_color(muted)
-                        .font_family(cx.theme().mono_font_family.clone())
+                        .font_family(cx.palette().mono_font_family.clone())
                         .child(path),
                     None => div()
                         .text_xs()

@@ -16,11 +16,12 @@ use gpui::{
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use onehand_ui::kit::progress::ProgressCircle;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
+use onehand_ui::kit::{Icon, Sizable as _};
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while
@@ -97,7 +98,7 @@ impl Composer {
         };
         let add = self.opens_menu(Overlay::Add, add);
         let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.theme().ring;
+        let drop_ring = cx.palette().ring;
 
         div()
             .v_flex()
@@ -106,9 +107,9 @@ impl Composer {
             .p_1p5()
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.theme().input)
+            .border_color(cx.palette().input)
             .shadow(lift.clone())
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.palette().radius_lg)
             // Held always, so the card's keys reach the input wherever the
             // caret is in the prompt. The list context below is the one that
             // comes and goes.
@@ -189,7 +190,7 @@ impl Composer {
                     // text area draws no fill of its own.
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.theme().transparent)
+                            .bg(cx.palette().transparent)
                             .border_0()
                             .on_paste({
                                 let composer = cx.entity().downgrade();
@@ -399,7 +400,7 @@ pub(in crate::chat) fn status_chip(
     open: bool,
     cx: &App,
 ) -> Button {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     chip(id, false, cx)
         .gap_1p5()
         .child(mark.small().text_color(muted))
@@ -518,7 +519,7 @@ pub(in crate::chat) fn bolt(lit: bool, cx: &App) -> Icon {
         .small()
         .text_color(match lit {
             true => crate::theme::status_ink(cx).warning,
-            false => cx.theme().muted_foreground,
+            false => cx.palette().muted_foreground,
         })
 }
 

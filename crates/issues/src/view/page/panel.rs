@@ -11,9 +11,10 @@ use gpui::{
 };
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{ActiveTheme, IconName};
+use onehand_ui::kit::IconName;
 use onehand_ui::strip;
 use onehand_ui::{action, hint};
 
@@ -56,7 +57,7 @@ impl IssuesView {
         let width = clamp(wanted.unwrap_or(PANEL_W), area);
         let whole = area < width + LIST_MIN;
         let (reference, place) = self.panel_head(cx);
-        let theme = cx.theme();
+        let theme = cx.palette();
         let muted = theme.muted_foreground;
         let mono = theme.mono_font_family.clone();
         // Where the issue stands in the list, and the way to close the panel.
@@ -126,7 +127,7 @@ impl IssuesView {
             Some(Some(line)) => line,
             _ => body,
         };
-        let theme = cx.theme();
+        let theme = cx.palette();
         div()
             .id("issues-page-panel")
             .occlude()

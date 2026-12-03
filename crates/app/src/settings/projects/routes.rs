@@ -8,8 +8,9 @@ use crate::shell::Shell;
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
 use onehand_core::workspace::RoutedCommand;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
+use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon};
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
 
@@ -38,7 +39,7 @@ pub(super) fn routed_commands(
     cx: &App,
 ) -> AnyElement {
     let ink = crate::theme::status_ink(cx);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let more = routes.len().saturating_sub(ROUTES_SHOWN);
     let rows: Vec<AnyElement> = routes
         .iter()

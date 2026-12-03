@@ -16,7 +16,8 @@ use onehand_ui::{Tall as _, TallLabel as _};
 use crate::controls::Named as _;
 use onehand_core::workflow::{GateKind, Place};
 use onehand_ui::Layout;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::Paint;
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod settings;
 
@@ -125,7 +126,7 @@ fn step_row(
     };
     // On the open step's fill the quieter ink is taken under that fill's own.
     let muted = match open {
-        true => onehand_ui::middle_ink(onehand_ui::chosen_ink(cx), cx.theme().muted_foreground),
+        true => onehand_ui::middle_ink(onehand_ui::chosen_ink(cx), cx.palette().muted_foreground),
         false => crate::theme::meta_ink(cx),
     };
     let danger = crate::theme::status_ink(cx).danger;
@@ -145,14 +146,14 @@ fn step_row(
         .gap_3()
         .min_h(onehand_ui::STEP_LINE_H)
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         // The step open beside is marked as a picked row is.
         .map(|row| match open {
             true => row
                 .bg(onehand_ui::chosen_fill(cx))
                 .text_color(onehand_ui::chosen_ink(cx)),
-            false => row.hover(|row| row.bg(cx.theme().list_hover)),
+            false => row.hover(|row| row.bg(cx.palette().list_hover)),
         })
         .on_click(click(handle, move |page, window, cx| {
             page.edit_open_step(window, cx, |d| d.toggle_step(i))
@@ -162,8 +163,8 @@ fn step_row(
             onehand_ui::badge(
                 step.kind.label(),
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -308,8 +309,8 @@ pub(super) fn step_panel(
             onehand_ui::badge(
                 step.kind.label(),
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -509,12 +510,12 @@ pub(super) fn step_panel(
         }
         Kind::Push => div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child("onehand pushes the commit the check passed on, as the run's branch")
             .into_any_element(),
         Kind::PullRequest => div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(
                 "onehand opens a draft pull request from the run's branch, or takes the open one",
             )

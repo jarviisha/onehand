@@ -421,7 +421,7 @@ mod tests {
     /// looks for `.name` across every source at once, so a field whose name is
     /// spelled elsewhere reads as live however dead it is. `StatusInk.danger`
     /// is the sharpest case here: strip every reader of it and five `.danger`
-    /// occurrences remain, from `cx.theme().danger` and the component library's
+    /// occurrences remain, from `cx.palette().danger` and the component library's
     /// own `.danger()` builder. `warning` keeps one that way and `success`
     /// none, so of the one struct in [`ui_sources`] that `dead_code` cannot
     /// reach, this covers one field of three.

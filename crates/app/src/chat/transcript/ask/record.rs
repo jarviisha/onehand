@@ -78,7 +78,7 @@ pub(super) fn ask_record(
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .text_color(cx.theme().muted_foreground)
+                                    .text_color(cx.palette().muted_foreground)
                                     .child(question),
                             )
                             .child(

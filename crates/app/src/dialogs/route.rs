@@ -46,7 +46,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             |shell, window, cx| shell.save_route(window, cx),
         ))
         .content(move |content, window, cx: &mut App| {
-            let muted = onehand_ui::kit::ActiveTheme::theme(cx).muted_foreground;
+            let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let last = offered.len().saturating_sub(1);
             let suggested = (!offered.is_empty()).then(|| {
                 div()

@@ -10,7 +10,7 @@ use gpui::{
 };
 use onehand_core::chat::ConvMeta;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::tooltip::Tooltip;
@@ -61,7 +61,7 @@ const CONTINUED_WORDS: &str = "Continued from";
 /// the text element shapes it when it decides whether to cut.
 fn drawn(text: &str, size: Pixels, window: &Window, cx: &App) -> Pixels {
     let mut style = window.text_style();
-    style.font_family = cx.theme().font_family.clone();
+    style.font_family = cx.palette().font_family.clone();
     let run = style.to_run(text.len());
     (window.text_system())
         .shape_text(text.to_string().into(), size, &[run], None, None)
@@ -461,7 +461,7 @@ impl ChatPane {
         let now = onehand_core::chat::now_secs();
         let rem = window.rem_size() * self.zoom.factor();
         let earlier_least = continued_least(rem, window, cx);
-        let (muted, ring) = (cx.theme().muted_foreground, cx.theme().ring);
+        let (muted, ring) = (cx.palette().muted_foreground, cx.palette().ring);
         let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         // Bounded, and the bound says so below. A project worked in for months
         // has more archives than this page is for.

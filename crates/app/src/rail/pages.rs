@@ -9,8 +9,9 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{Tint, badge, mark_slot};
 
 /// How many page rows the rail draws, each with a focus of its own.
@@ -115,7 +116,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         .h(ROW_H)
         .px_2()
         .gap_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         .relative()
         .track_focus(focus);
@@ -133,7 +134,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         )
         .child(mark_slot(icon.small()))
         .child(div().flex_1().child(label))
-        .children(count.map(|n| badge(n, rail_badge(cx.theme().secondary_foreground, cx))))
+        .children(count.map(|n| badge(n, rail_badge(cx.palette().secondary_foreground, cx))))
         .children(ring.then(|| super::row::key_ring(cx)))
 }
 

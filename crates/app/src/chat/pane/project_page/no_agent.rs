@@ -4,7 +4,7 @@ use super::super::{ChatPane, ChatPaneEvent};
 use crate::controls::Short as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 
 /// What the pane shows while no agent is set up: the line saying so, each
@@ -17,8 +17,8 @@ use onehand_ui::kit::button::ButtonVariants as _;
 /// something is missing; the commands stand in the code face, as a command
 /// line does everywhere else.
 pub(super) fn no_agent(cx: &mut Context<ChatPane>) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
-    let mono = cx.theme().mono_font_family.clone();
+    let muted = cx.palette().muted_foreground;
+    let mono = cx.palette().mono_font_family.clone();
     let on_machine = crate::state::Shared::global(cx).on_machine.clone();
     // An agent already installed is offered rather than explained: the list can
     // be empty with one on the machine (it was emptied, or written while

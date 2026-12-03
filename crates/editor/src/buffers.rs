@@ -14,9 +14,10 @@ use gpui::{
 use onehand_core::editor::{RootEditors, Standing};
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::kit::input::{Editor, EditorState};
 use onehand_ui::kit::popover::Popover;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.
@@ -155,7 +156,7 @@ pub(crate) fn file_bar(
             .p_0()
             // A container's corner over the library's, which draws a
             // popover at a control's.
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.palette().radius_lg)
             .w(TREE_DROPDOWN_W)
             .content(move |_, _, cx| tree_dropdown(tree.clone(), active, on_close.clone(), cx))
     });
@@ -189,7 +190,7 @@ fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App)
         .child(onehand_ui::mark_slot(
             Icon::new(IconName::Close)
                 .small()
-                .text_color(cx.theme().muted_foreground),
+                .text_color(cx.palette().muted_foreground),
         ))
         .child(div().flex_1().min_w_0().truncate().child("Close file"))
         .on_click(move |_, window, cx: &mut App| close(&active, window, cx));
@@ -199,7 +200,7 @@ fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App)
             div()
                 .py_1()
                 .border_b_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.palette().border)
                 .child(head),
         )
         .child(tree)
@@ -231,7 +232,7 @@ fn dirty_dot(cx: &App) -> gpui::Div {
         .size(DIRTY_DOT)
         .flex_none()
         .rounded_full()
-        .bg(cx.theme().warning)
+        .bg(cx.palette().warning)
 }
 
 /// The editor body for the active tab.

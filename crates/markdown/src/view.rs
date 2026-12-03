@@ -7,8 +7,9 @@ use gpui::{
 };
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ActiveTheme, IconName, resizable_panel};
+use onehand_ui::kit::{IconName, resizable_panel};
 use onehand_ui::{
     ListWidths, back_link, hint, list_detail, measure_width, status_ink, status_line,
 };
@@ -517,7 +518,7 @@ impl MarkdownView {
             .size_full()
             // A line down the tree's side facing the document; no fill.
             .border_l_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.palette().border)
             .child(self.list(&root, cx));
         div()
             .flex_1()

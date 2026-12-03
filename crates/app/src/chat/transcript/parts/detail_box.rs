@@ -62,7 +62,7 @@ pub(in crate::chat::transcript) fn detail_box(detail: DetailBox, cx: &App) -> gp
                 .pt_2()
                 .pb_2()
                 .when(has_lines, |head| {
-                    head.border_b_1().border_color(cx.theme().border)
+                    head.border_b_1().border_color(cx.palette().border)
                 })
                 // Clear of Copy in the corner: a control's width in from
                 // the bar's.
@@ -97,8 +97,8 @@ pub(in crate::chat::transcript) fn detail_box(detail: DetailBox, cx: &App) -> gp
                 .absolute()
                 .top(TIGHT_GAP)
                 .right(SCROLLBAR_W)
-                .rounded(cx.theme().radius)
-                .bg(cx.theme().muted)
+                .rounded(cx.palette().radius)
+                .bg(cx.palette().muted)
                 .child(copy_button(("detail-copy", key), text, "Copy this", cx))
         }));
     let foot = box_count(total, drawn, from_end).map(|words| {
@@ -107,7 +107,7 @@ pub(in crate::chat::transcript) fn detail_box(detail: DetailBox, cx: &App) -> gp
             .items_center()
             .gap_2()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(words)
             .children(whole.map(|(text, lang)| {
                 crate::controls::action(("detail-open", key))
@@ -163,14 +163,14 @@ pub(in crate::chat::transcript) fn command_head(command: &str, whole: bool, cx: 
         .child(
             div()
                 .flex_none()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child("$"),
         )
         .child(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_color(cx.theme().foreground)
+                .text_color(cx.palette().foreground)
                 .when(!whole, |text| text.line_clamp(COMMAND_LINES))
                 .child(command.to_string()),
         )

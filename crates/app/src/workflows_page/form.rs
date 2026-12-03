@@ -12,8 +12,9 @@ use crate::settings::{about, field, lead_section, section};
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::workflow::Place;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Tall as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 
 /// The least a field of a pair takes before the pair stacks: a name stays
 /// readable beside its neighbour, or goes under it.
@@ -202,7 +203,7 @@ pub(super) fn message_bar(draft: &super::WorkflowDraft, cx: &App) -> Option<AnyE
     let (icon, base, lines) = if draft.shipped {
         (
             IconName::Info,
-            cx.theme().foreground,
+            cx.palette().foreground,
             vec!["Built in, read-only: duplicate it to change it".to_string()],
         )
     } else {
@@ -223,8 +224,8 @@ pub(super) fn message_bar(draft: &super::WorkflowDraft, cx: &App) -> Option<AnyE
 /// What a prompt may use, a hint in meta text with each variable in mono, so
 /// it reads as something to type.
 pub(super) fn variables_hint(cx: &App) -> impl IntoElement {
-    let muted = cx.theme().muted_foreground;
-    let mono = cx.theme().mono_font_family.clone();
+    let muted = cx.palette().muted_foreground;
+    let mono = cx.palette().mono_font_family.clone();
     let code = |text: &'static str| div().font_family(mono.clone()).child(text);
     div()
         .h_flex()

@@ -11,8 +11,8 @@ use onehand_core::acp::Role;
 use onehand_core::chat::Cards;
 use onehand_core::chat::MODE_SELECTOR;
 use onehand_core::config::AgentFacts;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::Path;
 
@@ -47,7 +47,7 @@ impl ChatPane {
                     .flex_none()
                     .whitespace_nowrap()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("Agent's default")
                     .into_any_element(),
             ];

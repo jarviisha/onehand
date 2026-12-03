@@ -18,8 +18,9 @@ use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
 use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
-use onehand_ui::kit::{ActiveTheme, IconName, IconNamed as _};
+use onehand_ui::kit::{IconName, IconNamed as _};
 use std::path::Path;
 
 mod command;
@@ -187,7 +188,7 @@ pub(super) fn step_row(
             words,
             match ink {
                 StepInk::Danger => crate::theme::status_ink(cx).danger,
-                StepInk::Muted => cx.theme().muted_foreground,
+                StepInk::Muted => cx.palette().muted_foreground,
             },
         )
     });
@@ -196,7 +197,7 @@ pub(super) fn step_row(
     let clock = t
         .running_secs()
         .filter(|secs| *secs >= LONG_STEP_SECS)
-        .map(|secs| row_note(onehand_core::duration(secs), cx.theme().muted_foreground));
+        .map(|secs| row_note(onehand_core::duration(secs), cx.palette().muted_foreground));
     let meta = div()
         .flex_none()
         .h_flex()
@@ -377,7 +378,7 @@ fn detail_frame(
         Detail::Image(bytes) => plain_box(cx).p_3().map(|well| {
             // A recognised signature is no promise the bytes decode, and gpui
             // draws nothing for an image that fails to; both say so the same way.
-            let ink = cx.theme().muted_foreground;
+            let ink = cx.palette().muted_foreground;
             let unrecognized = format!("[unrecognized image, {} bytes]", bytes.len());
             match session.read(cx).image(&bytes) {
                 Some(handle) => {

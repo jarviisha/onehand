@@ -2,7 +2,7 @@
 //! board's alike, so every row dragged in the window looks the same.
 
 use gpui::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div};
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 
 /// The dragged row's own name, on the sidebar's accent. `gpui` wants an
 /// entity here, so this is the smallest one that can carry a string.
@@ -13,11 +13,11 @@ impl Render for DragGhost {
         div()
             .px_2()
             .py_0p5()
-            .rounded(cx.theme().radius)
+            .rounded(cx.palette().radius)
             // Solid, as the ghost floats over whatever it is dragged across.
-            .bg(cx.theme().sidebar_accent)
+            .bg(cx.palette().sidebar_accent)
             .text_size(crate::tokens::CHROME_TEXT)
-            .text_color(cx.theme().sidebar_accent_foreground)
+            .text_color(cx.palette().sidebar_accent_foreground)
             .child(self.0.clone())
     }
 }

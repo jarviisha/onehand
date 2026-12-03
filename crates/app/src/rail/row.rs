@@ -8,10 +8,11 @@ use gpui::{
     ParentElement, Rems, Render, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, rems,
 };
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::Button;
 use onehand_ui::kit::menu::{DropdownMenu as _, PopupMenu};
-use onehand_ui::kit::{ActiveTheme, Icon};
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
 /// push a popup's width around. This is the bound for the one place a name is
@@ -36,7 +37,7 @@ pub(super) const NAME_MIN_W: Rems = rems(6.);
 /// Thinned, as the library thins its hovered sidebar rows, it sank into the
 /// rail it lies on.
 pub(super) fn hover_fill(cx: &App) -> Hsla {
-    cx.theme().sidebar_accent
+    cx.palette().sidebar_accent
 }
 
 /// The fill of the row that is chosen, the session on screen or the project
@@ -60,7 +61,7 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
         false => {
             let hover = hover_fill(cx);
             row.hover(move |row| row.bg(hover))
-                .text_color(cx.theme().sidebar_foreground)
+                .text_color(cx.palette().sidebar_foreground)
         }
     }
 }
@@ -71,13 +72,13 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
 /// paired with its fill, and its meta line the step between that and muted,
 /// so the line stays a step under the name there too.
 pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     match chosen {
         true => {
             let ink = onehand_ui::chosen_ink(cx);
             (ink, onehand_ui::middle_ink(ink, muted))
         }
-        false => (cx.theme().sidebar_foreground, muted),
+        false => (cx.palette().sidebar_foreground, muted),
     }
 }
 
@@ -88,9 +89,9 @@ pub(crate) fn key_ring(cx: &App) -> Div {
     div()
         .absolute()
         .inset_0()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .border_1()
-        .border_color(cx.theme().ring)
+        .border_color(cx.palette().ring)
 }
 
 /// The two opaque fills a rail row can be showing: at rest, and under the
@@ -99,7 +100,7 @@ pub(crate) fn key_ring(cx: &App) -> Div {
 pub(super) fn row_surfaces(chosen: bool, cx: &App) -> (Hsla, Hsla) {
     match chosen {
         true => (chosen_fill(cx), chosen_fill(cx)),
-        false => (cx.theme().sidebar, hover_fill(cx)),
+        false => (cx.palette().sidebar, hover_fill(cx)),
     }
 }
 

@@ -401,7 +401,7 @@ fn a_colour_is_written_in_the_palette_alone() {
     let mut palette = 0;
     let mut offenders = Vec::new();
     for (path, lines) in production() {
-        let home = path.ends_with("crates/app/src/theme.rs")
+        let home = path.ends_with("crates/ui/src/palette/setup.rs")
             || path.ends_with("crates/terminal-ui/src/ansi.rs");
         for (n, line) in lines {
             if line.trim_start().starts_with("//") {
@@ -527,7 +527,7 @@ fn a_size_is_written_once_in_a_constant() {
 /// lines reads as the source has it.
 fn census_of(path: &str, lines: &[(usize, String)]) -> Vec<String> {
     let tokens = path == "crates/ui/src/tokens.rs";
-    let palette = path == "crates/app/src/theme.rs";
+    let palette = path == "crates/ui/src/palette/setup.rs";
     let mut out = Vec::new();
     let mut item: Option<String> = None;
     for (_, line) in lines {

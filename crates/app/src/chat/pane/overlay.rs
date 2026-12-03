@@ -7,7 +7,7 @@ use crate::chat::transcript::{self};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, Window, div};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 
 /// The gap between the overlay's slots: the cards and the composer.
 const COLUMN_GAP: gpui::Rems = gpui::rems(0.5);
@@ -80,7 +80,7 @@ impl ChatPane {
                         .text_center()
                         .text_xl()
                         .font_weight(crate::tokens::TITLE_WEIGHT)
-                        .text_color(cx.theme().foreground)
+                        .text_color(cx.palette().foreground)
                         .child(super::greeting::GREETING),
                 )
             })

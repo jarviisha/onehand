@@ -12,8 +12,8 @@ use onehand_core::board::line::{EntryAct, Line};
 use onehand_core::board::offers::{Offer, Standing, offers};
 use onehand_core::board::{BOARD_SHOWN, Board, Entry, Work};
 use onehand_core::project::ProjectId;
+use onehand_ui::Paint as _;
 use onehand_ui::RowAct;
-use onehand_ui::kit::ActiveTheme as _;
 use std::rc::Rc;
 
 /// An issue's row under the pointer. A type of the board's own, as gpui
@@ -39,7 +39,7 @@ impl BoardPage {
     ) -> Vec<gpui::AnyElement> {
         let view = crate::task::board_view(id, cx);
         let (muted, warning) = (
-            cx.theme().muted_foreground,
+            cx.palette().muted_foreground,
             crate::theme::status_ink(cx).warning,
         );
         // What the rows need of the issues, taken out first so the rows can
@@ -133,7 +133,7 @@ impl BoardPage {
                     cx,
                 )
                 .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
-                    true => style.bg(cx.theme().list_hover),
+                    true => style.bg(cx.palette().list_hover),
                     false => style,
                 })
                 .on_drop(move |drag: &EntryDrag, window, cx| to(drag.issue, window, cx))
@@ -161,7 +161,7 @@ impl BoardPage {
                 },
                 cx,
             )
-            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.theme().list_hover))
+            .drag_over::<EntryDrag>(|style, _, _, cx| style.bg(cx.palette().list_hover))
             .on_drop({
                 let id = id.clone();
                 move |drag: &EntryDrag, window, cx| {
@@ -228,7 +228,7 @@ impl BoardPage {
                 count: entries.len(),
                 said: entries.len().to_string().into(),
                 rows: drawn,
-                note: empty.then(|| (BACKLOG_EMPTY.to_string(), cx.theme().muted_foreground)),
+                note: empty.then(|| (BACKLOG_EMPTY.to_string(), cx.palette().muted_foreground)),
                 control: Some(super::add::add_issue(id, picks, cx)),
                 scroll: self.column_scroll(&ColumnKey::Backlog),
                 key: ColumnKey::Backlog,
@@ -236,7 +236,7 @@ impl BoardPage {
             cx,
         )
         .drag_over::<EntryDrag>(move |style, _, _, cx| match empty {
-            true => style.bg(cx.theme().list_hover),
+            true => style.bg(cx.palette().list_hover),
             false => style,
         })
         .on_drop(to_backlog(id, None))
@@ -592,7 +592,7 @@ fn place(id: &ProjectId, issue: u64, to: Option<String>, before: Option<u64>) ->
 /// takes. None for the issues of `still`, which a drop there leaves where
 /// they are.
 fn drop_line(group: SharedString, still: Vec<u64>, cx: &App) -> gpui::Div {
-    let ring = cx.theme().ring;
+    let ring = cx.palette().ring;
     div()
         .can_drop(move |dragged, _, _| {
             (dragged.downcast_ref::<EntryDrag>()).is_some_and(|drag| !still.contains(&drag.issue))

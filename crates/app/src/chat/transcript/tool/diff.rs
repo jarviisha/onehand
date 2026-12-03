@@ -65,13 +65,13 @@ pub(super) fn diff_detail(
         let session = session.clone();
         return plain_box(cx)
             .p_3()
-            .font_family(cx.theme().font_family.clone())
+            .font_family(cx.palette().font_family.clone())
             .child(
                 div()
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child(format!("Large diff · {changed} changed lines, not drawn"))
                     .child(div().flex_1())
                     .child(
@@ -118,7 +118,7 @@ pub(super) fn diff_detail(
     // A diff loaded past the large-diff bound can be put away again.
     let head = (changed > LARGE_DIFF).then(|| {
         super::fold_link(session, target, "Put the large diff away", cx)
-            .font_family(cx.theme().font_family.clone())
+            .font_family(cx.palette().font_family.clone())
             .into_any_element()
     });
     detail_box(
@@ -190,11 +190,11 @@ pub(crate) fn diff_rows(
     cx: &App,
 ) -> Vec<gpui::AnyElement> {
     let status = crate::theme::status_ink(cx);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // A changed line's wash: its hue mixed into the well it lies in, one solid
     // step rather than the hue thinned over whatever is under it.
-    let wash = |base| onehand_ui::tint_over(base, cx.theme().muted, cx.theme().foreground).fill;
-    let (added, removed) = (wash(cx.theme().green), wash(cx.theme().red));
+    let wash = |base| onehand_ui::tint_over(base, cx.palette().muted, cx.palette().foreground).fill;
+    let (added, removed) = (wash(cx.palette().green), wash(cx.palette().red));
     let mut out = Vec::new();
     let mut number = 1usize;
     for line in hunks {
@@ -252,7 +252,7 @@ pub(crate) fn diff_rows(
                 .child(
                     div()
                         .whitespace_nowrap()
-                        .text_color(cx.theme().foreground)
+                        .text_color(cx.palette().foreground)
                         .child(text.clone()),
                 )
                 .into_any_element(),

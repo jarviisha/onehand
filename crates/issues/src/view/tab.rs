@@ -11,8 +11,9 @@ use gpui::{
 };
 use onehand_core::issues::Issues;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ActiveTheme, resizable_panel};
+use onehand_ui::kit::resizable_panel;
 use onehand_ui::{ListWidths, back_link, list_detail};
 use std::path::Path;
 
@@ -62,7 +63,7 @@ impl IssuesView {
                                     // A line down the list's side facing
                                     // the issue, as on the Files tree.
                                     .border_r_1()
-                                    .border_color(cx.theme().border)
+                                    .border_color(cx.palette().border)
                                     .child(list),
                             ),
                     )

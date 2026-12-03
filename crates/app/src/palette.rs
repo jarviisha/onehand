@@ -19,9 +19,10 @@ use gpui::{
     Styled as _, Subscription, WeakFocusHandle, Window, actions, div,
 };
 use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::h_flex;
 use onehand_ui::kit::input::{InputEvent, InputState};
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 
@@ -333,7 +334,7 @@ fn list(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
         .enumerate()
         .map(|(i, hit)| row(i, hit, i == cursor, cx))
         .collect();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let note = match (total, commands) {
         (0, true) => Some("No command matches".to_string()),
         (0, false) => Some("No session or project matches".to_string()),

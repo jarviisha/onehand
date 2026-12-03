@@ -19,7 +19,7 @@ impl ChatPane {
     /// under two turning marks. In the ink of the fold lines above it, which
     /// is enough for a clock.
     fn working_strip(&self, session: &Entity<ChatSession>, cx: &App) -> gpui::AnyElement {
-        use onehand_ui::kit::ActiveTheme as _;
+        use onehand_ui::Paint as _;
         let chat = &session.read(cx).chat();
         let running = chat
             .items
@@ -44,7 +44,7 @@ impl ChatPane {
                 div()
                     .flex_none()
                     .whitespace_nowrap()
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .child(onehand_core::duration(elapsed))
                     .into_any_element(),
             );
@@ -93,7 +93,7 @@ impl ChatPane {
             .items_center()
             .gap_2()
             .text_size(transcript::TEXT_SM)
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             // In the slot a row's arrow stands in, so the clock begins on the
             // axis the rows above it read on: a mark for what the turn is
             // doing, which never turns.
@@ -481,8 +481,9 @@ impl ChatPane {
 /// while it waits on them, a pen while it writes, the network while it
 /// connects.
 fn activity_mark(activity: TurnActivity, cx: &App) -> gpui::AnyElement {
-    use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
-    let muted = cx.theme().muted_foreground;
+    use onehand_ui::Paint as _;
+    use onehand_ui::kit::{Icon, IconName, Sizable as _};
+    let muted = cx.palette().muted_foreground;
     let (icon, ink) = match activity {
         TurnActivity::Connecting => (Icon::new(IconName::Network), muted),
         TurnActivity::Approval | TurnActivity::Answer => (
@@ -543,13 +544,13 @@ fn record_segment(
     content: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
-    use onehand_ui::kit::ActiveTheme as _;
-    let radius = cx.theme().radius_lg;
+    use onehand_ui::Paint as _;
+    let radius = cx.palette().radius_lg;
     div()
         .w_full()
         .min_w_0()
         .px_3()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .border_x_1()
         .map(|box_| match first {
             true => box_.border_t_1().rounded_t(radius).pt_2(),

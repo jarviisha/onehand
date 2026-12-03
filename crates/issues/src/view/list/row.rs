@@ -11,7 +11,7 @@ use gpui::{
 use onehand_core::issues::work::Mark;
 use onehand_core::issues::{self, LocalIssue};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::{middle_ink, row as row_surface, status_ink};
 
 impl IssuesView {
@@ -27,7 +27,7 @@ impl IssuesView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let number = issue.number();
-        let theme = cx.theme();
+        let theme = cx.palette();
         // On the selected fill the quieter ink is taken under that fill's
         // own, so it stays a step quieter there rather than sinking into it.
         let muted = match selected {

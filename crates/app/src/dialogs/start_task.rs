@@ -109,7 +109,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 )
                 .into_any_element(),
             };
-            let muted = onehand_ui::kit::ActiveTheme::theme(cx).muted_foreground;
+            let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let body = div()
                 .track_focus(&focus)
                 .v_flex()
@@ -190,7 +190,7 @@ fn finishes_tick(
     cx: &App,
 ) -> gpui::Div {
     let weak = weak.clone();
-    let muted = onehand_ui::kit::ActiveTheme::theme(cx).muted_foreground;
+    let muted = onehand_ui::Paint::palette(cx).muted_foreground;
     div()
         .v_flex()
         .gap_1()

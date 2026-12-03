@@ -14,9 +14,10 @@ use gpui::{
     App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, relative, rems,
 };
 use onehand_ui::Layout as _;
+use onehand_ui::Paint;
+use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::text::{TableData, TextView};
-use onehand_ui::kit::{ActiveTheme, WindowExt as _};
 
 /// The most rows the dialog draws; past it, it says how many it left out and
 /// Copy still takes them all.
@@ -64,7 +65,7 @@ pub(super) fn open(table: &TableData, window: &mut Window, cx: &mut App) {
                         col.child(
                             div()
                                 .text_size(CHROME_TEXT)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!(
                                     "Showing the first {TABLE_VIEW_MAX_ROWS} of {rows} rows. \
                                      Copy takes them all."

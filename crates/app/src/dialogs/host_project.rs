@@ -21,10 +21,11 @@ use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::TallIcon as _;
+use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
-use onehand_ui::kit::{ActiveTheme as _, IconName};
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -221,7 +222,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         Way::Clone => "Clone",
     };
     let danger = crate::theme::status_ink(cx).danger;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // What it waits on, said where its failures are, with what ends it.
     // Only while the host is waited on for some: once the wait ends, the
     // form is attaching again.
@@ -456,9 +457,9 @@ fn folder_list(
     shell: &WeakEntity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let ring = cx.theme().ring;
+    let ring = cx.palette().ring;
     let danger = crate::theme::status_ink(cx).danger;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let meta = |line: String| div().text_xs().text_color(muted).truncate().child(line);
     let listed = !browse.at.as_os_str().is_empty();
     let row = |id: usize, name: String, to: PathBuf| {

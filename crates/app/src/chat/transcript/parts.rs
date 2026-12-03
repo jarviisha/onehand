@@ -16,11 +16,12 @@ use gpui::{
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::Button;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
 use onehand_ui::kit::tag::Tag;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -234,7 +235,7 @@ pub(super) fn show_more(
         .quiet(cx)
         .short()
         .flex_none()
-        .font_family(cx.theme().font_family.clone())
+        .font_family(cx.palette().font_family.clone())
         .label(label.into())
 }
 
@@ -258,7 +259,7 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
 /// the one the rail marks a running session with. Not `link`, which the
 /// library draws in the prose ink.
 pub(in crate::chat) fn accent(cx: &App) -> gpui::Hsla {
-    cx.theme().info
+    cx.palette().info
 }
 
 /// A disclosure's arrow: one shape that turns as its block opens, so opening
@@ -304,7 +305,7 @@ pub(super) fn fold_line(
     open: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let lit = cx.theme().foreground;
+    let lit = cx.palette().foreground;
     div()
         .id(id)
         .h_flex()
@@ -313,7 +314,7 @@ pub(super) fn fold_line(
         .min_w_0()
         .cursor_pointer()
         .text_size(TEXT_SM)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .hover(move |line| line.text_color(lit))
         // The arrow whatever the block is doing: what runs is told by its
         // words, so nothing in this slot changes as it settles.
@@ -554,13 +555,13 @@ pub(in crate::chat) fn floating_card(pinned: bool, cx: &App) -> gpui::Div {
     // one place in the app that cannot afford it.
     let fill = match pinned {
         true => crate::theme::raised(cx),
-        false => cx.theme().background,
+        false => cx.palette().background,
     };
     div()
         .w_full()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .bg(fill)
         .when(pinned, |card| card.shadow(crate::theme::composer_lift(cx)))
 }
@@ -601,7 +602,7 @@ pub(super) fn card_head(
         .px(CARD_PAD)
         .py_2p5()
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .children(mark.map(|mark| mark.small().flex_none()))
         .child(
             div()
@@ -680,7 +681,7 @@ pub(crate) fn line_counts(added: usize, removed: usize, cx: &App) -> Option<gpui
             .gap(TIGHT_GAP)
             .flex_none()
             .whitespace_nowrap()
-            .font_family(cx.theme().mono_font_family.clone())
+            .font_family(cx.palette().mono_font_family.clone())
             .children(
                 (added > 0).then(|| div().text_color(status.success).child(format!("+{added}"))),
             )
@@ -726,7 +727,7 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
 /// struck words already say which way.
 pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> Tag {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let edge = onehand_ui::badge_edge(onehand_ui::Tint {
         fill: theme.secondary,
         ink: theme.secondary_foreground,

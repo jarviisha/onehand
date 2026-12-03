@@ -23,7 +23,7 @@ use gpui::{
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, StyleRefinement,
     Styled as _, WeakEntity, Window, canvas, div, prelude::FluentBuilder as _,
 };
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use onehand_ui::kit::base::{HandleEdge, ResizeHandleContext};
 use onehand_ui::kit::dock::{
     DockArea, DockAreaRenderer, DockContext, DockEvent, DockPlacement, PanelId, TabGroupContext,
@@ -154,7 +154,7 @@ impl DockSkin {
 /// centres it. Nothing at rest, as every seam in the app.
 fn gap_seam(handle: &ResizeHandleContext, cx: &App) -> AnyElement {
     let mid = REGION_GAP / 2.;
-    onehand_ui::seam_line(handle, cx.theme().ring)
+    onehand_ui::seam_line(handle, cx.palette().ring)
         .map(|line| match handle.axis() {
             Axis::Horizontal => line.ml(mid),
             Axis::Vertical => line.mt(mid),

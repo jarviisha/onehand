@@ -16,10 +16,11 @@ type RowMenu = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> Pop
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
 use onehand_workbench::Ask;
 
@@ -52,7 +53,7 @@ impl PluginsView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.theme();
+        let theme = cx.palette();
         let (muted, ring, hover) = (theme.muted_foreground, theme.ring, theme.list_hover);
         let on_here = plugin.in_force(Scope::Local);
         let busy = self.drive.busy().is_some();
@@ -101,7 +102,7 @@ impl PluginsView {
                 .id(("plugin-version", i))
                 .flex_none()
                 .text_size(onehand_ui::tokens::CODE_TEXT)
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .text_color(onehand_ui::meta_ink(cx))
                 .child(shown)
                 .when_some(full, |v, full| {
@@ -431,7 +432,7 @@ impl PluginsView {
         catalog: &Catalog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (muted, ring) = (cx.theme().muted_foreground, cx.theme().ring);
+        let (muted, ring) = (cx.palette().muted_foreground, cx.palette().ring);
         let busy = self.drive.busy().is_some();
         let installed = catalog.installed.iter().find(|p| p.id == plugin.id);
         // A change still running on this row keeps its spinner in sight with

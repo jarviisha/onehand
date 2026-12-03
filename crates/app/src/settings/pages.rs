@@ -8,7 +8,7 @@ use gpui::{
 };
 use onehand_core::config::Appearance;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -125,7 +125,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             about("Where onehand keeps this workspace"),
             div()
                 .min_w_0()
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .text_xs()
                 .child(storage),
             cx,
@@ -172,7 +172,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
 /// A list of rows, since the list is meant to grow and a connection is a fact
 /// about the machine rather than about any one feature.
 pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let ink = crate::theme::status_ink(cx);
     let checking = crate::accounts::checking(cx);
     // ponytail: read when the page is drawn, so it goes stale while nothing
@@ -273,11 +273,11 @@ fn outside_section(cx: &App) -> AnyElement {
             .flex_wrap()
             .gap_1()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child("Socket")
             .child(
                 div()
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .child(socket.display().to_string()),
             ),
     )

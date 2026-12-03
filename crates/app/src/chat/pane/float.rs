@@ -17,8 +17,9 @@ use gpui::{
 };
 use onehand_core::chat::Standing;
 use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{ActiveTheme as _, IconName};
+use onehand_ui::kit::IconName;
 
 gpui::actions!(subagent_float, [CloseSubagent]);
 
@@ -132,7 +133,7 @@ impl ChatPane {
         let at = beside.iter().position(|seen| *seen == key).unwrap_or(0);
         let previous = at.checked_sub(1).map(|ix| beside[ix]);
         let next = beside.get(at + 1).copied();
-        let theme = cx.theme();
+        let theme = cx.palette();
         let muted = theme.muted_foreground;
         let standing = chat.standing(card);
         let (word, ink) = (

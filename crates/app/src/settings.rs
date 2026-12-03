@@ -12,8 +12,9 @@ use gpui::{
 };
 use onehand_core::config::{AgentSpec, Preset};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod agents;
 pub(crate) mod hosts;
@@ -243,8 +244,8 @@ pub(crate) fn page_head(
             onehand_ui::badge(
                 scope,
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -253,7 +254,7 @@ pub(crate) fn page_head(
             div()
                 .min_w_0()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .text_color(onehand_ui::meta_ink(cx))
                 .child(about),
         )
@@ -272,9 +273,9 @@ pub(crate) fn section(title: Option<&'static str>, about: Option<SharedString>, 
         .gap_4()
         .w_full()
         .p_4()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().border);
+        .border_color(cx.palette().border);
     match title {
         Some(title) => group.child(group_head(title, about, cx)),
         None => group,
@@ -301,7 +302,7 @@ fn group_head(title: &'static str, about: Option<SharedString>, cx: &App) -> Div
             head.child(
                 div()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child(about),
             )
         })
@@ -345,7 +346,7 @@ pub(crate) fn list_row(
                 .children(about.map(|about| {
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(about)
                 })),
         )
@@ -370,7 +371,7 @@ pub(crate) fn more_not_shown(more: usize, cx: &App) -> Option<Div> {
     (more > 0).then(|| {
         div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(format!("{more} more not shown"))
     })
 }
@@ -490,7 +491,7 @@ fn nav_row(
         .w_full()
         .h(NAV_ROW_H)
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         .relative()
         .track_focus(focus)
@@ -747,7 +748,7 @@ fn settings(
 /// The nav column: a row per page, and the build at its foot. `alone`, it
 /// takes the whole room, as a list shown without its detail does.
 fn settings_nav(nav: Vec<AnyElement>, alone: bool, cx: &App) -> impl IntoElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     div()
         .id("settings-nav")
         .debug_selector(|| "settings-nav".into())

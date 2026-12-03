@@ -13,9 +13,10 @@ use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Selectable as _, Sizable as _};
 
 /// How far the cut end of the tray fades out over the chips it hides.
 const TRAY_FADE: Rems = rems(3.);
@@ -365,7 +366,7 @@ impl Composer {
                         div()
                             .flex_none()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(format!("{left} more not shown"))
                     }))
                 })
@@ -391,7 +392,7 @@ impl Composer {
         room: gpui::Pixels,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let danger = crate::theme::status_ink(cx).danger;
         let hidden = self
             .attachments

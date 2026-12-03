@@ -11,7 +11,7 @@ use gpui::{
 };
 use onehand_core::chat::ConvMeta;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 
 /// How many past conversations a session's resume picker offers before the
@@ -101,7 +101,7 @@ impl ChatPane {
                     .children((older > 0).then(|| {
                         div()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(format!("{older} older not shown"))
                     }))
                     .child(
@@ -142,7 +142,7 @@ fn conversation_card(
                 .child(
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(subtitle),
                 ),
         )

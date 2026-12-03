@@ -12,8 +12,8 @@ use gpui::{
 };
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
 use onehand_ui::Layout;
+use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::ActiveTheme as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{action, hint, status_ink, status_line};
 use onehand_workbench::{Ask, Asker};
@@ -230,7 +230,7 @@ impl Render for NeovimView {
             .v_flex()
             .child(body)
             .children(failed.map(|status| status_line(status, status_ink(cx).danger)))
-            .children(locked.map(|why| status_line(why, cx.theme().muted_foreground)))
+            .children(locked.map(|why| status_line(why, cx.palette().muted_foreground)))
     }
 }
 

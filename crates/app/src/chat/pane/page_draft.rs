@@ -13,8 +13,8 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::{Path, PathBuf};
 
@@ -337,7 +337,7 @@ impl ChatPane {
                     div()
                         .min_w_0()
                         .truncate()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(format!("Continues “{}”", carried.title)),
                 )
                 .child(onehand_ui::labelled_toggle(
@@ -503,7 +503,7 @@ impl ChatPane {
         let busy = kept.and_then(|kept| kept.busy.clone());
         let failure = kept.and_then(|kept| kept.failure.clone());
         let ink = crate::theme::status_ink(cx);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let branch = self.page_branch.read(cx).value().trim().to_string();
         let invalid = (start == StartIn::NewWorktree && !branch.is_empty())
             .then(|| onehand_core::worktree::validate_branch(&branch).err())

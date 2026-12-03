@@ -14,11 +14,12 @@ use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_core::task::work::Held;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
     ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,
@@ -93,7 +94,7 @@ pub(super) fn issue_view(
 ) -> AnyElement {
     let nav = doing.nav.take();
     let number = issue.number();
-    let theme = cx.theme();
+    let theme = cx.palette();
     let muted = theme.muted_foreground;
     let next = actions::next_for(issue, &doing);
     // A local issue has no number anyone else knows it by: it is a draft.
@@ -399,13 +400,13 @@ fn state_rows(now: State, held: Held) -> Vec<StateRow> {
 )]
 fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView>) -> AnyElement {
     let number = issue.number();
-    let mono = cx.theme().mono_font_family.clone();
+    let mono = cx.palette().mono_font_family.clone();
     match (issue.reference(), &issue.link()) {
         (Some(_), Some(link)) => div()
             .id("issue-reference")
             .flex_none()
             .font_family(mono)
-            .text_color(cx.theme().link)
+            .text_color(cx.palette().link)
             .cursor_pointer()
             .hover(|reference| reference.underline())
             .tooltip(onehand_ui::tip({
@@ -420,7 +421,7 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
         _ => div()
             .flex_none()
             .font_family(mono)
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .child(named)
             .into_any_element(),
     }
@@ -431,7 +432,7 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
 /// session took up, a way to open that session. The latest ones only, with
 /// the cut said.
 fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let now = onehand_core::issues::now();
     let arrived = (issue.created() > 0).then(|| (issue.created(), issue.arrival(), None));
     let entries: Vec<(u64, String, Option<String>)> = arrived
@@ -615,8 +616,8 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
     if files.is_empty() {
         return None;
     }
-    let muted = cx.theme().muted_foreground;
-    let mono = cx.theme().mono_font_family.clone();
+    let muted = cx.palette().muted_foreground;
+    let mono = cx.palette().mono_font_family.clone();
     let left_out = files.len().saturating_sub(FILES_SHOWN);
     Some(
         div()
@@ -671,7 +672,7 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
 /// renderer's own scale tops out at twice the body, which over an issue reads
 /// as a page title shouting from inside the description.
 fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let mut style = TextViewStyle::default()
         .code_block(
             gpui::StyleRefinement::default()

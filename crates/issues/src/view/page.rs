@@ -25,7 +25,7 @@ use gpui::{
 use onehand_core::issues::{IssueKey, LocalIssue};
 use onehand_core::task::work::list::{Filters, Held, Item, list};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::{faint_rule, hint};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -444,7 +444,7 @@ impl IssuesView {
 
         let reading = items.is_empty() && self.reading_issues(projects, cx);
         let (head, filter_row) = self.page_head(&listed, &filters, projects, labels, &query, cx);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         // The line shows once the read has run a moment, and stays its least
         // over rows that came meanwhile; until it is due, nothing shows.
         let wait = onehand_ui::wait::line(

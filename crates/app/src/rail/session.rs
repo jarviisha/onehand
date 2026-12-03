@@ -18,9 +18,10 @@ use gpui::{
 use onehand_core::chat::drive::Closing;
 use onehand_core::control::drive::CloseAsks;
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 
 /// What a state says on hover: what it means, and what to do about it.
@@ -55,7 +56,7 @@ pub(crate) fn status_icon(signal: Option<SessionSignal>, cx: &App) -> gpui::AnyE
             return div()
                 .size_2()
                 .rounded_full()
-                .bg(cx.theme().info)
+                .bg(cx.palette().info)
                 .into_any_element();
         }
         Some(SessionSignal::Lost | SessionSignal::Failed) => {
@@ -65,15 +66,15 @@ pub(crate) fn status_icon(signal: Option<SessionSignal>, cx: &App) -> gpui::AnyE
         Some(SessionSignal::UnseenTurn) => (Icon::new(IconName::CircleCheck), ink.success),
         Some(SessionSignal::HostWait) => (
             Icon::new(crate::icons::Icon::Hourglass),
-            cx.theme().muted_foreground,
+            cx.palette().muted_foreground,
         ),
         Some(SessionSignal::HostLost) => (
             Icon::new(crate::icons::Icon::Unplug),
-            cx.theme().muted_foreground,
+            cx.palette().muted_foreground,
         ),
         None => (
             Icon::new(crate::icons::Icon::Circle),
-            cx.theme().muted_foreground,
+            cx.palette().muted_foreground,
         ),
     };
     icon.xsmall().text_color(color).into_any_element()
@@ -358,11 +359,11 @@ pub(super) fn session_row(
                     .bottom_0()
                     .left(rems(-LEAD_RULE.0))
                     .w_px()
-                    .bg(cx.theme().border),
+                    .bg(cx.palette().border),
             )
         })
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer();
     row.when(chosen, |d| d.bg(super::row::chosen_fill(cx)))
         .when(!chosen, |d| d.hover(move |d| d.bg(hover)))

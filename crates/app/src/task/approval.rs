@@ -12,7 +12,7 @@ use gpui::{App, AppContext as _, IntoElement, ParentElement, Rems, Styled, Windo
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::TextareaState;
@@ -72,7 +72,7 @@ pub(crate) fn open_review(
     window.open_dialog(cx, move |dialog, _, cx| {
         let body = match review.answer.trim().is_empty() {
             true => div()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child("The step kept no answer")
                 .into_any_element(),
             false => onehand_ui::no_code_label(onehand_ui::kit::text::TextView::markdown(
@@ -174,7 +174,7 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                     .child(
                         div()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(
                                 "The step it approves runs again, with this note and the \
                                  answer it gave before.",

@@ -14,9 +14,10 @@ use gpui::{
     ParentElement, SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 
 mod menu;
@@ -209,7 +210,7 @@ pub(super) fn project_row(
             | crate::hosts::HostState::Attaching
             | crate::hosts::HostState::Live => None,
         });
-    let unreached_ink = cx.theme().muted_foreground;
+    let unreached_ink = cx.palette().muted_foreground;
     // An offloaded project whose code its host holds: marked only then, and
     // in the warning ink when bringing it back stopped on a change here,
     // which waits on the person.
@@ -252,7 +253,7 @@ pub(super) fn project_row(
     let (rest, hovered) = row_surfaces(chosen, cx);
     let (name_ink, meta_ink) = row_inks(chosen, cx);
     let (shell, hover) = (cx.entity().downgrade(), hover_fill(cx));
-    let radius = cx.theme().radius;
+    let radius = cx.palette().radius;
     let warning = crate::theme::status_ink(cx).warning;
     let (fold_path, ghost) = (root.path.clone(), root.label.clone());
     let label = root.label.clone();
@@ -329,7 +330,7 @@ pub(super) fn project_row(
                         .children(words.iter().cloned())
                         .children(path.map(|path| {
                             div()
-                                .font_family(cx.theme().mono_font_family.clone())
+                                .font_family(cx.palette().mono_font_family.clone())
                                 .child(path.clone())
                         }))
                 })
@@ -427,7 +428,7 @@ pub(super) fn project_row(
                             .tooltip(covered_tip(&key, move |window, cx| {
                                 Tooltip::new(format!("Branch: {branch}")).build(window, cx)
                             }))
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .text_size(crate::tokens::CODE_TEXT)
                             .child(git.branch.clone()),
                     )

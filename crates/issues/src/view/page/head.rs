@@ -10,12 +10,13 @@ use gpui::{
 use onehand_core::task::work::list::{Filters, Listed};
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::page_search;
 use onehand_ui::{
     AppIcon, ControlSize, action, badge, choice, menu_below, menu_item, neutral_tint, picker, tint,
@@ -134,7 +135,8 @@ impl IssuesView {
         // in the hue of that state, the one its rows' marks take: open green,
         // closed magenta. The word reads alone; no count before the first read
         // lands, which would say there are none.
-        let (open_tint, closed_tint) = (tint(cx.theme().green, cx), tint(cx.theme().magenta, cx));
+        let (open_tint, closed_tint) =
+            (tint(cx.palette().green, cx), tint(cx.palette().magenta, cx));
         let choose =
             |pick: bool, name: &'static str, count: usize, cx: &mut Context<Self>| {
                 choice(

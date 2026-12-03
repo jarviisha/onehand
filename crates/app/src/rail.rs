@@ -29,8 +29,9 @@ use gpui::{
 use gpui::{Rems, rems};
 use model::{Filter, Item, Row};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -312,9 +313,9 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
     div()
         .v_flex()
         .size_full()
-        .bg(cx.theme().sidebar)
+        .bg(cx.palette().sidebar)
         .text_size(crate::tokens::CHROME_TEXT)
-        .text_color(cx.theme().sidebar_foreground)
+        .text_color(cx.palette().sidebar_foreground)
         // The first of the rail's rows, a breath under the title bar's
         // workspace so the two do not read as one block.
         .child(
@@ -378,7 +379,7 @@ fn note(text: &'static str, in_project: bool, cx: &App) -> AnyElement {
         .px_2()
         .gap_2()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(mark_slot(div()))
         .child(text)
         .into_any_element()
@@ -403,7 +404,7 @@ fn more(group: Option<PathBuf>, hidden: usize, cx: &mut Context<Shell>) -> AnyEl
                 .quiet(cx)
                 .short()
                 .label(format!("{hidden} more"))
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .on_click(cx.listener(move |shell: &mut Shell, _, _, cx| {
                     shell.rail_state_mut().uncapped.push(group.clone());
                     cx.notify();
@@ -440,10 +441,10 @@ fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
         .when(!on_host, |row| row.mt_3())
         .px_2()
         .gap_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         .hover(move |d| d.bg(hover))
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .tooltip(onehand_ui::tip(move |window, cx| {
             Tooltip::new(tip).build(window, cx)
         }))

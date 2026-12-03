@@ -11,6 +11,7 @@ use gpui::{
 use onehand_core::issues::{self, Issues, LocalIssue};
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
@@ -18,7 +19,7 @@ use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::{InputEvent, InputState};
 use onehand_ui::kit::tag::Tag;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName};
+use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
@@ -224,7 +225,7 @@ impl IssuesView {
             .h(onehand_ui::tokens::BAR_H)
             .flex_none()
             .border_b_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.palette().border)
             // The search is bare and fills the bar, framed by the line over
             // the bar and the one under it; it shrinks, never wraps, and its
             // end fades into the filters rather than being cut.
@@ -312,7 +313,7 @@ impl IssuesView {
             .as_ref()
             .and_then(|root| self.roots.get(root))
             .and_then(|state| state.selected);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
 
         let view = cx.entity();
         // The state narrows the open half only; it stands beside the switch,
@@ -529,7 +530,7 @@ impl IssuesView {
             .as_ref()
             .map(|(at, synced)| (*at, super::store::came_to(synced, name)));
         let on = issues.in_step_with(name);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let warning = status_ink(cx).warning;
         // A project that was kept in step once still holds its links, which is
         // what tells a pause from never having started.

@@ -17,7 +17,7 @@ use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
@@ -205,8 +205,8 @@ fn host_row(
                     onehand_ui::badge(
                         "Not declared",
                         onehand_ui::Tint {
-                            fill: cx.theme().secondary,
-                            ink: cx.theme().secondary_foreground,
+                            fill: cx.palette().secondary,
+                            ink: cx.palette().secondary_foreground,
                         },
                     )
                     .flex_none(),
@@ -273,7 +273,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
     let says = onehand_ui::wait::waiting("host-add-check", running, cx);
     let said = adding.and_then(|(host, probe)| match probe {
         HostProbe::Running if says => {
-            Some((format!("Checking {host}…"), cx.theme().muted_foreground))
+            Some((format!("Checking {host}…"), cx.palette().muted_foreground))
         }
         HostProbe::Running => None,
         HostProbe::Failed(why) => Some((
@@ -355,7 +355,7 @@ pub(super) fn hosts_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             host_row(handle, idx, spec, *is_declared, users, cx)
         })
         .collect::<Vec<_>>();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let list = section(None, None, cx)
         .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))

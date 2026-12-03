@@ -11,8 +11,9 @@ use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
 use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
+use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme as _, IconName};
 use onehand_ui::{ControlSize, Short as _, ShortIcon as _, Tall as _};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -457,7 +458,7 @@ fn said_as(name: &str) -> String {
 
 /// The tools its agent may use, a switch each; and the labels its issues get.
 fn tools_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let switches = onehand_core::control::tool_names().iter().map(|name| {
         let on = draft.tools.iter().any(|t| t == name);
         let handle = handle.clone();

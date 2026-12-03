@@ -18,11 +18,12 @@ use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::spinner::Spinner;
-use onehand_ui::kit::{ActiveTheme as _, Icon, Sizable as _};
+use onehand_ui::kit::{Icon, Sizable as _};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -328,8 +329,8 @@ pub(super) fn host_sessions(
     cx: &mut Context<ChatPane>,
 ) -> Div {
     let (cwd, listed, listing) = (project.cwd(), &project.listed, project.listing);
-    let ring = cx.theme().ring;
-    let muted = cx.theme().muted_foreground;
+    let ring = cx.palette().ring;
+    let muted = cx.palette().muted_foreground;
     let line = || div().text_xs().text_color(muted);
     // What the host listed, or what this machine kept of it while away.
     let shown = match listed {
@@ -422,7 +423,7 @@ pub(super) fn host_sessions(
         }
         Some(Ok(_)) | None => card,
     };
-    let running = cx.theme().info;
+    let running = cx.palette().info;
     card.child(ruled(
         rows.into_iter().enumerate().map(|(i, info)| {
             let agent = SharedString::from(info.agent.clone());

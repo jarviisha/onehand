@@ -11,7 +11,7 @@ use gpui::{
 use onehand_core::chat::now_secs;
 use onehand_core::workflow::{Run, Settings, Visit};
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 
 /// How many visits a run's timeline draws, its newest ones.
 const VISITS_SHOWN: usize = 100;
@@ -35,7 +35,7 @@ pub(super) fn timeline(
     live: bool,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let visits = run.visits();
     if visits.is_empty() {
         return vec![muted_line("It has not started", cx)];
@@ -213,7 +213,7 @@ fn visit_body(
     if changes.is_empty() {
         out.push(muted_line("No files changed", cx));
     }
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     for (i, change) in changes.iter().take(FILES_SHOWN).enumerate() {
         let key = (from.clone(), to.clone(), change.path.clone());
         let opened = detail.files.get(&key);
@@ -246,7 +246,7 @@ fn visit_body(
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .text_size(crate::tokens::CODE_TEXT)
                     .child(change.path.clone()),
             )

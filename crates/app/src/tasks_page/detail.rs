@@ -27,9 +27,10 @@ use onehand_core::task::work::{
 };
 use onehand_core::task::{Approval, PrRead};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
+use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -434,7 +435,7 @@ fn fold_row(id: SharedString, open: bool, cx: &App) -> gpui::Stateful<gpui::Div>
             Icon::new(chevron(open))
                 .xsmall()
                 .flex_none()
-                .text_color(cx.theme().muted_foreground),
+                .text_color(cx.palette().muted_foreground),
         )
 }
 
@@ -446,7 +447,7 @@ fn slot(text: String, cx: &App) -> gpui::Div {
         .h_flex()
         .justify_end()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text)
 }
 
@@ -499,7 +500,7 @@ fn facts(
         .items_start()
         .gap_1()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .children(issue.map(|link| div().flex_none().h_flex().gap_1().child(link).child("·")))
         .child(div().flex_1().min_w_0().child(row_said(row, page)))
 }
@@ -621,7 +622,7 @@ fn review_card(
     review: &UnderReview,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let open = open_session("task-review-open", row, cx).map(IntoElement::into_any_element);
     let (shown, left_out) = last_lines(&review.answer, ANSWER_LINES);
     let said = match review.answer.trim().is_empty() {
@@ -707,7 +708,7 @@ fn out_of_time_card(
     at: onehand_core::workflow::ApprovalAt,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let open = open_session("task-out-of-time-open", row, cx).map(IntoElement::into_any_element);
     let pressed = Approval {
         task: task.to_string(),
@@ -776,7 +777,7 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
 fn muted_line(text: &str, cx: &App) -> gpui::AnyElement {
     div()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text.to_string())
         .into_any_element()
 }

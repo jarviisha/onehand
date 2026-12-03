@@ -21,8 +21,9 @@ use gpui::{
 };
 use onehand_core::workspace::{BuildHost, ProjectRoot};
 use onehand_ui::Layout;
+use onehand_ui::Paint;
+use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon};
 use onehand_ui::{Short as _, ShortIcon as _, Tall as _};
 #[cfg(test)]
 pub(super) use routes::route_line;
@@ -83,7 +84,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 section(None, None, cx).child(
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child("No project here runs on this machine"),
                 ),
             )
@@ -173,7 +174,7 @@ fn picker(
 /// One row per host the project builds on, then the way to add one.
 fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &App) -> AnyElement {
     let ink = crate::theme::status_ink(cx);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let more = builds.len().saturating_sub(BUILD_HOSTS_SHOWN);
     let on = |act: fn(&mut Shell, PathBuf, &mut Window, &mut gpui::Context<Shell>)| {
         let (handle, root) = (handle.clone(), root.to_path_buf());

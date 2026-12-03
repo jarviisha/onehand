@@ -16,10 +16,11 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, InteractiveElement as _, IntoElement, Menu, MenuItem, ParentElement as _, Styled as _, div,
 };
+use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
 use onehand_ui::kit::dock::DockPlacement;
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, TitleBar};
+use onehand_ui::kit::{Icon, IconName, TitleBar};
 
 /// A menu item: a command's keymap id and the name it takes in the menu, or
 /// `None` for a separator.
@@ -240,7 +241,7 @@ impl Shell {
                                 .right_0p5()
                                 .size(crate::chat::pane::LIVE_DOT)
                                 .rounded_full()
-                                .bg(cx.theme().info),
+                                .bg(cx.palette().info),
                         )
                     })
                     .into_any_element(),
@@ -301,8 +302,8 @@ fn panel_toggle(
     cx: &App,
 ) -> impl IntoElement + use<> {
     let ink = match on {
-        true => cx.theme().foreground,
-        false => cx.theme().muted_foreground,
+        true => cx.palette().foreground,
+        false => cx.palette().muted_foreground,
     };
     action(id)
         .debug_selector(move || id.into())

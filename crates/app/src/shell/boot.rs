@@ -684,7 +684,7 @@ fn seed() -> u64 {
 ///
 /// Everything the transcript sets in mono — diffs, commands, terminal output,
 /// `IN`/`OUT` wells, the permission card's command — asks for it by
-/// `cx.theme().mono_font_family`, and a family the system does not have is not
+/// `cx.palette().mono_font_family`, and a family the system does not have is not
 /// an error: the text simply comes out in the body face, with nothing on screen
 /// or in the log to say the request went nowhere. The component library's
 /// default is one hard-coded name per platform, and on Linux that name is
@@ -704,9 +704,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
     // The theme's default is the bundled family, which is registered before
     // this runs, so it resolves on every machine; the ladder behind it only
     // matters if registering failed.
-    let default = onehand_ui::kit::ActiveTheme::theme(cx)
-        .mono_font_family
-        .to_string();
+    let default = onehand_ui::Paint::palette(cx).mono_font_family.to_string();
     let preferred = configured
         .into_iter()
         .chain(std::iter::once(default.as_str()));
@@ -714,8 +712,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
     if let Some(family) = onehand_core::config::resolve_monospace(preferred, &installed) {
         // Through `update`, so the layer under the library, where rendered
         // Markdown reads its family, has it too.
-        let named = family.clone();
-        onehand_ui::kit::Theme::update(cx, |theme| theme.mono_font_family = named.into());
+        onehand_ui::set_mono_family(family.clone(), cx);
         cx.update_global::<Shared, _>(|shared, _| shared.mono_family = Some(family));
     }
 }

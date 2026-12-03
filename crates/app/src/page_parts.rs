@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
 };
 use onehand_ui::Layout;
-use onehand_ui::kit::ActiveTheme;
+use onehand_ui::Paint;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -67,7 +67,7 @@ pub(crate) use onehand_ui::{page_head, page_search, page_top};
 /// Rows in a box, a hairline between each two: the line on a wrapper of the
 /// row's own, so a row's focus ring moves nothing.
 pub(crate) fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
-    let rule = cx.theme().border;
+    let rule = cx.palette().border;
     div()
         .v_flex()
         .children(rows.into_iter().enumerate().map(|(i, row)| {
@@ -86,7 +86,7 @@ pub(crate) fn card_title(
     control: Option<gpui::AnyElement>,
     cx: &App,
 ) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     div()
         .h_flex()
         .items_center()
@@ -146,7 +146,7 @@ pub(crate) fn notice_box(
         .w_full()
         .px_3()
         .py_2()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .into_any_element()
 }
 

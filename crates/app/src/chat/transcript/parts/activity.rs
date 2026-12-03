@@ -59,7 +59,7 @@ impl RowMark {
         Icon::empty()
             .path(kind)
             .xsmall()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .into_any_element()
     }
 }
@@ -193,7 +193,7 @@ pub(in crate::chat::transcript) fn activity_row(
     where
         E: Styled + ParentElement,
     {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let line = row_div
             .h_flex()
             .items_center()
@@ -239,12 +239,12 @@ pub(in crate::chat::transcript) fn activity_row(
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .when(!object.words, |o| {
-                            o.font_family(cx.theme().mono_font_family.clone())
+                            o.font_family(cx.palette().mono_font_family.clone())
                         })
                         .text_color(match (row.struck, object.words) {
                             (true, _) => muted,
                             (false, true) => crate::theme::meta_ink(cx),
-                            (false, false) => cx.theme().foreground,
+                            (false, false) => cx.palette().foreground,
                         })
                         .when(row.struck, |o| o.line_through())
                         .children(object.dir.map(|dir| {
@@ -263,7 +263,7 @@ pub(in crate::chat::transcript) fn activity_row(
         // **Ink, and no plate**: a fill behind a row is the row answering as a
         // surface, and these are lines of a list rather than things on it.
         true => {
-            let lit = cx.theme().foreground;
+            let lit = cx.palette().foreground;
             div()
                 .id(id)
                 .cursor_pointer()

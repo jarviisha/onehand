@@ -17,7 +17,7 @@ use onehand_core::task::tasks::Retry;
 use onehand_core::task::work::Act;
 use onehand_core::workflow::{Changed, Field, Run, Template, WithCurrent};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::cell::Cell;
@@ -177,7 +177,7 @@ impl Shell {
         let (id, title) = (task.id().to_string(), task.brief().title.clone());
         let shell = cx.entity();
         window.open_alert_dialog(cx, move |alert, _, cx| {
-            let muted = cx.theme().muted_foreground;
+            let muted = cx.palette().muted_foreground;
             let lines: Vec<_> = found
                 .iter()
                 .enumerate()
