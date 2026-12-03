@@ -7,8 +7,8 @@ use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
 use onehand_core::board::{MovesOn, Starts};
+use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// One choice of a track: its words, whether it is the one picked, and what

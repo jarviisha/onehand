@@ -19,11 +19,12 @@ use onehand_core::config::{HostSpec, builds_only};
 use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
+use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout as _;
+use onehand_ui::OnDialogConfirm as _;
 use onehand_ui::Paint as _;
 use onehand_ui::TallIcon as _;
-use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -475,9 +476,9 @@ fn folder_list(
             // The dialog binds `Enter` to its own confirm, which runs before a
             // focused row's keyboard press; taking that action here, under
             // it, opens the row instead.
-            .on_action({
+            .on_dialog_confirm({
                 let (shell, to) = (shell.clone(), to.clone());
-                move |_: &onehand_ui::kit::dialog::Confirm, window, cx| {
+                move |window, cx| {
                     let to = to.clone();
                     let _ = shell.update(cx, |shell, cx| shell.browse_to(to, window, cx));
                 }

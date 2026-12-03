@@ -6,15 +6,14 @@
 use super::*;
 use gpui::TestAppContext;
 use onehand_core::host::client::HostConn;
-use onehand_ui::kit::Root;
 
 /// The view in a window of its own.
-fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::WindowHandle<Root>) {
-    cx.update(onehand_ui::kit::init);
+fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::AnyWindowHandle) {
+    cx.update(onehand_ui::init);
     let view = cx.update(|cx| EditorView::new(cx.new(|_| gpui::EmptyView).into(), cx));
-    let window = cx.add_window({
+    let window = onehand_ui::add_root_window(cx, {
         let view = view.clone();
-        |window, cx| Root::new(view, window, cx)
+        |_window, _cx| view
     });
     (view, window)
 }
@@ -24,13 +23,13 @@ fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::WindowHandle<R
 fn edited(
     cx: &mut TestAppContext,
     view: &Entity<EditorView>,
-    window: gpui::WindowHandle<Root>,
+    window: gpui::AnyWindowHandle,
     root: &Path,
     path: &Path,
     mtime: Option<std::time::SystemTime>,
 ) -> u64 {
     view.update(cx, |view, cx| {
-        view.window = Some(window.into());
+        view.window = Some(window);
         view.landed(
             Input::Read {
                 root: root.to_path_buf(),
@@ -61,11 +60,9 @@ fn folder(name: &str) -> (PathBuf, PathBuf) {
     (root, file)
 }
 
-fn notes(cx: &mut TestAppContext, window: gpui::WindowHandle<Root>) -> usize {
-    cx.update_window(window.into(), |_, window, cx| {
-        window.notifications(cx).len()
-    })
-    .unwrap()
+fn notes(cx: &mut TestAppContext, window: gpui::AnyWindowHandle) -> usize {
+    cx.update_window(window, |_, window, cx| onehand_ui::toasts_shown(window, cx))
+        .unwrap()
 }
 
 fn dirty(view: &Entity<EditorView>, root: &Path, cx: &mut TestAppContext) -> bool {
@@ -76,7 +73,7 @@ fn typed(
     view: &Entity<EditorView>,
     uid: u64,
     text: &str,
-    window: gpui::WindowHandle<Root>,
+    window: gpui::AnyWindowHandle,
     cx: &mut TestAppContext,
 ) {
     let state = view.read_with(cx, |view, _| view.buffers[&uid].0.clone());
@@ -300,7 +297,7 @@ fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
     let (view, window) = mounted(cx);
     view.update(cx, |view, cx| {
         view.set_root(&root, &Disk::Local, cx);
-        view.window = Some(window.into());
+        view.window = Some(window);
         view.landed(
             Input::Read {
                 root: root.clone(),
@@ -317,10 +314,8 @@ fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
         view.buffers.values().next().expect("a buffer").0.clone()
     });
     assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 0);
-    cx.update_window(window.into(), |_, window, cx| {
-        state.compose("viết", window, cx)
-    })
-    .unwrap();
+    cx.update_window(window, |_, window, cx| state.compose("viết", window, cx))
+        .unwrap();
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 1);
     std::fs::remove_dir_all(&root).unwrap();

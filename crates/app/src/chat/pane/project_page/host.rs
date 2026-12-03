@@ -269,7 +269,7 @@ impl ChatPane {
                 };
                 project.bypass = Some(set.as_ref().copied().unwrap_or(was));
                 if let Err(why) = set {
-                    onehand_ui::kit::WindowExt::push_notification(
+                    onehand_ui::Overlays::toast(
                         window,
                         onehand_ui::toast::failed(&format!("Changing the switch on {host}"), why),
                         cx,

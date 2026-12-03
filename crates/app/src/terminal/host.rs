@@ -212,8 +212,8 @@ impl TerminalPanel {
                 }
             }
             Err(e) if self.has_shell() => {
-                use onehand_ui::kit::WindowExt as _;
-                window.push_notification(crate::toast::failed("Opening a shell", e), cx);
+                use onehand_ui::Overlays as _;
+                window.toast(crate::toast::failed("Opening a shell", e), cx);
             }
             Err(e) => self.status = Some(e),
         }

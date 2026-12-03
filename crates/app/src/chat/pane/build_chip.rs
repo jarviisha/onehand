@@ -13,7 +13,7 @@ use onehand_core::host::route::drive::{RouteEffect, route_drive, write_switch_bl
 use onehand_core::host::route::{Builds, Machine, builds, routable_hosts};
 use onehand_core::project::Project;
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 
 /// How many build hosts the menu lists before it says how many it left out,
 /// as Settings lists them.
@@ -100,7 +100,7 @@ fn pick(
         cx.update_global::<Shared, _>(|shared, _| shared.projects.pick_build_host(id, host));
     match picked {
         Ok(fx) => crate::projects::carry(fx, cx),
-        Err(why) => window.push_notification(onehand_ui::toast::error(why), cx),
+        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
     }
     cx.refresh_windows();
 }
@@ -131,7 +131,7 @@ fn carry(fx: Vec<RouteEffect>, window: &mut Window, cx: &mut App) {
                         let _ = cx.update(|window, cx| {
                             let fx = route_drive().write_failed(on);
                             carry(fx, window, cx);
-                            window.push_notification(
+                            window.toast(
                                 onehand_ui::toast::failed("Changing builds on hosts", why),
                                 cx,
                             );

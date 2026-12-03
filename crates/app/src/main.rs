@@ -73,7 +73,7 @@ fn main() {
         .with_assets(Assets)
         .run(move |cx: &mut App| {
             // Must run before anything else touches gpui-component.
-            onehand_ui::kit::init(cx);
+            onehand_ui::init(cx);
             cx.activate(true);
             shell::boot(cx);
         });

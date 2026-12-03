@@ -8,8 +8,8 @@ use gpui::{
     App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
 use onehand_core::config::Preset;
+use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// The agent form: a new agent, or the one being edited, in a window of its

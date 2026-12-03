@@ -20,7 +20,6 @@ use onehand_ui::Icon;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::TitleBar;
 use onehand_ui::kit::dock::DockPlacement;
 
 /// A menu item: a command's keymap id and the name it takes in the menu, or
@@ -137,7 +136,7 @@ impl Shell {
         cx: &mut gpui::Context<Self>,
     ) -> impl IntoElement + use<> {
         let guard = self.close_guard.clone();
-        TitleBar::new()
+        onehand_ui::title_bar()
             // No line under it: the bar stands on the window's fill, as the
             // rail does, and the regions under it part from it by the gap.
             .border_b_0()

@@ -6,7 +6,7 @@ use gpui::{App, BorrowAppContext, Context, Entity, Window, WindowAppearance};
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
 use onehand_core::workspace::HostName;
 use onehand_ui::Mode;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 
 impl Shell {
     // ── Agents ──────────────────────────────────────────────────────────────
@@ -419,7 +419,7 @@ impl Shell {
                 .update_global::<Shared, _>(|shared, _| shared.settings.remove_host(host, &users));
             match removed {
                 Ok(fx) => crate::saves::carry_settings(fx, window, cx),
-                Err(why) => window.push_notification(crate::toast::warning(why), cx),
+                Err(why) => window.toast(crate::toast::warning(why), cx),
             }
         });
     }

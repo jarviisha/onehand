@@ -251,7 +251,7 @@ impl MarkdownView {
                         view.watch_doc(cx);
                     }
                     Err(e) => {
-                        use onehand_ui::kit::WindowExt as _;
+                        use onehand_ui::Overlays as _;
                         // Again in the project it failed in: in another by
                         // then, the document would land among its documents.
                         let (this, path) = (cx.entity().downgrade(), path.clone());
@@ -266,7 +266,7 @@ impl MarkdownView {
                         };
                         let what = format!("Opening {label}");
                         let note = onehand_ui::toast::failed_then(&what, e, "Try again", again);
-                        window.push_notification(note, cx);
+                        window.toast(note, cx);
                     }
                 }
                 cx.notify();

@@ -4,7 +4,7 @@ use gpui::{App, BorrowAppContext as _, Context, Window};
 use onehand_core::project::{MadeBy, Worktree};
 use onehand_core::workspace::{self};
 use onehand_core::worktree;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 /// A worktree being set up: which project is being split, where its second
@@ -330,10 +330,8 @@ impl Shell {
                             // branch off the last sweep, so the rename is not on
                             // screen anywhere until one runs.
                             shell.refresh_git(cx);
-                            window.push_notification(
-                                crate::toast::info(format!("Renamed {from} to {name}")),
-                                cx,
-                            );
+                            window
+                                .toast(crate::toast::info(format!("Renamed {from} to {name}")), cx);
                         }
                         Err(why) => {
                             if let Some(draft) = shell.branch_draft.as_mut() {
@@ -487,7 +485,7 @@ impl Shell {
                                 .take_if(|draft| draft.root == root && draft.busy);
                             let label = workspace::label_for(&dir);
                             shell.open_split(&root, dir, branch.clone(), from, window, cx);
-                            window.push_notification(
+                            window.toast(
                                 crate::toast::info(format!("Added {label}, on {branch}")),
                                 cx,
                             );

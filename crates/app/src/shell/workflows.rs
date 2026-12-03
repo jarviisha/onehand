@@ -10,7 +10,7 @@ use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
 use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
 use onehand_core::worktree;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::PathBuf;
 
 /// The launcher's fields, while it is on screen.
@@ -51,7 +51,7 @@ impl Shell {
     /// Put the launcher up for the project on screen.
     pub fn begin_workflow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.window.workspace.active_root() else {
-            window.push_notification(
+            window.toast(
                 crate::toast::warning("Add a project before running a workflow"),
                 cx,
             );
@@ -62,7 +62,7 @@ impl Shell {
             .filter(|_| root.runs_here())
             .map(std::path::Path::to_path_buf)
         else {
-            window.push_notification(
+            window.toast(
                 crate::toast::warning(format!(
                     "{} runs its sessions on a host; workflows do not run there yet",
                     root.label
@@ -322,7 +322,7 @@ impl Shell {
                     if let Some(launcher) = shell.workflow_launcher.as_mut() {
                         launcher.busy = false;
                     }
-                    window.push_notification(crate::toast::failed("Making the worktree", why), cx);
+                    window.toast(crate::toast::failed("Making the worktree", why), cx);
                     cx.notify();
                 }
             });
@@ -368,7 +368,7 @@ impl Shell {
     ) -> Result<(), String> {
         let refused =
             |why: String, then: Unstarted, window: &mut Window, cx: &mut Context<Self>| {
-                window.push_notification(crate::toast::warning(why.clone()), cx);
+                window.toast(crate::toast::warning(why.clone()), cx);
                 // Deferred: handing the place on may start a task in this shell.
                 let id = id.clone();
                 cx.defer(move |cx| match then {

@@ -618,8 +618,8 @@ impl Render for IssuesView {
         // not to be updated from inside one of its children's renders.
         if let Some((what, why)) = self.failed.take() {
             window.defer(cx, move |window, cx| {
-                use onehand_ui::kit::WindowExt as _;
-                window.push_notification(onehand_ui::toast::failed(what, why), cx)
+                use onehand_ui::Overlays as _;
+                window.toast(onehand_ui::toast::failed(what, why), cx)
             });
         }
         let body = self.body(window, cx);

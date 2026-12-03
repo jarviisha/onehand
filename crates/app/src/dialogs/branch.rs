@@ -9,9 +9,9 @@ use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use onehand_ui::Dialog;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::dialog::Dialog;
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";

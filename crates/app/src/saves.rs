@@ -10,7 +10,7 @@ use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _, Window};
 use onehand_core::config::AppConfig;
 use onehand_core::config::drive::{self, Edit, Effect, Input, Signal, Value};
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::rc::Rc;
 
 /// What puts one setting's value back on screen.
@@ -67,7 +67,7 @@ pub(crate) fn write_config<V: Clone + 'static>(
                 for put in back {
                     put(window, cx);
                 }
-                window.push_notification(crate::toast::failed(doing, why), cx);
+                window.toast(crate::toast::failed(doing, why), cx);
             });
         })
         .detach();
@@ -120,7 +120,7 @@ pub(crate) fn carry_settings(fx: Vec<Effect>, window: &mut Window, cx: &mut App)
             }
             Effect::Changed => cx.refresh_windows(),
             Effect::Signal(Signal::SaveFailed { doing, why }) => {
-                window.push_notification(crate::toast::failed(doing, why), cx)
+                window.toast(crate::toast::failed(doing, why), cx)
             }
         }
     }

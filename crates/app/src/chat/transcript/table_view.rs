@@ -14,8 +14,8 @@ use gpui::{
     App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, relative, rems,
 };
 use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::{text::TableData, text::TextView};
 
 /// The most rows the dialog draws; past it, it says how many it left out and

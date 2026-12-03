@@ -138,7 +138,7 @@ fn main() {
     gpui_platform::application()
         .with_assets(onehand::assets::Assets)
         .run(|cx: &mut App| {
-            onehand_ui::kit::init(cx);
+            onehand_ui::init(cx);
             let window = cx
                 .open_window(
                     gpui::WindowOptions {

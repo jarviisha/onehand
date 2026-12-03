@@ -27,7 +27,7 @@ fn connectors() -> &'static [&'static dyn Connector] {
 #[gpui::test]
 fn a_failed_read_offers_refresh_which_asks_the_forge_again(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let dir = std::env::temp_dir().join(format!("onehand-detail-refresh-{}", std::process::id()));
     let task = fixture::done_task("t-refresh", "b", "Unreachable");
     cx.update(|cx| {
@@ -94,7 +94,7 @@ fn keyed() -> &'static [&'static dyn Connector] {
 #[gpui::test]
 fn a_new_run_reads_again_and_never_shows_the_old_runs_pull_request(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let dir = std::env::temp_dir().join(format!("onehand-detail-keyed-{}", std::process::id()));
     let task = fixture::done_task("t-keyed", "b", "Keyed");
     cx.update(|cx| {

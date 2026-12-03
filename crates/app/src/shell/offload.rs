@@ -8,7 +8,7 @@ use onehand_core::config::HostSpec;
 use onehand_core::host::offload::drive::Kept;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::{HostName, Offloaded};
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -314,7 +314,7 @@ impl Shell {
                     format!("{host} has the code; it runs here again once its sessions finish")
                 }
             };
-            window.push_notification(crate::toast::warning(why), cx);
+            window.toast(crate::toast::warning(why), cx);
             return;
         }
         self.set_offload(&path, None, window, cx);
@@ -371,7 +371,7 @@ impl Shell {
             };
             if !taken {
                 let _ = cx.update(|window, cx| {
-                    window.push_notification(
+                    window.toast(
                         crate::toast::info(format!(
                             "{host} had given the code back already; nothing was taken, and \
                              what changed here stays"
@@ -396,7 +396,7 @@ impl Shell {
                         "Took {host}'s code; nothing here had changed any more"
                     )),
                 };
-                window.push_notification(toast, cx);
+                window.toast(toast, cx);
             });
         })
         .detach();
@@ -441,7 +441,7 @@ impl Shell {
                     Ok(()) => crate::toast::success(format!("Sent {name} to {host}")),
                     Err(why) => crate::toast::failed(&format!("Sending {name} to {host}"), why),
                 };
-                window.push_notification(toast, cx);
+                window.toast(toast, cx);
             });
         })
         .detach();

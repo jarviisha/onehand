@@ -18,7 +18,7 @@ fn main() {
     gpui_platform::application()
         .with_assets(onehand::assets::Assets)
         .run(|cx: &mut App| {
-            onehand_ui::kit::init(cx);
+            onehand_ui::init(cx);
             // Optional full-host check. Use an isolated XDG_CONFIG_HOME with
             // agents = [] so the probe opens no agent sessions. The normal public
             // shell methods mount the actual Workbench Neovim or Terminal dock.
@@ -32,11 +32,8 @@ fn main() {
                     let handle = cx.update(|cx| cx.windows()[0]);
                     handle
                         .update(cx, |root, window, cx| {
-                            let root = root.downcast::<onehand_ui::kit::Root>().expect("app Root");
-                            let shell = root
-                                .read(cx)
-                                .view()
-                                .clone()
+                            let shell = onehand_ui::root_view(root, cx)
+                                .expect("app Root")
                                 .downcast::<onehand::shell::Shell>()
                                 .expect("app Shell");
                             shell.update(cx, |shell, cx| {

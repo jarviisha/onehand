@@ -16,13 +16,12 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
+use onehand_ui::Dialog;
+use onehand_ui::DialogBody;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{
-    dialog::Dialog, dialog::DialogClose, dialog::DialogContent, dialog::DialogTitle,
-};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -98,7 +97,7 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
         .gap_2()
         .w_full()
         .child(
-            DialogTitle::new()
+            onehand_ui::dialog_title()
                 .min_w_0()
                 .truncate()
                 .text_size(crate::tokens::TITLE_TEXT)
@@ -106,15 +105,16 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
                 .child(name.into()),
         )
         .child(
-            div().flex_none().size(crate::tokens::CONTROL_H).child(
-                DialogClose::new().child(
+            div()
+                .flex_none()
+                .size(crate::tokens::CONTROL_H)
+                .child(onehand_ui::dialog_close(
                     crate::controls::action("dialog-close")
                         .short_icon()
                         .quiet_icon(false, cx)
                         .icon(onehand_ui::glyph(Icon::Close))
                         .named("Close"),
-                ),
-            ),
+                )),
         )
 }
 
@@ -557,13 +557,13 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
 /// on the right and the box gives that much back, as [`scrolled`]'s does, so
 /// the thumb runs in the padding and over none of the fields.
 pub(crate) fn form(
-    content: DialogContent,
+    content: DialogBody,
     id: &'static str,
     name: impl Into<SharedString>,
     body: impl IntoElement,
     window: &mut Window,
     cx: &mut App,
-) -> DialogContent {
+) -> DialogBody {
     let scroll = window
         .use_keyed_state(id, cx, |_, _| gpui::ScrollHandle::new())
         .read(cx)
@@ -602,7 +602,7 @@ pub(crate) fn form(
 /// narrower: the library centres a dialog by its width and never shrinks it.
 pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
-    let frame = onehand_ui::kit::window_paddings(window);
+    let frame = onehand_ui::window_frame(window);
     let room =
         window.viewport_size().width - frame.left - frame.right - rem * DIALOG_SIDE_MARGIN * 2.;
     (rem * width.0).min(room).max(gpui::px(0.))

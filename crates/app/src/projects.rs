@@ -13,7 +13,7 @@ use gpui::{App, BorrowAppContext as _};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -78,7 +78,7 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
             Effect::Signal(Signal::SaveFailed { id, name, why }) => {
                 let what = format!("Saving {name}");
                 for_each_holding(&id, cx, move |_, window, cx| {
-                    window.push_notification(crate::toast::failed(&what, why.clone()), cx);
+                    window.toast(crate::toast::failed(&what, why.clone()), cx);
                 });
             }
             // Said where the removal was asked, by `worktree_removal`.
@@ -358,7 +358,7 @@ pub(crate) fn worktree_removal(
     folder: &Path,
     removal: onehand_core::project::drive::Removal,
     cx: &mut App,
-) -> Vec<onehand_ui::kit::notification::Notification> {
+) -> Vec<onehand_ui::Toast> {
     let Some(id) = id_of(of, cx) else {
         removal_asked(folder, cx);
         return Vec::new();

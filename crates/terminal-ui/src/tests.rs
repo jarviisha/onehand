@@ -1,6 +1,5 @@
 use super::{foreground_busy, stream_tab};
 use gpui::{TestAppContext, px};
-use onehand_ui::kit::Root;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -25,7 +24,7 @@ fn a_stream_tab_shows_what_its_reader_gives_and_exits_at_eof(cx: &mut TestAppCon
     // The reader runs on a thread of its own, and a wake from it is activity
     // the test executor refuses unless parking is allowed.
     cx.executor().allow_parking();
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let exits = Rc::new(Cell::new(0));
     let tab = cx.update(|cx| {
         let exits = exits.clone();
@@ -41,7 +40,7 @@ fn a_stream_tab_shows_what_its_reader_gives_and_exits_at_eof(cx: &mut TestAppCon
         )
     });
     let view = tab.view().clone();
-    cx.add_window(|window, cx| Root::new(view.clone(), window, cx));
+    onehand_ui::add_root_window(cx, |_, _| view.clone());
     let start = std::time::Instant::now();
     while exits.get() == 0 && start.elapsed() < std::time::Duration::from_secs(5) {
         cx.run_until_parked();

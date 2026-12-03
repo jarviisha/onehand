@@ -855,7 +855,7 @@ impl ChatPane {
                     };
                     let what = "Exporting the conversation";
                     let note = crate::toast::failed_then(what, error, "Try again", again);
-                    onehand_ui::kit::WindowExt::push_notification(window, note, cx);
+                    onehand_ui::Overlays::toast(window, note, cx);
                 });
             }
         })

@@ -141,7 +141,7 @@ fn a_restored_draft_ends_where_it_was_written() {
 #[gpui::test]
 fn the_composers_own_write_leaves_the_picker_it_opens(cx: &mut gpui::TestAppContext) {
     use gpui::AppContext as _;
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let window = cx.add_empty_window();
     let composer = window.update(|window, cx| cx.new(|cx| super::Composer::new(window, cx)));
     let state = window.update(|_, cx| composer.read(cx).state.clone());

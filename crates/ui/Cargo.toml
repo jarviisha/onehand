@@ -12,7 +12,7 @@ path = "src/lib.rs"
 [features]
 # What a test in another crate drives a box with: a word composed as an input
 # method composes it.
-test-support = []
+test-support = ["gpui/test-support"]
 
 [dependencies]
 onehand-core = { path = "../core" }

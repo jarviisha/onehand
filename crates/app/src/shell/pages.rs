@@ -118,7 +118,7 @@ impl Shell {
                     true => "A board works on a project on this machine",
                     false => "This project has no board",
                 });
-                onehand_ui::kit::WindowExt::push_notification(window, note, cx);
+                onehand_ui::Overlays::toast(window, note, cx);
             }
         }
     }

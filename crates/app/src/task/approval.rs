@@ -12,8 +12,8 @@ use gpui::{App, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
 use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::WindowExt as _;
 use std::cell::Cell;
 use std::rc::Rc;
 

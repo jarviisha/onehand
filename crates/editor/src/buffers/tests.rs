@@ -35,7 +35,7 @@ fn folder(name: &str, files: usize) -> PathBuf {
 
 /// The height the dropdown takes over a project of `files` files.
 fn drawn(cx: &mut TestAppContext, name: &str, files: usize) -> (gpui::Pixels, gpui::Pixels) {
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let root = folder(name, files);
     let ask: Asker = Rc::new(|_: &Ask<'_>, _: &mut Window, _: &mut App| {});
     let mut mode = cx.update(|cx| onehand_files::Mode::new(ask, cx));

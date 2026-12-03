@@ -17,8 +17,8 @@ use onehand_core::task::tasks::Retry;
 use onehand_core::task::work::Act;
 use onehand_core::workflow::{Changed, Field, Run, Template, WithCurrent};
 use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint as _;
-use onehand_ui::kit::WindowExt as _;
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -175,7 +175,7 @@ impl Shell {
         let kept = kept_lines(&last, &differs);
         let (id, title) = (task.id().to_string(), task.brief().title.clone());
         let shell = cx.entity();
-        window.open_alert_dialog(cx, move |alert, _, cx| {
+        window.open_alert(cx, move |alert, _, cx| {
             let muted = cx.palette().muted_foreground;
             let lines: Vec<_> = found
                 .iter()
@@ -338,7 +338,7 @@ impl Shell {
         let blocked = blocked || plan.is_none();
         let (id, title) = (task.id().to_string(), task.brief().title.clone());
         let shell = cx.entity();
-        window.open_alert_dialog(cx, move |alert, _, cx| {
+        window.open_alert(cx, move |alert, _, cx| {
             let lines: Vec<_> = found
                 .iter()
                 .enumerate()
@@ -403,7 +403,7 @@ fn refused_elsewhere(against: &Option<Against>, window: &mut Window, cx: &mut Ap
     let Some(why) = against.as_ref().and_then(Against::refuses_retry) else {
         return false;
     };
-    window.push_notification(crate::toast::warning(why), cx);
+    window.toast(crate::toast::warning(why), cx);
     true
 }
 
@@ -451,21 +451,19 @@ fn footer(
     blocked: bool,
     run: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
-) -> onehand_ui::kit::dialog::DialogFooter {
-    onehand_ui::kit::dialog::DialogFooter::new()
+) -> onehand_ui::DialogFooter {
+    onehand_ui::dialog_footer()
         .flex_wrap()
         .w_full()
         .children(beside)
         .child(gpui::div().flex_1())
         .child(
-            gpui::div().flex_none().child(
-                onehand_ui::kit::dialog::DialogClose::new().child(
-                    crate::controls::action(SharedString::from(format!("{id}-cancel")))
-                        .short()
-                        .quiet(cx)
-                        .label("Cancel"),
-                ),
-            ),
+            gpui::div().flex_none().child(onehand_ui::dialog_close(
+                crate::controls::action(SharedString::from(format!("{id}-cancel")))
+                    .short()
+                    .quiet(cx)
+                    .label("Cancel"),
+            )),
         )
         .child({
             let button = crate::controls::action(SharedString::from(format!("{id}-confirm")))

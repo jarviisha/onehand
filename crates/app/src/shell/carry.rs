@@ -6,7 +6,7 @@ use super::Shell;
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::workspace::drive::{Effect, FileWrite, Forgotten, Input, Refusal, Signal, Value};
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::PathBuf;
 
 /// What a start is told when the project it names has left the workspace.
@@ -132,7 +132,7 @@ impl Shell {
                             crate::toast::failed(&format!("Ending {label} on {host}"), why)
                         }
                     };
-                    window.push_notification(toast, cx);
+                    window.toast(toast, cx);
                 }
             }
         }

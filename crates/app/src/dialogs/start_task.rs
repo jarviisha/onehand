@@ -9,8 +9,8 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
     ParentElement, SharedString, Styled, Window, div,
 };
+use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// The *Start task…* dialog. **No trigger**, for the other forms' reason:

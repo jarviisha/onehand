@@ -15,7 +15,7 @@ use onehand_core::task::{Launch, Task, marks, queue};
 use onehand_core::workflow::Failure;
 use onehand_core::workspace::WorkspaceDrive;
 use onehand_core::worktree::removal;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 
 /// What watches a run that ended while its session's turn still goes: the
 /// session's events, its release, and the drain limit's clock.
@@ -428,7 +428,7 @@ fn watch_drain(
 /// Say `signal` where it belongs, in this front end's words.
 fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
     let toast = |window: AnyWindowHandle, note, cx: &mut App| {
-        let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+        let _ = window.update(cx, |_, window, cx| window.toast(note, cx));
     };
     match signal {
         Signal::Queued { window, said } => toast(window, crate::toast::info(said), cx),

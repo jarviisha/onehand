@@ -6,7 +6,7 @@ use super::pick::{self, Pick};
 use super::{WorkflowDraft, WorkflowsPage};
 use gpui::{Context, Window};
 use onehand_core::workflow::{self as core, StepKind, Template};
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::PathBuf;
 
 impl WorkflowsPage {
@@ -118,8 +118,9 @@ impl WorkflowsPage {
             let _ = page.update_in(cx, |page: &mut Self, window, cx| {
                 match read {
                     Ok(template) => page.open_workflow_form(template, None, None, window, cx),
-                    Err(why) => window
-                        .push_notification(crate::toast::failed("Importing the workflow", why), cx),
+                    Err(why) => {
+                        window.toast(crate::toast::failed("Importing the workflow", why), cx)
+                    }
                 }
                 cx.notify();
             });

@@ -10,7 +10,7 @@ use gpui::{App, AsyncApp};
 use onehand_core::issues::Holder;
 use onehand_core::issues::drive::Change;
 use onehand_core::task::IssueRef;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 /// Take `issue` for `by`: refused with why while other work holds it or it
@@ -88,7 +88,7 @@ pub(crate) fn write_in(root: &Path, file: PathBuf, change: Change, what: &str, c
         };
         let note = crate::toast::failed(&what, why);
         if let Some((window, _)) = crate::windows::holding_root(&at, cx).into_iter().next() {
-            let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+            let _ = window.update(cx, |_, window, cx| window.toast(note, cx));
         }
     };
     onehand_issues::write(
@@ -162,7 +162,7 @@ pub(crate) fn refused(window: gpui::AnyWindowHandle, why: String, cx: &mut App) 
         shell.update(cx, |shell, _| shell.refused.push(why.clone()));
     }
     let _ = window.update(cx, |_, window, cx| {
-        window.push_notification(crate::toast::warning(why), cx)
+        window.toast(crate::toast::warning(why), cx)
     });
 }
 

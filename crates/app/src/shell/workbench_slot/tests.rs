@@ -99,7 +99,7 @@ fn inset(rem: Pixels) -> Pixels {
 }
 
 fn rig(cx: &mut TestAppContext, layout: PanelLayout) -> Rig<'_> {
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let made = |shown: bool, cx: &mut App| {
         let width = Rc::new(Cell::new(px(0.)));
         let probe = cx.new(|cx| Probe {
@@ -327,7 +327,7 @@ fn a_resize_saves_nothing_and_an_opening_does(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     cx.update(|cx| {
         cx.set_global(crate::state::Shared::for_test());
         cx.set_global(crate::task::Tasks::in_dir(crate::shell::rig::folder(
@@ -335,15 +335,15 @@ fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppCont
         )));
     });
     let mut made = None;
-    let window = cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(cx, |window, cx| {
         let mut ws = onehand_core::workspace::Workspace::seeded("/tmp");
         ws.layout.workbench_open = true;
         let shell = gpui::AppContext::new(cx, |cx| Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        onehand_ui::kit::Root::new(shell, window, cx)
+        shell
     });
     let shell = made.expect("the shell");
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
     // Frames the window schedules itself: no resize and no forced refresh.
     cx.run_until_parked();
     let drawn = cx.update(|_, cx| width(shell.read(cx).dock.read(cx), cx));

@@ -13,9 +13,10 @@ use gpui::{
 };
 use onehand_core::config::PanelLayout;
 use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint as _;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ResizableState, WindowExt as _, resizable_panel};
+use onehand_ui::kit::{ResizableState, resizable_panel};
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -234,8 +235,7 @@ impl Render for Shell {
         // The library's own sheet, dialog and toast layers are mounted by
         // `Root` itself, beside this view rather than inside it; all the shell
         // needs is whether one of them is up.
-        let layered =
-            self.dialog_up() || window.has_active_sheet(cx) || window.has_active_dialog(cx);
+        let layered = self.dialog_up() || window.has_sheet(cx) || window.has_dialog(cx);
         let tooltip_guard = crate::controls::tooltip_guard(layered, window, cx);
 
         div()
@@ -343,43 +343,19 @@ pub(super) struct KeyRelease;
 
 impl KeyRelease {
     /// Register for every window opened from here on. A root copies the
-    /// registered plugins when it is built, so this runs before the first.
+    /// registered layers when it is built, so this runs before the first.
     pub(super) fn register(cx: &mut gpui::App) {
-        onehand_ui::kit::base::Root::register_plugin::<Self>(cx, |_, _| Self);
-    }
-}
-
-impl Render for KeyRelease {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::Empty
-    }
-}
-
-impl onehand_ui::kit::base::RootPlugin for KeyRelease {
-    fn decorate(
-        &self,
-        surface: gpui::AnyElement,
-        root: &onehand_ui::kit::base::Root,
-        _: &mut Window,
-        _: &mut gpui::App,
-    ) -> impl IntoElement {
-        let Ok(shell) = root.view().clone().downcast::<Shell>() else {
-            return surface;
-        };
-        // `size_full`: this sits outside the library's window border too,
-        // and a wrapper sized by its content shrinks the window's to it.
-        div()
-            .size_full()
-            .capture_key_up(move |event: &gpui::KeyUpEvent, _, cx| {
-                shell.update(cx, |shell, cx| {
-                    let overrides = &Shared::global(cx).keymap;
-                    shell
-                        .held_commands
-                        .retain(|id| !crate::keymap::released(id, &event.keystroke.key, overrides));
-                });
-            })
-            .child(surface)
-            .into_any_element()
+        onehand_ui::hear_key_up(cx, |view, event, cx| {
+            let Ok(shell) = view.clone().downcast::<Shell>() else {
+                return;
+            };
+            shell.update(cx, |shell, cx| {
+                let overrides = &Shared::global(cx).keymap;
+                shell
+                    .held_commands
+                    .retain(|id| !crate::keymap::released(id, &event.keystroke.key, overrides));
+            });
+        });
     }
 }
 

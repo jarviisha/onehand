@@ -613,7 +613,7 @@ impl Shell {
     pub(super) fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(test)]
         self.refused.push(why.clone());
-        onehand_ui::kit::WindowExt::push_notification(window, crate::toast::warning(why), cx);
+        onehand_ui::Overlays::toast(window, crate::toast::warning(why), cx);
     }
 }
 

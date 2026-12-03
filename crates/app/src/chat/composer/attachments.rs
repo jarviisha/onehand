@@ -110,7 +110,7 @@ impl Composer {
                     let _ = cx.update(|cx| {
                         window
                             .update(cx, |_, window, cx| {
-                                onehand_ui::kit::WindowExt::push_notification(
+                                onehand_ui::Overlays::toast(
                                     window,
                                     crate::toast::failed("Attaching the pasted image", why),
                                     cx,

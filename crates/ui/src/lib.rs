@@ -26,6 +26,7 @@ mod list_detail;
 mod menu;
 mod named_row;
 mod notice;
+mod overlay;
 mod page;
 mod palette;
 mod parts;
@@ -71,6 +72,13 @@ pub use menu::{
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
+pub use overlay::{
+    Alert, Dialog, DialogBody, DialogFooter, DialogTitle, OnDialogConfirm, Overlays, Sheet,
+    TitleBar, Toast, dialog_close, dialog_footer, dialog_title, hear_key_up, init, root_view,
+    title_bar, window_frame, window_options, window_root,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub use overlay::{add_root_window, toasts_shown};
 pub use page::{page_head, page_search, page_top, surface_title};
 pub use palette::{
     Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,

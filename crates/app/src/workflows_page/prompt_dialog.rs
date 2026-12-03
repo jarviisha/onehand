@@ -12,7 +12,7 @@ use crate::controls::text_area;
 use gpui::{App, Entity, ParentElement, Styled, Window, div};
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 
 /// How wide the dialog stands: a page's reading column and a little more,
 /// so a prompt's lines run as long as they will in the agent's view.

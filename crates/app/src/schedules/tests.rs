@@ -8,7 +8,6 @@ use crate::state::Shared;
 use gpui::{AppContext as _, TestAppContext, VisualTestContext};
 use onehand_core::schedule::drive::{EVERY, FIRST_LOOK};
 use onehand_core::schedule::{self, Missed, Overlap, Schedule, Starts};
-use onehand_ui::kit::Root;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -59,7 +58,7 @@ fn every_minute(id: &str) -> Schedule {
 /// The process's state and the clock on the schedules at `path`.
 fn app(cx: &mut TestAppContext, path: &Path) {
     cx.executor().allow_parking();
-    cx.update(onehand_ui::kit::init);
+    cx.update(onehand_ui::init);
     let path = path.to_path_buf();
     cx.update(|cx| {
         cx.set_global(Shared::for_test());
@@ -125,8 +124,8 @@ fn a_switch_is_written_and_put_back_when_it_fails(cx: &mut TestAppContext) {
     cx.executor()
         .advance_clock(FIRST_LOOK + Duration::from_secs(1));
     settle(cx);
-    let window = cx.add_window(|window, cx| Root::new(cx.new(|_| Blank), window, cx));
-    let cx = &mut VisualTestContext::from_window(window.into(), cx);
+    let window = onehand_ui::add_root_window(cx, |_window, cx| cx.new(|_| Blank));
+    let cx = &mut VisualTestContext::from_window(window, cx);
     cx.update(|window, cx| set_on("a", false, window, cx));
     assert!(!cx.update(|_, cx| listed(cx)[0].on), "shown at once");
     cx.run_until_parked();

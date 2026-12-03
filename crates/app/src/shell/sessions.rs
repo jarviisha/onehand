@@ -6,7 +6,7 @@ use onehand_core::chat::drive::Restarting;
 use onehand_core::control::drive::CloseAsks;
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::drive::StartsOn;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::PathBuf;
 
 /// A conversation already open in some session, refused a second.
@@ -175,10 +175,7 @@ impl Shell {
                         // A warning, not an error: nothing was lost. The
                         // conversation is exactly where it was, which is the
                         // opposite of a failed save.
-                        window.push_notification(
-                            crate::toast::failed("Deleting the conversation", e),
-                            cx,
-                        );
+                        window.toast(crate::toast::failed("Deleting the conversation", e), cx);
                     })
                     .ok();
             }
@@ -593,7 +590,7 @@ impl Shell {
                 )
                 .collect();
             if crate::chat::is_open(&open, dir) {
-                window.push_notification(crate::toast::warning(ALREADY_OPEN), cx);
+                window.toast(crate::toast::warning(ALREADY_OPEN), cx);
                 return true;
             }
         }
@@ -694,7 +691,7 @@ impl Shell {
             Restarting::Now => return self.restart_now(uid, window, cx),
             Restarting::RunWorks => {
                 let why = "A workflow run works in this session: stop it first";
-                window.push_notification(crate::toast::warning(why), cx);
+                window.toast(crate::toast::warning(why), cx);
                 return;
             }
             Restarting::Ask => {}
@@ -734,7 +731,7 @@ impl Shell {
             .update(cx, |pane, cx| pane.restart(uid, after_service, watched, cx));
         match (restarted, told) {
             (crate::chat::pane::Restart::Restarted, true) => {
-                window.push_notification(crate::toast::info("Restarting the agent"), cx);
+                window.toast(crate::toast::info("Restarting the agent"), cx);
             }
             (crate::chat::pane::Restart::Restarted, false)
             | (crate::chat::pane::Restart::Nothing, _) => {}

@@ -16,7 +16,7 @@ use onehand_core::host::sshconf;
 use onehand_core::host::waits::{Want, landed_on};
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 /// The add-a-project-on-a-host form, while it is up. `Some` on the shell is
@@ -604,7 +604,7 @@ impl Shell {
                     let _ = this.update(cx, |shell, cx| shell.ask_restart_host(host, window, cx));
                 };
                 let note = crate::toast::failed_then(&what, why, "Try again", again);
-                window.push_notification(note, cx)
+                window.toast(note, cx)
             }
         }
         cx.notify();

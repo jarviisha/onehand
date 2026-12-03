@@ -98,7 +98,7 @@ fn a_row_carrying_its_own_facts_hands_them_to_its_project(cx: &mut TestAppContex
         panic!("the workspace reads");
     };
     let mut made = None;
-    let window = cx.cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(&mut cx.cx, |window, cx| {
         let ws = onehand_core::workspace::Workspace::from_config(
             cfg,
             storage.clone(),
@@ -106,9 +106,9 @@ fn a_row_carrying_its_own_facts_hands_them_to_its_project(cx: &mut TestAppContex
         );
         let shell = gpui::AppContext::new(cx, |cx| crate::shell::Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        onehand_ui::kit::Root::new(shell, window, cx)
+        shell
     });
-    let (handle, other): (gpui::AnyWindowHandle, _) = (window.into(), made.unwrap());
+    let (handle, other): (gpui::AnyWindowHandle, _) = (window, made.unwrap());
     let weak = other.downgrade();
     cx.update(|_, cx| crate::windows::register(storage.clone(), handle, weak, cx));
     cx.update(|_, cx| crate::projects::place_rows(handle, other.clone(), cx));

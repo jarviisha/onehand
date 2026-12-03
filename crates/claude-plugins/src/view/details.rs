@@ -6,8 +6,8 @@ use gpui::{
 use onehand_core::claude_plugins::cli::Plugin;
 use onehand_core::claude_plugins::inventory::Inventory;
 use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::WindowExt as _;
 
 /// "4 skills", "1 command" … for each counted kind a plugin has any of, in one
 /// order wherever counts are said. Hooks are left to the caller: a chip says

@@ -13,8 +13,8 @@ use onehand_core::editor::RootEditors;
 use onehand_core::editor::SaveOutcome;
 use onehand_core::editor::drive::{Close, Closing, EditorDrive, Effect, Input, Signal};
 use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint as _;
-use onehand_ui::kit::WindowExt as _;
 use onehand_ui::{hint, status_ink, status_line};
 use onehand_workbench::Disk;
 use std::collections::HashMap;
@@ -228,9 +228,8 @@ impl EditorView {
                         }
                     };
                     match window.as_deref_mut() {
-                        Some(window) => window.push_notification(note, cx),
-                        None => self
-                            .in_window(cx, move |_, window, cx| window.push_notification(note, cx)),
+                        Some(window) => window.toast(note, cx),
+                        None => self.in_window(cx, move |_, window, cx| window.toast(note, cx)),
                     }
                 }
             }

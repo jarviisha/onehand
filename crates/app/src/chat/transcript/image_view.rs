@@ -11,8 +11,8 @@ use gpui::{
     Styled, StyledImage as _, Window, div, rems,
 };
 use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::WindowExt as _;
 use std::path::PathBuf;
 
 /// How wide the dialog opens, as the code view does.

@@ -95,7 +95,7 @@ impl Shell {
             Err(why) => crate::toast::failed(&format!("Binding the copy to {name}'s board"), why),
         };
         self.bound(root, project, bound, cx);
-        onehand_ui::kit::WindowExt::push_notification(window, said, cx);
+        onehand_ui::Overlays::toast(window, said, cx);
     }
 
     /// *Remove the board…*: ask first, then take the board of the project at

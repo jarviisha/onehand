@@ -9,7 +9,8 @@ use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
-use onehand_ui::kit::{ResizableState, WindowExt as _};
+use onehand_ui::Overlays as _;
+use onehand_ui::kit::ResizableState;
 use onehand_ui::kit::{dock::DockArea, dock::DockEvent};
 
 pub(super) mod open;
@@ -238,34 +239,31 @@ impl Shell {
                     // Said the same way every other failed write is said, and
                     // for a stronger reason: a workspace that will not save can
                     // be described again, a conversation cannot.
-                    E::ArchiveFailed(why) => window.push_notification(
-                        crate::toast::failed("Saving the conversation", why),
-                        cx,
-                    ),
-                    E::CodeFailed(why) => window.push_notification(
+                    E::ArchiveFailed(why) => {
+                        window.toast(crate::toast::failed("Saving the conversation", why), cx)
+                    }
+                    E::CodeFailed(why) => window.toast(
                         crate::toast::failed("Sending the code to the host", why),
                         cx,
                     ),
                     // A warning rather than an error: nothing went wrong and
                     // nothing was lost -- the conversation is exactly where it
                     // was, which is the opposite of the message above.
-                    E::PickRefused(why) => window.push_notification(
+                    E::PickRefused(why) => window.toast(
                         crate::toast::failed("Changing the agent's setting", why),
                         cx,
                     ),
-                    E::StopRefused(why) => window.push_notification(
+                    E::StopRefused(why) => window.toast(
                         crate::toast::failed("Stopping the background item", why),
                         cx,
                     ),
-                    E::RenameFailed(why) => window
-                        .push_notification(crate::toast::failed("Renaming the session", why), cx),
-                    E::ConversationNotDeleted(why) => window.push_notification(
-                        crate::toast::failed("Deleting the conversation", why),
-                        cx,
-                    ),
-                    E::SwitchRefused(why) => {
-                        window.push_notification(crate::toast::warning(why), cx)
+                    E::RenameFailed(why) => {
+                        window.toast(crate::toast::failed("Renaming the session", why), cx)
                     }
+                    E::ConversationNotDeleted(why) => {
+                        window.toast(crate::toast::failed("Deleting the conversation", why), cx)
+                    }
+                    E::SwitchRefused(why) => window.toast(crate::toast::warning(why), cx),
                     E::Fork { root, spec } => shell.fork_session(root, spec.clone(), window, cx),
                     E::ForkFailed { uid, why } => {
                         let lead = uid.and_then(crate::control::lead_of);

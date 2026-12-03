@@ -5,8 +5,8 @@ use gpui::{App, BorrowAppContext, Context};
 use onehand_core::config::recents::{Effect as RecentsEffect, Input, Listed, Signal};
 use onehand_core::config::{WorkspaceConfig, WorkspaceLoad};
 use onehand_core::workspace::{self, Workspace};
-use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::notification::Notification;
+use onehand_ui::Overlays as _;
+use onehand_ui::Toast;
 use std::path::Path;
 
 impl Shell {
@@ -251,7 +251,7 @@ impl Shell {
                 WorkspaceLoad::Unreadable(why) => {
                     shell
                         .update_in(cx, |_, window, cx| {
-                            window.push_notification(
+                            window.toast(
                                 crate::toast::failed(
                                     "Reading the workspace",
                                     format!(
@@ -316,10 +316,10 @@ async fn workspace_in(dir: &Path, cx: &mut gpui::AsyncApp) -> Result<Option<Work
 }
 
 /// Put a line on the window that asked, if it is still there.
-fn say(shell: &gpui::WeakEntity<Shell>, note: Notification, cx: &mut gpui::AsyncApp) {
+fn say(shell: &gpui::WeakEntity<Shell>, note: Toast, cx: &mut gpui::AsyncApp) {
     shell
         .update_in(cx, |_, window, cx| {
-            window.push_notification(note, cx);
+            window.toast(note, cx);
             cx.notify();
         })
         .ok();

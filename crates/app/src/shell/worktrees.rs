@@ -12,7 +12,7 @@ use super::{Confirm, Shell};
 use crate::chat::pane::WorktreeAct;
 use gpui::{Context, Window};
 use onehand_core::worktree::removal::{self, Judged, OwnFacts};
-use onehand_ui::kit::WindowExt as _;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 /// What a removal was judged on and came to, and whether its branch would go.
@@ -225,7 +225,7 @@ impl Shell {
                 Judged::Refused(why) => {
                     let refused = Removal::Refused(why);
                     for toast in crate::projects::worktree_removal(&root, &folder, refused, cx) {
-                        window.push_notification(toast, cx);
+                        window.toast(toast, cx);
                     }
                     return;
                 }
@@ -251,7 +251,7 @@ impl Shell {
                     let toasts = crate::projects::worktree_removal(&root, &folder, done, cx);
                     let _ = handle.update(cx, |_, window, cx| {
                         for toast in toasts {
-                            window.push_notification(toast, cx);
+                            window.toast(toast, cx);
                         }
                     });
                 });

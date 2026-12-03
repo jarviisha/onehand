@@ -348,7 +348,7 @@ impl TerminalPanel {
                 self.watch_running(cx);
             }
             Err(e) if had_tabs => {
-                use onehand_ui::kit::WindowExt as _;
+                use onehand_ui::Overlays as _;
                 // Again on the folder it failed on: on another one by then,
                 // the press would open a shell nobody asked for.
                 let (this, home) = (cx.entity().downgrade(), self.root.clone());
@@ -360,7 +360,7 @@ impl TerminalPanel {
                     });
                 };
                 let note = crate::toast::failed_then("Opening a shell", e, "Try again", again);
-                window.push_notification(note, cx);
+                window.toast(note, cx);
             }
             Err(e) => self.status = Some(e),
         }
