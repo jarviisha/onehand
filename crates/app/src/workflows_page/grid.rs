@@ -336,11 +336,8 @@ pub(super) fn grid_page(
     } else if listed.matched == 0 {
         Some("No workflows match".to_string())
     } else if !text.trim().is_empty() {
-        Some(format!(
-            "Showing {} of {} workflows",
-            listed.shown.len(),
-            entries.len()
-        ))
+        onehand_ui::shown_of(listed.shown.len(), entries.len())
+            .map(|shown| format!("{shown} workflows"))
     } else {
         None
     };
@@ -360,9 +357,12 @@ pub(super) fn grid_page(
                     .gap_1()
                     .text_xs()
                     .text_color(muted)
-                    .child(format!(
-                        "{left_out} more workflows not shown; remove some from"
-                    ))
+                    .children(
+                        onehand_ui::Cut::more(left_out)
+                            .of(onehand_ui::Noun::new("workflow", "workflows"))
+                            .hint("remove some from")
+                            .words(),
+                    )
                     .child(
                         div()
                             .font_family(cx.palette().mono_font_family.clone())

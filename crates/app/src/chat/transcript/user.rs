@@ -92,10 +92,11 @@ pub(super) fn user(
                             .items_center()
                             .text_xs()
                             .text_color(cx.palette().muted_foreground)
-                            .child(match over {
-                                1 => "+1 more attachment".to_string(),
-                                n => format!("+{n} more attachments"),
-                            }),
+                            .children(
+                                onehand_ui::Cut::more(over)
+                                    .of(onehand_ui::Noun::new("attachment", "attachments"))
+                                    .words(),
+                            ),
                     )
                 })
         }))

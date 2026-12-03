@@ -95,9 +95,7 @@ pub(super) fn routed_commands(
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children(
-                (more > 0).then(|| onehand_ui::meta_line(format!("{more} more not shown"), cx)),
-            )
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
             .children(
                 routes
                     .is_empty()

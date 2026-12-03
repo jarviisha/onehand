@@ -115,14 +115,7 @@ pub(super) fn plan(
                                 .child(words)
                         }),
                 )
-                .when(hidden > 0, |list| {
-                    list.child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(format!("+{hidden} more")),
-                    )
-                }),
+                .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx)),
         )
     })
 }

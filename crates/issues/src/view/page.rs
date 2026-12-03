@@ -506,8 +506,9 @@ impl IssuesView {
             listed.open
         };
         let rule = faint_rule(cx);
-        let foot = (!listed.rows.is_empty()).then(|| {
-            let which = if filters.closed { "closed" } else { "open" };
+        let which = if filters.closed { "closed" } else { "open" };
+        let showing = onehand_ui::shown_of(shown, of).filter(|_| !listed.rows.is_empty());
+        let foot = showing.map(|showing| {
             div()
                 .flex_none()
                 .px_8()
@@ -516,7 +517,7 @@ impl IssuesView {
                 .border_color(rule)
                 .text_xs()
                 .text_color(muted)
-                .child(format!("Showing {shown} of {of} {which} issues"))
+                .child(format!("{showing} {which} issues"))
                 .into_any_element()
         });
         // At the rows' inset, so its words start where theirs do.

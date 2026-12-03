@@ -44,5 +44,12 @@ pub fn problem_line(words: impl Into<SharedString>, cx: &App) -> AnyElement {
     drawn(Line::Problem, words, cx).into_any_element()
 }
 
+/// What a list's cap left out (*3 more steps not shown*), or nothing when
+/// it left nothing out. The caller sets it above its rows when the cut
+/// [`stands_above`](crate::Cut::stands_above) them, under them otherwise.
+pub fn cut_line(cut: &crate::Cut, cx: &App) -> Option<AnyElement> {
+    cut.words().map(|words| meta_line(words, cx))
+}
+
 #[cfg(test)]
 mod tests;

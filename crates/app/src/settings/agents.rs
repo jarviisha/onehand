@@ -307,7 +307,7 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
         .children(offered)
-        .children(super::more_not_shown(more, cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .when(specs.is_empty(), |list| {
             list.child(onehand_ui::meta_line("No agents yet", cx))
         })

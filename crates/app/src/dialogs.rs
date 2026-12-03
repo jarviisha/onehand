@@ -401,11 +401,10 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                 }),
                         );
                     }
-                    if left_out > 0 {
-                        menu = menu.item(crate::controls::menu_label(format!(
-                            "{left_out} more workflows not shown"
-                        )));
-                    }
+                    menu = menu.cut(
+                        &onehand_ui::Cut::more(left_out)
+                            .of(onehand_ui::Noun::new("workflow", "workflows")),
+                    );
                     menu
                 },
             );
@@ -767,14 +766,10 @@ fn workflow_preview(
     column
         .children(head.map(|head| div().text_xs().text_color(muted).child(head)))
         .children(steps)
-        .when(left_out > 0, |col| {
-            col.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("{left_out} more steps not shown")),
-            )
-        })
+        .children(onehand_ui::cut_line(
+            &onehand_ui::Cut::more(left_out).of(onehand_ui::Noun::new("step", "steps")),
+            cx,
+        ))
         .child(div().text_xs().text_color(muted).child("The first prompt"))
         // The prompt as the agent receives it: machine text, in a well.
         .child(

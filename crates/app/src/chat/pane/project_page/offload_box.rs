@@ -213,12 +213,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
                         .map(|item| line(item, cx).min_w_0().truncate()),
                 ),
             )
-            .children((left_out > 0).then(|| {
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("{left_out} more not shown"))
-            }))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
             .child(
                 div()
                     .h_flex()

@@ -297,14 +297,7 @@ impl ChatPane {
                 // cut nobody is told about reads as archives that were lost.
                 match hidden {
                     0 => menu,
-                    n => menu
-                        .separator()
-                        .item(crate::controls::menu_still(move |_, _| {
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(format!("{n} older, not shown"))
-                        })),
+                    n => menu.separator().cut(&onehand_ui::Cut::earlier(n)),
                 }
             })
     }

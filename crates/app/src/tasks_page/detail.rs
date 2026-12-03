@@ -326,12 +326,10 @@ pub(super) fn task_detail(
             }
         }
         let hidden = earlier.len().saturating_sub(EARLIER_SHOWN);
-        if hidden > 0 {
-            section = section.child(onehand_ui::meta_line(
-                format!("{hidden} older runs not shown"),
-                cx,
-            ));
-        }
+        section = section.children(onehand_ui::cut_line(
+            &onehand_ui::Cut::earlier(hidden).of(onehand_ui::Noun::new("run", "runs")),
+            cx,
+        ));
         out.push(section.into_any_element());
     }
     out
@@ -769,12 +767,12 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
             })
         }));
     let mut out = Vec::new();
-    if hidden > 0 {
-        out.push(onehand_ui::meta_line(
-            format!("{hidden} earlier lines not shown"),
-            cx,
-        ));
-    }
+    out.extend(onehand_ui::cut_line(
+        &onehand_ui::Cut::earlier(hidden)
+            .of(onehand_ui::Noun::new("line", "lines"))
+            .above(),
+        cx,
+    ));
     out.push(well.into_any_element());
     out
 }

@@ -97,12 +97,7 @@ impl ChatPane {
                                 ),
                             ),
                     )
-                    .children((older > 0).then(|| {
-                        div()
-                            .text_xs()
-                            .text_color(cx.palette().muted_foreground)
-                            .child(format!("{older} older not shown"))
-                    }))
+                    .children(onehand_ui::cut_line(&onehand_ui::Cut::earlier(older), cx))
                     .child(
                         crate::controls::action("resume-fresh")
                             .short()

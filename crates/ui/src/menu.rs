@@ -93,6 +93,15 @@ impl Menu {
     pub fn heading(self, words: impl Into<SharedString>) -> Self {
         Self(self.0.label(words))
     }
+
+    /// What the menu's cap left out, said where its rows end; nothing when
+    /// it left nothing out.
+    pub fn cut(self, cut: &crate::Cut) -> Self {
+        match cut.words() {
+            Some(words) => self.heading(words),
+            None => self,
+        }
+    }
 }
 
 /// One row of a menu: what [`menu_item`] and its neighbours make.

@@ -20,7 +20,7 @@ use onehand_ui::Layout;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::projects::{WORKTREES_SHOWN, more_not_shown};
+use crate::projects::{WORKTREES_SHOWN, worktrees_cut};
 
 /// What git's read of the project's worktrees came to: its rows, or why
 /// there are none.
@@ -142,7 +142,7 @@ pub(super) fn worktrees_box(
     ));
     let says = onehand_ui::wait::waiting(key, page.worktrees.is_none(), cx);
     let note = note.filter(|_| says || page.worktrees.is_some());
-    let more = more_not_shown(lines.len());
+    let more = worktrees_cut(lines.len());
     let none = lines.is_empty() && matches!(page.worktrees, Some(Ok(_)));
     let emit = |act: WorktreeAct| {
         move |_: &mut ChatPane,
@@ -226,7 +226,7 @@ pub(super) fn worktrees_box(
     page_card("Worktrees", Some(recorded), None, cx)
         .children(note.map(|note| onehand_ui::meta_line(note, cx)))
         .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-        .children(more.map(|more| onehand_ui::meta_line(more, cx)))
+        .children(onehand_ui::cut_line(&more, cx))
         .children(none.then(|| onehand_ui::meta_line("No worktrees", cx)))
         .child(
             div().h_flex().child(

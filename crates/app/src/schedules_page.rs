@@ -401,17 +401,10 @@ impl Render for SchedulesPage {
             })
             .when(empty && !narrowed, |card| card.child(nothing_yet(cx)))
             .when(empty && narrowed, |card| {
-                card.child(div().text_xs().text_color(meta).child("No schedules match"))
+                card.child(onehand_ui::meta_line("No schedules match", cx))
             })
             .when(!empty, |card| card.child(ruled(rows, cx)))
-            .when(left_out > 0, |card| {
-                card.child(
-                    div()
-                        .text_xs()
-                        .text_color(meta)
-                        .child(format!("{left_out} more not shown")),
-                )
-            });
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx));
 
         div()
             .id("schedules-page")

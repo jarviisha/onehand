@@ -280,7 +280,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             ))
         })
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
-        .children(super::more_not_shown(more, cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .child(
             div()
                 .h_flex()

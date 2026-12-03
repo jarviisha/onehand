@@ -207,9 +207,7 @@ pub(crate) fn list(
                 div()
                     .pl(tokens::ROW_INSET)
                     .py_1()
-                    .text_xs()
-                    .text_color(cx.palette().muted_foreground)
-                    .child("More documents not shown"),
+                    .child(onehand_ui::meta_line("More documents not shown", cx)),
             )
         });
     div()

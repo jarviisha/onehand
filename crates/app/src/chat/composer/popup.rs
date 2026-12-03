@@ -549,10 +549,11 @@ impl Composer {
                 // be narrowed by typing and says so; a menu cannot.
                 .when(more_line, |popup| {
                     popup.child(more_slot(
-                        (more > 0).then(|| match completion {
-                            true => format!("{more} more; keep typing to narrow"),
-                            false => format!("{more} more"),
-                        }),
+                        match completion {
+                            true => onehand_ui::Cut::more(more).hint("keep typing to narrow"),
+                            false => onehand_ui::Cut::more(more),
+                        }
+                        .words(),
                         cx,
                     ))
                 }),

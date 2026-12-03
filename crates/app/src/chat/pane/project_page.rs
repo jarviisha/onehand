@@ -801,11 +801,10 @@ impl ChatPane {
                 }),
             cx,
         ))
-        .children((hidden > 0).then(|| {
-            div()
-                .debug_selector(|| "home-hidden".into())
-                .child(onehand_ui::meta_line(format!("{hidden} more"), cx))
-        }));
+        .children(
+            onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx)
+                .map(|line| div().debug_selector(|| "home-hidden".into()).child(line)),
+        );
 
         // One column at every width: the history leads, and what the project
         // needs and is set to follows under it, so the page reads top to

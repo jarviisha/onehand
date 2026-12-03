@@ -487,12 +487,7 @@ pub(super) fn host_sessions(
             }),
         cx,
     ))
-    .when(left_out > 0, |card| {
-        card.child(onehand_ui::meta_line(
-            format!("{left_out} more on this host"),
-            cx,
-        ))
-    })
+    .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
 }
 
 #[cfg(test)]

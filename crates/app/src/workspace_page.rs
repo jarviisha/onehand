@@ -335,7 +335,10 @@ impl WorkspacePage {
         // A list card says what it holds when it holds nothing, rather than
         // leaving a gap: the activity cards stay put whether or not anything is
         // running, so the page keeps one shape from one look to the next.
-        let list = |rows: Vec<gpui::AnyElement>, cap: usize, cut: &str, empty: &str| {
+        let list = |rows: Vec<gpui::AnyElement>,
+                    cap: usize,
+                    cut: fn(usize) -> onehand_ui::Cut,
+                    empty: &str| {
             let hidden = rows.len().saturating_sub(cap);
             let empty = rows
                 .is_empty()
@@ -344,22 +347,19 @@ impl WorkspacePage {
                 .v_flex()
                 .children(empty)
                 .child(ruled(rows.into_iter().take(cap), cx))
-                .children(
-                    (hidden > 0)
-                        .then(|| onehand_ui::meta_line(format!("{hidden} {cut} not shown"), cx)),
-                )
+                .children(onehand_ui::cut_line(&cut(hidden), cx))
         };
         let (waiting_n, working_n) = (waiting.len(), working.len());
         let waiting = page_card("Waiting on you", Some(waiting_n), None, cx).child(list(
             waiting,
             PAGE_ACTIVE,
-            "more",
+            onehand_ui::Cut::more,
             "Nothing is waiting on you",
         ));
         let working = page_card("Working", Some(working_n), None, cx).child(list(
             working,
             PAGE_ACTIVE,
-            "more",
+            onehand_ui::Cut::more,
             "Nothing is running",
         ));
 
@@ -457,9 +457,10 @@ impl WorkspacePage {
             page_card("Projects", Some(page.projects.len()), None, cx)
                 .w_full()
                 .child(div().h_flex().flex_wrap().gap_2().w_full().children(tiles))
-                .children((hidden_projects > 0).then(|| {
-                    onehand_ui::meta_line(format!("{hidden_projects} more not shown"), cx)
-                }))
+                .children(onehand_ui::cut_line(
+                    &onehand_ui::Cut::more(hidden_projects),
+                    cx,
+                ))
         });
 
         // The past conversations to pick back up. One already open in a session
@@ -516,7 +517,7 @@ impl WorkspacePage {
                 (None, Some(_)) => list(
                     recent,
                     PAGE_RECENT,
-                    "older",
+                    onehand_ui::Cut::earlier,
                     "No past conversations to pick up",
                 ),
             },
@@ -594,9 +595,7 @@ impl WorkspacePage {
         // of its own.
         .children((!rows.is_empty()).then(|| ruled(rows, cx)))
         // Said, not hidden: a list cut silently reads as the whole of it.
-        .children(
-            (left_out > 0).then(|| onehand_ui::meta_line(format!("{left_out} more not shown"), cx)),
-        )
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
         .children((closed > 0 && !unbound).then(|| {
             onehand_ui::meta_line(
                 match closed {

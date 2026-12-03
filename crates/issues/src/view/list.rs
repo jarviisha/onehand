@@ -408,16 +408,10 @@ impl IssuesView {
                                 div().px_2().py_1().text_xs().text_color(muted).child(empty)
                             }))
                             .children(drawn)
-                            .when(cut > 0, |list| {
-                                list.child(
-                                    div()
-                                        .px_2()
-                                        .py_1()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .child(format!("… {cut} more not shown")),
-                                )
-                            })
+                            .children(
+                                onehand_ui::cut_line(&onehand_ui::Cut::more(cut), cx)
+                                    .map(|line| div().px_2().py_1().child(line)),
+                            )
                             .children(showing.map(|showing| {
                                 div()
                                     .px_2()
@@ -491,11 +485,10 @@ impl IssuesView {
                                 .on_click(pick(Some(label.clone()))),
                         );
                     }
-                    if left_out > 0 {
-                        menu = menu.item(onehand_ui::menu_label(format!(
-                            "… {left_out} more labels not shown"
-                        )));
-                    }
+                    menu = menu.cut(
+                        &onehand_ui::Cut::more(left_out)
+                            .of(onehand_ui::Noun::new("label", "labels")),
+                    );
                     menu
                 },
             )

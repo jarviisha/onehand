@@ -4,12 +4,11 @@
 
 use super::section;
 use crate::controls::Named as _;
-use crate::settings::{list_row, list_rows, more_not_shown};
+use crate::settings::{list_row, list_rows};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
-    Styled, div,
+    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, Styled, div,
 };
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
@@ -136,9 +135,7 @@ fn workflow_menu(
                     },
                 ));
             }
-            if more > 0 {
-                menu = menu.heading(SharedString::from(format!("{more} more not shown")));
-            }
+            menu = menu.cut(&onehand_ui::Cut::more(more));
             menu
         },
     )
@@ -301,7 +298,7 @@ fn columns_field(
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children(more_not_shown(more, cx))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
             .children(refusal)
             .child(
                 div()

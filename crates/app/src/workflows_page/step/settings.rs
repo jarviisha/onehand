@@ -104,10 +104,9 @@ pub(super) fn agent_field(
                             .on_click(pick(Some(name.clone()))),
                     );
                 }
-                match agents.len().saturating_sub(AGENTS_SHOWN) {
-                    0 => menu,
-                    more => menu.heading(SharedString::from(format!("{more} more not shown"))),
-                }
+                menu.cut(&onehand_ui::Cut::more(
+                    agents.len().saturating_sub(AGENTS_SHOWN),
+                ))
             },
         )
         .into_any_element()
@@ -269,16 +268,12 @@ pub(super) fn agent_settings(
         );
         body = body.child(field(id.to_string(), None, row, cx));
     }
-    if left_out > 0 {
-        body = body.child(
-            div()
-                .text_xs()
-                .text_color(crate::theme::meta_ink(cx))
-                .child(format!(
-                    "{left_out} more options not shown; set them by id below"
-                )),
-        );
-    }
+    body = body.children(onehand_ui::cut_line(
+        &onehand_ui::Cut::more(left_out)
+            .of(onehand_ui::Noun::new("option", "options"))
+            .hint("set them by id below"),
+        cx,
+    ));
     body.child(field(
         "Other options",
         about("By the agent's own ids and values"),

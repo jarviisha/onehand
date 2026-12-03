@@ -66,7 +66,7 @@ pub use ink::{
 };
 pub use layout::{Layout, h_flex, v_flex};
 pub use lead_row::{LeadRow, lead_row};
-pub use lines::{meta_line, problem_line, waiting_line};
+pub use lines::{cut_line, meta_line, problem_line, waiting_line};
 pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
@@ -76,6 +76,7 @@ pub use menu::{
 };
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
+pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::worktree::removal::Process;
 pub use overlay::{
     Alert, Dialog, DialogBody, DialogFooter, DialogTitle, OnDialogConfirm, Overlays, Sheet,

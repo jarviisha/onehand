@@ -147,9 +147,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .child(onehand_ui::scrollbar(&scroll).id(key.bar_id())),
         )
         .children(end)
-        .children(
-            (hidden > 0).then(|| onehand_ui::meta_line(format!("{hidden} more not shown"), cx)),
-        )
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx))
 }
 
 /// Where the board scrolls to with an issue dragged to `x` over a scroller

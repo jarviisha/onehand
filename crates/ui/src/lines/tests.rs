@@ -25,3 +25,13 @@ fn meta_lines_take_the_meta_size_and_their_inks(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// A cap that left nothing out draws no line; one that did draws its words.
+#[gpui::test]
+fn a_cut_line_shows_only_past_the_cap(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    cx.update(|cx| {
+        assert!(super::cut_line(&crate::Cut::more(0), cx).is_none());
+        assert!(super::cut_line(&crate::Cut::more(1), cx).is_some());
+    });
+}

@@ -5,7 +5,7 @@ use crate::controls::Quiet as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
+use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::board::{MovesOn, Starts};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
@@ -113,10 +113,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                                         }),
                                 );
                             }
-                            if more > 0 {
-                                menu = menu
-                                    .heading(SharedString::from(format!("{more} more not shown")));
-                            }
+                            menu = menu.cut(&onehand_ui::Cut::more(more));
                             menu
                         },
                     ),

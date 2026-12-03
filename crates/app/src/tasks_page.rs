@@ -281,10 +281,7 @@ impl TasksPage {
             page_card(title, Some(count), None, cx)
                 .children((count == 0).then(|| onehand_ui::meta_line(empty.to_string(), cx)))
                 .child(ruled(drawn, cx))
-                .children(
-                    (hidden > 0)
-                        .then(|| onehand_ui::meta_line(format!("{hidden} more not shown"), cx)),
-                )
+                .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx))
         };
         let attention = card(
             Section::NeedsAttention.heading(),

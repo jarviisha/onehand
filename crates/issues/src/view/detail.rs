@@ -451,16 +451,12 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
         .px_4()
         .py_3()
         .when(entries.is_empty(), |list| {
-            list.child(div().text_xs().text_color(muted).child("Nothing yet"))
+            list.child(onehand_ui::meta_line("Nothing yet", cx))
         })
-        .when(left_out > 0, |list| {
-            list.child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("… {left_out} earlier not shown")),
-            )
-        })
+        .children(onehand_ui::cut_line(
+            &onehand_ui::Cut::earlier(left_out).above(),
+            cx,
+        ))
         .children(
             entries
                 .into_iter()
@@ -615,7 +611,6 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
     if files.is_empty() {
         return None;
     }
-    let muted = cx.palette().muted_foreground;
     let mono = cx.palette().mono_font_family.clone();
     let left_out = files.len().saturating_sub(FILES_SHOWN);
     Some(
@@ -653,14 +648,10 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
                             }),
                     ),
             )
-            .when(left_out > 0, |list| {
-                list.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(format!("… {left_out} more not shown")),
-                )
-            })
+            .children(onehand_ui::cut_line(
+                &onehand_ui::Cut::more(left_out).of(onehand_ui::Noun::new("file", "files")),
+                cx,
+            ))
             .into_any_element(),
     )
 }

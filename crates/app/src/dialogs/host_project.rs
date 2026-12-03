@@ -433,11 +433,8 @@ pub(crate) fn host_menu(
                         .on_click(move |_, window, cx: &mut App| pick(host.clone(), window, cx)),
                 );
             }
-            if more > 0 {
-                menu = menu.item(crate::controls::menu_label(format!(
-                    "{more} more hosts not shown"
-                )));
-            }
+            menu =
+                menu.cut(&onehand_ui::Cut::more(more).of(onehand_ui::Noun::new("host", "hosts")));
             menu
         },
     )
@@ -519,12 +516,10 @@ fn folder_list(
             .when(browse.dirs.is_empty(), |list| {
                 list.child(onehand_ui::meta_line("No folders here", cx))
             })
-            .when(browse.cut > 0, |list| {
-                list.child(onehand_ui::meta_line(
-                    format!("{} more folders not shown", browse.cut),
-                    cx,
-                ))
-            })
+            .children(onehand_ui::cut_line(
+                &onehand_ui::Cut::more(browse.cut).of(onehand_ui::Noun::new("folder", "folders")),
+                cx,
+            ))
         })
         .when_some(browse.error.clone(), |list, why| {
             list.child(onehand_ui::problem_line(why, cx))

@@ -415,9 +415,11 @@ impl PluginsView {
                             cx,
                         ));
                     }
-                    if cut > 0 {
-                        rows.push(note(format!("{cut} more not shown"), cx));
-                    }
+                    rows.extend(
+                        onehand_ui::Cut::more(cut)
+                            .words()
+                            .map(|words| note(words, cx)),
+                    );
                     (self.installed_controls(&installed_query, catalog, cx), rows)
                 }
                 Tab::Marketplace => {
@@ -448,9 +450,12 @@ impl PluginsView {
                             cx,
                         ));
                     }
-                    if cut > 0 {
-                        rows.push(note(format!("{cut} more not shown; narrow the search"), cx));
-                    }
+                    rows.extend(
+                        onehand_ui::Cut::more(cut)
+                            .hint("narrow the search")
+                            .words()
+                            .map(|words| note(words, cx)),
+                    );
                     (self.market_controls(&query, catalog, cx), rows)
                 }
             };

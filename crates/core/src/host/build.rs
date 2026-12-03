@@ -440,9 +440,11 @@ pub fn answer(built: &Built, tail: &Tail) -> String {
             .collect();
         said.push(format!("brought back: {}", brought.join(", ")));
     }
-    if tail.earlier > 0 {
-        said.push(format!("… {} earlier lines not shown", tail.earlier));
-    }
+    said.extend(
+        crate::cut::Cut::earlier(tail.earlier)
+            .of(crate::cut::Noun::new("line", "lines"))
+            .words(),
+    );
     said.extend(tail.lines.iter().cloned());
     said.join("\n")
 }

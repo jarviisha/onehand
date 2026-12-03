@@ -311,9 +311,7 @@ impl ChatPane {
                 // Said rather than left as a list that simply stops.
                 match hidden {
                     0 => menu,
-                    n => menu
-                        .separator()
-                        .item(crate::controls::menu_label(format!("{n} more"))),
+                    n => menu.separator().cut(&onehand_ui::Cut::more(n)),
                 }
             },
         )

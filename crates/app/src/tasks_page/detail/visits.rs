@@ -41,12 +41,12 @@ pub(super) fn timeline(
     let hidden = visits.len().saturating_sub(VISITS_SHOWN);
     let now = now_secs();
     let mut out: Vec<gpui::AnyElement> = Vec::new();
-    if hidden > 0 {
-        out.push(onehand_ui::meta_line(
-            format!("{hidden} earlier visits not shown"),
-            cx,
-        ));
-    }
+    out.extend(onehand_ui::cut_line(
+        &onehand_ui::Cut::earlier(hidden)
+            .of(onehand_ui::Noun::new("visit", "visits"))
+            .above(),
+        cx,
+    ));
     let shown = &visits[hidden..];
     // The steps in one column with no gap, so the rail runs on unbroken from
     // dot to dot whatever gap the box around them keeps.
@@ -274,12 +274,11 @@ fn visit_body(
                         .children(drawn)
                         .into_any_element(),
                 );
-                if cut > 0 {
-                    out.push(onehand_ui::meta_line(
-                        format!("{cut} more diff lines not shown"),
-                        cx,
-                    ));
-                }
+                out.extend(onehand_ui::cut_line(
+                    &onehand_ui::Cut::more(cut)
+                        .of(onehand_ui::Noun::new("diff line", "diff lines")),
+                    cx,
+                ));
             }
             Some(Some(Err(why))) => {
                 out.push(warning_line(&format!("Reading the diff failed: {why}"), cx))
@@ -291,12 +290,10 @@ fn visit_body(
         }
     }
     let hidden = changes.len().saturating_sub(FILES_SHOWN);
-    if hidden > 0 {
-        out.push(onehand_ui::meta_line(
-            format!("{hidden} more files not shown"),
-            cx,
-        ));
-    }
+    out.extend(onehand_ui::cut_line(
+        &onehand_ui::Cut::more(hidden).of(onehand_ui::Noun::new("file", "files")),
+        cx,
+    ));
     out
 }
 

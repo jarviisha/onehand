@@ -36,7 +36,7 @@ fn the_menu_says_how_many_it_leaves_out() {
     assert_eq!(numbers(&rows).len(), ADD_SHOWN);
     assert_eq!(
         rows.last().and_then(Pick::words).as_deref(),
-        Some("7 more: add them from the issue")
+        Some("7 more not shown; add them from the issue")
     );
 }
 

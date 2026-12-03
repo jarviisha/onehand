@@ -15,10 +15,7 @@ use crate::controls::Named as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
-    div,
-};
+use gpui::{AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::workspace::{BuildHost, ProjectRoot};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -160,9 +157,7 @@ fn picker(
                         }),
                 );
             }
-            if more > 0 {
-                menu = menu.heading(SharedString::from(format!("{more} more not shown")));
-            }
+            menu = menu.cut(&onehand_ui::Cut::more(more));
             menu
         },
     )
@@ -239,9 +234,7 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children(
-                (more > 0).then(|| onehand_ui::meta_line(format!("{more} more not shown"), cx)),
-            )
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
             .children(
                 builds
                     .is_empty()
