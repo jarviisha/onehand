@@ -71,6 +71,16 @@ running, what needs me, and what has finished.
   later read of the file; the issues file writes in the order asked. A dismissed task naming an
   issue gives its hold back once the dismissal is written (`Signal::IssueLetGo`,
   `link::give_back`). A failed write is said in a window holding the project.
+- **A task may finish its issue** (`Task::finishes`): a person's choice when starting it, never
+  a board's, a schedule's or a tool's, and off unless chosen. Kept on the task, so a Retry, a
+  Resume and a next run carry it. Its run ending done then closes the issue as *Done* in the same
+  guarded report, the hold let go (*Closed: task t (run r) succeeded*); any other end reports as
+  any task's does. An issue kept in step with a forge and linked to it is never closed by a run,
+  chosen or not: it goes to *In review*, and the forge's own close, which merging its work makes,
+  brings *Done* at the next sync. That is the board's rule for entering Done, said once
+  (`Issues::forge_closes`), here with the forge the issues file says it is kept in step with;
+  `issues::closes_itself` answers it for an issue. A task file from before the choice reads as not
+  finishing.
 - **At boot**, once the tasks are read, the issues file of each project on this machine is read
   off the UI thread, and what a write cut off by the last exit left owed is written, in order
   (`link::owed_at_boot`): the report of a holding task's last run that ended done or taken over,

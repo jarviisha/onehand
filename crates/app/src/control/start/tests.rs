@@ -43,6 +43,7 @@ fn starting(project: PathBuf, origin: Origin) -> Starting {
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     }
 }
 

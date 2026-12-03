@@ -39,6 +39,7 @@ pub(super) async fn start(
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     };
     match start_task(window, shell, starting, cx).await? {
         (id, Placed::Started) => Ok(format!("Task {id} started: {title}")),

@@ -603,6 +603,7 @@ fn a_task_on_an_issue_says_its_end_whoever_started_it() {
                     task: "1".into(),
                     run: id,
                     outcome: Outcome::Stopped(Stop::TakenOver),
+                    finishes: false,
                     session: Some("c1".into()),
                     pull: Some(crate::workflow::PrOpened {
                         number: 4,
@@ -634,6 +635,26 @@ fn a_board_task_tells_its_issue_before_its_board() {
         .filter(|n| n.contains("Ended"))
         .collect();
     assert_eq!(order, ["Signal::IssueEnded", "Signal::BoardEnded"]);
+}
+
+/// A task that finishes its issue says so with its end, whoever started it.
+#[test]
+fn a_task_that_finishes_its_issue_tells_it_so() {
+    let mut tasks = TasksDrive::default();
+    tasks.add(Task {
+        finishes: true,
+        ..on_issue("1", None, Some(7))
+    });
+    ask(&mut tasks, "1", "/a");
+    let fx = ended_done(&mut tasks, "1");
+    let said = issue_said(&fx);
+    let [Signal::IssueEnded {
+        outcome, finishes, ..
+    }] = said.as_slice()
+    else {
+        panic!("{fx:?}");
+    };
+    assert_eq!((outcome, *finishes), (&Outcome::Done, true));
 }
 
 /// A task on an issue lets its hold go once its dismissal is written, and
@@ -720,6 +741,7 @@ fn a_board_task_that_cannot_start_tells_its_issue_it_failed() {
         task,
         run,
         outcome,
+        finishes,
         session,
         pull,
     }] = said.as_slice()
@@ -732,6 +754,7 @@ fn a_board_task_that_cannot_start_tells_its_issue_it_failed() {
         task,
         run,
         outcome,
+        *finishes,
         session.clone(),
         pull.as_ref(),
     );
@@ -961,6 +984,7 @@ fn starting(place: crate::workflow::Place) -> crate::task::Starting {
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     }
 }
 

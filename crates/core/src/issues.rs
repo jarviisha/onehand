@@ -29,7 +29,7 @@ pub mod work;
 
 pub(crate) use hold::AT_WORK;
 pub use hold::{Hold, Holder, PullRef, RunEnd};
-pub use state::{ClosedAs, OpenAs, State};
+pub use state::{closes_itself, ClosedAs, OpenAs, State};
 
 /// Every issue a project has, and the number the next one takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
