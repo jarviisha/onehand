@@ -231,26 +231,54 @@ fn the_ui_crate_exposes_no_library_item() {
     );
 }
 
-/// The files outside the UI crate that draw a row from its parts: each holds
-/// a row builder of its own, for a row no shared builder fits.
-const ROW_BUILDERS: &[&str] = &[
-    "crates/app/src/rail/row.rs",
-    "crates/app/src/terminal/shells.rs",
-    "crates/app/src/workspace_page.rs",
-    "crates/claude-plugins/src/view/rows.rs",
-    "crates/issues/src/view/list/row.rs",
-    "crates/issues/src/view/page/row.rs",
+/// The files outside the UI crate that draw a row from its parts, each with
+/// why no shared builder fits it.
+const ROW_BUILDERS: &[(&str, &str)] = &[
+    (
+        "crates/app/src/rail/row.rs",
+        "the rail's kit: its rows drag, fade where they are cut and stand chosen",
+    ),
+    (
+        "crates/app/src/workspace_page.rs",
+        "a project's tile in a wrapping grid, the one tile in the app",
+    ),
+    (
+        "crates/claude-plugins/src/view/rows.rs",
+        "a menu of sections, checks and submenus, and a split button for a control",
+    ),
+    (
+        "crates/issues/src/view/page/row.rs",
+        "a table's row, its columns lined up under a head",
+    ),
 ];
 
-/// A row is drawn by its builder: `named_row` or `lead_row` from the UI
-/// crate, or the one builder of its own a listed file keeps. A row put
-/// together from its surface and its slot anywhere else is one more place
-/// for the keys, the ring and the menu to drift from every other row's.
+/// Whether `text` draws a row from the UI crate's row parts.
+fn draws_from_parts(text: &str) -> bool {
+    text.contains("row_parts::")
+}
+
+#[test]
+fn a_row_drawn_from_its_parts_is_seen_under_an_alias() {
+    assert!(draws_from_parts("use onehand_ui::row_parts::surface as s;"));
+    assert!(draws_from_parts(
+        "onehand_ui::row_parts::hover_slot(g, false, c)"
+    ));
+    assert!(!draws_from_parts(
+        "onehand_ui::lead_row(name, &focus, title)"
+    ));
+}
+
+/// A row is drawn by its builder: `named_row`, `lead_row`, `fold_row`,
+/// `pick_row` or `tree_row` from the UI crate, or the one builder of its own
+/// a listed file keeps. A row put together from its surface and its slot
+/// anywhere else is one more place for the keys, the ring and the menu to
+/// drift from every other row's. A listed file that no longer draws one is
+/// taken off the list.
 #[test]
 fn rows_are_drawn_by_their_builders() {
-    const PARTS: &[&str] = &["onehand_ui::row(", "row_surface(", "hover_slot("];
     let root = workspace_root();
     let mut offenders = std::collections::BTreeSet::new();
+    let mut kept = std::collections::BTreeSet::new();
     for (path, text) in ui_sources() {
         let rel = std::path::Path::new(&path)
             .strip_prefix(&root)
@@ -260,16 +288,26 @@ fn rows_are_drawn_by_their_builders() {
             || rel.ends_with("tests.rs")
             || rel.contains("/tests/")
             || rel.ends_with("guards/seam.rs")
-            || ROW_BUILDERS.contains(&rel.as_str())
+            || !draws_from_parts(&text)
         {
             continue;
         }
-        if PARTS.iter().any(|part| text.contains(part)) {
-            offenders.insert(rel);
+        match ROW_BUILDERS.iter().any(|(listed, _)| *listed == rel) {
+            true => _ = kept.insert(rel),
+            false => _ = offenders.insert(rel),
         }
     }
     assert!(
         offenders.is_empty(),
-        "these draw a row from its parts; draw it with named_row or lead_row: {offenders:?}"
+        "these draw a row from its parts; draw it with a row builder: {offenders:?}"
+    );
+    let stale: Vec<_> = ROW_BUILDERS
+        .iter()
+        .map(|(listed, _)| *listed)
+        .filter(|listed| !kept.contains(*listed))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these no longer draw a row from its parts: {stale:?}"
     );
 }

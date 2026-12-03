@@ -34,6 +34,7 @@ mod overlay;
 mod page;
 mod palette;
 mod parts;
+mod pick_row;
 mod prose;
 mod resize;
 mod row;
@@ -101,12 +102,24 @@ pub use parts::{
     Badge, FloatingSurface, InSelectionScope, KeyCap, PromptBubble, SelectionScope, Tip, Waiting,
     key_cap, key_cap_for, outlined_tag, progress_ring, prompt_bubble, spinner,
 };
+pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
 pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
-pub use row::{cut_name, mark_slot, row, tree_row};
-pub use row_actions::{HoverSlot, Press, RowAct, hover_slot, row_menu_items, row_more};
+use row::row;
+pub use row::{cut_name, mark_slot, tree_close, tree_row};
+use row_actions::hover_slot;
+pub use row_actions::{HoverSlot, Press, RowAct, row_menu_items, row_more};
+
+/// A row's surface and the slot its hidden actions stand in, for a row no
+/// builder here draws (the rail's, a table's). Under a path of their own,
+/// which an alias cannot hide, so a row put together from them anywhere else
+/// is seen.
+pub mod row_parts {
+    pub use crate::row::row as surface;
+    pub use crate::row_actions::hover_slot;
+}
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{

@@ -268,7 +268,7 @@ impl TerminalPanel {
                     // Inside the row, so `stop_propagation` is what keeps the
                     // press that closes a shell from also picking the one it
                     // closed.
-                    .child(onehand_ui::hover_slot(group, false, close).focus(&handle)),
+                    .child(onehand_ui::tree_close(group, &handle, close)),
             );
         }
         // A list that silently stops is one the user thinks they have seen

@@ -233,7 +233,7 @@ pub(super) fn on_hover(
     shown: bool,
     child: impl IntoElement,
 ) -> onehand_ui::HoverSlot {
-    onehand_ui::hover_slot(group.clone(), shown, child)
+    onehand_ui::row_parts::hover_slot(group.clone(), shown, child)
 }
 
 /// A row's own control: a fold, a new session, a `⋯`. Ghost and icon-only, at

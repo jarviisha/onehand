@@ -435,7 +435,7 @@ impl WorkspacePage {
                 let (root, host) = (project.root.clone(), project.host.clone());
                 // The folder in a column of its own, so the name and the
                 // lines under it start on one edge.
-                onehand_ui::row(false, cx)
+                onehand_ui::row_parts::surface(false, cx)
                     .id(("workspace-project", i))
                     .flex_grow_1()
                     .flex_basis(PAGE_TILE)

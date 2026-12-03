@@ -214,7 +214,7 @@ impl PluginsView {
                             .gap_2()
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
-                                onehand_ui::hover_slot(
+                                onehand_ui::row_parts::hover_slot(
                                     group,
                                     updating,
                                     div()
@@ -506,7 +506,7 @@ impl PluginsView {
         let shown = running || installed.is_some_and(|have| have.in_force(Scope::Local));
         let group = SharedString::from(format!("plugin-available-{i}"));
         let focus = self.offered.get(i).cloned();
-        let slot = onehand_ui::hover_slot(group.clone(), shown, control)
+        let slot = onehand_ui::row_parts::hover_slot(group.clone(), shown, control)
             .when_some(focus.clone(), |slot, focus| slot.focus(&focus));
         div()
             .id(SharedString::from(format!("plugin-offered-{}", plugin.id)))

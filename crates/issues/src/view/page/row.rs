@@ -18,7 +18,8 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::{action, meta_ink, middle_ink, row as row_surface, status_ink};
+use onehand_ui::row_parts::surface as row_surface;
+use onehand_ui::{action, meta_ink, status_ink};
 
 /// How many labels a row draws before it counts the rest.
 const ROW_LABELS: usize = 3;
@@ -76,10 +77,7 @@ pub(super) fn issue_row(
     let theme = cx.palette();
     // Every quieter ink on the picked row is taken under the selected fill's
     // own ink, so it stays a step quieter there rather than sinking into it.
-    let muted = match place.picked {
-        true => middle_ink(onehand_ui::chosen_ink(cx), theme.muted_foreground),
-        false => theme.muted_foreground,
-    };
+    let muted = onehand_ui::row_muted(place.picked, cx);
     let ink = status_ink(cx);
     let issue = row.item.issue;
     let (root, number) = (row.item.root.to_path_buf(), issue.number());
