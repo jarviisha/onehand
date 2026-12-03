@@ -3,14 +3,10 @@
 
 use super::{BoardPage, BoardPageEvent, RowKey};
 use crate::task::Row;
-use gpui::{
-    Context, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, div,
-};
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::{ActiveTheme, StyledExt};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{Context, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful, div};
 use onehand_core::task::Section;
-use onehand_ui::{Quiet as _, Refuses as _, RowAct, Short as _};
+use onehand_ui::{LineInk, Quiet as _, Refuses as _, RowAct, Short as _};
 use std::rc::Rc;
 
 /// A row's one act drawn beside its `⋯`, for a row waiting on a person: its
@@ -29,15 +25,12 @@ impl BoardPage {
         &mut self,
         number: u64,
         title: String,
-        line: (String, gpui::Hsla),
+        line: (String, LineInk),
         acts: Rc<[RowAct]>,
         button: Option<Button>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>,
+        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let drags = move |row: Stateful<gpui::Div>| {
-            drags(row.debug_selector(move || format!("board-issue-{number}")))
-        };
         self.row(
             RowKey::Issue(number),
             title,
@@ -58,18 +51,18 @@ impl BoardPage {
     pub(super) fn task_row(
         &mut self,
         row: Row,
-        line: Option<(String, gpui::Hsla)>,
+        line: Option<(String, LineInk)>,
         more: Vec<RowAct>,
         button: Option<Button>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>,
+        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let (said, ink) = match line {
             Some(line) => line,
             None => {
                 let ink = match row.group.section() == Section::NeedsAttention {
-                    true => crate::theme::status_ink(cx).warning,
-                    false => cx.theme().muted_foreground,
+                    true => LineInk::Warning,
+                    false => LineInk::Facts,
                 };
                 (task_line(&row, ""), ink)
             }
@@ -114,42 +107,17 @@ impl BoardPage {
         &mut self,
         key: RowKey,
         title: String,
-        (line, ink): (String, gpui::Hsla),
+        (line, ink): (String, LineInk),
         acts: Rc<[RowAct]>,
         button: Option<Button>,
         open: Option<onehand_ui::Press>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>,
+        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let focus = self.handle(key.clone(), cx);
         let (name, what) = match &key {
             RowKey::Issue(n) => (format!("board-issue-{n}"), "Issue actions"),
             RowKey::Task(id) => (format!("board-task-{id}"), "Task actions"),
-        };
-        let group = row_group(&key);
-        let ring = cx.theme().ring;
-        let text = div()
-            .id(SharedString::from(format!("{name}-text")))
-            .v_flex()
-            .gap_0p5()
-            .flex_1()
-            .min_w_0()
-            .child(
-                div()
-                    .debug_selector(|| format!("{name}-title"))
-                    .truncate()
-                    .child(title),
-            )
-            .child(div().text_xs().text_color(ink).truncate().child(line));
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a card's words open the task, a hand-made press no shared builder draws"
-        )]
-        let text = match open {
-            Some(open) => text
-                .cursor_pointer()
-                .on_click(move |event, window, cx| open(event, window, cx)),
-            None => text,
         };
         // The act a person is waited on for stays drawn, a quiet button as
         // the Tasks page's row actions are.
@@ -161,7 +129,6 @@ impl BoardPage {
              }| {
                 let selector = format!("{name}-button");
                 div()
-                    .flex_none()
                     .debug_selector(move || selector.clone())
                     .child(
                         crate::controls::action(SharedString::from(format!("{name}-act")))
@@ -171,32 +138,15 @@ impl BoardPage {
                             .refuses(refused)
                             .on_click(move |event, window, cx| press(event, window, cx)),
                     )
+                    .into_any_element()
             },
         );
-        let menu_acts = acts.clone();
-        let row = onehand_ui::row(false, cx).id(SharedString::from(name.clone()));
-        drags(row)
-            .group(group.clone())
-            .track_focus(&focus)
-            .rounded_none()
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(move |row| row.border_color(ring))
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .py_1p5()
-            .child(text)
-            .children(button)
-            .child(
-                onehand_ui::hover_slot(
-                    group,
-                    false,
-                    onehand_ui::row_more(format!("{name}-more"), what, acts, cx),
-                )
-                .focus(&focus),
-            )
-            .context_menu(move |menu, _, cx| onehand_ui::row_menu_items(menu, &menu_acts, cx))
+        onehand_ui::named_row(name, &focus, title)
+            .line_in(line, ink)
+            .when_some(open, |row, open| row.opens(open))
+            .answers(button)
+            .acts(what, acts)
+            .drags(drags)
             .into_any_element()
     }
 }
@@ -260,9 +210,8 @@ pub(super) fn open_task(id: &str, cx: &Context<BoardPage>) -> onehand_ui::Press 
 /// The group a row of `key` is drawn as, which what shows on its hover and
 /// under a drag keys on.
 pub(super) fn row_group(key: &RowKey) -> SharedString {
-    match key {
-        RowKey::Issue(n) => format!("board-issue-{n}-row"),
-        RowKey::Task(id) => format!("board-task-{id}-row"),
-    }
-    .into()
+    onehand_ui::named_row_group(&match key {
+        RowKey::Issue(n) => format!("board-issue-{n}"),
+        RowKey::Task(id) => format!("board-task-{id}"),
+    })
 }

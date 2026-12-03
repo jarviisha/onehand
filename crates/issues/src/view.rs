@@ -179,6 +179,11 @@ pub(crate) struct IssuesView {
     /// Where the Workbench tab's keys land: a row picked by the pointer takes
     /// it, so ↑ and ↓ step the list from there.
     tab_focus: gpui::FocusHandle,
+    /// The focus of each row the issue's Work tab lists, by task: a tab stop
+    /// each, which Enter or Space shows as a press does.
+    // ponytail: kept for every task an issue has listed, a few dozen at most;
+    // let go of with the view.
+    work_rows: HashMap<String, gpui::FocusHandle>,
     /// The one label the list is narrowed to, if any. Dropped on a switch of
     /// project, whose issues carry labels of their own.
     label: Option<String>,
@@ -297,6 +302,7 @@ impl IssuesView {
             publish_asked: None,
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
+            work_rows: HashMap::new(),
             label: None,
             state_filter: None,
             ask,
@@ -701,8 +707,16 @@ impl IssuesView {
         let body = self.parsed_body(root, &issue, cx);
         let (work, pr) = self.work_on(root, issue.number(), cx);
         let held = work.held(issue.held());
+        let work_focus = (work.in_hand.iter().chain(&work.earlier))
+            .map(|worked| {
+                (self.work_rows.entry(worked.task.clone()))
+                    .or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone()
+            })
+            .collect();
         let doing = Doing {
             work,
+            work_focus,
             pr,
             publishing,
             page: self.page.is_some(),

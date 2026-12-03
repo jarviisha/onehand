@@ -1,10 +1,7 @@
 //! The rows the workspace page lists issues, sessions and conversations
 //! with.
 
-use gpui::{
-    App, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, div,
-};
+use gpui::{App, InteractiveElement, IntoElement, ParentElement, Styled, div};
 use gpui_component::{ActiveTheme, StyledExt};
 
 /// One issue as a pressable row: how it is named — the forge's number, or
@@ -103,23 +100,5 @@ fn row_shell(
         .gap_2()
         .w_full()
         .child(lead)
-        .child(name_tipped("row-title", title))
-}
-
-/// A name cut where its room ends, said whole in its tooltip.
-fn name_tipped(
-    id: impl Into<gpui::ElementId>,
-    name: impl Into<SharedString>,
-) -> gpui::Stateful<gpui::Div> {
-    let name = name.into();
-    let whole = name.clone();
-    div()
-        .id(id)
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .child(name)
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            gpui_component::tooltip::Tooltip::new(whole.clone()).build(window, cx)
-        }))
+        .child(onehand_ui::cut_name("row-title", title).flex_1())
 }

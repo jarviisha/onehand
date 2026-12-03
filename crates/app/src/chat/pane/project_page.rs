@@ -713,27 +713,14 @@ impl ChatPane {
                                                 .flex_grow(1.)
                                                 .min_w_0()
                                                 .child(
-                                                    div()
-                                                        .id(("home-title", i))
-                                                        .debug_selector(move || {
-                                                            format!("home-title-text-{i}")
-                                                        })
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .truncate()
-                                                        .child(meta.title.clone())
-                                                        // Said whole, since the
-                                                        // row cuts it at a
-                                                        // narrow width.
-                                                        .tooltip({
-                                                            let whole = SharedString::from(
-                                                                meta.title.clone(),
-                                                            );
-                                                            onehand_ui::tip(move |window, cx| {
-                                                                Tooltip::new(whole.clone())
-                                                                    .build(window, cx)
-                                                            })
-                                                        }),
+                                                    onehand_ui::cut_name(
+                                                        ("home-title", i),
+                                                        meta.title.clone(),
+                                                    )
+                                                    .debug_selector(move || {
+                                                        format!("home-title-text-{i}")
+                                                    })
+                                                    .flex_1(),
                                                 ),
                                         )
                                         // What it continued beside the

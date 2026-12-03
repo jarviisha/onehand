@@ -15,7 +15,6 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::{Group, Section};
 use std::path::{Path, PathBuf};
@@ -408,7 +407,6 @@ fn task_row(
     page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
     let said = row_said(&row, page);
     let (name, i) = key;
     // A row needing attention keeps its next action drawn: that attention is
@@ -423,61 +421,17 @@ fn task_row(
         .into_iter()
         .map(|act| onehand_ui::RowAct::new(act.label(), act.press(&row, cx)))
         .collect();
-    let more = (!acts.is_empty()).then(|| {
-        onehand_ui::row_more(format!("{name}-more-{i}"), "Task actions", acts.clone(), cx)
-    });
-    let group = SharedString::from(format!("{name}-row-{i}"));
     let id = row.id.clone();
-    let keyed = row.id.clone();
-    let ring = cx.theme().ring;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a task's words open it, a hand-made press no shared builder draws"
-    )]
-    let text = div()
-        .id(SharedString::from(format!("{name}-open-{i}")))
-        .v_flex()
-        .gap_0p5()
-        .flex_1()
-        .min_w_0()
-        .child(div().truncate().child(row.title))
-        .child(div().text_xs().text_color(muted).truncate().child(said))
-        .cursor_pointer()
-        .on_click(cx.listener(move |page: &mut TasksPage, _, window, cx| {
+    let open: onehand_ui::Press = Rc::new(cx.listener(
+        move |page: &mut TasksPage, _: &gpui::ClickEvent, window, cx| {
             page.open_from_row(id.clone(), window, cx)
-        }));
-    onehand_ui::row(false, cx)
-        .id(SharedString::from(format!("{name}-task-{i}")))
-        .group(group.clone())
-        .track_focus(focus)
-        .rounded_none()
-        .border_1()
-        .border_color(gpui::transparent_black())
-        .focus_visible(move |row| row.border_color(ring))
-        // The text opens it on a click; this is the keys' way, the row
-        // being what holds them.
-        .on_click(cx.listener(
-            move |page: &mut TasksPage, event: &gpui::ClickEvent, window, cx| {
-                if event.is_keyboard() {
-                    page.open_from_row(keyed.clone(), window, cx);
-                }
-            },
-        ))
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .py_1p5()
-        .child(text)
-        .child(
-            onehand_ui::hover_slot(
-                group,
-                earned,
-                div().h_flex().gap_1().children(actions).children(more),
-            )
-            .focus(focus),
-        )
-        // The library opens no menu for an empty list.
-        .context_menu(move |menu, _, cx| onehand_ui::row_menu_items(menu, &acts, cx))
+        },
+    ));
+    onehand_ui::named_row(format!("{name}-task-{i}"), focus, row.title)
+        .line(said)
+        .opens(open)
+        .answers(actions)
+        .acts("Task actions", acts)
         .into_any_element()
 }
 

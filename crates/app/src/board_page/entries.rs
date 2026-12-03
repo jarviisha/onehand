@@ -215,7 +215,7 @@ impl BoardPage {
                         None => row,
                     }
                 };
-                let line = (format!("#{n}"), crate::theme::meta_ink(cx));
+                let line = (format!("#{n}"), onehand_ui::LineInk::Detail);
                 self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
             })
             .collect();
@@ -335,14 +335,14 @@ impl BoardPage {
             }
         };
         let ink = match line {
-            Line::DidNotStart | Line::CannotStart(_) => crate::theme::status_ink(cx).warning,
-            Line::Since(_) => crate::theme::meta_ink(cx),
+            Line::DidNotStart | Line::CannotStart(_) => onehand_ui::LineInk::Warning,
+            Line::Since(_) => onehand_ui::LineInk::Detail,
             Line::Task
             | Line::WaitingForStart
             | Line::WaitingForTeam
             | Line::Starting
             | Line::DoneHere
-            | Line::WaitingForRoom(_) => cx.theme().muted_foreground,
+            | Line::WaitingForRoom(_) => onehand_ui::LineInk::Facts,
         };
         match row {
             Some(row) => {
@@ -378,7 +378,7 @@ impl BoardPage {
         match row {
             Some(row) => self.task_row(row, None, acts, None, |row| row, cx),
             None => {
-                let line = (format!("#{}", entry.issue), crate::theme::meta_ink(cx));
+                let line = (format!("#{}", entry.issue), onehand_ui::LineInk::Detail);
                 self.issue_row(entry.issue, title, line, acts.into(), None, |row| row, cx)
             }
         }
