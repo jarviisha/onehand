@@ -22,7 +22,6 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         None => (format!("Add a routed command to {}", draft.label), "Add"),
     };
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     // What the folder suggests, less what the project routes already.
     let routed = shell.routes_of(&draft.root, cx);
     let offered: Vec<&'static str> = shell
@@ -98,7 +97,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
             super::form(content, "route-form", title.clone(), body, window, cx)
         })

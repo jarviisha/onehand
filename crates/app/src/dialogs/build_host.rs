@@ -28,7 +28,6 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         None => (format!("Add a build host to {}", draft.label), "Add"),
     };
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     // Every declared host a project can build on, one that runs no sessions
     // included: building is what such a host is for.
     let offered: Vec<String> = crate::state::Shared::global(cx)
@@ -96,7 +95,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
             super::form(content, "build-host-form", title.clone(), body, window, cx)
         })

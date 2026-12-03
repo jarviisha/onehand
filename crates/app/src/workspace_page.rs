@@ -290,7 +290,6 @@ impl WorkspacePage {
         let signal = |uid: u64| sessions.get(&uid).and_then(|(signal, _)| *signal);
         let muted = cx.palette().muted_foreground;
         let warning = crate::theme::status_ink(cx).warning;
-        let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let here = window.window_handle();
         let now = onehand_core::chat::now_secs();
 
@@ -338,12 +337,17 @@ impl WorkspacePage {
         // running, so the page keeps one shape from one look to the next.
         let list = |rows: Vec<gpui::AnyElement>, cap: usize, cut: &str, empty: &str| {
             let hidden = rows.len().saturating_sub(cap);
-            let empty = rows.is_empty().then(|| muted_line(empty.to_string()));
+            let empty = rows
+                .is_empty()
+                .then(|| onehand_ui::meta_line(empty.to_string(), cx));
             div()
                 .v_flex()
                 .children(empty)
                 .child(ruled(rows.into_iter().take(cap), cx))
-                .children((hidden > 0).then(|| muted_line(format!("{hidden} {cut} not shown"))))
+                .children(
+                    (hidden > 0)
+                        .then(|| onehand_ui::meta_line(format!("{hidden} {cut} not shown"), cx)),
+                )
         };
         let (waiting_n, working_n) = (waiting.len(), working.len());
         let waiting = page_card("Waiting on you", Some(waiting_n), None, cx).child(list(
@@ -432,8 +436,8 @@ impl WorkspacePage {
                                         rollup.map(|signal| crate::rail::signal_mark(signal, cx)),
                                     ),
                             )
-                            .child(muted_line(place))
-                            .child(muted_line(holds)),
+                            .child(onehand_ui::meta_line(place, cx))
+                            .child(onehand_ui::meta_line(holds, cx)),
                     )
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         let said = said.clone();
@@ -453,10 +457,9 @@ impl WorkspacePage {
             page_card("Projects", Some(page.projects.len()), None, cx)
                 .w_full()
                 .child(div().h_flex().flex_wrap().gap_2().w_full().children(tiles))
-                .children(
-                    (hidden_projects > 0)
-                        .then(|| muted_line(format!("{hidden_projects} more not shown"))),
-                )
+                .children((hidden_projects > 0).then(|| {
+                    onehand_ui::meta_line(format!("{hidden_projects} more not shown"), cx)
+                }))
         });
 
         // The past conversations to pick back up. One already open in a session
@@ -502,12 +505,14 @@ impl WorkspacePage {
             gpui::SharedString::from(format!("{}-workspace-recent", cx.entity_id())),
             page.recent.is_none(),
             cx,
-            || muted_line("Reading past conversations…".to_string()).into_any_element(),
+            || onehand_ui::waiting_line("Reading past conversations…", cx),
         );
         let recent = page_card("Recent conversations", recent_n, None, cx).child(
             match (held, &page.recent) {
                 (Some(line), _) => div().child(line),
-                (None, None) => div().child(muted_line("Reading past conversations…".to_string())),
+                (None, None) => {
+                    div().child(onehand_ui::waiting_line("Reading past conversations…", cx))
+                }
                 (None, Some(_)) => list(
                     recent,
                     PAGE_RECENT,
@@ -584,17 +589,22 @@ impl WorkspacePage {
                 .iter()
                 .map(|why| div().text_xs().text_color(warning).child(why.clone())),
         )
-        .children(note.map(muted_line))
+        .children(note.map(|note| onehand_ui::meta_line(note, cx)))
         // The page scrolls as one; the list is capped, not boxed in a scroll
         // of its own.
         .children((!rows.is_empty()).then(|| ruled(rows, cx)))
         // Said, not hidden: a list cut silently reads as the whole of it.
-        .children((left_out > 0).then(|| muted_line(format!("{left_out} more not shown"))))
+        .children(
+            (left_out > 0).then(|| onehand_ui::meta_line(format!("{left_out} more not shown"), cx)),
+        )
         .children((closed > 0 && !unbound).then(|| {
-            muted_line(match closed {
-                1 => "1 closed issue is not listed".to_string(),
-                n => format!("{n} closed issues are not listed"),
-            })
+            onehand_ui::meta_line(
+                match closed {
+                    1 => "1 closed issue is not listed".to_string(),
+                    n => format!("{n} closed issues are not listed"),
+                },
+                cx,
+            )
         }));
         div()
             .size_full()

@@ -36,7 +36,6 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
         None => "Offload".to_string(),
     };
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     let (choices, more_hosts) = host_choices(draft.aliases.clone(), shell.used_hosts(), &declared);
     let weak = cx.entity().downgrade();
     let on_branch = draft.on_branch;
@@ -112,7 +111,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
             super::form(content, "offload-form", title.clone(), body, window, cx)
         })

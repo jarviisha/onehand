@@ -28,7 +28,6 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     };
     let (person, starts, moves_on) = (draft.person, draft.starts, draft.moves_on);
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     let templates = crate::workflow::library(cx);
     let offered: Vec<(String, String)> = templates
         .iter()
@@ -189,7 +188,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
             super::form(content, "column-form", title.clone(), body, window, cx)
         })

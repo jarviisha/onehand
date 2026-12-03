@@ -309,12 +309,7 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         .children(offered)
         .children(super::more_not_shown(more, cx))
         .when(specs.is_empty(), |list| {
-            list.child(
-                div()
-                    .text_size(crate::tokens::CHROME_TEXT)
-                    .text_color(cx.palette().muted_foreground)
-                    .child("No agents yet"),
-            )
+            list.child(onehand_ui::meta_line("No agents yet", cx))
         })
         .child(
             div().h_flex().child(

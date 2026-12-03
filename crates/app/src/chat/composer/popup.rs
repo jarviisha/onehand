@@ -548,25 +548,28 @@ impl Composer {
                 // sight in exactly the case that produced it. A completion can
                 // be narrowed by typing and says so; a menu cannot.
                 .when(more_line, |popup| {
-                    popup.child(more_text(cx).children((more > 0).then(|| match completion {
-                        true => format!("{more} more; keep typing to narrow"),
-                        false => format!("{more} more"),
-                    })))
+                    popup.child(more_slot(
+                        (more > 0).then(|| match completion {
+                            true => format!("{more} more; keep typing to narrow"),
+                            false => format!("{more} more"),
+                        }),
+                        cx,
+                    ))
                 }),
         )
     }
 }
 
-/// The line under a list counting what is out of view.
-pub(super) fn more_text(cx: &App) -> gpui::Div {
+/// The line under a list counting what is out of view, its height kept
+/// whether it says anything or not.
+pub(super) fn more_slot(words: Option<String>, cx: &App) -> gpui::Div {
     div()
         .flex_none()
         .h(CONTROL_H)
         .h_flex()
         .items_center()
         .px_2()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
+        .children(words.map(|words| onehand_ui::meta_line(words, cx)))
 }
 
 /// The popup's one pinned row: what this list is, held above the scroll with a

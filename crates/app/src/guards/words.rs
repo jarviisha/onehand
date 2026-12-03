@@ -103,3 +103,25 @@ fn on_screen_words_take_no_dash() {
          semicolon or a colon, and part a line's pieces with ` · `."
     );
 }
+
+/// A line standing where content would (nothing to show, content on its
+/// way, a cap) is the UI crate's `meta_line` or `waiting_line`. Each copy a
+/// page made of its own (`muted_line`, `said`) drifted in size or ink from
+/// its neighbours'; the name most of them took is caught here. (`said` was
+/// one too, but it also names a sentence held in a variable all over.)
+#[test]
+fn no_local_meta_line_helpers() {
+    let offenders: Vec<String> = drawn()
+        .into_iter()
+        .filter(|(path, _)| !path.contains("crates/ui/"))
+        .filter(|(_, line)| {
+            let code = line.trim_start();
+            code.starts_with("let muted_line =") || code.contains("fn muted_line(")
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "draw a line standing for content with onehand_ui::meta_line: {offenders:?}"
+    );
+}

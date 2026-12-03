@@ -460,7 +460,6 @@ impl ChatPane {
         let rem = window.rem_size() * self.zoom.factor();
         let earlier_least = continued_least(rem, window, cx);
         let (muted, ring) = (cx.palette().muted_foreground, cx.palette().ring);
-        let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         // Bounded, and the bound says so below. A project worked in for months
         // has more archives than this page is for.
         let shown: Vec<ConvMeta> = project
@@ -588,7 +587,7 @@ impl ChatPane {
             None,
             cx,
         )
-        .children(note.map(|note| muted_line(note.to_string())))
+        .children(note.map(|note| onehand_ui::meta_line(note.to_string(), cx)))
         .child(ruled(
             shown
                 .into_iter()
@@ -802,11 +801,11 @@ impl ChatPane {
                 }),
             cx,
         ))
-        .children(
-            (hidden > 0).then(|| {
-                muted_line(format!("{hidden} more")).debug_selector(|| "home-hidden".into())
-            }),
-        );
+        .children((hidden > 0).then(|| {
+            div()
+                .debug_selector(|| "home-hidden".into())
+                .child(onehand_ui::meta_line(format!("{hidden} more"), cx))
+        }));
 
         // One column at every width: the history leads, and what the project
         // needs and is set to follows under it, so the page reads top to

@@ -35,10 +35,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .worktree_target(cx)
         .map(|dir| SharedString::from(dir.display().to_string()));
     let named = target.is_some();
-    let (muted, danger) = (
-        cx.palette().muted_foreground,
-        crate::theme::status_ink(cx).danger,
-    );
+    let muted = cx.palette().muted_foreground;
 
     Dialog::new(cx)
         .close_button(false)
@@ -79,7 +76,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                         .child("Name the branch to see where its folder goes"),
                 })
                 .when_some(error.clone(), |col, why| {
-                    col.child(div().text_xs().text_color(danger).child(why))
+                    col.child(onehand_ui::problem_line(why, cx))
                 });
             super::form(
                 content,
@@ -163,7 +160,6 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         return Dialog::new(cx);
     };
     let (from, error, busy) = (draft.from.clone(), draft.error.clone(), draft.busy);
-    let danger = crate::theme::status_ink(cx).danger;
 
     Dialog::new(cx)
         .close_button(false)
@@ -187,11 +183,7 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                 // git's own words where git refused, and the name rule's
                 // where it never got that far. Shown against the name that
                 // caused it, which is why the form is still up.
-                .children(
-                    error
-                        .clone()
-                        .map(|why| div().text_xs().text_color(danger).child(why)),
-                );
+                .children(error.clone().map(|why| onehand_ui::problem_line(why, cx)));
             super::form(
                 content,
                 "rename-branch-form",

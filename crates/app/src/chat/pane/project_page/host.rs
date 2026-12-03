@@ -325,7 +325,6 @@ pub(super) fn host_sessions(
 ) -> Div {
     let (cwd, listed, listing) = (project.cwd(), &project.listed, project.listing);
     let muted = cx.palette().muted_foreground;
-    let line = || div().text_xs().text_color(muted);
     // What the host listed, or what this machine kept of it while away.
     let shown = match listed {
         Some(Ok(all) | Err(Unlisted::Away { kept: all, .. })) => Some(all),
@@ -352,7 +351,9 @@ pub(super) fn host_sessions(
     };
     let card = match listed {
         _ if attaching => card.child(
-            line()
+            div()
+                .text_xs()
+                .text_color(muted)
                 .h_flex()
                 .items_center()
                 .gap_2()
@@ -409,12 +410,16 @@ pub(super) fn host_sessions(
                     .child(answer),
             )
             .when(none_kept, |card| {
-                card.child(line().child("No sessions kept on this machine for this folder"))
+                card.child(onehand_ui::meta_line(
+                    "No sessions kept on this machine for this folder",
+                    cx,
+                ))
             })
         }
-        Some(Ok(_)) if rows.is_empty() => {
-            card.child(line().child(format!("No sessions on {host} for this folder yet")))
-        }
+        Some(Ok(_)) if rows.is_empty() => card.child(onehand_ui::meta_line(
+            format!("No sessions on {host} for this folder yet"),
+            cx,
+        )),
         Some(Ok(_)) | None => card,
     };
     let running = cx.palette().info;
@@ -483,7 +488,10 @@ pub(super) fn host_sessions(
         cx,
     ))
     .when(left_out > 0, |card| {
-        card.child(line().child(format!("{left_out} more on this host")))
+        card.child(onehand_ui::meta_line(
+            format!("{left_out} more on this host"),
+            cx,
+        ))
     })
 }
 

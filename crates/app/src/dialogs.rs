@@ -314,7 +314,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let (error, busy, preview) = (launcher.error.clone(), launcher.busy, launcher.preview);
     let found = shell.launcher_preflight(cx).unwrap_or_default();
     let blocking = found.iter().filter(|f| f.blocks).count();
-    let danger = crate::theme::status_ink(cx).danger;
     let about = match picked.as_ref().map(|entry| &entry.template) {
         Some(Ok(template)) => format!(
             "{} {}",
@@ -457,7 +456,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                 .gap_2()
                                 .children(lines)
                                 .when_some(error.clone(), |col, why| {
-                                    col.child(div().text_xs().text_color(danger).child(why))
+                                    col.child(onehand_ui::problem_line(why, cx))
                                 })
                                 .into_any_element()
                         }),
@@ -468,7 +467,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 ))
                 // How many of them block it, last, standing over
                 // the footer's primary.
-                .children(blocking_note(blocking, danger));
+                .children(blocking_note(blocking, cx));
             form(
                 content,
                 "workflow-launcher-body",
@@ -682,13 +681,13 @@ pub(crate) fn finding_line(
 /// Why *Run* is spent, said once, at the end of the form and so above the
 /// footer: how many things above block the start. What each is, and where it
 /// is changed, is in the form.
-fn blocking_note(blocking: usize, danger: gpui::Hsla) -> Option<impl IntoElement> {
+fn blocking_note(blocking: usize, cx: &App) -> Option<impl IntoElement + use<>> {
     let why = match blocking {
         0 => return None,
         1 => "One thing above blocks the start".to_string(),
         n => format!("{n} things above block the start"),
     };
-    Some(div().text_xs().text_color(danger).child(why))
+    Some(onehand_ui::problem_line(why, cx))
 }
 
 /// *Run*'s refusal while something above blocks the start: what answers it,

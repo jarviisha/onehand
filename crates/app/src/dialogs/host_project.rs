@@ -217,7 +217,6 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         Way::Clone if busy && waiting.is_none() => "Cloning…",
         Way::Clone => "Clone",
     };
-    let danger = crate::theme::status_ink(cx).danger;
     let muted = cx.palette().muted_foreground;
     // What it waits on, said where its failures are, with what ends it.
     // Only while the host is waited on for some: once the wait ends, the
@@ -339,7 +338,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 // against the names that caused them, which is why the form
                 // is still up.
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 })
                 .when_some(waiting.clone(), |form, (line, on)| {
                     let shell = shell.clone();
@@ -453,9 +452,6 @@ fn folder_list(
     shell: &WeakEntity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let danger = crate::theme::status_ink(cx).danger;
-    let muted = cx.palette().muted_foreground;
-    let meta = |line: String| div().text_xs().text_color(muted).truncate().child(line);
     let listed = !browse.at.as_os_str().is_empty();
     let row = |id: usize, focus: &gpui::FocusHandle, name: String, to: PathBuf| {
         let shell = shell.clone();
@@ -501,14 +497,18 @@ fn folder_list(
                 !listed && browse.loading && !waits,
                 cx,
             ),
-            |list| list.child(meta(format!("Reading the folders on {}…", browse.host))),
+            |list| {
+                list.child(onehand_ui::meta_line(
+                    format!("Reading the folders on {}…", browse.host),
+                    cx,
+                ))
+            },
         )
         .when(listed, |list| {
-            list.child(meta(format!(
-                "Folders in {} on {}",
-                browse.at.display(),
-                browse.host
-            )))
+            list.child(onehand_ui::meta_line(
+                format!("Folders in {} on {}", browse.at.display(), browse.host),
+                cx,
+            ))
             .child(
                 div()
                     .id("host-browse")
@@ -517,14 +517,17 @@ fn folder_list(
                     .child(div().v_flex().children(up).children(rows)),
             )
             .when(browse.dirs.is_empty(), |list| {
-                list.child(meta("No folders here".into()))
+                list.child(onehand_ui::meta_line("No folders here", cx))
             })
             .when(browse.cut > 0, |list| {
-                list.child(meta(format!("{} more folders not shown", browse.cut)))
+                list.child(onehand_ui::meta_line(
+                    format!("{} more folders not shown", browse.cut),
+                    cx,
+                ))
             })
         })
         .when_some(browse.error.clone(), |list, why| {
-            list.child(div().text_xs().text_color(danger).child(why))
+            list.child(onehand_ui::problem_line(why, cx))
         })
         .into_any_element()
 }

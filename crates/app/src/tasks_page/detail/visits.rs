@@ -1,9 +1,7 @@
 //! A run's visit timeline: each visit's row, what it ran with, and, once
 //! opened, what it kept, printed and changed.
 
-use super::{
-    Dirs, FOLD_INDENT, TaskDetail, TasksPage, fold_row, mono_well, muted_line, rel_time, slot,
-};
+use super::{Dirs, FOLD_INDENT, TaskDetail, TasksPage, fold_row, mono_well, rel_time, slot};
 use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
@@ -38,14 +36,14 @@ pub(super) fn timeline(
     let muted = cx.palette().muted_foreground;
     let visits = run.visits();
     if visits.is_empty() {
-        return vec![muted_line("It has not started", cx)];
+        return vec![onehand_ui::meta_line("It has not started", cx)];
     }
     let hidden = visits.len().saturating_sub(VISITS_SHOWN);
     let now = now_secs();
     let mut out: Vec<gpui::AnyElement> = Vec::new();
     if hidden > 0 {
-        out.push(muted_line(
-            &format!("{hidden} earlier visits not shown"),
+        out.push(onehand_ui::meta_line(
+            format!("{hidden} earlier visits not shown"),
             cx,
         ));
     }
@@ -163,7 +161,10 @@ fn visit_body(
 ) -> Vec<gpui::AnyElement> {
     let mut out = Vec::new();
     if let Some(ran) = &visit.command {
-        out.push(muted_line(&format!("The command {}", ran.said()), cx));
+        out.push(onehand_ui::meta_line(
+            format!("The command {}", ran.said()),
+            cx,
+        ));
     }
     // A failed command's output is the visit's own; a passed one's only its
     // result kept.
@@ -183,7 +184,7 @@ fn visit_body(
             (None, false) => "Cut off before its end was pinned",
             (Some(_), _) => "No marks were pinned for this visit",
         };
-        out.push(muted_line(said, cx));
+        out.push(onehand_ui::meta_line(said, cx));
         return out;
     };
     // Asked every frame, so a read that ended is known to have.
@@ -205,13 +206,13 @@ fn visit_body(
         Some(None) | None => {
             // Said once the read has run a moment; a quick one says nothing.
             if says {
-                out.push(muted_line("Reading what changed…", cx));
+                out.push(onehand_ui::waiting_line("Reading what changed…", cx));
             }
             return out;
         }
     };
     if changes.is_empty() {
-        out.push(muted_line("No files changed", cx));
+        out.push(onehand_ui::meta_line("No files changed", cx));
     }
     let muted = cx.palette().muted_foreground;
     for (i, change) in changes.iter().take(FILES_SHOWN).enumerate() {
@@ -274,21 +275,27 @@ fn visit_body(
                         .into_any_element(),
                 );
                 if cut > 0 {
-                    out.push(muted_line(&format!("{cut} more diff lines not shown"), cx));
+                    out.push(onehand_ui::meta_line(
+                        format!("{cut} more diff lines not shown"),
+                        cx,
+                    ));
                 }
             }
             Some(Some(Err(why))) => {
                 out.push(warning_line(&format!("Reading the diff failed: {why}"), cx))
             }
             // Said once the read has run a moment.
-            Some(None) if says => out.push(muted_line("Reading the diff…", cx)),
+            Some(None) if says => out.push(onehand_ui::waiting_line("Reading the diff…", cx)),
             Some(None) => {}
             None => {}
         }
     }
     let hidden = changes.len().saturating_sub(FILES_SHOWN);
     if hidden > 0 {
-        out.push(muted_line(&format!("{hidden} more files not shown"), cx));
+        out.push(onehand_ui::meta_line(
+            format!("{hidden} more files not shown"),
+            cx,
+        ));
     }
     out
 }

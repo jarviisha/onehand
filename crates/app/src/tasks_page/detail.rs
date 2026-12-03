@@ -327,7 +327,10 @@ pub(super) fn task_detail(
         }
         let hidden = earlier.len().saturating_sub(EARLIER_SHOWN);
         if hidden > 0 {
-            section = section.child(muted_line(&format!("{hidden} older runs not shown"), cx));
+            section = section.child(onehand_ui::meta_line(
+                format!("{hidden} older runs not shown"),
+                cx,
+            ));
         }
         out.push(section.into_any_element());
     }
@@ -625,7 +628,7 @@ fn review_card(
     let open = open_session("task-review-open", row, cx).map(IntoElement::into_any_element);
     let (shown, left_out) = last_lines(&review.answer, ANSWER_LINES);
     let said = match review.answer.trim().is_empty() {
-        true => vec![muted_line("The step kept no answer", cx)],
+        true => vec![onehand_ui::meta_line("The step kept no answer", cx)],
         false => mono_well(shown, cx),
     };
     let lines = review.answer.lines().count();
@@ -767,18 +770,13 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
         }));
     let mut out = Vec::new();
     if hidden > 0 {
-        out.push(muted_line(&format!("{hidden} earlier lines not shown"), cx));
+        out.push(onehand_ui::meta_line(
+            format!("{hidden} earlier lines not shown"),
+            cx,
+        ));
     }
     out.push(well.into_any_element());
     out
-}
-
-fn muted_line(text: &str, cx: &App) -> gpui::AnyElement {
-    div()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child(text.to_string())
-        .into_any_element()
 }
 
 /// The chevron of something that opens: down while it is open.

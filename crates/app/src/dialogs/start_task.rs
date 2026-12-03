@@ -47,7 +47,6 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     let issue = draft.title.clone();
     let (finishes, closes_itself) = (draft.finishes, draft.closes_itself);
     let (focus, seat) = (draft.focus.clone(), draft.seat.clone());
-    let danger = crate::theme::status_ink(cx).danger;
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
@@ -141,7 +140,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 .child(tick)
                 .when_some(
                     error.clone().or(blocked.map(str::to_string)),
-                    |form, why| form.child(div().text_xs().text_color(danger).child(why)),
+                    |form, why| form.child(onehand_ui::problem_line(why, cx)),
                 );
             super::form(content, "start-task-form", "Start a task", body, window, cx)
         })

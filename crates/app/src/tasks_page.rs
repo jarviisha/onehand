@@ -17,7 +17,6 @@ use gpui::{
 };
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
-use onehand_ui::Paint;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -182,8 +181,6 @@ impl TasksPage {
     /// runs: a task moving already refreshes every window.
     fn page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let page = self;
-        let muted = cx.palette().muted_foreground;
-        let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let roots: Vec<PathBuf> = match &page.filter {
             Some(only) => vec![only.clone()],
             None => page.projects.iter().map(|p| p.root.clone()).collect(),
@@ -282,9 +279,12 @@ impl TasksPage {
                 })
                 .collect();
             page_card(title, Some(count), None, cx)
-                .children((count == 0).then(|| muted_line(empty.to_string())))
+                .children((count == 0).then(|| onehand_ui::meta_line(empty.to_string(), cx)))
                 .child(ruled(drawn, cx))
-                .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
+                .children(
+                    (hidden > 0)
+                        .then(|| onehand_ui::meta_line(format!("{hidden} more not shown"), cx)),
+                )
         };
         let attention = card(
             Section::NeedsAttention.heading(),
@@ -315,10 +315,13 @@ impl TasksPage {
             cx,
         )
         .children((removed > 0).then(|| {
-            muted_line(match removed {
-                1 => "1 older task was removed".to_string(),
-                n => format!("{n} older tasks were removed"),
-            })
+            onehand_ui::meta_line(
+                match removed {
+                    1 => "1 older task was removed".to_string(),
+                    n => format!("{n} older tasks were removed"),
+                },
+                cx,
+            )
         }));
 
         let body = vec![
