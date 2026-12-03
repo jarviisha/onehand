@@ -208,6 +208,15 @@ minor bump may break any of them.
 
 ### The window
 
+- Lists, boxes, rows and dialogs that played the same part across the window now look and behave
+  as one. A list cut at its cap says so in one way everywhere, its count agreeing with its noun
+  (*1 more step not shown*, *4 earlier visits not shown*). The line in an empty or loading box,
+  the box that lists, a dialog's title, size and buttons, a page form's problems and a menu's
+  removal are each drawn once. Rows the pointer could open but the keyboard could not now take
+  Tab, Enter and Space: the Workspace page's sessions, conversations and issues, the resume
+  picker, a task's earlier runs, visits and changed files, and the files an issue names. A past
+  conversation's row on a project page keeps its facts whole or drops them whole, and says what
+  it continued in its tooltip.
 - A host's sessions on a project page and the folders in *Add a project on a host* are rows
   pressed whole: anywhere on the row, or Enter while the keyboard holds it, opens it, a long name
   is cut before the facts beside it, and a session's acts stay behind its `⋯` and a right-click.

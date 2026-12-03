@@ -159,7 +159,8 @@ and the risks of its kind, each to be checked in the source rather than taken on
   person), 5 (nothing said twice) and 6 (every list bounded, saying so), as far as the code
   shows it;
 - the repository's rules: the lints, the guards (among them `only_the_ui_crate_reaches_the_component_library`,
-  `the_ui_crate_exposes_no_library_item` and `rows_are_drawn_by_their_builders`), the size
+  `the_ui_crate_exposes_no_library_item`, `rows_are_drawn_by_their_builders`,
+  `cap_words_are_made_in_one_place` and `no_local_meta_line_helpers`), the size
   census, no document cited in code.
 
 It is told nothing of the author's own judgment of the work, and answers with findings ranked

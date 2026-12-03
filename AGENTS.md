@@ -224,7 +224,8 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   owner asked for it, and a new local size is said in the PR; the size census among the guards
   fails until its list agrees.
 - **Draw with `onehand_ui` before building.** Every part is an `onehand_ui` builder or type, and
-  a row naming a listed thing is `named_row` or `lead_row`; a builder that lacks a role gets the
+  a row is one of its row builders (`named_row`, `lead_row`, `fold_row`, `pick_row`,
+  `tree_row`); a builder that lacks a role gets the
   method in `crates/ui`, never the library reached around it. Inside `crates/ui`, reuse the
   library before building.
 - **Keep rendering bounded**: a named cap per list, and say on screen when it bites.
