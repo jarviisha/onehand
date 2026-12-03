@@ -2,7 +2,6 @@
 //! parted by a line, and a pair of boxes set side by side while the column
 //! holds two; and the projects a page about more than one of them lists.
 
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
 };
@@ -37,82 +36,32 @@ pub struct PageProject {
     pub issues: Option<PathBuf>,
 }
 
-/// The hairline box every card on a page is drawn in, the UI crate's so
-/// an issue's boxes are the same one.
-pub(crate) use onehand_ui::card_box;
-
 /// The width a page's box starts from before it grows into its row. Two fit
 /// side by side within the page, and a narrower panel wraps them one under
 /// the other.
 const PAGE_CARD: Rems = rems(22.);
 
-/// The height of a title row.
-const PAGE_TITLE_H: Rems = rems(1.75);
-
-/// A box on a page: its title in semibold with a muted count beside it, an
-/// optional control at the far end, and whatever it holds below.
-pub(crate) fn page_card(
-    title: impl IntoElement,
-    count: Option<usize>,
-    control: Option<gpui::AnyElement>,
-    cx: &App,
-) -> Div {
-    card_box(cx).child(card_title(title, count, control, cx))
-}
+/// A box on a page, its title row, and rows parted by hairlines: the UI
+/// crate's, so a feature crate's boxes are the same.
+pub(crate) use onehand_ui::{page_card, ruled};
 
 /// A page's head and the part that stays put over what scrolls, the UI
 /// crate's so the Issues page starts as these pages do.
 pub(crate) use onehand_ui::{page_head, page_search, page_top};
 
-/// Rows in a box, a hairline between each two: the line on a wrapper of the
-/// row's own, so a row's focus ring moves nothing.
-pub(crate) fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
-    let rule = cx.palette().border;
-    div()
-        .v_flex()
-        .children(rows.into_iter().enumerate().map(|(i, row)| {
-            div()
-                .when(i > 0, |line| line.border_t_1().border_color(rule))
-                .child(row)
-                .into_any_element()
-        }))
-}
-
-/// A box's heading: the title in semibold, a muted count beside it and an
-/// optional control at the far end.
-pub(crate) fn card_title(
-    title: impl IntoElement,
-    count: Option<usize>,
-    control: Option<gpui::AnyElement>,
-    cx: &App,
-) -> Div {
-    let muted = cx.palette().muted_foreground;
-    div()
-        .h_flex()
-        .items_center()
-        .gap_2()
-        // The control's own height must not change the title row's, or a card
-        // with a filter sits taller than the one beside it.
-        .h(PAGE_TITLE_H)
-        .child(div().font_semibold().child(title))
-        .children(count.map(|n| div().text_xs().text_color(muted).child(n.to_string())))
-        .child(div().flex_1())
-        .children(control)
-}
-
 /// Two boxes or sections to a row where the column is wide enough, one under
 /// the other where it is not, a page section's gap apart: the gap the column
 /// leaves between pairs, so the boxes stand evenly whether they sit two to a
 /// row or stack.
-pub(crate) fn pair(left: Div, right: Div) -> Div {
+pub(crate) fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
     div()
         .h_flex()
         .flex_wrap()
         .items_start()
         .gap_6()
         .w_full()
-        .child(left.flex_grow_1().flex_basis(PAGE_CARD))
-        .child(right.flex_grow_1().flex_basis(PAGE_CARD))
+        .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(left))
+        .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(right))
 }
 
 /// A bar along a page's foot, the page's whole width, on the tint of `base`,

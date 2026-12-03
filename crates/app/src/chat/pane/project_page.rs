@@ -1,7 +1,7 @@
 use super::header::Archives;
 use super::{ChatPane, ChatPaneEvent, ProjectFacts, build_chip, rel_time};
 use crate::controls::Short as _;
-use crate::page_parts::{count_of, page_card, page_head, ruled};
+use crate::page_parts::{count_of, page_head};
 use crate::tokens::PAGE_PROSE;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -487,12 +487,6 @@ impl ChatPane {
             project.history.is_none(),
             cx,
         );
-        let note = match &project.history {
-            None if says => Some("Reading past conversations…"),
-            None => None,
-            Some(all) if all.is_empty() => Some("No conversations in this project yet"),
-            Some(_) => None,
-        };
 
         let root = project.path.clone();
         let checking = crate::task::checking(&root, cx);
@@ -581,230 +575,233 @@ impl ChatPane {
             cx,
         );
 
-        let history = page_card(
-            "Past conversations",
-            project.history.as_ref().map(Vec::len),
-            None,
-            cx,
-        )
-        .children(note.map(|note| onehand_ui::meta_line(note.to_string(), cx)))
-        .child(ruled(
-            shown
-                .into_iter()
-                .zip(&project.rows)
-                .enumerate()
-                .map(|(i, (meta, focus))| {
-                    let resumed = resume_of(&project.path, &meta);
-                    let least = title_least(&meta.title, rem, window, cx);
-                    let dir = meta.dir.clone();
-                    let name = SharedString::from(meta.title.clone());
-                    let group = SharedString::from(format!("home-row-{i}"));
-                    // Resuming is the row's own press; its ⋯ and a
-                    // right-click offer it by name, and the removal.
-                    let pane = cx.entity().downgrade();
-                    let carry_pane = pane.clone();
-                    let resume = {
-                        let (pane, resumed) = (pane.clone(), resumed.clone());
-                        Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                            let _ = pane.update(cx, |_: &mut Self, cx| cx.emit(resumed.event()));
-                        })
-                            as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>
-                    };
-                    let delete = Rc::new(
-                        move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                            let (dir, name) = (dir.clone(), name.clone());
-                            let _ = pane.update(cx, |pane: &mut Self, cx| {
-                                pane.confirm_delete(dir, name, window, cx);
-                            });
-                        },
-                    )
-                        as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
-                    // Carried into a new session from the page's own
-                    // composer, with whichever agent is picked there; a
-                    // page whose sessions run on a host does not offer it.
-                    let carry = project.host.is_none().then(|| {
-                        let (pane, meta) = (carry_pane.clone(), meta.clone());
-                        Rc::new(
+        let history = onehand_ui::list_box("Past conversations")
+            .when_some(project.history.as_ref().map(Vec::len), |card, n| {
+                card.count(n)
+            })
+            .when(project.history.is_some(), |card| {
+                card.empty("No conversations in this project yet")
+            })
+            .when(project.history.is_none() && says, |card| {
+                card.waiting(onehand_ui::waiting_line("Reading past conversations…", cx))
+            })
+            .rows(
+                shown
+                    .into_iter()
+                    .zip(&project.rows)
+                    .enumerate()
+                    .map(|(i, (meta, focus))| {
+                        let resumed = resume_of(&project.path, &meta);
+                        let least = title_least(&meta.title, rem, window, cx);
+                        let dir = meta.dir.clone();
+                        let name = SharedString::from(meta.title.clone());
+                        let group = SharedString::from(format!("home-row-{i}"));
+                        // Resuming is the row's own press; its ⋯ and a
+                        // right-click offer it by name, and the removal.
+                        let pane = cx.entity().downgrade();
+                        let carry_pane = pane.clone();
+                        let resume = {
+                            let (pane, resumed) = (pane.clone(), resumed.clone());
+                            Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+                                let _ =
+                                    pane.update(cx, |_: &mut Self, cx| cx.emit(resumed.event()));
+                            })
+                                as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>
+                        };
+                        let delete = Rc::new(
                             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                                let (dir, name) = (dir.clone(), name.clone());
                                 let _ = pane.update(cx, |pane: &mut Self, cx| {
-                                    pane.continue_on_page(&meta, window, cx);
+                                    pane.confirm_delete(dir, name, window, cx);
                                 });
                             },
                         )
-                            as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>
-                    });
-                    let acts: Rc<[onehand_ui::RowAct]> =
-                        std::iter::once(onehand_ui::RowAct::new("Resume", resume))
-                            .chain(carry.map(|carry| {
-                                onehand_ui::RowAct::new("Continue in a new session…", carry)
-                            }))
-                            .chain([onehand_ui::RowAct::new("Delete…", delete).danger()])
-                            .collect();
-                    let menu_acts = acts.clone();
-                    let row = onehand_ui::row(false, cx)
-                        .id(("home", i))
-                        .debug_selector(move || format!("home-row-{i}"))
-                        .h_flex()
-                        .items_center()
-                        .gap_2()
-                        .w_full()
-                        .rounded_none()
-                        // Held to one line's height: what its facts' line
-                        // wraps away stays out of sight below it.
-                        .h(onehand_ui::tokens::ROW_H)
-                        .group(group.clone())
-                        .track_focus(focus)
-                        .border_1()
-                        .border_color(gpui::transparent_black())
-                        .focus_visible(|row| row.border_color(ring))
-                        .child(
-                            div()
-                                .flex_none()
-                                .w(crate::page_parts::ROW_LEAD_W)
-                                .whitespace_nowrap()
-                                .text_xs()
-                                .text_color(crate::theme::meta_ink(cx))
-                                .child(rel_time(now, meta.updated)),
-                        )
-                        // The title, with what it continued, and the facts on
-                        // one line that wraps, its second line out of sight:
-                        // the facts never shrink, so where they and the
-                        // title's least width do not both fit they go to that
-                        // line, whole, and the title takes the room.
-                        .child(
-                            div()
-                                .debug_selector(move || format!("home-middle-{i}"))
-                                .flex_1()
-                                .min_w_0()
-                                .h_full()
-                                .flex()
-                                .flex_row()
-                                .flex_wrap()
-                                .gap_x_2()
-                                .overflow_hidden()
-                                // The title and what it continued on one
-                                // line that wraps, as the row's middle does:
-                                // where the title's least and the earlier
-                                // one's do not both fit, what it continued
-                                // goes to the line out of sight, whole.
-                                .child(
-                                    div()
-                                        .debug_selector(move || format!("home-title-{i}"))
-                                        .h_full()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(CONTINUED_GAP)
-                                        .flex_basis(match meta.continued {
-                                            Some(_) => {
-                                                beside_continued(least, earlier_least, rem, window)
-                                            }
-                                            None => least,
-                                        })
-                                        .flex_grow(1.)
-                                        .min_w_0()
-                                        .child(
-                                            div()
-                                                .h_full()
-                                                .flex()
-                                                .items_center()
-                                                .flex_basis(least)
-                                                .flex_grow(1.)
-                                                .min_w_0()
-                                                .child(
-                                                    onehand_ui::cut_name(
-                                                        ("home-title", i),
-                                                        meta.title.clone(),
-                                                    )
-                                                    .debug_selector(move || {
-                                                        format!("home-title-text-{i}")
-                                                    })
-                                                    .flex_1(),
-                                                ),
-                                        )
-                                        // What it continued beside the
-                                        // title, as wide as its words up to
-                                        // two fifths of the room, and never
-                                        // narrower than "Continued from".
-                                        .children(meta.continued.as_ref().map(|earlier| {
-                                            div()
-                                                .h_full()
-                                                .flex()
-                                                .items_center()
-                                                .flex_shrink_1()
-                                                .min_w(earlier_least)
-                                                .max_w(gpui::relative(CONTINUED_SHARE))
-                                                .child(
-                                                    div()
-                                                        .debug_selector(move || {
-                                                            format!("home-continued-{i}")
-                                                        })
-                                                        .flex_1()
-                                                        .min_w_0()
-                                                        .truncate()
-                                                        .text_xs()
-                                                        .text_color(muted)
-                                                        .child(format!(
-                                                            "{CONTINUED_WORDS} {earlier}"
-                                                        )),
-                                                )
-                                        })),
-                                )
-                                // The agent *is* named here, unlike in a
-                                // session's own picker: this list crosses
-                                // every agent that has worked in the project,
-                                // and resuming a row starts a session on the
-                                // one that held it.
-                                .child(
-                                    div().h_full().flex_none().flex().items_center().child(
-                                        div()
-                                            .debug_selector(move || format!("home-facts-{i}"))
-                                            .whitespace_nowrap()
-                                            .text_xs()
-                                            .text_color(muted)
-                                            .child(format!(
-                                                "{} · {}",
-                                                count_of(meta.item_count, "item"),
-                                                meta.agent
-                                            )),
-                                    ),
-                                ),
-                        )
-                        .on_click(
-                            cx.listener(move |_: &mut Self, _, _, cx| cx.emit(resumed.event())),
-                        )
-                        // The press on ⋯ stays its own, or it also opens the
-                        // row.
-                        .child(
-                            div()
-                                .debug_selector(move || format!("home-more-{i}"))
-                                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                                    cx.stop_propagation()
-                                })
-                                .child(
-                                    onehand_ui::hover_slot(
-                                        group,
-                                        false,
-                                        onehand_ui::row_more(
-                                            format!("home-more-{i}"),
-                                            "Conversation actions",
-                                            acts,
-                                            cx,
-                                        ),
-                                    )
-                                    .focus(focus),
-                                ),
-                        )
-                        .context_menu(move |menu, _, cx| {
-                            onehand_ui::row_menu_items(menu, &menu_acts, cx)
+                            as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
+                        // Carried into a new session from the page's own
+                        // composer, with whichever agent is picked there; a
+                        // page whose sessions run on a host does not offer it.
+                        let carry = project.host.is_none().then(|| {
+                            let (pane, meta) = (carry_pane.clone(), meta.clone());
+                            Rc::new(
+                                move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                                    let _ = pane.update(cx, |pane: &mut Self, cx| {
+                                        pane.continue_on_page(&meta, window, cx);
+                                    });
+                                },
+                            )
+                                as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>
                         });
-                    row.into_any_element()
-                }),
-            cx,
-        ))
-        .children(
-            onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx)
-                .map(|line| div().debug_selector(|| "home-hidden".into()).child(line)),
-        );
+                        let acts: Rc<[onehand_ui::RowAct]> =
+                            std::iter::once(onehand_ui::RowAct::new("Resume", resume))
+                                .chain(carry.map(|carry| {
+                                    onehand_ui::RowAct::new("Continue in a new session…", carry)
+                                }))
+                                .chain([onehand_ui::RowAct::new("Delete…", delete).danger()])
+                                .collect();
+                        let menu_acts = acts.clone();
+                        let row = onehand_ui::row(false, cx)
+                            .id(("home", i))
+                            .debug_selector(move || format!("home-row-{i}"))
+                            .h_flex()
+                            .items_center()
+                            .gap_2()
+                            .w_full()
+                            .rounded_none()
+                            // Held to one line's height: what its facts' line
+                            // wraps away stays out of sight below it.
+                            .h(onehand_ui::tokens::ROW_H)
+                            .group(group.clone())
+                            .track_focus(focus)
+                            .border_1()
+                            .border_color(gpui::transparent_black())
+                            .focus_visible(|row| row.border_color(ring))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(crate::page_parts::ROW_LEAD_W)
+                                    .whitespace_nowrap()
+                                    .text_xs()
+                                    .text_color(crate::theme::meta_ink(cx))
+                                    .child(rel_time(now, meta.updated)),
+                            )
+                            // The title, with what it continued, and the facts on
+                            // one line that wraps, its second line out of sight:
+                            // the facts never shrink, so where they and the
+                            // title's least width do not both fit they go to that
+                            // line, whole, and the title takes the room.
+                            .child(
+                                div()
+                                    .debug_selector(move || format!("home-middle-{i}"))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    .flex()
+                                    .flex_row()
+                                    .flex_wrap()
+                                    .gap_x_2()
+                                    .overflow_hidden()
+                                    // The title and what it continued on one
+                                    // line that wraps, as the row's middle does:
+                                    // where the title's least and the earlier
+                                    // one's do not both fit, what it continued
+                                    // goes to the line out of sight, whole.
+                                    .child(
+                                        div()
+                                            .debug_selector(move || format!("home-title-{i}"))
+                                            .h_full()
+                                            .flex()
+                                            .flex_wrap()
+                                            .gap(CONTINUED_GAP)
+                                            .flex_basis(match meta.continued {
+                                                Some(_) => beside_continued(
+                                                    least,
+                                                    earlier_least,
+                                                    rem,
+                                                    window,
+                                                ),
+                                                None => least,
+                                            })
+                                            .flex_grow(1.)
+                                            .min_w_0()
+                                            .child(
+                                                div()
+                                                    .h_full()
+                                                    .flex()
+                                                    .items_center()
+                                                    .flex_basis(least)
+                                                    .flex_grow(1.)
+                                                    .min_w_0()
+                                                    .child(
+                                                        onehand_ui::cut_name(
+                                                            ("home-title", i),
+                                                            meta.title.clone(),
+                                                        )
+                                                        .debug_selector(move || {
+                                                            format!("home-title-text-{i}")
+                                                        })
+                                                        .flex_1(),
+                                                    ),
+                                            )
+                                            // What it continued beside the
+                                            // title, as wide as its words up to
+                                            // two fifths of the room, and never
+                                            // narrower than "Continued from".
+                                            .children(meta.continued.as_ref().map(|earlier| {
+                                                div()
+                                                    .h_full()
+                                                    .flex()
+                                                    .items_center()
+                                                    .flex_shrink_1()
+                                                    .min_w(earlier_least)
+                                                    .max_w(gpui::relative(CONTINUED_SHARE))
+                                                    .child(
+                                                        div()
+                                                            .debug_selector(move || {
+                                                                format!("home-continued-{i}")
+                                                            })
+                                                            .flex_1()
+                                                            .min_w_0()
+                                                            .truncate()
+                                                            .text_xs()
+                                                            .text_color(muted)
+                                                            .child(format!(
+                                                                "{CONTINUED_WORDS} {earlier}"
+                                                            )),
+                                                    )
+                                            })),
+                                    )
+                                    // The agent *is* named here, unlike in a
+                                    // session's own picker: this list crosses
+                                    // every agent that has worked in the project,
+                                    // and resuming a row starts a session on the
+                                    // one that held it.
+                                    .child(
+                                        div().h_full().flex_none().flex().items_center().child(
+                                            div()
+                                                .debug_selector(move || format!("home-facts-{i}"))
+                                                .whitespace_nowrap()
+                                                .text_xs()
+                                                .text_color(muted)
+                                                .child(format!(
+                                                    "{} · {}",
+                                                    count_of(meta.item_count, "item"),
+                                                    meta.agent
+                                                )),
+                                        ),
+                                    ),
+                            )
+                            .on_click(
+                                cx.listener(move |_: &mut Self, _, _, cx| cx.emit(resumed.event())),
+                            )
+                            // The press on ⋯ stays its own, or it also opens the
+                            // row.
+                            .child(
+                                div()
+                                    .debug_selector(move || format!("home-more-{i}"))
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .child(
+                                        onehand_ui::hover_slot(
+                                            group,
+                                            false,
+                                            onehand_ui::row_more(
+                                                format!("home-more-{i}"),
+                                                "Conversation actions",
+                                                acts,
+                                                cx,
+                                            ),
+                                        )
+                                        .focus(focus),
+                                    ),
+                            )
+                            .context_menu(move |menu, _, cx| {
+                                onehand_ui::row_menu_items(menu, &menu_acts, cx)
+                            });
+                        row.into_any_element()
+                    }),
+            )
+            .cut(onehand_ui::Cut::more(hidden));
 
         // One column at every width: the history leads, and what the project
         // needs and is set to follows under it, so the page reads top to

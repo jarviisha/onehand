@@ -1,0 +1,126 @@
+//! A page box that lists: its empty line, its rows and its cut, in order.
+
+use super::list_box;
+use crate::Cut;
+use gpui::{
+    Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
+    TestAppContext, Window, div, px, rems,
+};
+
+struct Boxed {
+    rows: usize,
+    cut: Cut,
+}
+
+impl Render for Boxed {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let rows = (0..self.rows).map(|i| {
+            div()
+                .debug_selector(move || format!("row-{i}"))
+                .child(format!("row {i}"))
+                .into_any_element()
+        });
+        div().w(rems(30.)).child(
+            list_box("Things")
+                .count(self.rows)
+                .rows(rows)
+                .empty("No things yet")
+                .cut(self.cut.clone()),
+        )
+    }
+}
+
+fn drawn(rows: usize, cut: Cut, cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(move |_, _| Boxed {
+        rows,
+        cut: cut.clone(),
+    });
+    cx.run_until_parked();
+    cx
+}
+
+#[gpui::test]
+fn a_list_box_with_no_rows_says_its_empty_words(cx: &mut TestAppContext) {
+    let cx = drawn(0, Cut::more(0), cx);
+    assert!(cx.debug_bounds("Things-empty").is_some());
+    assert!(cx.debug_bounds("Things-cut").is_none());
+}
+
+#[gpui::test]
+fn a_list_box_draws_rows_then_its_cut(cx: &mut TestAppContext) {
+    let cx = drawn(3, Cut::more(2), cx);
+    assert!(cx.debug_bounds("Things-empty").is_none());
+    let last = cx.debug_bounds("row-2").expect("last row");
+    let cut = cx.debug_bounds("Things-cut").expect("cut");
+    assert!(cut.top() >= last.bottom(), "{cut:?} under {last:?}");
+}
+
+#[gpui::test]
+fn an_earlier_cut_stands_above_the_rows(cx: &mut TestAppContext) {
+    let cx = drawn(3, Cut::earlier(2).above(), cx);
+    let first = cx.debug_bounds("row-0").expect("first row");
+    let cut = cx.debug_bounds("Things-cut").expect("cut");
+    assert!(cut.bottom() <= first.top(), "{cut:?} over {first:?}");
+}
+
+#[gpui::test]
+fn a_list_box_at_its_cap_draws_no_cut(cx: &mut TestAppContext) {
+    let cx = drawn(3, Cut::more(0), cx);
+    assert!(cx.debug_bounds("Things-cut").is_none());
+}
+
+struct Waiting;
+
+impl Render for Waiting {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        div().w(rems(30.)).child(
+            list_box("Things")
+                .empty("No things yet")
+                .waiting(crate::waiting_line("Reading the things…", cx))
+                .note("1 older thing was removed"),
+        )
+    }
+}
+
+/// While its content is on its way it says so, and not that it is empty;
+/// its note stands under it either way.
+#[gpui::test]
+fn a_waiting_list_box_says_it_waits_not_that_it_is_empty(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, _| Waiting);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("Things-waiting").is_some());
+    assert!(cx.debug_bounds("Things-empty").is_none());
+    assert!(cx.debug_bounds("Things-note").is_some());
+}
+
+struct Failed;
+
+impl Render for Failed {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let row = div()
+            .debug_selector(|| "row-0".into())
+            .child("kept")
+            .into_any_element();
+        div().w(rems(30.)).child(
+            list_box("Things")
+                .failed("The things could not be read: gone")
+                .rows([row]),
+        )
+    }
+}
+
+/// A read that failed says so over what it still lists.
+#[gpui::test]
+fn a_failed_read_stands_over_the_rows(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, _| Failed);
+    cx.run_until_parked();
+    let failed = cx.debug_bounds("Things-failed").expect("failed line");
+    let row = cx.debug_bounds("row-0").expect("row");
+    assert!(failed.bottom() <= row.top(), "{failed:?} over {row:?}");
+}

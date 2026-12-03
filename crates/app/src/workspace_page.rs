@@ -6,6 +6,7 @@ use crate::chat::pane::{ChatPane, SessionSignal};
 use crate::page_parts::PageProject;
 use crate::page_parts::{count_of, page_card, page_head, page_top, pair, ruled};
 use crate::tokens::PAGE_WIDE;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Context, EventEmitter, InteractiveElement, IntoElement, ParentElement, Rems, Render,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, rems,
@@ -335,33 +336,34 @@ impl WorkspacePage {
         // A list card says what it holds when it holds nothing, rather than
         // leaving a gap: the activity cards stay put whether or not anything is
         // running, so the page keeps one shape from one look to the next.
-        let list = |rows: Vec<gpui::AnyElement>,
+        let list = |title: &'static str,
+                    rows: Vec<gpui::AnyElement>,
                     cap: usize,
                     cut: fn(usize) -> onehand_ui::Cut,
-                    empty: &str| {
-            let hidden = rows.len().saturating_sub(cap);
-            let empty = rows
-                .is_empty()
-                .then(|| onehand_ui::meta_line(empty.to_string(), cx));
-            div()
-                .v_flex()
-                .children(empty)
-                .child(ruled(rows.into_iter().take(cap), cx))
-                .children(onehand_ui::cut_line(&cut(hidden), cx))
+                    empty: &'static str| {
+            let count = rows.len();
+            onehand_ui::list_box(title)
+                .rows(rows.into_iter().take(cap))
+                .empty(empty)
+                .cut(cut(count.saturating_sub(cap)))
         };
         let (waiting_n, working_n) = (waiting.len(), working.len());
-        let waiting = page_card("Waiting on you", Some(waiting_n), None, cx).child(list(
+        let waiting = list(
+            "Waiting on you",
             waiting,
             PAGE_ACTIVE,
             onehand_ui::Cut::more,
             "Nothing is waiting on you",
-        ));
-        let working = page_card("Working", Some(working_n), None, cx).child(list(
+        )
+        .count(waiting_n);
+        let working = list(
+            "Working",
             working,
             PAGE_ACTIVE,
             onehand_ui::Cut::more,
             "Nothing is running",
-        ));
+        )
+        .count(working_n);
 
         // A tile per project: its name and the most urgent mark its sessions
         // carry, as on its rail row, then its branch, then what it holds. On a
@@ -508,20 +510,21 @@ impl WorkspacePage {
             cx,
             || onehand_ui::waiting_line("Reading past conversations…", cx),
         );
-        let recent = page_card("Recent conversations", recent_n, None, cx).child(
-            match (held, &page.recent) {
-                (Some(line), _) => div().child(line),
-                (None, None) => {
-                    div().child(onehand_ui::waiting_line("Reading past conversations…", cx))
-                }
-                (None, Some(_)) => list(
-                    recent,
-                    PAGE_RECENT,
-                    onehand_ui::Cut::earlier,
-                    "No past conversations to pick up",
-                ),
-            },
-        );
+        let recent = list(
+            "Recent conversations",
+            recent,
+            PAGE_RECENT,
+            onehand_ui::Cut::earlier,
+            "No past conversations to pick up",
+        )
+        .when_some(recent_n, |card, n| card.count(n))
+        .map(|card| match (held, &page.recent) {
+            (Some(line), _) => card.waiting(line),
+            (None, None) => {
+                card.waiting(onehand_ui::waiting_line("Reading past conversations…", cx))
+            }
+            (None, Some(_)) => card,
+        });
 
         let unbound = keeps_no_issues(&page.projects);
         let this = cx.entity();

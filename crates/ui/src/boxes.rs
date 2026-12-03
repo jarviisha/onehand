@@ -1,0 +1,209 @@
+//! A box on a page: its title row, and the box that lists things, whose
+//! empty line, rows parted by hairlines and cut line it lays out itself.
+
+use crate::{Cut, cut_line, meta_line};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Rems,
+    RenderOnce, SharedString, Styled as _, Window, div, rems,
+};
+use gpui_component::{ActiveTheme as _, StyledExt as _};
+
+/// The height of a box's title row.
+const PAGE_TITLE_H: Rems = rems(1.75);
+
+/// A box on a page: its title in semibold with a muted count beside it, an
+/// optional control at the far end, and whatever it holds below.
+pub fn page_card(
+    title: impl IntoElement,
+    count: Option<usize>,
+    control: Option<AnyElement>,
+    cx: &App,
+) -> Div {
+    crate::card_box(cx).child(card_title(title, count, control, cx))
+}
+
+/// A box's heading: the title in semibold, a muted count beside it and an
+/// optional control at the far end.
+pub fn card_title(
+    title: impl IntoElement,
+    count: Option<usize>,
+    control: Option<AnyElement>,
+    cx: &App,
+) -> Div {
+    let muted = cx.theme().muted_foreground;
+    div()
+        .h_flex()
+        .items_center()
+        .gap_2()
+        // The control's own height must not change the title row's, or a box
+        // with a filter sits taller than the one beside it.
+        .h(PAGE_TITLE_H)
+        .child(div().font_semibold().child(title))
+        .children(count.map(|n| div().text_xs().text_color(muted).child(n.to_string())))
+        .child(div().flex_1())
+        .children(control)
+}
+
+/// Rows in a box, a hairline between each two: the line on a wrapper of the
+/// row's own, so a row's focus ring moves nothing.
+pub fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
+    let rule = cx.theme().border;
+    div()
+        .v_flex()
+        .children(rows.into_iter().enumerate().map(|(i, row)| {
+            div()
+                .when(i > 0, |line| line.border_t_1().border_color(rule))
+                .child(row)
+                .into_any_element()
+        }))
+}
+
+/// A box on a page listing things, titled `title`. Its parts mark
+/// themselves for a test as `{title}-empty` and `{title}-cut`.
+pub fn list_box(title: impl Into<SharedString>) -> ListBox {
+    ListBox {
+        title: title.into(),
+        count: None,
+        control: None,
+        rows: Vec::new(),
+        empty: None,
+        cut: None,
+        waiting: None,
+        note: None,
+        failed: Vec::new(),
+    }
+}
+
+/// What [`list_box`] draws.
+#[derive(IntoElement)]
+pub struct ListBox {
+    title: SharedString,
+    count: Option<usize>,
+    control: Option<AnyElement>,
+    rows: Vec<AnyElement>,
+    empty: Option<SharedString>,
+    cut: Option<Cut>,
+    waiting: Option<AnyElement>,
+    note: Option<SharedString>,
+    failed: Vec<SharedString>,
+}
+
+impl ListBox {
+    /// How many things it holds, beside its title.
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = Some(count);
+        self
+    }
+
+    /// The one control at its title row's end.
+    pub fn control(mut self, control: impl IntoElement) -> Self {
+        self.control = Some(control.into_any_element());
+        self
+    }
+
+    /// Its rows, parted by hairlines.
+    pub fn rows(mut self, rows: impl IntoIterator<Item = AnyElement>) -> Self {
+        self.rows.extend(rows);
+        self
+    }
+
+    /// What it says while it holds no rows.
+    pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
+        self.empty = Some(words.into());
+        self
+    }
+
+    /// What its cap left out.
+    pub fn cut(mut self, cut: Cut) -> Self {
+        self.cut = Some(cut);
+        self
+    }
+
+    /// Its content is on its way: `line` (a [`waiting_line`](crate::waiting_line))
+    /// stands in place of its rows and of its empty line.
+    pub fn waiting(mut self, line: impl IntoElement) -> Self {
+        self.waiting = Some(line.into_any_element());
+        self
+    }
+
+    /// What went wrong reading what it lists, in the warning ink, over
+    /// whatever it still lists. Each call adds a line.
+    pub fn failed(mut self, words: impl Into<SharedString>) -> Self {
+        self.failed.push(words.into());
+        self
+    }
+
+    /// A standing note under its rows, in meta text.
+    pub fn note(mut self, words: impl Into<SharedString>) -> Self {
+        self.note = Some(words.into());
+        self
+    }
+}
+
+impl RenderOnce for ListBox {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let ListBox {
+            title,
+            count,
+            control,
+            rows,
+            empty,
+            cut,
+            waiting,
+            note,
+            failed,
+        } = self;
+        // The lines stand on the rows' text axis, inside the row's inset.
+        let line = |mark: String, line: AnyElement| {
+            div()
+                .px_2()
+                .debug_selector(move || mark.clone())
+                .child(line)
+        };
+        let note = note.map(|words| line(format!("{title}-note"), meta_line(words, cx)));
+        let warning = crate::status_ink(cx).warning;
+        let failed: Vec<_> = failed
+            .into_iter()
+            .map(|words| {
+                line(
+                    format!("{title}-failed"),
+                    div()
+                        .text_xs()
+                        .text_color(warning)
+                        .child(words)
+                        .into_any_element(),
+                )
+            })
+            .collect();
+        if let Some(waiting) = waiting {
+            return page_card(title.clone(), count, control, cx)
+                .children(failed)
+                .child(line(format!("{title}-waiting"), waiting))
+                .children(note);
+        }
+        let empty = match rows.is_empty() {
+            true => empty.map(|words| line(format!("{title}-empty"), meta_line(words, cx))),
+            false => None,
+        };
+        let cut = cut.and_then(|cut| {
+            let above = cut.stands_above();
+            cut_line(&cut, cx).map(|drawn| (above, line(format!("{title}-cut"), drawn)))
+        });
+        let (above, below) = match cut {
+            Some((true, cut)) => (Some(cut), None),
+            Some((false, cut)) => (None, Some(cut)),
+            None => (None, None),
+        };
+        page_card(title, count, control, cx)
+            .children(failed)
+            .children(empty)
+            .children(above)
+            .when(!rows.is_empty(), |card| card.child(ruled(rows, cx)))
+            .children(below)
+            .children(note)
+    }
+}
+
+#[cfg(test)]
+mod tests;

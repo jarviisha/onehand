@@ -7,7 +7,7 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::page_parts::PageProject;
-use crate::page_parts::{page_card, page_head, pair, ruled};
+use crate::page_parts::{page_head, pair};
 use crate::task::Row;
 use crate::tokens::PAGE_WIDE;
 use gpui::prelude::FluentBuilder as _;
@@ -278,10 +278,11 @@ impl TasksPage {
                     task_row((key, i), row, &focus, page, cx)
                 })
                 .collect();
-            page_card(title, Some(count), None, cx)
-                .children((count == 0).then(|| onehand_ui::meta_line(empty.to_string(), cx)))
-                .child(ruled(drawn, cx))
-                .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx))
+            onehand_ui::list_box(title)
+                .count(count)
+                .rows(drawn)
+                .empty(empty.to_string())
+                .cut(onehand_ui::Cut::more(hidden))
         };
         let attention = card(
             Section::NeedsAttention.heading(),
@@ -311,15 +312,12 @@ impl TasksPage {
             "Nothing has finished yet",
             cx,
         )
-        .children((removed > 0).then(|| {
-            onehand_ui::meta_line(
-                match removed {
-                    1 => "1 older task was removed".to_string(),
-                    n => format!("{n} older tasks were removed"),
-                },
-                cx,
-            )
-        }));
+        .when(removed > 0, |card| {
+            card.note(match removed {
+                1 => "1 older task was removed".to_string(),
+                n => format!("{n} older tasks were removed"),
+            })
+        });
 
         let body = vec![
             pair(attention, running).into_any_element(),

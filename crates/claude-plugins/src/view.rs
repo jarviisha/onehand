@@ -3,7 +3,6 @@
 //! `onehand_core::claude_plugins::drive::PluginsDrive`'s; what lives here is
 //! carrying its reads and changes off the UI loop, and the drawing.
 
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, ParentElement, Render, SharedString,
@@ -486,13 +485,7 @@ impl PluginsView {
                             .border_1()
                             .border_color(cx.palette().border)
                             .overflow_hidden()
-                            .children(rows.into_iter().enumerate().map(|(i, row)| {
-                                div()
-                                    .when(i > 0, |row| {
-                                        row.border_t_1().border_color(cx.palette().border)
-                                    })
-                                    .child(row)
-                            })),
+                            .child(onehand_ui::ruled(rows, cx)),
                     ),
             )
             // What is happening, while it happens, and what waits on a

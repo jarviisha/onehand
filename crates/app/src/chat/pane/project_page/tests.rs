@@ -105,7 +105,7 @@ fn titled(n: usize, title: &str) -> Vec<String> {
 fn a_project_page_with_no_conversations_draws_no_rows(cx: &mut TestAppContext) {
     let (_, cx) = page("strain-home-none", 913_001, &[], cx);
     assert!(cx.debug_bounds("home-row-0").is_none());
-    assert!(cx.debug_bounds("home-hidden").is_none());
+    assert!(cx.debug_bounds("Past conversations-cut").is_none());
 }
 
 #[gpui::test]
@@ -124,7 +124,7 @@ fn past_the_cap_the_page_says_how_many_more(cx: &mut TestAppContext) {
         cx.debug_bounds(selector(format!("home-row-{HOME_ROWS}")))
             .is_none()
     );
-    bounds(cx, "home-hidden");
+    bounds(cx, "Past conversations-cut");
 }
 
 /// The zooms and the widths the rows are drawn at.

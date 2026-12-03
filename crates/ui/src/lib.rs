@@ -12,6 +12,7 @@
 #![warn(unreachable_pub)]
 
 mod badge;
+mod boxes;
 mod button;
 mod choice;
 mod choice_mark;
@@ -46,6 +47,7 @@ pub mod tokens;
 mod tooltip;
 pub mod wait;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
+pub use boxes::{ListBox, card_title, list_box, page_card, ruled};
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, warned_picker};
 pub use choice_mark::choice_mark;
