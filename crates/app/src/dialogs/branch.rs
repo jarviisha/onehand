@@ -10,9 +10,9 @@ use crate::shell::Shell;
 use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::kit::button::ButtonVariants;
+use onehand_ui::kit::dialog::Dialog;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";

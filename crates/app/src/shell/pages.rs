@@ -3,8 +3,8 @@
 
 use super::Shell;
 use gpui::{App, Context, SharedString, Window};
-use gpui_component::dock::DockPlacement;
 use onehand_core::gitstat;
+use onehand_ui::kit::dock::DockPlacement;
 
 impl Shell {
     /// Show the workspace page: what waits and what works across every
@@ -118,7 +118,7 @@ impl Shell {
                     true => "A board works on a project on this machine",
                     false => "This project has no board",
                 });
-                gpui_component::WindowExt::push_notification(window, note, cx);
+                onehand_ui::kit::WindowExt::push_notification(window, note, cx);
             }
         }
     }

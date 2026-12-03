@@ -6,8 +6,8 @@ use super::Composer;
 use super::attachments::chip;
 use crate::chat::session::ChatSession;
 use gpui::{App, Context, Entity, IntoElement, ParentElement, SharedString, Styled};
-use gpui_component::{ActiveTheme, Icon, Sizable as _};
 use onehand_core::chat::Cards;
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
 
 /// The chip for `session`, or none on a host's.
 pub(super) fn cards_chip(

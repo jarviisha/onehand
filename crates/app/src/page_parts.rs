@@ -6,7 +6,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -118,7 +118,7 @@ pub(crate) fn pair(left: Div, right: Div) -> Div {
 /// led by `icon`: what a form tells its person while it stands (its problems,
 /// or that it is only read), one line each.
 pub(crate) fn foot_bar(
-    icon: gpui_component::IconName,
+    icon: onehand_ui::kit::IconName,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -136,7 +136,7 @@ pub(crate) fn foot_bar(
 /// What stands in a page's body, above the thing it is about: the foot
 /// bar's tint, mark and lines in a box of their own, at a box's corner.
 pub(crate) fn notice_box(
-    icon: gpui_component::IconName,
+    icon: onehand_ui::kit::IconName,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -151,7 +151,7 @@ pub(crate) fn notice_box(
 
 /// Lines on the tint of `base`, `icon` slotted on the first.
 fn tinted_lines(
-    icon: gpui_component::IconName,
+    icon: onehand_ui::kit::IconName,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -169,7 +169,7 @@ fn tinted_lines(
         .bg(tint.fill)
         .text_color(tint.ink)
         .child(
-            onehand_ui::mark_slot(gpui_component::Sizable::small(gpui_component::Icon::new(
+            onehand_ui::mark_slot(onehand_ui::kit::Sizable::small(onehand_ui::kit::Icon::new(
                 icon,
             )))
             .h(line),
@@ -194,7 +194,7 @@ pub(crate) fn project_filter(
     size: onehand_ui::ControlSize,
     pick: impl Fn(Option<PathBuf>, &mut App) + 'static,
     cx: &App,
-) -> gpui_component::popover::Popover {
+) -> onehand_ui::kit::popover::Popover {
     let choices: Vec<(SharedString, Option<PathBuf>)> =
         std::iter::once((ALL_PROJECTS.into(), None))
             .chain(

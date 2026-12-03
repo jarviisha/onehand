@@ -374,7 +374,7 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
         crate::task::hold_place(task, handle, cx);
     });
     let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
+        use onehand_ui::kit::WindowExt as _;
         cx.update(|window, cx| window.notifications(cx).len())
     };
     let before = notes(cx);
@@ -408,7 +408,7 @@ fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContex
     until(cx, |_| !file_of(&store, &id).is_empty());
     let before = file_of(&store, &id);
     let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
+        use onehand_ui::kit::WindowExt as _;
         cx.update(|window, cx| window.notifications(cx).len())
     };
     let said = notes(cx);

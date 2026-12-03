@@ -15,9 +15,9 @@ use crate::state::Shared;
 use gpui::BorrowAppContext as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::config::{self, AgentSpec};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::path::{Path, PathBuf};
 
 pub(crate) use onehand_core::config::drive::Checking;

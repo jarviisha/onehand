@@ -13,9 +13,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, relative, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::text::{TableData, TextView};
-use gpui_component::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::text::{TableData, TextView};
+use onehand_ui::kit::{ActiveTheme, StyledExt as _, WindowExt as _};
 
 /// The most rows the dialog draws; past it, it says how many it left out and
 /// Copy still takes them all.

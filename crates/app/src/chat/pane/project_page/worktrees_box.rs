@@ -14,10 +14,10 @@ use crate::page_parts::page_card;
 use crate::settings::{list_row, list_rows};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::project::Project;
 use onehand_core::project::worktrees::WorktreeRow;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

@@ -5,8 +5,8 @@ use gpui::{
     App, AppContext, Bounds, ContentMask, Context, Hsla, IntoElement, ParentElement, PathBuilder,
     Pixels, Point, Render, Styled, Window, canvas, div, fill, point, px, size,
 };
-use gpui_component::ActiveTheme as _;
 use gpui_terminal::box_drawing::draw_box_character;
+use onehand_ui::kit::ActiveTheme as _;
 
 struct Gallery;
 
@@ -125,7 +125,7 @@ fn main() {
     gpui_platform::application()
         .with_assets(onehand::assets::Assets)
         .run(|cx: &mut App| {
-            gpui_component::init(cx);
+            onehand_ui::kit::init(cx);
             cx.open_window(
                 gpui::WindowOptions {
                     app_id: Some("onehand-terminal-corners".into()),

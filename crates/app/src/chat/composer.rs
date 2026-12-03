@@ -26,9 +26,9 @@
 
 use gpui::{App, AppContext, Context, Entity, IntoElement, Render, Subscription, Window, div};
 use gpui::{Bounds, Pixels};
-use gpui_component::input::TextareaState;
 use onehand_core::attachment::{AttachmentSnapshot, AttachmentSource, StagedAttachment};
 use onehand_core::completion::ActiveTrigger;
+use onehand_ui::kit::input::TextareaState;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -127,9 +127,9 @@ impl Draft {
 }
 
 /// Where `text` ends, as the line and the character column a caret takes.
-fn end_of(text: &str) -> gpui_component::input::Position {
+fn end_of(text: &str) -> onehand_ui::kit::input::Position {
     let last = text.rsplit('\n').next().unwrap_or_default();
-    gpui_component::input::Position {
+    onehand_ui::kit::input::Position {
         line: text.matches('\n').count() as u32,
         character: last.chars().count() as u32,
     }

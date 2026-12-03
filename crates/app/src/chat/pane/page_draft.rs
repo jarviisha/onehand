@@ -12,9 +12,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::path::{Path, PathBuf};
 
 /// A page's project files and folders for `@`, scanned off the UI loop.
@@ -43,22 +43,22 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 /// One under the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
-    trigger: gpui_component::button::Button,
+    trigger: onehand_ui::kit::button::Button,
     whole: impl Into<SharedString>,
     above: bool,
     build: impl Fn(
-        gpui_component::menu::PopupMenu,
+        onehand_ui::kit::menu::PopupMenu,
         &mut Window,
-        &mut Context<gpui_component::menu::PopupMenu>,
-    ) -> gpui_component::menu::PopupMenu
+        &mut Context<onehand_ui::kit::menu::PopupMenu>,
+    ) -> onehand_ui::kit::menu::PopupMenu
     + 'static,
-) -> gpui_component::popover::Popover {
+) -> onehand_ui::kit::popover::Popover {
     let id = id.into();
     let marked = id.to_string();
     let trigger = trigger
         .tooltip(whole)
         .when(above, |chip| {
-            chip.tooltip_placement(gpui_component::Placement::Bottom)
+            chip.tooltip_placement(onehand_ui::kit::Placement::Bottom)
         })
         .debug_selector(move || marked)
         .flex_shrink_1()
@@ -360,7 +360,7 @@ impl ChatPane {
                     crate::controls::action("page-continuing-drop")
                         .short_icon()
                         .ghost()
-                        .icon(gpui_component::Icon::new(gpui_component::IconName::Close))
+                        .icon(onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::Close))
                         .tooltip("Start fresh instead")
                         .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {
                             if let Some(kept) = pane.page_drafts.get_mut(&drop_at) {

@@ -22,9 +22,9 @@ use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::issues::{IssueKey, LocalIssue};
 use onehand_core::task::work::list::{Filters, Held, Item, list};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{faint_rule, hint};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

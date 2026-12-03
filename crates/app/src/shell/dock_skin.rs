@@ -23,9 +23,9 @@ use gpui::{
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, StyleRefinement,
     Styled as _, WeakEntity, Window, canvas, div, prelude::FluentBuilder as _,
 };
-use gpui_base::{HandleEdge, ResizeHandleContext};
-use gpui_component::ActiveTheme as _;
-use gpui_component::dock::{
+use onehand_ui::kit::ActiveTheme as _;
+use onehand_ui::kit::base::{HandleEdge, ResizeHandleContext};
+use onehand_ui::kit::dock::{
     DockArea, DockAreaRenderer, DockContext, DockEvent, DockPlacement, PanelId, TabGroupContext,
     TabGroupRenderer,
 };

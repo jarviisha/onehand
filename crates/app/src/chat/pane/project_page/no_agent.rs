@@ -3,8 +3,8 @@
 use super::super::{ChatPane, ChatPaneEvent};
 use crate::controls::Short as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 /// What the pane shows while no agent is set up: the line saying so, each
 /// built-in agent offered when it is on this machine and its install command

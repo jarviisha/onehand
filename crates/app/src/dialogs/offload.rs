@@ -10,10 +10,10 @@ use crate::shell::{Shell, offload_refusal};
 use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::StyledExt as _;
+use onehand_ui::kit::button::ButtonVariants;
+use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::rc::Rc;
 
@@ -102,7 +102,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 .child(
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
-                        .text_color(gpui_component::ActiveTheme::theme(cx).muted_foreground)
+                        .text_color(onehand_ui::kit::ActiveTheme::theme(cx).muted_foreground)
                         .child(about.clone()),
                 )
                 .child(field(

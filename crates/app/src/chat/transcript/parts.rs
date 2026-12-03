@@ -13,13 +13,13 @@ use gpui::{
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
     relative, rems,
 };
-use gpui_component::button::Button;
-use gpui_component::scroll::{ScrollableMask, ScrollbarMode};
-use gpui_component::tag::Tag;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::Button;
+use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
+use onehand_ui::kit::tag::Tag;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -394,7 +394,7 @@ impl RenderOnce for ScrollBody {
             .child(contain_wheel(scroll.clone()))
             .child(
                 onehand_ui::scrollbar(&scroll)
-                    .axis(gpui_component::scroll::ScrollbarAxis::Both)
+                    .axis(onehand_ui::kit::scroll::ScrollbarAxis::Both)
                     .mode(ScrollbarMode::Always),
             )
     }

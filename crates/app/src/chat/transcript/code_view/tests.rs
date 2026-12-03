@@ -33,7 +33,7 @@ fn the_fence_outruns_any_run_inside() {
 #[test]
 fn the_dialog_lifts_the_transcripts_height_cap() {
     use gpui::{StyleRefinement, Styled as _, rems};
-    let style = gpui_component::text::TextViewStyle {
+    let style = onehand_ui::kit::text::TextViewStyle {
         code_block: StyleRefinement::default()
             .max_h(rems(22.5))
             .overflow_hidden(),

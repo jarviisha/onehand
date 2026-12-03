@@ -6,8 +6,8 @@ use crate::controls::Named as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::{ActiveTheme, IconName, StyledExt};
+use onehand_ui::kit::button::{Button, ButtonVariants as _};
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
 
 /// The least width, in rems, at which the modes sit side by side as tabs:

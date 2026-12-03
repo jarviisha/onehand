@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 /// How many notifications the shell's window has put up.
 fn notes(cx: &mut VisualTestContext) -> usize {
-    use gpui_component::WindowExt as _;
+    use onehand_ui::kit::WindowExt as _;
     cx.update(|window, cx| window.notifications(cx).len())
 }
 

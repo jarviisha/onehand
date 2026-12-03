@@ -10,7 +10,7 @@ use gpui::{
     App, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement, Rems, SharedString,
     Styled, StyledImage as _, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::kit::{ActiveTheme, StyledExt as _, WindowExt as _};
 use std::path::PathBuf;
 
 /// How wide the dialog opens, as the code view does.

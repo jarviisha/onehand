@@ -6,9 +6,9 @@ use super::super::{list_row, list_rows};
 use crate::controls::Named as _;
 use crate::shell::Shell;
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::workspace::RoutedCommand;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, Icon, StyledExt};
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
 

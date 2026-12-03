@@ -11,11 +11,11 @@ use gpui::{
     AnyView, App, AppContext, Entity, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::input::{Editor, EditorState};
-use gpui_component::popover::Popover;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::editor::{RootEditors, Standing};
 use onehand_ui::Named as _;
+use onehand_ui::kit::input::{Editor, EditorState};
+use onehand_ui::kit::popover::Popover;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.

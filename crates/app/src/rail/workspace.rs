@@ -7,9 +7,9 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
-use gpui_component::menu::{ContextMenuExt as _, PopupMenu};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -235,7 +235,7 @@ pub(super) fn new_session_row(
                 .font_normal()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(gpui_component::kbd::Kbd::new(key).appearance(false))
+                .child(onehand_ui::kit::kbd::Kbd::new(key).appearance(false))
         }))
         .child(
             on_hover(

@@ -10,15 +10,15 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Subscription, Task, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::drive::HostProbe;
 use onehand_core::config::{HostSpec, add_refusal, listed, removal_refusal};
 use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 

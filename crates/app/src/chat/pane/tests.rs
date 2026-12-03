@@ -226,14 +226,14 @@ mod lifecycle {
     use super::super::{ChatPane, Restart};
     use crate::state::Shared;
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use gpui_component::Root;
+    use onehand_ui::kit::Root;
     use std::path::PathBuf;
 
     use crate::shell::rig::nowhere;
 
     fn pane(cx: &mut TestAppContext) -> (Entity<ChatPane>, &mut VisualTestContext) {
         cx.executor().allow_parking();
-        cx.update(gpui_component::init);
+        cx.update(onehand_ui::kit::init);
         cx.update(|cx| cx.set_global(Shared::for_test()));
         let mut made = None;
         let window = cx.add_window(|window, cx| {

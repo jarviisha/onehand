@@ -10,15 +10,15 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Styled as _, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::preflight;
 use onehand_core::task::Task;
 use onehand_core::task::marks::{self, Against};
 use onehand_core::task::tasks::Retry;
 use onehand_core::task::work::Act;
 use onehand_core::workflow::{Changed, Field, Run, Template, WithCurrent};
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -446,20 +446,20 @@ fn kept_lines(last: &Run, differs: &[Changed]) -> Vec<(String, bool)> {
 /// button keeps it on the row.
 fn footer(
     id: &'static str,
-    beside: Option<gpui_component::button::Button>,
+    beside: Option<onehand_ui::kit::button::Button>,
     confirm: &'static str,
     blocked: bool,
     run: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
-) -> gpui_component::dialog::DialogFooter {
-    gpui_component::dialog::DialogFooter::new()
+) -> onehand_ui::kit::dialog::DialogFooter {
+    onehand_ui::kit::dialog::DialogFooter::new()
         .flex_wrap()
         .w_full()
         .children(beside)
         .child(gpui::div().flex_1())
         .child(
             gpui::div().flex_none().child(
-                gpui_component::dialog::DialogClose::new().child(
+                onehand_ui::kit::dialog::DialogClose::new().child(
                     crate::controls::action(SharedString::from(format!("{id}-cancel")))
                         .short()
                         .quiet(cx)

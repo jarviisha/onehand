@@ -11,10 +11,10 @@ use crate::chat::session::ChatSession;
 use crate::chat::session::tests::carrier::{self, Seen};
 use futures::channel::{mpsc, oneshot};
 use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::acp::{AcpEvent, AcpRequest};
 use onehand_core::chat::drive::{Code, Intake, Origin, Signal};
 use onehand_core::chat::{Chat, QueuedPrompt};
+use onehand_ui::kit::Root;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -61,7 +61,7 @@ struct Rig {
 /// A session whose agent is up, and a composer in a window of its own.
 fn rig(cx: &mut TestAppContext) -> (Rig, &mut VisualTestContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     ASKED.with_borrow_mut(VecDeque::clear);
     GONE.set(false);
     let (session, mut tx, seen) = carrier::driven(cx, Chat::default());

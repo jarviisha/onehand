@@ -10,7 +10,7 @@
 use super::{FocusedPanel, Shell, workbench_slot};
 use crate::tokens::BAR_H;
 use gpui::{Context, Focusable as _, Rems, Window, px, rems};
-use gpui_component::dock::DockPlacement;
+use onehand_ui::kit::dock::DockPlacement;
 
 /// The conversation's minimum beside a dock, before its zoom.
 const CHAT_MIN: Rems = rems(30.);

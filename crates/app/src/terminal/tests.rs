@@ -80,10 +80,10 @@ fn an_answer_finds_its_tab_by_id_or_nothing() {
 mod on_host {
     use super::super::TerminalPanel;
     use gpui::{Entity, TestAppContext, WindowHandle};
-    use gpui_component::Root;
     use onehand_core::host::client::{HostConn, Recorded};
     use onehand_core::host::wire::{Call, HostTerm};
     use onehand_core::workspace::HostName;
+    use onehand_ui::kit::Root;
     use std::path::PathBuf;
 
     const TERM: HostTerm = HostTerm(7);
@@ -95,7 +95,7 @@ mod on_host {
     /// is activity the test executor refuses unless parking is allowed.
     fn dock(cx: &mut TestAppContext) -> (Entity<TerminalPanel>, WindowHandle<Root>, Recorded) {
         cx.executor().allow_parking();
-        cx.update(gpui_component::init);
+        cx.update(onehand_ui::kit::init);
         let panel = cx.update(TerminalPanel::new);
         let window = cx.add_window({
             let panel = panel.clone();

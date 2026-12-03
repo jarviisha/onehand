@@ -14,14 +14,14 @@ use gpui::{
     AnyElement, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::spinner::Spinner;
-use gpui_component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _};
 use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::menu::ContextMenuExt as _;
+use onehand_ui::kit::spinner::Spinner;
+use onehand_ui::kit::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -270,7 +270,7 @@ impl ChatPane {
                 };
                 project.bypass = Some(set.as_ref().copied().unwrap_or(was));
                 if let Err(why) = set {
-                    gpui_component::WindowExt::push_notification(
+                    onehand_ui::kit::WindowExt::push_notification(
                         window,
                         onehand_ui::toast::failed(&format!("Changing the switch on {host}"), why),
                         cx,
@@ -300,7 +300,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
 
 /// *Restart now*, for what waits on `host`'s busy sessions: the shell asks
 /// before the service is restarted.
-fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> gpui_component::button::Button {
+fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> onehand_ui::kit::button::Button {
     let host = host.clone();
     crate::controls::action("host-sessions-restart")
         .secondary()
@@ -494,7 +494,7 @@ pub(super) fn host_sessions(
                         .child(div().text_color(ink).child(state)),
                 )
                 .tooltip(onehand_ui::tip(|window, cx| {
-                    gpui_component::tooltip::Tooltip::new("Attach to this session")
+                    onehand_ui::kit::tooltip::Tooltip::new("Attach to this session")
                         .build(window, cx)
                 }))
                 .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {

@@ -19,9 +19,9 @@ use gpui::{
     AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::workspace::{BuildHost, ProjectRoot};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, Icon, StyledExt};
 use onehand_ui::{Short as _, ShortIcon as _, Tall as _};
 #[cfg(test)]
 pub(super) use routes::route_line;

@@ -10,13 +10,13 @@ use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement, Rems,
     SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::LabelKind;
 use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::{AppIcon, action, meta_ink, middle_ink, row as row_surface, status_ink};
 
 /// How many labels a row draws before it counts the rest.

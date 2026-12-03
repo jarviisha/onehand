@@ -13,9 +13,9 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::menu::ContextMenuExt as _;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::mark_slot;
 
 mod menu;

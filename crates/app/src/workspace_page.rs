@@ -10,9 +10,9 @@ use gpui::{
     Context, EventEmitter, InteractiveElement, IntoElement, ParentElement, Rems, Render,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::ConvMeta;
 use onehand_core::rel_time;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -431,7 +431,7 @@ impl WorkspacePage {
                     )
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         let said = said.clone();
-                        gpui_component::tooltip::Tooltip::element(move |_, _| {
+                        onehand_ui::kit::tooltip::Tooltip::element(move |_, _| {
                             div().v_flex().gap_0p5().children(said.iter().cloned())
                         })
                         .build(window, cx)

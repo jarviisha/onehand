@@ -7,10 +7,10 @@ use crate::shell::Shell;
 use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
 use onehand_core::board::{MovesOn, Starts};
+use onehand_ui::kit::StyledExt as _;
+use onehand_ui::kit::button::ButtonVariants;
+use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// One choice of a track: its words, whether it is the one picked, and what

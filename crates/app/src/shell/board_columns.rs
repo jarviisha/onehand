@@ -4,10 +4,10 @@
 
 use super::Shell;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
-use gpui_component::input::InputState;
 use onehand_core::board::model::Column;
 use onehand_core::board::{MovesOn, Starts, Work};
 use onehand_core::project::Toward;
+use onehand_ui::kit::input::InputState;
 use std::path::PathBuf;
 
 /// The column form's fields, for the project at `root`.

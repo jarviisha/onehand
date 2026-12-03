@@ -25,11 +25,11 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, SharedString, Styled, Window, div,
 };
-use gpui_base::dock::{Panel, PanelEvent};
-use gpui_component::StyledExt;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::gitstat::GitStatus;
 use onehand_core::workbench::{Again, Showing};
+use onehand_ui::kit::StyledExt;
+use onehand_ui::kit::base::dock::{Panel, PanelEvent};
+use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_workbench::{Ask, Asker, Disk, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

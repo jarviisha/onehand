@@ -6,7 +6,7 @@ use gpui::{
     Animation, AnimationExt as _, App, HighlightStyle, Hsla, IntoElement, ParentElement,
     SharedString, Styled, StyledText, div,
 };
-use gpui_component::ActiveTheme;
+use onehand_ui::kit::ActiveTheme;
 use std::ops::Range;
 use std::time::Duration;
 

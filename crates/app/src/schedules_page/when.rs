@@ -10,8 +10,8 @@ use crate::settings::{about, field, section};
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::schedule::{self, Missed, Overlap};
+use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use onehand_ui::{ControlSize, Tall as _};
 
 /// How many coming times the form shows.

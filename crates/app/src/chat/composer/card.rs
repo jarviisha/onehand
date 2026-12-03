@@ -13,13 +13,13 @@ use gpui::{
     App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::progress::ProgressCircle;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::{Button, ButtonVariants as _};
+use onehand_ui::kit::progress::ProgressCircle;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _, StyledExt};
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while
@@ -467,7 +467,7 @@ fn control_chip(
             .flex_shrink_1()
             .min_w_0()
             .child(
-                Icon::new(gpui_component::IconName::Bot)
+                Icon::new(onehand_ui::kit::IconName::Bot)
                     .small()
                     .text_color(crate::theme::status_ink(cx).warning),
             )

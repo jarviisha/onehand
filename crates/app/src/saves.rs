@@ -8,9 +8,9 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::config::AppConfig;
 use onehand_core::config::drive::{self, Edit, Effect, Input, Signal, Value};
+use onehand_ui::kit::WindowExt as _;
 use std::rc::Rc;
 
 /// What puts one setting's value back on screen.

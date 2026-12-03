@@ -8,7 +8,7 @@
 //! keeps the reader where they were.
 
 use super::*;
-use gpui_component::button::ButtonVariants as _;
+use onehand_ui::kit::button::ButtonVariants as _;
 
 /// How many lines a box shows before it scrolls: the height it is drawn at.
 pub(in crate::chat::transcript) const BOX_LINES: usize = 16;

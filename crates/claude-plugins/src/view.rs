@@ -9,12 +9,12 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputEvent, InputState};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope};
 use onehand_core::claude_plugins::drive::{Effect, Input, PluginsDrive};
 use onehand_ui::Short as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::{InputEvent, InputState};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, Refuses as _, action, choice, hint, status_ink, status_line, switch,

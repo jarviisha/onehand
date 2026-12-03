@@ -7,8 +7,8 @@ use gpui::{
     App, Context, Entity, IntoElement, ListState, ParentElement, Rems, Styled, Window, div,
     relative, rems,
 };
-use gpui_component::StyledExt;
 use onehand_core::chat::{ChatItem, Link, TranscriptItemId, TurnActivity};
+use onehand_ui::kit::StyledExt;
 
 impl ChatPane {
     /// The line under a live turn: its clock, how many steps run, and what
@@ -19,7 +19,7 @@ impl ChatPane {
     /// under two turning marks. In the ink of the fold lines above it, which
     /// is enough for a clock.
     fn working_strip(&self, session: &Entity<ChatSession>, cx: &App) -> gpui::AnyElement {
-        use gpui_component::ActiveTheme as _;
+        use onehand_ui::kit::ActiveTheme as _;
         let chat = &session.read(cx).chat();
         let running = chat
             .items
@@ -481,7 +481,7 @@ impl ChatPane {
 /// while it waits on them, a pen while it writes, the network while it
 /// connects.
 fn activity_mark(activity: TurnActivity, cx: &App) -> gpui::AnyElement {
-    use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _};
+    use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
     let muted = cx.theme().muted_foreground;
     let (icon, ink) = match activity {
         TurnActivity::Connecting => (Icon::new(IconName::Network), muted),
@@ -543,7 +543,7 @@ fn record_segment(
     content: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
-    use gpui_component::ActiveTheme as _;
+    use onehand_ui::kit::ActiveTheme as _;
     let radius = cx.theme().radius_lg;
     div()
         .w_full()

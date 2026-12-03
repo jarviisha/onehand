@@ -15,9 +15,9 @@ use gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, Pixels,
     StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
-use gpui_component::{ActiveTheme as _, IconName, StyledExt as _};
 use onehand_core::chat::Standing;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::{ActiveTheme as _, IconName, StyledExt as _};
 
 gpui::actions!(subagent_float, [CloseSubagent]);
 
@@ -376,7 +376,7 @@ impl ChatPane {
         Some(
             crate::chat::composer::status_chip(
                 "subagent-chip",
-                gpui_component::Icon::new(crate::icons::Icon::CornerDownRight),
+                onehand_ui::kit::Icon::new(crate::icons::Icon::CornerDownRight),
                 counts
                     .into_iter()
                     .map(|(standing, n)| (standing_signal(standing), n))

@@ -22,11 +22,11 @@ impl AssetSource for Assets {
         if let Some(bytes) = crate::icons::Picked.load(path)? {
             return Ok(Some(bytes));
         }
-        gpui_kit_assets::Assets.load(path)
+        onehand_ui::kit::assets::Assets.load(path)
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut paths = gpui_kit_assets::Assets.list(path)?;
+        let mut paths = onehand_ui::kit::assets::Assets.list(path)?;
         paths.extend(crate::icons::Picked.list(path)?);
         paths.extend(
             crate::icons::all_paths()

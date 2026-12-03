@@ -17,12 +17,6 @@ onehand-core = { path = "../core" }
 # was two entries on the mode strip is one view with a divider down it.
 onehand-files = { path = "../files" }
 gpui.workspace = true
-gpui-component = { workspace = true, features = [
-    "tree-sitter", "tree-sitter-rust", "tree-sitter-typescript", "tree-sitter-tsx",
-    "tree-sitter-javascript", "tree-sitter-python", "tree-sitter-go",
-    "tree-sitter-markdown", "tree-sitter-toml", "tree-sitter-yaml",
-    "tree-sitter-bash", "tree-sitter-css", "tree-sitter-html",
-] }
 
 [dev-dependencies]
 # `TestAppContext`, to drive the view the way the panel does.

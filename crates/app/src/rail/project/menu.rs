@@ -4,7 +4,7 @@ use crate::chat::pane::ProjectFacts;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement as _, Styled as _, WeakEntity, Window, div};
-use gpui_component::menu::PopupMenu;
+use onehand_ui::kit::menu::PopupMenu;
 
 /// Everything a project row offers, behind one button.
 ///

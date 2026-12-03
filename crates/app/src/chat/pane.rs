@@ -17,9 +17,9 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Rems, Render, SharedString, Styled, Window, div, rems,
 };
-use gpui_base::dock::{Panel, PanelEvent};
-use gpui_component::input::InputEvent;
 use onehand_core::chat::Link;
+use onehand_ui::kit::base::dock::{Panel, PanelEvent};
+use onehand_ui::kit::input::InputEvent;
 use std::collections::HashMap;
 
 mod body;
@@ -236,7 +236,7 @@ pub struct ChatPane {
     /// Each page's project files and folders for `@`, once scanned.
     page_files: HashMap<std::path::PathBuf, page_draft::PageFiles>,
     /// The branch a new worktree is cut on, written on a project's page.
-    page_branch: Entity<gpui_component::input::InputState>,
+    page_branch: Entity<onehand_ui::kit::input::InputState>,
     /// The workspace page or the Tasks page, while one is what the pane
     /// shows. Set only with no session showing, and cleared by anything that
     /// shows a session or a project.
@@ -335,7 +335,7 @@ impl ChatPane {
             let composer = cx.new(|cx| Composer::new(window, cx));
             let input = composer.read(cx).state.clone();
             let page_branch = cx.new(|cx| {
-                gpui_component::input::InputState::new(window, cx).placeholder("Branch name")
+                onehand_ui::kit::input::InputState::new(window, cx).placeholder("Branch name")
             });
             // Send on the page refuses by the branch, so each key draws it.
             onehand_ui::on_typed(&page_branch, cx, |_: &mut Self, _, cx| cx.notify()).detach();
@@ -692,7 +692,7 @@ impl Render for ChatPane {
             // With nothing open the same thing happens again, so anything
             // above the pane still gets its turn.
             .on_action(cx.listener(
-                |pane: &mut Self, _: &gpui_component::input::Escape, _, cx| {
+                |pane: &mut Self, _: &onehand_ui::kit::input::Escape, _, cx| {
                     if pane.composer.read(cx).overlay_open() {
                         pane.composer
                             .update(cx, |composer, cx| composer.close_overlay(cx));

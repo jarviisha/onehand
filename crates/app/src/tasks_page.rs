@@ -15,8 +15,8 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::{Group, Section};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -513,7 +513,7 @@ impl TaskAct {
         key: &str,
         row: &Row,
         cx: &Context<TasksPage>,
-    ) -> gpui_component::button::Button {
+    ) -> onehand_ui::kit::button::Button {
         let press = self.press(row, cx);
         let button = crate::controls::action(SharedString::from(format!("{key}-{}", self.label())))
             .short()
@@ -574,7 +574,7 @@ pub(super) fn open_session(
     id: &str,
     row: &Row,
     cx: &mut Context<TasksPage>,
-) -> Option<gpui_component::button::Button> {
+) -> Option<onehand_ui::kit::button::Button> {
     row.session?;
     Some(TaskAct::OpenSession.button(id, row, cx).quiet(cx))
 }

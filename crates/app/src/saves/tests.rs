@@ -5,8 +5,8 @@
 
 use super::*;
 use gpui::{AppContext as _, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
+use onehand_ui::kit::Root;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -26,7 +26,7 @@ impl gpui::Render for Blank {
 /// things in.
 fn app(cx: &mut TestAppContext, path: PathBuf) -> &mut VisualTestContext {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     cx.update(|cx| {
         let mut shared = Shared::for_test();
         shared.config_path = path;

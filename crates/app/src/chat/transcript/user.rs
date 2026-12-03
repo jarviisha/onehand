@@ -11,9 +11,9 @@ use gpui::{
     App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, Window, div, relative,
 };
-use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::{TranscriptItemId, UserMsg};
+use onehand_ui::kit::bubble::{Bubble, BubbleContent, BubbleVariant};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 /// Attachment rows drawn under a prompt before the rest are counted.
 const MAX_ATTACHMENT_ROWS: usize = 8;
@@ -427,7 +427,7 @@ pub(in crate::chat) fn plate(
                 .items_center()
                 .justify_center()
                 .child(
-                    gpui_component::Icon::new(gpui_component::IconName::File)
+                    onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::File)
                         .text_color(cx.theme().muted_foreground),
                 )
                 .into_any_element(),
@@ -475,7 +475,7 @@ pub(in crate::chat) fn opens(
         .cursor_pointer()
         .hover(move |plate| plate.border_color(edge))
         .tooltip(onehand_ui::tip(move |window, cx| {
-            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            onehand_ui::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx)
         }))
         .on_click(move |_, window, cx| on_press(window, cx))
 }

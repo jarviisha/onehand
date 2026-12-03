@@ -3,8 +3,8 @@ use gpui::{
     AppContext as _, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
     Styled as _, TestAppContext, VisualTestContext, div, size,
 };
-use gpui_component::ElementExt as _;
-use gpui_component::dock::{DockLayout, PanelEvent};
+use onehand_ui::kit::ElementExt as _;
+use onehand_ui::kit::dock::{DockLayout, PanelEvent};
 use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -16,7 +16,7 @@ struct Probe {
     width: Rc<Cell<Pixels>>,
 }
 
-impl gpui_component::dock::BasePanel for Probe {
+impl onehand_ui::kit::dock::BasePanel for Probe {
     fn panel_name(&self) -> &'static str {
         "Probe"
     }
@@ -99,7 +99,7 @@ fn inset(rem: Pixels) -> Pixels {
 }
 
 fn rig(cx: &mut TestAppContext, layout: PanelLayout) -> Rig<'_> {
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let made = |shown: bool, cx: &mut App| {
         let width = Rc::new(Cell::new(px(0.)));
         let probe = cx.new(|cx| Probe {
@@ -327,7 +327,7 @@ fn a_resize_saves_nothing_and_an_opening_does(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     cx.update(|cx| {
         cx.set_global(crate::state::Shared::for_test());
         cx.set_global(crate::task::Tasks::in_dir(crate::shell::rig::folder(
@@ -340,7 +340,7 @@ fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppCont
         ws.layout.workbench_open = true;
         let shell = gpui::AppContext::new(cx, |cx| Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        gpui_component::Root::new(shell, window, cx)
+        onehand_ui::kit::Root::new(shell, window, cx)
     });
     let shell = made.expect("the shell");
     let cx = VisualTestContext::from_window(window.into(), cx).into_mut();

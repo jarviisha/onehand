@@ -6,9 +6,9 @@ use gpui::{
     AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
-use gpui_component::button::ButtonVariants;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::Appearance;
+use onehand_ui::kit::button::ButtonVariants;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// How many entries a Settings list draws before it counts the rest.

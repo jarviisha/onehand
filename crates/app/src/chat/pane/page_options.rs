@@ -7,13 +7,13 @@ use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     Styled, div,
 };
-use gpui_component::ActiveTheme;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::acp::Role;
 use onehand_core::chat::Cards;
 use onehand_core::chat::MODE_SELECTOR;
 use onehand_core::config::AgentFacts;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::ActiveTheme;
+use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::Path;
 
 /// A group's choices as a chip draws them: its id, the label over its menu,

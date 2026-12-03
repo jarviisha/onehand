@@ -17,10 +17,10 @@
 
 use super::Shell;
 use gpui::{App, Context, Focusable as _, Pixels, Window, px};
-use gpui_component::dock::{DockArea, DockLayout, DockPlacement, NodeId, PaneRef};
+use onehand_ui::kit::dock::{DockArea, DockLayout, DockPlacement, NodeId, PaneRef};
 
 /// A panel as the dock holds it.
-type PanelView = Arc<dyn gpui_component::dock::BasePanelView>;
+type PanelView = Arc<dyn onehand_ui::kit::dock::BasePanelView>;
 use onehand_core::config::PanelLayout;
 use std::sync::Arc;
 
@@ -120,7 +120,7 @@ pub(super) fn set_open(
 /// Show the conversation's slot or hide it, the Workbench then taking the
 /// whole centre over the terminal.
 pub(super) fn set_chat_shown(shell: &mut Shell, shown: bool, cx: &mut Context<Shell>) {
-    if gpui_component::dock::BasePanel::visible(shell.chat.read(cx), cx) == shown {
+    if onehand_ui::kit::dock::BasePanel::visible(shell.chat.read(cx), cx) == shown {
         return;
     }
     shell.chat.update(cx, |pane, cx| pane.set_shown(shown, cx));

@@ -9,15 +9,15 @@ use gpui::{
     IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
     WeakEntity, Window, div, rems,
 };
-use gpui_component::text::{TextView, TextViewState, TextViewStyle};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_core::task::work::Held;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
+use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
     ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,

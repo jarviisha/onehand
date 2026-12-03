@@ -4,14 +4,14 @@
 
 use super::Shell;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
-use gpui_component::input::InputState;
+use onehand_ui::kit::input::InputState;
 
 impl Shell {
     /// The check command field of the project at `root`, once made.
     pub(crate) fn check_input(
         &self,
         root: &std::path::Path,
-    ) -> Option<gpui::Entity<gpui_component::input::InputState>> {
+    ) -> Option<gpui::Entity<onehand_ui::kit::input::InputState>> {
         self.check_inputs.get(root).cloned()
     }
 

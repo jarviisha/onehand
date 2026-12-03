@@ -2,7 +2,7 @@
 //! board's alike, so every row dragged in the window looks the same.
 
 use gpui::{Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div};
-use gpui_component::ActiveTheme;
+use onehand_ui::kit::ActiveTheme;
 
 /// The dragged row's own name, on the sidebar's accent. `gpui` wants an
 /// entity here, so this is the smallest one that can carry a string.

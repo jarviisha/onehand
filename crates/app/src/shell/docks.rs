@@ -2,8 +2,8 @@ use super::{FocusedPanel, Shell, ZoomStep, dock_rules, workbench_slot};
 use crate::workbench::NEOVIM_MODE;
 use gpui::{App, Context, Focusable as _, Window, px};
 use gpui::{Entity, EntityId};
-use gpui_component::dock::{DockArea, DockLayout, DockPlacement, PanelId};
 use onehand_core::config::PanelLayout;
+use onehand_ui::kit::dock::{DockArea, DockLayout, DockPlacement, PanelId};
 use std::path::Path;
 
 impl Shell {
@@ -613,7 +613,7 @@ impl Shell {
     pub(super) fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(test)]
         self.refused.push(why.clone());
-        gpui_component::WindowExt::push_notification(window, crate::toast::warning(why), cx);
+        onehand_ui::kit::WindowExt::push_notification(window, crate::toast::warning(why), cx);
     }
 }
 

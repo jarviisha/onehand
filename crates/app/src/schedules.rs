@@ -11,9 +11,9 @@
 
 use crate::state::Shared;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Global};
-use gpui_component::WindowExt as _;
 use onehand_core::schedule::drive::{Effect, Input, ScheduleDrive, Signal};
 use onehand_core::schedule::{self, Schedule};
+use onehand_ui::kit::WindowExt as _;
 use std::collections::HashSet;
 use std::path::PathBuf;
 

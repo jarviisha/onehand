@@ -11,12 +11,12 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div,
 };
-use gpui_component::StyledExt;
-use gpui_component::input::InputState;
-use gpui_component::text::TextViewState;
 use onehand_core::connector::Connector;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
+use onehand_ui::kit::StyledExt;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::text::TextViewState;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
 use std::collections::HashMap;
@@ -149,7 +149,7 @@ pub(crate) struct IssuesView {
     files: HashMap<PathBuf, KeptIssues>,
     /// Each project's issues file, and what is open in it.
     roots: HashMap<PathBuf, RootIssues>,
-    split: Entity<gpui_component::ResizableState>,
+    split: Entity<onehand_ui::kit::ResizableState>,
     /// Whether the issue or the form shows rather than the list, while the
     /// tab is too narrow for the two side by side. Opening an issue or the
     /// form sets it and the way back clears it; what is picked is kept.
@@ -290,7 +290,7 @@ impl IssuesView {
             root: None,
             files: HashMap::new(),
             roots: HashMap::new(),
-            split: cx.new(|_| gpui_component::ResizableState::default()),
+            split: cx.new(|_| onehand_ui::kit::ResizableState::default()),
             detail: false,
             width: onehand_ui::unmeasured(),
             status: None,
@@ -619,7 +619,7 @@ impl Render for IssuesView {
         // not to be updated from inside one of its children's renders.
         if let Some((what, why)) = self.failed.take() {
             window.defer(cx, move |window, cx| {
-                use gpui_component::WindowExt as _;
+                use onehand_ui::kit::WindowExt as _;
                 window.push_notification(onehand_ui::toast::failed(what, why), cx)
             });
         }

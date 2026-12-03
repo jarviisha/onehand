@@ -5,8 +5,8 @@
 use super::Shell;
 use super::confirm::Confirm;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
-use gpui_component::input::{InputState, TextareaState};
 use onehand_core::workspace::RoutedCommand;
+use onehand_ui::kit::input::{InputState, TextareaState};
 use std::path::{Path, PathBuf};
 
 /// The form's fields, for the project at `root`.

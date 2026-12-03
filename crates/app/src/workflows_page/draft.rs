@@ -1,6 +1,6 @@
 use gpui::{App, AppContext as _, Entity, Focusable as _, Window};
-use gpui_component::input::{InputState, TextareaState};
 use onehand_core::workflow::{self as core, GateKind, Place, StepKind, StepSpec, Template};
+use onehand_ui::kit::input::{InputState, TextareaState};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

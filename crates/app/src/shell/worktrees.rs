@@ -11,8 +11,8 @@
 use super::{Confirm, Shell};
 use crate::chat::pane::WorktreeAct;
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::worktree::removal::{self, Judged, OwnFacts};
+use onehand_ui::kit::WindowExt as _;
 use std::path::{Path, PathBuf};
 
 /// What a removal was judged on and came to, and whether its branch would go.

@@ -9,12 +9,12 @@ use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, AppContext as _, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
-use gpui_component::WindowExt as _;
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::TextareaState;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::TextareaState;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -74,7 +74,7 @@ pub(crate) fn open_review(
                 .text_color(cx.theme().muted_foreground)
                 .child("The step kept no answer")
                 .into_any_element(),
-            false => onehand_ui::no_code_label(gpui_component::text::TextView::markdown(
+            false => onehand_ui::no_code_label(onehand_ui::kit::text::TextView::markdown(
                 "workflow-review-body",
                 review.answer.clone(),
             ))

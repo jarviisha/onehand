@@ -9,10 +9,10 @@ use crate::state::WorkspaceWindow;
 use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, Entity, SharedString};
-use gpui_component::ResizableState;
-use gpui_component::dock::DockArea;
-use gpui_component::input::InputState;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::ResizableState;
+use onehand_ui::kit::dock::DockArea;
+use onehand_ui::kit::input::InputState;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 

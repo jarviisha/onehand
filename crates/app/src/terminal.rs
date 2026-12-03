@@ -29,13 +29,13 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, ScrollHandle, Styled, Window, div,
 };
-use gpui_base::dock::{Panel, PanelEvent};
-use gpui_component::StyledExt;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::wire::HostTerm;
 use onehand_core::workspace::HostName;
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
+use onehand_ui::kit::StyledExt;
+use onehand_ui::kit::base::dock::{Panel, PanelEvent};
+use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -349,7 +349,7 @@ impl TerminalPanel {
                 self.watch_running(cx);
             }
             Err(e) if had_tabs => {
-                use gpui_component::WindowExt as _;
+                use onehand_ui::kit::WindowExt as _;
                 // Again on the folder it failed on: on another one by then,
                 // the press would open a shell nobody asked for.
                 let (this, home) = (cx.entity().downgrade(), self.root.clone());

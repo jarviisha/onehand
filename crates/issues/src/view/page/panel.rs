@@ -9,10 +9,10 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Rems, Render,
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
 use onehand_ui::strip;
 use onehand_ui::{action, hint};
 

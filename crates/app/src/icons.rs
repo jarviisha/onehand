@@ -1,7 +1,7 @@
 //! The app's icon registry for the GPUI shell — **what the bundled set does not
 //! serve, and nothing else**.
 //!
-//! Nearly every UI glyph comes from `gpui_component::IconName`, the enum
+//! Nearly every UI glyph comes from `onehand_ui::kit::IconName`, the enum
 //! naming the 106 SVGs of `gpui-kit-assets`' default bundle, which the window
 //! serves whole. Three kinds of thing that enum cannot hold are listed here:
 //!
@@ -41,7 +41,7 @@
 //! reach for in ~97 places.
 
 use gpui::SharedString;
-use gpui_component::IconNamed;
+use onehand_ui::kit::IconNamed;
 
 /// Path prefix for onehand's own assets inside the merged [`crate::assets`]
 /// source. Must not collide with the bundled library set at `icons/`.
@@ -52,7 +52,7 @@ macro_rules! icons {
         picked: [$($picked:ident),* $(,)?],
         checked_in: [$($variant:ident => $file:literal),* $(,)?] $(,)?
     ) => {
-        gpui_kit_assets::icon_assets!(pub Picked, [$($picked),*]);
+        onehand_ui::kit::assets::icon_assets!(pub Picked, [$($picked),*]);
 
         /// A compile-time identifier for one icon the window serves beyond the
         /// default bundle.
@@ -90,7 +90,7 @@ macro_rules! icons {
         impl IconNamed for Icon {
             fn path(self) -> SharedString {
                 match self {
-                    $(Icon::$picked => gpui_kit_assets::IconName::$picked.path(),)*
+                    $(Icon::$picked => onehand_ui::kit::assets::IconName::$picked.path(),)*
                     $(Icon::$variant => SharedString::from(concat!("onehand/icons/", $file, ".svg"))),*
                 }
             }
@@ -238,7 +238,7 @@ icons! {
 #[cfg(test)]
 mod tests {
     use super::{Icon, embedded};
-    use gpui_component::IconNamed as _;
+    use onehand_ui::kit::IconNamed as _;
 
     /// A feature crate names the app's marks by a path of its own, since it cannot
     /// reach this registry; each has to be the path served here.

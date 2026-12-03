@@ -22,7 +22,7 @@
 //! so it is repaired once rather than at every call site: see [`status_ink`].
 
 use gpui::{App, Hsla};
-use gpui_component::{ActiveTheme as _, Colorize as _, Theme, ThemeRegistry};
+use onehand_ui::kit::{ActiveTheme as _, Colorize as _, Theme, ThemeRegistry};
 use std::rc::Rc;
 
 /// Status ink is the UI crate's, because a feature crate needs it too and
@@ -78,7 +78,7 @@ pub(crate) fn install(cx: &mut App) {
 }
 
 /// A control's corner and a container's, set on a config like a family.
-fn corners(config: &mut gpui_component::ThemeConfig) {
+fn corners(config: &mut onehand_ui::kit::ThemeConfig) {
     config.radius = Some(4);
     config.radius_lg = Some(6);
 }
@@ -98,7 +98,7 @@ fn corners(config: &mut gpui_component::ThemeConfig) {
 /// grey (`accent`), a step past what the pointer rests on (`list_hover`,
 /// `sidebar_accent`), as VS Code marks a selection in a list that does not
 /// hold the keys.
-fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
+fn palette(colors: &mut onehand_ui::kit::ThemeConfigColors, dark: bool) {
     macro_rules! set {
         ($($slot:ident: $dark:literal, $light:literal;)*) => {$(
             colors.$slot = Some(if dark { $dark } else { $light }.into());
@@ -258,7 +258,7 @@ fn composer_shades(dark: bool, ink: Hsla, hairline: Hsla) -> (Hsla, Hsla) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_component::{ThemeColor, ThemeConfig, ThemeMode};
+    use onehand_ui::kit::{ThemeColor, ThemeConfig, ThemeMode};
 
     /// The ratio small text has to clear to be readable.
     const AA: f32 = 4.5;

@@ -9,12 +9,12 @@
 use super::ChatPane;
 use crate::state::Shared;
 use gpui::{AnyElement, App, BorrowAppContext as _, Context, IntoElement as _, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::button::{ButtonCustomVariant, ButtonVariants as _};
 use onehand_core::host::route::drive::{RouteEffect, route_drive, write_switch_blocking};
 use onehand_core::host::route::{Builds, Machine, builds, routable_hosts};
 use onehand_core::project::Project;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::button::{ButtonCustomVariant, ButtonVariants as _};
 
 /// How many build hosts the menu lists before it says how many it left out,
 /// as Settings lists them.

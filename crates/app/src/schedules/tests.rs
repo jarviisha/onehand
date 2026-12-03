@@ -6,9 +6,9 @@
 use super::{boot_at, listed, read, set_on};
 use crate::state::Shared;
 use gpui::{AppContext as _, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::schedule::drive::{EVERY, FIRST_LOOK};
 use onehand_core::schedule::{self, Missed, Overlap, Schedule, Starts};
+use onehand_ui::kit::Root;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -59,7 +59,7 @@ fn every_minute(id: &str) -> Schedule {
 /// The process's state and the clock on the schedules at `path`.
 fn app(cx: &mut TestAppContext, path: &Path) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let path = path.to_path_buf();
     cx.update(|cx| {
         cx.set_global(Shared::for_test());

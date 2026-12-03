@@ -5,9 +5,9 @@ use crate::document::{RootDocs, list, reader};
 use gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt, resizable_panel};
 use onehand_ui::Named as _;
 use onehand_ui::h_resizable;
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt, resizable_panel};
 use onehand_ui::{
     ListWidths, back_link, hint, list_detail, measure_width, status_ink, status_line,
 };
@@ -61,7 +61,7 @@ pub(crate) struct MarkdownView {
     /// hidden. Kept out of the split entirely while the list is hidden, so the
     /// group never renders holding one panel — that truncates the state to one
     /// size and loses the width the user chose.
-    split: Entity<gpui_component::ResizableState>,
+    split: Entity<onehand_ui::kit::ResizableState>,
     /// Whether the index needs walking again before it is next drawn.
     ///
     /// The walk is the whole project, so it is deliberately not run when the
@@ -104,7 +104,7 @@ impl MarkdownView {
             detail: false,
             width: onehand_ui::unmeasured(),
             reader_width: onehand_ui::unmeasured(),
-            split: cx.new(|_| gpui_component::ResizableState::default()),
+            split: cx.new(|_| onehand_ui::kit::ResizableState::default()),
             stale: false,
             _scan: None,
             watch: None,
@@ -248,7 +248,7 @@ impl MarkdownView {
                         view.watch_doc(cx);
                     }
                     Err(e) => {
-                        use gpui_component::WindowExt as _;
+                        use onehand_ui::kit::WindowExt as _;
                         // Again in the project it failed in: in another by
                         // then, the document would land among its documents.
                         let (this, path) = (cx.entity().downgrade(), path.clone());

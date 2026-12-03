@@ -5,8 +5,8 @@
 use super::Shell;
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::workspace::drive::{Effect, FileWrite, Forgotten, Input, Refusal, Signal, Value};
+use onehand_ui::kit::WindowExt as _;
 use std::path::PathBuf;
 
 /// What a start is told when the project it names has left the workspace.

@@ -315,7 +315,7 @@ fn keys<'a>(
     let caps = keys
         .into_iter()
         .filter_map(|key| Keystroke::parse(key).ok())
-        .map(gpui_component::kbd::Kbd::new)
+        .map(onehand_ui::kit::kbd::Kbd::new)
         .collect::<Vec<_>>();
     if caps.is_empty() {
         return div()
@@ -331,7 +331,7 @@ fn keys<'a>(
 /// mark, so it reads as something to answer rather than as one more line.
 fn problem(text: String, danger: gpui::Hsla, cx: &App) -> gpui::AnyElement {
     crate::page_parts::notice_box(
-        gpui_component::IconName::TriangleAlert,
+        onehand_ui::kit::IconName::TriangleAlert,
         danger,
         vec![text],
         cx,

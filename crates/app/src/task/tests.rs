@@ -8,11 +8,11 @@ use gpui::{
     AnyWindowHandle, AppContext as _, BorrowAppContext as _, IntoElement, Render, TestAppContext,
     Window, div,
 };
-use gpui_component::Root;
 use onehand_core::chat::Chat;
 use onehand_core::task::tasks::{Begin, Input, Start};
 use onehand_core::task::{Group, Task, Working, queue};
 use onehand_core::workflow::{Brief, GateKind, Outcome, Setup, StepKind, StepSpec, Stop, Template};
+use onehand_ui::kit::Root;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -91,7 +91,7 @@ fn setup(dir: &Path) -> Setup {
 /// A window to say things in, and the `Tasks` global writing into `store`.
 fn app(cx: &mut TestAppContext, store: &Path) -> AnyWindowHandle {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let store = store.to_path_buf();
     cx.update(|cx| {
         // The process's state, as the app always has it: a removal tells
@@ -459,7 +459,7 @@ fn a_stopped_run_holds_its_place_until_its_turn_is_over(cx: &mut TestAppContext)
 
 /// How many notifications `window` has put up.
 fn notes(window: AnyWindowHandle, cx: &mut TestAppContext) -> usize {
-    use gpui_component::WindowExt as _;
+    use onehand_ui::kit::WindowExt as _;
     cx.update(|cx| {
         window
             .update(cx, |_, window, cx| window.notifications(cx).len())

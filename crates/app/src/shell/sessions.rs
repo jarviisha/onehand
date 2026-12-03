@@ -2,11 +2,11 @@ use super::confirm::Confirm;
 use super::{FocusedPanel, RailSession, Shell, TabCycle};
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext, Context, SharedString, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::chat::drive::Restarting;
 use onehand_core::control::drive::CloseAsks;
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::drive::StartsOn;
+use onehand_ui::kit::WindowExt as _;
 use std::path::PathBuf;
 
 /// A conversation already open in some session, refused a second.

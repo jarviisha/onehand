@@ -2,12 +2,12 @@ use super::Shell;
 use super::boot::open_or_focus;
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext, Context, Entity};
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
-use gpui_component::notification::Notification;
 use onehand_core::config::recents::{Effect as RecentsEffect, Input, Listed, Signal};
 use onehand_core::config::{WorkspaceConfig, WorkspaceLoad};
 use onehand_core::workspace::{self, Workspace};
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::notification::Notification;
 use std::path::Path;
 
 impl Shell {

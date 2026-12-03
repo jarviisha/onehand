@@ -6,16 +6,16 @@
 use super::super::Shell;
 use crate::state::Shared;
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::WorkspaceConfig;
 use onehand_core::workspace::Workspace;
 use onehand_core::workspace::drive::SAVE_DEBOUNCE;
+use onehand_ui::kit::Root;
 use std::path::PathBuf;
 use std::time::Duration;
 
 fn shell(cx: &mut TestAppContext, ws: Workspace) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     cx.update(|cx| cx.set_global(Shared::for_test()));
     let mut made = None;
     let window = cx.add_window(|window, cx| {

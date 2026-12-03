@@ -106,7 +106,7 @@ fn a_row_carrying_its_own_facts_hands_them_to_its_project(cx: &mut TestAppContex
         );
         let shell = gpui::AppContext::new(cx, |cx| crate::shell::Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        gpui_component::Root::new(shell, window, cx)
+        onehand_ui::kit::Root::new(shell, window, cx)
     });
     let (handle, other): (gpui::AnyWindowHandle, _) = (window.into(), made.unwrap());
     let weak = other.downgrade();

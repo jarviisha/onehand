@@ -9,9 +9,9 @@ use gpui::{
     App, Context, Div, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
     Stateful, StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::ConvMeta;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 /// How many past conversations a session's resume picker offers before the
 /// older ones are counted instead.

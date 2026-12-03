@@ -27,9 +27,9 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
 };
 use gpui::{Rems, rems};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use model::{Filter, Item, Row};
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 

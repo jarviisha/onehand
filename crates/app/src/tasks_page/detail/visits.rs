@@ -8,9 +8,9 @@ use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::now_secs;
 use onehand_core::workflow::{Run, Settings, Visit};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 /// How many visits a run's timeline draws, its newest ones.
 const VISITS_SHOWN: usize = 100;

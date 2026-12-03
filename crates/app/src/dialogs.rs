@@ -17,10 +17,10 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants;
+use onehand_ui::kit::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -531,7 +531,7 @@ fn form_width(window: &Window) -> gpui::Pixels {
 /// that much back, so the thumb runs in the padding: `body` is as wide as it
 /// was, and nothing of it lies under the thumb.
 pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoElement) -> gpui::Div {
-    use gpui_component::scroll::ScrollableElement as _;
+    use onehand_ui::kit::scroll::ScrollableElement as _;
     let lane = crate::tokens::SCROLLBAR_W;
     div().mr(-lane).child(
         div()
@@ -591,7 +591,7 @@ pub(crate) fn form(
                     // Shown at rest, and only when the body runs past its
                     // room: the cut can fall between two fields, where
                     // nothing else says that more lies under it.
-                    .mode(gpui_component::scroll::ScrollbarMode::Always),
+                    .mode(onehand_ui::kit::scroll::ScrollbarMode::Always),
             ),
     )
 }
@@ -600,7 +600,7 @@ pub(crate) fn form(
 /// narrower: the library centres a dialog by its width and never shrinks it.
 pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
-    let frame = gpui_component::window_paddings(window);
+    let frame = onehand_ui::kit::window_paddings(window);
     let room =
         window.viewport_size().width - frame.left - frame.right - rem * DIALOG_SIDE_MARGIN * 2.;
     (rem * width.0).min(room).max(gpui::px(0.))

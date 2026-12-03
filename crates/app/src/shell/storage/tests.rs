@@ -31,7 +31,7 @@ fn file_once(path: &Path, cx: &mut VisualTestContext, done: impl Fn(&str) -> boo
 }
 
 fn notes(cx: &mut VisualTestContext) -> usize {
-    use gpui_component::WindowExt as _;
+    use onehand_ui::kit::WindowExt as _;
     cx.update(|window, cx| window.notifications(cx).len())
 }
 

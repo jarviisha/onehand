@@ -8,9 +8,9 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement as _, Styled, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::issues::work::Mark;
 use onehand_core::issues::{self, LocalIssue};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{middle_ink, row as row_surface, status_ink};
 
 impl IssuesView {

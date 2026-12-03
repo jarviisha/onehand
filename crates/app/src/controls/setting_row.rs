@@ -6,7 +6,7 @@
 use crate::controls::Refuses as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, IntoElement, ParentElement, SharedString, Styled, Window, div};
-use gpui_component::StyledExt as _;
+use onehand_ui::kit::StyledExt as _;
 use std::rc::Rc;
 
 /// The most of an agent's values a setting's row draws before it counts

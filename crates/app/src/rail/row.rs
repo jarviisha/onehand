@@ -8,10 +8,10 @@ use gpui::{
     ParentElement, Rems, Render, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, rems,
 };
-use gpui_component::button::Button;
-use gpui_component::menu::{DropdownMenu as _, PopupMenu};
-use gpui_component::{ActiveTheme, Icon};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::Button;
+use onehand_ui::kit::menu::{DropdownMenu as _, PopupMenu};
+use onehand_ui::kit::{ActiveTheme, Icon};
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
 /// push a popup's width around. This is the bound for the one place a name is

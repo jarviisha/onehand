@@ -8,16 +8,16 @@ use gpui::{
     IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputEvent, InputState};
-use gpui_component::tag::Tag;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_core::issues::{self, Issues, LocalIssue};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::{InputEvent, InputState};
+use onehand_ui::kit::tag::Tag;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,

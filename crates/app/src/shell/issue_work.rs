@@ -3,10 +3,10 @@
 use super::Shell;
 use crate::chat::session::ChatEvent;
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::chat::drive::Origin;
 use onehand_core::issues::Holder;
 use onehand_core::issues::link::{NotHere, TakenUp, work_here};
+use onehand_ui::kit::WindowExt as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;

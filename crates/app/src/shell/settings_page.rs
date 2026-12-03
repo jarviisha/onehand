@@ -3,10 +3,10 @@ use super::confirm::Confirm;
 use crate::settings::{AgentDraft, DraftShift, HostDraft, SettingsPage};
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext, Context, Entity, Focusable as _, Window, WindowAppearance};
-use gpui_component::WindowExt as _;
-use gpui_component::{Theme, ThemeMode};
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::{Theme, ThemeMode};
 
 impl Shell {
     // ── Agents ──────────────────────────────────────────────────────────────

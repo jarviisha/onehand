@@ -9,12 +9,12 @@ use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::{Button, ButtonVariants as _};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 
 /// How far the cut end of the tray fades out over the chips it hides.
 const TRAY_FADE: Rems = rems(3.);
@@ -108,7 +108,7 @@ impl Composer {
                     let _ = cx.update(|cx| {
                         window
                             .update(cx, |_, window, cx| {
-                                gpui_component::WindowExt::push_notification(
+                                onehand_ui::kit::WindowExt::push_notification(
                                     window,
                                     crate::toast::failed("Attaching the pasted image", why),
                                     cx,
@@ -323,7 +323,7 @@ impl Composer {
                                     true => format!("{name} could not be read; remove it"),
                                     false => format!("{name}{size}"),
                                 };
-                                gpui_component::tooltip::Tooltip::new(tip).build(window, cx)
+                                onehand_ui::kit::tooltip::Tooltip::new(tip).build(window, cx)
                             })),
                         }
                         .into_any_element()

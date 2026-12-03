@@ -14,11 +14,11 @@ use gpui::{
     AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::workflow::{self as core, StepKind};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
 use std::path::PathBuf;
 
 /// The least a card takes before the row holds one fewer: room for a name,
@@ -116,7 +116,7 @@ pub(super) fn head(
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
-                    .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
+                    .icon(onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::Plus))
                     .label("New workflow")
                     .on_click(click(handle, |page, window, cx| {
                         page.new_workflow(window, cx)

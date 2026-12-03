@@ -128,7 +128,7 @@ fn fork_draft_skips_missing_attachments() {
 /// carries on from where it was written; columns count characters.
 #[test]
 fn a_restored_draft_ends_where_it_was_written() {
-    let at = |line, character| gpui_component::input::Position { line, character };
+    let at = |line, character| onehand_ui::kit::input::Position { line, character };
     assert_eq!(end_of(""), at(0, 0));
     assert_eq!(end_of("second fast"), at(0, 11));
     assert_eq!(end_of("one\nhai đây"), at(1, 7));
@@ -141,7 +141,7 @@ fn a_restored_draft_ends_where_it_was_written() {
 #[gpui::test]
 fn the_composers_own_write_leaves_the_picker_it_opens(cx: &mut gpui::TestAppContext) {
     use gpui::{AppContext as _, EntityInputHandler as _};
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let window = cx.add_empty_window();
     let composer = window.update(|window, cx| cx.new(|cx| super::Composer::new(window, cx)));
     let state = window.update(|_, cx| composer.read(cx).state.clone());

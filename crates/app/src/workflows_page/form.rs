@@ -10,9 +10,9 @@ use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::settings::{about, field, lead_section, section};
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_core::workflow::Place;
 use onehand_ui::Tall as _;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
 
 /// The least a field of a pair takes before the pair stacks: a name stays
 /// readable beside its neighbour, or goes under it.
@@ -61,7 +61,7 @@ pub(super) fn workflow_column(
             .into_any_element()
         }
     };
-    let input = |state: &Entity<gpui_component::input::InputState>| {
+    let input = |state: &Entity<onehand_ui::kit::input::InputState>| {
         text_input(state, cx).tall().disabled(shipped)
     };
     let half = |element: AnyElement| div().flex_1().min_w(PAIR_MIN).child(element);

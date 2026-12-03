@@ -8,8 +8,6 @@ use crate::dialogs::{add_refusal, busy_body, clone_refusal, clone_target};
 use crate::hosts::{self, HostFailure};
 pub(crate) use browse::Browse;
 use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Subscription, Task, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
 use onehand_core::config::builds_only;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::drive::Landing;
@@ -18,6 +16,8 @@ use onehand_core::host::sshconf;
 use onehand_core::host::waits::{Want, landed_on};
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::InputState;
 use std::path::{Path, PathBuf};
 
 /// The add-a-project-on-a-host form, while it is up. `Some` on the shell is

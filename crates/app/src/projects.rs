@@ -10,10 +10,10 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
-use gpui_component::WindowExt as _;
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::WindowExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -358,7 +358,7 @@ pub(crate) fn worktree_removal(
     folder: &Path,
     removal: onehand_core::project::drive::Removal,
     cx: &mut App,
-) -> Vec<gpui_component::notification::Notification> {
+) -> Vec<onehand_ui::kit::notification::Notification> {
     let Some(id) = id_of(of, cx) else {
         removal_asked(folder, cx);
         return Vec::new();

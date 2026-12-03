@@ -12,7 +12,28 @@ path = "src/lib.rs"
 [dependencies]
 onehand-core = { path = "../core" }
 gpui.workspace = true
-gpui-component.workspace = true
+# The component library, which no other crate names: everything the app draws
+# with reaches it through this crate. The `tree-sitter-*` set is deliberately a
+# *subset*, not `tree-sitter-languages` (all ~35). The Workbench stays a quick
+# editor -- highlighting for the languages this codebase is edited in, and no
+# LSP. Each grammar is build time and binary size for a language nobody has
+# opened.
+gpui-component = { workspace = true, features = [
+    "tree-sitter",
+    "tree-sitter-rust",
+    "tree-sitter-typescript",
+    "tree-sitter-tsx",
+    "tree-sitter-javascript",
+    "tree-sitter-python",
+    "tree-sitter-go",
+    "tree-sitter-markdown",
+    "tree-sitter-toml",
+    "tree-sitter-yaml",
+    "tree-sitter-bash",
+    "tree-sitter-css",
+    "tree-sitter-html",
+] }
+gpui-kit-assets.workspace = true
 # The resize handle and the splits it sits in, which gpui-component does not
 # re-export: the splits are drawn here, in the app's own way.
 gpui-base.workspace = true

@@ -9,11 +9,11 @@ use crate::controls::{Refuses as _, Short as _};
 use crate::offload::{BranchState, Moving, Offload};
 use crate::page_parts::page_card;
 use gpui::{App, Context, Div, IntoElement as _, ParentElement as _, Styled as _, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::path::Path;
 
 /// How many of a stopped copy's changes the box lists.

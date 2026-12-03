@@ -9,8 +9,8 @@
 pub mod ansi;
 
 use gpui::{App, AppContext as _, Entity, SharedString, Window};
-use gpui_component::ActiveTheme as _;
 use gpui_terminal::{ColorPalette, TerminalConfig, TerminalView};
+use onehand_ui::kit::ActiveTheme as _;
 use portable_pty::{CommandBuilder, NativePtySystem, PtySize, PtySystem as _};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

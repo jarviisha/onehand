@@ -18,10 +18,10 @@ use gpui::{
     AnyElement, AnyWindowHandle, AppContext as _, Context, IntoElement, ParentElement,
     SharedString, Styled, Task, Window, div,
 };
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::wire::{HostTerm, TermInfo};
+use onehand_ui::kit::StyledExt as _;
+use onehand_ui::kit::button::ButtonVariants as _;
 
 /// How the attach for the host project on screen is coming along.
 #[derive(Default)]
@@ -213,7 +213,7 @@ impl TerminalPanel {
                 }
             }
             Err(e) if self.has_shell() => {
-                use gpui_component::WindowExt as _;
+                use onehand_ui::kit::WindowExt as _;
                 window.push_notification(crate::toast::failed("Opening a shell", e), cx);
             }
             Err(e) => self.status = Some(e),

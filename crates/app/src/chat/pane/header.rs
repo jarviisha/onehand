@@ -5,8 +5,8 @@ use gpui::{
     App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems,
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::chat::{Chat, ConvMeta};
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
 use onehand_ui::strip_control;
 use std::path::PathBuf;
 
@@ -572,10 +572,10 @@ fn project_menu(
     }: ProjectFacts,
     pane: Entity<ChatPane>,
 ) -> impl Fn(
-    gpui_component::menu::PopupMenu,
+    onehand_ui::kit::menu::PopupMenu,
     &mut Window,
-    &mut Context<gpui_component::menu::PopupMenu>,
-) -> gpui_component::menu::PopupMenu
+    &mut Context<onehand_ui::kit::menu::PopupMenu>,
+) -> onehand_ui::kit::menu::PopupMenu
 + 'static {
     move |menu, _, cx| {
         let danger = crate::theme::status_ink(cx).danger;
@@ -662,7 +662,7 @@ fn ran_for(elapsed: std::time::Duration) -> String {
 
 /// A menu row that leaves the conversation, refused while it `stays`: still,
 /// so the pointer promises no press, and disabled.
-fn idle_only(label: &'static str, stays: bool) -> gpui_component::menu::PopupMenuItem {
+fn idle_only(label: &'static str, stays: bool) -> onehand_ui::kit::menu::PopupMenuItem {
     match stays {
         true => crate::controls::menu_still(move |_, _| div().child(label)),
         false => crate::controls::menu_item(label),

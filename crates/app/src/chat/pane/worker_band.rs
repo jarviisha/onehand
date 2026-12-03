@@ -5,8 +5,8 @@
 use super::{ChatPane, ChatPaneEvent};
 use crate::controls::Short as _;
 use gpui::{App, Context, IntoElement, ParentElement, Styled, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants as _;
+use onehand_ui::kit::StyledExt as _;
+use onehand_ui::kit::button::ButtonVariants as _;
 
 /// What the standing's one button does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

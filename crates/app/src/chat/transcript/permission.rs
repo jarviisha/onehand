@@ -13,12 +13,12 @@ use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_core::acp::{PermissionWeight, ToolKind};
 use onehand_core::chat::activity;
 use onehand_core::chat::{PermItem, TranscriptItemId};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //

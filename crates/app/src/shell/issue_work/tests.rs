@@ -4,7 +4,7 @@
 
 use crate::shell::rig::{folder, shell};
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_component::WindowExt as _;
+use onehand_ui::kit::WindowExt as _;
 use std::path::Path;
 
 /// The refusals the window said since the last ask.

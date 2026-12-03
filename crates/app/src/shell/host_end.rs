@@ -5,9 +5,9 @@
 use super::Shell;
 use super::confirm::Confirm;
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::WindowExt as _;
 
 impl Shell {
     /// *End on <host>…* on session `uid`: the host session it watches, once

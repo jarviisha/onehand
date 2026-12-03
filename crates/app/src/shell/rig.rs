@@ -5,10 +5,10 @@
 use crate::state::Shared;
 use crate::task::Tasks;
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::AgentSpec;
 use onehand_core::config::drive::SettingsDrive;
 use onehand_core::workspace::Workspace;
+use onehand_ui::kit::Root;
 use std::path::PathBuf;
 
 pub(crate) mod strain;
@@ -59,7 +59,7 @@ pub(crate) fn shell_on(
     &mut VisualTestContext,
 ) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     // A folder of this test's own: every rig's workspace is of `/tmp`, and
     // tests running side by side must not share one.
     let storage = store.with_extension("workspace");

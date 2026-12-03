@@ -10,10 +10,10 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Render,
     Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt};
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
 use onehand_ui::Short as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme as _, StyledExt};
 use onehand_ui::{action, hint, status_ink, status_line};
 use onehand_workbench::{Ask, Asker};
 use std::collections::HashMap;

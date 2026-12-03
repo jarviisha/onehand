@@ -10,9 +10,9 @@ use gpui::{
     Action, App, AppContext, BorrowAppContext, Context, Entity, Focusable as _, InteractiveElement,
     IntoElement, KeyBinding, Keystroke, ParentElement, Render, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 use crate::state::Shared;
 
@@ -408,7 +408,7 @@ mod tests {
     fn shortcut_editor_enter_and_escape_win_only_inside_its_input() {
         let mut installed = vec![KeyBinding::new(
             "enter",
-            gpui_component::input::SelectAll,
+            onehand_ui::kit::input::SelectAll,
             Some("Input"),
         )];
         installed.extend(fixed_bindings());
@@ -423,7 +423,7 @@ mod tests {
         );
         assert_eq!(
             action_at(&map, "enter", &["Dialog", "Input"]),
-            Some(gpui_component::input::SelectAll.name().into())
+            Some(onehand_ui::kit::input::SelectAll.name().into())
         );
     }
 
@@ -716,7 +716,7 @@ mod tests {
     fn control_shortcuts_cannot_silently_shadow_a_custom_binding() {
         let library = vec![KeyBinding::new(
             "ctrl-a",
-            gpui_component::input::SelectAll,
+            onehand_ui::kit::input::SelectAll,
             Some("Input"),
         )];
         let overrides = Overrides::from([("toggle_workbench".into(), vec!["ctrl-a".into()])]);
@@ -726,7 +726,7 @@ mod tests {
     #[test]
     fn terminal_tab_passthrough_and_library_bindings_survive_rebinding() {
         let library = vec![
-            KeyBinding::new("tab", gpui_component::input::SelectAll, None),
+            KeyBinding::new("tab", onehand_ui::kit::input::SelectAll, None),
             KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
             KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
         ];
@@ -735,7 +735,7 @@ mod tests {
         assert_eq!(action_at(&map, "shift-tab", &["Shell", "Terminal"]), None);
         assert_eq!(
             action_at(&map, "tab", &["Shell", "Input"]),
-            Some(gpui_component::input::SelectAll.name().into())
+            Some(onehand_ui::kit::input::SelectAll.name().into())
         );
         assert_eq!(
             action_at(

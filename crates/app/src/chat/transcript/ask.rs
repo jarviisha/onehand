@@ -16,11 +16,11 @@ use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, relative,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::kbd::Kbd;
-use gpui_component::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::kbd::Kbd;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 
 mod keys;
 mod record;
@@ -533,7 +533,7 @@ impl AskForm<'_> {
             // escape for travels out to here; an escape it uses, it keeps.
             .on_action({
                 let card = card.clone();
-                move |_: &gpui_component::input::Escape, window, cx| window.focus(&card, cx)
+                move |_: &onehand_ui::kit::input::Escape, window, cx| window.focus(&card, cx)
             })
             // Esc passes on this question rather than refusing the whole form:
             // the card is walked one question at a time, and the key that means

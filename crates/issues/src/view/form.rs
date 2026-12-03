@@ -5,15 +5,15 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputState, TextareaState};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::template::{self, IssueTemplate};
 use onehand_core::issues::{self, Draft};
 use onehand_ui::Quiet as _;
 use onehand_ui::Refuses as _;
 use onehand_ui::Short as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::{InputState, TextareaState};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::text_area;
 use onehand_ui::text_input;
 use onehand_ui::{action, field, status_ink};

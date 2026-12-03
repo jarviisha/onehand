@@ -6,8 +6,8 @@
 
 use super::super::session::ChatSession;
 use gpui::{App, Entity, SharedString};
-use gpui_component::{Icon, IconName};
 use onehand_core::acp::Role;
+use onehand_ui::kit::{Icon, IconName};
 
 #[derive(Default)]
 pub(super) struct Row {

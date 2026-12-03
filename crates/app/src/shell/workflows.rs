@@ -4,14 +4,14 @@
 use super::Shell;
 use crate::state::Shared;
 use gpui::{AppContext as _, Context, Entity, SharedString, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::input::{InputState, TextareaState};
 use onehand_core::preflight;
 use onehand_core::task::drive::Lane;
 use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
 use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
 use onehand_core::worktree;
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::{InputState, TextareaState};
 use std::path::PathBuf;
 
 /// The launcher's fields, while it is on screen.

@@ -9,7 +9,7 @@ use gpui::{
     Context, FocusHandle, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt};
 
 // The keys of a row in the list, keymap commands bound in `ShellRow`, the
 // context only a row of the list carries.
@@ -223,7 +223,7 @@ impl TerminalPanel {
                             .hover(move |el| el.bg(secondary))
                     })
                     .tooltip(onehand_ui::tip(move |window, cx| {
-                        gpui_component::tooltip::Tooltip::new(name.clone()).build(window, cx)
+                        onehand_ui::kit::tooltip::Tooltip::new(name.clone()).build(window, cx)
                     }))
                     // The caret goes to the grid picked: typing is what a shell
                     // is picked for, and the grid it leaves is no longer drawn,

@@ -7,12 +7,12 @@ use gpui::{
     AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Subscription, Task,
     Window,
 };
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
 use onehand_core::config::HostSpec;
 use onehand_core::host::offload::drive::Kept;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::{HostName, Offloaded};
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::InputState;
 use std::collections::HashMap;
 use std::path::PathBuf;
 

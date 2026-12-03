@@ -7,7 +7,6 @@
 use crate::state::Shared;
 use crate::task::Placed;
 use gpui::{App, BorrowAppContext as _};
-use gpui_component::WindowExt as _;
 use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
@@ -16,6 +15,7 @@ use onehand_core::issues::drive::Change;
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
+use onehand_ui::kit::WindowExt as _;
 use std::path::{Path, PathBuf};
 
 /// Hand `input` to the boards' drive and carry out what it answers.

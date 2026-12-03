@@ -10,10 +10,10 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, relative,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::attachment::AttachmentSource;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _, StyledExt};
 
 impl Composer {
     /// The page's card: `agent` the chip picking who runs the session,
@@ -51,7 +51,7 @@ impl Composer {
                 .child(Icon::new(crate::icons::Icon::PlusLight).small())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command")
-                .tooltip_placement(gpui_component::Placement::Bottom),
+                .tooltip_placement(onehand_ui::kit::Placement::Bottom),
             move |menu, _, _| {
                 let act = |what: fn(&mut Composer, &mut gpui::Window, &mut Context<Composer>)| {
                     let me = me.clone();

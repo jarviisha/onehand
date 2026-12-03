@@ -15,9 +15,9 @@ use super::session::ChatSession;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 
 mod ask;
 mod code_view;
@@ -94,7 +94,7 @@ fn key_label(action: &dyn gpui::Action, cx: &App) -> Option<gpui::AnyElement> {
     Some(
         div()
             .flex_none()
-            .child(gpui_component::kbd::Kbd::new(stroke).appearance(false))
+            .child(onehand_ui::kit::kbd::Kbd::new(stroke).appearance(false))
             .into_any_element(),
     )
 }
@@ -190,7 +190,7 @@ pub fn item(
                 && matches!(target, TranscriptItemId::Live(i) if i + 1 == chat.items.len());
             let restart = lost
                 .then(|| {
-                    gpui_component::kbd::Kbd::binding_for_action(
+                    onehand_ui::kit::kbd::Kbd::binding_for_action(
                         &crate::shell::RestartSession,
                         Some("Shell"),
                         window,
@@ -250,7 +250,7 @@ fn notice(
     text: &str,
     level: NoticeLevel,
     past: bool,
-    restart: Option<gpui_component::kbd::Kbd>,
+    restart: Option<onehand_ui::kit::kbd::Kbd>,
     detail: Option<(&Entity<ChatSession>, TranscriptItemId, &str)>,
     carry_on: Option<&Entity<ChatSession>>,
     cx: &App,
@@ -395,7 +395,7 @@ fn notice_shape(level: NoticeLevel, past: bool) -> NoticeShape {
 /// agent attached folded underneath.
 fn notice_divider(
     text: &str,
-    restart: Option<gpui_component::kbd::Kbd>,
+    restart: Option<onehand_ui::kit::kbd::Kbd>,
     detail: impl Fn(gpui::Hsla) -> Option<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
@@ -458,7 +458,7 @@ fn host_waiting(
 }
 
 /// The way back to a lost agent: the key the keymap binds now, named.
-fn restart_line(key: gpui_component::kbd::Kbd) -> gpui::Div {
+fn restart_line(key: onehand_ui::kit::kbd::Kbd) -> gpui::Div {
     div()
         .h_flex()
         .items_center()

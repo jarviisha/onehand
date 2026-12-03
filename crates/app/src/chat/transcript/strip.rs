@@ -11,10 +11,10 @@ use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, StyledText, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::chat::ChatItem;
 use onehand_core::chat::activity;
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
 
 // ── activity strip ──────────────────────────────────────────────────────────
 
@@ -520,7 +520,7 @@ pub fn activity_group(
 /// comes from the app's own checked-in assets while its five neighbours do not.
 /// The path is what both kinds resolve to anyway.
 pub(super) fn activity_identity(group: activity::ActivityGroup) -> (&'static str, SharedString) {
-    use gpui_component::IconNamed as _;
+    use onehand_ui::kit::IconNamed as _;
     match group {
         activity::ActivityGroup::Explored => ("Explored", IconName::Search.path()),
         // A pencil on a page. The library's nearest shape, `Replace`, is a

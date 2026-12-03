@@ -18,7 +18,7 @@ use gpui::{
     App, Div, Global, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     MouseUpEvent, Window,
 };
-use gpui_base::{ElementExt as _, TextSelectionScopeId};
+use onehand_ui::kit::base::{ElementExt as _, TextSelectionScopeId};
 
 /// A part of the window a text drag cannot leave.
 #[derive(Clone, Copy, PartialEq, Eq)]

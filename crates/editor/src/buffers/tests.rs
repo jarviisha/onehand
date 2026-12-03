@@ -1,6 +1,6 @@
 use super::*;
 use gpui::{Context, Render, TestAppContext, px};
-use gpui_component::ElementExt as _;
+use onehand_ui::kit::ElementExt as _;
 use onehand_workbench::{Ask, Asker, Disk, WorkbenchMode as _};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -35,7 +35,7 @@ fn folder(name: &str, files: usize) -> PathBuf {
 
 /// The height the dropdown takes over a project of `files` files.
 fn drawn(cx: &mut TestAppContext, name: &str, files: usize) -> (gpui::Pixels, gpui::Pixels) {
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let root = folder(name, files);
     let ask: Asker = Rc::new(|_: &Ask<'_>, _: &mut Window, _: &mut App| {});
     let mut mode = cx.update(|cx| onehand_files::Mode::new(ask, cx));

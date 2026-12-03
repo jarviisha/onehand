@@ -8,12 +8,12 @@ use gpui::{
     App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, WeakEntity, div,
 };
-use gpui_component::ActiveTheme as _;
 use onehand_core::board::line::{EntryAct, Line};
 use onehand_core::board::offers::{Offer, Standing, offers};
 use onehand_core::board::{BOARD_SHOWN, Board, Entry, Work};
 use onehand_core::project::ProjectId;
 use onehand_ui::RowAct;
+use onehand_ui::kit::ActiveTheme as _;
 use std::rc::Rc;
 
 /// An issue's row under the pointer. A type of the board's own, as gpui

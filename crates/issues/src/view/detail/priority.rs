@@ -1,6 +1,6 @@
 //! What an issue's body says about its priority, and how hard that presses.
 
-use gpui_component::IconName;
+use onehand_ui::kit::IconName;
 
 /// How hard a priority presses: 2 for one that cannot wait, 1 for a high
 /// one, -1 for a low one and 0 for the rest, read off its words whatever the

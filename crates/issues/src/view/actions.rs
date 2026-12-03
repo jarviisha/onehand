@@ -11,8 +11,6 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
-use gpui_component::button::Button;
-use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
@@ -20,6 +18,8 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::Button;
+use onehand_ui::kit::{Icon, IconName, StyledExt};
 use onehand_ui::{action, menu_below, menu_item, menu_refused};
 use std::path::Path;
 

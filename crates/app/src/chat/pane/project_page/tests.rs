@@ -236,7 +236,7 @@ fn each_page(name: &str, seed: u64, check: impl Fn(&str, f32, &str, bool, &mut V
 fn drawn(text: &str, size: Pixels, cx: &mut VisualTestContext) -> Pixels {
     cx.update(|window, cx| {
         let mut style = window.text_style();
-        style.font_family = gpui_component::ActiveTheme::theme(cx).font_family.clone();
+        style.font_family = onehand_ui::kit::ActiveTheme::theme(cx).font_family.clone();
         window
             .text_system()
             .shape_line(

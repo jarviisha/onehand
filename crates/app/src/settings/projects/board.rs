@@ -11,12 +11,12 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     Styled, div,
 };
-use gpui_component::StyledExt;
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{Icon, IconName};
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
 use onehand_core::project::Toward;
+use onehand_ui::kit::StyledExt;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 use onehand_ui::{Refuses as _, Short as _, ShortIcon as _};
 use std::path::Path;

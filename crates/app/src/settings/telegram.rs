@@ -10,10 +10,10 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Subscription, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.

@@ -11,11 +11,11 @@ use gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div,
     px,
 };
-use gpui_component::{
-    ActiveTheme as _, ResizableState, StyledExt, WindowExt as _, resizable_panel,
-};
 use onehand_core::config::PanelLayout;
 use onehand_ui::h_resizable;
+use onehand_ui::kit::{
+    ActiveTheme as _, ResizableState, StyledExt, WindowExt as _, resizable_panel,
+};
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -345,7 +345,7 @@ impl KeyRelease {
     /// Register for every window opened from here on. A root copies the
     /// registered plugins when it is built, so this runs before the first.
     pub(super) fn register(cx: &mut gpui::App) {
-        gpui_base::Root::register_plugin::<Self>(cx, |_, _| Self);
+        onehand_ui::kit::base::Root::register_plugin::<Self>(cx, |_, _| Self);
     }
 }
 
@@ -355,11 +355,11 @@ impl Render for KeyRelease {
     }
 }
 
-impl gpui_base::RootPlugin for KeyRelease {
+impl onehand_ui::kit::base::RootPlugin for KeyRelease {
     fn decorate(
         &self,
         surface: gpui::AnyElement,
-        root: &gpui_base::Root,
+        root: &onehand_ui::kit::base::Root,
         _: &mut Window,
         _: &mut gpui::App,
     ) -> impl IntoElement {

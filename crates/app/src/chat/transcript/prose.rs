@@ -12,9 +12,9 @@ use gpui::{
     App, ClickEvent, Entity, HighlightStyle, IntoElement, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
-use gpui_component::text::{TextView, TextViewStyle};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
+use onehand_ui::kit::text::{TextView, TextViewStyle};
+use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 // ── agent answer ────────────────────────────────────────────────────────────
 

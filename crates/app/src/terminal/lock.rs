@@ -3,7 +3,7 @@
 
 use super::TerminalPanel;
 use gpui::{AnyElement, App, Context, IntoElement as _};
-use gpui_component::ActiveTheme as _;
+use onehand_ui::kit::ActiveTheme as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 

@@ -18,8 +18,8 @@ use gpui::{
     IntoElement, ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, WeakFocusHandle, Window, actions, div,
 };
-use gpui_component::input::{InputEvent, InputState};
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex};
+use onehand_ui::kit::input::{InputEvent, InputState};
+use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 
@@ -286,7 +286,7 @@ pub(crate) fn palette_field(
         .bg(gpui::transparent_black())
         .when_some(
             crate::keymap::first_key("focus_rail_search", cx),
-            |input, key| input.suffix(gpui_component::kbd::Kbd::new(key)),
+            |input, key| input.suffix(onehand_ui::kit::kbd::Kbd::new(key)),
         );
     div()
         .debug_selector(|| "palette-field".into())
@@ -304,7 +304,7 @@ pub(crate) fn palette_field(
             cx.listener(|shell: &mut Shell, _: &PaletteDown, _, cx| shell.palette_step(1, cx)),
         )
         .on_action(cx.listener(
-            |shell: &mut Shell, _: &gpui_component::input::Escape, window, cx| {
+            |shell: &mut Shell, _: &onehand_ui::kit::input::Escape, window, cx| {
                 shell.close_palette(window, cx)
             },
         ))
@@ -384,7 +384,7 @@ fn row(i: usize, hit: Hit, highlighted: bool, cx: &mut Context<Shell>) -> impl I
     };
     let detail = hit.detail.map(|detail| match hit.pick {
         Pick::Command(_) => gpui::Keystroke::parse(&detail)
-            .map(|key| gpui_component::kbd::Kbd::new(key).into_any_element())
+            .map(|key| onehand_ui::kit::kbd::Kbd::new(key).into_any_element())
             .unwrap_or_else(|_| detail.into_any_element()),
         _ => div()
             .min_w_0()

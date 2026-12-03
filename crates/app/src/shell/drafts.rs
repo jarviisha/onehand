@@ -1,11 +1,11 @@
 use super::Shell;
 use super::storage::pick_folder;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
 use onehand_core::project::{MadeBy, Worktree};
 use onehand_core::workspace::{self};
 use onehand_core::worktree;
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::InputState;
 use std::path::{Path, PathBuf};
 
 /// A worktree being set up: which project is being split, where its second

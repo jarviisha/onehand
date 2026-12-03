@@ -10,8 +10,6 @@ use futures::{FutureExt as _, StreamExt as _};
 use gpui::{
     App, AppContext, BorrowAppContext as _, Context, Entity, EventEmitter, Subscription, Task,
 };
-use gpui_component::input::TextareaState;
-use gpui_component::text::TextViewState;
 use onehand_core::Now;
 use onehand_core::chat::drive::HostLink;
 use onehand_core::chat::drive::{Code, Effect, Input, Intake, Next, Origin, Signal};
@@ -20,6 +18,8 @@ use onehand_core::completion;
 use onehand_core::config::AgentSpec;
 use onehand_core::host::client::HostConn;
 use onehand_core::workspace::HostName;
+use onehand_ui::kit::input::TextareaState;
+use onehand_ui::kit::text::TextViewState;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

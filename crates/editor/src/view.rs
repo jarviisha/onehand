@@ -9,12 +9,12 @@ use gpui::{
     AnyView, AnyWindowHandle, App, AppContext as _, Context, Entity, Focusable as _, IntoElement,
     ParentElement, Render, Styled, Window, div,
 };
-use gpui_component::WindowExt as _;
-use gpui_component::input::EditorState;
-use gpui_component::{ActiveTheme as _, StyledExt};
 use onehand_core::editor::RootEditors;
 use onehand_core::editor::SaveOutcome;
 use onehand_core::editor::drive::{Close, Closing, EditorDrive, Effect, Input, Signal};
+use onehand_ui::kit::WindowExt as _;
+use onehand_ui::kit::input::EditorState;
+use onehand_ui::kit::{ActiveTheme as _, StyledExt};
 use onehand_ui::{hint, status_ink, status_line};
 use onehand_workbench::Disk;
 use std::collections::HashMap;

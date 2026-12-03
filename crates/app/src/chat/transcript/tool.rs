@@ -13,12 +13,12 @@ use gpui::{
     App, Axis, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, rems,
 };
-use gpui_component::scroll::{ScrollableMask, ScrollbarMode};
-use gpui_component::{ActiveTheme, IconName, IconNamed as _, StyledExt};
 use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
 use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
+use onehand_ui::kit::{ActiveTheme, IconName, IconNamed as _, StyledExt};
 use std::path::Path;
 
 mod command;

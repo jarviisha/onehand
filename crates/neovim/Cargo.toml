@@ -13,4 +13,3 @@ onehand-workbench = { path = "../workbench" }
 onehand-ui = { path = "../ui" }
 onehand-terminal-ui = { path = "../terminal-ui" }
 gpui.workspace = true
-gpui-component.workspace = true

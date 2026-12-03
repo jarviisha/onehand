@@ -37,8 +37,8 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::StyledExt;
-use gpui_component::input::InputState;
+use onehand_ui::kit::StyledExt;
+use onehand_ui::kit::input::InputState;
 use onehand_ui::{Measured, measure_width, unmeasured};
 use std::path::PathBuf;
 

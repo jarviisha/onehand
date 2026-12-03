@@ -6,8 +6,8 @@ use super::presentation::{
 use super::{Composer, Overlay, highlight};
 use crate::chat::session::ChatSession;
 use gpui::{App, Context, Entity, SharedString, Window};
-use gpui_component::IconName;
 use onehand_core::completion::{self, TriggerKind};
+use onehand_ui::kit::IconName;
 
 /// How far back through the transcript the `@` list looks for paths this
 /// session has touched.
@@ -490,7 +490,7 @@ impl Composer {
                             // which is where a fact about a whole run of rows
                             // belongs. A third shape invented for it would be
                             // one chosen for a category rather than for a thing.
-                            mark: Some(gpui_component::Icon::new(match m.kind {
+                            mark: Some(onehand_ui::kit::Icon::new(match m.kind {
                                 completion::MentionKind::Folder => IconName::Folder,
                                 _ => IconName::File,
                             })),

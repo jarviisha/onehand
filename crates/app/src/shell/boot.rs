@@ -7,11 +7,11 @@ use crate::state::{Shared, WorkspaceWindow};
 use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
-use gpui_component::dock::{DockArea, DockEvent};
-use gpui_component::input::InputState;
-use gpui_component::{ResizableState, WindowExt as _};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
+use onehand_ui::kit::dock::{DockArea, DockEvent};
+use onehand_ui::kit::input::InputState;
+use onehand_ui::kit::{ResizableState, WindowExt as _};
 
 pub(super) mod open;
 use open::open;
@@ -704,7 +704,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
     // The theme's default is the bundled family, which is registered before
     // this runs, so it resolves on every machine; the ladder behind it only
     // matters if registering failed.
-    let default = gpui_component::ActiveTheme::theme(cx)
+    let default = onehand_ui::kit::ActiveTheme::theme(cx)
         .mono_font_family
         .to_string();
     let preferred = configured
@@ -715,7 +715,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
         // Through `update`, so the layer under the library, where rendered
         // Markdown reads its family, has it too.
         let named = family.clone();
-        gpui_component::Theme::update(cx, |theme| theme.mono_font_family = named.into());
+        onehand_ui::kit::Theme::update(cx, |theme| theme.mono_font_family = named.into());
         cx.update_global::<Shared, _>(|shared, _| shared.mono_family = Some(family));
     }
 }

@@ -6,19 +6,19 @@ use gpui::{
     IntoElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div,
 };
-use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope, Verb};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
 type RowMenu = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_ui::Locked as _;
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
+use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
 use onehand_workbench::Ask;
 
@@ -251,9 +251,9 @@ impl PluginsView {
     fn row_menu(
         &self,
         plugin: &Plugin,
-        trigger: gpui_component::button::Button,
+        trigger: onehand_ui::kit::button::Button,
         cx: &mut Context<Self>,
-    ) -> (gpui_component::popover::Popover, RowMenu) {
+    ) -> (onehand_ui::kit::popover::Popover, RowMenu) {
         // Named by what it acts on, so a menu held open across a re-list is
         // one for this plugin and never for whichever row took its place.
         let menu_id = SharedString::from(format!("plugin-menu-{}", plugin.id));

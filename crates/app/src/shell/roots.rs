@@ -4,10 +4,10 @@ use super::{Shell, WARM_DELAY};
 use crate::state::Shared;
 use crate::workbench::Refusal;
 use gpui::{App, Context, SharedString, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::disk::Disk;
 use onehand_core::workspace::HostName;
 use onehand_core::workspace::drive::Losses;
+use onehand_ui::kit::WindowExt as _;
 use std::path::{Path, PathBuf};
 
 impl Shell {

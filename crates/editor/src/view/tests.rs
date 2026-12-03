@@ -5,12 +5,12 @@
 
 use super::*;
 use gpui::TestAppContext;
-use gpui_component::Root;
 use onehand_core::host::client::HostConn;
+use onehand_ui::kit::Root;
 
 /// The view in a window of its own.
 fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::WindowHandle<Root>) {
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::kit::init);
     let view = cx.update(|cx| EditorView::new(cx.new(|_| gpui::EmptyView).into(), cx));
     let window = cx.add_window({
         let view = view.clone();

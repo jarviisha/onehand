@@ -16,8 +16,6 @@ use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
@@ -29,6 +27,8 @@ use onehand_core::task::work::{
 };
 use onehand_core::task::{Approval, PrRead};
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::button::ButtonVariants as _;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -642,7 +642,7 @@ fn review_card(
     };
     let (on_read, revised, pressed, read) =
         (task.to_string(), approval.clone(), approval, review.clone());
-    let answer_row = |button: gpui_component::button::Button, said: String| {
+    let answer_row = |button: onehand_ui::kit::button::Button, said: String| {
         div()
             .h_flex()
             .gap_2()

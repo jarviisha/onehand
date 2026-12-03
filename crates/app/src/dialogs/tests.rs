@@ -132,7 +132,7 @@ fn enter_presses_only_from_a_field(cx: &mut gpui::TestAppContext) {
     let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
     let pressed = Rc::new(Cell::new(0));
     cx.update(|window, cx| {
-        let field = cx.new(|cx| gpui_component::input::InputState::new(window, cx));
+        let field = cx.new(|cx| onehand_ui::kit::input::InputState::new(window, cx));
         let field = field.focus_handle(cx);
         let elsewhere = cx.focus_handle();
         let count = pressed.clone();

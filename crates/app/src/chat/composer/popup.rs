@@ -10,9 +10,9 @@ use gpui::{
     App, Context, InteractiveElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::scroll::ScrollbarMode;
-use gpui_component::{ActiveTheme, StyledExt, ThemeStyled as _};
 use onehand_core::completion::TriggerKind;
+use onehand_ui::kit::scroll::ScrollbarMode;
+use onehand_ui::kit::{ActiveTheme, StyledExt, ThemeStyled as _};
 
 /// The least room a list is ever given, however short the panel is.
 ///

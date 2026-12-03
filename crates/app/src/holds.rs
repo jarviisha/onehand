@@ -7,10 +7,10 @@
 //! holds, so nothing there is refused by one.
 
 use gpui::{App, AsyncApp};
-use gpui_component::WindowExt as _;
 use onehand_core::issues::Holder;
 use onehand_core::issues::drive::Change;
 use onehand_core::task::IssueRef;
+use onehand_ui::kit::WindowExt as _;
 use std::path::{Path, PathBuf};
 
 /// Take `issue` for `by`: refused with why while other work holds it or it

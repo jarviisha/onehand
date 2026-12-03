@@ -5,8 +5,8 @@
 use super::pick::{self, Pick};
 use super::{WorkflowDraft, WorkflowsPage};
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::workflow::{self as core, StepKind, Template};
+use onehand_ui::kit::WindowExt as _;
 use std::path::PathBuf;
 
 impl WorkflowsPage {

@@ -20,6 +20,7 @@ mod control_size;
 mod field;
 mod icon;
 mod ink;
+pub mod kit;
 mod list_detail;
 mod menu;
 mod named_row;
