@@ -22,10 +22,18 @@ use std::rc::Rc;
 /// its start to tell it from its neighbours.
 const TITLE_LEAST: gpui::Rems = gpui::rems(5.);
 
-/// How much faster than the name the facts shrink, and the badges faster
-/// again: flex shares a shortfall by each part's factor times its width, so
-/// the badges give way all but whole first, then the facts, then the name.
+/// How much faster than one another the badges and the facts shrink. The
+/// name stands on a basis of none, growing into the room, so it gives up its
+/// room first, down to its least; past that, flex shares the shortfall by
+/// each part's factor times its width, so the badges give way all but whole
+/// before the facts do.
 const GIVES_FIRST: f32 = 1e3;
+
+/// What a hover over the row says: the caller's words, or the name whole,
+/// since the row cuts its name where its room ends.
+fn hover_words(tip: Option<SharedString>, title: &SharedString) -> SharedString {
+    tip.unwrap_or_else(|| title.clone())
+}
 
 /// A row pressed whole, keyed `name`, a tab stop on `focus`, its name
 /// `title`. Its parts mark themselves for a test as `name` (the row),
@@ -92,7 +100,7 @@ impl LeadRow {
         self
     }
 
-    /// What a hover over it says.
+    /// What a hover over it says, in place of its name whole.
     pub fn tip(mut self, words: impl Into<SharedString>) -> Self {
         self.tip = Some(words.into());
         self
@@ -150,15 +158,16 @@ impl RenderOnce for LeadRow {
                     .into_any_element()
             })
         });
+        let title_words = title.clone();
         let title = div()
             .debug_selector(marked("title"))
             .flex_1()
             .min_w(TITLE_LEAST)
             .truncate()
             .child(title);
-        // The badges give way before the name: they shrink all but whole
-        // before it does, and each one the strip cannot hold whole is left
-        // out of the frame.
+        // Once the name is down to its least, the badges give way: they
+        // shrink all but whole before the facts do, and each one the strip
+        // cannot hold whole is left out of the frame.
         let badges = (!badges.is_empty()).then(|| {
             let strip = crate::whole::StripBounds::default();
             div()
@@ -177,7 +186,7 @@ impl RenderOnce for LeadRow {
                 )
         });
         // The facts keep their whole width or go whole: they give way after
-        // the badges and before the name, which keeps its least.
+        // the badges, the name keeping its least.
         let facts = facts.map(|facts| {
             let strip = crate::whole::StripBounds::default();
             div()
@@ -236,7 +245,7 @@ impl RenderOnce for LeadRow {
             .children(badges)
             .children(facts)
             .children(slot)
-            .when_some(tip, |row, tip| row.tooltip(crate::wrapping_tip(tip)))
+            .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))
             .when_some(opens, |row, open| {
                 let on_enter = open.clone();
                 row.cursor_pointer()

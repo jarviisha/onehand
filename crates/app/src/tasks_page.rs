@@ -172,6 +172,13 @@ impl TasksPage {
         self.open_task(Some(id), cx);
     }
 
+    /// Close the task's detail. The keyboard goes to the page first: the
+    /// detail's fold row that may hold it leaves the frame with the detail.
+    fn close_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.clone().focus(window, cx);
+        self.open_task(None, cx);
+    }
+
     fn filter_tasks(&mut self, only: Option<PathBuf>, cx: &mut Context<Self>) {
         self.filter = only;
         cx.notify();
@@ -337,9 +344,11 @@ impl TasksPage {
         div()
             .key_context("TasksPage")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|page: &mut Self, _: &CloseTaskDetail, _, cx| {
-                page.open_task(None, cx);
-            }))
+            .on_action(
+                cx.listener(|page: &mut Self, _: &CloseTaskDetail, window, cx| {
+                    page.close_detail(window, cx);
+                }),
+            )
             .size_full()
             .v_flex()
             .when(!top.is_empty(), |page| {

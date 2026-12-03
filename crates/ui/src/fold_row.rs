@@ -22,17 +22,12 @@ const CHEVRON_W: Rems = rems(0.75);
 /// the clock writes, so times down a list share their right edge.
 const TIME_W: Rems = rems(7.);
 
-/// How much faster than the name its detail shrinks: flex shares a shortfall
-/// by each part's factor times its width, so the detail gives way all but
-/// whole before the name does.
-const GIVES_FIRST: f32 = 1e3;
-
 /// Where what a fold row opens onto starts: past the row's inset, its
 /// chevron's column and the gap after it, on the name's axis.
 pub const FOLD_ROW_INDENT: Rems = rems(0.5 + 0.75 + 0.5);
 
-/// A row that opens what is under it, keyed `name`, a tab stop on `focus`,
-/// its name `title`. Its parts mark themselves for a test as `name` (the
+/// A row that opens what is under it, keyed `name`, a tab stop on `focus`
+/// while it has something to open, its name `title`. Its parts mark themselves for a test as `name` (the
 /// row), `{name}-title` and `{name}-time`.
 pub fn fold_row(
     name: impl Into<SharedString>,
@@ -149,8 +144,8 @@ impl RenderOnce for FoldRow {
             .child(title);
         let detail = detail.map(|words| {
             div()
+                .debug_selector(marked("detail"))
                 .flex_1()
-                .flex_shrink(GIVES_FIRST)
                 .min_w_0()
                 .truncate()
                 .text_xs()
@@ -168,6 +163,7 @@ impl RenderOnce for FoldRow {
                 .text_color(muted)
                 .child(words)
         });
+        let opens = toggles.is_some();
         let id = name.clone();
         crate::row(false, cx)
             .id(id)
@@ -175,7 +171,9 @@ impl RenderOnce for FoldRow {
                 let name = name.clone();
                 move || name.to_string()
             })
-            .track_focus(&focus)
+            // A tab stop only while it has something to open: one with
+            // nothing would hold the keyboard and do nothing with it.
+            .when(opens, |row| row.track_focus(&focus))
             .border_1()
             .border_color(gpui::transparent_black())
             .focus_visible(move |row| row.border_color(ring))
@@ -186,8 +184,12 @@ impl RenderOnce for FoldRow {
             .when(at_step, |row| row.min_h(crate::STEP_LINE_H))
             .child(chevron)
             .child(title)
-            .children(detail)
-            .child(div().flex_1())
+            // The detail takes the room the name and the time leave; without
+            // one, a spacer holds the time at the end.
+            .map(|row| match detail {
+                Some(detail) => row.child(detail),
+                None => row.child(div().flex_1()),
+            })
             .children(facts.map(|facts| div().flex_none().text_xs().child(facts)))
             .children(time)
             .map(|row| match toggles {

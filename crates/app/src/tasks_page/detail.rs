@@ -342,8 +342,9 @@ fn trail(
         .file_name()
         .map(|name| SharedString::from(name.to_string_lossy().into_owned()));
     let back = onehand_ui::crumbs(
-        onehand_ui::crumb_link("task-back", "Tasks", cx)
-            .on_click(cx.listener(|page: &mut TasksPage, _, _, cx| page.open_task(None, cx))),
+        onehand_ui::crumb_link("task-back", "Tasks", cx).on_click(
+            cx.listener(|page: &mut TasksPage, _, window, cx| page.close_detail(window, cx)),
+        ),
         project
             .into_iter()
             .chain([SharedString::from(row.name.clone())]),

@@ -56,3 +56,41 @@ fn a_pick_row_stands_its_title_over_its_meta(cx: &mut TestAppContext) {
     let meta = cx.debug_bounds("one-meta").expect("meta");
     assert!(title.bottom() <= meta.top() && meta.bottom() <= row.bottom());
 }
+
+struct Narrow(f32);
+
+impl Render for Narrow {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let label = crate::label_tint("bug", cx).ink;
+        div().w(rems(self.0)).child(
+            pick_row("narrow", false, "a title")
+                .part("#123", PartInk::Facts)
+                .part(
+                    "a label long enough to want the whole line",
+                    PartInk::Own(label),
+                )
+                .part("2h", PartInk::Facts),
+        )
+    }
+}
+
+/// Where the meta line runs short, a thing's own words (a label) give way;
+/// its number and its time stay whole.
+#[gpui::test]
+fn a_pick_rows_facts_stay_whole_where_a_label_gives_way(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (view, cx) = cx.add_window_view(|_, _| Narrow(60.));
+    cx.run_until_parked();
+    let whole = |cx: &mut gpui::VisualTestContext| {
+        ["narrow-part-0", "narrow-part-2"]
+            .map(|mark| cx.debug_bounds(mark).expect("part").size.width)
+    };
+    let wide = whole(cx);
+    view.update(cx, |view, cx| {
+        view.0 = 12.;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(whole(cx), wide);
+}

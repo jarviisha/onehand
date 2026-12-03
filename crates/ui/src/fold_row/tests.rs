@@ -84,3 +84,65 @@ fn fold_row_time_stays_whole_at_the_narrowest(cx: &mut TestAppContext) {
     assert!(time.right() <= row.right(), "{time:?} inside {row:?}");
     assert!(title.right() <= time.left(), "{title:?} before {time:?}");
 }
+
+/// A row with nothing to open is no tab stop: Tab passes it by.
+#[gpui::test]
+fn a_fold_row_without_toggles_takes_no_tab_stop(cx: &mut TestAppContext) {
+    let (view, cx) = mounted(cx);
+    cx.run_until_parked();
+    cx.update(|window, cx| view.read(cx).focus.clone().focus(window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    let still = cx.update(|_, cx| view.read(cx).still.clone());
+    assert!(!cx.update(|window, _| still.is_focused(window)));
+}
+
+const WHY: &str = "why it ran, in words long enough to want the room";
+
+struct Detailed;
+
+impl Render for Detailed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui::InteractiveElement as _;
+        window.set_rem_size(px(16.));
+        let focus = cx.focus_handle();
+        div()
+            .child(
+                // The words at their own width, in a row that does not stretch them.
+                div().flex().child(
+                    div()
+                        .debug_selector(|| "natural".into())
+                        .text_xs()
+                        .child(WHY),
+                ),
+            )
+            .child(
+                div().w(rems(40.)).child(
+                    fold_row("detailed", &focus, "Run 2")
+                        .detail(WHY)
+                        .time("2h ago")
+                        .toggles(false, Rc::new(|_, _, _| {})),
+                ),
+            )
+    }
+}
+
+/// The detail takes all the room the name and the time leave it: where it
+/// fits whole there, it is drawn whole.
+#[gpui::test]
+fn a_fold_rows_detail_takes_the_room_left(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, _| Detailed);
+    cx.run_until_parked();
+    let whole = cx.debug_bounds("natural").expect("words").size.width;
+    let drawn = cx
+        .debug_bounds("detailed-detail")
+        .expect("detail")
+        .size
+        .width;
+    assert!(
+        drawn >= whole,
+        "the detail is cut to {drawn:?} under its {whole:?}"
+    );
+}

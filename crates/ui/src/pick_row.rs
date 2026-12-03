@@ -3,7 +3,8 @@
 //!
 //! What every such row repeats is decided here: no tab stop of its own, since
 //! the list holds the keyboard and its keys move the pick; the title cut at
-//! two lines; the meta line's parts parted by ` · `; and every quieter ink
+//! two lines; the meta line's parts parted by ` · `, only a thing's own
+//! words giving way where it runs short; and every quieter ink
 //! taken once under the chosen fill, so it stays a step quieter there.
 
 use crate::{Press, tokens};
@@ -134,6 +135,12 @@ impl RenderOnce for PickRow {
             .iter()
             .map(|(_, ink)| ink_of(*ink, picked, cx))
             .collect();
+        // A thing's own words (a label) give way where the line runs short;
+        // its facts, the dots and what needs the person stay whole.
+        let gives: Vec<bool> = parts
+            .iter()
+            .map(|(_, ink)| matches!(ink, PartInk::Own(_)))
+            .collect();
         let meta = div()
             .debug_selector(marked("meta"))
             .h_flex()
@@ -148,7 +155,18 @@ impl RenderOnce for PickRow {
                     0 => inks[i / 2],
                     _ => muted,
                 };
-                div().min_w_0().truncate().text_color(ink).child(said)
+                let name = name.clone();
+                let part = i % 2 == 0;
+                div()
+                    .when(part, |part| {
+                        part.debug_selector(move || format!("{name}-part-{}", i / 2))
+                    })
+                    .map(|said| match part && gives[i / 2] {
+                        true => said.min_w_0().truncate(),
+                        false => said.flex_none(),
+                    })
+                    .text_color(ink)
+                    .child(said)
             }))
             .children(mark.map(|mark| {
                 div()

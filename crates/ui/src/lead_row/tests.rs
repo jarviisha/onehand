@@ -235,3 +235,15 @@ fn facts_that_do_not_fit_go_whole(cx: &mut TestAppContext) {
         "the facts went whole"
     );
 }
+
+/// A row says its name whole on a hover where the caller gives no words of
+/// its own, since its name is cut where its room ends.
+#[test]
+fn a_lead_row_without_a_tip_says_its_name_whole() {
+    let name = gpui::SharedString::from("a name cut where its room ends");
+    assert_eq!(super::hover_words(None, &name), name);
+    assert_eq!(
+        super::hover_words(Some("Attach to this session".into()), &name),
+        "Attach to this session"
+    );
+}
