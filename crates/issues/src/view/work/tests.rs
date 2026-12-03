@@ -689,3 +689,30 @@ fn mark_done_on_an_issue_in_review_whose_pull_request_merged_closes_it(cx: &mut 
     );
     settle(cx, |cx| !held_on_disk(&rig, 1, cx));
 }
+
+/// Issue 1 *In review* and free: its done task's report let the hold go.
+const FREE_IN_REVIEW: &str = r#"{"next": 2, "issues": [
+    {"number": 1, "title": "one", "open_as": "in_review"}]}"#;
+
+#[gpui::test]
+fn mark_done_on_a_free_issue_in_review_closes_it(cx: &mut TestAppContext) {
+    use onehand_core::issues::{ClosedAs, State};
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("mark-done-free", FREE_IN_REVIEW, work, &MERGED_PR_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::MarkDone, &doing, window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, cx| {
+            view.issues_of(&rig.project, cx)
+                .and_then(|kept| kept.get(1))
+                .is_some_and(|issue| !issue.open())
+        })
+    });
+    let issue = kept_issue(&rig, 1, cx);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    assert_eq!(issue.notes().last().unwrap().text, "Closed");
+}

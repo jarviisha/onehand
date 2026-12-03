@@ -508,6 +508,49 @@ fn an_issue_in_review_whose_pull_request_merged_offers_mark_done() {
 }
 
 #[test]
+fn an_issue_in_review_whose_pull_request_merged_offers_mark_done_after_any_end() {
+    let merged = pr(PrState::Merged, false);
+    let in_review = Around {
+        in_review: true,
+        held: Held::Task { at_work: false },
+        pr: PrSeen::Read(Some(&merged)),
+        ..open()
+    };
+    let opened = |task: Task| {
+        let mut task = task;
+        task.runs.last_mut().unwrap().pull_request = Some(crate::workflow::PrOpened {
+            number: 1,
+            url: "https://forge/pr/1".into(),
+        });
+        task
+    };
+    // Failed after opening it: Retry steps aside.
+    let failed = ended(
+        opened(at(task("1", forge_flow(), Some("GitHub")), 6, 900)),
+        Outcome::Failed("checks failed".into()),
+        None,
+    );
+    let next = next_of(&failed, None, in_review);
+    assert_eq!(next.primary, Some(Act::MarkDone));
+    assert_eq!(next.secondary.first(), Some(&Act::Retry));
+    // Stopped by a person, with no primary of its own.
+    let stopped = ended(
+        opened(at(task("2", forge_flow(), Some("GitHub")), 6, 900)),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    assert_eq!(
+        next_of(&stopped, None, in_review).primary,
+        Some(Act::MarkDone)
+    );
+    // Never while a run is active.
+    let running = at(task("3", forge_flow(), Some("GitHub")), 6, 900);
+    let next = next_of(&running, Some(Working::Running), in_review);
+    assert_ne!(next.primary, Some(Act::MarkDone));
+    assert!(!next.secondary.contains(&Act::MarkDone));
+}
+
+#[test]
 fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
     let task = ended(
         at(task("1", forge_flow(), Some("GitHub")), 6, 900),

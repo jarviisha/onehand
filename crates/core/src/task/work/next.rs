@@ -94,6 +94,13 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
 /// What the work in hand asks, on an issue no session holds.
 fn with_work(work: &Work, around: Around<'_>) -> Next {
     let mut next = by_stand(work, around);
+    // However the run ended, its pull request merged while the issue is *In
+    // review* leaves closing the issue, a person's to do, as what comes next.
+    let merged = matches!(around.pr, PrSeen::Read(Some(pr)) if pr.state == PrState::Merged);
+    if around.open && around.in_review && merged && !work.active() {
+        next.secondary.splice(0..0, next.primary.take());
+        next.primary = Some(Act::MarkDone);
+    }
     if !around.open {
         if work.active() {
             next.still_active = true;
@@ -205,14 +212,13 @@ fn by_stand(work: &Work, around: Around<'_>) -> Next {
             kind: Failure::Forge | Failure::Other,
         } => row(Some(why.clone()), Some(Act::Retry), &[Act::ShowTask]),
         Stand::ByPerson => row(None, None, &[]),
-        Stand::Done => done(work, around),
+        Stand::Done => done(work, around.pr),
     }
 }
 
 /// A done run: where its work ended up, which on a forge is its pull
-/// request. Merged while the issue is *In review*, closing the issue is
-/// what is left, and a person's to do.
-fn done(work: &Work, around: Around<'_>) -> Next {
+/// request.
+fn done(work: &Work, pr: PrSeen<'_>) -> Next {
     let Some(forge) = &work.forge else {
         return row(
             Some("Look at the branch; close the issue when satisfied".into()),
@@ -229,7 +235,7 @@ fn done(work: &Work, around: Around<'_>) -> Next {
             &[Act::ShowTask],
         );
     }
-    match around.pr {
+    match pr {
         PrSeen::Unread => row(
             Some("Reading the pull request…".into()),
             None,
@@ -251,13 +257,10 @@ fn done(work: &Work, around: Around<'_>) -> Next {
                 Some(Act::OpenPullRequest),
                 &[],
             ),
-            PrState::Merged => {
-                let primary = around.in_review.then_some(Act::MarkDone);
-                match work.removal_offered(Some(pr)) {
-                    true => row(None, primary, &[Act::RemoveWorktree]),
-                    false => row(None, primary, &[]),
-                }
+            PrState::Merged if work.removal_offered(Some(pr)) => {
+                row(None, None, &[Act::RemoveWorktree])
             }
+            PrState::Merged => row(None, None, &[]),
             PrState::Closed => row(
                 Some(
                     "The pull request was closed unmerged: reopen the pull request, not the issue"
