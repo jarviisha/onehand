@@ -13,12 +13,11 @@ use gpui::{
     App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::progress::ProgressCircle;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
+use onehand_ui::Action;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
@@ -81,7 +80,7 @@ impl Composer {
         let add = {
             let session = session.clone();
             chip("add", add_open, cx)
-                .child(Icon::new(crate::icons::Icon::PlusLight).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 // Named whether or not its menu is open; the tooltip only
                 // stands down over the menu.
                 .accessibility_label(
@@ -96,7 +95,7 @@ impl Composer {
         };
         let add = self.opens_menu(Overlay::Add, add);
         let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.theme().ring;
+        let drop_ring = cx.palette().ring;
 
         div()
             .v_flex()
@@ -105,9 +104,9 @@ impl Composer {
             .p_1p5()
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.theme().input)
+            .border_color(cx.palette().input)
             .shadow(lift.clone())
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.palette().radius_lg)
             // Held always, so the card's keys reach the input wherever the
             // caret is in the prompt. The list context below is the one that
             // comes and goes.
@@ -152,9 +151,7 @@ impl Composer {
                     // The whole field's area takes the caret, not only its
                     // first line.
                     .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.focus(window, cx));
+                        composer.state.focus(window, cx);
                     }))
                     // Claimed only while a list is open, because this is what
                     // takes the arrow keys away from the caret: with nothing to
@@ -188,7 +185,7 @@ impl Composer {
                     // text area draws no fill of its own.
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.theme().transparent)
+                            .bg(cx.palette().transparent)
                             .border_0()
                             .on_paste({
                                 let composer = cx.entity().downgrade();
@@ -316,7 +313,7 @@ impl Composer {
                 .flex_shrink_1()
                 .min_w_0()
                 .accessibility_label(format!("Branch: {line}"))
-                .child(Icon::new(crate::icons::Icon::GitBranch).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_chrome())
                 .child(chip_text(line))
                 .dropdown_caret(true)
                 .when(!branch_open, |chip| {
@@ -392,16 +389,16 @@ impl Composer {
 /// its accessible name and, while no menu of its own is `open`, its tooltip.
 pub(in crate::chat) fn status_chip(
     id: &'static str,
-    mark: Icon,
+    mark: onehand_ui::Glyph,
     counts: Vec<(Option<crate::chat::pane::SessionSignal>, usize)>,
     name: String,
     open: bool,
     cx: &App,
-) -> Button {
-    let muted = cx.theme().muted_foreground;
+) -> Action {
+    let muted = cx.palette().muted_foreground;
     chip(id, false, cx)
         .gap_1p5()
-        .child(mark.small().text_color(muted))
+        .child(mark.beside_chrome().text_color(muted))
         .children(counts.into_iter().map(|(signal, n)| {
             div()
                 .h_flex()
@@ -435,7 +432,7 @@ fn mode_action_chip(
         .flex_shrink_1()
         .min_w_0()
         .accessibility_label(format!("Mode: {label}"))
-        .child(Icon::new(crate::icons::Icon::Shield).small())
+        .child(onehand_ui::glyph(onehand_ui::Icon::Shield).beside_chrome())
         .child(chip_text(label))
         .dropdown_caret(true)
         // The mode has a key that steps through it, which its tooltip says.
@@ -467,8 +464,8 @@ fn control_chip(
             .flex_shrink_1()
             .min_w_0()
             .child(
-                Icon::new(gpui_component::IconName::Bot)
-                    .small()
+                onehand_ui::glyph(onehand_ui::Icon::Bot)
+                    .beside_chrome()
                     .text_color(crate::theme::status_ink(cx).warning),
             )
             .child(chip_text("Controls onehand"))
@@ -491,11 +488,12 @@ fn meter_view(index: usize, meter: Meter, cx: &App) -> impl IntoElement + use<> 
         Level::Danger => crate::theme::status_ink(cx).danger,
     };
     let tip = SharedString::from(meter.tip);
-    let ring = ProgressCircle::new(("meter-ring", index))
-        .small()
-        .color(ink)
-        .value(meter.percent.map_or(100., f32::from))
-        .accessibility_label(meter.label);
+    let ring = onehand_ui::progress_ring(
+        ("meter-ring", index),
+        meter.percent.map_or(100., f32::from),
+        ink,
+        meter.label,
+    );
     div()
         .id(("meter", index))
         .h_flex()
@@ -507,17 +505,17 @@ fn meter_view(index: usize, meter: Meter, cx: &App) -> impl IntoElement + use<> 
         .child(ring)
         .children(meter.percent.map(|percent| format!("{percent}%")))
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(tip.clone()).build(window, cx)
+            onehand_ui::Tip::new(tip.clone()).build(window, cx)
         }))
 }
 
 /// Fast mode's mark: the muted ink at rest, the warning ink while fast.
-pub(in crate::chat) fn bolt(lit: bool, cx: &App) -> Icon {
-    Icon::new(crate::icons::Icon::Zap)
-        .small()
+pub(in crate::chat) fn bolt(lit: bool, cx: &App) -> onehand_ui::Glyph {
+    onehand_ui::glyph(onehand_ui::Icon::Zap)
+        .beside_chrome()
         .text_color(match lit {
             true => crate::theme::status_ink(cx).warning,
-            false => cx.theme().muted_foreground,
+            false => cx.palette().muted_foreground,
         })
 }
 
@@ -592,7 +590,7 @@ fn send_controls(
 ) -> gpui::Div {
     use onehand_core::chat::SubmitBlock;
 
-    fn control(id: &'static str) -> Button {
+    fn control(id: &'static str) -> Action {
         crate::controls::action(id)
     }
 
@@ -624,7 +622,7 @@ fn send_controls(
         true => control("send").short_icon().secondary(),
         false => control("send").primary().short_icon(),
     }
-    .icon(Icon::new(crate::icons::Icon::ArrowUpLight))
+    .icon(onehand_ui::glyph(onehand_ui::Icon::ArrowUpLight))
     // Named apart from its tooltip, which teaches the keys, and kept while it
     // refuses, which only says why.
     .accessibility_label("Send");

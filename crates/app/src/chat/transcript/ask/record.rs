@@ -78,7 +78,7 @@ pub(super) fn ask_record(
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .text_color(cx.theme().muted_foreground)
+                                    .text_color(cx.palette().muted_foreground)
                                     .child(question),
                             )
                             .child(
@@ -141,6 +141,5 @@ pub(super) fn ask_pairs(a: &AskItem) -> Vec<(SharedString, SharedString)> {
 
 /// The mark on a row that is about the person rather than the agent.
 pub(in crate::chat::transcript) fn user_icon() -> SharedString {
-    use gpui_component::IconNamed as _;
-    IconName::User.path()
+    Icon::User.path()
 }

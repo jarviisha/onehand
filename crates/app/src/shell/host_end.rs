@@ -5,9 +5,9 @@
 use super::Shell;
 use super::confirm::Confirm;
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::HostName;
+use onehand_ui::Overlays as _;
 
 impl Shell {
     /// *End on <host>…* on session `uid`: the host session it watches, once
@@ -21,7 +21,7 @@ impl Shell {
         let label = self.session_label(uid, cx);
         match self.window.workspace.watched_on(uid) {
             Some((host, session)) => self.ask_end_on_host(host, session, label, window, cx),
-            None => window.push_notification(
+            None => window.toast(
                 crate::toast::info(format!("{label} has not started on its host yet")),
                 cx,
             ),

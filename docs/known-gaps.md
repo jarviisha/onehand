@@ -13,7 +13,7 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   started does, a configuration failure whose way out is *Retry with current settings*.
 - **Some status words and the focus ring fall under WCAG AA.** The status hues and the ring are
   the library's, which the app's palette leaves alone. For text: status ink, a tint's words and a
-  diff line's sign on some surfaces they land on, held at `HUE_INK` in `crates/app/src/theme.rs`.
+  diff line's sign on some surfaces they land on, held at `HUE_INK` in `crates/ui/src/palette/setup.rs`.
   For a control: the focus ring, the library's grey. Fixing them means giving the palette hues
   and a ring of its own.
 - **Some window behaviour has no automated test**: Settings' drafts kept across leaving the page,

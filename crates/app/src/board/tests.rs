@@ -373,10 +373,7 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
         let task = onehand_core::task::Task::new("busy".into(), template, brief, setup);
         crate::task::hold_place(task, handle, cx);
     });
-    let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
-        cx.update(|window, cx| window.notifications(cx).len())
-    };
+    let notes = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
     let before = notes(cx);
     place(&id, 4, Some("todo"), None, cx);
     assert_eq!(notes(cx), before + 1, "said");
@@ -407,10 +404,7 @@ fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContex
     let (id, store, _, cx) = open_board("add-on-column", 75, worked_todo(), cx);
     until(cx, |_| !file_of(&store, &id).is_empty());
     let before = file_of(&store, &id);
-    let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
-        cx.update(|window, cx| window.notifications(cx).len())
-    };
+    let notes = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
     let said = notes(cx);
     let i = id.clone();
     cx.update(|window, cx| crate::board::add(&i, 4, window, cx));

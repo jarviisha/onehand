@@ -10,9 +10,10 @@ use gpui::{
     App, Context, InteractiveElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::scroll::ScrollbarMode;
-use gpui_component::{ActiveTheme, StyledExt, ThemeStyled as _};
 use onehand_core::completion::TriggerKind;
+use onehand_ui::FloatingSurface as _;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// The least room a list is ever given, however short the panel is.
 ///
@@ -107,7 +108,7 @@ pub(super) fn edge_scrolled(
         // Only over a list that runs past its box: on one that fits, the
         // thumb filled the whole track and said nothing but "a bar".
         .when(scrolls, |list| {
-            list.child(onehand_ui::scrollbar(scroll).mode(ScrollbarMode::Always))
+            list.child(onehand_ui::scrollbar(scroll).always_shown())
         })
 }
 
@@ -160,8 +161,8 @@ pub(crate) fn popup_surface(cx: &App) -> gpui::Div {
     div()
         .v_flex()
         .w_full()
-        .popover_style(cx)
-        .rounded(cx.theme().radius_lg)
+        .floating_surface(cx)
+        .rounded(cx.palette().radius_lg)
         .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
         .p(POPUP_INSET)
 }
@@ -565,7 +566,7 @@ pub(super) fn more_text(cx: &App) -> gpui::Div {
         .items_center()
         .px_2()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
 }
 
 /// The popup's one pinned row: what this list is, held above the scroll with a
@@ -579,9 +580,9 @@ pub(super) fn popup_header(title: SharedString, cx: &App) -> gpui::Div {
         .pb_1()
         .mb_1()
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(title)
 }
 
@@ -622,7 +623,7 @@ fn group_label(text: &str, cx: &App) -> gpui::Div {
         .px_2()
         .pb_1()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text.to_string())
 }
 
@@ -634,5 +635,5 @@ fn notice(cx: &App) -> gpui::Div {
         .items_center()
         .px_2()
         .min_h(ROW_H)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
 }

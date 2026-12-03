@@ -9,15 +9,15 @@ use crate::chat::viewport::{self};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Short as _;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, Entity, IntoElement, ListState, ParentElement, SharedString, Styled, Window, div,
     list, px,
 };
-use gpui_component::spinner::Spinner;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::{Link, TranscriptItemId};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 impl ChatPane {
@@ -67,9 +67,9 @@ impl ChatPane {
                 .p_1p5()
                 .bg(crate::theme::raised(cx))
                 .border_1()
-                .border_color(cx.theme().input)
+                .border_color(cx.palette().input)
                 .shadow(crate::theme::composer_lift(cx))
-                .rounded(cx.theme().radius_lg)
+                .rounded(cx.palette().radius_lg)
                 .children(lines)
                 .into_any_element()
         }));
@@ -167,14 +167,14 @@ impl ChatPane {
                 .gap_2()
                 .w_full()
                 .text_size(crate::tokens::CHROME_TEXT)
-                .text_color(cx.theme().muted_foreground)
-                .child(Spinner::new().small())
+                .text_color(cx.palette().muted_foreground)
+                .child(onehand_ui::spinner().beside_chrome())
                 .child(div().flex_1().min_w_0().truncate().child(status))
                 .child(
                     div()
                         .flex_none()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child("Send waits until it is up"),
                 ),
         )
@@ -190,7 +190,7 @@ impl ChatPane {
         let queued = self.active_chat(cx)?.queued.as_ref()?;
         let line = SharedString::from(onehand_core::chat::first_line_trunc(&queued.text, 80));
         let count = queued.attachments.len();
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         Some(
             div()
                 .h_flex()
@@ -230,7 +230,7 @@ impl ChatPane {
                     crate::controls::action("drop-queued")
                         .quiet_icon(false, cx)
                         .short_icon()
-                        .icon(Icon::new(IconName::Close))
+                        .icon(onehand_ui::glyph(Icon::Close))
                         .named("Remove from the queue")
                         .on_click(cx.listener(|pane: &mut Self, _, _, cx| {
                             if let Some(session) = pane.session() {
@@ -259,7 +259,7 @@ const PEEK_INSET: f32 = 0.75;
 /// edge only, on the cards' own fill and inset a share of the gutter per
 /// place, so the stack reads as cards behind cards.
 fn peek(depth: usize, cx: &App) -> gpui::AnyElement {
-    let theme = cx.theme();
+    let theme = cx.palette();
     div()
         .h(PEEK_H)
         .mx(gpui::rems(STACK_GUTTER.0 * PEEK_INSET * depth as f32))
@@ -562,11 +562,11 @@ impl ChatPane {
                     .child(div().absolute().bottom(cut).left_0().right_0().h(SMOKE).bg(
                         gpui::linear_gradient(
                             180.,
-                            gpui::linear_color_stop(cx.theme().background.alpha(0.), 0.),
+                            gpui::linear_color_stop(cx.palette().background.alpha(0.), 0.),
                             // Solid a little before the end, so the last of
                             // the text is gone by the time the clip takes
                             // it rather than exactly as it does.
-                            gpui::linear_color_stop(cx.theme().background, 0.9),
+                            gpui::linear_color_stop(cx.palette().background, 0.9),
                         ),
                     ))
                     // Over the transcript rather than in a row of its own: a
@@ -597,8 +597,8 @@ impl ChatPane {
                                     // scrolling beneath cannot show through
                                     // its corners.
                                     div()
-                                        .rounded(cx.theme().radius)
-                                        .bg(cx.theme().popover.alpha(1.))
+                                        .rounded(cx.palette().radius)
+                                        .bg(cx.palette().popover.alpha(1.))
                                         .shadow(crate::tokens::lift(cx))
                                         .child(
                                             // **The arrow alone**, a quiet
@@ -609,8 +609,8 @@ impl ChatPane {
                                             crate::controls::action("to-bottom")
                                                 .quiet_icon(false, cx)
                                                 .short_icon()
-                                                .rounded(cx.theme().radius)
-                                                .icon(Icon::new(IconName::ChevronDown))
+                                                .rounded(cx.palette().radius)
+                                                .icon(onehand_ui::glyph(Icon::ChevronDown))
                                                 .named("Jump to the latest activity")
                                                 .on_click(cx.listener(
                                                     |pane: &mut Self, _, _, cx| {
@@ -653,7 +653,7 @@ fn waiting_hint(what: SharedString, cx: &App) -> impl IntoElement + use<> {
                 .gap_2()
                 .text_size(crate::tokens::CHROME_TEXT)
                 .text_color(crate::theme::meta_ink(cx))
-                .child(Spinner::new().xsmall())
+                .child(onehand_ui::spinner().beside_meta())
                 .child(what),
         )
 }

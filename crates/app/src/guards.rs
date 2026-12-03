@@ -244,6 +244,9 @@ fn documents() -> Vec<(String, String)> {
 }
 
 #[cfg(test)]
+mod seam;
+
+#[cfg(test)]
 mod visual;
 
 #[cfg(test)]
@@ -418,7 +421,7 @@ mod tests {
     /// looks for `.name` across every source at once, so a field whose name is
     /// spelled elsewhere reads as live however dead it is. `StatusInk.danger`
     /// is the sharpest case here: strip every reader of it and five `.danger`
-    /// occurrences remain, from `cx.theme().danger` and the component library's
+    /// occurrences remain, from `cx.palette().danger` and the component library's
     /// own `.danger()` builder. `warning` keeps one that way and `success`
     /// none, so of the one struct in [`ui_sources`] that `dead_code` cannot
     /// reach, this covers one field of three.
@@ -972,18 +975,30 @@ mod tests {
     }
 
     /// A box is read as it is typed, through `onehand_ui::on_typed`, never on
-    /// the library's `InputEvent::Change`: an input method composing a word
+    /// its change event (`onehand_ui::BoxEvent::Change`, the library's
+    /// `InputEvent::Change` under it): an input method composing a word
     /// sends none, so a box read on it lagged behind every word typed in
     /// Vietnamese, and missed some for good. An exhaustive match keeps its
     /// arm, empty.
     #[test]
     fn a_box_is_read_as_typed_not_on_its_change_event() {
         // Named in pieces, so this guard does not find itself.
-        let change = ["InputEvent", "::Change"].concat();
+        let changes = [
+            ["BoxEvent", "::Change"].concat(),
+            ["InputEvent", "::Change"].concat(),
+        ];
         for (path, source) in ui_sources() {
+            // Where the library's event becomes the UI crate's own.
+            if path.ends_with("field/boxes.rs") {
+                continue;
+            }
             for line in source.lines() {
                 let code = line.trim_start();
-                if code.starts_with("//") || !code.contains(&change) {
+                let Some(change) = changes.iter().find(|change| code.contains(change.as_str()))
+                else {
+                    continue;
+                };
+                if code.starts_with("//") {
                     continue;
                 }
                 assert!(

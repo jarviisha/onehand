@@ -7,13 +7,11 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::{Shell, offload_refusal};
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
 use onehand_core::workspace::HostName;
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::rc::Rc;
 
@@ -28,11 +26,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
     let declared = crate::state::Shared::global(cx).settings.hosts.clone();
     let refusal = match &sending {
         Some(_) => Some("Sending the code".to_string()),
-        None => offload_refusal(
-            &host.read(cx).value(),
-            shell.busy_here(&draft.root, cx),
-            &declared,
-        ),
+        None => offload_refusal(&host.value(cx), shell.busy_here(&draft.root, cx), &declared),
     };
     let title = format!("Offload {} to a host", draft.label);
     // What it does while it does it: a first copy of a big project takes a
@@ -47,7 +41,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
     let weak = cx.entity().downgrade();
     let on_branch = draft.on_branch;
     // The branch named as it will be, from what *Host* says now.
-    let typed = host.read(cx).value().trim().to_string();
+    let typed = host.value(cx).trim().to_string();
     let branch = match typed.is_empty() {
         true => "a branch of its own".to_string(),
         false => onehand_core::host::offload::branch::branch_for(&HostName(typed)),
@@ -102,7 +96,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 .child(
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
-                        .text_color(gpui_component::ActiveTheme::theme(cx).muted_foreground)
+                        .text_color(onehand_ui::Paint::palette(cx).muted_foreground)
                         .child(about.clone()),
                 )
                 .child(field(

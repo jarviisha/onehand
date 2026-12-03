@@ -9,20 +9,20 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::shell::{Browse, Shell, Way};
-use gpui::Focusable as _;
 use gpui::SharedString;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement as _, Styled, WeakEntity, Window, div,
 };
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
-use gpui_component::{ActiveTheme as _, IconName, StyledExt as _};
 use onehand_core::config::{HostSpec, builds_only};
 use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
+use onehand_ui::Dialog;
+use onehand_ui::Icon;
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::TallIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
@@ -199,15 +199,13 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let refusal = match (&waiting, busy, way) {
         (Some(_), _, _) => Some(WAITING),
         (None, true, _) => Some(ATTACHING),
-        (None, false, Way::Folder) => add_refusal(&host.read(cx).value(), &folder.read(cx).value()),
-        (None, false, Way::Clone) => clone_refusal(
-            &host.read(cx).value(),
-            &repo.read(cx).value(),
-            &folder.read(cx).value(),
-        ),
+        (None, false, Way::Folder) => add_refusal(&host.value(cx), &folder.value(cx)),
+        (None, false, Way::Clone) => {
+            clone_refusal(&host.value(cx), &repo.value(cx), &folder.value(cx))
+        }
     };
     let declared = crate::state::Shared::global(cx).settings.hosts.clone();
-    let only_builds = builds_only(&host.read(cx).value(), &declared).map(SharedString::from);
+    let only_builds = builds_only(&host.value(cx), &declared).map(SharedString::from);
     let refusal = refusal.map(SharedString::from).or(only_builds.clone());
     let (folder_label, folder_about) = match way {
         Way::Folder => ("Folder", "The project's folder on that host, from /"),
@@ -220,7 +218,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         Way::Clone => "Clone",
     };
     let danger = crate::theme::status_ink(cx).danger;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // What it waits on, said where its failures are, with what ends it.
     // Only while the host is waited on for some: once the wait ends, the
     // form is attaching again.
@@ -232,7 +230,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let (choices, more_hosts) = host_choices(draft.aliases.clone(), shell.used_hosts(), &declared);
     let shell = cx.entity().downgrade();
     let waits = waiting.is_some();
-    let browse_refusal = browse_refusal(&host.read(cx).value(), busy, draft.waiting.is_some())
+    let browse_refusal = browse_refusal(&host.value(cx), busy, draft.waiting.is_some())
         .map(SharedString::from)
         .or(only_builds);
     let browsing = draft.browse.as_ref().is_some_and(|browse| browse.loading);
@@ -426,7 +424,7 @@ pub(crate) fn host_menu(
         crate::controls::action("host-choices-trigger")
             .tall_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::ChevronDown)
+            .icon(Icon::ChevronDown)
             .named("Pick a host"),
         move |mut menu, _, _| {
             for host in &choices {
@@ -455,39 +453,24 @@ fn folder_list(
     shell: &WeakEntity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let ring = cx.theme().ring;
     let danger = crate::theme::status_ink(cx).danger;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let meta = |line: String| div().text_xs().text_color(muted).truncate().child(line);
     let listed = !browse.at.as_os_str().is_empty();
     let row = |id: usize, name: String, to: PathBuf| {
         let shell = shell.clone();
-        onehand_ui::row(false, cx)
-            .id(("host-browse-row", id))
-            .h_flex()
-            .items_center()
-            .text_size(onehand_ui::tokens::CHROME_TEXT)
-            // A tab stop, `Enter` opening it as a press does, ringed for the
-            // keyboard only.
-            .when_some(focus.get(id), |row, focus| row.track_focus(focus))
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(|row| row.border_color(ring))
-            .child(div().min_w_0().truncate().child(name))
-            // The dialog binds `Enter` to its own confirm, which runs before a
-            // focused row's keyboard press; taking that action here, under
-            // it, opens the row instead.
-            .on_action({
-                let (shell, to) = (shell.clone(), to.clone());
-                move |_: &gpui_component::dialog::Confirm, window, cx| {
-                    let to = to.clone();
-                    let _ = shell.update(cx, |shell, cx| shell.browse_to(to, window, cx));
-                }
-            })
-            .on_click(move |_: &ClickEvent, window, cx| {
+        // A tab stop, `Enter` opening it as a press does (the dialog's own
+        // Enter included), ringed for the keyboard only.
+        let focus = focus.get(id).cloned().unwrap_or_else(|| cx.focus_handle());
+        let open = std::rc::Rc::new(
+            move |_: &ClickEvent, window: &mut gpui::Window, cx: &mut App| {
                 let to = to.clone();
                 let _ = shell.update(cx, |shell, cx| shell.browse_to(to, window, cx));
-            })
+            },
+        ) as onehand_ui::Press;
+        div()
+            .text_size(onehand_ui::tokens::CHROME_TEXT)
+            .child(onehand_ui::lead_row(format!("host-browse-row-{id}"), &focus, name).opens(open))
     };
     let up = browse
         .at

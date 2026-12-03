@@ -16,8 +16,6 @@ use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
@@ -28,6 +26,9 @@ use onehand_core::task::work::{
     read_pull_request_blocking,
 };
 use onehand_core::task::{Approval, PrRead};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -385,7 +386,7 @@ fn trail(
         crate::controls::action("task-more")
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More actions")
             .loading(waits)
             .refuses(empty.then_some("Nothing more to do with this task")),
@@ -430,10 +431,10 @@ fn fold_row(id: SharedString, open: bool, cx: &App) -> gpui::Stateful<gpui::Div>
         .items_center()
         .gap_2()
         .child(
-            Icon::new(chevron(open))
-                .xsmall()
+            onehand_ui::glyph(chevron(open))
+                .beside_meta()
                 .flex_none()
-                .text_color(cx.theme().muted_foreground),
+                .text_color(cx.palette().muted_foreground),
         )
 }
 
@@ -445,7 +446,7 @@ fn slot(text: String, cx: &App) -> gpui::Div {
         .h_flex()
         .justify_end()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text)
 }
 
@@ -483,7 +484,7 @@ fn facts(
         let (told, tip) = (named.clone(), format!("Show issue {named}"));
         crate::controls::action("task-issue")
             .link()
-            .xsmall()
+            .beside_meta()
             .label(named)
             .tooltip(tip)
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -498,7 +499,7 @@ fn facts(
         .items_start()
         .gap_1()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .children(issue.map(|link| div().flex_none().h_flex().gap_1().child(link).child("·")))
         .child(div().flex_1().min_w_0().child(row_said(row, page)))
 }
@@ -601,7 +602,7 @@ fn pull_request_line(pr: &onehand_core::connector::PullRequest) -> gpui::Div {
     div().h_flex().min_w_0().child(
         crate::controls::action("task-pull-request")
             .link()
-            .xsmall()
+            .beside_meta()
             .max_w_full()
             .label(said.clone())
             .tooltip(format!(
@@ -620,7 +621,7 @@ fn review_card(
     review: &UnderReview,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let open = open_session("task-review-open", row, cx).map(IntoElement::into_any_element);
     let (shown, left_out) = last_lines(&review.answer, ANSWER_LINES);
     let said = match review.answer.trim().is_empty() {
@@ -642,7 +643,7 @@ fn review_card(
     };
     let (on_read, revised, pressed, read) =
         (task.to_string(), approval.clone(), approval, review.clone());
-    let answer_row = |button: gpui_component::button::Button, said: String| {
+    let answer_row = |button: onehand_ui::Action, said: String| {
         div()
             .h_flex()
             .gap_2()
@@ -659,7 +660,7 @@ fn review_card(
             .items_center()
             .gap_2()
             .text_color(warning)
-            .child(Icon::new(IconName::TriangleAlert).small())
+            .child(onehand_ui::glyph(Icon::TriangleAlert).beside_chrome())
             .child("Awaiting approval"),
         None,
         open,
@@ -706,7 +707,7 @@ fn out_of_time_card(
     at: onehand_core::workflow::ApprovalAt,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let open = open_session("task-out-of-time-open", row, cx).map(IntoElement::into_any_element);
     let pressed = Approval {
         task: task.to_string(),
@@ -721,7 +722,7 @@ fn out_of_time_card(
             .items_center()
             .gap_2()
             .text_color(warning)
-            .child(Icon::new(IconName::TriangleAlert).small())
+            .child(onehand_ui::glyph(Icon::TriangleAlert).beside_chrome())
             .child("Out of time"),
         None,
         open,
@@ -775,16 +776,16 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
 fn muted_line(text: &str, cx: &App) -> gpui::AnyElement {
     div()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text.to_string())
         .into_any_element()
 }
 
 /// The chevron of something that opens: down while it is open.
-fn chevron(open: bool) -> IconName {
+fn chevron(open: bool) -> Icon {
     match open {
-        true => IconName::ChevronDown,
-        false => IconName::ChevronRight,
+        true => Icon::ChevronDown,
+        false => Icon::ChevronRight,
     }
 }
 

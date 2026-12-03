@@ -1,6 +1,6 @@
 //! What an issue's body says about its priority, and how hard that presses.
 
-use gpui_component::IconName;
+use onehand_ui::Icon;
 
 /// How hard a priority presses: 2 for one that cannot wait, 1 for a high
 /// one, -1 for a low one and 0 for the rest, read off its words whatever the
@@ -25,11 +25,11 @@ fn urgency(priority: &str) -> i8 {
 
 /// A priority's mark beside a title: up for one that presses, down for a
 /// low one, level for the rest.
-pub(in crate::view) fn priority_icon(priority: &str) -> IconName {
+pub(in crate::view) fn priority_icon(priority: &str) -> Icon {
     match urgency(priority) {
-        1.. => IconName::ArrowUp,
-        ..0 => IconName::ArrowDown,
-        0 => IconName::Minus,
+        1.. => Icon::ArrowUp,
+        ..0 => Icon::ArrowDown,
+        0 => Icon::Minus,
     }
 }
 

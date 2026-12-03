@@ -10,7 +10,6 @@
 use super::{FocusedPanel, Shell, workbench_slot};
 use crate::tokens::BAR_H;
 use gpui::{Context, Focusable as _, Rems, Window, px, rems};
-use gpui_component::dock::DockPlacement;
 
 /// The conversation's minimum beside a dock, before its zoom.
 const CHAT_MIN: Rems = rems(30.);
@@ -102,8 +101,7 @@ impl Shell {
             return;
         }
         let rem = f32::from(window.rem_size());
-        let dock = self.dock.read(cx);
-        let avail = rems(f32::from(dock.bounds().size.width) / rem);
+        let avail = rems(f32::from(self.dock.size_drawn(cx).width) / rem);
         // Nothing measured yet: the first frame has no bounds to share. An
         // open Workbench asks for the next one, so its width lands once the
         // area is laid out rather than whenever something else redraws.
@@ -113,7 +111,7 @@ impl Shell {
             }
             return;
         }
-        let Some(size) = workbench_slot::width(dock, cx) else {
+        let Some(size) = self.dock.workbench_width(cx) else {
             return;
         };
         let open = self.workbench_open(cx);
@@ -164,9 +162,7 @@ impl Shell {
             let width = px(width.0 * rem);
             // Every frame, guarded inside: the conversation's slot is sized to
             // what the centre leaves, and a resized window moves that.
-            self.dock.update(cx, |dock, cx| {
-                workbench_slot::set_width(dock, width, window, cx)
-            });
+            self.dock.set_workbench_width(width, window, cx);
             self.workbench_drawn = Some(width);
         }
         let focus_now = next == Presentation::WorkbenchFocus;
@@ -198,14 +194,13 @@ impl Shell {
     /// The dragged height is tracked as the Workbench's width is: a height the
     /// dock reports that is not the one this last drew is a drag.
     pub(super) fn apply_terminal_height(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dock = self.dock.read(cx);
-        let Some(size) = dock.dock_size(DockPlacement::Bottom) else {
+        let Some(size) = self.dock.size(onehand_ui::Side::Bottom, cx) else {
             // Unmounted: the next mount starts from the height wanted.
             self.terminal_drawn = None;
             return;
         };
         let rem = f32::from(window.rem_size());
-        let area = rems(f32::from(dock.bounds().size.height) / rem);
+        let area = rems(f32::from(self.dock.size_drawn(cx).height) / rem);
         // Nothing measured yet, or the terminal filling the window.
         if area.0 <= 0. || self.app_maximized.is_some() {
             return;
@@ -222,9 +217,8 @@ impl Shell {
         let wanted = rems(self.window.workspace.layout.terminal_h / rem);
         let height = px(terminal_height(wanted, area).0 * rem);
         if size != height {
-            self.dock.update(cx, |dock, cx| {
-                dock.set_dock_size(DockPlacement::Bottom, height, window, cx)
-            });
+            self.dock
+                .set_size(onehand_ui::Side::Bottom, height, window, cx);
         }
         self.terminal_drawn = Some(height);
     }

@@ -6,14 +6,15 @@
 use super::{ChatPane, ChatPaneEvent, StartIn};
 use crate::chat::composer::Draft;
 use crate::controls::text_input;
-use gpui::Focusable as _;
 use gpui::InteractiveElement as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::Locked as _;
+use onehand_ui::Paint;
+use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
 use std::path::{Path, PathBuf};
 
@@ -43,23 +44,16 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 /// One under the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
-    trigger: gpui_component::button::Button,
+    trigger: onehand_ui::Action,
     whole: impl Into<SharedString>,
     above: bool,
-    build: impl Fn(
-        gpui_component::menu::PopupMenu,
-        &mut Window,
-        &mut Context<gpui_component::menu::PopupMenu>,
-    ) -> gpui_component::menu::PopupMenu
-    + 'static,
-) -> gpui_component::popover::Popover {
+    build: impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static,
+) -> onehand_ui::MenuBelow {
     let id = id.into();
     let marked = id.to_string();
     let trigger = trigger
         .tooltip(whole)
-        .when(above, |chip| {
-            chip.tooltip_placement(gpui_component::Placement::Bottom)
-        })
+        .when(above, |chip| chip.tip_below())
         .debug_selector(move || marked)
         .flex_shrink_1()
         .min_w_0();
@@ -98,7 +92,7 @@ impl ChatPane {
         let Some(root) = self.page_root() else {
             return;
         };
-        let branch = self.page_branch.read(cx).value().to_string();
+        let branch = self.page_branch.value(cx).to_string();
         let kept = self.page_drafts.entry(root).or_default();
         kept.text = draft;
         kept.branch = branch;
@@ -184,8 +178,7 @@ impl ChatPane {
         };
         self.composer
             .update(cx, |composer, cx| composer.restore_draft(text, window, cx));
-        self.page_branch
-            .update(cx, |input, cx| input.set_value(branch, window, cx));
+        self.page_branch.set_value(branch, window, cx);
     }
 
     /// Pick where the page on screen starts its session, and which agent
@@ -241,8 +234,7 @@ impl ChatPane {
         if self.page_root().as_deref() == Some(root) {
             self.composer
                 .update(cx, |composer, cx| composer.clear(window, cx));
-            self.page_branch
-                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.page_branch.set_value("", window, cx);
         }
         cx.notify();
     }
@@ -262,7 +254,7 @@ impl ChatPane {
             .page_drafts
             .get(&root)
             .and_then(|kept| kept.continuing.clone());
-        let branch = self.page_branch.read(cx).value().trim().to_string();
+        let branch = self.page_branch.value(cx).trim().to_string();
         let agent = self.page_agent(&root, cx);
         let kept = self.page_drafts.entry(root.clone()).or_default();
         kept.failure = None;
@@ -336,7 +328,7 @@ impl ChatPane {
                     div()
                         .min_w_0()
                         .truncate()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(format!("Continues “{}”", carried.title)),
                 )
                 .child(onehand_ui::labelled_toggle(
@@ -359,8 +351,8 @@ impl ChatPane {
                 .child(
                     crate::controls::action("page-continuing-drop")
                         .short_icon()
-                        .ghost()
-                        .icon(gpui_component::Icon::new(gpui_component::IconName::Close))
+                        .quiet(cx)
+                        .icon(onehand_ui::glyph(onehand_ui::Icon::Close))
                         .tooltip("Start fresh instead")
                         .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {
                             if let Some(kept) = pane.page_drafts.get_mut(&drop_at) {
@@ -409,7 +401,7 @@ impl ChatPane {
             return Some(block.hint().into());
         }
         if kept.is_some_and(|kept| kept.start == StartIn::NewWorktree) {
-            let branch = self.page_branch.read(cx).value();
+            let branch = self.page_branch.value(cx);
             if let Err(why) = onehand_core::worktree::validate_branch(branch.trim()) {
                 return Some(why.into());
             }
@@ -502,8 +494,8 @@ impl ChatPane {
         let busy = kept.and_then(|kept| kept.busy.clone());
         let failure = kept.and_then(|kept| kept.failure.clone());
         let ink = crate::theme::status_ink(cx);
-        let muted = cx.theme().muted_foreground;
-        let branch = self.page_branch.read(cx).value().trim().to_string();
+        let muted = cx.palette().muted_foreground;
+        let branch = self.page_branch.value(cx).trim().to_string();
         let invalid = (start == StartIn::NewWorktree && !branch.is_empty())
             .then(|| onehand_core::worktree::validate_branch(&branch).err())
             .flatten();
@@ -523,7 +515,7 @@ impl ChatPane {
                         .debug_selector(|| "page-branch".into())
                         .w(BRANCH_FIELD_W)
                         .min_w_0()
-                        .child(text_input(&self.page_branch, cx).disabled(locked)),
+                        .child(text_input(&self.page_branch, cx).locked(locked)),
                 )
             });
         let (cards, cost) = self.page_cards_chip(root, cx).unzip();
@@ -713,9 +705,7 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.page_branch.update(cx, |input, cx| {
-            input.set_value(branch.to_string(), window, cx)
-        });
+        self.page_branch.set_value(branch.to_string(), window, cx);
     }
 
     /// Why the last send from `root`'s page started nothing.

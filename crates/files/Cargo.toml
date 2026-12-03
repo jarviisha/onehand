@@ -13,7 +13,6 @@ onehand-workbench = { path = "../workbench" }
 onehand-ui = { path = "../ui" }
 onehand-core = { path = "../core" }
 gpui.workspace = true
-gpui-component.workspace = true
 
 [dev-dependencies]
 # `TestAppContext`, to drive the view the way the panel does.

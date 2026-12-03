@@ -11,9 +11,9 @@
 
 use crate::state::Shared;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Global};
-use gpui_component::WindowExt as _;
 use onehand_core::schedule::drive::{Effect, Input, ScheduleDrive, Signal};
 use onehand_core::schedule::{self, Schedule};
+use onehand_ui::Overlays as _;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -133,7 +133,7 @@ fn perform(effects: Vec<Effect<AnyWindowHandle>>, cx: &mut App) {
                     false => "Switching the schedule off",
                 };
                 let _ = window.update(cx, |_, window, cx| {
-                    window.push_notification(crate::toast::failed(doing, why), cx);
+                    window.toast(crate::toast::failed(doing, why), cx);
                 });
             }
             Effect::Signal(Signal::Log(said)) => eprintln!("onehand: {said}"),

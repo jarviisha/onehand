@@ -1,11 +1,16 @@
 //! The text fields every crate draws, and a setting stacked over its field.
 
-use crate::tokens;
-use gpui::{
-    AnyElement, App, Div, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+mod boxes;
+
+pub use boxes::{
+    BoxEvent, CodeBuffer, INPUT_CONTEXT, TextArea, TextAreaSpec, TextBox, TextBoxSpec,
+    code_buffer_view,
 };
-use gpui_component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
+
+use crate::tokens;
+use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
+use gpui_component::input::{Input, Textarea};
+use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A text field as the library draws it, edged in `input`, at the theme's
 /// corner: the corner [`action`](crate::action) gives a button, so a field and
@@ -15,10 +20,12 @@ use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt a
 ///
 /// Here rather than in the app for the reason [`action`](crate::action) is: a feature crate draws
 /// fields too, and one wrapper is one place for the corner to hold.
-pub fn text_input(state: &Entity<InputState>, cx: &App) -> Input {
-    Input::new(state)
-        .rounded(cx.theme().radius)
-        .focus_bordered(false)
+pub fn text_input(field: &TextBox, cx: &App) -> Field {
+    Field(
+        Input::new(&field.0)
+            .rounded(cx.theme().radius)
+            .focus_bordered(false),
+    )
 }
 
 /// One setting, stacked: its name, a line about it in meta text, and the
@@ -60,14 +67,16 @@ pub fn field(
 /// A search field: a [`text_input`] led by the search mark and ended by the
 /// library's clear button, so every search in the app and its feature crates is one
 /// shape. The caller sizes it, as it would a field.
-pub fn search_input(state: &Entity<InputState>, cx: &App) -> Input {
-    text_input(state, cx)
-        .prefix(
-            Icon::new(IconName::Search)
-                .small()
-                .text_color(cx.theme().muted_foreground),
-        )
-        .cleanable(true)
+pub fn search_input(field: &TextBox, cx: &App) -> Field {
+    text_input(field, cx).map(|input| {
+        input
+            .prefix(
+                crate::glyph(crate::Icon::Search)
+                    .beside_chrome()
+                    .text_color(cx.theme().muted_foreground),
+            )
+            .cleanable(true)
+    })
 }
 
 /// A field of several lines, at the corner [`text_input`] gives a field of
@@ -78,14 +87,121 @@ pub fn search_input(state: &Entity<InputState>, cx: &App) -> Input {
 /// way to keep them while dropping its focus ring; a caller whose card or well
 /// is the field takes them off with `.bg(transparent)` and `.border_0()`, and
 /// a disabled one takes [`disabled_field_fill`].
-pub fn text_area(state: &Entity<TextareaState>, cx: &App) -> Textarea {
+pub fn text_area(field: &TextArea, cx: &App) -> AreaField {
     let theme = cx.theme();
-    Textarea::new(state)
-        .appearance(false)
-        .bg(theme.input_background())
-        .border_1()
-        .border_color(theme.input)
-        .rounded(theme.radius)
+    AreaField(
+        Textarea::new(&field.0)
+            .appearance(false)
+            .bg(theme.input_background())
+            .border_1()
+            .border_color(theme.input)
+            .rounded(theme.radius),
+    )
+}
+
+/// An Escape a focused field had no use for, on its way out to what holds
+/// the field.
+pub struct FieldEscape;
+
+/// Hearing an Escape a focused field let pass.
+pub trait OnFieldEscape: gpui::InteractiveElement + Sized {
+    /// What an Escape a field inside had no use for runs, on its way out.
+    fn on_field_escape(
+        self,
+        heard: impl Fn(&FieldEscape, &mut gpui::Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_action(move |_: &gpui_component::input::Escape, window, cx| {
+            heard(&FieldEscape, window, cx)
+        })
+    }
+}
+
+impl<E: gpui::InteractiveElement> OnFieldEscape for E {}
+
+/// A box of one line drawn: what [`text_input`] and [`search_input`] make.
+#[derive(gpui::IntoElement)]
+pub struct Field(Input);
+
+impl Field {
+    fn map(self, f: impl FnOnce(Input) -> Input) -> Self {
+        Self(f(self.0))
+    }
+
+    pub(crate) fn map_input(self, f: impl FnOnce(Input) -> Input) -> Self {
+        self.map(f)
+    }
+
+    /// Its fill, edge and corner left off, for a box a bar's own lines frame
+    /// (the Issues tab's filter bar).
+    pub fn unframed(self) -> Self {
+        self.map(|input| input.appearance(false))
+    }
+
+    /// The key that reaches it, shown at its end.
+    pub fn key_at_end(self, key: gpui::Keystroke) -> Self {
+        self.map(|input| input.suffix(gpui_component::kbd::Kbd::new(key)))
+    }
+
+    /// A clear button at its end, for a box a person empties often.
+    pub fn with_clear(self) -> Self {
+        self.map(|input| input.cleanable(true))
+    }
+
+    /// A search with no clear button, where the bar it sits in clears it
+    /// another way.
+    pub fn without_clear(self) -> Self {
+        self.map(|input| input.cleanable(false))
+    }
+}
+
+impl gpui::Styled for Field {
+    fn style(&mut self) -> &mut gpui::StyleRefinement {
+        gpui::Styled::style(&mut self.0)
+    }
+}
+
+impl gpui::RenderOnce for Field {
+    fn render(self, _: &mut gpui::Window, _: &mut App) -> impl IntoElement {
+        self.0
+    }
+}
+
+/// A field of several lines drawn: what [`text_area`] makes.
+#[derive(gpui::IntoElement)]
+pub struct AreaField(Textarea);
+
+impl AreaField {
+    /// What a paste into it runs, before the library puts the pasted text in.
+    pub fn on_paste(
+        self,
+        paste: impl Fn(&gpui::ClipboardItem, &mut gpui::Window, &mut App) -> bool + 'static,
+    ) -> Self {
+        Self(self.0.on_paste(paste))
+    }
+}
+
+impl crate::Locked for Field {
+    fn locked(self, locked: bool) -> Self {
+        self.map(|input| input.disabled(locked))
+    }
+}
+
+impl crate::Locked for AreaField {
+    fn locked(self, locked: bool) -> Self {
+        Self(self.0.disabled(locked))
+    }
+}
+
+impl gpui::Styled for AreaField {
+    fn style(&mut self) -> &mut gpui::StyleRefinement {
+        gpui::Styled::style(&mut self.0)
+    }
+}
+
+impl gpui::RenderOnce for AreaField {
+    fn render(self, _: &mut gpui::Window, _: &mut App) -> impl IntoElement {
+        self.0
+    }
 }
 
 /// The fill the library gives a disabled field, for a [`text_area`], whose
@@ -95,67 +211,67 @@ pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
     cx.theme().input.mix_oklab(cx.theme().transparent, 0.8)
 }
 
-/// A text box whose words can be read, whichever kind it is.
-pub trait Typed: 'static {
-    /// What the box holds now, a word an input method is composing included:
-    /// the box's own rope, whose clone shares its text, so a box observed at
-    /// every blink of its caret copies nothing, an editor's whole file
-    /// included.
-    fn typed(&self) -> gpui_component::Rope;
+/// What a box holds at one moment, to tell whether it changed: cheap to keep
+/// and compare, the box's own text shared rather than copied.
+#[derive(Clone, PartialEq)]
+pub struct Typing(gpui_component::Rope);
+
+/// A box whose words can be read, whichever kind it is.
+pub trait Typed: Clone + 'static {
+    /// What the box holds now, a word an input method is composing included.
+    fn typed(&self, cx: &App) -> Typing;
+
+    /// Call `changed` whenever the box notifies, with the box. The watch
+    /// holds the box only weakly, so it never keeps a dropped box alive.
+    fn observe<T: 'static>(
+        &self,
+        cx: &mut gpui::Context<T>,
+        changed: impl FnMut(&mut T, &Self, &mut gpui::Context<T>) + 'static,
+    ) -> gpui::Subscription;
+
+    /// [`Typed::observe`], with the window the box is drawn in.
+    fn observe_in<T: 'static>(
+        &self,
+        window: &mut gpui::Window,
+        cx: &mut gpui::Context<T>,
+        changed: impl FnMut(&mut T, &Self, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
+    ) -> gpui::Subscription;
 }
 
-impl Typed for InputState {
-    fn typed(&self) -> gpui_component::Rope {
-        self.text().clone()
-    }
-}
-
-impl Typed for TextareaState {
-    fn typed(&self) -> gpui_component::Rope {
-        self.text().clone()
-    }
-}
-
-impl Typed for gpui_component::input::EditorState {
-    fn typed(&self) -> gpui_component::Rope {
-        self.text().clone()
-    }
-}
-
-/// Call `typed` on `T` whenever what `state` holds changes, a word an input
-/// method is composing included. The library's `InputEvent::Change` comes
-/// only for text put in outright: a composed word, and the end of its
-/// composition, send none, so a box read on it lags behind every word typed
-/// through an input method, and may miss one for good. Enter and focus stay
-/// the subscription's.
-pub fn on_typed<T: 'static, S: Typed>(
-    state: &Entity<S>,
+/// Call `typed` on `T` whenever what `field` holds changes, a word an input
+/// method is composing included. The library's change event comes only for
+/// text put in outright: a composed word, and the end of its composition,
+/// send none, so a box read on it lags behind every word typed through an
+/// input method, and may miss one for good. Enter and focus stay the
+/// subscription's.
+pub fn on_typed<T: 'static, B: Typed>(
+    field: &B,
     cx: &mut gpui::Context<T>,
-    typed: impl Fn(&mut T, &Entity<S>, &mut gpui::Context<T>) + 'static,
+    typed: impl Fn(&mut T, &B, &mut gpui::Context<T>) + 'static,
 ) -> gpui::Subscription {
-    let mut last = state.read(cx).typed();
-    cx.observe(state, move |this, state, cx| {
-        let now = state.read(cx).typed();
+    let mut last = field.typed(cx);
+    field.observe(cx, move |this, field, cx| {
+        let now = field.typed(cx);
         if now != last {
             last = now;
-            typed(this, &state, cx);
+            typed(this, field, cx);
         }
     })
 }
 
 /// [`on_typed`], with the window the box is drawn in.
-pub fn on_typed_in<T: 'static, S: Typed>(
-    state: &Entity<S>,
+pub fn on_typed_in<T: 'static, B: Typed>(
+    field: &B,
     window: &mut gpui::Window,
     cx: &mut gpui::Context<T>,
-    typed: impl Fn(&mut T, &Entity<S>, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
+    typed: impl Fn(&mut T, &B, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
 ) -> gpui::Subscription {
-    let mut last = state.read(cx).typed();
-    cx.observe_in(state, window, move |this, state, window, cx| {
-        let now = state.read(cx).typed();
+    let mut last = field.typed(cx);
+    field.observe_in(window, cx, move |this, field, window, cx| {
+        let now = field.typed(cx);
         if now != last {
             last = now;
-            typed(this, &state, window, cx);
+            typed(this, field, window, cx);
         }
     })
 }

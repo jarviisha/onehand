@@ -31,11 +31,10 @@
 //! | `Kbd` | words 12, inset 4 × 2 |
 //! | The library's table rows | 26 / 30 / 32 **px** at `.xsmall()` / `.small()` / default; the app draws its own rows at [`tokens::ROW_H`] |
 
+use crate::Action;
 use crate::tokens;
 use gpui::{ParentElement as _, SharedString, Styled as _, div};
 use gpui_component::Sizable as _;
-use gpui_component::button::Button;
-use gpui_component::input::Input;
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
 /// dialog's footer. Built on the library's small size; a button's words go
@@ -46,11 +45,11 @@ pub trait Tall {
     fn tall(self) -> Self;
 }
 
-impl Tall for Button {
+impl Tall for Action {
     fn tall(self) -> Self {
         // `min_w` rather than `w`, so an icon alone stays square and a label
         // keeps its own width.
-        self.small()
+        self.small_step()
             .h(tokens::FIELD_H)
             .min_w(tokens::FIELD_H)
             .px_3()
@@ -68,7 +67,7 @@ pub trait TallIcon {
     fn tall_icon(self) -> Self;
 }
 
-impl TallIcon for Button {
+impl TallIcon for Action {
     fn tall_icon(self) -> Self {
         self.size(tokens::FIELD_H).px_0()
     }
@@ -86,9 +85,9 @@ pub trait ShortIcon {
     fn short_icon(self) -> Self;
 }
 
-impl ShortIcon for Button {
+impl ShortIcon for Action {
     fn short_icon(self) -> Self {
-        self.small().size(tokens::CONTROL_H).px_0()
+        self.small_step().size(tokens::CONTROL_H).px_0()
     }
 }
 
@@ -105,7 +104,7 @@ pub trait TallLabel {
     fn tall_label(self, label: impl Into<SharedString>) -> Self;
 }
 
-impl TallLabel for Button {
+impl TallLabel for Action {
     fn tall_label(self, label: impl Into<SharedString>) -> Self {
         let label = label.into();
         // Cut as the library cuts its own label.
@@ -120,11 +119,13 @@ impl TallLabel for Button {
     }
 }
 
-impl Tall for Input {
+impl Tall for crate::Field {
     fn tall(self) -> Self {
         // `Styled::h` by name: the field's own `h` sets a multi-line field's
         // height only, and a one-line field kept the small size's.
-        gpui::Styled::h(self.small(), tokens::FIELD_H).text_size(tokens::CHROME_TEXT)
+        self.map_input(|i| {
+            gpui::Styled::h(i.small(), tokens::FIELD_H).text_size(tokens::CHROME_TEXT)
+        })
     }
 }
 
@@ -136,21 +137,23 @@ pub trait Short {
     fn short(self) -> Self;
 }
 
-impl Short for Button {
+impl Short for Action {
     fn short(self) -> Self {
         // `min_w` rather than `w`, so an icon alone stays square and a label
         // keeps its own width.
-        self.xsmall()
+        self.xsmall_step()
             .h(tokens::CONTROL_H)
             .min_w(tokens::CONTROL_H)
             .px_2()
     }
 }
 
-impl Short for Input {
+impl Short for crate::Field {
     fn short(self) -> Self {
         // `Styled::h` by name, for the reason `Tall` gives.
-        gpui::Styled::h(self.small(), tokens::CONTROL_H).text_size(tokens::CHROME_TEXT)
+        self.map_input(|i| {
+            gpui::Styled::h(i.small(), tokens::CONTROL_H).text_size(tokens::CHROME_TEXT)
+        })
     }
 }
 
@@ -175,14 +178,14 @@ impl ControlSize {
     }
 
     /// `label` as `button`'s words, at the size this role letters them.
-    pub(crate) fn label(self, button: Button, label: impl Into<SharedString>) -> Button {
+    pub(crate) fn label(self, button: Action, label: impl Into<SharedString>) -> Action {
         match self {
             Self::Short => button.label(label),
             Self::Tall => button.tall_label(label),
         }
     }
 
-    pub(crate) fn on(self, button: Button) -> Button {
+    pub(crate) fn on(self, button: Action) -> Action {
         match self {
             Self::Short => button.short(),
             Self::Tall => button.tall(),

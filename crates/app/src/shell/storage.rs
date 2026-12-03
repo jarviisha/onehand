@@ -1,13 +1,12 @@
 use super::Shell;
 use super::boot::open_or_focus;
 use crate::state::Shared;
-use gpui::{App, BorrowAppContext, Context, Entity};
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
-use gpui_component::notification::Notification;
+use gpui::{App, BorrowAppContext, Context};
 use onehand_core::config::recents::{Effect as RecentsEffect, Input, Listed, Signal};
 use onehand_core::config::{WorkspaceConfig, WorkspaceLoad};
 use onehand_core::workspace::{self, Workspace};
+use onehand_ui::Overlays as _;
+use onehand_ui::Toast;
 use std::path::Path;
 
 impl Shell {
@@ -110,7 +109,7 @@ impl Shell {
     }
 
     /// The conversation-rename field, for the dialog that edits it.
-    pub fn rename_input(&self) -> &Entity<InputState> {
+    pub fn rename_input(&self) -> &onehand_ui::TextBox {
         &self.rename_input
     }
 
@@ -122,7 +121,7 @@ impl Shell {
             .is_some_and(|uid| self.chat.read(cx).custom_title(uid, cx).is_some())
     }
 
-    pub fn workspace_name_input(&self) -> &Entity<InputState> {
+    pub fn workspace_name_input(&self) -> &onehand_ui::TextBox {
         &self.workspace_name
     }
 
@@ -252,7 +251,7 @@ impl Shell {
                 WorkspaceLoad::Unreadable(why) => {
                     shell
                         .update_in(cx, |_, window, cx| {
-                            window.push_notification(
+                            window.toast(
                                 crate::toast::failed(
                                     "Reading the workspace",
                                     format!(
@@ -317,10 +316,10 @@ async fn workspace_in(dir: &Path, cx: &mut gpui::AsyncApp) -> Result<Option<Work
 }
 
 /// Put a line on the window that asked, if it is still there.
-fn say(shell: &gpui::WeakEntity<Shell>, note: Notification, cx: &mut gpui::AsyncApp) {
+fn say(shell: &gpui::WeakEntity<Shell>, note: Toast, cx: &mut gpui::AsyncApp) {
     shell
         .update_in(cx, |_, window, cx| {
-            window.push_notification(note, cx);
+            window.toast(note, cx);
             cx.notify();
         })
         .ok();

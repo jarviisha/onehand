@@ -16,7 +16,6 @@ use crate::{Refuses as _, action, status_ink};
 use gpui::Styled as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Window};
-use gpui_component::button::ButtonVariants as _;
 use gpui_component::dialog::DialogFooter;
 use gpui_component::{ActiveTheme as _, StyledExt as _, WindowExt as _};
 use std::rc::Rc;

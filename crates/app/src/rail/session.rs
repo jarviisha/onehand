@@ -15,11 +15,12 @@ use gpui::{
     InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
     Styled, StyledText, WeakEntity, Window, div, rems,
 };
-use gpui_component::menu::{ContextMenuExt as _, PopupMenu};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::drive::Closing;
 use onehand_core::control::drive::CloseAsks;
+use onehand_ui::ContextMenu as _;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::mark_slot;
 
 /// What a state says on hover: what it means, and what to do about it.
@@ -54,28 +55,30 @@ pub(crate) fn status_icon(signal: Option<SessionSignal>, cx: &App) -> gpui::AnyE
             return div()
                 .size_2()
                 .rounded_full()
-                .bg(cx.theme().info)
+                .bg(cx.palette().info)
                 .into_any_element();
         }
         Some(SessionSignal::Lost | SessionSignal::Failed) => {
-            (Icon::new(IconName::TriangleAlert), ink.danger)
+            (onehand_ui::glyph(Icon::TriangleAlert), ink.danger)
         }
-        Some(SessionSignal::AwaitingUser) => (Icon::new(crate::icons::Icon::Hand), ink.warning),
-        Some(SessionSignal::UnseenTurn) => (Icon::new(IconName::CircleCheck), ink.success),
+        Some(SessionSignal::AwaitingUser) => {
+            (onehand_ui::glyph(onehand_ui::Icon::Hand), ink.warning)
+        }
+        Some(SessionSignal::UnseenTurn) => (onehand_ui::glyph(Icon::CircleCheck), ink.success),
         Some(SessionSignal::HostWait) => (
-            Icon::new(crate::icons::Icon::Hourglass),
-            cx.theme().muted_foreground,
+            onehand_ui::glyph(onehand_ui::Icon::Hourglass),
+            cx.palette().muted_foreground,
         ),
         Some(SessionSignal::HostLost) => (
-            Icon::new(crate::icons::Icon::Unplug),
-            cx.theme().muted_foreground,
+            onehand_ui::glyph(onehand_ui::Icon::Unplug),
+            cx.palette().muted_foreground,
         ),
         None => (
-            Icon::new(crate::icons::Icon::Circle),
-            cx.theme().muted_foreground,
+            onehand_ui::glyph(onehand_ui::Icon::Circle),
+            cx.palette().muted_foreground,
         ),
     };
-    icon.xsmall().text_color(color).into_any_element()
+    icon.beside_meta().text_color(color).into_any_element()
 }
 
 /// The ink a state's word takes on the meta line: its own, for a state that
@@ -109,8 +112,9 @@ pub(super) fn status_mark(
         .id(id)
         .role(gpui::accesskit::Role::Image)
         .aria_label(label.clone());
-    let tip =
-        move |window: &mut Window, cx: &mut App| Tooltip::new(label.clone()).build(window, cx);
+    let tip = move |window: &mut Window, cx: &mut App| {
+        onehand_ui::Tip::new(label.clone()).build(window, cx)
+    };
     match covered_by {
         Some(row) => mark.tooltip(covered_tip(row, tip)),
         None => mark.tooltip(onehand_ui::tip(tip)),
@@ -154,7 +158,7 @@ fn session_menu(
     host_wait: bool,
     host: Option<SharedString>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, cx: &mut App| {
         // A run works in the session: restarting its agent would end the run.
         let run = crate::task::works_in(uid, cx);
@@ -357,11 +361,11 @@ pub(super) fn session_row(
                     .bottom_0()
                     .left(rems(-LEAD_RULE.0))
                     .w_px()
-                    .bg(cx.theme().border),
+                    .bg(cx.palette().border),
             )
         })
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer();
     row.when(chosen, |d| d.bg(super::row::chosen_fill(cx)))
         .when(!chosen, |d| d.hover(move |d| d.bg(hover)))
@@ -379,7 +383,7 @@ pub(super) fn session_row(
                 .child(
                     faded(("title", uid), title, group.clone(), rest, hovered)
                         .tooltip(onehand_ui::tip(move |window, cx| {
-                            Tooltip::new(tip.clone()).build(window, cx)
+                            onehand_ui::Tip::new(tip.clone()).build(window, cx)
                         }))
                         .text_color(name_ink),
                 )
@@ -390,7 +394,7 @@ pub(super) fn session_row(
                         ("session-menu-name", uid),
                         "Session actions",
                         menu_button(
-                            row_control(("session-menu", uid), IconName::Ellipsis, cx),
+                            row_control(("session-menu", uid), Icon::Ellipsis, cx),
                             "What can be done with this session",
                             session_menu(
                                 root,
@@ -423,7 +427,7 @@ pub(super) fn session_row(
                     )
                     .text_color(meta_ink)
                     .tooltip(covered_tip(&group, move |window, cx| {
-                        Tooltip::new(meta_tip.clone()).build(window, cx)
+                        onehand_ui::Tip::new(meta_tip.clone()).build(window, cx)
                     })),
                 )
                 .child(actions(
@@ -493,7 +497,7 @@ fn actions(
     cx: &mut Context<Shell>,
 ) -> impl IntoElement + use<> {
     let (root, session, uid, signal) = (item.root, item.session, item.uid, item.signal);
-    let button = |id: &'static str, icon: Icon, tip: &'static str, cx: &App| {
+    let button = |id: &'static str, icon: onehand_ui::Glyph, tip: &'static str, cx: &App| {
         meta_control((id, uid), icon, cx).named(tip)
     };
     covering(div().id(("session-actions", uid)), group)
@@ -511,7 +515,7 @@ fn actions(
                 "Stop the turn",
                 button(
                     "session-stop",
-                    Icon::new(crate::icons::Icon::Square),
+                    onehand_ui::glyph(onehand_ui::Icon::Square),
                     "Stop the turn",
                     cx,
                 )
@@ -524,7 +528,7 @@ fn actions(
             d.child(labelled(
                 ("session-again-name", uid),
                 RESEND,
-                button("session-again", Icon::new(IconName::Redo), RESEND, cx).on_click(
+                button("session-again", onehand_ui::glyph(Icon::Redo), RESEND, cx).on_click(
                     cx.listener(move |shell: &mut Shell, _, _, cx| {
                         shell.resend_last_prompt(uid, cx);
                     }),
@@ -536,7 +540,7 @@ fn actions(
             "Close the session",
             button(
                 "session-close",
-                Icon::new(crate::icons::Icon::Archive),
+                onehand_ui::glyph(onehand_ui::Icon::Archive),
                 "Close the session; its conversation is kept",
                 cx,
             )
@@ -563,7 +567,7 @@ fn meta_line(state: StyledText, branch: Option<SharedString>, tail: String) -> i
                     .gap_1()
                     .min_w_0()
                     .flex_shrink_1()
-                    .child(Icon::new(crate::icons::Icon::GitBranch).xsmall())
+                    .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_meta())
                     .child(div().min_w_0().truncate().child(branch)),
             )
         })

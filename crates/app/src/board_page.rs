@@ -11,9 +11,9 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::project::ProjectId;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -300,7 +300,7 @@ impl BoardPage {
                 )),
                 (None, None) => Some((
                     "Reading the issues…".to_string(),
-                    cx.theme().muted_foreground,
+                    cx.palette().muted_foreground,
                     "board-issues-reading",
                 )),
                 (None, Some(_)) => None,
@@ -369,7 +369,7 @@ fn refusal(
         .justify_center()
         .gap_3()
         .text_size(crate::tokens::CHROME_TEXT)
-        .child(div().text_color(cx.theme().muted_foreground).child(why))
+        .child(div().text_color(cx.palette().muted_foreground).child(why))
         .child(
             crate::controls::action("board-project-settings")
                 .short()

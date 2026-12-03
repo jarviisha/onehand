@@ -5,16 +5,15 @@
 
 use super::*;
 use gpui::TestAppContext;
-use gpui_component::Root;
 use onehand_core::host::client::HostConn;
 
 /// The view in a window of its own.
-fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::WindowHandle<Root>) {
-    cx.update(gpui_component::init);
+fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::AnyWindowHandle) {
+    cx.update(onehand_ui::init);
     let view = cx.update(|cx| EditorView::new(cx.new(|_| gpui::EmptyView).into(), cx));
-    let window = cx.add_window({
+    let window = onehand_ui::add_root_window(cx, {
         let view = view.clone();
-        |window, cx| Root::new(view, window, cx)
+        |_window, _cx| view
     });
     (view, window)
 }
@@ -24,13 +23,13 @@ fn mounted(cx: &mut TestAppContext) -> (Entity<EditorView>, gpui::WindowHandle<R
 fn edited(
     cx: &mut TestAppContext,
     view: &Entity<EditorView>,
-    window: gpui::WindowHandle<Root>,
+    window: gpui::AnyWindowHandle,
     root: &Path,
     path: &Path,
     mtime: Option<std::time::SystemTime>,
 ) -> u64 {
     view.update(cx, |view, cx| {
-        view.window = Some(window.into());
+        view.window = Some(window);
         view.landed(
             Input::Read {
                 root: root.to_path_buf(),
@@ -61,11 +60,9 @@ fn folder(name: &str) -> (PathBuf, PathBuf) {
     (root, file)
 }
 
-fn notes(cx: &mut TestAppContext, window: gpui::WindowHandle<Root>) -> usize {
-    cx.update_window(window.into(), |_, window, cx| {
-        window.notifications(cx).len()
-    })
-    .unwrap()
+fn notes(cx: &mut TestAppContext, window: gpui::AnyWindowHandle) -> usize {
+    cx.update_window(window, |_, window, cx| onehand_ui::toasts_shown(window, cx))
+        .unwrap()
 }
 
 fn dirty(view: &Entity<EditorView>, root: &Path, cx: &mut TestAppContext) -> bool {
@@ -76,15 +73,13 @@ fn typed(
     view: &Entity<EditorView>,
     uid: u64,
     text: &str,
-    window: gpui::WindowHandle<Root>,
+    window: gpui::AnyWindowHandle,
     cx: &mut TestAppContext,
 ) {
     let state = view.read_with(cx, |view, _| view.buffers[&uid].0.clone());
     window
         .update(cx, |_, window, cx| {
-            state.update(cx, |state, cx| {
-                state.set_value(text.to_string(), window, cx)
-            })
+            state.set_value(text.to_string(), window, cx)
         })
         .unwrap();
 }
@@ -164,7 +159,7 @@ fn an_open_reads_once_and_builds_one_buffer(cx: &mut TestAppContext) {
         assert_eq!(view.drive.tabs(&root).unwrap().files().len(), 1);
         assert_eq!(view.buffers.len(), 1);
         let (state, _) = view.buffers.values().next().unwrap();
-        assert_eq!(state.read(cx).text().to_string(), "theirs");
+        assert_eq!(state.value(cx).to_string(), "theirs");
         assert_eq!(view.drive.opening(), None);
     });
     std::fs::remove_dir_all(&root).unwrap();
@@ -298,12 +293,11 @@ fn unsaved_edits_are_counted_per_project_and_go_with_it(cx: &mut TestAppContext)
 /// typed outright does: the box sends no change for it.
 #[gpui::test]
 fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
-    use gpui::EntityInputHandler as _;
     let (root, _file) = folder("compose");
     let (view, window) = mounted(cx);
     view.update(cx, |view, cx| {
         view.set_root(&root, &Disk::Local, cx);
-        view.window = Some(window.into());
+        view.window = Some(window);
         view.landed(
             Input::Read {
                 root: root.clone(),
@@ -320,12 +314,8 @@ fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
         view.buffers.values().next().expect("a buffer").0.clone()
     });
     assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 0);
-    cx.update_window(window.into(), |_, window, cx| {
-        state.update(cx, |state, cx| {
-            state.replace_and_mark_text_in_range(None, "viết", None, window, cx)
-        })
-    })
-    .unwrap();
+    cx.update_window(window, |_, window, cx| state.compose("viết", window, cx))
+        .unwrap();
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 1);
     std::fs::remove_dir_all(&root).unwrap();

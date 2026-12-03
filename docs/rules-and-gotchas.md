@@ -4,11 +4,12 @@ The full text behind the short forms in `AGENTS.md`, with the reason for each.
 
 ## Rules
 
-- **Every icon is an SVG, and nearly every UI glyph comes from `gpui_component::IconName`.** No Unicode or
-  emoji glyphs as icons. `IconName` names exactly the 106 SVGs of `gpui-kit-assets`' default
+- **Every icon is an `onehand_ui::Icon`, an SVG, and nearly every UI glyph is one of the library's bundled shapes.** No Unicode or
+  emoji glyphs as icons. The library's own `IconName` names exactly the 106 SVGs of `gpui-kit-assets`' default
   bundle, which is also what the library's own components reach for in over a hundred places — so
   that set has to stay loaded regardless. (The whole Lucide catalog is `gpui_kit_assets::IconName`;
-  the window serves only the glyphs `crate::icons` picks from it.) Three things this costs, all silent: the library **renames icons when it packages
+  the window serves only the glyphs `onehand_ui::Icon` picks from it, and `Icon` names only the
+  bundled shapes the app draws, all in `crates/ui/src/icon.rs`.) Three things this costs, all silent: the library **renames icons when it packages
   them** (its `close` is Lucide's `x`, its `delete` is the backspace key), an icon that fails to
   resolve draws *nothing* rather than failing the build, and **a shipped SVG can carry a hard-coded
   `stroke`** — `dash` is `minus` drawn again with `stroke="black"` written in, so it ignores
@@ -18,7 +19,7 @@ The full text behind the short forms in `AGENTS.md`, with the reason for each.
   bundled set answers it in a second, and today finds exactly `dash.svg` and `resize-corner.svg`,
   neither of which the app draws. Bumping `gpui-kit-assets` means
   looking at the app's chrome afterwards, and re-running that grep.
-  `crate::icons` holds **only what that enum cannot draw**: a shape the bundled set has no drawing
+  Beside the bundled shapes, `Icon` holds **only what the bundle cannot draw**: a shape the bundled set has no drawing
   of at all, picked by name from the kit's catalog (`gpui_kit_assets::icon_assets!` embeds only those
   picked, so a variant is a glyph the window serves), and a brand mark, which belongs to the product it stands for rather than to a
   general-purpose UI kit. Plus one narrow exception, the `-light` entries: a shape the bundled set
@@ -55,7 +56,7 @@ The full text behind the short forms in `AGENTS.md`, with the reason for each.
   holding two files to understand one line. If a rule is worth a comment, the comment is worth
   writing out.
 
-  **Still fine:** pointing at *code* — `[`crate::icons`]`, `gpui_component::dock`,
+  **Still fine:** pointing at *code* — `[`onehand_ui::Icon`]`, `onehand_ui::Dock`,
   `dock/tab_panel.rs:775`, an upstream rev. Those are checkable, and rustdoc links break the build
   when they rot. The rule is about prose that lives in a document.
 
@@ -109,7 +110,7 @@ Review the uncovered part when changing the relevant area:
 | An atomic write is written in one place | Counts the files containing `fs::rename(` and insists on one, `config::write_atomic`'s | A rename spelled another way, or reached through another API |
 | A scrolling box is not a flex column | Finds `.v_flex()` or `.flex_col()` in the builder chain of an `overflow_y_scroll` or `overflow_scroll` call, in UI sources: the call's line, its head and the calls at its indent, stepping over the lines that close an argument | A flex set through a helper, a variable or `.map`, or on a line that also opens a nested element |
 | A colour is made in the palette (lint) | `clippy.toml` bans `gpui::rgb`, `rgba`, `hsla` and the named colours (`black`, `white`, `red`, `green`, `blue`, `yellow`, `opaque_grey`) outside the palette in `crates/app/src/theme.rs` and the lift in `onehand_ui::tokens`; each lawful site carries an `expect` | `transparent_black` and `transparent_white` are free, since they draw nothing; a colour made by a library helper the list does not name |
-| A button is made by the wrapper (lint) | Bans `gpui_component::button::Button::new` outside `onehand_ui::action` | A button made by another of the library's constructors |
+| A button is made by the wrapper (lint) | Bans `gpui_component::button::Button::new` outside `onehand_ui::action`, inside `crates/ui`, the one crate that reaches the library | A button made by another of the library's constructors |
 | The pointer comes from the shared builders (lint) | Bans `gpui::Styled::cursor_pointer` outside the builders in `crates/ui`; each hand-made row that still sets it carries an `expect` with its reason, on the statement holding the call where one does | Where no statement holds the call (it stands in the function's returned chain or in a closure inside it), the `expect` is on the whole function: `add_project`, `new_session_row`, `schedule_row`, `about_section`, `outside_section`, `telegram_section`, `fold_line`, `opens`, `subagent`, `activity_row`, `card`, `installed_row` and `reference_link` |
 | A button refuses, it is not disabled (lint) | Bans `gpui_component::Disableable::disabled`, which every `Disableable` type shares: a button refuses through `Refuses::refuses`, a switch is locked through `Locked::locked` | A menu item's and a field's `disabled` are their own and are not seen |
 | A colour is written in the palette alone | Finds a hex string of six or eight digits, or an `Rgba {`/`Hsla {` literal, in UI production code outside `theme.rs` and `ansi.rs` | A three-digit hex; a hex code inside a longer string; a colour built from numbers some other way. A pattern or a rest on `Hsla {` (`Hsla { h, .. }`, `..ink`) is flagged and takes a rewrite |
@@ -254,7 +255,7 @@ justifies it, and describe its limits rather than treating a source scan as a Ru
   under a never-active scope while a drag is held. A new region that holds selectable text goes
   through it too, or drags will cross into and out of it.
 - **A panel's focus handle is tracked by its tab group, and by the panel too.** Each dock region is
-  a tab group of one panel (`crate::shell::dock_skin` draws no tab bar), and the group calls
+  a tab group of one panel (the dock's skin in `crates/ui/src/dock/skin.rs` draws no tab bar), and the group calls
   `track_focus` on its active panel's handle, so `contains_focused` works without the panel adding
   it. `ChatPane::render`, `TerminalPanel::render` and `Workbench::render` track their own handles as
   well, as they had to while each was mounted with no group around it: a panel that tracks nothing

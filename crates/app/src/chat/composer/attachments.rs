@@ -9,11 +9,13 @@ use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// How far the cut end of the tray fades out over the chips it hides.
@@ -108,7 +110,7 @@ impl Composer {
                     let _ = cx.update(|cx| {
                         window
                             .update(cx, |_, window, cx| {
-                                gpui_component::WindowExt::push_notification(
+                                onehand_ui::Overlays::toast(
                                     window,
                                     crate::toast::failed("Attaching the pasted image", why),
                                     cx,
@@ -270,8 +272,8 @@ impl Composer {
                         // row's it covered a third of the picture.
                         let unstage = crate::controls::action(("unstage", i))
                             .secondary()
-                            .xsmall()
-                            .icon(Icon::new(IconName::Close))
+                            .on_plate()
+                            .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
                             .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
                                 cx.stop_propagation();
@@ -323,7 +325,7 @@ impl Composer {
                                     true => format!("{name} could not be read; remove it"),
                                     false => format!("{name}{size}"),
                                 };
-                                gpui_component::tooltip::Tooltip::new(tip).build(window, cx)
+                                onehand_ui::Tip::new(tip).build(window, cx)
                             })),
                         }
                         .into_any_element()
@@ -364,7 +366,7 @@ impl Composer {
                         div()
                             .flex_none()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(format!("{left} more not shown"))
                     }))
                 })
@@ -390,7 +392,7 @@ impl Composer {
         room: gpui::Pixels,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let danger = crate::theme::status_ink(cx).danger;
         let hidden = self
             .attachments
@@ -421,7 +423,7 @@ impl Composer {
                         let remove = crate::controls::action(("remove-managed-attachment", i))
                             .quiet_icon(false, cx)
                             .short_icon()
-                            .icon(Icon::new(IconName::Close))
+                            .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
                             .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
                                 cx.stop_propagation();
@@ -436,7 +438,11 @@ impl Composer {
                                 .w_full()
                                 .min_w_0()
                                 .child(onehand_ui::mark_slot(div().children(unavailable.then(
-                                    || Icon::new(IconName::Info).small().text_color(danger),
+                                    || {
+                                        onehand_ui::glyph(Icon::Info)
+                                            .beside_chrome()
+                                            .text_color(danger)
+                                    },
                                 ))))
                         };
                         let row = contents(div())
@@ -520,7 +526,7 @@ fn openable(attachment: &StagedAttachment) -> Option<std::path::PathBuf> {
 ///
 /// Quiet rather than the filled trigger a picker takes elsewhere: a filled
 /// chip for each setting would crowd the field they sit under.
-pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Button {
+pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet(cx)
         .short()

@@ -4,7 +4,6 @@
 
 use crate::shell::rig::{folder, shell};
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_component::WindowExt as _;
 use std::path::Path;
 
 /// The refusals the window said since the last ask.
@@ -26,7 +25,7 @@ fn standing(shell: &gpui::Entity<super::Shell>, cx: &mut VisualTestContext) -> (
             .map(|root| root.sessions.len())
             .sum()
     });
-    let notes = cx.update(|window, cx| window.notifications(cx).len());
+    let notes = cx.update(onehand_ui::toasts_shown);
     (sessions, notes)
 }
 

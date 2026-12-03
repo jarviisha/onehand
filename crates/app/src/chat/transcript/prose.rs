@@ -12,9 +12,10 @@ use gpui::{
     App, ClickEvent, Entity, HighlightStyle, IntoElement, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
-use gpui_component::text::{TextView, TextViewStyle};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
+use onehand_ui::Layout;
+use onehand_ui::MarkdownStyle;
+use onehand_ui::Paint;
 
 // ── agent answer ────────────────────────────────────────────────────────────
 
@@ -54,7 +55,7 @@ pub(super) fn agent(
                 .items_center()
                 .gap_2()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .child(copy_turn_button(session, target, cx))
                 .children(closing)
         }))
@@ -72,29 +73,35 @@ pub(super) fn md_view(
     cx: &App,
 ) -> impl IntoElement + use<> {
     match session.read(cx).md_view(md) {
-        Some(state) => TextView::new(state)
+        Some(state) => onehand_ui::markdown_view(state)
             .selectable(true)
             .style(prose_style(window, cx))
             // **The language, beside the copy**, in the one corner the
             // renderer opens on a block.
             .code_block_actions(|block, _, cx| {
-                let code = block.code();
+                let code = block.code.clone();
                 div()
                     .h_flex()
                     .items_center()
                     .gap(TIGHT_GAP)
-                    .children(block.lang().filter(|l| !l.trim().is_empty()).map(|lang| {
-                        div()
-                            .flex_none()
-                            .text_xs()
-                            .font_family(cx.theme().font_family.clone())
-                            .text_color(cx.theme().muted_foreground)
-                            .child(lang)
-                    }))
+                    .children(
+                        block
+                            .lang
+                            .clone()
+                            .filter(|l| !l.trim().is_empty())
+                            .map(|lang| {
+                                div()
+                                    .flex_none()
+                                    .text_xs()
+                                    .font_family(cx.palette().font_family.clone())
+                                    .text_color(cx.palette().muted_foreground)
+                                    .child(lang)
+                            }),
+                    )
                     .child(copy_button("copy-code", code.clone(), "Copy the code", cx))
                     // What the cap holds back, said and opened whole.
                     .children(super::code_view::held_back(&code).map(|lines| {
-                        let lang = block.lang();
+                        let lang = block.lang.clone();
                         show_more("code-all", format!("All {lines} lines"), cx)
                             .tooltip("Open the whole block")
                             .on_click(move |_, window, cx| {
@@ -132,7 +139,7 @@ pub(super) fn md_view(
 /// Prose styling for a transcript answer.
 ///
 /// The height cap on code blocks is the bounded-rendering concern arriving by
-/// a different route: `TextViewStyle::code_block` is one style for every block,
+/// a different route: `MarkdownStyle::code_block` is one style for every block,
 /// so per-block fold state has nowhere to live. Capping the height keeps the
 /// answer readable; the corner's show-more opens a capped block whole, since it
 /// cannot scroll inside the list.
@@ -142,19 +149,18 @@ pub(super) fn md_view(
 /// an absolute pixel size that per-panel zoom cannot reach. The heading base is
 /// taken from the *current* rem size, which is the zoomed one inside a zoomed
 /// panel, and the code block's size is written in rems.
-pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
+pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
     // An answer's headings step as a document's do: a heading at the prose's
     // own size reads as a line of bold words, not as the mark of a section.
-    let mut style = TextViewStyle::default()
+    MarkdownStyle::document(window.rem_size())
         .paragraph_gap(PARAGRAPH_GAP)
-        .heading_font_size(|level, rem| rem * crate::tokens::doc_heading(level).0)
         // Keep inline code distinct without putting a full-line-height square
         // behind it. `Some(transparent)` is intentional: `None` makes TextView
         // restore its filled fallback. Colour alone marks it, because the
         // highlight carries no font family and weight already means bold.
         .inline_code(HighlightStyle {
-            color: Some(crate::theme::hue_ink(cx.theme().blue, cx)),
-            background_color: Some(cx.theme().transparent),
+            color: Some(crate::theme::hue_ink(cx.palette().blue, cx)),
+            background_color: Some(cx.palette().transparent),
             ..HighlightStyle::default()
         })
         // A fenced block sits in the same well as a tool's output: the sunk
@@ -164,8 +170,8 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
                 .max_h(MAX_CODE_BLOCK_H)
                 .overflow_hidden()
                 .p(CODE_BLOCK_PAD)
-                .rounded(cx.theme().radius_lg)
-                .bg(cx.theme().muted)
+                .rounded(cx.palette().radius_lg)
+                .bg(cx.palette().muted)
                 .border_0()
                 .text_size(crate::tokens::CODE_TEXT)
                 .line_height(relative(LEADING)),
@@ -176,9 +182,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> TextViewStyle {
         // pixels short and its widest text breaks ("8 / nhân"). Set, it is
         // measured at the rem size it is drawn at.
         .table_cell(StyleRefinement::default().py_1p5().px_3())
-        .table(sideways());
-    style.heading_base_font_size = window.rem_size();
-    style
+        .table(sideways())
 }
 
 /// A table wider than the column scrolls sideways in its own track rather

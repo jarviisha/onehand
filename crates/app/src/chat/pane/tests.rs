@@ -226,22 +226,21 @@ mod lifecycle {
     use super::super::{ChatPane, Restart};
     use crate::state::Shared;
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use gpui_component::Root;
     use std::path::PathBuf;
 
     use crate::shell::rig::nowhere;
 
     fn pane(cx: &mut TestAppContext) -> (Entity<ChatPane>, &mut VisualTestContext) {
         cx.executor().allow_parking();
-        cx.update(gpui_component::init);
+        cx.update(onehand_ui::init);
         cx.update(|cx| cx.set_global(Shared::for_test()));
         let mut made = None;
-        let window = cx.add_window(|window, cx| {
+        let window = onehand_ui::add_root_window(cx, |window, cx| {
             let pane = ChatPane::new(window, cx);
             made = Some(pane.clone());
-            Root::new(pane, window, cx)
+            pane
         });
-        let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+        let cx = VisualTestContext::from_window(window, cx).into_mut();
         (made.expect("the pane"), cx)
     }
 
@@ -431,9 +430,7 @@ mod lifecycle {
             cx.update(|window, cx| {
                 pane.update(cx, |pane, cx| {
                     pane.composer.update(cx, |composer, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.set_value(text, window, cx))
+                        composer.state.set_value(text, window, cx)
                     });
                     pane.submit(window, cx);
                 })

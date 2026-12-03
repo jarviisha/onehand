@@ -24,7 +24,8 @@ use gpui::{
     AnyView, App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div,
 };
-use gpui_component::{ActiveTheme, ResizableState, StyledExt, resizable_panel};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::h_resizable;
 use onehand_ui::{ListWidths, Measured, list_detail, measure_width};
 
@@ -46,7 +47,7 @@ pub(crate) struct CodeView {
     /// own `WorkbenchMode`.
     files: AnyView,
     editor: Entity<EditorView>,
-    divider: Entity<ResizableState>,
+    divider: onehand_ui::SplitState,
     /// The pair's width in rems as last laid out. Infinite until measured, so
     /// the first frame draws the two side by side.
     width: Measured,
@@ -69,7 +70,7 @@ impl CodeView {
             set_active: Box::new(set_active),
             _tree: cx.observe(&editor, |_, _, cx| cx.notify()),
             editor,
-            divider: cx.new(|_| ResizableState::default()),
+            divider: onehand_ui::SplitState::new(cx),
             width: onehand_ui::unmeasured(),
         })
     }
@@ -78,7 +79,7 @@ impl CodeView {
 impl Render for CodeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let layout = list_detail(
-            self.divider.read(cx),
+            &self.divider.sizes(cx),
             &TREE,
             self.width.get(),
             window.rem_size(),
@@ -124,7 +125,7 @@ impl Render for CodeView {
                 h_resizable("workbench-code")
                     .with_state(&self.divider)
                     .child(
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size_range(layout.detail.clone())
                             .child(self.editor.clone()),
                     )
@@ -132,7 +133,7 @@ impl Render for CodeView {
                         // `flex_none`: the panel sets `flex_grow: 1` on itself,
                         // and a tree that grows is a tree taking whatever the
                         // editor is not using, which is most of the panel.
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size(layout.start)
                             .size_range(layout.range)
                             .flex_none()
@@ -143,7 +144,7 @@ impl Render for CodeView {
                                     // A line down the tree's side facing
                                     // the editor; no fill.
                                     .border_l_1()
-                                    .border_color(cx.theme().border)
+                                    .border_color(cx.palette().border)
                                     .child(self.files.clone()),
                             ),
                     ),

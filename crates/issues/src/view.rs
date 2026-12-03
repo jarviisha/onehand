@@ -11,12 +11,10 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div,
 };
-use gpui_component::StyledExt;
-use gpui_component::input::InputState;
-use gpui_component::text::TextViewState;
 use onehand_core::connector::Connector;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
+use onehand_ui::Layout;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
 use std::collections::HashMap;
@@ -149,7 +147,7 @@ pub(crate) struct IssuesView {
     files: HashMap<PathBuf, KeptIssues>,
     /// Each project's issues file, and what is open in it.
     roots: HashMap<PathBuf, RootIssues>,
-    split: Entity<gpui_component::ResizableState>,
+    split: onehand_ui::SplitState,
     /// Whether the issue or the form shows rather than the list, while the
     /// tab is too narrow for the two side by side. Opening an issue or the
     /// form sets it and the way back clears it; what is picked is kept.
@@ -173,7 +171,7 @@ pub(crate) struct IssuesView {
     /// The id this view tells a file it is on it by.
     viewer: u64,
     /// The list's search box, made on its first draw.
-    query: Option<Entity<InputState>>,
+    query: Option<onehand_ui::TextBox>,
     /// Which half of the issues the list shows.
     showing: Showing,
     /// Where the Workbench tab's keys land: a row picked by the pointer takes
@@ -244,7 +242,7 @@ struct Body {
     /// The issue and the stamp it was parsed at.
     number: u64,
     updated: u64,
-    parsed: Entity<TextViewState>,
+    parsed: onehand_ui::MarkdownState,
     /// The files it names that exist, in the order it names them. Empty
     /// until the check, which reads the disk, has come back.
     files: Vec<String>,
@@ -290,7 +288,7 @@ impl IssuesView {
             root: None,
             files: HashMap::new(),
             roots: HashMap::new(),
-            split: cx.new(|_| gpui_component::ResizableState::default()),
+            split: onehand_ui::SplitState::new(cx),
             detail: false,
             width: onehand_ui::unmeasured(),
             status: None,
@@ -619,8 +617,8 @@ impl Render for IssuesView {
         // not to be updated from inside one of its children's renders.
         if let Some((what, why)) = self.failed.take() {
             window.defer(cx, move |window, cx| {
-                use gpui_component::WindowExt as _;
-                window.push_notification(onehand_ui::toast::failed(what, why), cx)
+                use onehand_ui::Overlays as _;
+                window.toast(onehand_ui::toast::failed(what, why), cx)
             });
         }
         let body = self.body(window, cx);
@@ -745,7 +743,7 @@ impl IssuesView {
         root: &Path,
         issue: &LocalIssue,
         cx: &mut Context<Self>,
-    ) -> Option<(Entity<TextViewState>, Vec<String>)> {
+    ) -> Option<(onehand_ui::MarkdownState, Vec<String>)> {
         if issue.body().is_empty() {
             return None;
         }
@@ -756,7 +754,7 @@ impl IssuesView {
         {
             return Some((body.parsed.clone(), body.files.clone()));
         }
-        let parsed = cx.new(|cx| TextViewState::markdown(issue.body(), cx));
+        let parsed = onehand_ui::MarkdownState::new(issue.body(), cx);
         state.body = Some(Body {
             number: issue.number(),
             updated: issue.updated(),
@@ -795,8 +793,7 @@ impl IssuesView {
                     return;
                 }
                 body.files = files;
-                body.parsed
-                    .update(cx, |parsed, cx| parsed.set_text(&linked, cx));
+                body.parsed.set_text(&linked, cx);
                 cx.notify();
             });
         })

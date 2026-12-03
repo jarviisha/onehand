@@ -5,8 +5,10 @@ use crate::document::{RootDocs, list, reader};
 use gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt, resizable_panel};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::h_resizable;
 use onehand_ui::{
     ListWidths, back_link, hint, list_detail, measure_width, status_ink, status_line,
@@ -61,7 +63,7 @@ pub(crate) struct MarkdownView {
     /// hidden. Kept out of the split entirely while the list is hidden, so the
     /// group never renders holding one panel — that truncates the state to one
     /// size and loses the width the user chose.
-    split: Entity<gpui_component::ResizableState>,
+    split: onehand_ui::SplitState,
     /// Whether the index needs walking again before it is next drawn.
     ///
     /// The walk is the whole project, so it is deliberately not run when the
@@ -104,7 +106,7 @@ impl MarkdownView {
             detail: false,
             width: onehand_ui::unmeasured(),
             reader_width: onehand_ui::unmeasured(),
-            split: cx.new(|_| gpui_component::ResizableState::default()),
+            split: onehand_ui::SplitState::new(cx),
             stale: false,
             _scan: None,
             watch: None,
@@ -248,7 +250,7 @@ impl MarkdownView {
                         view.watch_doc(cx);
                     }
                     Err(e) => {
-                        use gpui_component::WindowExt as _;
+                        use onehand_ui::Overlays as _;
                         // Again in the project it failed in: in another by
                         // then, the document would land among its documents.
                         let (this, path) = (cx.entity().downgrade(), path.clone());
@@ -263,7 +265,7 @@ impl MarkdownView {
                         };
                         let what = format!("Opening {label}");
                         let note = onehand_ui::toast::failed_then(&what, e, "Try again", again);
-                        window.push_notification(note, cx);
+                        window.toast(note, cx);
                     }
                 }
                 cx.notify();
@@ -419,7 +421,7 @@ impl MarkdownView {
         };
 
         let rem = window.rem_size();
-        let layout = list_detail(self.split.read(cx), &DOC_LIST, self.width.get(), rem);
+        let layout = list_detail(&self.split.sizes(cx), &DOC_LIST, self.width.get(), rem);
         let alone = !layout.side_by_side;
 
         // The reader's header: the way back to the list at its start while the
@@ -445,8 +447,8 @@ impl MarkdownView {
                     onehand_ui::strip_control(
                         "markdown-toggle-list",
                         match self.list_shown {
-                            true => IconName::PanelRightClose,
-                            false => IconName::PanelRightOpen,
+                            true => Icon::PanelRightClose,
+                            false => Icon::PanelRightOpen,
                         },
                         false,
                         cx,
@@ -516,7 +518,7 @@ impl MarkdownView {
             .size_full()
             // A line down the tree's side facing the document; no fill.
             .border_l_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.palette().border)
             .child(self.list(&root, cx));
         div()
             .flex_1()
@@ -525,7 +527,7 @@ impl MarkdownView {
                 h_resizable("markdown-split")
                     .with_state(&self.split)
                     .child(
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size_range(layout.detail.clone())
                             .child(reader),
                     )
@@ -536,7 +538,7 @@ impl MarkdownView {
                         // most of the panel. The width here is only the one it
                         // starts at; once dragged, the split's own state is
                         // what answers.
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size(layout.start)
                             .size_range(layout.range)
                             .flex_none()

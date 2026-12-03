@@ -10,8 +10,9 @@ use crate::settings::{about, field, section};
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::schedule::{self, Missed, Overlap};
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::{ControlSize, Tall as _};
 
 /// How many coming times the form shows.
@@ -48,8 +49,7 @@ pub(super) fn when_section(
                         if kind == WhenKind::Expression
                             && let Ok(expr) = d.when_expr(cx)
                         {
-                            d.expr
-                                .update(cx, |state, cx| state.set_value(expr, window, cx));
+                            d.expr.set_value(expr, window, cx);
                         }
                         d.when = kind;
                     }
@@ -136,7 +136,7 @@ pub(super) fn when_section(
                     .text_color(meta)
                     .child(
                         div()
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .child(expr),
                     )
                     .child(next)

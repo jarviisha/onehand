@@ -13,9 +13,10 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, relative, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::text::{TableData, TextView};
-use gpui_component::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
+use onehand_ui::Paint;
+use onehand_ui::Table;
 
 /// The most rows the dialog draws; past it, it says how many it left out and
 /// Copy still takes them all.
@@ -29,17 +30,17 @@ const TABLE_VIEW_MAX_H: Rems = rems(36.);
 /// Put `table` up whole over the window: its first [`TABLE_VIEW_MAX_ROWS`]
 /// rows scrolling both ways, saying how many it left out, and Copy taking the
 /// whole table as Markdown.
-pub(super) fn open(table: &TableData, window: &mut Window, cx: &mut App) {
+pub(super) fn open(table: &Table, window: &mut Window, cx: &mut App) {
     let width = crate::dialogs::width_in(window, TABLE_VIEW_W);
-    let markdown = SharedString::from(table.markdown.clone());
-    let rows = table.rows.len();
+    let markdown = table.markdown.clone();
+    let rows = table.rows;
     // A pipe table is a line per row under its head and delimiter lines, so
     // the cut is by lines. Cut once: the dialog is built on every frame.
     let (shown, cut) = capped(&markdown, TABLE_VIEW_MAX_ROWS + 2);
     let shown = SharedString::from(shown.to_string());
     let held_back = cut.is_some();
     window.open_dialog(cx, move |dialog, window, cx| {
-        let body = TextView::markdown("table-view-body", shown.clone())
+        let body = onehand_ui::markdown("table-view-body", shown.clone())
             .selectable(true)
             .style(super::prose::prose_style(window, cx));
         let markdown = markdown.clone();
@@ -63,7 +64,7 @@ pub(super) fn open(table: &TableData, window: &mut Window, cx: &mut App) {
                         col.child(
                             div()
                                 .text_size(CHROME_TEXT)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!(
                                     "Showing the first {TABLE_VIEW_MAX_ROWS} of {rows} rows. \
                                      Copy takes them all."

@@ -12,8 +12,6 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
-use gpui_component::ResizableState;
-use gpui_component::button::Button;
 use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
 use std::ops::Range;
 
@@ -65,17 +63,18 @@ pub struct ListDetail {
 }
 
 /// Lay out a list beside its detail in a container `container` wide, as last
-/// measured, the list at the width `split` was dragged to. `rem` is the base in
-/// force, which the split's pixels are read and written against.
+/// measured, the list at the width the split's `sizes` say it was dragged to.
+/// `rem` is the base in force, which the split's pixels are read and written
+/// against.
 pub fn list_detail(
-    split: &ResizableState,
+    sizes: &[Pixels],
     widths: &ListWidths,
     container: Rems,
     rem: Pixels,
 ) -> ListDetail {
     // A size outside the range is the split seeding its panels before anything
     // was measured, not a width anybody dragged to.
-    let dragged = list_size(split.sizes(), widths.last).map(|w| w / rem);
+    let dragged = list_size(sizes, widths.last).map(|w| w / rem);
     let (side_by_side, max) = fit(dragged, widths, container.0);
     let detail = detail_range(widths.min.0..max, container.0);
     ListDetail {
@@ -127,12 +126,12 @@ fn fit(dragged: Option<f32>, widths: &ListWidths, container: f32) -> (bool, f32)
 
 /// The way back from a detail shown alone to the list it was picked from,
 /// named for that list. The caller says what a press does.
-pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> Button {
+pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
     crate::action(id)
         .quiet(cx)
         .short()
         .flex_none()
-        .icon(Icon::new(IconName::ArrowLeft))
+        .icon(crate::Icon::ArrowLeft)
         .label(list)
 }
 
@@ -140,7 +139,7 @@ pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> Button {
 /// opened from, by name, in the muted ink the trail's steps take, pressed to
 /// go back to it. A button, so the keyboard reaches it; the caller says what a
 /// press does.
-pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> Button {
+pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
     crate::action(id)
         .quiet(cx)
         .short()
@@ -153,7 +152,7 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> Button {
 /// [`crumb_link`]), then each of `steps` after a chevron, the steps muted but
 /// the last, which is the page itself. A step that runs long truncates; the
 /// way back never does.
-pub fn crumbs(back: Button, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
+pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
     let steps: Vec<SharedString> = steps.into_iter().collect();
     let last = steps.len().saturating_sub(1);
     let (muted, ink) = (cx.theme().muted_foreground, cx.theme().foreground);

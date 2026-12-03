@@ -38,31 +38,8 @@ onehand-markdown = { path = "../markdown" }
 onehand-neovim = { path = "../neovim" }
 onehand-claude-plugins = { path = "../claude-plugins" }
 
-# The UI stack is pinned once, in the workspace manifest.
-# The `tree-sitter-*` set is deliberately a *subset*, not `tree-sitter-languages`
-# (all ~35). The Workbench stays a quick editor -- highlighting
-# for the languages this codebase is edited in, and no LSP. Each grammar is
-# build time and binary size for a language nobody has opened.
-gpui-component = { workspace = true, features = [
-    "tree-sitter",
-    "tree-sitter-rust",
-    "tree-sitter-typescript",
-    "tree-sitter-tsx",
-    "tree-sitter-javascript",
-    "tree-sitter-python",
-    "tree-sitter-go",
-    "tree-sitter-markdown",
-    "tree-sitter-toml",
-    "tree-sitter-yaml",
-    "tree-sitter-bash",
-    "tree-sitter-css",
-    "tree-sitter-html",
-] }
-gpui-kit-assets.workspace = true
-# The layer under gpui-component, named here for two things it re-exports no
-# route to: the theme global a resize handle (painted by *that* layer) takes its
-# colour from, and the text-selection scope that keeps a drag in its region.
-gpui-base.workspace = true
+# The UI stack is pinned once, in the workspace manifest, and reached through
+# onehand-ui alone.
 
 gpui.workspace = true
 gpui_platform.workspace = true
@@ -90,6 +67,8 @@ rfd = "0.15"
 notify-rust = "4"
 
 [dev-dependencies]
+# Words typed and composed into a box, as a person and an input method put them.
+onehand-ui = { path = "../ui", features = ["test-support"] }
 # `TestAppContext`, to drive the Workbench panel the way the shell does.
 gpui = { workspace = true, features = ["test-support"] }
 # Native renderer comparison fixture: selection and scroll transitions.

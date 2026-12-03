@@ -10,9 +10,11 @@ use crate::controls::Short as _;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Anchor, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, div};
-use gpui_component::menu::DropdownMenu as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Selectable as _, StyledExt, h_flex};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::h_flex;
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its
 /// own, which opens the workspace menu when pressed and on Enter. It stands at
@@ -34,7 +36,7 @@ pub(crate) fn workspace_control(
         .next()
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
-    let theme = cx.theme();
+    let theme = cx.palette();
     // A letter tile before the name, so the workspace reads as the window's
     // owner rather than one more control in the bar. It stands outside the
     // button: it marks the workspace, and only the name opens its menu. A
@@ -120,11 +122,11 @@ pub(super) fn sessions_header(
         .gap_2()
         // Under the header, so it is also the edge the list scrolls under.
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .text_xs()
         .child(
             div()
-                .text_color(cx.theme().foreground)
+                .text_color(cx.palette().foreground)
                 .font_semibold()
                 .child("Sessions"),
         )
@@ -156,7 +158,7 @@ pub(super) fn sessions_header(
             crate::controls::action("rail-search")
                 .quiet_icon(false, cx)
                 .short_icon()
-                .icon(Icon::new(IconName::Search))
+                .icon(onehand_ui::glyph(Icon::Search))
                 .named_with_action(
                     "Search sessions, projects and commands",
                     &super::FocusRailSearch,
@@ -174,11 +176,11 @@ pub(super) fn sessions_header(
             crate::controls::action("rail-filter")
                 .quiet_icon(filter != Filter::ByProject, cx)
                 .short_icon()
-                .icon(Icon::new(crate::icons::Icon::ListFilter))
+                .icon(onehand_ui::glyph(onehand_ui::Icon::ListFilter))
                 // Named for what it is; the tooltip says what it holds now.
                 .accessibility_label("Filter sessions")
                 .tooltip(format!("Showing: {}", filter.label()))
-                .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                .menu(Anchor::TopRight, move |menu, _, _| {
                     Filter::ALL.iter().fold(menu, |menu, f| {
                         let (f, shell) = (*f, shell.clone());
                         menu.item(

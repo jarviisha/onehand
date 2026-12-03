@@ -75,7 +75,7 @@ impl RenderOnce for CommandBlock {
         let more_below = scroll.max_offset().y - scroll.offset().y.abs() > SCROLL_SLACK;
 
         // Every well's fill, a step off the card it sits in.
-        let well = cx.theme().muted;
+        let well = cx.palette().muted;
         let toggle = (overflows || open).then(|| {
             crate::controls::action(("perm-command-all", key))
                 .quiet(cx)
@@ -135,7 +135,7 @@ impl RenderOnce for CommandBlock {
                                 // column: wrapped, they would renumber
                                 // themselves down the side of the command.
                                 .whitespace_nowrap()
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!("{}", n + 1)),
                         )
                         .child(
@@ -155,7 +155,7 @@ impl RenderOnce for CommandBlock {
             )
             // The mask takes the wheel in the capture phase and nothing else,
             // so a press still reaches whatever is drawn on top of it.
-            .child(ScrollableMask::new(Axis::Vertical, &scroll).id(("perm-command-mask", key)))
+            .child(onehand_ui::scroll_mask(("perm-command-mask", key), &scroll))
             // **What says the command does not end where the box does.** It goes
             // as soon as the end is reached, so
             // it is never a gradient laid over the last line of a command
@@ -178,7 +178,7 @@ impl RenderOnce for CommandBlock {
             // Over the fade, once opened and still longer than the panel's
             // share: the one thing that says how far the command runs.
             .when(open && overflows, |block| {
-                block.child(onehand_ui::scrollbar(&scroll).mode(ScrollbarMode::Always))
+                block.child(onehand_ui::scrollbar(&scroll).always_shown())
             });
         div()
             .v_flex()

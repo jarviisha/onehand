@@ -6,8 +6,8 @@ use super::Composer;
 use super::attachments::chip;
 use crate::chat::session::ChatSession;
 use gpui::{App, Context, Entity, IntoElement, ParentElement, SharedString, Styled};
-use gpui_component::{ActiveTheme, Icon, Sizable as _};
 use onehand_core::chat::Cards;
+use onehand_ui::Paint;
 
 /// The chip for `session`, or none on a host's.
 pub(super) fn cards_chip(
@@ -20,7 +20,7 @@ pub(super) fn cards_chip(
     }
     let level = read.chat().cards();
     let ink = match level {
-        Cards::Manual => cx.theme().muted_foreground,
+        Cards::Manual => cx.palette().muted_foreground,
         Cards::AllowEdits | Cards::Bypass => crate::theme::status_ink(cx).warning,
     };
     let tip = SharedString::from(match level.cost() {
@@ -33,8 +33,8 @@ pub(super) fn cards_chip(
             "session-cards",
             chip("session-cards-trigger", false, cx)
                 .child(
-                    Icon::new(crate::icons::Icon::Shield)
-                        .small()
+                    onehand_ui::glyph(onehand_ui::Icon::Shield)
+                        .beside_chrome()
                         .text_color(ink),
                 )
                 .child(super::card::chip_text(level.label()))

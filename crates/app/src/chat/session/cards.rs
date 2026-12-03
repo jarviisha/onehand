@@ -4,10 +4,10 @@
 //! the drive.
 
 use super::{AskBox, AskInput, ChatSession};
-use gpui::{AppContext, Context, Entity, Window};
-use gpui_component::input::{InputEvent, TextareaState};
+use gpui::{Context, Window};
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::AskPlace;
+use onehand_ui::BoxEvent;
 use std::collections::HashSet;
 
 /// The rows the typed answer to a question holds at rest, and the most it
@@ -77,12 +77,11 @@ impl ChatSession {
             if self.ask_inputs.contains_key(&(idx, field)) {
                 continue;
             }
-            let state = cx.new(|cx| {
-                // Two lines at rest, so the typed answer stands as tall as a
-                // choice with its description beside it, growing with what is
-                // written up to a bound and scrolling past it.
-                TextareaState::new(window, cx)
-                    .auto_grow(ASK_MIN_ROWS, ASK_MAX_ROWS)
+            // Two lines at rest, so the typed answer stands as tall as a
+            // choice with its description beside it, growing with what is
+            // written up to a bound and scrolling past it.
+            let state = onehand_ui::TextArea::new(window, cx, |b| {
+                b.auto_grow(ASK_MIN_ROWS, ASK_MAX_ROWS)
                     // Enter answers, as it did on one line; Shift+Enter is the
                     // newline.
                     .submit_on_enter(true)
@@ -95,8 +94,8 @@ impl ChatSession {
             // the box says nothing of it until the word is committed. Taken
             // from the change alone, a question answered in Vietnamese kept
             // its forward button refusing over words plainly written.
-            let typing = cx.observe(&state, move |s: &mut Self, state, cx| {
-                let text = state.read(cx).value().to_string();
+            let typing = onehand_ui::on_typed(&state, cx, move |s: &mut Self, state, cx| {
+                let text = state.value(cx).to_string();
                 let held = s.chat().ask_at(idx).and_then(|a| a.custom.get(field));
                 if held != Some(&text) {
                     s.ask_type(idx, field, text, cx);
@@ -108,11 +107,13 @@ impl ChatSession {
             // instead would otherwise have to leave the box to send it.
             // Nothing typed and nothing picked sends nothing -- an empty
             // accept is an answer the agent cannot read.
-            let keys = cx.subscribe(&state, move |s: &mut Self, _, ev: &InputEvent, cx| {
-                if let InputEvent::PressEnter { shift: false, .. } = ev {
+            let keys = state.subscribe(cx, move |s: &mut Self, ev, cx| match ev {
+                BoxEvent::Enter { shift: false, .. } => {
                     s.ask_submit(idx, cx);
                     cx.notify();
                 }
+                BoxEvent::Change => {}
+                BoxEvent::Enter { shift: true, .. } | BoxEvent::Focus | BoxEvent::Blur => {}
             });
             self.ask_inputs.insert(
                 (idx, field),
@@ -127,7 +128,7 @@ impl ChatSession {
 
     /// The free-text box for `field` of the question at live index `idx`, once
     /// [`Self::sync_ask_inputs`] has built one.
-    pub fn ask_input(&self, idx: usize, field: usize) -> Option<&Entity<TextareaState>> {
+    pub fn ask_input(&self, idx: usize, field: usize) -> Option<&onehand_ui::TextArea> {
         self.ask_inputs.get(&(idx, field)).map(|i| &i.state)
     }
 
@@ -228,7 +229,7 @@ impl ChatSession {
         self.ask_type(idx, field, String::new(), cx);
         let state = self.ask_inputs.get(&(idx, field)).map(|i| i.state.clone());
         if let Some(state) = state {
-            state.update(cx, |state, cx| state.set_value("", window, cx));
+            state.set_value("", window, cx);
         }
     }
 }
@@ -338,7 +339,6 @@ mod tests {
     #[gpui::test]
     fn a_written_answer_arms_the_forward_button(cx: &mut gpui::TestAppContext) {
         use crate::chat::session::tests::carrier::{driven, up};
-        use gpui::EntityInputHandler as _;
         use onehand_core::acp::{AcpEvent, Elicitation};
         use onehand_core::chat::Chat;
 
@@ -373,11 +373,9 @@ mod tests {
             });
             // The first two straight in, the last as an input method types:
             // the word held in composition, shown in the box.
-            window.update(|window, cx| {
-                input.update(cx, |input, cx| match question {
-                    2 => input.replace_and_mark_text_in_range(None, "an answer", None, window, cx),
-                    _ => input.replace_text_in_range(None, "an answer", window, cx),
-                })
+            window.update(|window, cx| match question {
+                2 => input.compose("an answer", window, cx),
+                _ => input.type_text("an answer", window, cx),
             });
             window.run_until_parked();
             let armed = session.read_with(window, |s, _| {

@@ -11,8 +11,9 @@ use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::{IconName, StyledExt};
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use std::path::{Path, PathBuf};
@@ -27,7 +28,7 @@ pub(in crate::workflows_page) fn run_menu(
     choices: &[(PathBuf, SharedString)],
     refuses: Option<String>,
     id: impl Into<ElementId>,
-    trigger: Button,
+    trigger: Action,
 ) -> AnyElement {
     if let Some(why) = refuses {
         return trigger.refuses(Some(why)).into_any_element();
@@ -61,7 +62,7 @@ pub(in crate::workflows_page) fn more_menu(
     pick: Pick,
     acts: CardActs,
     id: impl Into<ElementId>,
-    trigger: Button,
+    trigger: Action,
     cx: &App,
 ) -> AnyElement {
     let handle = handle.clone();
@@ -113,7 +114,7 @@ pub(in crate::workflows_page) fn editor_head(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let name = draft.name.read(cx).value().trim().to_string();
+    let name = draft.name.value(cx).trim().to_string();
     let title = if name.is_empty() {
         "Untitled".to_string()
     } else {
@@ -164,7 +165,7 @@ pub(in crate::workflows_page) fn editor_head(
         crate::controls::action("workflow-more-trigger")
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More"),
         cx,
     ));

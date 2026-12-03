@@ -7,12 +7,13 @@
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, Div, Entity, FocusHandle, InteractiveElement,
+    AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::config::{AgentSpec, Preset};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 mod agents;
 pub(crate) mod hosts;
@@ -36,10 +37,10 @@ pub struct AgentDraft {
     pub editing: Option<usize>,
     /// The built-in agent this is, or `None` for one written out in full.
     pub kind: Option<Preset>,
-    pub name: Entity<InputState>,
-    pub command: Entity<InputState>,
-    pub args: Entity<InputState>,
-    pub env: Entity<InputState>,
+    pub name: onehand_ui::TextBox,
+    pub command: onehand_ui::TextBox,
+    pub args: onehand_ui::TextBox,
+    pub env: onehand_ui::TextBox,
     /// The adapter version of the entry being edited, which the form has no
     /// field for and so must not drop.
     version: Option<String>,
@@ -50,10 +51,10 @@ impl AgentDraft {
         let mut draft = Self {
             editing: None,
             kind: None,
-            name: cx.new(|cx| InputState::new(window, cx)),
-            command: cx.new(|cx| InputState::new(window, cx).placeholder("gemini")),
-            args: cx.new(|cx| InputState::new(window, cx).placeholder("--experimental-acp")),
-            env: cx.new(|cx| InputState::new(window, cx)),
+            name: onehand_ui::TextBox::new(window, cx, |b| b),
+            command: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("gemini")),
+            args: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("--experimental-acp")),
+            env: onehand_ui::TextBox::new(window, cx, |b| b),
             version: None,
         };
         draft.set_kind(Some(Preset::ClaudeCode), window, cx);
@@ -72,7 +73,7 @@ impl AgentDraft {
             None => ("Gemini".to_string(), "NAME=value".to_string()),
         };
         for (field, hint) in [(&self.name, name), (&self.env, env)] {
-            field.update(cx, |s, cx| s.set_placeholder(hint, window, cx));
+            field.set_placeholder(hint, window, cx);
         }
     }
 
@@ -92,7 +93,7 @@ impl AgentDraft {
             (&self.args, spec.args_line()),
             (&self.env, onehand_core::config::join_args(&env)),
         ] {
-            field.update(cx, |s, cx| s.set_value(value, window, cx));
+            field.set_value(value, window, cx);
         }
     }
 
@@ -102,14 +103,14 @@ impl AgentDraft {
         self.set_kind(Some(Preset::ClaudeCode), window, cx);
         self.version = None;
         for field in [&self.name, &self.command, &self.args, &self.env] {
-            field.update(cx, |s, cx| s.set_value("", window, cx));
+            field.set_value("", window, cx);
         }
     }
 
     /// The spec this form describes, or why it cannot be saved yet: the
     /// sentence Save refuses with.
     pub fn to_spec(&self, cx: &App) -> Result<AgentSpec, &'static str> {
-        let value = |field: &Entity<InputState>| field.read(cx).value().to_string();
+        let value = |field: &onehand_ui::TextBox| field.value(cx).to_string();
         // Every other entry's name: the one being edited may keep its own.
         let taken = crate::state::Shared::global(cx)
             .settings
@@ -242,8 +243,8 @@ pub(crate) fn page_head(
             onehand_ui::badge(
                 scope,
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -252,7 +253,7 @@ pub(crate) fn page_head(
             div()
                 .min_w_0()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.palette().muted_foreground)
                 .text_color(onehand_ui::meta_ink(cx))
                 .child(about),
         )
@@ -271,9 +272,9 @@ pub(crate) fn section(title: Option<&'static str>, about: Option<SharedString>, 
         .gap_4()
         .w_full()
         .p_4()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().border);
+        .border_color(cx.palette().border);
     match title {
         Some(title) => group.child(group_head(title, about, cx)),
         None => group,
@@ -300,7 +301,7 @@ fn group_head(title: &'static str, about: Option<SharedString>, cx: &App) -> Div
             head.child(
                 div()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child(about),
             )
         })
@@ -344,7 +345,7 @@ pub(crate) fn list_row(
                 .children(about.map(|about| {
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(about)
                 })),
         )
@@ -369,7 +370,7 @@ pub(crate) fn more_not_shown(more: usize, cx: &App) -> Option<Div> {
     (more > 0).then(|| {
         div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(format!("{more} more not shown"))
     })
 }
@@ -440,15 +441,15 @@ impl SettingsPage {
     }
 
     /// The mark leading its nav row.
-    fn icon(self) -> Icon {
+    fn icon(self) -> onehand_ui::Glyph {
         match self {
-            Self::Appearance => Icon::new(IconName::Palette),
-            Self::Workspace => Icon::new(IconName::Building2),
-            Self::Agents => Icon::new(IconName::Bot),
-            Self::Hosts => Icon::new(crate::icons::Icon::Server),
-            Self::Projects => Icon::new(IconName::Folder),
-            Self::Connections => Icon::new(IconName::Network),
-            Self::Shortcuts => Icon::new(crate::icons::Icon::Keyboard),
+            Self::Appearance => onehand_ui::glyph(Icon::Palette),
+            Self::Workspace => onehand_ui::glyph(Icon::Building2),
+            Self::Agents => onehand_ui::glyph(Icon::Bot),
+            Self::Hosts => onehand_ui::glyph(onehand_ui::Icon::Server),
+            Self::Projects => onehand_ui::glyph(Icon::Folder),
+            Self::Connections => onehand_ui::glyph(Icon::Network),
+            Self::Shortcuts => onehand_ui::glyph(onehand_ui::Icon::Keyboard),
         }
     }
 }
@@ -460,7 +461,7 @@ const NAV_ROW_H: gpui::Rems = gpui::rems(1.625);
 /// One row in the nav column.
 ///
 /// A div and not the app's button wrapper, for the reason the rail's rows are:
-/// a full-width [`gpui_component::button::Button`] centres its own content and
+/// a full-width [`onehand_ui::Action`] centres its own content and
 /// that is not style-refinable from outside, so a column of them reads as a row
 /// of banners rather than as a list. Each leads with its page's mark on the
 /// rail's own icon column, so the column reads as the same kind of list the
@@ -489,7 +490,7 @@ fn nav_row(
         .w_full()
         .h(NAV_ROW_H)
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         .relative()
         .track_focus(focus)
@@ -500,7 +501,7 @@ fn nav_row(
     // down the column.
     div().w_full().child(
         crate::rail::page_fill(row, page == current, cx)
-            .child(onehand_ui::mark_slot(page.icon().small()))
+            .child(onehand_ui::mark_slot(page.icon().beside_chrome()))
             .child(page.label())
             .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                 let focus = handle.update(cx, |shell, cx| {
@@ -746,7 +747,7 @@ fn settings(
 /// The nav column: a row per page, and the build at its foot. `alone`, it
 /// takes the whole room, as a list shown without its detail does.
 fn settings_nav(nav: Vec<AnyElement>, alone: bool, cx: &App) -> impl IntoElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     div()
         .id("settings-nav")
         .debug_selector(|| "settings-nav".into())

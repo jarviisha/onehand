@@ -1,10 +1,12 @@
 use super::*;
+use gpui::{App, Pixels, px};
 use gpui::{
-    AppContext as _, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
+    AppContext as _, Entity, FocusHandle, Focusable, IntoElement, ParentElement as _, Render,
     Styled as _, TestAppContext, VisualTestContext, div, size,
 };
-use gpui_component::ElementExt as _;
-use gpui_component::dock::{DockLayout, PanelEvent};
+use onehand_core::config::PanelLayout;
+use onehand_ui::Dock;
+use onehand_ui::OnLanded as _;
 use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -16,17 +18,26 @@ struct Probe {
     width: Rc<Cell<Pixels>>,
 }
 
-impl gpui_component::dock::BasePanel for Probe {
+impl onehand_ui::DockPanel for Probe {
     fn panel_name(&self) -> &'static str {
         "Probe"
     }
 
-    fn visible(&self, _: &App) -> bool {
+    fn panel_visible(&self, _: &App) -> bool {
         self.shown
     }
 }
 
-impl EventEmitter<PanelEvent> for Probe {}
+onehand_ui::dock_panel!(Probe);
+
+/// The window's view: the dock and nothing else.
+struct Host(Dock);
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.0.view())
+    }
+}
 
 impl Focusable for Probe {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -39,12 +50,12 @@ impl Render for Probe {
         let width = self.width.clone();
         div()
             .size_full()
-            .on_prepaint(move |bounds, _, _| width.set(bounds.size.width))
+            .on_landed(move |bounds, _, _| width.set(bounds.size.width))
     }
 }
 
 struct Rig<'a> {
-    area: Entity<DockArea>,
+    area: Dock,
     chat: (Entity<Probe>, Rc<Cell<Pixels>>),
     workbench: (Entity<Probe>, Rc<Cell<Pixels>>),
     bottom: Rc<Cell<Pixels>>,
@@ -68,7 +79,7 @@ impl Rig<'_> {
                 probe.shown = shown;
                 cx.notify();
             });
-            area.update(cx, |_, cx| cx.notify());
+            area.refresh(cx);
         });
         self.draw();
     }
@@ -79,13 +90,13 @@ impl Rig<'_> {
     fn centre_and_gap(&mut self) -> (Pixels, Pixels) {
         let area = self.area.clone();
         self.cx
-            .update(|window, cx| (area.read(cx).bounds().size.width, inset(window.rem_size())))
+            .update(|window, cx| (area.size_drawn(cx).width, inset(window.rem_size())))
     }
 
     fn set_width(&mut self, width: Pixels) {
         let area = self.area.clone();
         self.cx
-            .update(|window, cx| area.update(cx, |area, cx| set_width(area, width, window, cx)));
+            .update(|window, cx| area.set_workbench_width(width, window, cx));
         self.draw();
     }
 }
@@ -99,7 +110,7 @@ fn inset(rem: Pixels) -> Pixels {
 }
 
 fn rig(cx: &mut TestAppContext, layout: PanelLayout) -> Rig<'_> {
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     let made = |shown: bool, cx: &mut App| {
         let width = Rc::new(Cell::new(px(0.)));
         let probe = cx.new(|cx| Probe {
@@ -113,30 +124,19 @@ fn rig(cx: &mut TestAppContext, layout: PanelLayout) -> Rig<'_> {
     let workbench = cx.update(|cx| made(layout.workbench_open, cx));
     let (bottom_probe, bottom) = cx.update(|cx| made(true, cx));
     let chat_id = chat.0.entity_id();
-    let (area, cx) = cx.add_window_view(|window, cx| {
-        let skin = super::super::dock_skin::DockSkin::new(chat_id, cx);
-        DockArea::new("slot", None, window, cx).with_renderer(skin)
-    });
+    let (host, cx) = cx.add_window_view(|window, cx| Host(Dock::new(chat_id, window, cx)));
+    let area = cx.update(|_, cx| host.read(cx).0.clone());
     cx.simulate_resize(size(px(1400.), px(900.)));
     let (chat_view, workbench_view) = (chat.0.clone(), workbench.0.clone());
     cx.update(|window, cx| {
-        area.update(cx, |area, cx| {
-            mount(
-                area,
-                Arc::new(chat_view),
-                Arc::new(workbench_view),
-                &layout,
-                window,
-                cx,
-            );
-            area.set_dock(
-                DockPlacement::Bottom,
-                DockLayout::tabs().panel(bottom_probe),
-                window,
-                cx,
-            );
-            area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
-        })
+        area.mount_center(
+            &chat_view,
+            &workbench_view,
+            px(layout.workbench_w),
+            window,
+            cx,
+        );
+        area.mount_bottom(&bottom_probe, px(200.), window, cx);
     });
     let mut rig = Rig {
         area,
@@ -180,7 +180,7 @@ fn the_terminal_spans_the_conversation_and_the_workbench(cx: &mut TestAppContext
         "the terminal spans both: {bottom:?} against {chat:?} + {workbench:?} + {gap:?}"
     );
     let area = rig.area.clone();
-    let read = rig.cx.update(|_, cx| width(area.read(cx), cx));
+    let read = rig.cx.update(|_, cx| area.workbench_width(cx));
     assert_eq!(read, Some(px(400.)), "the width set is the width read back");
 }
 
@@ -236,7 +236,7 @@ fn the_saved_width_comes_back_when_reopened(cx: &mut TestAppContext) {
     draw(cx);
     let drawn = cx.update(|_, cx| {
         let shell = shell.read(cx);
-        width(shell.dock.read(cx), cx)
+        shell.dock.workbench_width(cx)
     });
     assert_eq!(drawn, Some(px(saved.workbench_w)));
     let (box_w, gap) = cx.update(|window, cx| {
@@ -327,7 +327,7 @@ fn a_resize_saves_nothing_and_an_opening_does(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     cx.update(|cx| {
         cx.set_global(crate::state::Shared::for_test());
         cx.set_global(crate::task::Tasks::in_dir(crate::shell::rig::folder(
@@ -335,25 +335,25 @@ fn an_open_workbench_lands_at_its_width_on_the_first_frames(cx: &mut TestAppCont
         )));
     });
     let mut made = None;
-    let window = cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(cx, |window, cx| {
         let mut ws = onehand_core::workspace::Workspace::seeded("/tmp");
         ws.layout.workbench_open = true;
         let shell = gpui::AppContext::new(cx, |cx| Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        gpui_component::Root::new(shell, window, cx)
+        shell
     });
     let shell = made.expect("the shell");
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
     // Frames the window schedules itself: no resize and no forced refresh.
     cx.run_until_parked();
-    let drawn = cx.update(|_, cx| width(shell.read(cx).dock.read(cx), cx));
-    let centre = cx.update(|_, cx| shell.read(cx).dock.read(cx).bounds().size.width);
+    let drawn = cx.update(|_, cx| shell.read(cx).dock.workbench_width(cx));
+    let centre = cx.update(|_, cx| shell.read(cx).dock.size_drawn(cx).width);
     assert!(centre > px(0.), "the area was laid out");
-    let chat_slot = cx.update(|_, cx| super::split(shell.read(cx).dock.read(cx)));
+    let chat_slot = cx.update(|_, cx| shell.read(cx).dock.chat_width(cx));
     assert_eq!(drawn, Some(px(480.)));
     assert_eq!(
-        chat_slot.map(|(_, sizes)| sizes[0]),
-        Some(Some(centre - px(480.))),
+        chat_slot,
+        Some(centre - px(480.)),
         "the conversation's slot is sized to what the centre leaves"
     );
 }

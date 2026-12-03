@@ -12,5 +12,4 @@ path = "src/lib.rs"
 onehand-workbench = { path = "../workbench" }
 onehand-ui = { path = "../ui" }
 gpui.workspace = true
-gpui-component.workspace = true
 onehand-core = { path = "../core" }

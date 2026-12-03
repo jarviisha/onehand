@@ -5,8 +5,10 @@ use gpui::{
     App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems,
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::chat::{Chat, ConvMeta};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::strip_control;
 use std::path::PathBuf;
 
@@ -198,7 +200,7 @@ impl ChatPane {
                     // reach says "dismiss this" -- beside a panel toggle it
                     // read as closing a panel, and a power mark read as
                     // quitting the whole app.
-                    strip_control("close-session", crate::icons::Icon::LogOut, false, cx)
+                    strip_control("close-session", onehand_ui::Icon::LogOut, false, cx)
                         .named_with_action(
                             "Close this session and its agent",
                             &crate::shell::CloseSession,
@@ -271,7 +273,7 @@ impl ChatPane {
                 // name that clips shrinks to nothing: without a floor the
                 // menu read `sleep…` with the window's width to spare.
                 let menu = menu.min_w(BACKGROUND_MENU_MIN_W.to_pixels(window.rem_size()));
-                let muted = cx.theme().muted_foreground;
+                let muted = cx.palette().muted_foreground;
                 let menu = rows.iter().fold(menu, |menu, (id, name, aside)| {
                     let (row_id, label, name, aside) = (
                         gpui::SharedString::from(format!("background-stop-{id}")),
@@ -366,7 +368,7 @@ impl ChatPane {
         let name = div()
             .min_w_0()
             .truncate()
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .font_medium()
             .child(title);
         if !live && project.is_none() {
@@ -415,11 +417,12 @@ impl ChatPane {
         // the dropdown's every anchor opens the menu *over* its trigger and
         // the ask here is that the popup land under the dots that were
         // pressed.
-        let trigger = strip_control("conversation-menu", IconName::EllipsisVertical, false, cx)
-            .named(match project.is_some() {
+        let trigger = strip_control("conversation-menu", Icon::EllipsisVertical, false, cx).named(
+            match project.is_some() {
                 true => "Everything done to this project",
                 false => "Everything done to this conversation",
-            });
+            },
+        );
         let row = div().h_flex().items_center().gap_1().min_w_0().child(name);
 
         // Two names as well as two keys: the project page's menu and a
@@ -518,7 +521,7 @@ impl ChatPane {
                         // one the eye has to learn to skip, so it is refused rather
                         // than hidden -- the menu keeps its shape between one turn
                         // and the next.
-                        .disabled(archive.is_none())
+                        .still(archive.is_none())
                         .on_click(move |_, _, cx: &mut App| {
                             let Some(dir) = archive.clone() else {
                                 return;
@@ -571,12 +574,7 @@ fn project_menu(
         board: _,
     }: ProjectFacts,
     pane: Entity<ChatPane>,
-) -> impl Fn(
-    gpui_component::menu::PopupMenu,
-    &mut Window,
-    &mut Context<gpui_component::menu::PopupMenu>,
-) -> gpui_component::menu::PopupMenu
-+ 'static {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
     move |menu, _, cx| {
         let danger = crate::theme::status_ink(cx).danger;
         let act = |action: ProjectAction, pane: Entity<ChatPane>| {
@@ -662,12 +660,12 @@ fn ran_for(elapsed: std::time::Duration) -> String {
 
 /// A menu row that leaves the conversation, refused while it `stays`: still,
 /// so the pointer promises no press, and disabled.
-fn idle_only(label: &'static str, stays: bool) -> gpui_component::menu::PopupMenuItem {
+fn idle_only(label: &'static str, stays: bool) -> onehand_ui::MenuRow {
     match stays {
         true => crate::controls::menu_still(move |_, _| div().child(label)),
         false => crate::controls::menu_item(label),
     }
-    .disabled(stays)
+    .still(stays)
 }
 
 #[cfg(test)]

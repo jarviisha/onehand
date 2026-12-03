@@ -9,7 +9,8 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems,
     SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::back_link;
 use std::path::PathBuf;
 
@@ -92,7 +93,7 @@ pub(super) fn editor(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let edge = cx.theme().border;
+    let edge = cx.palette().border;
     let info = || workflow_column(handle, draft, cx);
     let steps = || steps_column(handle, draft, cx);
     // A project the window has open, the one selected first, is where
@@ -153,7 +154,7 @@ pub(super) fn editor(
         .v_flex()
         .child(head_row(
             handle,
-            match draft.name.read(cx).value().trim() {
+            match draft.name.value(cx).trim() {
                 "" => "Untitled".into(),
                 name => SharedString::from(name.to_string()),
             },

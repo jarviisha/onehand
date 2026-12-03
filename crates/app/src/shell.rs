@@ -9,9 +9,6 @@ use crate::state::WorkspaceWindow;
 use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, Entity, SharedString};
-use gpui_component::ResizableState;
-use gpui_component::dock::DockArea;
-use gpui_component::input::InputState;
 use onehand_core::workspace::HostName;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -28,7 +25,6 @@ mod conversation;
 mod routes;
 pub(crate) use confirm::{Confirm, confirm_on};
 mod dock_rules;
-mod dock_skin;
 mod docks;
 mod drafts;
 mod fork;
@@ -235,7 +231,7 @@ pub struct Shell {
     /// frame has to be able to read it back, and the rail is not rendered at
     /// all while it is hidden or a panel is maximized -- state living in the
     /// element would be reset by the first frame it is missing from.
-    rail_split: Entity<ResizableState>,
+    rail_split: onehand_ui::SplitState,
     /// The agent add/edit form.
     agent_draft: AgentDraft,
     /// Whether the agent form is open over the page.
@@ -246,7 +242,7 @@ pub struct Shell {
     telegram_draft: TelegramDraft,
     /// Each project's check command field, by root, made as its project
     /// page comes up.
-    check_inputs: HashMap<PathBuf, Entity<InputState>>,
+    check_inputs: HashMap<PathBuf, onehand_ui::TextBox>,
     /// Why the workflow last picked as a project's board was refused, and
     /// for which project's folder.
     board_refused: Option<(PathBuf, String)>,
@@ -273,7 +269,7 @@ pub struct Shell {
     /// title bar's alike: `true` lets it close.
     close_guard: CloseGuard,
     /// The workspace-rename field.
-    workspace_name: Entity<InputState>,
+    workspace_name: onehand_ui::TextBox,
     /// The session whose name is being edited, if any.
     ///
     /// By uid, not by position: the rename outlives its own dialog frame, and a
@@ -285,10 +281,10 @@ pub struct Shell {
     /// field rather than a second piece of state to keep in step with it.
     renaming: Option<u64>,
     /// The conversation-rename field.
-    rename_input: Entity<InputState>,
+    rename_input: onehand_ui::TextBox,
     /// The project being renamed, and the field its new name is typed in,
     /// while that dialog is up.
-    project_rename: Option<(onehand_core::project::ProjectId, Entity<InputState>)>,
+    project_rename: Option<(onehand_core::project::ProjectId, onehand_ui::TextBox)>,
     /// Each project folder's issues file, as the Workbench and the Issues
     /// page were last told it.
     told_issue_files: HashMap<PathBuf, onehand_core::workbench::KeptIssues>,
@@ -326,9 +322,9 @@ pub struct Shell {
     /// itself. `None` when nothing held it, and the conversation takes it.
     dialog_return: Option<gpui::WeakFocusHandle>,
     /// The field the new branch name is typed into.
-    branch_input: Entity<InputState>,
+    branch_input: onehand_ui::TextBox,
     /// The new branch's name field.
-    worktree_branch: Entity<InputState>,
+    worktree_branch: onehand_ui::TextBox,
 
     /// The workspace drive's wait for a burst of changes to end, while one
     /// is armed. Replaced by the next; the drive drops a wait it superseded.
@@ -414,7 +410,7 @@ pub struct Shell {
     stepped_aside: bool,
     /// The three dockable regions. The rail is deliberately *not* in here --
     /// it is app chrome, not a panel (see [`crate::panels`]).
-    dock: Entity<DockArea>,
+    dock: onehand_ui::Dock,
     /// The centre panel, kept by handle so selecting a session in the rail can
     /// reach it. The dock owns its placement; the shell owns what it shows.
     chat: Entity<ChatPane>,

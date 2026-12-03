@@ -5,12 +5,10 @@ use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::rc::Rc;
 

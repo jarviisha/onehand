@@ -1,7 +1,7 @@
 //! The surfaces a dock, a page and a scrolling region are drawn on.
 
 use crate::tokens;
-use gpui::{App, Div, Hsla, Styled as _, div};
+use gpui::{App, Div, ElementId, Hsla, Styled as _, div};
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A sunk box of machine text: full width, the muted fill, the large corner,
@@ -55,20 +55,64 @@ pub fn region(cx: &App) -> Div {
         .overflow_hidden()
 }
 
+/// What a scrollbar follows: a box's scroll, or a list's.
+pub trait Scrolled: private::Handle {}
+
+impl Scrolled for gpui::ScrollHandle {}
+impl Scrolled for gpui::ListState {}
+
+mod private {
+    /// The library's handle under a [`super::Scrolled`]: sealed, so the
+    /// library's trait never stands in this crate's surface.
+    pub trait Handle: gpui_component::scroll::ScrollbarHandle + Clone + 'static {}
+
+    impl Handle for gpui::ScrollHandle {}
+    impl Handle for gpui::ListState {}
+}
+
+/// A scrollbar at the app's weight: what [`scrollbar`] and
+/// [`scrollbar_horizontal`] make.
+#[derive(gpui::IntoElement)]
+pub struct Bar(gpui_component::scroll::Scrollbar);
+
+impl Bar {
+    /// Shown at rest, not only while scrolling: a cut that could fall between
+    /// two fields, where nothing else says more lies under it.
+    pub fn always_shown(self) -> Self {
+        Self(self.0.mode(gpui_component::scroll::ScrollbarMode::Always))
+    }
+
+    /// Following both axes, for a box that scrolls both ways.
+    pub fn both_ways(self) -> Self {
+        Self(self.0.axis(gpui_component::scroll::ScrollbarAxis::Both))
+    }
+
+    /// Keyed `id`, for a bar beside others of its kind.
+    pub fn id(self, id: impl Into<ElementId>) -> Self {
+        Self(self.0.id(id))
+    }
+}
+
+impl gpui::RenderOnce for Bar {
+    fn render(self, _: &mut gpui::Window, _: &mut App) -> impl gpui::IntoElement {
+        self.0
+    }
+}
+
 /// A vertical scrollbar at the app's weight: every scrolling region draws its
 /// thumb through this, so none of them is heavier than the next.
-pub fn scrollbar<H: gpui_component::scroll::ScrollbarHandle + Clone>(
-    handle: &H,
-) -> gpui_component::scroll::Scrollbar {
-    at_app_weight(gpui_component::scroll::Scrollbar::vertical(handle))
+pub fn scrollbar(handle: &impl Scrolled) -> Bar {
+    Bar(at_app_weight(gpui_component::scroll::Scrollbar::vertical(
+        handle,
+    )))
 }
 
 /// [`scrollbar`]'s sideways twin, at the same weight, for a region that
 /// scrolls on x alone.
-pub fn scrollbar_horizontal<H: gpui_component::scroll::ScrollbarHandle + Clone>(
-    handle: &H,
-) -> gpui_component::scroll::Scrollbar {
-    at_app_weight(gpui_component::scroll::Scrollbar::horizontal(handle))
+pub fn scrollbar_horizontal(handle: &impl Scrolled) -> Bar {
+    Bar(at_app_weight(
+        gpui_component::scroll::Scrollbar::horizontal(handle),
+    ))
 }
 
 /// A thumb at the app's weight: its width is its thickness, on either axis.
@@ -79,6 +123,37 @@ fn at_app_weight(bar: gpui_component::scroll::Scrollbar) -> gpui_component::scro
             .thumb_hover(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
             .thumb_active(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
     })
+}
+
+/// The mask over a box scrolling down that hands the wheel on to what holds
+/// it once the box is at an end, keyed `id`.
+pub fn scroll_mask(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpui::AnyElement {
+    use gpui::IntoElement as _;
+    gpui_component::scroll::ScrollableMask::new(gpui::Axis::Vertical, handle)
+        .id(id)
+        .into_any_element()
+}
+
+/// A box scrolling down with its bar.
+pub trait Scrolls {
+    /// Scrolling down, its bar at the library's weight.
+    fn scroll_y_with_bar(self) -> gpui::AnyElement;
+}
+
+impl Scrolls for Div {
+    fn scroll_y_with_bar(self) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        use gpui_component::scroll::ScrollableElement as _;
+        self.overflow_y_scrollbar().into_any_element()
+    }
+}
+
+impl Scrolls for gpui::Stateful<Div> {
+    fn scroll_y_with_bar(self) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        use gpui_component::scroll::ScrollableElement as _;
+        self.overflow_y_scrollbar().into_any_element()
+    }
 }
 
 /// The box a page groups one thing's facts in: a card on the overview or

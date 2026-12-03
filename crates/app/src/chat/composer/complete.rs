@@ -6,8 +6,8 @@ use super::presentation::{
 use super::{Composer, Overlay, highlight};
 use crate::chat::session::ChatSession;
 use gpui::{App, Context, Entity, SharedString, Window};
-use gpui_component::IconName;
 use onehand_core::completion::{self, TriggerKind};
+use onehand_ui::Icon;
 
 /// How far back through the transcript the `@` list looks for paths this
 /// session has touched.
@@ -204,7 +204,7 @@ impl Composer {
         // Whatever the pick was, the caret comes back to the prompt: a click
         // lands on a plain div, which lets the pane take focus, and the next
         // thing the user does is keep writing the message.
-        self.state.update(cx, |state, cx| state.focus(window, cx));
+        self.state.focus(window, cx);
         match pick {
             Pick::Complete(_) => self.accept(lists, window, cx),
             // A page has no session to act on: its lists hold no such rows.
@@ -232,12 +232,10 @@ impl Composer {
                 let completing = self.overlay == Some(Overlay::Completion);
                 if let Some(trigger) = self.trigger.clone().filter(|_| completing) {
                     let text = self.text(cx);
-                    let caret = self.state.read(cx).cursor();
+                    let caret = self.state.cursor(cx);
                     let (next, at) = completion::remove(&text, caret, &trigger);
-                    self.state.update(cx, |state, cx| {
-                        state.set_value(next, window, cx);
-                        state.set_selected_range(at..at, cx);
-                    });
+                    self.state.set_value(next, window, cx);
+                    self.state.select(at..at, cx);
                     self.wrote(cx);
                 }
                 self.trigger = None;
@@ -330,7 +328,7 @@ impl Composer {
         self.selected = rows.iter().position(|row| row.checked).unwrap_or(0);
         self.set_overlay((self.overlay.as_ref() != Some(&target)).then_some(target));
         self.reveal_selected();
-        self.state.update(cx, |state, cx| state.focus(window, cx));
+        self.state.focus(window, cx);
         cx.notify();
     }
 
@@ -490,9 +488,9 @@ impl Composer {
                             // which is where a fact about a whole run of rows
                             // belongs. A third shape invented for it would be
                             // one chosen for a category rather than for a thing.
-                            mark: Some(gpui_component::Icon::new(match m.kind {
-                                completion::MentionKind::Folder => IconName::Folder,
-                                _ => IconName::File,
+                            mark: Some(onehand_ui::glyph(match m.kind {
+                                completion::MentionKind::Folder => Icon::Folder,
+                                _ => Icon::File,
                             })),
                             label_span: m.name_span,
                             group: heading,
@@ -614,16 +612,14 @@ impl Composer {
         };
 
         let text = self.text(cx);
-        let caret = self.state.read(cx).cursor();
+        let caret = self.state.cursor(cx);
         let (next, next_caret) = completion::apply(&text, caret, &trigger, &choice);
 
-        self.state.update(cx, |state, cx| {
-            state.set_value(next, window, cx);
-            // An empty range is a caret: `completion::apply` returns where the
-            // caret belongs after the rewrite, which is past the inserted
-            // value, not at the end of the buffer.
-            state.set_selected_range(next_caret..next_caret, cx);
-        });
+        self.state.set_value(next, window, cx);
+        // An empty range is a caret: `completion::apply` returns where the
+        // caret belongs after the rewrite, which is past the inserted
+        // value, not at the end of the buffer.
+        self.state.select(next_caret..next_caret, cx);
         self.wrote(cx);
         self.trigger = None;
         self.set_overlay(None);
@@ -646,7 +642,7 @@ impl Composer {
     /// hat.
     pub(super) fn insert_trigger(&mut self, ch: char, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.text(cx);
-        let caret = self.state.read(cx).cursor().min(text.len());
+        let caret = self.state.cursor(cx).min(text.len());
         let (next, after) = match trigger_spot(ch, &text, caret) {
             TriggerSpot::Reuse(after) => (text.clone(), after),
             TriggerSpot::Insert(at) => {
@@ -658,14 +654,12 @@ impl Composer {
             }
         };
 
-        self.state.update(cx, |state, cx| {
-            state.set_value(next.clone(), window, cx);
-            state.set_selected_range(after..after, cx);
-            // Focus goes back to the buffer: the click that inserted the
-            // trigger took it, and the next thing the user does is type the
-            // query after it.
-            state.focus(window, cx);
-        });
+        self.state.set_value(next.clone(), window, cx);
+        self.state.select(after..after, cx);
+        // Focus goes back to the buffer: the click that inserted the
+        // trigger took it, and the next thing the user does is type the
+        // query after it.
+        self.state.focus(window, cx);
         self.wrote(cx);
         self.retrigger(&next, after, cx);
     }
@@ -694,10 +688,8 @@ impl Composer {
         cx: &mut Context<Self>,
     ) {
         let end = text.len();
-        self.state.update(cx, |state, cx| {
-            state.set_value(text.to_string(), window, cx);
-            state.set_selected_range(end..end, cx);
-        });
+        self.state.set_value(text.to_string(), window, cx);
+        self.state.select(end..end, cx);
         self.wrote(cx);
         self.retrigger(text, end, cx);
     }

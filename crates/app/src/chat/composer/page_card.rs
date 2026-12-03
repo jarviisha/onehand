@@ -10,9 +10,10 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, relative,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::attachment::AttachmentSource;
+use onehand_ui::Layout;
+use onehand_ui::Locked as _;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 impl Composer {
@@ -31,7 +32,7 @@ impl Composer {
         let send = crate::controls::action("page-send")
             .primary()
             .short_icon()
-            .icon(Icon::new(crate::icons::Icon::ArrowUpLight))
+            .icon(onehand_ui::glyph(onehand_ui::Icon::ArrowUpLight))
             .accessibility_label("Send");
         let send = match refuses {
             Some(why) => send.refuses(Some(why.to_string())),
@@ -48,10 +49,10 @@ impl Composer {
         let add = onehand_ui::menu_below(
             "page-add",
             super::attachments::chip("page-add-trigger", false, cx)
-                .child(Icon::new(crate::icons::Icon::PlusLight).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command")
-                .tooltip_placement(gpui_component::Placement::Bottom),
+                .tip_below(),
             move |menu, _, _| {
                 let act = |what: fn(&mut Composer, &mut gpui::Window, &mut Context<Composer>)| {
                     let me = me.clone();
@@ -77,7 +78,7 @@ impl Composer {
         // tooltip below it, so neither stands over the other.
         .anchor(gpui::Anchor::BottomLeft);
         let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.theme().ring;
+        let drop_ring = cx.palette().ring;
         let anchors = self.anchors.clone();
         div()
             .debug_selector(|| "page-card".into())
@@ -101,9 +102,9 @@ impl Composer {
             )
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.theme().input)
+            .border_color(cx.palette().input)
             .shadow(lift.clone())
-            .rounded(cx.theme().radius_lg)
+            .rounded(cx.palette().radius_lg)
             // A file dragged onto what is being written goes with it, as on a
             // session's card, ringed while it is held over the card.
             .when(!locked, |card| {
@@ -132,9 +133,7 @@ impl Composer {
                     .text_size(crate::chat::transcript::TEXT)
                     .line_height(relative(crate::tokens::LEADING))
                     .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.focus(window, cx));
+                        composer.state.focus(window, cx);
                     }))
                     // The `@` and `/` lists take the arrows and Tab while one
                     // is open, as on a session's card.
@@ -161,9 +160,9 @@ impl Composer {
                     ))
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.theme().transparent)
+                            .bg(cx.palette().transparent)
                             .border_0()
-                            .disabled(locked)
+                            .locked(locked)
                             .on_paste({
                                 let composer = cx.entity().downgrade();
                                 move |item, window, cx| {

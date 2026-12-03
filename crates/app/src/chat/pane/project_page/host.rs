@@ -11,16 +11,13 @@ use crate::hosts::HostFailure;
 use crate::page_parts::{page_card, ruled};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, Context, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::spinner::Spinner;
-use gpui_component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _};
 use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use std::path::Path;
 use std::rc::Rc;
@@ -270,7 +267,7 @@ impl ChatPane {
                 };
                 project.bypass = Some(set.as_ref().copied().unwrap_or(was));
                 if let Err(why) = set {
-                    gpui_component::WindowExt::push_notification(
+                    onehand_ui::Overlays::toast(
                         window,
                         onehand_ui::toast::failed(&format!("Changing the switch on {host}"), why),
                         cx,
@@ -289,7 +286,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
     crate::controls::action("host-sessions-refresh")
         .short_icon()
         .quiet_icon(false, cx)
-        .icon(Icon::new(crate::icons::Icon::RefreshCw))
+        .icon(onehand_ui::glyph(onehand_ui::Icon::RefreshCw))
         .loading(listing)
         .named(format!("Refresh the sessions on {host}"))
         .on_click(cx.listener(|pane: &mut ChatPane, _, _, cx| {
@@ -300,7 +297,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
 
 /// *Restart now*, for what waits on `host`'s busy sessions: the shell asks
 /// before the service is restarted.
-fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> gpui_component::button::Button {
+fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> onehand_ui::Action {
     let host = host.clone();
     crate::controls::action("host-sessions-restart")
         .secondary()
@@ -327,8 +324,7 @@ pub(super) fn host_sessions(
     cx: &mut Context<ChatPane>,
 ) -> Div {
     let (cwd, listed, listing) = (project.cwd(), &project.listed, project.listing);
-    let ring = cx.theme().ring;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let line = || div().text_xs().text_color(muted);
     // What the host listed, or what this machine kept of it while away.
     let shown = match listed {
@@ -360,7 +356,7 @@ pub(super) fn host_sessions(
                 .h_flex()
                 .items_center()
                 .gap_2()
-                .child(Spinner::new().xsmall().color(muted))
+                .child(onehand_ui::spinner().beside_meta().ink(muted))
                 .child(format!("Attaching to {host}…")),
         ),
         // A condition standing under the box's title, and what answers it
@@ -421,7 +417,7 @@ pub(super) fn host_sessions(
         }
         Some(Ok(_)) | None => card,
     };
-    let running = cx.theme().info;
+    let running = cx.palette().info;
     card.child(ruled(
         rows.into_iter().enumerate().map(|(i, info)| {
             let agent = SharedString::from(info.agent.clone());
@@ -434,7 +430,6 @@ pub(super) fn host_sessions(
                 // prompt is still running there.
                 false => ("running", muted),
             };
-            let group = SharedString::from(format!("host-session-{i}"));
             let watch = {
                 let (pane, agent, session) = (cx.entity(), agent.clone(), session.clone());
                 Rc::new(
@@ -446,7 +441,7 @@ pub(super) fn host_sessions(
                     },
                 ) as onehand_ui::Press
             };
-            let mut acts = vec![onehand_ui::RowAct::new("Attach", watch)];
+            let mut acts = vec![onehand_ui::RowAct::new("Attach", watch.clone())];
             // An ended one has no agent left there to stop.
             if !info.ended {
                 let words = format!("End on {host}…");
@@ -465,63 +460,27 @@ pub(super) fn host_sessions(
                 acts.push(onehand_ui::RowAct::new(words, end).danger());
             }
             let acts: Rc<[onehand_ui::RowAct]> = acts.into();
-            let menu_acts = acts.clone();
-            let focus = project.host_rows.get(i);
-            onehand_ui::row(false, cx)
-                .id(("host-session", i))
-                .h_flex()
-                .items_center()
-                .gap_2()
-                .w_full()
-                .rounded_none()
-                .group(group.clone())
-                // A tab stop, `Enter` attaching as a press does, ringed for
-                // the keyboard only.
-                .when_some(focus, |row, focus| row.track_focus(focus))
-                .border_1()
-                .border_color(gpui::transparent_black())
-                .focus_visible(|row| row.border_color(ring))
-                .child(div().flex_1().min_w_0().truncate().child(agent.clone()))
-                .child(
+            // A tab stop, `Enter` attaching as a press does, ringed for the
+            // keyboard only; a row past the handles kept is reached by the
+            // pointer alone.
+            let focus = project
+                .host_rows
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| cx.focus_handle());
+            onehand_ui::lead_row(format!("host-session-{i}"), &focus, agent.clone())
+                .facts(
                     div()
-                        .flex_none()
                         .h_flex()
                         .gap_1()
-                        .text_xs()
                         .text_color(muted)
                         .child(format!("started {since}"))
                         .child("·")
                         .child(div().text_color(ink).child(state)),
                 )
-                .tooltip(onehand_ui::tip(|window, cx| {
-                    gpui_component::tooltip::Tooltip::new("Attach to this session")
-                        .build(window, cx)
-                }))
-                .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {
-                    cx.emit(ChatPaneEvent::WatchHostSession {
-                        agent: agent.clone(),
-                        session: session.clone(),
-                    });
-                }))
-                // The press on ⋯ stays its own, or it also attaches.
-                .child(
-                    div()
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(
-                            onehand_ui::hover_slot(
-                                group,
-                                false,
-                                onehand_ui::row_more(
-                                    format!("host-session-more-{i}"),
-                                    "Session actions",
-                                    acts,
-                                    cx,
-                                ),
-                            )
-                            .when_some(focus, |slot, focus| slot.focus(focus)),
-                        ),
-                )
-                .context_menu(move |menu, _, cx| onehand_ui::row_menu_items(menu, &menu_acts, cx))
+                .tip("Attach to this session")
+                .opens(watch)
+                .acts("Session actions", acts)
                 .into_any_element()
         }),
         cx,

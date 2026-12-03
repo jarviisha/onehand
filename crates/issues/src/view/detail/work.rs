@@ -12,10 +12,11 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement, StatefulInteractiveElement as _, Styled, div,
 };
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::work::{Mark, OnIssue};
 use onehand_core::task::work::{Act, Next, pull_request_said};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::status_ink;
 use std::rc::Rc;
 
@@ -40,8 +41,8 @@ pub(crate) fn work_mark(
     cx: &App,
 ) -> AnyElement {
     let (icon, ink) = match mark {
-        Mark::AtWork | Mark::Queued => (IconName::Loader, rest),
-        Mark::NeedsPerson => (IconName::Bell, status_ink(cx).warning),
+        Mark::AtWork | Mark::Queued => (Icon::Loader, rest),
+        Mark::NeedsPerson => (Icon::Bell, status_ink(cx).warning),
     };
     let said = mark_said(mark);
     div()
@@ -50,9 +51,9 @@ pub(crate) fn work_mark(
         .role(gpui::accesskit::Role::Image)
         .aria_label(said)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(said).build(window, cx)
+            onehand_ui::Tip::new(said).build(window, cx)
         }))
-        .child(Icon::new(icon).xsmall().text_color(ink))
+        .child(onehand_ui::glyph(icon).beside_meta().text_color(ink))
         .into_any_element()
 }
 
@@ -60,7 +61,7 @@ pub(crate) fn work_mark(
 /// task is in its workflow and what its pull request says once read. `None`
 /// for an issue with nothing to say there.
 pub(super) fn work_line(doing: &Doing, next: &Next, open: bool, cx: &App) -> Option<AnyElement> {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let muted = theme.muted_foreground;
     let warning = status_ink(cx).warning;
     let said_ink = match (next.muted, doing.work.mark(open)) {
@@ -132,7 +133,7 @@ pub(super) fn work_list(
     focus: &[gpui::FocusHandle],
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let left_out = work.earlier_left_out;
     let now = onehand_core::issues::now();
     div()

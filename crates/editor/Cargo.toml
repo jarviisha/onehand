@@ -17,14 +17,10 @@ onehand-core = { path = "../core" }
 # was two entries on the mode strip is one view with a divider down it.
 onehand-files = { path = "../files" }
 gpui.workspace = true
-gpui-component = { workspace = true, features = [
-    "tree-sitter", "tree-sitter-rust", "tree-sitter-typescript", "tree-sitter-tsx",
-    "tree-sitter-javascript", "tree-sitter-python", "tree-sitter-go",
-    "tree-sitter-markdown", "tree-sitter-toml", "tree-sitter-yaml",
-    "tree-sitter-bash", "tree-sitter-css", "tree-sitter-html",
-] }
 
 [dev-dependencies]
+# A word composed in a buffer as an input method composes it.
+onehand-ui = { path = "../ui", features = ["test-support"] }
 # `TestAppContext`, to drive the view the way the panel does.
 gpui = { workspace = true, features = ["test-support"] }
 # The runtime a host disk's calls are polled on.

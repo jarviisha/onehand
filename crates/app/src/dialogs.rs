@@ -11,15 +11,16 @@ use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Dialog;
+use onehand_ui::DialogBody;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -96,7 +97,7 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
         .gap_2()
         .w_full()
         .child(
-            DialogTitle::new()
+            onehand_ui::dialog_title()
                 .min_w_0()
                 .truncate()
                 .text_size(crate::tokens::TITLE_TEXT)
@@ -104,15 +105,16 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
                 .child(name.into()),
         )
         .child(
-            div().flex_none().size(crate::tokens::CONTROL_H).child(
-                DialogClose::new().child(
+            div()
+                .flex_none()
+                .size(crate::tokens::CONTROL_H)
+                .child(onehand_ui::dialog_close(
                     crate::controls::action("dialog-close")
                         .short_icon()
                         .quiet_icon(false, cx)
-                        .icon(Icon::new(IconName::Close))
+                        .icon(onehand_ui::glyph(Icon::Close))
                         .named("Close"),
-                ),
-            ),
+                )),
         )
 }
 
@@ -166,7 +168,7 @@ use onehand_ui::field;
 pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.rename_input().clone();
     let resettable = shell.rename_is_override(cx);
-    let empty = input.read(cx).value().trim().is_empty();
+    let empty = input.value(cx).trim().is_empty();
 
     Dialog::new(cx)
         .close_button(false)
@@ -241,7 +243,7 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(input) = shell.project_rename_input().cloned() else {
         return Dialog::new(cx);
     };
-    let empty = input.read(cx).value().trim().is_empty();
+    let empty = input.value(cx).trim().is_empty();
     Dialog::new(cx)
         .close_button(false)
         .on_ok(enter_presses(
@@ -531,7 +533,7 @@ fn form_width(window: &Window) -> gpui::Pixels {
 /// that much back, so the thumb runs in the padding: `body` is as wide as it
 /// was, and nothing of it lies under the thumb.
 pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoElement) -> gpui::Div {
-    use gpui_component::scroll::ScrollableElement as _;
+    use onehand_ui::Scrolls as _;
     let lane = crate::tokens::SCROLLBAR_W;
     div().mr(-lane).child(
         div()
@@ -539,7 +541,7 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
             .max_h(max_h)
             .pr(lane)
             .child(body)
-            .overflow_y_scrollbar(),
+            .scroll_y_with_bar(),
     )
 }
 
@@ -555,13 +557,13 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
 /// on the right and the box gives that much back, as [`scrolled`]'s does, so
 /// the thumb runs in the padding and over none of the fields.
 pub(crate) fn form(
-    content: DialogContent,
+    content: DialogBody,
     id: &'static str,
     name: impl Into<SharedString>,
     body: impl IntoElement,
     window: &mut Window,
     cx: &mut App,
-) -> DialogContent {
+) -> DialogBody {
     let scroll = window
         .use_keyed_state(id, cx, |_, _| gpui::ScrollHandle::new())
         .read(cx)
@@ -591,7 +593,7 @@ pub(crate) fn form(
                     // Shown at rest, and only when the body runs past its
                     // room: the cut can fall between two fields, where
                     // nothing else says that more lies under it.
-                    .mode(gpui_component::scroll::ScrollbarMode::Always),
+                    .always_shown(),
             ),
     )
 }
@@ -600,7 +602,7 @@ pub(crate) fn form(
 /// narrower: the library centres a dialog by its width and never shrinks it.
 pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
-    let frame = gpui_component::window_paddings(window);
+    let frame = onehand_ui::window_frame(window);
     let room =
         window.viewport_size().width - frame.left - frame.right - rem * DIALOG_SIDE_MARGIN * 2.;
     (rem * width.0).min(room).max(gpui::px(0.))
@@ -610,7 +612,7 @@ pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
 /// works and what blocks it run together as one paragraph on space alone.
 /// The line sits on a wrapper of the section's own, as a box's rows' does.
 fn sections(groups: impl IntoIterator<Item = AnyElement>, cx: &App) -> gpui::Div {
-    let rule = cx.theme().border;
+    let rule = cx.palette().border;
     div()
         .v_flex()
         .gap_4()
@@ -642,11 +644,11 @@ pub(crate) fn finding_line(
     };
     let (danger, muted) = (
         crate::theme::status_ink(cx).danger,
-        cx.theme().muted_foreground,
+        cx.palette().muted_foreground,
     );
     let (mark, ink) = match finding.blocks {
-        true => (IconName::TriangleAlert, danger),
-        false => (IconName::Info, muted),
+        true => (Icon::TriangleAlert, danger),
+        false => (Icon::Info, muted),
     };
     div()
         .h_flex()
@@ -665,7 +667,7 @@ pub(crate) fn finding_line(
                 .text_color(ink)
                 // The mark says whether it blocks the start or only tells,
                 // centred on the first line's height when the text wraps.
-                .child(onehand_ui::mark_slot(Icon::new(mark).xsmall()).h(FINDING_LINE))
+                .child(onehand_ui::mark_slot(onehand_ui::glyph(mark).beside_meta()).h(FINDING_LINE))
                 .child(div().flex_1().min_w_0().child(text)),
         )
         // What is not known only because the agent itself has not come up
@@ -721,7 +723,7 @@ fn workflow_preview(
     handle: &Entity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let toggle = {
         let handle = handle.clone();
         onehand_ui::fold_toggle("workflow-preview", "Preview", open).on_click(

@@ -17,9 +17,9 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Rems, Render, SharedString, Styled, Window, div, rems,
 };
-use gpui_base::dock::{Panel, PanelEvent};
-use gpui_component::input::InputEvent;
 use onehand_core::chat::Link;
+use onehand_ui::BoxEvent;
+use onehand_ui::OnFieldEscape as _;
 use std::collections::HashMap;
 
 mod body;
@@ -236,7 +236,7 @@ pub struct ChatPane {
     /// Each page's project files and folders for `@`, once scanned.
     page_files: HashMap<std::path::PathBuf, page_draft::PageFiles>,
     /// The branch a new worktree is cut on, written on a project's page.
-    page_branch: Entity<gpui_component::input::InputState>,
+    page_branch: onehand_ui::TextBox,
     /// The workspace page or the Tasks page, while one is what the pane
     /// shows. Set only with no session showing, and cleared by anything that
     /// shows a session or a project.
@@ -334,26 +334,24 @@ impl ChatPane {
         cx.new(|cx| {
             let composer = cx.new(|cx| Composer::new(window, cx));
             let input = composer.read(cx).state.clone();
-            let page_branch = cx.new(|cx| {
-                gpui_component::input::InputState::new(window, cx).placeholder("Branch name")
-            });
+            let page_branch =
+                onehand_ui::TextBox::new(window, cx, |b| b.placeholder("Branch name"));
             // Send on the page refuses by the branch, so each key draws it.
             onehand_ui::on_typed(&page_branch, cx, |_: &mut Self, _, cx| cx.notify()).detach();
 
-            cx.subscribe_in(
-                &input,
-                window,
-                |pane: &mut Self, _, event: &InputEvent, window, cx| {
+            input
+                .subscribe_in(window, cx, |pane: &mut Self, event, window, cx| {
                     // Shift+Enter is a newline. A bare Enter takes the
                     // completion popup's selection when one is open, and only
                     // sends otherwise -- accepting a candidate and firing the
                     // prompt off the same key would send half-typed paths.
-                    if let InputEvent::PressEnter { shift: false, .. } = event {
-                        pane.enter(window, cx);
+                    match event {
+                        BoxEvent::Enter { shift: false, .. } => pane.enter(window, cx),
+                        BoxEvent::Change => {}
+                        BoxEvent::Enter { shift: true, .. } | BoxEvent::Focus | BoxEvent::Blur => {}
                     }
-                },
-            )
-            .detach();
+                })
+                .detach();
 
             // Queue and Stop are distinct gestures while a turn is live. The
             // pane still validates the live state at activation time so a
@@ -599,18 +597,19 @@ impl ChatPane {
 ///
 /// Left zoomable, as the trait has it: maximizing a panel is the dock zooming
 /// its group, and a group refuses a panel that says no.
-impl Panel for ChatPane {
+impl onehand_ui::DockPanel for ChatPane {
     fn panel_name(&self) -> &'static str {
         "AgentPane"
     }
 
-    fn visible(&self, _: &App) -> bool {
+    fn panel_visible(&self, _: &App) -> bool {
         self.shown
     }
 }
 
+onehand_ui::dock_panel!(ChatPane);
+
 impl EventEmitter<ChatPaneEvent> for ChatPane {}
-impl EventEmitter<PanelEvent> for ChatPane {}
 
 impl Focusable for ChatPane {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -691,16 +690,16 @@ impl Render for ChatPane {
             // let it keep travelling outward, and this is where it arrives.
             // With nothing open the same thing happens again, so anything
             // above the pane still gets its turn.
-            .on_action(cx.listener(
-                |pane: &mut Self, _: &gpui_component::input::Escape, _, cx| {
+            .on_field_escape(
+                cx.listener(|pane: &mut Self, _: &onehand_ui::FieldEscape, _, cx| {
                     if pane.composer.read(cx).overlay_open() {
                         pane.composer
                             .update(cx, |composer, cx| composer.close_overlay(cx));
                     } else {
                         cx.propagate();
                     }
-                },
-            ))
+                }),
+            )
             .child(zoom.scale(body));
         crate::text_drag::region(crate::text_drag::Region::Conversation, pane, cx)
     }

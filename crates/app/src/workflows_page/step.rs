@@ -10,12 +10,15 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
+use onehand_ui::Locked as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 use crate::controls::Named as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::workflow::{GateKind, Place};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 mod settings;
 
@@ -84,13 +87,13 @@ fn step_row(
             crate::controls::action(("step-more-trigger", i))
                 .short_icon()
                 .quiet_icon(false, cx)
-                .icon(IconName::Ellipsis)
+                .icon(Icon::Ellipsis)
                 .named("Move or remove this step"),
             move |menu, _, _| {
                 let (up, down, remove) = (up.clone(), down.clone(), remove.clone());
                 menu.item(
                     crate::controls::menu_item("Move up")
-                        .disabled(i == 0)
+                        .still(i == 0)
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             up.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| d.move_step(i, true))
@@ -99,7 +102,7 @@ fn step_row(
                 )
                 .item(
                     crate::controls::menu_item("Move down")
-                        .disabled(last)
+                        .still(last)
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             down.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| {
@@ -124,13 +127,13 @@ fn step_row(
     };
     // On the open step's fill the quieter ink is taken under that fill's own.
     let muted = match open {
-        true => onehand_ui::middle_ink(onehand_ui::chosen_ink(cx), cx.theme().muted_foreground),
+        true => onehand_ui::middle_ink(onehand_ui::chosen_ink(cx), cx.palette().muted_foreground),
         false => crate::theme::meta_ink(cx),
     };
     let danger = crate::theme::status_ink(cx).danger;
-    let label = step.label.read(cx).value().trim().to_string();
+    let label = step.label.value(cx).trim().to_string();
     let name = match label.is_empty() {
-        true => step.id.read(cx).value().trim().to_string(),
+        true => step.id.value(cx).trim().to_string(),
         false => label,
     };
     #[expect(
@@ -144,14 +147,14 @@ fn step_row(
         .gap_3()
         .min_h(onehand_ui::STEP_LINE_H)
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .cursor_pointer()
         // The step open beside is marked as a picked row is.
         .map(|row| match open {
             true => row
                 .bg(onehand_ui::chosen_fill(cx))
                 .text_color(onehand_ui::chosen_ink(cx)),
-            false => row.hover(|row| row.bg(cx.theme().list_hover)),
+            false => row.hover(|row| row.bg(cx.palette().list_hover)),
         })
         .on_click(click(handle, move |page, window, cx| {
             page.edit_open_step(window, cx, |d| d.toggle_step(i))
@@ -161,8 +164,8 @@ fn step_row(
             onehand_ui::badge(
                 step.kind.label(),
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -184,7 +187,11 @@ fn step_row(
                 .gap_1()
                 .text_xs()
                 .text_color(danger)
-                .child(Icon::new(IconName::TriangleAlert).xsmall().flex_none())
+                .child(
+                    onehand_ui::glyph(Icon::TriangleAlert)
+                        .beside_meta()
+                        .flex_none(),
+                )
                 .child(div().truncate().child(problem))
         }))
         // A press on the ⋯ stays on it, or the row under it would open or
@@ -233,15 +240,15 @@ pub(super) fn step_panel(
     let earlier: Vec<Earlier> = draft.steps[..i]
         .iter()
         .map(|step| Earlier {
-            id: step.id.read(cx).value().trim().to_string(),
+            id: step.id.value(cx).trim().to_string(),
             agent: step.kind == Kind::Agent,
             keeps: step.keep_answer,
         })
         .collect();
     let earlier = &earlier[..];
-    let label = step.label.read(cx).value().trim().to_string();
+    let label = step.label.value(cx).trim().to_string();
     let name = match label.is_empty() {
-        true => step.id.read(cx).value().trim().to_string(),
+        true => step.id.value(cx).trim().to_string(),
         false => label,
     };
     let kind_trigger = onehand_ui::picker(
@@ -274,7 +281,7 @@ pub(super) fn step_panel(
     // Each sets which step is open: the one before, the one after, or none.
     // A step past either end refuses, saying there is none.
     let go = |id: &'static str,
-              icon: IconName,
+              icon: Icon,
               tip: &'static str,
               key: &'static dyn gpui::Action,
               to: Option<usize>,
@@ -283,7 +290,7 @@ pub(super) fn step_panel(
         crate::controls::action((id, i))
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(Icon::new(icon))
+            .icon(onehand_ui::glyph(icon))
             .named_with_action(tip, key, "WorkflowsPage")
             .refuses(refused.map(str::to_string))
             .on_click(move |_, window: &mut Window, cx: &mut App| {
@@ -307,8 +314,8 @@ pub(super) fn step_panel(
             onehand_ui::badge(
                 step.kind.label(),
                 onehand_ui::Tint {
-                    fill: cx.theme().secondary,
-                    ink: cx.theme().secondary_foreground,
+                    fill: cx.palette().secondary,
+                    ink: cx.palette().secondary_foreground,
                 },
             )
             .flex_none(),
@@ -316,7 +323,7 @@ pub(super) fn step_panel(
         .child(div().flex_1())
         .child(go(
             "step-panel-up",
-            IconName::ChevronUp,
+            Icon::ChevronUp,
             "The step before",
             &super::WorkflowStepUp,
             i.checked_sub(1),
@@ -324,7 +331,7 @@ pub(super) fn step_panel(
         ))
         .child(go(
             "step-panel-down",
-            IconName::ChevronDown,
+            Icon::ChevronDown,
             "The step after",
             &super::WorkflowStepDown,
             (!last).then_some(i + 1),
@@ -332,7 +339,7 @@ pub(super) fn step_panel(
         ))
         .child(go(
             "step-panel-close",
-            IconName::Close,
+            Icon::Close,
             "Close the step",
             &super::CloseWorkflowForm,
             None,
@@ -351,19 +358,19 @@ pub(super) fn step_panel(
         .child(div().flex_1().min_w(NAME_MIN).child(field(
             "Id",
             None,
-            text_input(&step.id, cx).tall().disabled(shipped),
+            text_input(&step.id, cx).tall().locked(shipped),
             cx,
         )))
         .child(div().flex_1().min_w(NAME_MIN).child(field(
             "Label",
             None,
-            text_input(&step.label, cx).tall().disabled(shipped),
+            text_input(&step.label, cx).tall().locked(shipped),
             cx,
         )))
         .child(div().flex_none().w(LIMIT_W).child(field(
             "Limit",
             None,
-            text_input(&step.limit, cx).tall().disabled(shipped),
+            text_input(&step.limit, cx).tall().locked(shipped),
             cx,
         )));
 
@@ -376,7 +383,7 @@ pub(super) fn step_panel(
                 crate::controls::action(("step-prompt-larger", i))
                     .tall()
                     .quiet(cx)
-                    .icon(Icon::new(IconName::Maximize))
+                    .icon(onehand_ui::glyph(Icon::Maximize))
                     .tall_label(if shipped {
                         "Read larger…"
                     } else {
@@ -487,7 +494,7 @@ pub(super) fn step_panel(
                         .gap_2()
                         .child(
                             text_area(&step.prompt, cx)
-                                .disabled(shipped)
+                                .locked(shipped)
                                 .when(shipped, |area| area.bg(onehand_ui::disabled_field_fill(cx))),
                         )
                         .child(div().h_flex().justify_end().child(open_larger)),
@@ -508,12 +515,12 @@ pub(super) fn step_panel(
         }
         Kind::Push => div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child("onehand pushes the commit the check passed on, as the run's branch")
             .into_any_element(),
         Kind::PullRequest => div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(
                 "onehand opens a draft pull request from the run's branch, or takes the open one",
             )
@@ -548,14 +555,14 @@ pub(super) fn step_panel(
                     col.child(field(
                         "Command",
                         about("Run by onehand in the work, through sh"),
-                        text_input(&step.command, cx).tall().disabled(shipped),
+                        text_input(&step.command, cx).tall().locked(shipped),
                         cx,
                     ))
                     .child(field(
                         "Timeout",
                         // The default is the field's placeholder, from core.
                         about("Such as 30m or 2h, or none; the default when empty"),
-                        text_input(&step.timeout, cx).tall().disabled(shipped),
+                        text_input(&step.timeout, cx).tall().locked(shipped),
                         cx,
                     ))
                 })
@@ -563,7 +570,7 @@ pub(super) fn step_panel(
                     col.child(field(
                         "Wait at most",
                         about("Such as 45m or 2h; passing all, the pull request leaves draft"),
-                        text_input(&step.wait, cx).tall().disabled(shipped),
+                        text_input(&step.wait, cx).tall().locked(shipped),
                         cx,
                     ))
                 })

@@ -22,9 +22,10 @@ use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::issues::{IssueKey, LocalIssue};
 use onehand_core::task::work::list::{Filters, Held, Item, list};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::{faint_rule, hint};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -397,7 +398,7 @@ impl IssuesView {
             })
             .collect();
         let query = self.query(window, cx);
-        let text = query.read(cx).value().to_string();
+        let text = query.value(cx).to_string();
         let columns = self.width.get().0 >= row::COLUMNS_MIN;
         let Some(page) = self.page.as_mut() else {
             return (hint("No page", cx), div().into_any_element(), None);
@@ -443,7 +444,7 @@ impl IssuesView {
 
         let reading = items.is_empty() && self.reading_issues(projects, cx);
         let (head, filter_row) = self.page_head(&listed, &filters, projects, labels, &query, cx);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         // The line shows once the read has run a moment, and stays its least
         // over rows that came meanwhile; until it is due, nothing shows.
         let wait = onehand_ui::wait::line(
@@ -560,7 +561,7 @@ impl IssuesView {
     /// state, the project and the label.
     fn clear_narrowing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
-            query.update(cx, |input, cx| input.set_value("", window, cx));
+            query.set_value("", window, cx);
         }
         self.filter(
             |f| {
@@ -576,7 +577,7 @@ impl IssuesView {
     /// Every filter back to where it starts, which a pinned row offers.
     fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
-            query.update(cx, |input, cx| input.set_value("", window, cx));
+            query.set_value("", window, cx);
         }
         self.filter(|f| *f = Filters::default(), cx);
     }

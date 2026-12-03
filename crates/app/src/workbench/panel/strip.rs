@@ -6,8 +6,10 @@ use crate::controls::Named as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::{ActiveTheme, IconName, StyledExt};
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
 
 /// The least width, in rems, at which the modes sit side by side as tabs:
@@ -78,12 +80,12 @@ impl Workbench {
 }
 
 /// Fill the window, or go back to the dock while it fills it.
-fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Button {
+fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Action {
     onehand_ui::strip_control(
         "maximize-workbench",
         match full {
-            true => IconName::Minimize,
-            false => IconName::Maximize,
+            true => Icon::Minimize,
+            false => Icon::Maximize,
         },
         false,
         cx,
@@ -108,8 +110,8 @@ fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Button {
 /// `Minus` and never `Dash`, which is the same drawing under another name
 /// with `stroke` written into it as literal black -- so it ignores
 /// `text_color` and comes out invisible on a dark panel.
-fn hide_control(cx: &mut Context<Workbench>) -> Button {
-    onehand_ui::strip_control("hide-workbench", IconName::Minus, false, cx)
+fn hide_control(cx: &mut Context<Workbench>) -> Action {
+    onehand_ui::strip_control("hide-workbench", Icon::Minus, false, cx)
         .named_with_action(
             "Hide the Workbench",
             &crate::shell::ToggleWorkbenchVisibility,
@@ -132,7 +134,7 @@ fn mode_tab(
     let chosen = which == active;
     let ink = match chosen {
         true => onehand_ui::chosen_ink(cx),
-        false => cx.theme().tab_foreground,
+        false => cx.palette().tab_foreground,
     };
     onehand_ui::panel_tab_frame(
         gpui::ElementId::Name(format!("workbench-mode-tab-{}", which.as_str()).into()),
@@ -143,7 +145,7 @@ fn mode_tab(
     .px_1()
     .child(
         crate::controls::action(which.as_str())
-            .text()
+            .words_only()
             .short()
             .min_w_0()
             // At the chrome size, as every other tab's name is.

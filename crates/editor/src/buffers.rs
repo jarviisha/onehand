@@ -1,21 +1,21 @@
 //! Editor mode: a quick file editor, not an IDE.
 //!
 //! The tab set, the size bound and the mtime guard are core's
-//! (`onehand_core::editor`); what lives here is the `EditorState` buffer per
+//! (`onehand_core::editor`); what lives here is the `onehand_ui::CodeBuffer` per
 //! tab and the drawing. Highlighting comes from gpui-component's tree-sitter
 //! feature over a deliberately small grammar set: highlighting is the whole
 //! ambition here, and there is no language server behind it.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyView, App, AppContext, Entity, IntoElement, ParentElement, Rems, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, rems,
+    AnyView, App, IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, div, rems,
 };
-use gpui_component::input::{Editor, EditorState};
-use gpui_component::popover::Popover;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::editor::{RootEditors, Standing};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.
@@ -114,8 +114,8 @@ pub(crate) fn file_bar(
         // which way round it is.
         Lead::Toggle(shown) => {
             let (icon, hint) = match shown {
-                true => (IconName::PanelRightClose, "Hide the file tree"),
-                false => (IconName::PanelRightOpen, "Show the file tree"),
+                true => (Icon::PanelRightClose, "Hide the file tree"),
+                false => (Icon::PanelRightOpen, "Show the file tree"),
             };
             let toggle = onehand_ui::strip_control("toggle-file-tree", icon, false, cx)
                 .named(hint)
@@ -147,16 +147,16 @@ pub(crate) fn file_bar(
         // opened from it closes it too, through `picking`.
         let id = SharedString::from(format!("editor-file-tree-{}", root.display()));
         let tree = tree.clone();
-        Popover::new(id)
-            .trigger(trigger)
-            .open(picking)
-            .on_open_change(on_pick)
-            .p_0()
-            // A container's corner over the library's, which draws a
-            // popover at a control's.
-            .rounded(cx.theme().radius_lg)
-            .w(TREE_DROPDOWN_W)
-            .content(move |_, _, cx| tree_dropdown(tree.clone(), active, on_close.clone(), cx))
+        onehand_ui::popup(id, trigger, move |_, cx| {
+            tree_dropdown(tree.clone(), active, on_close.clone(), cx)
+        })
+        .open(picking)
+        .on_open_change(on_pick)
+        .p_0()
+        // A container's corner over the library's, which draws a popover at
+        // a control's.
+        .rounded(cx.palette().radius_lg)
+        .w(TREE_DROPDOWN_W)
     });
 
     // A mode's bar, a step lower than the Workbench's over it. No line under
@@ -186,9 +186,9 @@ pub(crate) fn file_bar(
 fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App) -> gpui::Div {
     let head = onehand_ui::tree_row("editor-close-file", 0, false, cx)
         .child(onehand_ui::mark_slot(
-            Icon::new(IconName::Close)
-                .small()
-                .text_color(cx.theme().muted_foreground),
+            onehand_ui::glyph(Icon::Close)
+                .beside_chrome()
+                .text_color(cx.palette().muted_foreground),
         ))
         .child(div().flex_1().min_w_0().truncate().child("Close file"))
         .on_click(move |_, window, cx: &mut App| close(&active, window, cx));
@@ -198,7 +198,7 @@ fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App)
             div()
                 .py_1()
                 .border_b_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.palette().border)
                 .child(head),
         )
         .child(tree)
@@ -230,7 +230,7 @@ fn dirty_dot(cx: &App) -> gpui::Div {
         .size(DIRTY_DOT)
         .flex_none()
         .rounded_full()
-        .bg(cx.theme().warning)
+        .bg(cx.palette().warning)
 }
 
 /// The editor body for the active tab.
@@ -244,12 +244,8 @@ fn dirty_dot(cx: &App) -> gpui::Div {
 /// zoom reaches it.
 ///
 /// `locked`: read only, its folder's code being elsewhere for now.
-pub(crate) fn body(state: &Entity<EditorState>, locked: bool) -> impl IntoElement + use<> {
-    Editor::new(state)
-        .readonly(locked)
-        .appearance(false)
-        .h_full()
-        .text_size(onehand_ui::tokens::CODE_TEXT)
+pub(crate) fn body(state: &onehand_ui::CodeBuffer, locked: bool) -> impl IntoElement + use<> {
+    onehand_ui::code_buffer_view(state, locked)
 }
 
 /// Build a buffer for a newly opened file.
@@ -258,17 +254,8 @@ pub(crate) fn new_buffer(
     text: &str,
     window: &mut Window,
     cx: &mut App,
-) -> Entity<EditorState> {
-    let language = language_for(path);
-    let text = text.to_string();
-    cx.new(|cx| {
-        let mut state = EditorState::new(window, cx)
-            .language(language)
-            .line_number(true)
-            .soft_wrap(false);
-        state.set_value(text, window, cx);
-        state
-    })
+) -> onehand_ui::CodeBuffer {
+    onehand_ui::CodeBuffer::new(text.to_string(), language_for(path), window, cx)
 }
 
 /// What stands to be said about a save, in words.

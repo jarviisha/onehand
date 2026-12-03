@@ -3,8 +3,10 @@ use crate::controls::Quiet as _;
 use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
-use gpui_component::button::Button;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::{mark_slot, middle_ink};
 
 /// The leading column every popup row's name stands in.
@@ -49,7 +51,7 @@ pub(super) const OPTION_MAX_W: Rems = rems(9.);
 /// a selected thing takes everywhere in this window -- a tab, a mode chip, a
 /// rail row. The pointer moves the fill as the arrows do, so the ghost's hover,
 /// the same step, never stands beside it as a second one.
-pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &App) -> Button {
+pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet(cx)
         // Not for the geometry, which is set outright below and lands after the
@@ -59,14 +61,14 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         // with no size named that is a full 1rem -- so these rows were reading
         // a step larger than the line right here asks for. The name, a
         // step under the library's small size, is set on its own box below.
-        .small()
+        .popup_row()
         .h_flex()
         .gap_2()
         .w_full()
         .min_w_0()
         .overflow_hidden()
         .px_2()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         // No border and no ring, on either state. The library leaves a ghost
         // button's border transparent already, so what is turned off here is
         // the focus ring it would draw over the top — a second rectangle around
@@ -74,8 +76,8 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         // an outline would be claiming otherwise.
         .border_0()
         .when(highlighted, |el| {
-            el.bg(cx.theme().accent)
-                .text_color(cx.theme().accent_foreground)
+            el.bg(cx.palette().accent)
+                .text_color(cx.palette().accent_foreground)
         })
 }
 
@@ -86,7 +88,7 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
 /// is its folder, which is *where the name is* rather than something about it —
 /// stacked under the name it would double the height of a list whose whole job
 /// is to put fifty paths in front of somebody typing.
-pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Button {
+pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Action {
     let id = ("candidate", id);
     // **The name is one ink, and the match moved off the ramp onto weight.**
     //
@@ -110,8 +112,8 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
     // that could never share — the detail and the *name lying beside it on the
     // same line* — is now two whole steps apart.
     let name_ink = match highlighted {
-        true => cx.theme().accent_foreground,
-        false => cx.theme().foreground,
+        true => cx.palette().accent_foreground,
+        false => cx.palette().foreground,
     };
     // The middle step, for the detail and for the type icon. Both are context
     // for the name rather than part of it, and both sit on the same line as it,
@@ -127,7 +129,7 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
         // rows, so neither list has a gap in it where the other has a glyph.
         .children(
             row.mark
-                .map(|mark| mark_slot(mark.small().text_color(second))),
+                .map(|mark| mark_slot(mark.beside_chrome().text_color(second))),
         )
         // **A column of a fixed width, not a box that fits its name.** The name
         // is what the eye runs down, so it has to start at the same x on every
@@ -254,13 +256,13 @@ fn marked(
 /// other menus put a key, so every row of a menu stands at one height and the
 /// list can be bounded in whole rows. The name gives way only once the detail
 /// has gone.
-pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Button {
+pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Action {
     let id = ("candidate", id);
     let detail_ink = detail_ink(highlighted, cx);
     popup_row(id, highlighted, cx)
         .h(ROW_H)
         // A glyph leading the name takes the name's ink, in a slot of its own.
-        .children(row.mark.map(|mark| mark_slot(mark.small())))
+        .children(row.mark.map(|mark| mark_slot(mark.beside_chrome())))
         .child(
             div()
                 .min_w_0()
@@ -283,7 +285,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Bu
         )
         .children(
             row.checked
-                .then(|| Icon::new(IconName::Check).small().flex_none()),
+                .then(|| onehand_ui::glyph(Icon::Check).beside_chrome().flex_none()),
         )
 }
 
@@ -292,7 +294,10 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Bu
 /// name there too.
 fn detail_ink(highlighted: bool, cx: &App) -> gpui::Hsla {
     match highlighted {
-        true => middle_ink(cx.theme().accent_foreground, cx.theme().muted_foreground),
+        true => middle_ink(
+            cx.palette().accent_foreground,
+            cx.palette().muted_foreground,
+        ),
         false => crate::theme::meta_ink(cx),
     }
 }

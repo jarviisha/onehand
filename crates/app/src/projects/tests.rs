@@ -98,7 +98,7 @@ fn a_row_carrying_its_own_facts_hands_them_to_its_project(cx: &mut TestAppContex
         panic!("the workspace reads");
     };
     let mut made = None;
-    let window = cx.cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(&mut cx.cx, |window, cx| {
         let ws = onehand_core::workspace::Workspace::from_config(
             cfg,
             storage.clone(),
@@ -106,9 +106,9 @@ fn a_row_carrying_its_own_facts_hands_them_to_its_project(cx: &mut TestAppContex
         );
         let shell = gpui::AppContext::new(cx, |cx| crate::shell::Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        gpui_component::Root::new(shell, window, cx)
+        shell
     });
-    let (handle, other): (gpui::AnyWindowHandle, _) = (window.into(), made.unwrap());
+    let (handle, other): (gpui::AnyWindowHandle, _) = (window, made.unwrap());
     let weak = other.downgrade();
     cx.update(|_, cx| crate::windows::register(storage.clone(), handle, weak, cx));
     cx.update(|_, cx| crate::projects::place_rows(handle, other.clone(), cx));
@@ -164,12 +164,8 @@ fn renaming_a_project_saves_its_name_and_retitles_its_page(cx: &mut TestAppConte
         shell.update(cx, |shell, cx| {
             shell.begin_project_rename(idx, window, cx);
             let input = shell.project_rename_input().expect("the dialog's field");
-            assert_eq!(
-                input.read(cx).value().as_ref(),
-                "project",
-                "it starts on the name"
-            );
-            input.update(cx, |input, cx| input.set_value("  Onehand  ", window, cx));
+            assert_eq!(input.value(cx).as_ref(), "project", "it starts on the name");
+            input.set_value("  Onehand  ", window, cx);
             shell.commit_project_rename(cx);
         })
     });
@@ -223,7 +219,7 @@ fn enter_in_the_name_field_renames_the_project(cx: &mut TestAppContext) {
                 .project_rename_input()
                 .expect("the dialog's field")
                 .clone();
-            input.update(cx, |input, cx| input.set_value("Typed", window, cx));
+            input.set_value("Typed", window, cx);
         })
     });
     cx.run_until_parked();

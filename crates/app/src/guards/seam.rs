@@ -1,0 +1,226 @@
+//! The component library is reached through the UI crate alone.
+//!
+//! The library moves under the app at every release, and is to be replaced by
+//! one of the owner's own; both are cheap only while one crate names it. These
+//! guards hold that door: no other member may depend on the library, and the
+//! UI crate's own surface names none of the library's items, so a caller
+//! never reaches one through it.
+
+use super::{ui_sources, workspace_root};
+
+/// The library's crates, as a manifest names them.
+const LIBRARY: &[&str] = &["gpui-component", "gpui-base", "gpui-kit-assets"];
+
+/// Every name a manifest's dependency tables declare, the `package` key read
+/// over the table's own key, target-specific tables included.
+fn declared_names(manifest: &toml::Value) -> Vec<String> {
+    fn tables(value: &toml::Value) -> Vec<&toml::Value> {
+        ["dependencies", "dev-dependencies", "build-dependencies"]
+            .iter()
+            .filter_map(|kind| value.get(kind))
+            .collect()
+    }
+    let mut found = tables(manifest);
+    if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
+        for target in targets.values() {
+            found.extend(tables(target));
+        }
+    }
+    found
+        .into_iter()
+        .filter_map(toml::Value::as_table)
+        .flat_map(|table| {
+            table.iter().map(|(name, spec)| {
+                spec.get("package")
+                    .and_then(toml::Value::as_str)
+                    .map_or_else(|| name.clone(), str::to_string)
+            })
+        })
+        .collect()
+}
+
+/// The workspace members, as written in the root manifest.
+fn members() -> Vec<String> {
+    let text = std::fs::read_to_string(workspace_root().join("Cargo.toml")).expect("root manifest");
+    let root: toml::Value = text.parse().expect("root manifest parses");
+    root["workspace"]["members"]
+        .as_array()
+        .expect("members")
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .map(str::to_string)
+        .collect()
+}
+
+/// The first-party members whose own manifest names one of `crates`.
+/// `vendor/` is upstream code and holds its own dependencies.
+fn members_naming(crates: &[&str]) -> Vec<String> {
+    let root = workspace_root();
+    let members = members();
+    assert!(
+        members.iter().any(|m| m == "crates/ui"),
+        "the member list no longer names crates/ui, so this guard reads nothing"
+    );
+    members
+        .into_iter()
+        .filter(|member| !member.starts_with("vendor/"))
+        .filter(|member| {
+            let path = root.join(member).join("Cargo.toml");
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let manifest: toml::Value = text
+                .parse()
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            declared_names(&manifest)
+                .iter()
+                .any(|name| crates.contains(&name.as_str()))
+        })
+        .collect()
+}
+
+/// The library's items a public signature of the UI crate names: a `pub use`
+/// of a library path, or a public function, trait or type alias naming a
+/// library path or a library item its file imports. A tuple struct's private
+/// field, a sealed trait in a private module and the hidden `__private`
+/// module the dock's panel macro expands to are not its surface.
+///
+/// A partial check, as every scan here is: an item reached through a
+/// re-exported module, or named in a signature split across lines past its
+/// first, is not seen.
+fn library_items_exposed_by_ui() -> Vec<String> {
+    const LIBRARY: &[&str] = &["gpui_component::", "gpui_base::", "gpui_kit_assets::"];
+    let mut out = Vec::new();
+    for (path, text) in ui_sources() {
+        if !path.contains("/crates/ui/src/") || path.ends_with("tests.rs") {
+            continue;
+        }
+        let mut imported = Vec::new();
+        for statement in text.split(';') {
+            let statement = statement.trim();
+            let Some(body) = LIBRARY.iter().find_map(|lib| {
+                statement
+                    .strip_prefix("use ")
+                    .and_then(|s| s.strip_prefix(*lib))
+            }) else {
+                continue;
+            };
+            for word in body.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+                if word.starts_with(|c: char| c.is_ascii_uppercase()) {
+                    imported.push(word.to_string());
+                }
+            }
+            // `X as _` brings no name in.
+            imported.retain(|name| !body.contains(&format!("{name} as _")));
+        }
+        let mut in_private = false;
+        for line in text.lines() {
+            let code = line.trim_start();
+            if code.starts_with("mod private") || code.starts_with("pub mod __private") {
+                in_private = true;
+            }
+            if in_private && line.starts_with('}') {
+                in_private = false;
+                continue;
+            }
+            if in_private {
+                continue;
+            }
+            let public = [
+                "pub fn ",
+                "pub trait ",
+                "pub type ",
+                "pub use ",
+                "pub const ",
+            ]
+            .iter()
+            .any(|kind| code.starts_with(kind));
+            if !public || code.starts_with("pub use dock::__private") {
+                continue;
+            }
+            let names_library = LIBRARY.iter().any(|lib| code.contains(lib))
+                || imported.iter().any(|name| {
+                    code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .any(|word| word == name)
+                });
+            if names_library {
+                out.push(format!("{path}: {code}"));
+            }
+        }
+    }
+    out
+}
+
+/// Only the UI crate depends on the component library. Any other member
+/// naming it, dev and build tables included, reaches past the door the UI
+/// crate keeps, and the next release or the library's replacement breaks it
+/// where nobody looks.
+#[test]
+fn only_the_ui_crate_reaches_the_component_library() {
+    assert_eq!(
+        members_naming(LIBRARY),
+        vec!["crates/ui".to_string()],
+        "only crates/ui may depend on {LIBRARY:?}"
+    );
+}
+
+/// The UI crate's surface names none of the library's items: what the app
+/// draws with is the UI crate's own, so moving to the library's next release,
+/// or to a set of the owner's own, changes the UI crate alone.
+#[test]
+fn the_ui_crate_exposes_no_library_item() {
+    let exposed = library_items_exposed_by_ui();
+    assert!(
+        exposed.is_empty(),
+        "these public items name the component library; give them a type of the UI crate's own:\n{}",
+        exposed.join("\n")
+    );
+}
+
+/// The files outside the UI crate that draw a row from its parts: each holds
+/// a row builder of its own, for a row no shared builder fits.
+const ROW_BUILDERS: &[&str] = &[
+    "crates/app/src/chat/pane/project_page.rs",
+    "crates/app/src/chat/pane/resume_picker.rs",
+    "crates/app/src/dialogs/rows.rs",
+    "crates/app/src/rail/row.rs",
+    "crates/app/src/tasks_page/detail.rs",
+    "crates/app/src/tasks_page/detail/visits.rs",
+    "crates/app/src/terminal/shells.rs",
+    "crates/app/src/workspace_page.rs",
+    "crates/claude-plugins/src/view/rows.rs",
+    "crates/issues/src/view/detail.rs",
+    "crates/issues/src/view/list/row.rs",
+    "crates/issues/src/view/page/row.rs",
+];
+
+/// A row is drawn by its builder: `named_row` or `lead_row` from the UI
+/// crate, or the one builder of its own a listed file keeps. A row put
+/// together from its surface and its slot anywhere else is one more place
+/// for the keys, the ring and the menu to drift from every other row's.
+#[test]
+fn rows_are_drawn_by_their_builders() {
+    const PARTS: &[&str] = &["onehand_ui::row(", "row_surface(", "hover_slot("];
+    let root = workspace_root();
+    let mut offenders = std::collections::BTreeSet::new();
+    for (path, text) in ui_sources() {
+        let rel = std::path::Path::new(&path)
+            .strip_prefix(&root)
+            .map(|p| p.display().to_string())
+            .unwrap_or(path.clone());
+        if rel.starts_with("crates/ui/")
+            || rel.ends_with("tests.rs")
+            || rel.contains("/tests/")
+            || rel.ends_with("guards/seam.rs")
+            || ROW_BUILDERS.contains(&rel.as_str())
+        {
+            continue;
+        }
+        if PARTS.iter().any(|part| text.contains(part)) {
+            offenders.insert(rel);
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "these draw a row from its parts; draw it with named_row or lead_row: {offenders:?}"
+    );
+}

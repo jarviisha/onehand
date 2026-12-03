@@ -128,7 +128,7 @@ fn fork_draft_skips_missing_attachments() {
 /// carries on from where it was written; columns count characters.
 #[test]
 fn a_restored_draft_ends_where_it_was_written() {
-    let at = |line, character| gpui_component::input::Position { line, character };
+    let at = |line: u32, character: u32| (line, character);
     assert_eq!(end_of(""), at(0, 0));
     assert_eq!(end_of("second fast"), at(0, 11));
     assert_eq!(end_of("one\nhai đây"), at(1, 7));
@@ -140,16 +140,12 @@ fn a_restored_draft_ends_where_it_was_written() {
 /// opens the model's list) stays open.
 #[gpui::test]
 fn the_composers_own_write_leaves_the_picker_it_opens(cx: &mut gpui::TestAppContext) {
-    use gpui::{AppContext as _, EntityInputHandler as _};
-    cx.update(gpui_component::init);
+    use gpui::AppContext as _;
+    cx.update(onehand_ui::init);
     let window = cx.add_empty_window();
     let composer = window.update(|window, cx| cx.new(|cx| super::Composer::new(window, cx)));
     let state = window.update(|_, cx| composer.read(cx).state.clone());
-    window.update(|window, cx| {
-        state.update(cx, |input, cx| {
-            input.replace_text_in_range(None, "/mo", window, cx)
-        })
-    });
+    window.update(|window, cx| state.type_text("/mo", window, cx));
     window.run_until_parked();
     window.update(|window, cx| {
         composer.update(cx, |composer, cx| {

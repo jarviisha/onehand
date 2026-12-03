@@ -6,9 +6,10 @@ use crate::controls::Short as _;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::task::Approval;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 impl ChatPane {
     /// Where the run driving this session stands: its template's
@@ -26,8 +27,8 @@ impl ChatPane {
     ) -> Option<impl IntoElement + use<>> {
         let uid = self.active?;
         let shown = crate::task::shown(uid, cx)?;
-        let muted = cx.theme().muted_foreground;
-        let foreground = cx.theme().foreground;
+        let muted = cx.palette().muted_foreground;
+        let foreground = cx.palette().foreground;
         let at_step = shown.at;
         let steps = shown.steps.into_iter().enumerate().map(move |(i, label)| {
             div()
@@ -36,10 +37,18 @@ impl ChatPane {
                 .items_center()
                 .gap_1()
                 .when(i > 0, |row| {
-                    row.child(Icon::new(IconName::ChevronRight).xsmall().text_color(muted))
+                    row.child(
+                        onehand_ui::glyph(Icon::ChevronRight)
+                            .beside_meta()
+                            .text_color(muted),
+                    )
                 })
                 .when(i < at_step, |row| {
-                    row.child(Icon::new(IconName::CircleCheck).xsmall().text_color(muted))
+                    row.child(
+                        onehand_ui::glyph(Icon::CircleCheck)
+                            .beside_meta()
+                            .text_color(muted),
+                    )
                 })
                 .child(
                     div()

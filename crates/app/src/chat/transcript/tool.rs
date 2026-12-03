@@ -10,15 +10,16 @@ use crate::tokens::SCROLLBAR_W;
 use gpui::StyledImage as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Axis, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, rems,
 };
-use gpui_component::scroll::{ScrollableMask, ScrollbarMode};
-use gpui_component::{ActiveTheme, IconName, IconNamed as _, StyledExt};
 use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
 use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use std::path::Path;
 
 mod command;
@@ -40,16 +41,16 @@ const MAX_DIFF_LINES: usize = 200;
 /// The drawing for a tool's kind, at the head of its row.
 fn kind_icon(kind: ToolKind) -> SharedString {
     match kind {
-        ToolKind::Read => IconName::File.path(),
-        ToolKind::Search => IconName::Search.path(),
+        ToolKind::Read => Icon::File.path(),
+        ToolKind::Search => Icon::Search.path(),
         // A pencil on a page: the bundled set has no pencil of any kind.
-        ToolKind::Edit => crate::icons::Icon::SquarePen.path(),
-        ToolKind::Delete => IconName::Delete.path(),
-        ToolKind::Move => IconName::ArrowRight.path(),
-        ToolKind::Execute => IconName::SquareTerminal.path(),
-        ToolKind::Fetch => IconName::Globe.path(),
-        ToolKind::Think => IconName::Info.path(),
-        ToolKind::Other => IconName::Settings2.path(),
+        ToolKind::Edit => onehand_ui::Icon::SquarePen.path(),
+        ToolKind::Delete => Icon::Delete.path(),
+        ToolKind::Move => Icon::ArrowRight.path(),
+        ToolKind::Execute => Icon::SquareTerminal.path(),
+        ToolKind::Fetch => Icon::Globe.path(),
+        ToolKind::Think => Icon::Info.path(),
+        ToolKind::Other => Icon::Settings2.path(),
     }
 }
 
@@ -186,7 +187,7 @@ pub(super) fn step_row(
             words,
             match ink {
                 StepInk::Danger => crate::theme::status_ink(cx).danger,
-                StepInk::Muted => cx.theme().muted_foreground,
+                StepInk::Muted => cx.palette().muted_foreground,
             },
         )
     });
@@ -195,7 +196,7 @@ pub(super) fn step_row(
     let clock = t
         .running_secs()
         .filter(|secs| *secs >= LONG_STEP_SECS)
-        .map(|secs| row_note(onehand_core::duration(secs), cx.theme().muted_foreground));
+        .map(|secs| row_note(onehand_core::duration(secs), cx.palette().muted_foreground));
     let meta = div()
         .flex_none()
         .h_flex()
@@ -376,7 +377,7 @@ fn detail_frame(
         Detail::Image(bytes) => plain_box(cx).p_3().map(|well| {
             // A recognised signature is no promise the bytes decode, and gpui
             // draws nothing for an image that fails to; both say so the same way.
-            let ink = cx.theme().muted_foreground;
+            let ink = cx.palette().muted_foreground;
             let unrecognized = format!("[unrecognized image, {} bytes]", bytes.len());
             match session.read(cx).image(&bytes) {
                 Some(handle) => {

@@ -6,7 +6,7 @@ use gpui::{
     Animation, AnimationExt as _, App, HighlightStyle, Hsla, IntoElement, ParentElement,
     SharedString, Styled, StyledText, div,
 };
-use gpui_component::ActiveTheme;
+use onehand_ui::Paint;
 use std::ops::Range;
 use std::time::Duration;
 
@@ -98,11 +98,11 @@ pub(in crate::chat) fn working_text(
     line: WorkingLine,
     cx: &App,
 ) -> gpui::AnyElement {
-    let family = cx.theme().mono_font_family.clone();
+    let family = cx.palette().mono_font_family.clone();
     let WorkingLine { text, faces, tints } = line;
     let text = SharedString::from(text);
     let chars = text.chars().count();
-    let lit = cx.theme().foreground;
+    let lit = cx.palette().foreground;
     let soft = crate::theme::meta_ink(cx);
 
     div()

@@ -10,9 +10,9 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Render,
     Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt};
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
+use onehand_ui::Layout;
+use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
 use onehand_ui::{action, hint, status_ink, status_line};
 use onehand_workbench::{Ask, Asker};
@@ -229,7 +229,7 @@ impl Render for NeovimView {
             .v_flex()
             .child(body)
             .children(failed.map(|status| status_line(status, status_ink(cx).danger)))
-            .children(locked.map(|why| status_line(why, cx.theme().muted_foreground)))
+            .children(locked.map(|why| status_line(why, cx.palette().muted_foreground)))
     }
 }
 

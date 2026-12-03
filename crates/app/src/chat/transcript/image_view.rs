@@ -10,7 +10,9 @@ use gpui::{
     App, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement, Rems, SharedString,
     Styled, StyledImage as _, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
+use onehand_ui::Paint;
 use std::path::PathBuf;
 
 /// How wide the dialog opens, as the code view does.
@@ -22,7 +24,7 @@ const IMAGE_VIEW_MAX_H: Rems = rems(36.);
 pub(in crate::chat) fn open(path: PathBuf, name: SharedString, window: &mut Window, cx: &mut App) {
     let width = crate::dialogs::width_in(window, IMAGE_VIEW_W);
     window.open_dialog(cx, move |dialog, _, cx| {
-        let ink = cx.theme().muted_foreground;
+        let ink = cx.palette().muted_foreground;
         dialog
             .w(width)
             .close_button(false)

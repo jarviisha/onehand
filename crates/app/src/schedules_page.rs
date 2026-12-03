@@ -23,9 +23,9 @@ use gpui::{
     IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::schedule::{self, Schedule};
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -288,7 +288,7 @@ impl Render for SchedulesPage {
             let say = !problems.is_empty() && (draft.original.is_some() || draft.dirty(cx));
             let bar = say.then(|| {
                 crate::page_parts::foot_bar(
-                    gpui_component::IconName::TriangleAlert,
+                    onehand_ui::Icon::TriangleAlert,
                     crate::theme::status_ink(cx).danger,
                     problems,
                     cx,
@@ -431,7 +431,7 @@ impl Render for SchedulesPage {
                             crate::controls::action("new-schedule")
                                 .short()
                                 .primary()
-                                .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
+                                .icon(onehand_ui::glyph(onehand_ui::Icon::Plus))
                                 .label("New schedule")
                                 .refuses(self.projects.is_empty().then_some("Add a project first"))
                                 .on_click(cx.listener(|page: &mut Self, _, window, cx| {
@@ -565,11 +565,11 @@ fn nothing_yet(cx: &App) -> impl IntoElement + use<> {
         .flex_wrap()
         .gap_1()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child("No schedules yet, kept in")
         .child(
             div()
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .child(schedule::path().display().to_string()),
         )
 }

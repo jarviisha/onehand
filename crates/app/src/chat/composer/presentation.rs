@@ -6,8 +6,8 @@
 
 use super::super::session::ChatSession;
 use gpui::{App, Entity, SharedString};
-use gpui_component::{Icon, IconName};
 use onehand_core::acp::Role;
+use onehand_ui::Icon;
 
 #[derive(Default)]
 pub(super) struct Row {
@@ -24,7 +24,7 @@ pub(super) struct Row {
     /// choice leaves it empty, because there the rows are all the same kind of
     /// thing and an icon per row would be a second alphabet for a column of
     /// four words.
-    pub(super) mark: Option<Icon>,
+    pub(super) mark: Option<onehand_ui::Glyph>,
     /// Where the query matched the label, and the detail.
     ///
     /// **The whole of how a row says why it is in the list**, drawn as the two
@@ -326,7 +326,7 @@ pub(super) fn add_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
         label: "Agent controls onehand".into(),
         group: Some("This session".into()),
         checked: crate::control::switched_on(uid),
-        mark: Some(Icon::new(IconName::Bot)),
+        mark: Some(onehand_ui::glyph(Icon::Bot)),
         pick: Pick::Act(Act::Control),
         ..Row::default()
     });
@@ -334,19 +334,19 @@ pub(super) fn add_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
         (
             "Attach files…",
             None,
-            Icon::new(crate::icons::Icon::Paperclip),
+            onehand_ui::glyph(onehand_ui::Icon::Paperclip),
             Act::Attach,
         ),
         (
             "Mention a file",
             Some("@"),
-            Icon::new(crate::icons::Icon::AtSign),
+            onehand_ui::glyph(onehand_ui::Icon::AtSign),
             Act::Mention,
         ),
         (
             "Run a slash command",
             Some("/"),
-            Icon::new(crate::icons::Icon::SquareSlash),
+            onehand_ui::glyph(onehand_ui::Icon::SquareSlash),
             Act::Command,
         ),
         // Not something put into this prompt but a run of prompts, so it goes
@@ -354,7 +354,7 @@ pub(super) fn add_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
         (
             "Run a workflow…",
             None,
-            Icon::new(IconName::Play),
+            onehand_ui::glyph(Icon::Play),
             Act::Workflow,
         ),
     ]
@@ -378,17 +378,17 @@ pub(super) fn branch_rows() -> Vec<Row> {
     [
         (
             "Rename branch…",
-            Icon::new(crate::icons::Icon::SquarePen),
+            onehand_ui::glyph(onehand_ui::Icon::SquarePen),
             BranchAct::Rename,
         ),
         (
             "New worktree…",
-            Icon::new(crate::icons::Icon::GitBranch),
+            onehand_ui::glyph(onehand_ui::Icon::GitBranch),
             BranchAct::Worktree,
         ),
         (
             "Refresh Git status",
-            Icon::new(IconName::Redo),
+            onehand_ui::glyph(Icon::Redo),
             BranchAct::Refresh,
         ),
     ]

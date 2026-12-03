@@ -4,13 +4,11 @@ use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
 use onehand_core::board::{MovesOn, Starts};
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// One choice of a track: its words, whether it is the one picked, and what
@@ -118,7 +116,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                             }
                             if more > 0 {
                                 menu = menu
-                                    .label(SharedString::from(format!("{more} more not shown")));
+                                    .heading(SharedString::from(format!("{more} more not shown")));
                             }
                             menu
                         },

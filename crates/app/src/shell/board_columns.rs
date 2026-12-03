@@ -3,8 +3,7 @@
 //! goes, and what refuses it, is the board's drive's.
 
 use super::Shell;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
-use gpui_component::input::InputState;
+use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::board::model::Column;
 use onehand_core::board::{MovesOn, Starts, Work};
 use onehand_core::project::Toward;
@@ -16,7 +15,7 @@ pub(crate) struct ColumnDraft {
     pub(crate) label: String,
     /// The id of the column being changed; none for one being added.
     pub(crate) editing: Option<String>,
-    pub(crate) name: Entity<InputState>,
+    pub(crate) name: onehand_ui::TextBox,
     /// A person works its issues, rather than a workflow.
     pub(crate) person: bool,
     /// The workflow it runs, by id, once picked.
@@ -24,7 +23,7 @@ pub(crate) struct ColumnDraft {
     pub(crate) starts: Starts,
     pub(crate) moves_on: MovesOn,
     /// Empty for no limit.
-    pub(crate) limit: Entity<InputState>,
+    pub(crate) limit: onehand_ui::TextBox,
     /// What the last *Add* or *Save* ran into, until the next one.
     pub(crate) error: Option<String>,
 }
@@ -73,8 +72,8 @@ impl Shell {
             Some(Work::Person) | None => (true, None),
         };
         self.remember_focus(window, cx);
-        let name = cx.new(|cx| InputState::new(window, cx).default_value(name));
-        let limit = cx.new(|cx| InputState::new(window, cx).default_value(limit));
+        let name = onehand_ui::TextBox::new(window, cx, |b| b.default_value(name));
+        let limit = onehand_ui::TextBox::new(window, cx, |b| b.default_value(limit));
         name.focus_handle(cx).focus(window, cx);
         self.column_draft = Some(ColumnDraft {
             root,
@@ -227,11 +226,11 @@ impl Shell {
 /// The column `draft` describes, its id kept when it edits one and made new
 /// when it adds one, or why it is not one.
 fn read_column(draft: &ColumnDraft, cx: &gpui::App) -> Result<Column, String> {
-    let name = draft.name.read(cx).value().trim().to_string();
+    let name = draft.name.value(cx).trim().to_string();
     if name.is_empty() {
         return Err("Give the column a name".to_string());
     }
-    let limit = draft.limit.read(cx).value().trim().to_string();
+    let limit = draft.limit.value(cx).trim().to_string();
     let limit = match limit.is_empty() {
         true => None,
         false => match limit.parse::<u32>() {

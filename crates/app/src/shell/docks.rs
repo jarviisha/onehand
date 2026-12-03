@@ -1,9 +1,8 @@
 use super::{FocusedPanel, Shell, ZoomStep, dock_rules, workbench_slot};
 use crate::workbench::NEOVIM_MODE;
 use gpui::{App, Context, Focusable as _, Window, px};
-use gpui::{Entity, EntityId};
-use gpui_component::dock::{DockArea, DockLayout, DockPlacement, PanelId};
 use onehand_core::config::PanelLayout;
+use onehand_ui::Side;
 use std::path::Path;
 
 impl Shell {
@@ -24,7 +23,7 @@ impl Shell {
         } else {
             dock_rules::addressed(
                 self.last_panel,
-                self.dock.read(cx).is_dock_open(DockPlacement::Bottom),
+                self.dock.is_open(Side::Bottom, cx),
                 self.workbench_open(cx),
             )
         }
@@ -78,7 +77,6 @@ impl Shell {
     /// dock, because the rail is not in the dock -- but it is the same fact and
     /// belongs in the same snapshot.
     pub(super) fn dock_layout(&self, cx: &App) -> PanelLayout {
-        let dock = self.dock.read(cx);
         let fallback = self.window.workspace.layout;
         PanelLayout {
             // The width the person wants, never one a narrow window drew.
@@ -86,7 +84,7 @@ impl Shell {
             workbench_open: self.workbench_open(cx) || self.stepped_aside,
             // The height the person wants, never one a short window drew.
             terminal_h: fallback.terminal_h,
-            terminal_open: dock.is_dock_open(DockPlacement::Bottom),
+            terminal_open: self.dock.is_open(Side::Bottom, cx),
             // The width the person dragged to, never one a resized window
             // scaled it to.
             rail_w: fallback.rail_w,
@@ -104,8 +102,7 @@ impl Shell {
     /// leaves it outside that range.
     pub fn rail_width(&self, cx: &App) -> f32 {
         self.rail_split
-            .read(cx)
-            .sizes()
+            .sizes(cx)
             .first()
             .map(|w| f32::from(*w))
             .filter(|w| (PanelLayout::RAIL_MIN..=PanelLayout::RAIL_MAX).contains(w))
@@ -127,7 +124,7 @@ impl Shell {
         // Never the closing direction: this was asked for by name, and a menu
         // entry called *Open terminal* that closes the terminal is a bug that
         // reads as one.
-        if !self.dock.read(cx).is_dock_open(DockPlacement::Bottom) {
+        if !self.dock.is_open(Side::Bottom, cx) {
             self.show_terminal(window, cx);
         }
     }
@@ -185,7 +182,7 @@ impl Shell {
     pub fn show_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let press = dock_rules::terminal_press(
             self.page_shown(cx),
-            self.dock.read(cx).is_dock_open(DockPlacement::Bottom),
+            self.dock.is_open(Side::Bottom, cx),
             self.terminal.read(cx).has_shell(),
         );
         let spawn = match press {
@@ -244,7 +241,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if visible == self.dock.read(cx).is_dock_open(DockPlacement::Bottom) {
+        if visible == self.dock.is_open(Side::Bottom, cx) {
             return;
         }
         // Asked while the panel is still in the frame, because a handle that is
@@ -262,10 +259,7 @@ impl Shell {
             // only the dock around them is rebuilt.
             let height = px(self.window.workspace.layout.terminal_h);
             let terminal = self.terminal.clone();
-            self.dock.update(cx, |area, cx| {
-                mount_terminal(area, &terminal, height, window, cx);
-                cx.notify();
-            });
+            self.dock.mount_bottom(&terminal, height, window, cx);
             // A host keeps its project's shells while the dock is away, and
             // may have started more since: they are asked for again.
             self.terminal.update(cx, |panel, cx| panel.show_host(cx));
@@ -277,13 +271,9 @@ impl Shell {
         // mounted, and the key that undoes it is the same key that got here.
         if self.app_maximized == Some(FocusedPanel::Terminal) {
             self.set_app_maximized(None, cx);
-            self.dock
-                .update(cx, |dock, cx| dock.set_zoomed_out(window, cx));
+            self.dock.zoom_out(window, cx);
         }
-        self.dock.update(cx, |area, cx| {
-            area.remove_dock(DockPlacement::Bottom, window, cx);
-            cx.notify();
-        });
+        self.dock.remove_bottom(window, cx);
         cx.notify();
     }
 
@@ -306,7 +296,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let live = self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
+        let live = self.dock.is_open(Side::Bottom, cx);
         if let Some(wanted) = self.terminal_homes.arrive(root, live) {
             self.set_terminal_visible(wanted, window, cx);
         }
@@ -344,7 +334,7 @@ impl Shell {
     /// itself is: the dock is *read* rather than assumed, so this cannot drift
     /// from the four controls that toggle it.
     fn fill_open_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.dock.read(cx).is_dock_open(DockPlacement::Bottom) {
+        if !self.dock.is_open(Side::Bottom, cx) {
             return;
         }
         self.terminal.update(cx, |panel, cx| {
@@ -387,9 +377,7 @@ impl Shell {
             self.set_app_maximized(None, cx);
             match was {
                 FocusedPanel::Workbench => workbench_slot::set_chat_shown(self, true, cx),
-                FocusedPanel::Chat | FocusedPanel::Terminal => self
-                    .dock
-                    .update(cx, |dock, cx| dock.set_zoomed_out(window, cx)),
+                FocusedPanel::Chat | FocusedPanel::Terminal => self.dock.zoom_out(window, cx),
             }
             cx.notify();
             return;
@@ -400,9 +388,7 @@ impl Shell {
         match panel {
             FocusedPanel::Chat => {
                 let id = self.chat.entity_id();
-                self.dock.update(cx, |dock, cx| {
-                    zoom_in(dock, DockPlacement::Center, id, window, cx)
-                });
+                self.dock.zoom_in(Side::Center, id, window, cx);
             }
             // The Workbench fills the window by the conversation stepping out
             // of the centre, not by a zoom, so the terminal under both stays
@@ -422,9 +408,7 @@ impl Shell {
             }
             FocusedPanel::Terminal => {
                 let id = self.terminal.entity_id();
-                self.dock.update(cx, |dock, cx| {
-                    zoom_in(dock, DockPlacement::Bottom, id, window, cx)
-                });
+                self.dock.zoom_in(Side::Bottom, id, window, cx);
             }
         }
         if rail_had_focus {
@@ -613,45 +597,7 @@ impl Shell {
     pub(super) fn say_refused(&mut self, why: String, window: &mut Window, cx: &mut Context<Self>) {
         #[cfg(test)]
         self.refused.push(why.clone());
-        gpui_component::WindowExt::push_notification(window, crate::toast::warning(why), cx);
-    }
-}
-
-/// Put the terminal into the bottom dock at `height`: a fresh dock every time,
-/// since unmounting takes the dock away (see [`Shell::set_terminal_visible`]).
-pub(super) fn mount_terminal(
-    area: &mut DockArea,
-    terminal: &Entity<crate::terminal::TerminalPanel>,
-    height: gpui::Pixels,
-    window: &mut Window,
-    cx: &mut Context<DockArea>,
-) {
-    area.set_dock(
-        DockPlacement::Bottom,
-        DockLayout::tabs().panel(terminal.clone()),
-        window,
-        cx,
-    );
-    area.set_dock_size(DockPlacement::Bottom, height, window, cx);
-    // Taken off screen by the key and the header's button alone: a drag
-    // past the floor would close it into a strip with nothing to reopen it.
-    area.set_dock_collapsible(DockPlacement::Bottom, false, window, cx);
-}
-
-/// Fill the area with the group holding panel `id` in `placement`. A zoom
-/// names the group, never the panel, so the group is looked up first.
-fn zoom_in(
-    area: &mut DockArea,
-    placement: DockPlacement,
-    id: EntityId,
-    window: &mut Window,
-    cx: &mut Context<DockArea>,
-) {
-    let node = area
-        .layout(placement)
-        .and_then(|tree| tree.find_panel_node(PanelId::from(id)));
-    if let Some(node) = node {
-        area.set_zoomed_in(node, window, cx);
+        onehand_ui::Overlays::toast(window, crate::toast::warning(why), cx);
     }
 }
 

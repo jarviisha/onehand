@@ -8,7 +8,6 @@ use gpui::{
     AnyWindowHandle, AppContext as _, BorrowAppContext as _, IntoElement, Render, TestAppContext,
     Window, div,
 };
-use gpui_component::Root;
 use onehand_core::chat::Chat;
 use onehand_core::task::tasks::{Begin, Input, Start};
 use onehand_core::task::{Group, Task, Working, queue};
@@ -91,7 +90,7 @@ fn setup(dir: &Path) -> Setup {
 /// A window to say things in, and the `Tasks` global writing into `store`.
 fn app(cx: &mut TestAppContext, store: &Path) -> AnyWindowHandle {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     let store = store.to_path_buf();
     cx.update(|cx| {
         // The process's state, as the app always has it: a removal tells
@@ -99,8 +98,7 @@ fn app(cx: &mut TestAppContext, store: &Path) -> AnyWindowHandle {
         cx.set_global(crate::state::Shared::for_test());
         cx.set_global(Tasks::in_dir(store));
     });
-    cx.add_window(|window, cx| Root::new(cx.new(|_| Blank), window, cx))
-        .into()
+    onehand_ui::add_root_window(cx, |_window, cx| cx.new(|_| Blank))
 }
 
 /// Keep `task` and ask for its place from `window`, as the drive does once
@@ -459,10 +457,9 @@ fn a_stopped_run_holds_its_place_until_its_turn_is_over(cx: &mut TestAppContext)
 
 /// How many notifications `window` has put up.
 fn notes(window: AnyWindowHandle, cx: &mut TestAppContext) -> usize {
-    use gpui_component::WindowExt as _;
     cx.update(|cx| {
         window
-            .update(cx, |_, window, cx| window.notifications(cx).len())
+            .update(cx, |_, window, cx| onehand_ui::toasts_shown(window, cx))
             .unwrap()
     })
 }

@@ -34,7 +34,7 @@ impl WorkflowsPage {
                 return;
             };
             let at = page.draft.as_ref().and_then(|draft| {
-                (draft.steps.iter()).position(|s| s.id.read(cx).value() == step.as_str())
+                (draft.steps.iter()).position(|s| s.id.value(cx) == step.as_str())
             });
             if at.is_some() {
                 page.edit_open_step(window, cx, |draft| draft.open_step = at);
@@ -54,9 +54,7 @@ impl WorkflowsPage {
     /// Put `name` in the open form's name.
     pub(crate) fn rename_draft(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(draft) = &self.draft {
-            draft.name.update(cx, |input, cx| {
-                input.set_value(name.to_string(), window, cx)
-            });
+            draft.name.set_value(name.to_string(), window, cx);
         }
     }
 

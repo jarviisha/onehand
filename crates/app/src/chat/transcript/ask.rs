@@ -10,17 +10,17 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::tokens::{CONTROL_H, LEADING_TIGHT};
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, relative,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::kbd::Kbd;
-use gpui_component::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::OnFieldEscape as _;
+use onehand_ui::Paint;
 
 mod keys;
 mod record;
@@ -102,12 +102,12 @@ const ASK_KEY_ROWS: usize = 9;
 /// shortcut on top of it. One label that never changes with the focus, rather
 /// than one that swapped under the reader as the caret moved; read off the
 /// keymap, so a rebound key is the one named.
-fn ask_key_hint(n: usize, cx: &App) -> Option<Kbd> {
+fn ask_key_hint(n: usize, cx: &App) -> Option<onehand_ui::KeyCap> {
     if n > ASK_KEY_ROWS {
         return None;
     }
     super::bound_key(&super::QuestionPick { index: n - 1 }, cx)
-        .map(|key| onehand_ui::key_hint(Kbd::new(key)))
+        .map(|key| onehand_ui::key_hint(onehand_ui::key_cap(key)))
 }
 
 /// The live form.
@@ -191,7 +191,7 @@ impl AskForm<'_> {
                             .items_center()
                             .gap_1p5()
                             .map(|tab| match answered {
-                                true => tab.child(Icon::new(IconName::Check).xsmall()),
+                                true => tab.child(onehand_ui::glyph(Icon::Check).beside_meta()),
                                 false => tab.child(format!("{}", f + 1)),
                             })
                             // Only a *tab* label is cut short; a choice never
@@ -295,7 +295,7 @@ impl AskForm<'_> {
                     // taken row's, and no frame.
                     .when(
                         !on && cursor == Some(onehand_core::chat::AskRow::Choice(o)),
-                        |row| row.bg(cx.theme().list_hover),
+                        |row| row.bg(cx.palette().list_hover),
                     )
                     // **One child, holding the row's own layout.** A `Button`
                     // wraps what it is given in a content box of its own, so a
@@ -380,16 +380,20 @@ impl AskForm<'_> {
                 .gap_2()
                 .w_full()
                 .pr_3()
-                .rounded(cx.theme().radius)
+                .rounded(cx.palette().radius)
                 .border_1()
                 .border_color(match cursor {
-                    true => cx.theme().ring,
-                    false => cx.theme().input,
+                    true => cx.palette().ring,
+                    false => cx.palette().input,
                 })
-                .child(div().flex_1().min_w_0().child(
-                    // On the well's own fill: the well is the field.
-                    text_area(&state, cx).bg(cx.theme().transparent).border_0(),
-                ))
+                .child(
+                    div().flex_1().min_w_0().child(
+                        // On the well's own fill: the well is the field.
+                        text_area(&state, cx)
+                            .bg(cx.palette().transparent)
+                            .border_0(),
+                    ),
+                )
                 .children(key),
         )
     }
@@ -459,7 +463,7 @@ impl AskForm<'_> {
                                     false => "Next",
                                 })
                                 .when(!last, |label| {
-                                    label.child(Icon::new(IconName::ArrowRight).xsmall())
+                                    label.child(onehand_ui::glyph(Icon::ArrowRight).beside_meta())
                                 })
                                 .children(
                                     super::key_label(&super::PinnedNext, cx)
@@ -531,9 +535,9 @@ impl AskForm<'_> {
             // without this the arrows and the numbers could not be reached
             // again once the caret was in it. What the box has no use for an
             // escape for travels out to here; an escape it uses, it keeps.
-            .on_action({
+            .on_field_escape({
                 let card = card.clone();
-                move |_: &gpui_component::input::Escape, window, cx| window.focus(&card, cx)
+                move |_, window, cx| window.focus(&card, cx)
             })
             // Esc passes on this question rather than refusing the whole form:
             // the card is walked one question at a time, and the key that means
@@ -682,7 +686,7 @@ fn ask_form(
                 .px(CARD_PAD)
                 .pt_2()
                 .when(has_lead, |list| {
-                    list.border_t_1().border_color(cx.theme().border)
+                    list.border_t_1().border_color(cx.palette().border)
                 })
                 .child(BlockingBody {
                     target,
@@ -701,7 +705,7 @@ fn ask_form(
                 .pt_3()
                 .pb_2()
                 .border_t_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.palette().border)
                 .child(row)
         }))
         .child(form.footer(cx).when(has_custom, |foot| foot.border_t_0()));

@@ -5,7 +5,7 @@
 //! Each region holds one panel in a group of its own, and no group draws a tab
 //! bar -- a single tab that can never have a sibling is a duplicate title, and
 //! every panel here draws its own chrome. What a group does draw is the
-//! panel's box ([`onehand_ui::region`]), inset by the region gap along its
+//! panel's box ([`crate::region`]), inset by the region gap along its
 //! leading edges, its left and its top: every box carries its own gap to the
 //! neighbour before it, so two boxes side by side or one over the other stand
 //! one gap apart in any split, and the shell pads the window's trailing edges
@@ -18,18 +18,18 @@
 //! and the editor again with every one. The conversation itself is not:
 //! it is the one that changes every frame, and caching it buys nothing.
 
+use crate::Paint as _;
+use crate::tokens::REGION_GAP;
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Axis, Context, DispatchPhase, Empty, EntityId,
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, StyleRefinement,
     Styled as _, WeakEntity, Window, canvas, div, prelude::FluentBuilder as _,
 };
 use gpui_base::{HandleEdge, ResizeHandleContext};
-use gpui_component::ActiveTheme as _;
-use gpui_component::dock::{
-    DockArea, DockAreaRenderer, DockContext, DockEvent, DockPlacement, PanelId, TabGroupContext,
-    TabGroupRenderer,
+use gpui_component::{
+    dock::DockArea, dock::DockAreaRenderer, dock::DockContext, dock::DockEvent,
+    dock::DockPlacement, dock::PanelId, dock::TabGroupContext, dock::TabGroupRenderer,
 };
-use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -82,7 +82,7 @@ impl DockAreaRenderer for DockSkin {
             _ => ("dock-edge-side", HandleEdge::Leading, Axis::Horizontal),
         };
         let resizing = self.resizing.clone();
-        let handle = onehand_ui::edge_handle(id, axis, edge)
+        let handle = crate::resize::edge_handle(id, axis, edge)
             .with_appearance(Rc::new(|handle, _, cx| Some(gap_seam(handle, cx))))
             .on_drag(ResizeDock, move |drag, _, _, cx| {
                 cx.stop_propagation();
@@ -154,7 +154,7 @@ impl DockSkin {
 /// centres it. Nothing at rest, as every seam in the app.
 fn gap_seam(handle: &ResizeHandleContext, cx: &App) -> AnyElement {
     let mid = REGION_GAP / 2.;
-    onehand_ui::seam_line(handle, cx.theme().ring)
+    crate::resize::seam_line(handle, cx.palette().ring)
         .map(|line| match handle.axis() {
             Axis::Horizontal => line.ml(mid),
             Axis::Vertical => line.mt(mid),
@@ -186,7 +186,7 @@ impl TabGroupRenderer for BareGroup {
         let live = PanelId::from(panel.entity_id()) == self.chat;
         // The box is the positioned parent, inside the gap, so a cached view
         // laid out absolute fills the box and not the gap with it.
-        let boxed = onehand_ui::region(cx).relative().map(|slot| match live {
+        let boxed = crate::region(cx).relative().map(|slot| match live {
             true => slot.child(panel),
             false => slot.child(panel.cached(StyleRefinement::default().absolute().size_full())),
         });

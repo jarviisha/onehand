@@ -10,10 +10,12 @@ use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
     Render, StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::gitstat::{FileChange, GitStatus};
 use onehand_core::tree::{FileTree, TreeEntry};
+use onehand_ui::ContextMenu as _;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::{hint, mark_slot, menu_item, status_ink, status_line, tokens, tree_row};
 use onehand_workbench::{Ask, Asker, Disk};
 use std::collections::{BTreeMap, HashMap};
@@ -367,7 +369,7 @@ fn rows(
     let send = send.map(std::rc::Rc::new);
     let (rows, left_out) = tree.visible_rows(root);
     let on_click = std::rc::Rc::new(on_click);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
 
     let column = div()
         .v_flex()
@@ -387,12 +389,12 @@ fn rows(
                     status.file_change(rel)
                 }
             });
-            let mark = Icon::new(match (entry.is_dir, expanded) {
-                (true, true) => IconName::ChevronDown,
-                (true, false) => IconName::ChevronRight,
-                (false, _) => IconName::File,
+            let mark = onehand_ui::glyph(match (entry.is_dir, expanded) {
+                (true, true) => Icon::ChevronDown,
+                (true, false) => Icon::ChevronRight,
+                (false, _) => Icon::File,
             })
-            .small()
+            .beside_chrome()
             .when(!picked, |icon| icon.text_color(muted));
 
             // Indent by depth, not by nested containers: a 600-row tree (the

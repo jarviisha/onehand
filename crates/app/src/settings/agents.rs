@@ -7,10 +7,10 @@ use gpui::{
     AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants;
-use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::config::drive::Tested;
 use onehand_core::config::{AgentSpec, Preset, Runs};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -87,7 +87,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
     let outside =
         outside.or_else(|| unknown.then(|| "Not supported by this build of onehand".to_string()));
     let ink = crate::theme::status_ink(cx);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // What the last check of this agent found, said under the command it is
     // about. Keyed by the command line rather than the row, so it follows the
     // agent through a reorder and is dropped the moment the line is edited. It
@@ -128,7 +128,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
         .child(
             div()
                 .debug_selector(move || format!("agent-line-{idx}"))
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .text_xs()
                 .child(line),
         )
@@ -163,8 +163,8 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                     onehand_ui::badge(
                         "Default",
                         onehand_ui::Tint {
-                            fill: cx.theme().secondary,
-                            ink: cx.theme().secondary_foreground,
+                            fill: cx.palette().secondary,
+                            ink: cx.palette().secondary_foreground,
                         },
                     )
                     .flex_none(),
@@ -212,7 +212,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                         // Not the bundled `replace`, which is a find-and-replace
                         // mark: it reads as swapping this agent for another one
                         // rather than as opening it in the form.
-                        .icon(Icon::new(crate::icons::Icon::SquarePen))
+                        .icon(onehand_ui::glyph(onehand_ui::Icon::SquarePen))
                         .named("Edit")
                         .on_click({
                             let shell = shell.clone();
@@ -312,7 +312,7 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             list.child(
                 div()
                     .text_size(crate::tokens::CHROME_TEXT)
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("No agents yet"),
             )
         })

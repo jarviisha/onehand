@@ -15,8 +15,9 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::{Group, Section};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -181,7 +182,7 @@ impl TasksPage {
     /// runs: a task moving already refreshes every window.
     fn page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let page = self;
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let roots: Vec<PathBuf> = match &page.filter {
             Some(only) => vec![only.clone()],
@@ -513,7 +514,7 @@ impl TaskAct {
         key: &str,
         row: &Row,
         cx: &Context<TasksPage>,
-    ) -> gpui_component::button::Button {
+    ) -> onehand_ui::Action {
         let press = self.press(row, cx);
         let button = crate::controls::action(SharedString::from(format!("{key}-{}", self.label())))
             .short()
@@ -574,7 +575,7 @@ pub(super) fn open_session(
     id: &str,
     row: &Row,
     cx: &mut Context<TasksPage>,
-) -> Option<gpui_component::button::Button> {
+) -> Option<onehand_ui::Action> {
     row.session?;
     Some(TaskAct::OpenSession.button(id, row, cx).quiet(cx))
 }

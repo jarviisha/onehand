@@ -4,7 +4,7 @@
 
 use super::{ChatPane, ChatPaneEvent, Page};
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::StyledExt;
+use onehand_ui::Layout;
 
 /// Which page the pane shows in place of a conversation.
 #[derive(Clone, Copy, PartialEq, Eq)]

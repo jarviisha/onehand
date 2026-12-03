@@ -7,9 +7,10 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
-use gpui_component::menu::{ContextMenuExt as _, PopupMenu};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::ContextMenu as _;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -53,7 +54,7 @@ pub(super) fn workspace_menu(
     current: std::path::PathBuf,
     recents: Vec<onehand_core::config::recents::Listed>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
     move |menu, _, cx| {
         let detail = crate::theme::meta_ink(cx);
         let mut menu = menu.item(crate::controls::menu_label("Workspaces"));
@@ -89,7 +90,7 @@ pub(super) fn workspace_menu(
                     false => crate::controls::menu_row(row),
                 }
                 .checked(is_current)
-                .disabled(is_current)
+                .still(is_current)
                 .on_click(move |_, _, cx: &mut App| {
                     let dir = dir.clone();
                     target
@@ -210,11 +211,11 @@ pub(super) fn new_session_row(
         .h(ROW_H)
         .px_2()
         .gap_2()
-        .rounded(cx.theme().radius)
-        .text_color(cx.theme().foreground)
+        .rounded(cx.palette().radius)
+        .text_color(cx.palette().foreground)
         .font_semibold()
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(hint.clone())
+            onehand_ui::Tip::new(hint.clone())
                 .action(&crate::shell::NewSession, None)
                 .build(window, cx)
         }))
@@ -227,15 +228,15 @@ pub(super) fn new_session_row(
                     }),
                 )
         })
-        .child(mark_slot(Icon::new(IconName::Plus).small()))
+        .child(mark_slot(onehand_ui::glyph(Icon::Plus).beside_chrome()))
         .child(div().flex_1().min_w_0().truncate().child("New session"))
         .children(key.map(|key| {
             div()
                 .flex_none()
                 .font_normal()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(gpui_component::kbd::Kbd::new(key).appearance(false))
+                .text_color(cx.palette().muted_foreground)
+                .child(onehand_ui::key_cap(key).bare())
         }))
         .child(
             on_hover(
@@ -245,7 +246,7 @@ pub(super) fn new_session_row(
                     "new-session-target-name",
                     "Start a session in another project, or with another agent",
                     menu_button(
-                        row_control("new-session-target", IconName::ChevronDown, cx),
+                        row_control("new-session-target", Icon::ChevronDown, cx),
                         "Start a session in another project, or with another agent",
                         move |menu, window, cx| caret_build(menu, window, cx),
                     ),
@@ -267,7 +268,7 @@ fn new_session_menu(
     worktrees: Vec<(PathBuf, SharedString)>,
     agents: Vec<SharedString>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, _cx: &mut App| {
         let mut menu = menu.item(crate::controls::menu_label("Start in"));
         for (idx, label) in &projects {

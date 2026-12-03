@@ -11,9 +11,9 @@ use crate::controls::{Quiet as _, Short as _};
 use crate::tokens::{CHROME_TEXT, CODE_TEXT, LEADING};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, rems};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::text::{TextView, TextViewStyle};
-use gpui_component::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::Layout as _;
+use onehand_ui::Overlays as _;
+use onehand_ui::Paint;
 
 /// The most lines the dialog draws; past it, it says how many it left out
 /// and Copy still takes them all.
@@ -63,14 +63,6 @@ fn fence(code: &str, lang: Option<&str>) -> String {
     format!("{run}{}\n{code}\n{run}", lang.unwrap_or(""))
 }
 
-/// The transcript's prose style without the height cap on a fenced block:
-/// the dialog is where the block is read whole, and its own box scrolls.
-fn uncapped(mut style: TextViewStyle) -> TextViewStyle {
-    style.code_block.max_size.height = None;
-    style.code_block.overflow = Default::default();
-    style
-}
-
 /// Put `code` up whole, in `lang`, over the window: its first
 /// [`CODE_VIEW_MAX_LINES`] lines scrolling, saying how many it left out, and
 /// Copy taking every line.
@@ -85,9 +77,11 @@ pub(super) fn open(
     let (shown, total) = capped(&code, CODE_VIEW_MAX_LINES);
     let fenced = SharedString::from(fence(shown, lang.as_deref()));
     window.open_dialog(cx, move |dialog, window, cx| {
-        let body = onehand_ui::no_code_label(TextView::markdown("code-view-body", fenced.clone()))
+        let body = onehand_ui::markdown("code-view-body", fenced.clone())
             .selectable(true)
-            .style(uncapped(super::prose::prose_style(window, cx)));
+            // The prose style without the height cap on a fenced block: the
+            // dialog is where the block is read whole, and its own box scrolls.
+            .style(super::prose::prose_style(window, cx).uncapped());
         let code = code.clone();
         let title = lang
             .clone()
@@ -110,7 +104,7 @@ pub(super) fn open(
                         col.child(
                             div()
                                 .text_size(CHROME_TEXT)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!(
                                     "Showing the first {CODE_VIEW_MAX_LINES} of {total} lines. \
                                      Copy takes them all."

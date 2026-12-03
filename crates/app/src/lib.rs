@@ -29,7 +29,6 @@ mod fonts;
 mod guards;
 mod holds;
 mod hosts;
-mod icons;
 mod instance;
 mod keymap;
 mod offload;

@@ -6,9 +6,9 @@ use super::super::{list_row, list_rows};
 use crate::controls::Named as _;
 use crate::shell::Shell;
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, StyledExt};
 use onehand_core::workspace::RoutedCommand;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
 
@@ -37,7 +37,7 @@ pub(super) fn routed_commands(
     cx: &App,
 ) -> AnyElement {
     let ink = crate::theme::status_ink(cx);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let more = routes.len().saturating_sub(ROUTES_SHOWN);
     let rows: Vec<AnyElement> = routes
         .iter()
@@ -57,7 +57,7 @@ pub(super) fn routed_commands(
                         crate::controls::action(("edit-route", idx))
                             .short_icon()
                             .secondary()
-                            .icon(Icon::new(crate::icons::Icon::SquarePen))
+                            .icon(onehand_ui::glyph(onehand_ui::Icon::SquarePen))
                             .named("Edit")
                             .on_click(move |_, window, cx| {
                                 edit.update(cx, |shell, cx| {

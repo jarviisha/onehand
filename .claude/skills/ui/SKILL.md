@@ -12,7 +12,7 @@ reads*); this skill is how to apply them. Read the rules the change touches, not
 |---|---|
 | What a region holds, or its order | [screens.md](../../../docs/screens.md), or the feature's own document (`docs/tasks.md`, `docs/workflows.md`) |
 | A principle, the window's frame, the transcript | [DESIGN.md](../../../DESIGN.md) *Principles*, *Layout*, *Transcript* |
-| A colour, an ink, type, space, a corner, a line | DESIGN.md `T-01` to `T-27`; the token in the code: `crates/ui/src/tokens.rs` (shared sizes), `crates/ui/src/ink.rs` and `crates/app/src/theme.rs` (inks, fills, the palette), each with what it is for beside it |
+| A colour, an ink, type, space, a corner, a line | DESIGN.md `T-01` to `T-27`; the token in the code: `crates/ui/src/tokens.rs` (shared sizes), `crates/ui/src/ink.rs` and `crates/ui/src/palette/setup.rs` (inks, fills, the palette), each with what it is for beside it |
 | A control, its variant, its size, an icon | DESIGN.md `C-01` to `C-15`; [UI patterns](../../../docs/ui-patterns.md) *Control sizes*, `C-16` to `C-21`; the builder in [catalog.md](catalog.md) |
 | A page, a panel, a list, a form, a dialog | UI patterns `K-01` to `K-08`, then its pattern's rules among `K-09` to `K-32`; the screen to build from in catalog.md *Patterns* |
 | Anything that lays parts out in a row, a bar or a list | UI patterns *Strips*, `K-09`, and *Under strain*, `L-01` to `L-14` |
@@ -33,10 +33,12 @@ not read.
    same-role peers across app and feature crates. Compare height, text axis, ink, icon size, spacing,
    corner and states against the contract, not only against the code. Ask only when the intended
    behaviour stays materially ambiguous.
-2. **Reuse, in this order**: a builder in catalog.md, a gpui-component control, a builder of your
-   own. When a second place needs something drawn inline, lift it into a shared builder in that
-   change (into `crates/ui` when a feature crate draws it too) and list it in catalog.md;
-   never list one that is only proposed.
+2. **Reuse, in this order**: an `onehand_ui` builder or type in catalog.md, gpui's own elements,
+   a builder of your own. The component library is reachable from `crates/ui` alone; a part
+   that lacks a role gets the method there, named for the role, never a library knob. When a
+   second place needs something drawn inline, lift it into a shared builder in that change
+   (into `crates/ui` when a feature crate draws it too) and list it in catalog.md; never list
+   one that is only proposed.
 3. **Pick the pattern** by what the content is, in the least decorated container that says each
    relationship, keeping the boxes a feature requires, and build from its screen. Never add a
    card, badge, icon or fill to look finished.
@@ -107,10 +109,10 @@ action(("session-more", i)).quiet_icon(false, cx).short_icon().icon(IconName::El
 text_input(&draft.name, cx)
 text_input(&draft.name, cx).tall()
 // A badge drawn by hand
-div().px(CHIP_PAD_X).py(CHIP_PAD_Y).rounded(cx.theme().radius).bg(fill).text_color(ink)
+div().px(CHIP_PAD_X).py(CHIP_PAD_Y).rounded(cx.palette().radius).bg(fill).text_color(ink)
 badge(text, tint)
 // An icon on a tinted tile, in a slot as wide as it happens to be
-div().p_1().rounded(cx.theme().radius).bg(tint.fill).child(icon.text_color(tint.ink))
+div().p_1().rounded(cx.palette().radius).bg(tint.fill).child(icon.text_color(tint.ink))
 mark_slot(icon.small())
 // The window decides, so a narrow dock in a wide window still splits
 let side_by_side = window.viewport_size().width > px(900.);
@@ -156,7 +158,9 @@ and the risks of its kind, each to be checked in the source rather than taken on
 - every view's answer to DESIGN.md's Principles 2 (a signal only where something needs the
   person), 5 (nothing said twice) and 6 (every list bounded, saying so), as far as the code
   shows it;
-- the repository's rules: the lints, the guards, the size census, no document cited in code.
+- the repository's rules: the lints, the guards (among them `only_the_ui_crate_reaches_the_component_library`,
+  `the_ui_crate_exposes_no_library_item` and `rows_are_drawn_by_their_builders`), the size
+  census, no document cited in code.
 
 It is told nothing of the author's own judgment of the work, and answers with findings ranked
 Critical, Important and Minor, each with its file and line, the case that breaks, and whether

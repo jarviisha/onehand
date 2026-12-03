@@ -7,24 +7,23 @@ use crate::dialogs::{host_choices, host_menu};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Subscription, Task, Window, div,
+    AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Task, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::config::drive::HostProbe;
 use onehand_core::config::{HostSpec, add_refusal, listed, removal_refusal};
 use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 
 /// The field a host is added by.
 pub struct HostDraft {
-    pub name: Entity<InputState>,
+    pub name: onehand_ui::TextBox,
     /// The aliases of the SSH config, read once as the window opens, for the
     /// menu beside the field.
     pub aliases: Vec<String>,
@@ -37,7 +36,7 @@ pub struct HostDraft {
 
 impl HostDraft {
     pub fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
-        let name = cx.new(|cx| InputState::new(window, cx));
+        let name = onehand_ui::TextBox::new(window, cx, |b| b);
         // The page is the shell's to draw, and *Add* refuses by what the
         // field holds, so each key draws it again.
         let typing =
@@ -204,8 +203,8 @@ fn host_row(
                     onehand_ui::badge(
                         "Not declared",
                         onehand_ui::Tint {
-                            fill: cx.theme().secondary,
-                            ink: cx.theme().secondary_foreground,
+                            fill: cx.palette().secondary,
+                            ink: cx.palette().secondary_foreground,
                         },
                     )
                     .flex_none(),
@@ -272,7 +271,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
     let says = onehand_ui::wait::waiting("host-add-check", running, cx);
     let said = adding.and_then(|(host, probe)| match probe {
         HostProbe::Running if says => {
-            Some((format!("Checking {host}…"), cx.theme().muted_foreground))
+            Some((format!("Checking {host}…"), cx.palette().muted_foreground))
         }
         HostProbe::Running => None,
         HostProbe::Failed(why) => Some((
@@ -289,7 +288,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
         .cloned()
         .collect();
     let (choices, more) = host_choices(fresh, Vec::new(), &[]);
-    let refusal = add_refusal(&draft.name.read(cx).value(), declared);
+    let refusal = add_refusal(&draft.name.value(cx), declared);
     let (pick, add) = (handle.clone(), handle.clone());
     section(
         Some("Add a host"),
@@ -354,7 +353,7 @@ pub(super) fn hosts_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             host_row(handle, idx, spec, *is_declared, users, cx)
         })
         .collect::<Vec<_>>();
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let list = section(None, None, cx)
         .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))

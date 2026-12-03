@@ -79,8 +79,7 @@ fn an_answer_finds_its_tab_by_id_or_nothing() {
 
 mod on_host {
     use super::super::TerminalPanel;
-    use gpui::{Entity, TestAppContext, WindowHandle};
-    use gpui_component::Root;
+    use gpui::{Entity, TestAppContext};
     use onehand_core::host::client::{HostConn, Recorded};
     use onehand_core::host::wire::{Call, HostTerm};
     use onehand_core::workspace::HostName;
@@ -93,13 +92,13 @@ mod on_host {
     ///
     /// The grid reads its stream on a thread of its own, and a wake from it
     /// is activity the test executor refuses unless parking is allowed.
-    fn dock(cx: &mut TestAppContext) -> (Entity<TerminalPanel>, WindowHandle<Root>, Recorded) {
+    fn dock(cx: &mut TestAppContext) -> (Entity<TerminalPanel>, gpui::AnyWindowHandle, Recorded) {
         cx.executor().allow_parking();
-        cx.update(gpui_component::init);
+        cx.update(onehand_ui::init);
         let panel = cx.update(TerminalPanel::new);
-        let window = cx.add_window({
+        let window = onehand_ui::add_root_window(cx, {
             let panel = panel.clone();
-            |window, cx| Root::new(panel, window, cx)
+            |_window, _cx| panel
         });
         let (conn, recorded) = HostConn::recording("vps");
         panel.update(cx, |panel, cx| {

@@ -13,12 +13,12 @@ use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_core::acp::{PermissionWeight, ToolKind};
 use onehand_core::chat::activity;
 use onehand_core::chat::{PermItem, TranscriptItemId};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //
@@ -102,7 +102,7 @@ fn permission_record(
                             .min_w_0()
                             .py(STACK_GAP)
                             .px(FRAME_PAD)
-                            .text_color(cx.theme().foreground)
+                            .text_color(cx.palette().foreground)
                             .child(onehand_core::chat::redact(p.command())),
                     )
                     .children(
@@ -111,10 +111,10 @@ fn permission_record(
                                 .w_full()
                                 .min_w_0()
                                 .border_t_1()
-                                .border_color(cx.theme().border)
+                                .border_color(cx.palette().border)
                                 .py(STACK_GAP)
                                 .px(FRAME_PAD)
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.palette().muted_foreground)
                                 .child(format!("in {shown}"))
                         }),
                     ),
@@ -155,7 +155,7 @@ pub(in crate::chat) fn permission(
         // The one card that keeps its mark: a grant is the block where a
         // misread costs most.
         .child(card_head(
-            Some(Icon::new(IconName::TriangleAlert).text_color(warning)),
+            Some(onehand_ui::glyph(Icon::TriangleAlert).text_color(warning)),
             // A subagent's request says whose it is: the agent itself is the
             // one asking otherwise.
             match &p.asker {
@@ -192,7 +192,7 @@ pub(in crate::chat) fn permission(
                                 .text_color(crate::theme::meta_ink(cx))
                                 .child(format!("in {shown}"))
                                 .tooltip(onehand_ui::tip(move |window, cx| {
-                                    Tooltip::new(full.clone()).build(window, cx)
+                                    onehand_ui::Tip::new(full.clone()).build(window, cx)
                                 }))
                         })))
                         .child(copy_button(

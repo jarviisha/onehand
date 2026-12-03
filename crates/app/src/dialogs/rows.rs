@@ -2,7 +2,8 @@
 //! with.
 
 use gpui::{App, InteractiveElement, IntoElement, ParentElement, Styled, div};
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// One issue as a pressable row: how it is named — the forge's number, or
 /// *Draft* — in its slot in the middle ink, then the title, a few labels
@@ -19,7 +20,7 @@ pub(crate) fn issue_row(
     trailing: String,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     row_shell(id, lead_slot(shown, cx), title, cx)
         // A few labels, not all: the row is for telling issues apart, and the
         // title is what does most of that.
@@ -68,7 +69,7 @@ fn trailing_word(trailing: String, cx: &App) -> gpui::Div {
     div()
         .flex_none()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(trailing)
 }
 

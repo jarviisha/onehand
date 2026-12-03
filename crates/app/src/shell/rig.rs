@@ -5,7 +5,6 @@
 use crate::state::Shared;
 use crate::task::Tasks;
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::AgentSpec;
 use onehand_core::config::drive::SettingsDrive;
 use onehand_core::workspace::Workspace;
@@ -59,7 +58,7 @@ pub(crate) fn shell_on(
     &mut VisualTestContext,
 ) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     // A folder of this test's own: every rig's workspace is of `/tmp`, and
     // tests running side by side must not share one.
     let storage = store.with_extension("workspace");
@@ -74,13 +73,13 @@ pub(crate) fn shell_on(
     });
     let mut made = None;
     let mut ws = ws;
-    let window = cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(cx, |window, cx| {
         ws.storage_dir = storage.clone();
         let shell = gpui::AppContext::new(cx, |cx| crate::shell::Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        Root::new(shell, window, cx)
+        shell
     });
-    let handle: gpui::AnyWindowHandle = window.into();
+    let handle: gpui::AnyWindowHandle = window;
     let shell = made.expect("the shell");
     let weak = shell.downgrade();
     cx.update(|cx| crate::windows::register(storage, handle, weak, cx));
@@ -109,14 +108,14 @@ pub(crate) fn another(
 ) -> (gpui::AnyWindowHandle, Entity<crate::shell::Shell>) {
     let mut made = None;
     let mut storage = PathBuf::new();
-    let window = cx.cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(&mut cx.cx, |window, cx| {
         let ws = Workspace::seeded(root);
         storage = ws.storage_dir.clone();
         let shell = gpui::AppContext::new(cx, |cx| crate::shell::Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        Root::new(shell, window, cx)
+        shell
     });
-    let handle: gpui::AnyWindowHandle = window.into();
+    let handle: gpui::AnyWindowHandle = window;
     let shell = made.expect("the shell");
     let weak = shell.downgrade();
     cx.cx

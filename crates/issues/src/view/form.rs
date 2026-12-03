@@ -2,15 +2,14 @@
 
 use super::IssuesView;
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Window, div,
+    AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
+    div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputState, TextareaState};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::template::{self, IssueTemplate};
 use onehand_core::issues::{self, Draft};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Refuses as _;
 use onehand_ui::Short as _;
@@ -25,9 +24,9 @@ pub(super) struct Form {
     /// How the issue being edited is named on its forge; `None` for a draft
     /// or a new issue.
     editing_reference: Option<String>,
-    title: Entity<InputState>,
-    labels: Entity<InputState>,
-    body: Entity<TextareaState>,
+    title: onehand_ui::TextBox,
+    labels: onehand_ui::TextBox,
+    body: onehand_ui::TextArea,
     /// What the three said when the form opened, so a form nobody changed is
     /// dropped without asking.
     opened: (String, String, String),
@@ -37,9 +36,9 @@ impl Form {
     /// Whether anything was typed since the form opened.
     pub(super) fn changed(&self, cx: &App) -> bool {
         let now = (
-            self.title.read(cx).value().to_string(),
-            self.labels.read(cx).value().to_string(),
-            self.body.read(cx).value().to_string(),
+            self.title.value(cx).to_string(),
+            self.labels.value(cx).to_string(),
+            self.body.value(cx).to_string(),
         );
         now != self.opened
     }
@@ -80,23 +79,18 @@ impl IssuesView {
             editing_reference: current
                 .as_ref()
                 .and_then(|issue| issue.reference().map(str::to_string)),
-            title: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("Title")
-                    .default_value(title)
+            title: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("Title").default_value(title)
             }),
-            labels: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("bug, docs")
-                    .default_value(labels)
+            labels: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("bug, docs").default_value(labels)
             }),
-            body: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .placeholder("What is it about? Markdown is fine.")
+            body: onehand_ui::TextArea::new(window, cx, |b| {
+                b.placeholder("What is it about? Markdown is fine.")
                     .default_value(body)
             }),
         };
-        form.title.update(cx, |input, cx| input.focus(window, cx));
+        form.title.focus(window, cx);
         if let Some(state) = self.state_mut() {
             state.form = Some(form);
         }
@@ -127,16 +121,13 @@ impl IssuesView {
         let Some(template) = templates.get(at).cloned() else {
             return;
         };
-        let body = form.body.read(cx).value().to_string();
-        let typed = issues::parse_labels(&form.labels.read(cx).value());
+        let body = form.body.value(cx).to_string();
+        let typed = issues::parse_labels(&form.labels.value(cx));
         let Some((body, labels)) = template::fill(&body, typed, &template, &templates) else {
             return;
         };
-        form.body
-            .update(cx, |input, cx| input.set_value(body, window, cx));
-        form.labels.update(cx, |input, cx| {
-            input.set_value(labels.join(", "), window, cx)
-        });
+        form.body.set_value(body, window, cx);
+        form.labels.set_value(labels.join(", "), window, cx);
         cx.notify();
     }
 
@@ -153,9 +144,9 @@ impl IssuesView {
         };
         let editing = form.editing;
         let draft = Draft {
-            title: form.title.read(cx).value().to_string(),
-            body: form.body.read(cx).value().to_string(),
-            labels: issues::parse_labels(&form.labels.read(cx).value()),
+            title: form.title.value(cx).to_string(),
+            body: form.body.value(cx).to_string(),
+            labels: issues::parse_labels(&form.labels.value(cx)),
         };
         let change = match editing {
             Some(number) => Change::Edit { number, draft },
@@ -172,10 +163,10 @@ fn templates_row(
     templates: &[IssueTemplate],
     cx: &mut Context<IssuesView>,
 ) -> Option<AnyElement> {
-    if form.editing.is_some() || !template::fillable(&form.body.read(cx).value(), templates) {
+    if form.editing.is_some() || !template::fillable(&form.body.value(cx), templates) {
         return None;
     }
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     Some(
         div()
             .h_flex()
@@ -205,10 +196,10 @@ pub(super) fn form_view(
     writing: bool,
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // The one rule core holds a draft to, said above the submit once the
     // person has written something, and the reason the submit refuses.
-    let problem = issues::title_problem(&form.title.read(cx).value());
+    let problem = issues::title_problem(&form.title.value(cx));
     let shown = problem.filter(|_| form.changed(cx));
     div()
         .flex_1()

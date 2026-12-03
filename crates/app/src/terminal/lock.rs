@@ -3,7 +3,7 @@
 
 use super::TerminalPanel;
 use gpui::{AnyElement, App, Context, IntoElement as _};
-use gpui_component::ActiveTheme as _;
+use onehand_ui::Paint as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -32,6 +32,6 @@ impl TerminalPanel {
             return None;
         };
         let why = self.locked.get(root)?;
-        Some(onehand_ui::status_line(why.clone(), cx.theme().muted_foreground).into_any_element())
+        Some(onehand_ui::status_line(why.clone(), cx.palette().muted_foreground).into_any_element())
     }
 }

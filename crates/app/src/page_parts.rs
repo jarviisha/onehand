@@ -6,7 +6,8 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -66,7 +67,7 @@ pub(crate) use onehand_ui::{page_head, page_search, page_top};
 /// Rows in a box, a hairline between each two: the line on a wrapper of the
 /// row's own, so a row's focus ring moves nothing.
 pub(crate) fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
-    let rule = cx.theme().border;
+    let rule = cx.palette().border;
     div()
         .v_flex()
         .children(rows.into_iter().enumerate().map(|(i, row)| {
@@ -85,7 +86,7 @@ pub(crate) fn card_title(
     control: Option<gpui::AnyElement>,
     cx: &App,
 ) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     div()
         .h_flex()
         .items_center()
@@ -118,7 +119,7 @@ pub(crate) fn pair(left: Div, right: Div) -> Div {
 /// led by `icon`: what a form tells its person while it stands (its problems,
 /// or that it is only read), one line each.
 pub(crate) fn foot_bar(
-    icon: gpui_component::IconName,
+    icon: onehand_ui::Icon,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -136,7 +137,7 @@ pub(crate) fn foot_bar(
 /// What stands in a page's body, above the thing it is about: the foot
 /// bar's tint, mark and lines in a box of their own, at a box's corner.
 pub(crate) fn notice_box(
-    icon: gpui_component::IconName,
+    icon: onehand_ui::Icon,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -145,17 +146,12 @@ pub(crate) fn notice_box(
         .w_full()
         .px_3()
         .py_2()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .into_any_element()
 }
 
 /// Lines on the tint of `base`, `icon` slotted on the first.
-fn tinted_lines(
-    icon: gpui_component::IconName,
-    base: gpui::Hsla,
-    lines: Vec<String>,
-    cx: &App,
-) -> Div {
+fn tinted_lines(icon: onehand_ui::Icon, base: gpui::Hsla, lines: Vec<String>, cx: &App) -> Div {
     let tint = onehand_ui::tint(base, cx);
     // One line's height, set on the box and on the mark's slot, so the mark
     // stands centred on the first line however many follow it.
@@ -168,12 +164,7 @@ fn tinted_lines(
         .line_height(line)
         .bg(tint.fill)
         .text_color(tint.ink)
-        .child(
-            onehand_ui::mark_slot(gpui_component::Sizable::small(gpui_component::Icon::new(
-                icon,
-            )))
-            .h(line),
-        )
+        .child(onehand_ui::mark_slot(onehand_ui::glyph(icon).beside_chrome()).h(line))
         .child(
             div()
                 .v_flex()
@@ -194,7 +185,7 @@ pub(crate) fn project_filter(
     size: onehand_ui::ControlSize,
     pick: impl Fn(Option<PathBuf>, &mut App) + 'static,
     cx: &App,
-) -> gpui_component::popover::Popover {
+) -> onehand_ui::MenuBelow {
     let choices: Vec<(SharedString, Option<PathBuf>)> =
         std::iter::once((ALL_PROJECTS.into(), None))
             .chain(

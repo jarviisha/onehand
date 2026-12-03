@@ -80,7 +80,7 @@ fn the_terminal_leaves_the_conversation_room_to_read() {
 #[gpui::test]
 fn a_narrow_window_still_gives_the_workbench_the_area(cx: &mut gpui::TestAppContext) {
     use gpui::{px, size};
-    use gpui_component::dock::BasePanel as _;
+    use onehand_ui::DockPanel as _;
     let (_, shell, cx) = crate::shell::rig::shell(
         cx,
         crate::shell::rig::folder("narrow-workbench"),
@@ -99,7 +99,7 @@ fn a_narrow_window_still_gives_the_workbench_the_area(cx: &mut gpui::TestAppCont
             let shell = shell.read(cx);
             (
                 shell.presentation,
-                shell.chat.read(cx).visible(cx),
+                shell.chat.read(cx).panel_visible(cx),
                 shell.workbench_open(cx),
             )
         })

@@ -5,7 +5,6 @@
 use super::super::{APP_ID, Shell};
 use crate::state::Shared;
 use gpui::{App, AppContext, BorrowAppContext, Focusable as _};
-use gpui_component::Root;
 use onehand_core::workspace::{Launch, Workspace};
 
 /// Seed the first workspace: the positional CLI argument is the project root,
@@ -77,7 +76,7 @@ fn open_window(workspace: Workspace, write: bool, cx: &mut App) {
             // controls of its own beside it.
             #[cfg(target_os = "linux")]
             window_decorations: Some(gpui::WindowDecorations::Client),
-            ..gpui_component::TitleBar::window_options()
+            ..onehand_ui::window_options()
         };
         // Filled in by the window builder below and read out after it, because
         // the shell does not exist until then and the registry entry needs it.
@@ -103,7 +102,7 @@ fn open_window(workspace: Workspace, write: bool, cx: &mut App) {
                     shell
                 });
                 built = Some(shell.downgrade());
-                cx.new(|cx| Root::new(shell, window, cx))
+                onehand_ui::window_root(shell.into(), window, cx)
             })
             .expect("failed to open window");
 

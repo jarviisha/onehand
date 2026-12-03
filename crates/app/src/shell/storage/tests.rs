@@ -31,8 +31,7 @@ fn file_once(path: &Path, cx: &mut VisualTestContext, done: impl Fn(&str) -> boo
 }
 
 fn notes(cx: &mut VisualTestContext) -> usize {
-    use gpui_component::WindowExt as _;
-    cx.update(|window, cx| window.notifications(cx).len())
+    cx.update(onehand_ui::toasts_shown)
 }
 
 /// Deleting the workspace closes its window, takes it off the list and

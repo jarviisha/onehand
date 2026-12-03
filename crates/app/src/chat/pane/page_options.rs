@@ -7,12 +7,12 @@ use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     Styled, div,
 };
-use gpui_component::ActiveTheme;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::acp::Role;
 use onehand_core::chat::Cards;
 use onehand_core::chat::MODE_SELECTOR;
 use onehand_core::config::AgentFacts;
+use onehand_ui::Paint;
+use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
 use std::path::Path;
 
@@ -47,7 +47,7 @@ impl ChatPane {
                     .flex_none()
                     .whitespace_nowrap()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("Agent's default")
                     .into_any_element(),
             ];
@@ -183,7 +183,7 @@ impl ChatPane {
         let (pane, at, gid) = (cx.entity().downgrade(), root.to_path_buf(), id.to_string());
         crate::controls::action("page-fast")
             .short_icon()
-            .ghost()
+            .quiet(cx)
             .icon(crate::chat::composer::bolt(switch.on, cx))
             .tooltip("Fast")
             .on_click(move |_, _, cx: &mut App| {

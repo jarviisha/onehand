@@ -4,10 +4,10 @@ use super::{Shell, WARM_DELAY};
 use crate::state::Shared;
 use crate::workbench::Refusal;
 use gpui::{App, Context, SharedString, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::disk::Disk;
 use onehand_core::workspace::HostName;
 use onehand_core::workspace::drive::Losses;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 impl Shell {
@@ -581,7 +581,7 @@ impl Shell {
         };
         let path = onehand_core::workspace::host_path(root.on_host(), &root.path);
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(path.clone()));
-        window.push_notification(crate::toast::info(format!("Copied {path}")), cx);
+        window.toast(crate::toast::info(format!("Copied {path}")), cx);
     }
 
     /// The folder of root `idx` on this machine; `None` for a root on a host,

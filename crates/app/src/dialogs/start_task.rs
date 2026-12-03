@@ -9,9 +9,8 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
     ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// The *Start task…* dialog. **No trigger**, for the other forms' reason:
@@ -102,14 +101,15 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                             );
                         }
                         if more > 0 {
-                            menu = menu.label(SharedString::from(format!("{more} more not shown")));
+                            menu =
+                                menu.heading(SharedString::from(format!("{more} more not shown")));
                         }
                         menu
                     },
                 )
                 .into_any_element(),
             };
-            let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
+            let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let body = div()
                 .track_focus(&focus)
                 .v_flex()
@@ -190,7 +190,7 @@ fn finishes_tick(
     cx: &App,
 ) -> gpui::Div {
     let weak = weak.clone();
-    let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
+    let muted = onehand_ui::Paint::palette(cx).muted_foreground;
     div()
         .v_flex()
         .gap_1()

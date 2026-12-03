@@ -3,10 +3,10 @@
 use super::Shell;
 use crate::chat::session::ChatEvent;
 use gpui::{Context, Window};
-use gpui_component::WindowExt as _;
 use onehand_core::chat::drive::Origin;
 use onehand_core::issues::Holder;
 use onehand_core::issues::link::{NotHere, TakenUp, work_here};
+use onehand_ui::Overlays as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -41,7 +41,7 @@ impl Shell {
                 let said = not_here(why);
                 #[cfg(test)]
                 self.refused.push(said.into());
-                window.push_notification(crate::toast::warning(said), cx);
+                window.toast(crate::toast::warning(said), cx);
                 return;
             }
         };
@@ -59,7 +59,7 @@ impl Shell {
                 Err(why) => {
                     #[cfg(test)]
                     shell.refused.push(why.clone());
-                    window.push_notification(crate::toast::warning(why), cx);
+                    window.toast(crate::toast::warning(why), cx);
                 }
             });
             // Taken, and the window went before a session could be started.
@@ -114,7 +114,7 @@ impl Shell {
                         true => crate::toast::failed("Noting the session on the issue", why),
                         false => crate::toast::warning(why),
                     };
-                    window.push_notification(toast, cx)
+                    window.toast(toast, cx)
                 });
             };
             for (change, note) in [(named, false), (note, true)] {
@@ -154,13 +154,13 @@ impl Shell {
             let said = not_here(NotHere::ProjectGone);
             #[cfg(test)]
             self.refused.push(said.into());
-            window.push_notification(crate::toast::warning(said), cx);
+            window.toast(crate::toast::warning(said), cx);
             return None;
         };
         self.select_root(idx, window, cx);
         let uid = self.start_session(None, None, window, cx)?;
         let Some(session) = self.chat.read(cx).session_entity(uid) else {
-            window.push_notification(
+            window.toast(
                 crate::toast::error("Starting the session for this issue failed"),
                 cx,
             );

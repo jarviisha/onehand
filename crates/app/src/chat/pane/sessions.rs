@@ -4,7 +4,7 @@ use super::{ChatPane, ChatPaneEvent, ProjectFacts, Restart, SessionSignal, switc
 use crate::chat::conversation::HostAt;
 use crate::chat::conversation::{Conversation, SessionPhase};
 use crate::chat::session::{BeginOnHost, ChatEvent, ChatSession};
-use gpui::{App, Context, Entity, Focusable, SharedString, Window};
+use gpui::{App, Context, Entity, SharedString, Window};
 use onehand_core::acp::Opening;
 use onehand_core::chat::drive::{Closing, Ended, Input, Restarting, Signal};
 use onehand_core::chat::{Chat, ConvMeta};
@@ -855,7 +855,7 @@ impl ChatPane {
                     };
                     let what = "Exporting the conversation";
                     let note = crate::toast::failed_then(what, error, "Try again", again);
-                    gpui_component::WindowExt::push_notification(window, note, cx);
+                    onehand_ui::Overlays::toast(window, note, cx);
                 });
             }
         })

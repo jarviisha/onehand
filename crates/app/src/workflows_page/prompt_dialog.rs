@@ -9,10 +9,10 @@ use super::WorkflowsPage;
 use crate::controls::Quiet as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
-use gpui::{App, AppContext as _, Entity, ParentElement, Styled, Window, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::TextareaState;
-use gpui_component::{StyledExt, WindowExt as _};
+use gpui::{App, Entity, ParentElement, Styled, Window, div};
+use onehand_ui::Layout;
+use onehand_ui::Locked as _;
+use onehand_ui::Overlays as _;
 
 /// How wide the dialog stands: a page's reading column and a little more,
 /// so a prompt's lines run as long as they will in the agent's view.
@@ -26,21 +26,21 @@ const PROMPT_EDITOR_H: gpui::Rems = gpui::rems(28.);
 pub(super) fn open(
     page: Entity<WorkflowsPage>,
     label: String,
-    prompt: Entity<TextareaState>,
+    prompt: onehand_ui::TextArea,
     read_only: bool,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let text = prompt.read(cx).value().to_string();
-    let editor = cx.new(|cx| TextareaState::new(window, cx).default_value(text));
+    let text = prompt.value(cx).to_string();
+    let editor = onehand_ui::TextArea::new(window, cx, |b| b.default_value(text));
     let field = editor.clone();
     let width = crate::dialogs::width_in(window, PROMPT_DIALOG_W);
     window.open_dialog(cx, move |dialog, _, cx| {
         let done = {
             let (page, prompt, editor) = (page.clone(), prompt.clone(), editor.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                let text = editor.read(cx).value().to_string();
-                prompt.update(cx, |field, cx| field.set_value(text, window, cx));
+                let text = editor.value(cx).to_string();
+                prompt.set_value(text, window, cx);
                 page.update(cx, |_, cx| cx.notify());
                 window.close_dialog(cx);
             }
@@ -79,11 +79,7 @@ pub(super) fn open(
                     .v_flex()
                     .gap_4()
                     .child(super::form::variables_hint(cx))
-                    .child(
-                        text_area(&editor, cx)
-                            .h(PROMPT_EDITOR_H)
-                            .disabled(read_only),
-                    );
+                    .child(text_area(&editor, cx).h(PROMPT_EDITOR_H).locked(read_only));
                 crate::dialogs::form(
                     content,
                     "prompt-dialog-form",
@@ -98,5 +94,5 @@ pub(super) fn open(
     // After the dialog is up: it keeps what held the keyboard before it as
     // where the keyboard goes back to on closing, and takes the keyboard for
     // itself; the field then takes it from the dialog.
-    field.update(cx, |field, cx| field.focus(window, cx));
+    field.focus(window, cx);
 }

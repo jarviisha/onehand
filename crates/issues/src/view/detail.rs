@@ -5,17 +5,18 @@ use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, HighlightStyle, InteractiveElement as _,
-    IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
-    WeakEntity, Window, div, rems,
+    AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement as _, IntoElement,
+    ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, WeakEntity, Window,
+    div, rems,
 };
-use gpui_component::text::{TextView, TextViewState, TextViewStyle};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_core::task::work::Held;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::MarkdownStyle;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
@@ -84,7 +85,7 @@ pub(super) enum IssueTab {
 pub(super) fn issue_view(
     root: &Path,
     issue: &LocalIssue,
-    body: Option<(Entity<TextViewState>, Vec<String>)>,
+    body: Option<(onehand_ui::MarkdownState, Vec<String>)>,
     publish_to: Option<&'static str>,
     mut doing: Doing,
     window: &mut Window,
@@ -92,7 +93,7 @@ pub(super) fn issue_view(
 ) -> AnyElement {
     let nav = doing.nav.take();
     let number = issue.number();
-    let theme = cx.theme();
+    let theme = cx.palette();
     let muted = theme.muted_foreground;
     let next = actions::next_for(issue, &doing);
     // A local issue has no number anyone else knows it by: it is a draft.
@@ -112,7 +113,7 @@ pub(super) fn issue_view(
                 .gap_1()
                 .text_color(muted)
                 .child(div().min_w_0().truncate().child(doing.project.clone()))
-                .child(Icon::new(IconName::ChevronRight).xsmall())
+                .child(onehand_ui::glyph(Icon::ChevronRight).beside_meta())
                 .child(reference_link(issue, named, cx)),
         )
         .child(actions::actions(root, issue, &doing, &next, publish_to, cx))
@@ -156,7 +157,7 @@ pub(super) fn issue_view(
             .h_flex()
             .items_center()
             .gap_1()
-            .child(Icon::new(priority_icon(&priority)).xsmall())
+            .child(onehand_ui::glyph(priority_icon(&priority)).beside_meta())
             .child(format!("Priority: {}", priority_name(&priority)))
             .into_any_element()
     }));
@@ -248,7 +249,7 @@ pub(super) fn issue_view(
                     .text_size(onehand_ui::tokens::CHROME_TEXT)
                     .line_height(gpui::relative(LEADING))
                     .child(
-                        onehand_ui::no_code_label(TextView::new(parsed))
+                        onehand_ui::markdown_view(parsed)
                             .selectable(true)
                             .style(body_style(window.rem_size(), cx))
                             .on_link_click(on_link(cx.entity().downgrade())),
@@ -398,18 +399,18 @@ fn state_rows(now: State, held: Held) -> Vec<StateRow> {
 )]
 fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView>) -> AnyElement {
     let number = issue.number();
-    let mono = cx.theme().mono_font_family.clone();
+    let mono = cx.palette().mono_font_family.clone();
     match (issue.reference(), &issue.link()) {
         (Some(_), Some(link)) => div()
             .id("issue-reference")
             .flex_none()
             .font_family(mono)
-            .text_color(cx.theme().link)
+            .text_color(cx.palette().link)
             .cursor_pointer()
             .hover(|reference| reference.underline())
             .tooltip(onehand_ui::tip({
                 let tip = format!("Open on {}", link.connector);
-                move |window, cx| Tooltip::new(tip.clone()).build(window, cx)
+                move |window, cx| onehand_ui::Tip::new(tip.clone()).build(window, cx)
             }))
             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                 view.with_url(number, |url, cx| cx.open_url(&url), cx)
@@ -419,7 +420,7 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
         _ => div()
             .flex_none()
             .font_family(mono)
-            .text_color(cx.theme().foreground)
+            .text_color(cx.palette().foreground)
             .child(named)
             .into_any_element(),
     }
@@ -430,7 +431,7 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
 /// session took up, a way to open that session. The latest ones only, with
 /// the cut said.
 fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let now = onehand_core::issues::now();
     let arrived = (issue.created() > 0).then(|| (issue.created(), issue.arrival(), None));
     let entries: Vec<(u64, String, Option<String>)> = arrived
@@ -478,7 +479,7 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                                 .w(AGE_W)
                                 .text_color(muted)
                                 .tooltip(onehand_ui::tip(move |window, cx| {
-                                    Tooltip::new(moment(at)).build(window, cx)
+                                    onehand_ui::Tip::new(moment(at)).build(window, cx)
                                 }))
                                 .child(onehand_core::rel_time(now, at)),
                         )
@@ -614,8 +615,8 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
     if files.is_empty() {
         return None;
     }
-    let muted = cx.theme().muted_foreground;
-    let mono = cx.theme().mono_font_family.clone();
+    let muted = cx.palette().muted_foreground;
+    let mono = cx.palette().mono_font_family.clone();
     let left_out = files.len().saturating_sub(FILES_SHOWN);
     Some(
         div()
@@ -669,9 +670,9 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
 /// is written in by hand, and each level is scaled from it here: the
 /// renderer's own scale tops out at twice the body, which over an issue reads
 /// as a page title shouting from inside the description.
-fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
-    let theme = cx.theme();
-    let mut style = TextViewStyle::default()
+fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
+    let theme = cx.palette();
+    MarkdownStyle::document(rem)
         .code_block(
             gpui::StyleRefinement::default()
                 .p(CODE_INSET)
@@ -688,9 +689,6 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
             background_color: Some(theme.muted),
             ..HighlightStyle::default()
         })
-        .heading_font_size(|level, rem| rem * onehand_ui::tokens::doc_heading(level).0);
-    style.heading_base_font_size = rem;
-    style
 }
 
 /// The start of a description, for the line that sets two of them side by

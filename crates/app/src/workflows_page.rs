@@ -37,8 +37,7 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Render, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::StyledExt;
-use gpui_component::input::InputState;
+use onehand_ui::Layout;
 use onehand_ui::{Measured, measure_width, unmeasured};
 use std::path::PathBuf;
 
@@ -87,7 +86,7 @@ pub(crate) struct WorkflowsPage {
     /// The grid's search, made with the first frame that has a window, and
     /// kept for as long as the page is: leaving and coming back finds it as
     /// it was left.
-    query: Option<Entity<InputState>>,
+    query: Option<onehand_ui::TextBox>,
     /// The page's width as last laid out, which decides how many cards a
     /// row holds.
     width: Measured,
@@ -161,11 +160,11 @@ impl WorkflowsPage {
 
 impl WorkflowsPage {
     /// The grid's search, made on first use: an input needs a window.
-    fn query(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+    fn query(&mut self, window: &mut Window, cx: &mut Context<Self>) -> onehand_ui::TextBox {
         if let Some(query) = &self.query {
             return query.clone();
         }
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search workflows"));
+        let query = onehand_ui::TextBox::new(window, cx, |b| b.placeholder("Search workflows"));
         onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.query = Some(query.clone());
         query

@@ -7,9 +7,11 @@ use gpui::{
     App, Entity, HighlightStyle, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
     StyledText, div,
 };
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::acp::PlanStatus;
 use onehand_core::chat::{PlanItem, TranscriptItemId};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// Plan entries drawn before the list is truncated.
 const MAX_TODO_ITEMS: usize = 50;
@@ -34,7 +36,7 @@ pub(super) fn plan(
         .filter(|e| e.status == PlanStatus::Completed)
         .count();
     let hidden = p.entries.len().saturating_sub(MAX_TODO_ITEMS);
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     // Only the running turn's plan is worked through now.
     let busy = session.read(cx).chat().in_running_turn(target);
 
@@ -74,11 +76,11 @@ pub(super) fn plan(
                             // a dash for one not begun. That the one in hand is
                             // being worked on now is told by its words.
                             let icon = match entry.status {
-                                PlanStatus::Completed => IconName::Check,
-                                PlanStatus::InProgress => IconName::LoaderCircle,
-                                PlanStatus::Pending => IconName::Minus,
+                                PlanStatus::Completed => Icon::Check,
+                                PlanStatus::InProgress => Icon::LoaderCircle,
+                                PlanStatus::Pending => Icon::Minus,
                             };
-                            let mark = Icon::new(icon).xsmall().text_color(muted);
+                            let mark = onehand_ui::glyph(icon).beside_meta().text_color(muted);
                             let words = match (entry.status, busy) {
                                 (PlanStatus::InProgress, true) => {
                                     let (text, code) = code_spans(&entry.content);
@@ -101,7 +103,7 @@ pub(super) fn plan(
                                 (PlanStatus::InProgress | PlanStatus::Pending, _) => div()
                                     .min_w_0()
                                     .truncate()
-                                    .text_color(cx.theme().foreground)
+                                    .text_color(cx.palette().foreground)
                                     .child(label(&entry.content, cx)),
                             };
                             div()
@@ -139,7 +141,7 @@ fn label(text: &str, cx: &App) -> StyledText {
 
 /// The ink of what a step sets in backticks.
 fn code_ink(cx: &App) -> gpui::Hsla {
-    crate::theme::hue_ink(cx.theme().blue, cx)
+    crate::theme::hue_ink(cx.palette().blue, cx)
 }
 
 /// `text` without its backticks, and where each backticked span fell in what

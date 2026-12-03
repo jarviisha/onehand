@@ -6,7 +6,6 @@
 use super::super::Shell;
 use crate::state::Shared;
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::WorkspaceConfig;
 use onehand_core::workspace::Workspace;
 use onehand_core::workspace::drive::SAVE_DEBOUNCE;
@@ -15,15 +14,15 @@ use std::time::Duration;
 
 fn shell(cx: &mut TestAppContext, ws: Workspace) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     cx.update(|cx| cx.set_global(Shared::for_test()));
     let mut made = None;
-    let window = cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(cx, |window, cx| {
         let shell = gpui::AppContext::new(cx, |cx| Shell::new(ws, window, cx));
         made = Some(shell.clone());
-        Root::new(shell, window, cx)
+        shell
     });
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
     (made.expect("the shell"), cx)
 }
 
@@ -100,7 +99,7 @@ fn a_failed_write_puts_the_name_back(cx: &mut TestAppContext) {
         let shell = shell.read(cx);
         (
             shell.window.workspace.name.clone(),
-            shell.workspace_name.read(cx).value().to_string(),
+            shell.workspace_name.value(cx).to_string(),
         )
     });
     assert_eq!((name.as_str(), field.as_str()), ("Workspace", "Workspace"));

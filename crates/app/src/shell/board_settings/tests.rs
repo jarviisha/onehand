@@ -73,8 +73,8 @@ fn opening_with_unsaved_changes_asks_first(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     show(&shell, None, None, cx);
-    use gpui_component::WindowExt as _;
-    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+    use onehand_ui::Overlays as _;
+    assert!(cx.update(|window, cx| window.has_dialog(cx)));
     assert_eq!(
         opened(&shell, cx),
         Some((String::new(), None)),
@@ -126,10 +126,7 @@ fn a_duplicate_saved_for_a_board_rebinds_only_that_board(cx: &mut TestAppContext
     });
     show(&shell, None, Some(ia.clone()), cx);
     let page = cx.update(|_, cx| shell.read(cx).workflows_page.clone());
-    let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
-        cx.update(|window, cx| window.notifications(cx).len())
-    };
+    let notes = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
     let first = notes(cx);
     cx.update(|window, cx| {
         page.update(cx, |page, cx| {
@@ -233,10 +230,7 @@ fn a_copy_the_board_cannot_use_is_said_and_one_for_a_gone_board_binds_none(
                 .set_board(&ia, Some(Board::made(BRANCH.into(), 3, &[], 0)));
         })
     });
-    let notes = |cx: &mut VisualTestContext| {
-        use gpui_component::WindowExt as _;
-        cx.update(|window, cx| window.notifications(cx).len())
-    };
+    let notes = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
     let bind = |id: &ProjectId, cx: &mut VisualTestContext| {
         let (id, copy) = (id.clone(), copy.clone());
         cx.update(|window, cx| {

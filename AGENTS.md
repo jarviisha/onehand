@@ -133,7 +133,7 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
 |---|---|---|
 | `crates/app` | `onehand` | GPUI front end + binary (`main.rs` is ~25 lines; logic lives in the lib) |
 | `crates/core` | `onehand-core` | GUI-free logic: config, workspace tree, ACP client, chat model, remote bridge, connectors, issues, the Editor's files, Claude Code's plugin command line, git status, worktrees, the workflow engine, tasks, the Workbench mode contract's GUI-free half (`workbench`) |
-| `crates/ui` | `onehand-ui` | what every crate draws with, as the app does: the button wrapper and its `Quiet`/`Short`/`Tall` traits, `text_input`, `search_input` and `text_area`, menu rows and `menu_below`, `choice` and `switch`, status ink, dock surface, the shared sizes |
+| `crates/ui` | `onehand-ui` | what every crate draws with, and the one crate that depends on gpui-component: onehand's own types for every part (`Action`, `TextBox`, `Menu`, `Icon`, `Palette`, `Dock`, `Markdown`, …), the role builders (`named_row`, `lead_row`, `page_head`, …), the overlays, the shared sizes |
 | `crates/workbench` | `onehand-workbench` | how a Workbench mode is mounted in GPUI: `WorkbenchMode`, `Asker`, re-exporting core's `WorkbenchModeSpec`, `ModeId`, `Request` (what the panel tells its modes) and `Ask` (what a mode asks of the panel) |
 | `crates/terminal-ui` | `onehand-terminal-ui` | PTY/grid ownership shared by the terminal dock and Neovim |
 | `crates/editor`, `files`, `markdown`, `neovim`, `issues`, `claude-plugins` | `onehand-<name>` | the Workbench modes, one crate each (Files lives inside Editor; `claude-plugins` is the Plugins mode, which manages Claude Code's plugins); composed in `crates/app/src/features.rs` |
@@ -148,6 +148,12 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   any packages". `gpui-pre` is the package the workspace's `gpui` resolves to; `-i gpui` matches
   nothing and so always passes. Use `-i`, not `| grep gpui`: the checkout path contains `gpui`.
   `onehand-io` and `onehand-host` are held to the same check.
+- **Only `crates/ui` reaches the component library.** No other member names `gpui-component`,
+  `gpui-base` or `gpui-kit-assets`, and `onehand_ui`'s public items name none of the library's,
+  so a library release, or the library's replacement, changes `crates/ui` alone. Held by the
+  guards `only_the_ui_crate_reaches_the_component_library` and
+  `the_ui_crate_exposes_no_library_item`. A method on an `onehand_ui` type names the role it
+  plays, never a library knob (`.small()`, `.variant()`).
 - **Core dictates no async runtime.** Blocking functions, thin async wrappers. GPUI runs on smol
   with no tokio reactor; tokio I/O on the UI executor panics. `onehand-io`'s runtimes drive
   their tokio side on runtimes of their own and cross to GPUI over a `futures` channel.
@@ -196,11 +202,12 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
 
 ## Rules
 
-- **Icons:** every icon is an SVG from `gpui_component::IconName`, never a Unicode or emoji glyph.
-  That enum names exactly the 106 SVGs of `gpui-kit-assets`' default bundle, which the window
-  serves; the whole Lucide catalog is `gpui_kit_assets::IconName`, served only where picked.
-  `crate::icons` holds only what that enum cannot draw. A missing shape is picked by name in the
-  `icons!` macro's `picked` list; a brand mark or a `-light` fork goes through
+- **Icons:** every icon is an `onehand_ui::Icon`, an SVG, never a Unicode or emoji glyph, drawn
+  with `onehand_ui::glyph`. The enum names the bundled shapes the app draws (from
+  `gpui-kit-assets`' default bundle, which the window serves whole), the shapes picked from the
+  kit's Lucide catalog and the checked-in marks, all in `crates/ui/src/icon.rs`. A missing shape
+  is picked by name in the `icons!` macro's `picked` list; a bundled one not yet named goes in
+  its `bundled` list; a brand mark or a `-light` fork goes through
   `assets/icons/manifest.toml` + `scripts/sync-icons.sh`, and never hand-edit a synced SVG.
   - Some library icons are renamed: `close` is Lucide's `x`.
   - An icon that fails to resolve draws nothing rather than failing the build.
@@ -212,13 +219,14 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   the reverse.
 - **Every `.md` file is written in English.** Quoted non-English data stays as it is.
 - **Never hard-code a colour, radius or size.** The palette and its source are in DESIGN.md's
-  *Colour and state*. Read `cx.theme()`; sizes are rems, because zoom
+  *Colour and state*. Read `cx.palette()`; sizes are rems, because zoom
   overrides the rem base per panel. A shared size or a palette value changes only when the
   owner asked for it, and a new local size is said in the PR; the size census among the guards
   fails until its list agrees.
-- **Reuse gpui-component before building.** Buttons go through `crate::controls::action`, menu
-  rows through `controls::menu_item`/`menu_row` (re-exported from `onehand_ui`, where a
-  feature crate reaches them too), so the pointer cursor is right.
+- **Draw with `onehand_ui` before building.** Every part is an `onehand_ui` builder or type, and
+  a row naming a listed thing is `named_row` or `lead_row`; a builder that lacks a role gets the
+  method in `crates/ui`, never the library reached around it. Inside `crates/ui`, reuse the
+  library before building.
 - **Keep rendering bounded**: a named cap per list, and say on screen when it bites.
 - **Split a file before it passes about 800 lines of code** (tests not counted). Cut along a
   seam that stands alone: a strip, a dialog, a page section, a parser. It becomes a sibling
@@ -241,9 +249,10 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
     or the editor's save fires over `:w`.
   - The terminal toggle is plain `` Ctrl+` ``, because shift+backtick cannot be typed.
   - Commands live in `crates/app/src/keymap.rs`, and overrides persist under `[keymap]`.
-- **Overlay layers:** `gpui_component::init` registers the sheet, dialog and toast layers as a
-  `Root` plugin, and a root copies the plugins registered when it is built: `init`, and the app's
-  own plugin (`KeyRelease`), run before the first window. The layers sit beside the shell, not in it.
+- **Overlay layers:** `onehand_ui::init` registers the sheet, dialog and toast layers on the
+  window root, and a root copies the layers registered when it is built: `init`, and the key
+  release every window hears (`onehand_ui::hear_key_up`), run before the first window, which is
+  built through `onehand_ui::window_root`. The layers sit beside the shell, not in it.
 - **Transcripts:** `items.jsonl` is append-only and written at every turn end. A rename writes
   metadata only (`Chat::flush_meta`).
 - **Telegram token:** never in `onehand.toml`, which settings write into and people paste into reports. It comes from

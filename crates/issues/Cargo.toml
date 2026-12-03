@@ -12,7 +12,6 @@ path = "src/lib.rs"
 onehand-workbench = { path = "../workbench" }
 onehand-ui = { path = "../ui" }
 gpui.workspace = true
-gpui-component.workspace = true
 onehand-core = { path = "../core" }
 # Already built into the app through gpui, clock feature included: named here
 # for local time on an issue's history, not pulled in by it.

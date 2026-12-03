@@ -1,6 +1,6 @@
 use super::*;
 use gpui::{Context, Render, TestAppContext, px};
-use gpui_component::ElementExt as _;
+use onehand_ui::OnLanded as _;
 use onehand_workbench::{Ask, Asker, Disk, WorkbenchMode as _};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ impl Render for Probe {
         let close = Rc::new(|_: &usize, _: &mut Window, _: &mut App| {});
         div().size_full().child(
             tree_dropdown(self.tree.clone(), 0, close, cx)
-                .on_prepaint(move |bounds, _, _| height.set(bounds.size.height)),
+                .on_landed(move |bounds, _, _| height.set(bounds.size.height)),
         )
     }
 }
@@ -35,7 +35,7 @@ fn folder(name: &str, files: usize) -> PathBuf {
 
 /// The height the dropdown takes over a project of `files` files.
 fn drawn(cx: &mut TestAppContext, name: &str, files: usize) -> (gpui::Pixels, gpui::Pixels) {
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     let root = folder(name, files);
     let ask: Asker = Rc::new(|_: &Ask<'_>, _: &mut Window, _: &mut App| {});
     let mut mode = cx.update(|cx| onehand_files::Mode::new(ask, cx));

@@ -5,7 +5,6 @@
 
 use super::*;
 use gpui::{AppContext as _, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -26,14 +25,14 @@ impl gpui::Render for Blank {
 /// things in.
 fn app(cx: &mut TestAppContext, path: PathBuf) -> &mut VisualTestContext {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     cx.update(|cx| {
         let mut shared = Shared::for_test();
         shared.config_path = path;
         cx.set_global(shared);
     });
-    let window = cx.add_window(|window, cx| Root::new(cx.new(|_| Blank), window, cx));
-    VisualTestContext::from_window(window.into(), cx).into_mut()
+    let window = onehand_ui::add_root_window(cx, |_window, cx| cx.new(|_| Blank));
+    VisualTestContext::from_window(window, cx).into_mut()
 }
 
 /// Let the writer's thread land what it was given, and its answer come back.

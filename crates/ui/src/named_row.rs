@@ -8,6 +8,7 @@
 //! the trailing slot holding its width so nothing moves when it shows. The
 //! caller says what the row holds; it never lays the row out.
 
+use crate::ContextMenu as _;
 use crate::{
     Press, Quiet as _, Refuses as _, RowAct, Short as _, hover_slot, row, row_menu_items, row_more,
     tokens,
@@ -19,7 +20,6 @@ use gpui::{
     Styled as _, Window, div,
 };
 use gpui::{Rems, rems};
-use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 use std::rc::Rc;
 

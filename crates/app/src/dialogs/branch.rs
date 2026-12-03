@@ -7,12 +7,11 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Dialog;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";
@@ -37,7 +36,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .map(|dir| SharedString::from(dir.display().to_string()));
     let named = target.is_some();
     let (muted, danger) = (
-        cx.theme().muted_foreground,
+        cx.palette().muted_foreground,
         crate::theme::status_ink(cx).danger,
     );
 
@@ -72,7 +71,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                     Some(path) => div()
                         .text_xs()
                         .text_color(muted)
-                        .font_family(cx.theme().mono_font_family.clone())
+                        .font_family(cx.palette().mono_font_family.clone())
                         .child(path),
                     None => div()
                         .text_xs()

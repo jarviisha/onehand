@@ -11,10 +11,12 @@ use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
     StatefulInteractiveElement, Styled, StyledText, Window, div, rems,
 };
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::chat::ChatItem;
 use onehand_core::chat::activity;
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 // ── activity strip ──────────────────────────────────────────────────────────
 
@@ -290,10 +292,10 @@ fn file_row(
     let shown = onehand_core::chat::activity::display_path(&root, &file.path);
     // The folder is context for the name, so it is a step quieter than it.
     let folder = shown.rfind('/').map_or(0, |at| at + 1);
-    let lit = cx.theme().foreground;
+    let lit = cx.palette().foreground;
     let name_ink = match gone {
-        true => cx.theme().muted_foreground,
-        false => cx.theme().foreground,
+        true => cx.palette().muted_foreground,
+        false => cx.palette().foreground,
     };
     let ink = |color| gpui::HighlightStyle {
         color: Some(color),
@@ -321,7 +323,7 @@ fn file_row(
         .min_w_0()
         .cursor_pointer()
         .text_size(TEXT_SM)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         // **Ink, not a plate**, as every other row in the transcript answers.
         .hover(move |row| row.text_color(lit))
         .on_click({
@@ -347,7 +349,7 @@ fn file_row(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis_start()
-                .font_family(cx.theme().mono_font_family.clone())
+                .font_family(cx.palette().mono_font_family.clone())
                 .when(gone, |path| path.line_through())
                 .child(path),
         )
@@ -441,9 +443,9 @@ fn ratio_bar(file: &onehand_core::chat::FileChange, cx: &App) -> gpui::Div {
         .items_center()
         .w(RATIO_W)
         .h(RATIO_H)
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .overflow_hidden()
-        .bg(cx.theme().border)
+        .bg(cx.palette().border)
         .children((file.added > 0).then(|| div().h_full().w(share(file.added)).bg(status.success)))
         .children(
             (file.removed > 0).then(|| div().h_full().w(share(file.removed)).bg(status.danger)),
@@ -520,16 +522,15 @@ pub fn activity_group(
 /// comes from the app's own checked-in assets while its five neighbours do not.
 /// The path is what both kinds resolve to anyway.
 pub(super) fn activity_identity(group: activity::ActivityGroup) -> (&'static str, SharedString) {
-    use gpui_component::IconNamed as _;
     match group {
-        activity::ActivityGroup::Explored => ("Explored", IconName::Search.path()),
+        activity::ActivityGroup::Explored => ("Explored", Icon::Search.path()),
         // A pencil on a page. The library's nearest shape, `Replace`, is a
         // find-and-replace mark -- one box swapped for another, which is what
         // this group is *not*: it edited files in place.
-        activity::ActivityGroup::Changed => ("Changed", crate::icons::Icon::SquarePen.path()),
-        activity::ActivityGroup::Ran => ("Ran", IconName::SquareTerminal.path()),
-        activity::ActivityGroup::Verified => ("Verified", IconName::CircleCheck.path()),
-        activity::ActivityGroup::Reasoned => ("Reasoned", IconName::Info.path()),
-        activity::ActivityGroup::Other => ("Other", IconName::Settings2.path()),
+        activity::ActivityGroup::Changed => ("Changed", onehand_ui::Icon::SquarePen.path()),
+        activity::ActivityGroup::Ran => ("Ran", Icon::SquareTerminal.path()),
+        activity::ActivityGroup::Verified => ("Verified", Icon::CircleCheck.path()),
+        activity::ActivityGroup::Reasoned => ("Reasoned", Icon::Info.path()),
+        activity::ActivityGroup::Other => ("Other", Icon::Settings2.path()),
     }
 }

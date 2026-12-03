@@ -13,9 +13,10 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::menu::ContextMenuExt as _;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::ContextMenu as _;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::mark_slot;
 
 mod menu;
@@ -115,8 +116,12 @@ fn git_part(
             .rounded_full()
             .bg(ink)
             .into_any_element(),
-        GitPart::Ahead => Icon::new(IconName::ArrowUp).xsmall().into_any_element(),
-        GitPart::Behind => Icon::new(IconName::ArrowDown).xsmall().into_any_element(),
+        GitPart::Ahead => onehand_ui::glyph(Icon::ArrowUp)
+            .beside_meta()
+            .into_any_element(),
+        GitPart::Behind => onehand_ui::glyph(Icon::ArrowDown)
+            .beside_meta()
+            .into_any_element(),
     };
     div()
         .id(id)
@@ -127,7 +132,7 @@ fn git_part(
         .role(gpui::accesskit::Role::Image)
         .aria_label(words.clone())
         .tooltip(covered_tip(row, move |window, cx| {
-            Tooltip::new(words.clone()).build(window, cx)
+            onehand_ui::Tip::new(words.clone()).build(window, cx)
         }))
         .child(mark)
         .child(n.to_string())
@@ -208,7 +213,7 @@ pub(super) fn project_row(
             | crate::hosts::HostState::Attaching
             | crate::hosts::HostState::Live => None,
         });
-    let unreached_ink = cx.theme().muted_foreground;
+    let unreached_ink = cx.palette().muted_foreground;
     // An offloaded project whose code its host holds: marked only then, and
     // in the warning ink when bringing it back stopped on a change here,
     // which waits on the person.
@@ -251,7 +256,7 @@ pub(super) fn project_row(
     let (rest, hovered) = row_surfaces(chosen, cx);
     let (name_ink, meta_ink) = row_inks(chosen, cx);
     let (shell, hover) = (cx.entity().downgrade(), hover_fill(cx));
-    let radius = cx.theme().radius;
+    let radius = cx.palette().radius;
     let warning = crate::theme::status_ink(cx).warning;
     let (fold_path, ghost) = (root.path.clone(), root.label.clone());
     let label = root.label.clone();
@@ -290,8 +295,8 @@ pub(super) fn project_row(
             row_control(
                 ("project-fold", root_idx),
                 match open {
-                    true => IconName::ChevronDown,
-                    false => IconName::ChevronRight,
+                    true => Icon::ChevronDown,
+                    false => Icon::ChevronRight,
                 },
                 cx,
             )
@@ -304,7 +309,7 @@ pub(super) fn project_row(
             })),
         )))
         // One shape folded or not: the chevron beside it already says which.
-        .child(mark_slot(Icon::new(IconName::Folder).small()))
+        .child(mark_slot(onehand_ui::glyph(Icon::Folder).beside_chrome()))
         .child(
             faded(
                 ("project-name", root_idx),
@@ -318,7 +323,7 @@ pub(super) fn project_row(
             .tooltip(covered_tip(&key, move |window, cx| {
                 let hint = hint.clone();
                 // The path, last, is machine text and stands in its face.
-                Tooltip::element(move |_, cx: &mut App| {
+                onehand_ui::Tip::element(move |_, cx: &mut App| {
                     let (path, words) = hint
                         .split_last()
                         .map_or((None, &[][..]), |(p, w)| (Some(p), w));
@@ -328,7 +333,7 @@ pub(super) fn project_row(
                         .children(words.iter().cloned())
                         .children(path.map(|path| {
                             div()
-                                .font_family(cx.theme().mono_font_family.clone())
+                                .font_family(cx.palette().mono_font_family.clone())
                                 .child(path.clone())
                         }))
                 })
@@ -358,7 +363,7 @@ pub(super) fn project_row(
                             .max_w(MAX_BRANCH_W)
                             .truncate()
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(place.clone()).build(window, cx)
+                                onehand_ui::Tip::new(place.clone()).build(window, cx)
                             }))
                             .child(host),
                     )
@@ -372,11 +377,11 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
                             .child(
-                                Icon::new(crate::icons::Icon::Unplug)
-                                    .xsmall()
+                                onehand_ui::glyph(onehand_ui::Icon::Unplug)
+                                    .beside_meta()
                                     .text_color(unreached_ink),
                             ),
                     )
@@ -393,9 +398,13 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
-                            .child(Icon::new(crate::icons::Icon::Lock).xsmall().text_color(ink)),
+                            .child(
+                                onehand_ui::glyph(onehand_ui::Icon::Lock)
+                                    .beside_meta()
+                                    .text_color(ink),
+                            ),
                     )
                 })
                 .when_some(to_merge, |row, tip| {
@@ -406,11 +415,11 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
                             .child(
-                                Icon::new(crate::icons::Icon::GitMerge)
-                                    .xsmall()
+                                onehand_ui::glyph(onehand_ui::Icon::GitMerge)
+                                    .beside_meta()
                                     .text_color(unreached_ink),
                             ),
                     )
@@ -424,9 +433,9 @@ pub(super) fn project_row(
                             .max_w(MAX_BRANCH_W)
                             .truncate()
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(format!("Branch: {branch}")).build(window, cx)
+                                onehand_ui::Tip::new(format!("Branch: {branch}")).build(window, cx)
                             }))
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .text_size(crate::tokens::CODE_TEXT)
                             .child(git.branch.clone()),
                     )
@@ -439,7 +448,9 @@ pub(super) fn project_row(
                 })
                 // Position alone does not say a project is pinned: first in
                 // the list is where a project can also be by accident.
-                .when(pinned, |row| row.child(Icon::new(IconName::Star).xsmall())),
+                .when(pinned, |row| {
+                    row.child(onehand_ui::glyph(Icon::Star).beside_meta())
+                }),
         )
         .children(folded.filter(|_| !open).map(|signal| {
             let label = format!("{}: {}", root.label, signal_hint(Some(signal)));
@@ -475,7 +486,7 @@ pub(super) fn project_row(
                 .child(labelled(
                     ("project-new-name", root_idx),
                     "New session in this project",
-                    row_control(("project-new", root_idx), IconName::Plus, cx)
+                    row_control(("project-new", root_idx), Icon::Plus, cx)
                         .named("New session in this project")
                         .on_click(cx.listener(move |shell: &mut Shell, _, window, cx| {
                             shell.new_session_in(root_idx, window, cx);
@@ -485,7 +496,7 @@ pub(super) fn project_row(
                     ("project-menu-name", root_idx),
                     "Project actions",
                     menu_button(
-                        row_control(("project-menu", root_idx), IconName::Ellipsis, cx),
+                        row_control(("project-menu", root_idx), Icon::Ellipsis, cx),
                         "What can be done with this project",
                         project_menu(root_idx, facts, asks, shell.clone()),
                     ),

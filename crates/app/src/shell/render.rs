@@ -8,13 +8,12 @@ use super::{FocusedPanel, SelectSession, Shell, ZoomStep};
 use crate::state::Shared;
 use crate::workbench::{EDITOR_MODE, MARKDOWN_MODE};
 use gpui::{
-    Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div,
-    px,
-};
-use gpui_component::{
-    ActiveTheme as _, ResizableState, StyledExt, WindowExt as _, resizable_panel,
+    Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use onehand_core::config::PanelLayout;
+use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
+use onehand_ui::Paint as _;
 use onehand_ui::h_resizable;
 
 impl Render for Shell {
@@ -27,7 +26,7 @@ impl Render for Shell {
         // nothing of it can catch a click along the edge.
         let rail = (self.app_maximized.is_none() && !self.rail_hidden)
             .then(|| crate::rail::rail(self, window, cx));
-        let dock = div().size_full().child(self.dock.clone());
+        let dock = div().size_full().child(self.dock.view());
         // With no rail there is no split to drag, so there is no split: an
         // `h_resizable` holding one panel would draw a handle against the
         // window's edge that resizes nothing.
@@ -41,7 +40,7 @@ impl Render for Shell {
                     // not using -- which is most of the window. Fixed also keeps
                     // it at the width dragged to when the window resizes, where
                     // the split would scale it by the same share as the dock.
-                    resizable_panel()
+                    onehand_ui::split_panel()
                         .size(px(self.window.workspace.layout.rail_w))
                         .size_range(px(PanelLayout::RAIL_MIN)..px(PanelLayout::RAIL_MAX))
                         .fixed()
@@ -54,12 +53,12 @@ impl Render for Shell {
                                 .child(rail),
                         ),
                 )
-                .child(resizable_panel().child(dock))
+                .child(onehand_ui::split_panel().child(dock))
                 // Called once, when a drag ends: the one thing that changes the
                 // width the person wants. Saved through the same debounce the
                 // dock's own resizing goes through.
                 .on_resize(
-                    cx.listener(|shell: &mut Self, _: &Entity<ResizableState>, _, cx| {
+                    cx.listener(|shell: &mut Self, _: &onehand_ui::SplitState, _, cx| {
                         shell.window.workspace.layout_mut().rail_w = shell.rail_width(cx);
                         shell.save_workspace_soon(cx);
                     }),
@@ -79,7 +78,7 @@ impl Render for Shell {
             .w_full()
             .pr(onehand_ui::tokens::REGION_GAP)
             .pb(onehand_ui::tokens::REGION_GAP)
-            .bg(cx.theme().sidebar)
+            .bg(cx.palette().sidebar)
             .child(body);
         let frame = div()
             .size_full()
@@ -234,8 +233,7 @@ impl Render for Shell {
         // The library's own sheet, dialog and toast layers are mounted by
         // `Root` itself, beside this view rather than inside it; all the shell
         // needs is whether one of them is up.
-        let layered =
-            self.dialog_up() || window.has_active_sheet(cx) || window.has_active_dialog(cx);
+        let layered = self.dialog_up() || window.has_sheet(cx) || window.has_dialog(cx);
         let tooltip_guard = crate::controls::tooltip_guard(layered, window, cx);
 
         div()
@@ -248,7 +246,7 @@ impl Render for Shell {
             // mounted here instead, so without this they stand on the app's
             // own surface and read as part of the page behind them.
             .children(self.dialog_up().then(|| {
-                let dim = cx.theme().overlay;
+                let dim = cx.palette().overlay;
                 div().absolute().inset_0().bg(dim)
             }))
             // Above the frame, below the library's own layers: this one is
@@ -343,43 +341,19 @@ pub(super) struct KeyRelease;
 
 impl KeyRelease {
     /// Register for every window opened from here on. A root copies the
-    /// registered plugins when it is built, so this runs before the first.
+    /// registered layers when it is built, so this runs before the first.
     pub(super) fn register(cx: &mut gpui::App) {
-        gpui_base::Root::register_plugin::<Self>(cx, |_, _| Self);
-    }
-}
-
-impl Render for KeyRelease {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::Empty
-    }
-}
-
-impl gpui_base::RootPlugin for KeyRelease {
-    fn decorate(
-        &self,
-        surface: gpui::AnyElement,
-        root: &gpui_base::Root,
-        _: &mut Window,
-        _: &mut gpui::App,
-    ) -> impl IntoElement {
-        let Ok(shell) = root.view().clone().downcast::<Shell>() else {
-            return surface;
-        };
-        // `size_full`: this sits outside the library's window border too,
-        // and a wrapper sized by its content shrinks the window's to it.
-        div()
-            .size_full()
-            .capture_key_up(move |event: &gpui::KeyUpEvent, _, cx| {
-                shell.update(cx, |shell, cx| {
-                    let overrides = &Shared::global(cx).keymap;
-                    shell
-                        .held_commands
-                        .retain(|id| !crate::keymap::released(id, &event.keystroke.key, overrides));
-                });
-            })
-            .child(surface)
-            .into_any_element()
+        onehand_ui::hear_key_up(cx, |view, event, cx| {
+            let Ok(shell) = view.clone().downcast::<Shell>() else {
+                return;
+            };
+            shell.update(cx, |shell, cx| {
+                let overrides = &Shared::global(cx).keymap;
+                shell
+                    .held_commands
+                    .retain(|id| !crate::keymap::released(id, &event.keystroke.key, overrides));
+            });
+        });
     }
 }
 

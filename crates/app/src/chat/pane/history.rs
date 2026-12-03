@@ -5,9 +5,10 @@ use super::{ChatPane, ChatPaneEvent, rel_time};
 use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
-use gpui_component::menu::DropdownMenu as _;
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::control::drive::ResumeRefused;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use std::path::Path;
 
 impl ChatPane {
@@ -240,13 +241,13 @@ impl ChatPane {
         };
         let this = cx.entity();
 
-        onehand_ui::strip_control("history", IconName::GalleryVerticalEnd, false, cx)
+        onehand_ui::strip_control("history", Icon::GalleryVerticalEnd, false, cx)
             .named("Open a past conversation in a new session")
             // Anchored to its own right-hand corner: this button sits at the end
             // of the header, and a menu hanging rightwards from it opens off the
             // edge of the window.
-            .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, cx| {
-                let muted = cx.theme().muted_foreground;
+            .menu(gpui::Anchor::TopRight, move |menu, _, cx| {
+                let muted = cx.palette().muted_foreground;
                 // A project is worked in for months and every conversation had
                 // in it is a row here, so the list is longer than a menu's
                 // height by design. Without this the rows past the bottom are

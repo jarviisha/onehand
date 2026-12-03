@@ -15,9 +15,9 @@ use crate::state::Shared;
 use gpui::BorrowAppContext as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::config::{self, AgentSpec};
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use std::path::{Path, PathBuf};
 
 pub(crate) use onehand_core::config::drive::Checking;
@@ -71,7 +71,7 @@ fn checking(spec: &AgentSpec, cx: &App) -> Option<Checking> {
 /// *Checking…*, then what the check found where the finding beside it is not
 /// judged again, or why it failed.
 pub(crate) fn button(id: usize, ask: &Ask, cx: &App) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let state = checking(&ask.spec, cx);
     let learned = crate::task::facts::offered(&ask.spec, cx);
     let said = match &state {

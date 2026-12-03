@@ -5,15 +5,15 @@ use gpui::{
     App, AppContext, Bounds, ContentMask, Context, Hsla, IntoElement, ParentElement, PathBuilder,
     Pixels, Point, Render, Styled, Window, canvas, div, fill, point, px, size,
 };
-use gpui_component::ActiveTheme as _;
 use gpui_terminal::box_drawing::draw_box_character;
+use onehand_ui::Paint as _;
 
 struct Gallery;
 
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         eprintln!("corner_gallery scale_factor={}", window.scale_factor());
-        let theme = cx.theme();
+        let theme = cx.palette();
         let (surface, panel_fill, ink) = (theme.background, theme.muted, theme.foreground);
         let checks = [theme.blue, theme.red];
         div()
@@ -125,7 +125,7 @@ fn main() {
     gpui_platform::application()
         .with_assets(onehand::assets::Assets)
         .run(|cx: &mut App| {
-            gpui_component::init(cx);
+            onehand_ui::init(cx);
             cx.open_window(
                 gpui::WindowOptions {
                     app_id: Some("onehand-terminal-corners".into()),

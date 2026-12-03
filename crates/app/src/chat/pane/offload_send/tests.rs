@@ -11,7 +11,6 @@ use crate::chat::session::ChatSession;
 use crate::chat::session::tests::carrier::{self, Seen};
 use futures::channel::{mpsc, oneshot};
 use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
 use onehand_core::acp::{AcpEvent, AcpRequest};
 use onehand_core::chat::drive::{Code, Intake, Origin, Signal};
 use onehand_core::chat::{Chat, QueuedPrompt};
@@ -61,18 +60,18 @@ struct Rig {
 /// A session whose agent is up, and a composer in a window of its own.
 fn rig(cx: &mut TestAppContext) -> (Rig, &mut VisualTestContext) {
     cx.executor().allow_parking();
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     ASKED.with_borrow_mut(VecDeque::clear);
     GONE.set(false);
     let (session, mut tx, seen) = carrier::driven(cx, Chat::default());
     let requests = carrier::up(&mut tx);
     let mut made = None;
-    let window = cx.add_window(|window, cx| {
+    let window = onehand_ui::add_root_window(cx, |window, cx| {
         let composer = cx.new(|cx| Composer::new(window, cx));
         made = Some(composer.clone());
-        Root::new(composer, window, cx)
+        composer
     });
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
     cx.run_until_parked();
     let rig = Rig {
         session,

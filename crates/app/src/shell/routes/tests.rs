@@ -55,10 +55,7 @@ fn the_form_adds_a_route_and_says_what_refuses_one(cx: &mut gpui::TestAppContext
     add(cx);
     let (said, typed) = cx.update(|_, cx| {
         let draft = shell.read(cx).route_draft().expect("the form stays");
-        (
-            draft.error.clone(),
-            draft.words.read(cx).value().to_string(),
-        )
+        (draft.error.clone(), draft.words.value(cx).to_string())
     });
     assert!(said.is_some_and(|why| why.contains("already routes")));
     assert_eq!(typed, "cargo build");

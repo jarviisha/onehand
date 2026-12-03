@@ -11,11 +11,12 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
-use gpui_component::button::Button;
-use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -144,7 +145,7 @@ fn act_button(
     number: u64,
     doing: &Doing,
     cx: &mut Context<IssuesView>,
-) -> Button {
+) -> Action {
     let pressed = Pressed::of(act, number, doing);
     let button = action(id).short().label(act.label());
     let button = match tooltip(act) {
@@ -360,7 +361,7 @@ fn more_menu(
         .short_icon()
         .quiet_icon(false, cx)
         .loading(doing.publishing)
-        .icon(Icon::new(IconName::Ellipsis))
+        .icon(onehand_ui::glyph(Icon::Ellipsis))
         .named("More actions");
     // Named by the project and the issue, so a menu held open across a switch
     // is one for this issue and never for whichever took its place.
@@ -396,7 +397,7 @@ fn more_menu(
                     }
                     MoreRow::OpenInIssues => menu.item(
                         menu_item(said)
-                            .icon(Icon::new(IconName::Maximize))
+                            .icon(onehand_ui::glyph(Icon::Maximize))
                             .on_click(move |_, window, cx: &mut App| {
                                 view.update(cx, |view, cx| view.open_in_issues(number, window, cx))
                             }),
@@ -404,16 +405,17 @@ fn more_menu(
                     MoreRow::Separator => menu.separator(),
                     MoreRow::OpenOnForge(_) => menu.item(
                         menu_item(said)
-                            .icon(Icon::new(IconName::ExternalLink))
+                            .icon(onehand_ui::glyph(Icon::ExternalLink))
                             .on_click(move |_, _, cx: &mut App| {
                                 view.update(cx, |view, cx| {
                                     view.with_url(number, |url, cx| cx.open_url(&url), cx)
                                 })
                             }),
                     ),
-                    MoreRow::CopyLink => {
-                        menu.item(menu_item(said).icon(Icon::new(IconName::Copy)).on_click(
-                            move |_, _, cx: &mut App| {
+                    MoreRow::CopyLink => menu.item(
+                        menu_item(said)
+                            .icon(onehand_ui::glyph(Icon::Copy))
+                            .on_click(move |_, _, cx: &mut App| {
                                 view.update(cx, |view, cx| {
                                     view.with_url(
                                         number,
@@ -425,9 +427,8 @@ fn more_menu(
                                         cx,
                                     )
                                 })
-                            },
-                        ))
-                    }
+                            }),
+                    ),
                 };
             }
             menu

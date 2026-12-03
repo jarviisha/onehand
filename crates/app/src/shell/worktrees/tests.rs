@@ -122,9 +122,7 @@ fn the_worktree_folder_setting_places_the_next_worktree(cx: &mut TestAppContext)
         shell.update(cx, |shell, cx| {
             let idx = shell.window.workspace.local_index(&main).unwrap();
             shell.begin_worktree(idx, window, cx);
-            shell
-                .worktree_branch
-                .update(cx, |state, cx| state.set_value("feat", window, cx));
+            shell.worktree_branch.set_value("feat", window, cx);
             shell.worktree_target(cx)
         })
     });
@@ -148,9 +146,7 @@ fn a_missing_worktree_folder_is_refused_in_the_form(cx: &mut TestAppContext) {
         shell.update(cx, |shell, cx| {
             let idx = shell.window.workspace.local_index(&main).unwrap();
             shell.begin_worktree(idx, window, cx);
-            shell
-                .worktree_branch
-                .update(cx, |state, cx| state.set_value("feat", window, cx));
+            shell.worktree_branch.set_value("feat", window, cx);
             shell.commit_worktree(cx);
         })
     });

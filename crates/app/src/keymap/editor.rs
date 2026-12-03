@@ -9,7 +9,7 @@ use onehand_ui::{Tall as _, TallLabel as _};
 pub struct Editor {
     editing: Option<usize>,
     focus: gpui::FocusHandle,
-    input: Entity<InputState>,
+    input: onehand_ui::TextBox,
     /// Why the keys typed were refused, said under the field they are in.
     error: Option<String>,
 }
@@ -19,7 +19,7 @@ impl Editor {
         Self {
             editing: None,
             focus: cx.focus_handle(),
-            input: cx.new(|cx| InputState::new(window, cx).placeholder("ctrl-shift-j")),
+            input: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("ctrl-shift-j")),
             error: None,
         }
     }
@@ -28,9 +28,8 @@ impl Editor {
         self.editing = Some(index);
         self.error = None;
         let value = COMMANDS[index].keys(&Shared::global(cx).keymap).join(" ");
-        self.input
-            .update(cx, |input, cx| input.set_value(value, window, cx));
-        self.input.read(cx).focus_handle(cx).focus(window, cx);
+        self.input.set_value(value, window, cx);
+        self.input.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 
@@ -47,7 +46,7 @@ impl Editor {
         if reset {
             overrides.remove(command.id);
         } else {
-            let keys = typed_keys(&self.input.read(cx).value());
+            let keys = typed_keys(&self.input.value(cx));
             overrides.insert(command.id.to_string(), keys);
         }
         let existing: Vec<_> = cx.key_bindings().borrow().bindings().cloned().collect();
@@ -108,7 +107,7 @@ impl Render for Editor {
         use crate::settings::{APP, field, lead_section, list_row, list_rows, page_head, section};
 
         let overrides = Shared::global(cx).keymap.clone();
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let danger = crate::theme::status_ink(cx).danger;
         if let Some(index) = self.editing {
             let command = &COMMANDS[index];
@@ -315,12 +314,12 @@ fn keys<'a>(
     let caps = keys
         .into_iter()
         .filter_map(|key| Keystroke::parse(key).ok())
-        .map(gpui_component::kbd::Kbd::new)
+        .map(onehand_ui::key_cap)
         .collect::<Vec<_>>();
     if caps.is_empty() {
         return div()
             .text_xs()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.palette().muted_foreground)
             .child(none)
             .into_any_element();
     }
@@ -330,10 +329,5 @@ fn keys<'a>(
 /// A problem with the keymap, in a box on the danger tint led by the warning
 /// mark, so it reads as something to answer rather than as one more line.
 fn problem(text: String, danger: gpui::Hsla, cx: &App) -> gpui::AnyElement {
-    crate::page_parts::notice_box(
-        gpui_component::IconName::TriangleAlert,
-        danger,
-        vec![text],
-        cx,
-    )
+    crate::page_parts::notice_box(onehand_ui::Icon::TriangleAlert, danger, vec![text], cx)
 }

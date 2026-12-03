@@ -3,7 +3,7 @@
 //! Follows the design language's **structure** — the block types, the user's
 //! right-hand bubble against the agent's full-width lane —
 //! while every colour, radius and size comes from
-//! `cx.theme()`. That split is deliberate: the component library's theme is
+//! `cx.palette()`. That split is deliberate: the component library's theme is
 //! this app's look, so no token table is carried anywhere and nothing here can
 //! drift away from the rest of the window.
 //!
@@ -15,9 +15,10 @@ use super::session::ChatSession;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 mod ask;
 mod code_view;
@@ -94,7 +95,7 @@ fn key_label(action: &dyn gpui::Action, cx: &App) -> Option<gpui::AnyElement> {
     Some(
         div()
             .flex_none()
-            .child(gpui_component::kbd::Kbd::new(stroke).appearance(false))
+            .child(onehand_ui::key_cap(stroke).bare())
             .into_any_element(),
     )
 }
@@ -190,11 +191,7 @@ pub fn item(
                 && matches!(target, TranscriptItemId::Live(i) if i + 1 == chat.items.len());
             let restart = lost
                 .then(|| {
-                    gpui_component::kbd::Kbd::binding_for_action(
-                        &crate::shell::RestartSession,
-                        Some("Shell"),
-                        window,
-                    )
+                    onehand_ui::key_cap_for(&crate::shell::RestartSession, Some("Shell"), window)
                 })
                 .flatten();
             // Live by the rule the rail reads: a failed turn until a prompt
@@ -250,7 +247,7 @@ fn notice(
     text: &str,
     level: NoticeLevel,
     past: bool,
-    restart: Option<gpui_component::kbd::Kbd>,
+    restart: Option<onehand_ui::KeyCap>,
     detail: Option<(&Entity<ChatSession>, TranscriptItemId, &str)>,
     carry_on: Option<&Entity<ChatSession>>,
     cx: &App,
@@ -267,8 +264,8 @@ fn notice(
         }
     };
     let (tone, words) = match past {
-        true => (cx.theme().muted_foreground, cx.theme().muted_foreground),
-        false => (crate::theme::status_ink(cx).danger, cx.theme().foreground),
+        true => (cx.palette().muted_foreground, cx.palette().muted_foreground),
+        false => (crate::theme::status_ink(cx).danger, cx.palette().foreground),
     };
     parts::floating_card(false, cx)
         .h_flex()
@@ -286,7 +283,7 @@ fn notice(
                 .h_flex()
                 .items_center()
                 .text_color(tone)
-                .child(Icon::new(IconName::TriangleAlert).xsmall()),
+                .child(onehand_ui::glyph(Icon::TriangleAlert).beside_meta()),
         )
         .child(
             div()
@@ -302,7 +299,7 @@ fn notice(
                 // error ran out past the column.
                 .child(div().min_w_0().text_color(words).child(text.to_string()))
                 .children(restart.map(|key| restart_line(key).text_color(words)))
-                .children(detail(cx.theme().muted_foreground)),
+                .children(detail(cx.palette().muted_foreground)),
         )
         .into_any_element()
 }
@@ -318,8 +315,8 @@ fn cut_short(
     cx: &App,
 ) -> gpui::AnyElement {
     let (head, words) = match past {
-        true => (cx.theme().muted_foreground, cx.theme().muted_foreground),
-        false => (cx.theme().foreground, cx.theme().foreground),
+        true => (cx.palette().muted_foreground, cx.palette().muted_foreground),
+        false => (cx.palette().foreground, cx.palette().foreground),
     };
     let button = carry_on.map(|session| {
         let session = session.clone();
@@ -344,8 +341,8 @@ fn cut_short(
                 .flex_none()
                 .h_flex()
                 .items_center()
-                .text_color(cx.theme().muted_foreground)
-                .child(Icon::new(IconName::Info).xsmall()),
+                .text_color(cx.palette().muted_foreground)
+                .child(onehand_ui::glyph(Icon::Info).beside_meta()),
         )
         .child(
             div()
@@ -395,11 +392,11 @@ fn notice_shape(level: NoticeLevel, past: bool) -> NoticeShape {
 /// agent attached folded underneath.
 fn notice_divider(
     text: &str,
-    restart: Option<gpui_component::kbd::Kbd>,
+    restart: Option<onehand_ui::KeyCap>,
     detail: impl Fn(gpui::Hsla) -> Option<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
-    let (ink, rule) = (cx.theme().muted_foreground, cx.theme().border);
+    let (ink, rule) = (cx.palette().muted_foreground, cx.palette().border);
     let line = || div().flex_1().min_w(RULE_MIN_W).h_px().bg(rule);
     div()
         .v_flex()
@@ -458,7 +455,7 @@ fn host_waiting(
 }
 
 /// The way back to a lost agent: the key the keymap binds now, named.
-fn restart_line(key: gpui_component::kbd::Kbd) -> gpui::Div {
+fn restart_line(key: onehand_ui::KeyCap) -> gpui::Div {
     div()
         .h_flex()
         .items_center()
@@ -504,7 +501,7 @@ fn notice_detail(
                 div()
                     .w_full()
                     .min_w_0()
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .text_size(crate::tokens::CODE_TEXT)
                     .child(detail.to_string()),
             )

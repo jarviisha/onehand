@@ -3,9 +3,11 @@ use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
-use gpui_component::{ActiveTheme, StyledExt, WindowExt as _};
 use onehand_core::claude_plugins::cli::Plugin;
 use onehand_core::claude_plugins::inventory::Inventory;
+use onehand_ui::Layout;
+use onehand_ui::Overlays as _;
+use onehand_ui::Paint;
 
 /// "4 skills", "1 command" … for each counted kind a plugin has any of, in one
 /// order wherever counts are said. Hooks are left to the caller: a chip says
@@ -82,7 +84,7 @@ pub(super) fn open_details(plugin: &Plugin, window: &mut Window, cx: &mut App) {
 }
 
 fn details(plugin: &Plugin, cx: &App) -> AnyElement {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let muted = theme.muted_foreground;
     let inventory = &plugin.inventory;
     let section = |title: &str, names: &[String]| -> Option<AnyElement> {
@@ -193,7 +195,7 @@ pub(super) fn note(text: impl Into<gpui::SharedString>, cx: &App) -> AnyElement 
         .flex_none()
         .px_2()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text.into())
         .into_any_element()
 }

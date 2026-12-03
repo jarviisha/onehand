@@ -4,17 +4,14 @@
 use super::{IssuesView, LIST_CAP};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _,
-    IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div, rems,
+    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
+    Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::{InputEvent, InputState};
-use gpui_component::tag::Tag;
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
 use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
@@ -79,7 +76,7 @@ impl IssuesView {
         let text = self
             .query
             .as_ref()
-            .map(|query| query.read(cx).value().to_string())
+            .map(|query| query.value(cx).to_string())
             .unwrap_or_default();
         let narrowing = Narrowing {
             query: &text,
@@ -98,7 +95,7 @@ impl IssuesView {
     /// half shows is a choice, not a filter, and stays.
     fn clear_tab_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
-            query.update(cx, |input, cx| input.set_value("", window, cx));
+            query.set_value("", window, cx);
         }
         self.label = None;
         self.state_filter = None;
@@ -111,7 +108,7 @@ impl IssuesView {
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Entity<InputState> {
+    ) -> onehand_ui::TextBox {
         if let Some(query) = &self.query {
             return query.clone();
         }
@@ -120,9 +117,9 @@ impl IssuesView {
             Some(_) => "Search issues or #number",
             None => "Search issues, or #number to jump",
         };
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
+        let query = onehand_ui::TextBox::new(window, cx, |b| b.placeholder(hint));
         onehand_ui::on_typed(&query, cx, |view: &mut Self, query, cx| {
-            let text = query.read(cx).value().to_string();
+            let text = query.value(cx).to_string();
             match view.page.as_mut() {
                 // Typing is looking through the list, so a narrow tab
                 // shows it: a filter applied behind the issue changes
@@ -138,8 +135,7 @@ impl IssuesView {
         })
         .detach();
         // Focus and the rest redraw the box's surroundings.
-        cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        query.subscribe(cx, |_, _, cx| cx.notify()).detach();
         self.query = Some(query.clone());
         query
     }
@@ -206,9 +202,8 @@ impl IssuesView {
         let query = self.query(window, cx);
         // The state counts while the closed issues show too: it is kept,
         // and *Clear filters* staying put keeps the bar still on a switch.
-        let narrowed = !query.read(cx).value().is_empty()
-            || self.label.is_some()
-            || self.state_filter.is_some();
+        let narrowed =
+            !query.value(cx).is_empty() || self.label.is_some() || self.state_filter.is_some();
         // The form's *Save* holds the tab's one primary while it shows.
         let drafting = self.state_mut().is_some_and(|state| state.form.is_some());
         // The bar spans the tab, so the tab's width is the bar's.
@@ -223,7 +218,7 @@ impl IssuesView {
             .h(onehand_ui::tokens::BAR_H)
             .flex_none()
             .border_b_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.palette().border)
             // The search is bare and fills the bar, framed by the line over
             // the bar and the one under it; it shrinks, never wraps, and its
             // end fades into the filters rather than being cut.
@@ -241,8 +236,8 @@ impl IssuesView {
                         // No clearing cross: *Clear filters* after it clears
                         // the search and the label both.
                         search_input(&query, cx)
-                            .appearance(false)
-                            .cleanable(false)
+                            .unframed()
+                            .without_clear()
                             .short()
                             .h_full(),
                     )
@@ -278,7 +273,7 @@ impl IssuesView {
                             .when(drafting, |button| button.secondary())
                             .when(!drafting, |button| button.primary())
                             .short()
-                            .icon(Icon::new(IconName::Plus))
+                            .icon(onehand_ui::glyph(Icon::Plus))
                             .map(|button| match worded {
                                 true => button.label("New issue"),
                                 false => button.short_icon().named("New issue"),
@@ -299,7 +294,7 @@ impl IssuesView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let query = self.query(window, cx);
-        let text = query.read(cx).value().to_string();
+        let text = query.value(cx).to_string();
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
@@ -311,7 +306,7 @@ impl IssuesView {
             .as_ref()
             .and_then(|root| self.roots.get(root))
             .and_then(|state| state.selected);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
 
         let view = cx.entity();
         // The state narrows the open half only; it stands beside the switch,
@@ -528,7 +523,7 @@ impl IssuesView {
             .as_ref()
             .map(|(at, synced)| (*at, super::store::came_to(synced, name)));
         let on = issues.in_step_with(name);
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.palette().muted_foreground;
         let warning = status_ink(cx).warning;
         // A project that was kept in step once still holds its links, which is
         // what tells a pause from never having started.
@@ -588,7 +583,7 @@ impl IssuesView {
                     .child(line),
             )
             .tooltip(onehand_ui::tip(move |window, cx| {
-                Tooltip::new(detail.clone()).build(window, cx)
+                onehand_ui::Tip::new(detail.clone()).build(window, cx)
             }));
         let footer = div()
             .h_flex()
@@ -614,7 +609,7 @@ impl IssuesView {
                         action("issues-sync-now")
                             .short_icon()
                             .quiet_icon(false, cx)
-                            .icon(Icon::new(IconName::Redo))
+                            .icon(onehand_ui::glyph(Icon::Redo))
                             .loading(syncing)
                             .named("Sync now")
                     }
@@ -625,7 +620,7 @@ impl IssuesView {
                 action("issues-sync-pause")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(Icon::new(IconName::Pause))
+                    .icon(onehand_ui::glyph(Icon::Pause))
                     .named("Pause auto-sync; links to issues are kept")
                     .on_click(
                         cx.listener(|view, _: &ClickEvent, _, cx| view.set_syncing(false, cx)),
@@ -634,7 +629,7 @@ impl IssuesView {
                 action("issues-sync-resume")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(Icon::new(IconName::Play))
+                    .icon(onehand_ui::glyph(Icon::Play))
                     .named(if paused {
                         format!("Resume auto-sync with {name}")
                     } else {
@@ -649,7 +644,7 @@ impl IssuesView {
 }
 
 /// A label as a small tag, on a tint of its kind's hue.
-pub(super) fn chip(label: String, cx: &App) -> Tag {
+pub(super) fn chip(label: String, cx: &App) -> onehand_ui::Badge {
     onehand_ui::label_badge(label, cx)
 }
 

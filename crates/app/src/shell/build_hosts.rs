@@ -3,8 +3,7 @@
 
 use super::Shell;
 use super::confirm::Confirm;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
-use gpui_component::input::{InputState, TextareaState};
+use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::workspace::BuildHost;
 use std::path::{Path, PathBuf};
 
@@ -14,10 +13,10 @@ pub(crate) struct BuildHostDraft {
     pub(crate) label: String,
     /// The entry being changed, by its place; none for one being added.
     pub(crate) editing: Option<usize>,
-    pub(crate) host: Entity<InputState>,
+    pub(crate) host: onehand_ui::TextBox,
     /// One path a line.
-    pub(crate) artifacts: Entity<TextareaState>,
-    pub(crate) into: Entity<InputState>,
+    pub(crate) artifacts: onehand_ui::TextArea,
+    pub(crate) into: onehand_ui::TextBox,
     /// What the last *Add* or *Save* ran into, until the next one.
     pub(crate) error: Option<String>,
 }
@@ -79,13 +78,10 @@ impl Shell {
             None => Default::default(),
         };
         self.remember_focus(window, cx);
-        let host = cx.new(|cx| InputState::new(window, cx).default_value(host));
-        let artifacts = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(3, 10)
-                .default_value(artifacts)
-        });
-        let into = cx.new(|cx| InputState::new(window, cx).default_value(into));
+        let host = onehand_ui::TextBox::new(window, cx, |b| b.default_value(host));
+        let artifacts =
+            onehand_ui::TextArea::new(window, cx, |b| b.auto_grow(3, 10).default_value(artifacts));
+        let into = onehand_ui::TextBox::new(window, cx, |b| b.default_value(into));
         host.focus_handle(cx).focus(window, cx);
         self.build_host_draft = Some(BuildHostDraft {
             root,
@@ -108,9 +104,7 @@ impl Shell {
     ) {
         if let Some(draft) = self.build_host_draft.as_mut() {
             draft.error = None;
-            draft
-                .host
-                .update(cx, |input, cx| input.set_value(host, window, cx));
+            draft.host.set_value(host, window, cx);
             cx.notify();
         }
     }
@@ -129,9 +123,9 @@ impl Shell {
         };
         let (root, editing) = (draft.root.clone(), draft.editing);
         let read = BuildHost::parse(
-            &draft.host.read(cx).value(),
-            &draft.artifacts.read(cx).value(),
-            &draft.into.read(cx).value(),
+            &draft.host.value(cx),
+            &draft.artifacts.value(cx),
+            &draft.into.value(cx),
         );
         // The drive says whether the project may build there, and makes the
         // change; what refuses it is said in the form, which stays.

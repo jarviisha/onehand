@@ -29,13 +29,11 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, ScrollHandle, Styled, Window, div,
 };
-use gpui_base::dock::{Panel, PanelEvent};
-use gpui_component::StyledExt;
-use gpui_component::button::ButtonVariants as _;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::wire::HostTerm;
 use onehand_core::workspace::HostName;
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
+use onehand_ui::Layout;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -349,7 +347,7 @@ impl TerminalPanel {
                 self.watch_running(cx);
             }
             Err(e) if had_tabs => {
-                use gpui_component::WindowExt as _;
+                use onehand_ui::Overlays as _;
                 // Again on the folder it failed on: on another one by then,
                 // the press would open a shell nobody asked for.
                 let (this, home) = (cx.entity().downgrade(), self.root.clone());
@@ -361,7 +359,7 @@ impl TerminalPanel {
                     });
                 };
                 let note = crate::toast::failed_then("Opening a shell", e, "Try again", again);
-                window.push_notification(note, cx);
+                window.toast(note, cx);
             }
             Err(e) => self.status = Some(e),
         }
@@ -581,13 +579,13 @@ impl TerminalPanel {
 
 /// The behaviour half of the dock's panel trait alone, as the conversation's
 /// is: the strip of shells is this panel's chrome, and the dock draws none.
-impl Panel for TerminalPanel {
+impl onehand_ui::DockPanel for TerminalPanel {
     fn panel_name(&self) -> &'static str {
         "Terminal"
     }
 }
 
-impl EventEmitter<PanelEvent> for TerminalPanel {}
+onehand_ui::dock_panel!(TerminalPanel);
 
 /// What this panel asks the shell for, having no way to do it itself.
 ///

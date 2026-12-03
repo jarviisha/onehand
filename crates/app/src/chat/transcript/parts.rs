@@ -9,16 +9,16 @@ use crate::tokens::LEADING;
 use crate::tokens::SCROLLBAR_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Axis, ClickEvent, Entity, InteractiveElement, IntoElement, Length, ParentElement, Rems,
+    App, ClickEvent, Entity, InteractiveElement, IntoElement, Length, ParentElement, Rems,
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
     relative, rems,
 };
-use gpui_component::button::Button;
-use gpui_component::scroll::{ScrollableMask, ScrollbarMode};
-use gpui_component::tag::Tag;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_ui::Action;
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// Height the body of a blocking card may occupy before it scrolls inside
@@ -148,20 +148,23 @@ impl RenderOnce for BlockingBody {
                         )),
                 )
             })
-            .child(ScrollableMask::new(Axis::Vertical, &scroll).id(("blocking-body-mask", key)))
-            .child(onehand_ui::scrollbar(&scroll).mode(ScrollbarMode::Always))
+            .child(onehand_ui::scroll_mask(
+                ("blocking-body-mask", key),
+                &scroll,
+            ))
+            .child(onehand_ui::scrollbar(&scroll).always_shown())
     }
 }
 
 /// Copy to the clipboard: the one copy control the transcript draws, on a
 /// fenced block, a tool's well, a permission's command and the turn's footer.
 /// A quiet icon at an icon button's size, named by `tip`, at rest in the muted ink.
-fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> Button {
+fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
         .flex_none()
-        .icon(IconName::Copy)
+        .icon(Icon::Copy)
         .named(tip)
 }
 
@@ -173,13 +176,13 @@ pub(super) fn fork_button(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     cx: &App,
-) -> Button {
+) -> Action {
     let session = session.clone();
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
         .flex_none()
-        .icon(Icon::new(crate::icons::Icon::GitFork))
+        .icon(onehand_ui::glyph(onehand_ui::Icon::GitFork))
         .named(
             "Fork from here: a new session from just before this prompt, with it in the \
              composer. Files stay as they are",
@@ -196,7 +199,7 @@ pub(super) fn copy_button(
     text: impl Into<SharedString>,
     tip: &'static str,
     cx: &App,
-) -> Button {
+) -> Action {
     let text = text.into();
     copy_control(id, tip, cx).on_click(move |_, _, cx: &mut App| {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
@@ -210,7 +213,7 @@ pub(super) fn copy_turn_button(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     cx: &App,
-) -> Button {
+) -> Action {
     let session = session.clone();
     copy_control("copy-answer", "Copy the closing paragraph", cx).on_click(
         move |_, _, cx: &mut App| {
@@ -228,12 +231,12 @@ pub(super) fn show_more(
     id: impl Into<gpui::ElementId>,
     label: impl Into<SharedString>,
     cx: &App,
-) -> Button {
+) -> Action {
     crate::controls::action(id)
         .quiet(cx)
         .short()
         .flex_none()
-        .font_family(cx.theme().font_family.clone())
+        .font_family(cx.palette().font_family.clone())
         .label(label.into())
 }
 
@@ -257,15 +260,15 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
 /// the one the rail marks a running session with. Not `link`, which the
 /// library draws in the prose ink.
 pub(in crate::chat) fn accent(cx: &App) -> gpui::Hsla {
-    cx.theme().info
+    cx.palette().info
 }
 
 /// A disclosure's arrow: one shape that turns as its block opens, so opening
 /// moves nothing beside it.
-pub(super) fn chevron(open: bool) -> Icon {
-    Icon::new(IconName::ChevronRight)
-        .xsmall()
-        .rotate(gpui::radians(match open {
+pub(super) fn chevron(open: bool) -> onehand_ui::Glyph {
+    onehand_ui::glyph(Icon::ChevronRight)
+        .beside_meta()
+        .turned(gpui::radians(match open {
             true => std::f32::consts::FRAC_PI_2,
             false => 0.,
         }))
@@ -303,7 +306,7 @@ pub(super) fn fold_line(
     open: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let lit = cx.theme().foreground;
+    let lit = cx.palette().foreground;
     div()
         .id(id)
         .h_flex()
@@ -312,7 +315,7 @@ pub(super) fn fold_line(
         .min_w_0()
         .cursor_pointer()
         .text_size(TEXT_SM)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .hover(move |line| line.text_color(lit))
         // The arrow whatever the block is doing: what runs is told by its
         // words, so nothing in this slot changes as it settles.
@@ -392,11 +395,7 @@ impl RenderOnce for ScrollBody {
                     .children(self.children),
             )
             .child(contain_wheel(scroll.clone()))
-            .child(
-                onehand_ui::scrollbar(&scroll)
-                    .axis(gpui_component::scroll::ScrollbarAxis::Both)
-                    .mode(ScrollbarMode::Always),
-            )
+            .child(onehand_ui::scrollbar(&scroll).both_ways().always_shown())
     }
 }
 
@@ -515,7 +514,7 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
 /// wrong about in the same place. A single line lands back on exactly the row
 /// `.short()` draws: [`crate::tokens::CONTROL_H`] is that height, and the
 /// padding is what a second line grows by rather than what a first line needs.
-pub(super) fn grows(button: Button) -> Button {
+pub(super) fn grows(button: Action) -> Action {
     button
         .short()
         .h(Length::Auto)
@@ -553,13 +552,13 @@ pub(in crate::chat) fn floating_card(pinned: bool, cx: &App) -> gpui::Div {
     // one place in the app that cannot afford it.
     let fill = match pinned {
         true => crate::theme::raised(cx),
-        false => cx.theme().background,
+        false => cx.palette().background,
     };
     div()
         .w_full()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
         .bg(fill)
         .when(pinned, |card| card.shadow(crate::theme::composer_lift(cx)))
 }
@@ -586,7 +585,7 @@ pub(super) fn card_body() -> gpui::Div {
 /// the title as the mark is inked: the one place a waiting card carries its
 /// colour.
 pub(super) fn card_head(
-    mark: Option<Icon>,
+    mark: Option<onehand_ui::Glyph>,
     title: impl Into<SharedString>,
     tone: Option<gpui::Hsla>,
     aside: Option<SharedString>,
@@ -600,8 +599,8 @@ pub(super) fn card_head(
         .px(CARD_PAD)
         .py_2p5()
         .border_b_1()
-        .border_color(cx.theme().border)
-        .children(mark.map(|mark| mark.small().flex_none()))
+        .border_color(cx.palette().border)
+        .children(mark.map(|mark| mark.beside_chrome().flex_none()))
         .child(
             div()
                 .flex_1()
@@ -679,7 +678,7 @@ pub(crate) fn line_counts(added: usize, removed: usize, cx: &App) -> Option<gpui
             .gap(TIGHT_GAP)
             .flex_none()
             .whitespace_nowrap()
-            .font_family(cx.theme().mono_font_family.clone())
+            .font_family(cx.palette().mono_font_family.clone())
             .children(
                 (added > 0).then(|| div().text_color(status.success).child(format!("+{added}"))),
             )
@@ -724,14 +723,13 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
 /// its own ink, as every badge takes, cut short rather than pushing the row.
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
 /// struck words already say which way.
-pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> Tag {
-    let theme = cx.theme();
+pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> onehand_ui::Badge {
+    let theme = cx.palette();
     let edge = onehand_ui::badge_edge(onehand_ui::Tint {
         fill: theme.secondary,
         ink: theme.secondary_foreground,
     });
-    Tag::custom(theme.secondary, theme.secondary_foreground, edge)
-        .small()
+    onehand_ui::outlined_tag(theme.secondary, theme.secondary_foreground, edge)
         // The shape and the edge `badge` gives every other one.
         .rounded_full()
         .py_1()

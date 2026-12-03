@@ -8,8 +8,7 @@ use std::path::PathBuf;
 
 /// How many notifications the shell's window has put up.
 fn notes(cx: &mut VisualTestContext) -> usize {
-    use gpui_component::WindowExt as _;
-    cx.update(|window, cx| window.notifications(cx).len())
+    cx.update(onehand_ui::toasts_shown)
 }
 
 /// What the window was told of each refusal, in the words it was told.

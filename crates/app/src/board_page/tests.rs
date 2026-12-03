@@ -394,7 +394,7 @@ fn show_issue_asks_the_window_for_the_issue(cx: &mut gpui::TestAppContext) {
     use onehand_core::board::offers::Offer;
     use std::cell::RefCell;
     use std::rc::Rc;
-    cx.update(gpui_component::init);
+    cx.update(onehand_ui::init);
     let (page, cx) = cx.add_window_view(|_, cx| BoardPage::new(cx));
     let heard: Rc<RefCell<Vec<u64>>> = Rc::default();
     let sink = heard.clone();

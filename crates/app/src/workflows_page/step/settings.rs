@@ -17,8 +17,10 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, Icon, IconName, StyledExt};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Locked as _;
+use onehand_ui::Paint;
 use onehand_ui::TallIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::Path;
@@ -104,7 +106,7 @@ pub(super) fn agent_field(
                 }
                 match agents.len().saturating_sub(AGENTS_SHOWN) {
                     0 => menu,
-                    more => menu.label(SharedString::from(format!("{more} more not shown"))),
+                    more => menu.heading(SharedString::from(format!("{more} more not shown"))),
                 }
             },
         )
@@ -163,7 +165,7 @@ pub(super) fn agent_settings(
         body = body.child(field(
             "Mode",
             None,
-            text_input(&step.mode, cx).tall().disabled(shipped),
+            text_input(&step.mode, cx).tall().locked(shipped),
             cx,
         ));
         // Picked while the agent's offer was known: each stays on screen,
@@ -191,7 +193,7 @@ pub(super) fn agent_settings(
             .into_any_element();
     };
 
-    let mode = step.mode.read(cx).value().trim().to_string();
+    let mode = step.mode.value(cx).trim().to_string();
     let mode = (!mode.is_empty()).then_some(mode);
     if !offer.modes.is_empty() || mode.is_some() {
         let pick: Pick = {
@@ -200,9 +202,7 @@ pub(super) fn agent_settings(
                 let input = input.clone();
                 handle.update(cx, |page, cx| {
                     page.edit_workflow_draft(window, cx, |_, window, cx| {
-                        input.update(cx, |state, cx| {
-                            state.set_value(to.unwrap_or_default(), window, cx)
-                        })
+                        input.set_value(to.unwrap_or_default(), window, cx)
                     })
                 })
             })
@@ -301,8 +301,7 @@ fn option_pick(handle: &Entity<WorkflowsPage>, i: usize, id: &str) -> Pick {
                 let step = &mut d.steps[i];
                 set_pick(&mut step.picked, &id, to.as_deref());
                 let before = step.options.len();
-                step.options
-                    .retain(|(row, _)| row.read(cx).value().trim() != id);
+                step.options.retain(|(row, _)| row.value(cx).trim() != id);
                 dropped = step.options.len() != before;
             });
             // Its fields may hold the keyboard, and they leave the frame
@@ -339,7 +338,7 @@ fn typed_options(
             crate::controls::action(SharedString::from(format!("step-option-remove-{i}-{row}")))
                 .tall_icon()
                 .quiet_icon(false, cx)
-                .icon(Icon::new(IconName::Close))
+                .icon(onehand_ui::glyph(Icon::Close))
                 .named("Remove this option")
                 .on_click(move |_, window: &mut Window, cx: &mut App| {
                     handle.update(cx, |page, cx| {
@@ -362,13 +361,13 @@ fn typed_options(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(text_input(id, cx).tall().disabled(shipped)),
+                    .child(text_input(id, cx).tall().locked(shipped)),
             )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(text_input(value, cx).tall().disabled(shipped)),
+                    .child(text_input(value, cx).tall().locked(shipped)),
             )
             .when(!shipped, |line| line.child(remove))
     });
@@ -378,7 +377,7 @@ fn typed_options(
         crate::controls::action(("step-option-add", i))
             .secondary()
             .tall()
-            .icon(Icon::new(IconName::Plus))
+            .icon(onehand_ui::glyph(Icon::Plus))
             .tall_label("Add option")
             .on_click(move |_, window: &mut Window, cx: &mut App| {
                 handle.update(cx, |page, cx| {
@@ -396,7 +395,7 @@ fn typed_options(
             col.child(
                 div()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("No options set"),
             )
         })

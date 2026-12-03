@@ -3,15 +3,13 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
 use onehand_core::config::Preset;
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// The agent form: a new agent, or the one being edited, in a window of its

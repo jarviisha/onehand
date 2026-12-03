@@ -3,16 +3,12 @@
 
 use super::Shell;
 use crate::offload;
-use gpui::{
-    AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Subscription, Task,
-    Window,
-};
-use gpui_component::WindowExt as _;
-use gpui_component::input::InputState;
+use gpui::{BorrowAppContext as _, Context, Subscription, Task, Window};
 use onehand_core::config::HostSpec;
 use onehand_core::host::offload::drive::Kept;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::{HostName, Offloaded};
+use onehand_ui::Overlays as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -23,7 +19,7 @@ pub(crate) struct OffloadDraft {
     /// project once the send lands.
     pub(crate) root: PathBuf,
     pub(crate) label: String,
-    pub(crate) host: Entity<InputState>,
+    pub(crate) host: onehand_ui::TextBox,
     /// What the last *Offload* ran into, until the next keystroke.
     pub(crate) error: Option<String>,
     /// The host the code is going to, while it goes.
@@ -111,7 +107,7 @@ impl Shell {
         }
         let (path, label) = (root.path.clone(), root.label.clone());
         self.remember_focus(window, cx);
-        let host = cx.new(|cx| InputState::new(window, cx));
+        let host = onehand_ui::TextBox::new(window, cx, |b| b);
         let typing = onehand_ui::on_typed_in(&host, window, cx, |shell: &mut Self, _, _, cx| {
             if let Some(draft) = shell.offload_draft.as_mut() {
                 draft.error = None;
@@ -155,9 +151,7 @@ impl Shell {
     ) {
         if let Some(draft) = self.offload_draft.as_mut() {
             draft.error = None;
-            draft
-                .host
-                .update(cx, |input, cx| input.set_value(host, window, cx));
+            draft.host.set_value(host, window, cx);
             cx.notify();
         }
     }
@@ -187,7 +181,7 @@ impl Shell {
         let Some(draft) = self.offload_draft.as_ref().filter(|d| d.sending.is_none()) else {
             return;
         };
-        let host = draft.host.read(cx).value().trim().to_string();
+        let host = draft.host.value(cx).trim().to_string();
         let path = draft.root.clone();
         let on_branch = draft.on_branch;
         if offload_refusal(
@@ -320,7 +314,7 @@ impl Shell {
                     format!("{host} has the code; it runs here again once its sessions finish")
                 }
             };
-            window.push_notification(crate::toast::warning(why), cx);
+            window.toast(crate::toast::warning(why), cx);
             return;
         }
         self.set_offload(&path, None, window, cx);
@@ -377,7 +371,7 @@ impl Shell {
             };
             if !taken {
                 let _ = cx.update(|window, cx| {
-                    window.push_notification(
+                    window.toast(
                         crate::toast::info(format!(
                             "{host} had given the code back already; nothing was taken, and \
                              what changed here stays"
@@ -402,7 +396,7 @@ impl Shell {
                         "Took {host}'s code; nothing here had changed any more"
                     )),
                 };
-                window.push_notification(toast, cx);
+                window.toast(toast, cx);
             });
         })
         .detach();
@@ -447,7 +441,7 @@ impl Shell {
                     Ok(()) => crate::toast::success(format!("Sent {name} to {host}")),
                     Err(why) => crate::toast::failed(&format!("Sending {name} to {host}"), why),
                 };
-                window.push_notification(toast, cx);
+                window.toast(toast, cx);
             });
         })
         .detach();

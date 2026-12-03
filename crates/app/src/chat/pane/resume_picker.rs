@@ -9,9 +9,9 @@ use gpui::{
     App, Context, Div, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
     Stateful, StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::ConvMeta;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// How many past conversations a session's resume picker offers before the
 /// older ones are counted instead.
@@ -100,7 +100,7 @@ impl ChatPane {
                     .children((older > 0).then(|| {
                         div()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(format!("{older} older not shown"))
                     }))
                     .child(
@@ -141,7 +141,7 @@ fn conversation_card(
                 .child(
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(subtitle),
                 ),
         )

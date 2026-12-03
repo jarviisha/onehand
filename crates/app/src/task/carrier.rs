@@ -17,7 +17,6 @@
 use super::Tasks;
 use crate::chat::session::{ChatEvent, ChatSession, Owed};
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task, WeakEntity};
-use gpui_component::WindowExt as _;
 use onehand_core::Now;
 use onehand_core::chat::Chat;
 use onehand_core::task::drive::link::{self, Joined, Out};
@@ -25,6 +24,7 @@ use onehand_core::task::drive::{Aim, Effect, Input, Lane, NotOpened, RunDrive, S
 use onehand_core::task::tasks::{Start, link as tasks_link};
 use onehand_core::task::{Approval, marks};
 use onehand_core::workflow::{Facts, Mark, Run, Verdict, run_command_blocking};
+use onehand_ui::Overlays as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -483,7 +483,7 @@ fn perform(id: &str, effects: Vec<Effect>, cx: &mut App) {
             Effect::Signal(Signal::SaveFailed(why)) => {
                 if let Some(window) = read(id, cx, |d| d.window) {
                     let note = crate::toast::failed("Saving the task", why);
-                    let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+                    let _ = window.update(cx, |_, window, cx| window.toast(note, cx));
                 }
             }
             Effect::Signal(Signal::PinFailed(why)) => {

@@ -8,9 +8,8 @@ use gpui::{
     ParentElement, Rems, Render, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, rems,
 };
-use gpui_component::button::Button;
-use gpui_component::menu::{DropdownMenu as _, PopupMenu};
-use gpui_component::{ActiveTheme, Icon};
+use onehand_ui::Action;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
@@ -36,7 +35,7 @@ pub(super) const NAME_MIN_W: Rems = rems(6.);
 /// Thinned, as the library thins its hovered sidebar rows, it sank into the
 /// rail it lies on.
 pub(super) fn hover_fill(cx: &App) -> Hsla {
-    cx.theme().sidebar_accent
+    cx.palette().sidebar_accent
 }
 
 /// The fill of the row that is chosen, the session on screen or the project
@@ -60,7 +59,7 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
         false => {
             let hover = hover_fill(cx);
             row.hover(move |row| row.bg(hover))
-                .text_color(cx.theme().sidebar_foreground)
+                .text_color(cx.palette().sidebar_foreground)
         }
     }
 }
@@ -71,13 +70,13 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
 /// paired with its fill, and its meta line the step between that and muted,
 /// so the line stays a step under the name there too.
 pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     match chosen {
         true => {
             let ink = onehand_ui::chosen_ink(cx);
             (ink, onehand_ui::middle_ink(ink, muted))
         }
-        false => (cx.theme().sidebar_foreground, muted),
+        false => (cx.palette().sidebar_foreground, muted),
     }
 }
 
@@ -88,9 +87,9 @@ pub(crate) fn key_ring(cx: &App) -> Div {
     div()
         .absolute()
         .inset_0()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .border_1()
-        .border_color(cx.theme().ring)
+        .border_color(cx.palette().ring)
 }
 
 /// The two opaque fills a rail row can be showing: at rest, and under the
@@ -99,7 +98,7 @@ pub(crate) fn key_ring(cx: &App) -> Div {
 pub(super) fn row_surfaces(chosen: bool, cx: &App) -> (Hsla, Hsla) {
     match chosen {
         true => (chosen_fill(cx), chosen_fill(cx)),
-        false => (cx.theme().sidebar, hover_fill(cx)),
+        false => (cx.palette().sidebar, hover_fill(cx)),
     }
 }
 
@@ -239,34 +238,42 @@ pub(super) fn on_hover(
 
 /// A row's own control: a fold, a new session, a `⋯`. Ghost and icon-only, at
 /// the size a row's actions take.
-pub(super) fn row_control(id: impl Into<ElementId>, icon: impl Into<Icon>, cx: &App) -> Button {
+pub(super) fn row_control(
+    id: impl Into<ElementId>,
+    icon: impl Into<onehand_ui::Glyph>,
+    cx: &App,
+) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .icon(icon.into())
+        .icon(Into::<onehand_ui::Glyph>::into(icon))
 }
 
 /// A control laid over a row's line of meta text, at the size an action in
 /// dense content takes: *Stop*, *Send the last prompt again*, *Close*.
-pub(super) fn meta_control(id: impl Into<ElementId>, icon: impl Into<Icon>, cx: &App) -> Button {
+pub(super) fn meta_control(
+    id: impl Into<ElementId>,
+    icon: impl Into<onehand_ui::Glyph>,
+    cx: &App,
+) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .icon(icon.into())
+        .icon(Into::<onehand_ui::Glyph>::into(icon))
 }
 
 /// A row's `⋯`: the same builder its right-click menu is handed. The wrap is
 /// what lets one builder serve both hosts: this one hands over
-/// `&mut Context<PopupMenu>`, the context-menu host `&mut App`, and the first
+/// `&mut onehand_ui::MenuCx`, the context-menu host `&mut App`, and the first
 /// derefs to the second.
 pub(super) fn menu_button(
-    control: Button,
+    control: Action,
     tooltip: &'static str,
-    build: impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + 'static,
+    build: impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + 'static,
 ) -> impl IntoElement {
     control
         .named(tooltip)
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
+        .menu(Anchor::TopRight, move |menu, window, cx| {
             build(menu, window, cx)
         })
 }

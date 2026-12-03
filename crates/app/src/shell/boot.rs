@@ -7,25 +7,19 @@ use crate::state::{Shared, WorkspaceWindow};
 use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
-use gpui_component::dock::{DockArea, DockEvent};
-use gpui_component::input::InputState;
-use gpui_component::{ResizableState, WindowExt as _};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
+use onehand_ui::Overlays as _;
 
 pub(super) mod open;
 use open::open;
 pub use open::{open_or_focus, seed_workspace};
 use std::collections::HashMap;
-use std::sync::Arc;
 
 impl Shell {
     pub fn new(workspace: Workspace, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chat = ChatPane::new(window, cx);
-        let dock = cx.new(|cx| {
-            let skin = super::dock_skin::DockSkin::new(chat.entity_id(), cx);
-            DockArea::new("onehand", Some(1), window, cx).with_renderer(skin)
-        });
+        let dock = onehand_ui::Dock::new(chat.entity_id(), window, cx);
         // One ear for the Issues views, the tab's and the page's: both speak
         // to this window's shell.
         let tell = Self::issues_tell(cx);
@@ -143,17 +137,12 @@ impl Shell {
         // root that is about to be on screen and no other.
         let seed_root = workspace.active_root().map(|root| root.path.clone());
         workbench.update(cx, |panel, cx| panel.set_shown(saved.workbench_open, cx));
-        dock.update(cx, |area, cx| {
-            let (chat, workbench) = (Arc::new(chat.clone()), Arc::new(workbench.clone()));
-            super::workbench_slot::mount(area, chat, workbench, &saved, window, cx);
-        });
+        dock.mount_center(&chat, &workbench, px(saved.workbench_w), window, cx);
         // The bottom dock is mounted only while the terminal is showing, so
         // there is nothing to set up here when it is not -- see
         // [`Shell::set_terminal_visible`].
         if saved.terminal_open {
-            dock.update(cx, |area, cx| {
-                super::docks::mount_terminal(area, &terminal, px(saved.terminal_h), window, cx);
-            });
+            dock.mount_bottom(&terminal, px(saved.terminal_h), window, cx);
         }
 
         cx.subscribe_in(
@@ -239,34 +228,31 @@ impl Shell {
                     // Said the same way every other failed write is said, and
                     // for a stronger reason: a workspace that will not save can
                     // be described again, a conversation cannot.
-                    E::ArchiveFailed(why) => window.push_notification(
-                        crate::toast::failed("Saving the conversation", why),
-                        cx,
-                    ),
-                    E::CodeFailed(why) => window.push_notification(
+                    E::ArchiveFailed(why) => {
+                        window.toast(crate::toast::failed("Saving the conversation", why), cx)
+                    }
+                    E::CodeFailed(why) => window.toast(
                         crate::toast::failed("Sending the code to the host", why),
                         cx,
                     ),
                     // A warning rather than an error: nothing went wrong and
                     // nothing was lost -- the conversation is exactly where it
                     // was, which is the opposite of the message above.
-                    E::PickRefused(why) => window.push_notification(
+                    E::PickRefused(why) => window.toast(
                         crate::toast::failed("Changing the agent's setting", why),
                         cx,
                     ),
-                    E::StopRefused(why) => window.push_notification(
+                    E::StopRefused(why) => window.toast(
                         crate::toast::failed("Stopping the background item", why),
                         cx,
                     ),
-                    E::RenameFailed(why) => window
-                        .push_notification(crate::toast::failed("Renaming the session", why), cx),
-                    E::ConversationNotDeleted(why) => window.push_notification(
-                        crate::toast::failed("Deleting the conversation", why),
-                        cx,
-                    ),
-                    E::SwitchRefused(why) => {
-                        window.push_notification(crate::toast::warning(why), cx)
+                    E::RenameFailed(why) => {
+                        window.toast(crate::toast::failed("Renaming the session", why), cx)
                     }
+                    E::ConversationNotDeleted(why) => {
+                        window.toast(crate::toast::failed("Deleting the conversation", why), cx)
+                    }
+                    E::SwitchRefused(why) => window.toast(crate::toast::warning(why), cx),
                     E::Fork { root, spec } => shell.fork_session(root, spec.clone(), window, cx),
                     E::ForkFailed { uid, why } => {
                         let lead = uid.and_then(crate::control::lead_of);
@@ -422,17 +408,13 @@ impl Shell {
             })
             .detach();
 
-        cx.subscribe(&dock, |_: &mut Self, _, event: &DockEvent, cx| {
-            // Redrawn, not saved: the frame reads the sizes back, and saves
-            // only what changed the layout the person wants.
-            if matches!(event, DockEvent::LayoutChanged) {
-                cx.notify();
-            }
-        })
-        .detach();
+        // Redrawn, not saved: the frame reads the sizes back, and saves only
+        // what changed the layout the person wants.
+        dock.on_layout_changed(cx, |_: &mut Self, cx| cx.notify())
+            .detach();
 
         let workspace_name =
-            cx.new(|cx| InputState::new(window, cx).default_value(workspace.name.clone()));
+            onehand_ui::TextBox::new(window, cx, |b| b.default_value(workspace.name.clone()));
 
         // Renaming auto-saves: there is no Save button on the name field, so
         // nothing would ever commit it otherwise -- debounced, because "on
@@ -443,7 +425,7 @@ impl Shell {
             cx,
             |shell: &mut Self, state, window, cx| {
                 // Put back, field and all, if its write fails.
-                let name = state.read(cx).value().to_string();
+                let name = state.value(cx).to_string();
                 let fx = shell.window.workspace.rename(&name);
                 shell.carry_workspace(fx, window, cx);
             },
@@ -451,7 +433,7 @@ impl Shell {
         .detach();
 
         let worktree_branch =
-            cx.new(|cx| InputState::new(window, cx).placeholder("feat/what-it-is-for"));
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("feat/what-it-is-for"));
 
         // The folder the worktree would land in is written under this field and
         // derived from it, so it only moves if something outside the input is
@@ -469,7 +451,7 @@ impl Shell {
         .detach();
 
         let branch_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("what the branch is for"));
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("what the branch is for"));
         // The complaint above the field is about a name the user has started
         // replacing, so it goes on the first keystroke that replaces it.
         onehand_ui::on_typed_in(&branch_input, window, cx, |shell: &mut Self, _, _, cx| {
@@ -481,7 +463,7 @@ impl Shell {
         let mut shell = Self {
             window: WorkspaceWindow::new(workspace),
             rail_hidden: false,
-            rail_split: cx.new(|_| ResizableState::default()),
+            rail_split: onehand_ui::SplitState::new(cx),
             agent_draft: AgentDraft::new(window, cx),
             agent_form: false,
             host_draft: HostDraft::new(window, cx),
@@ -502,8 +484,8 @@ impl Shell {
             renaming: None,
             project_rename: None,
             told_issue_files: HashMap::new(),
-            rename_input: cx.new(|cx| {
-                InputState::new(window, cx).placeholder("What this conversation is about")
+            rename_input: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("What this conversation is about")
             }),
             worktree_draft: None,
             branch_draft: None,
@@ -684,7 +666,7 @@ fn seed() -> u64 {
 ///
 /// Everything the transcript sets in mono — diffs, commands, terminal output,
 /// `IN`/`OUT` wells, the permission card's command — asks for it by
-/// `cx.theme().mono_font_family`, and a family the system does not have is not
+/// `cx.palette().mono_font_family`, and a family the system does not have is not
 /// an error: the text simply comes out in the body face, with nothing on screen
 /// or in the log to say the request went nowhere. The component library's
 /// default is one hard-coded name per platform, and on Linux that name is
@@ -704,9 +686,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
     // The theme's default is the bundled family, which is registered before
     // this runs, so it resolves on every machine; the ladder behind it only
     // matters if registering failed.
-    let default = gpui_component::ActiveTheme::theme(cx)
-        .mono_font_family
-        .to_string();
+    let default = onehand_ui::Paint::palette(cx).mono_font_family.to_string();
     let preferred = configured
         .into_iter()
         .chain(std::iter::once(default.as_str()));
@@ -714,8 +694,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
     if let Some(family) = onehand_core::config::resolve_monospace(preferred, &installed) {
         // Through `update`, so the layer under the library, where rendered
         // Markdown reads its family, has it too.
-        let named = family.clone();
-        gpui_component::Theme::update(cx, |theme| theme.mono_font_family = named.into());
+        onehand_ui::set_mono_family(family.clone(), cx);
         cx.update_global::<Shared, _>(|shared, _| shared.mono_family = Some(family));
     }
 }

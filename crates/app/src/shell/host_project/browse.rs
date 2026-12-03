@@ -79,7 +79,7 @@ impl Shell {
             return;
         };
         // Refused, *Folder* is left as it is: it only ever names what is listed.
-        let host = draft.host.read(cx).value();
+        let host = draft.host.value(cx);
         if browse_refusal(&host, draft.busy(), draft.waiting.is_some()).is_some()
             || builds_only(&host, &crate::state::Shared::global(cx).settings.hosts).is_some()
         {
@@ -87,9 +87,7 @@ impl Shell {
         }
         draft.error = None;
         let value = path.display().to_string();
-        draft
-            .folder
-            .update(cx, |input, cx| input.set_value(value, window, cx));
+        draft.folder.set_value(value, window, cx);
         self.browse_host_folders(Some(path), cx);
     }
 
@@ -100,14 +98,14 @@ impl Shell {
         let Some(draft) = self.host_project.as_mut() else {
             return;
         };
-        let host = draft.host.read(cx).value().trim().to_string();
+        let host = draft.host.value(cx).trim().to_string();
         if browse_refusal(&host, draft.busy(), draft.waiting.is_some()).is_some()
             || builds_only(&host, &crate::state::Shared::global(cx).settings.hosts).is_some()
         {
             return;
         }
         let host = HostName(host);
-        let folder = PathBuf::from(draft.folder.read(cx).value().trim());
+        let folder = PathBuf::from(draft.folder.value(cx).trim());
         let start = match at {
             Some(at) => Start::At(at),
             None if folder.is_absolute() => Start::Folder(folder),

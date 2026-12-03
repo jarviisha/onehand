@@ -4,7 +4,6 @@ use crate::chat::pane::ProjectFacts;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement as _, Styled as _, WeakEntity, Window, div};
-use gpui_component::menu::PopupMenu;
 
 /// Everything a project row offers, behind one button.
 ///
@@ -26,7 +25,7 @@ use gpui_component::menu::PopupMenu;
 /// one row in the rail and nowhere else, so acting on a project always meant
 /// selecting it first and tearing down whatever was on screen on the way.
 ///
-/// Written against `&mut App` rather than `&mut Context<PopupMenu>` for the
+/// Written against `&mut App` rather than `&mut onehand_ui::MenuCx` for the
 /// reason `session::session_menu` is: the dropdown host and the context-menu host
 /// disagree about that argument, and `Context` derefs to `App`.
 ///
@@ -45,7 +44,7 @@ pub(super) fn project_menu(
     }: ProjectFacts,
     asks: bool,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, cx: &mut App| {
         let danger = crate::theme::status_ink(cx).danger;
         let away = shell.clone();

@@ -2,11 +2,11 @@ use super::Shell;
 use super::confirm::Confirm;
 use crate::settings::{AgentDraft, DraftShift, HostDraft, SettingsPage};
 use crate::state::Shared;
-use gpui::{App, BorrowAppContext, Context, Entity, Focusable as _, Window, WindowAppearance};
-use gpui_component::WindowExt as _;
-use gpui_component::{Theme, ThemeMode};
+use gpui::{App, BorrowAppContext, Context, Entity, Window, WindowAppearance};
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
 use onehand_core::workspace::HostName;
+use onehand_ui::Mode;
+use onehand_ui::Overlays as _;
 
 impl Shell {
     // ── Agents ──────────────────────────────────────────────────────────────
@@ -362,25 +362,21 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.host_draft
-            .name
-            .update(cx, |input, cx| input.set_value(host, window, cx));
+        self.host_draft.name.set_value(host, window, cx);
         cx.notify();
     }
 
     /// *Add* the host the field names: probe it, and declare what the probe
     /// finds. The field is emptied at once, and the probe said under it.
     pub(crate) fn add_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = self.host_draft.name.read(cx).value().to_string();
+        let typed = self.host_draft.name.value(cx).to_string();
         let declared = &Shared::global(cx).settings.hosts;
         if onehand_core::config::add_refusal(&typed, declared).is_some() {
             return;
         }
         let host = HostName(typed.trim().to_string());
         self.host_draft.adding = Some(host.clone());
-        self.host_draft
-            .name
-            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.host_draft.name.set_value("", window, cx);
         self.check_host(host, window, cx);
     }
 
@@ -423,7 +419,7 @@ impl Shell {
                 .update_global::<Shared, _>(|shared, _| shared.settings.remove_host(host, &users));
             match removed {
                 Ok(fx) => crate::saves::carry_settings(fx, window, cx),
-                Err(why) => window.push_notification(crate::toast::warning(why), cx),
+                Err(why) => window.toast(crate::toast::warning(why), cx),
             }
         });
     }
@@ -461,9 +457,9 @@ pub(crate) fn apply_appearance(choice: Appearance, window: Option<&mut Window>, 
         .map(|window| window.appearance())
         .unwrap_or_else(|| cx.window_appearance());
     let mode = match choice {
-        Appearance::System => ThemeMode::from(system),
-        Appearance::Light => ThemeMode::Light,
-        Appearance::Dark => ThemeMode::Dark,
+        Appearance::System => Mode::of_appearance(system),
+        Appearance::Light => Mode::Light,
+        Appearance::Dark => Mode::Dark,
     };
 
     cx.set_window_appearance(match choice {
@@ -471,34 +467,16 @@ pub(crate) fn apply_appearance(choice: Appearance, window: Option<&mut Window>, 
         Appearance::Light => Some(WindowAppearance::Light),
         Appearance::Dark => Some(WindowAppearance::Dark),
     });
-    Theme::change(mode, window, cx);
+    onehand_ui::set_mode(mode, window, cx);
 
-    // Written after `Theme::change`, because that call rebuilds the theme from
-    // its config and drops anything written before it, and through
-    // `Theme::update`, which hands the result on to the layer under the
-    // library: rendered Markdown reads its monospace family there, so a
-    // family written straight into the global never reached a code block.
-    let mono = Shared::global(cx).mono_family.clone();
-    let gutter = onehand_ui::dock_surface(cx);
-    Theme::update(cx, |theme| {
-        // The config carries the library's own monospace family; put back
-        // the one this machine resolved.
-        if let Some(family) = mono {
-            theme.mono_font_family = family.into();
-        }
-        // The code editor paints its line numbers on an opaque gutter, in
-        // whatever the syntax theme names. The only editor with line numbers
-        // is the Workbench's, so the gutter takes the dock's surface, the
-        // box's own: any other fill is a band down the box beside the code,
-        // and squares the box's corner at its foot. Its numbers are a margin read only when
-        // looked for, so they rest in the muted ink; the caret's line keeps
-        // the full one, so where the caret is still reads down the column.
-        let mut highlight = (*theme.highlight_theme).clone();
-        highlight.style.editor_gutter_background = Some(gutter);
-        highlight.style.editor_line_number = Some(theme.muted_foreground);
-        highlight.style.editor_active_line_number = Some(theme.foreground);
-        theme.highlight_theme = std::sync::Arc::new(highlight);
-    });
+    // Written after the switch, because it rebuilds the theme from its config
+    // and drops anything written before it: the config carries the library's
+    // own monospace family, so put back the one this machine resolved, and
+    // the code editor's gutter, which the switch repainted.
+    if let Some(family) = Shared::global(cx).mono_family.clone() {
+        onehand_ui::set_mono_family(family, cx);
+    }
+    onehand_ui::paint_code_gutter(cx);
 }
 
 #[cfg(test)]

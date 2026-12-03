@@ -11,12 +11,13 @@
 use crate::index::{DocIndex, DocRow};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
-    StatefulInteractiveElement, Styled, Window, div, relative, rems,
+    App, InteractiveElement, IntoElement, ParentElement, Rems, StatefulInteractiveElement, Styled,
+    Window, div, relative, rems,
 };
-use gpui_component::text::{TextView, TextViewState, TextViewStyle};
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::MarkdownStyle;
+use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::{mark_slot, tokens, tree_row};
@@ -73,7 +74,7 @@ pub(crate) struct OpenDoc {
     /// whether the file moved under the reader, and nothing is re-read or
     /// re-parsed while it has not.
     pub(crate) mtime: Option<SystemTime>,
-    state: Entity<TextViewState>,
+    state: onehand_ui::MarkdownState,
 }
 
 impl RootDocs {
@@ -93,7 +94,7 @@ impl RootDocs {
         mtime: Option<SystemTime>,
         cx: &mut App,
     ) {
-        let state = cx.new(|cx| TextViewState::markdown(text, cx));
+        let state = onehand_ui::MarkdownState::new(text, cx);
         self.open = Some(OpenDoc {
             path,
             label,
@@ -124,7 +125,7 @@ impl RootDocs {
             return;
         }
         doc.mtime = mtime;
-        doc.state.update(cx, |state, cx| state.set_text(text, cx));
+        doc.state.set_text(text, cx);
     }
 
     /// Record that the file moved without its new contents being readable, and
@@ -207,7 +208,7 @@ pub(crate) fn list(
                     .pl(tokens::ROW_INSET)
                     .py_1()
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.palette().muted_foreground)
                     .child("More documents not shown"),
             )
         });
@@ -235,13 +236,13 @@ fn doc_row(
     let path = row.path.clone();
     let is_dir = row.is_dir;
 
-    let muted = cx.theme().muted_foreground;
-    let mark = Icon::new(match (is_dir, shut) {
-        (true, true) => IconName::ChevronRight,
-        (true, false) => IconName::ChevronDown,
-        (false, _) => IconName::File,
+    let muted = cx.palette().muted_foreground;
+    let mark = onehand_ui::glyph(match (is_dir, shut) {
+        (true, true) => Icon::ChevronRight,
+        (true, false) => Icon::ChevronDown,
+        (false, _) => Icon::File,
     })
-    .small()
+    .beside_chrome()
     .when(!selected, |icon| icon.text_color(muted));
     // The file tree's row: one axis, one indent, the open document the
     // picked row, as the open file is the tree's. Indented by depth rather
@@ -249,7 +250,7 @@ fn doc_row(
     tree_row(("markdown-row", i), row.depth as usize, selected, cx)
         .tooltip(onehand_ui::tip({
             let name = row.name.clone();
-            move |window, cx| Tooltip::new(name.clone()).build(window, cx)
+            move |window, cx| onehand_ui::Tip::new(name.clone()).build(window, cx)
         }))
         .child(mark_slot(mark))
         .child(
@@ -314,7 +315,7 @@ pub(crate) fn reader(
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_color(cx.theme().foreground)
+                        .text_color(cx.palette().foreground)
                         .child(match doc {
                             Some(doc) => doc.label.clone(),
                             None => String::new(),
@@ -352,7 +353,7 @@ pub(crate) fn reader(
                     .relative()
                     .child(measure)
                     .child(
-                        onehand_ui::no_code_label(TextView::new(&doc.state))
+                        onehand_ui::markdown_view(&doc.state)
                             .selectable(true)
                             // Virtualized: a long document draws the rows on
                             // screen rather than all of it.
@@ -384,23 +385,19 @@ pub(crate) fn reader(
 /// panel's zoom has to be written into it by hand — that is what `rem` is, and
 /// why it is a parameter rather than a reading off the window. The code block's
 /// text size is in rems, which the override *does* reach.
-fn doc_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
-    let mut style = TextViewStyle::default()
-        .code_block(
-            gpui::StyleRefinement::default()
-                .p_3()
-                .text_size(tokens::CODE_TEXT)
-                .border_0()
-                // **The fill is named here rather than left to the library**, and
-                // it is the step past the well: the dock this document is read on
-                // sits so near the well that a block filled with it showed only its
-                // padding. Written out, a panel that changes surface again is one
-                // edit in one place rather than a block that quietly disappears.
-                .bg(cx.theme().secondary),
-        )
-        .heading_font_size(|level, rem| rem * tokens::doc_heading(level).0);
-    style.heading_base_font_size = rem;
-    style
+fn doc_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
+    MarkdownStyle::document(rem).code_block(
+        gpui::StyleRefinement::default()
+            .p_3()
+            .text_size(tokens::CODE_TEXT)
+            .border_0()
+            // **The fill is named here rather than left to the library**, and
+            // it is the step past the well: the dock this document is read on
+            // sits so near the well that a block filled with it showed only its
+            // padding. Written out, a panel that changes surface again is one
+            // edit in one place rather than a block that quietly disappears.
+            .bg(cx.palette().secondary),
+    )
 }
 
 /// The mode's empty line, filling a body that is not a flex column itself.

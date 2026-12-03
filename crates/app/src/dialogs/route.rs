@@ -4,12 +4,10 @@ use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
-use gpui_component::StyledExt as _;
-use gpui_component::button::ButtonVariants;
-use gpui_component::dialog::Dialog;
+use onehand_ui::Dialog;
+use onehand_ui::Layout as _;
 use onehand_ui::{Short as _, Tall as _, TallLabel as _};
 
 /// The routed command form. **No trigger**, for the other forms' reason:
@@ -46,7 +44,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             |shell, window, cx| shell.save_route(window, cx),
         ))
         .content(move |content, window, cx: &mut App| {
-            let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
+            let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let last = offered.len().saturating_sub(1);
             let suggested = (!offered.is_empty()).then(|| {
                 div()

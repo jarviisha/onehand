@@ -3,15 +3,11 @@
 //! typed, and drawn on Settings' Projects page.
 
 use super::Shell;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
-use gpui_component::input::InputState;
+use gpui::{BorrowAppContext as _, Context, Window};
 
 impl Shell {
     /// The check command field of the project at `root`, once made.
-    pub(crate) fn check_input(
-        &self,
-        root: &std::path::Path,
-    ) -> Option<gpui::Entity<gpui_component::input::InputState>> {
+    pub(crate) fn check_input(&self, root: &std::path::Path) -> Option<onehand_ui::TextBox> {
         self.check_inputs.get(root).cloned()
     }
 
@@ -30,16 +26,15 @@ impl Shell {
             .map(|root| (root.path.clone(), root.check.clone().unwrap_or_default()))
             .collect();
         for (path, check) in roots {
-            let input = cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("None: a command step that names none cannot run here")
+            let input = onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("None: a command step that names none cannot run here")
                     .default_value(check)
             });
             let at = path.clone();
             onehand_ui::on_typed_in(&input, window, cx, move |shell: &mut Self, state, _, cx| {
                 // Put back, field and all, if its write fails; *Run check*
                 // comes and goes with the command.
-                let typed = state.read(cx).value().to_string();
+                let typed = state.value(cx).to_string();
                 let Some(id) = shell.project_of_row(&at) else {
                     return;
                 };

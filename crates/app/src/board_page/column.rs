@@ -5,8 +5,9 @@ use gpui::{
     App, InteractiveElement, ParentElement, Pixels, Rems, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, div, rems,
 };
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::board::BOARD_SHOWN;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// How wide each column stands: a task's title and its line of facts with
 /// room for its `⋯`, so a board of four steps fits a wide pane and a longer
@@ -91,7 +92,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         key,
         scroll,
     } = parts;
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
     let hidden = count.saturating_sub(BOARD_SHOWN);
     // A column with rows to scroll keeps the wheel; one that fits hands it

@@ -17,14 +17,20 @@ mod choice;
 mod choice_mark;
 mod confirm;
 mod control_size;
+mod dock;
 mod field;
 mod icon;
 mod ink;
+mod layout;
+mod lead_row;
 mod list_detail;
 mod menu;
 mod named_row;
 mod notice;
+mod overlay;
 mod page;
+mod palette;
+mod parts;
 mod prose;
 mod resize;
 mod row;
@@ -39,42 +45,69 @@ pub mod tokens;
 mod tooltip;
 pub mod wait;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
-pub use button::{Named, Quiet, Refuses, action, fold_toggle};
-pub use choice::{SegmentFills, choice, choice_track, picker, segment, segment_fills, switch};
+pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
+pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, warned_picker};
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
+#[doc(hidden)]
+pub use dock::__private;
+pub use dock::{Dock, DockPanel, Side};
 pub use field::{
-    Typed, disabled_field_fill, field, on_typed, on_typed_in, search_input, text_area, text_input,
+    AreaField, BoxEvent, CodeBuffer, Field, FieldEscape, INPUT_CONTEXT, OnFieldEscape, TextArea,
+    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, disabled_field_fill,
+    field, on_typed, on_typed_in, search_input, text_area, text_input,
 };
-pub use icon::AppIcon;
+pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
     StatusInk, Tint, chosen_fill, chosen_ink, control_fill, control_fill_of, faint_rule, meta_ink,
     middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
 };
+pub use layout::{Layout, h_flex, v_flex};
+pub use lead_row::{LeadRow, lead_row};
 pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
 pub use menu::{
-    key_hint, menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
-    split_action,
+    ContextMenu, Menu, MenuBelow, MenuCx, MenuRow, Popup, key_hint, menu_below, menu_command,
+    menu_item, menu_label, menu_refused, menu_row, menu_still, popup, split_action,
 };
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
+pub use overlay::{
+    Alert, Dialog, DialogBody, DialogFooter, DialogTitle, OnDialogConfirm, Overlays, Sheet,
+    TitleBar, Toast, dialog_close, dialog_footer, dialog_title, hear_key_up, init, root_view,
+    title_bar, window_frame, window_options, window_root,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub use overlay::{add_root_window, toasts_shown};
 pub use page::{page_head, page_search, page_top, surface_title};
-pub use prose::{no_code_label, unedged_code};
-pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};
+pub use palette::{
+    Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,
+    set_mode, set_mono_family,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub use parts::OnLanded;
+pub use parts::{
+    Badge, FloatingSurface, InSelectionScope, KeyCap, PromptBubble, SelectionScope, Tip, Waiting,
+    key_cap, key_cap_for, outlined_tag, progress_ring, prompt_bubble, spinner,
+};
+pub use prose::{
+    CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
+};
+pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
 pub use row::{cut_name, mark_slot, row, tree_row};
 pub use row_actions::{HoverSlot, Press, RowAct, hover_slot, row_menu_items, row_more};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
-    card_box, dock_surface, end_fade, region, scrollbar, scrollbar_horizontal, well,
+    Bar, Scrolled, Scrolls, card_box, dock_surface, end_fade, region, scroll_mask, scrollbar,
+    scrollbar_horizontal, well,
 };
 pub use tabs::{
     Measured, TAB_MAX_W, measure_width, panel_tab_frame, tab_bar, tab_chip, tab_close, tab_select,
     unmeasured,
 };
-pub use toggle::{Locked, labelled_toggle, toggle};
+pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
 pub use tooltip::{lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};

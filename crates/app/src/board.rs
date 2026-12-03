@@ -7,7 +7,6 @@
 use crate::state::Shared;
 use crate::task::Placed;
 use gpui::{App, BorrowAppContext as _};
-use gpui_component::WindowExt as _;
 use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
@@ -16,6 +15,7 @@ use onehand_core::issues::drive::Change;
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
+use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
 /// Hand `input` to the boards' drive and carry out what it answers.
@@ -71,7 +71,7 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     .map_or_else(String::new, |project| project.name.clone());
                 let what = format!("Saving the board of {name}");
                 crate::projects::for_each_holding(&id, cx, move |_, window, cx| {
-                    window.push_notification(crate::toast::failed(&what, why.clone()), cx);
+                    window.toast(crate::toast::failed(&what, why.clone()), cx);
                 });
             }
             Effect::Signal(Signal::NotStarted { id, issue, why }) => {
@@ -145,9 +145,7 @@ pub(crate) fn place(
     });
     match placed {
         Ok(fx) => carry(fx, cx),
-        Err(why) => {
-            window.push_notification(crate::toast::failed(&format!("Moving #{issue}"), why), cx)
-        }
+        Err(why) => window.toast(crate::toast::failed(&format!("Moving #{issue}"), why), cx),
     }
 }
 
@@ -202,7 +200,7 @@ pub(crate) fn add(project: &ProjectId, issue: u64, window: &mut gpui::Window, cx
                 Ok(fx) => carry(fx, cx),
                 Err(why) => {
                     let note = crate::toast::failed(&format!("Adding #{issue} to the board"), why);
-                    let _ = handle.update(cx, |_, window, cx| window.push_notification(note, cx));
+                    let _ = handle.update(cx, |_, window, cx| window.toast(note, cx));
                 }
             }
         });
@@ -228,7 +226,7 @@ pub(crate) fn back(
     });
     match backed {
         Ok(fx) => carry(fx, cx),
-        Err(why) => window.push_notification(
+        Err(why) => window.toast(
             crate::toast::failed(&format!("Moving #{issue} back to the Backlog"), why),
             cx,
         ),
@@ -267,9 +265,7 @@ pub(crate) fn start_on_press(
     });
     match started {
         Ok(fx) => carry(fx, cx),
-        Err(why) => {
-            window.push_notification(crate::toast::failed(&format!("Starting #{issue}"), why), cx)
-        }
+        Err(why) => window.toast(crate::toast::failed(&format!("Starting #{issue}"), why), cx),
     }
 }
 
@@ -386,7 +382,7 @@ pub(crate) fn remove(
         cx.update_global::<Shared, _>(|shared, _| shared.boards.remove(project, issue, working));
     match removed {
         Ok(fx) => carry(fx, cx),
-        Err(why) => window.push_notification(
+        Err(why) => window.toast(
             crate::toast::failed(&format!("Removing #{issue} from the board"), why),
             cx,
         ),
@@ -642,7 +638,7 @@ fn entered_done(
         if let Err(why) = written {
             let note = crate::toast::failed(&format!("Entering #{number} into Done"), why);
             if let Some((window, _)) = crate::windows::holding_root(&at, cx).into_iter().next() {
-                let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+                let _ = window.update(cx, |_, window, cx| window.toast(note, cx));
             }
         }
     };

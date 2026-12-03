@@ -21,8 +21,35 @@ use crate::tokens;
 /// Its focus ring is off. The library draws it whenever the switch holds
 /// focus, and a press of the pointer gives it focus, so every switch clicked
 /// kept a ring the keyboard never asked for.
-pub fn toggle(id: impl Into<ElementId>, on: bool) -> Switch {
-    Switch::new(id).checked(on).small().focus_ring(false)
+pub fn toggle(id: impl Into<ElementId>, on: bool) -> Toggle {
+    Toggle(Switch::new(id).checked(on).small().focus_ring(false))
+}
+
+/// A switch: what [`toggle`] makes.
+#[derive(gpui::IntoElement)]
+pub struct Toggle(Switch);
+
+impl Toggle {
+    /// What a flip runs, with whether it is now on.
+    pub fn on_click(self, flipped: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        Self(self.0.on_click(flipped))
+    }
+
+    /// What a hover over it says.
+    pub fn tooltip(self, words: impl Into<SharedString>) -> Self {
+        Self(self.0.tooltip(words))
+    }
+
+    /// Its accessible name.
+    pub fn accessibility_label(self, name: impl Into<SharedString>) -> Self {
+        Self(self.0.accessibility_label(name))
+    }
+}
+
+impl gpui::RenderOnce for Toggle {
+    fn render(self, _: &mut Window, _: &mut App) -> impl gpui::IntoElement {
+        self.0
+    }
 }
 
 /// A switch with its words beside it, at the chrome size, the words
@@ -89,13 +116,13 @@ pub trait Locked: Sized {
     fn locked(self, locked: bool) -> Self;
 }
 
-impl Locked for Switch {
+impl Locked for Toggle {
     #[expect(
         clippy::disallowed_methods,
         reason = "a switch is the one control locked through the library's disabled"
     )]
     fn locked(self, locked: bool) -> Self {
-        self.disabled(locked)
+        Self(self.0.disabled(locked))
     }
 }
 

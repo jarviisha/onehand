@@ -12,8 +12,9 @@ use gpui::{
     App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div,
 };
-use gpui_component::{ActiveTheme, Icon, Sizable as _, StyledExt};
 use onehand_core::chat::{ChatItem, Standing, SubagentItem, SubagentState};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// The line for one subagent: its mark, its name, what it is doing or how it
 /// ended, and its steps and time at the end.
@@ -28,8 +29,8 @@ pub(super) fn subagent(
 ) -> gpui::AnyElement {
     let chat = session.read(cx).chat();
     let key = card.key();
-    let muted = cx.theme().muted_foreground;
-    let lit = cx.theme().foreground;
+    let muted = cx.palette().muted_foreground;
+    let lit = cx.palette().foreground;
     // Only a subagent at work shimmers what it is doing. Waiting on the
     // person is said, not shimmered: nothing moves until they answer, and the
     // chip in the composer's row and the float say the same.
@@ -68,7 +69,7 @@ pub(super) fn subagent(
             div()
                 .w_3()
                 .flex_none()
-                .child(Icon::new(crate::icons::Icon::CornerDownRight).xsmall()),
+                .child(onehand_ui::glyph(onehand_ui::Icon::CornerDownRight).beside_meta()),
         )
         .child(
             div()
@@ -105,7 +106,7 @@ pub(in crate::chat) fn standing_ink(standing: Standing, cx: &App) -> gpui::Hsla 
     match standing {
         Standing::Waiting => status.warning,
         Standing::Failed => status.danger,
-        Standing::Running | Standing::Done | Standing::Stopped => cx.theme().muted_foreground,
+        Standing::Running | Standing::Done | Standing::Stopped => cx.palette().muted_foreground,
     }
 }
 

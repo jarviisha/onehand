@@ -10,8 +10,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::{ActiveTheme as _, IconName, StyledExt as _};
+use onehand_ui::Icon;
+use onehand_ui::Layout as _;
+use onehand_ui::Paint as _;
 use onehand_ui::{ControlSize, Short as _, ShortIcon as _, Tall as _};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -43,7 +44,7 @@ pub(super) fn edit(
 
 /// What the form is called: its name, or what it is while it has none.
 pub(super) fn title(draft: &ScheduleDraft, cx: &App) -> String {
-    let name = draft.name.read(cx).value().trim().to_string();
+    let name = draft.name.value(cx).trim().to_string();
     match (name.is_empty(), draft.original.is_some()) {
         (false, _) => name,
         (true, false) => "New schedule".to_string(),
@@ -84,7 +85,7 @@ pub(super) fn head(
                 crate::controls::action("schedule-more-trigger")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(IconName::Ellipsis)
+                    .icon(Icon::Ellipsis)
                     .named("More"),
                 move |menu, _, cx| {
                     let handle = handle.clone();
@@ -456,7 +457,7 @@ fn said_as(name: &str) -> String {
 
 /// The tools its agent may use, a switch each; and the labels its issues get.
 fn tools_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let switches = onehand_core::control::tool_names().iter().map(|name| {
         let on = draft.tools.iter().any(|t| t == name);
         let handle = handle.clone();

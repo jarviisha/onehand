@@ -11,9 +11,9 @@ use gpui::{
     App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, Window, div, relative,
 };
-use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
-use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::chat::{TranscriptItemId, UserMsg};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 /// Attachment rows drawn under a prompt before the rest are counted.
 const MAX_ATTACHMENT_ROWS: usize = 8;
@@ -91,7 +91,7 @@ pub(super) fn user(
                             .h_flex()
                             .items_center()
                             .text_xs()
-                            .text_color(cx.theme().muted_foreground)
+                            .text_color(cx.palette().muted_foreground)
                             .child(match over {
                                 1 => "+1 more attachment".to_string(),
                                 n => format!("+{n} more attachments"),
@@ -173,7 +173,7 @@ impl RenderOnce for Prompt {
         .left_0()
         .size_full();
         // The bubble's own surface, which the fade ends on.
-        let surface = cx.theme().semantic_tokens().colors.muted;
+        let surface = cx.palette().bubble_fill;
         let toggle = (overflows || open).then(|| {
             let session = self.session.clone();
             let target = self.target;
@@ -215,19 +215,13 @@ impl RenderOnce for Prompt {
             // without taking the primary's blue, which is for the one thing to
             // press.
             .child(
-                Bubble::new()
-                    .with_variant(BubbleVariant::Muted)
+                // The size on the surface itself: the library letters a
+                // bubble at its own control size, a step over the prose.
+                onehand_ui::prompt_bubble(BUBBLE_MAX, super::metrics::TEXT)
                     // The library caps a bubble at four fifths of its parent;
                     // the share above and the content's own cap already bound
                     // the width.
                     .max_w_full()
-                    // The size on the surface itself: the library letters a
-                    // bubble at its own control size, a step over the prose.
-                    .content(
-                        BubbleContent::new()
-                            .max_w(BUBBLE_MAX)
-                            .text_size(super::metrics::TEXT),
-                    )
                     .child(
                         div()
                             .relative()
@@ -264,11 +258,11 @@ impl RenderOnce for Prompt {
                     .children(toggle)
                     .child(
                         copy_button(copy_id, self.text.clone(), "Copy the prompt", cx)
-                            .when(!shown, |copy| copy.text_color(cx.theme().transparent)),
+                            .when(!shown, |copy| copy.text_color(cx.palette().transparent)),
                     )
                     .children(self.fork.then(|| {
                         fork_button(fork_id, &self.session, self.target, cx)
-                            .when(!shown, |fork| fork.text_color(cx.theme().transparent))
+                            .when(!shown, |fork| fork.text_color(cx.palette().transparent))
                     })),
             )
     }
@@ -302,11 +296,11 @@ fn prompt_text(text: &str, cx: &App) -> gpui::AnyElement {
         // are still enough to read as one.
         // The bubble's own ink, thinned, so the chip shows on its grey in
         // either theme.
-        background_color: Some(cx.theme().foreground.opacity(CODE_CHIP_ALPHA)),
-        color: Some(cx.theme().foreground),
+        background_color: Some(cx.palette().foreground.opacity(CODE_CHIP_ALPHA)),
+        color: Some(cx.palette().foreground),
         ..Default::default()
     };
-    let mono = cx.theme().mono_font_family.clone();
+    let mono = cx.palette().mono_font_family.clone();
     gpui::StyledText::new(text.to_string())
         .with_highlights(spans.iter().map(|range| (range.clone(), chip)))
         .with_font_family_overrides(spans.into_iter().map(|range| (range, mono.clone())))
@@ -403,15 +397,15 @@ pub(in crate::chat) fn plate(
         .w(THUMB_W)
         .h(THUMB_H)
         .overflow_hidden()
-        .rounded(cx.theme().radius)
+        .rounded(cx.palette().radius)
         .border_1()
         .border_color(match note {
             Some(_) => danger,
-            None => cx.theme().border,
+            None => cx.palette().border,
         })
         // A fill of its own, so a bare plate reads as a thing and not a hole
         // in whatever surface it rests on.
-        .bg(cx.theme().secondary)
+        .bg(cx.palette().secondary)
         .child(match picture {
             // Cropped to fill the plate rather than fitted inside it: fitted,
             // a wide screenshot was a sliver in a box of mostly nothing.
@@ -427,8 +421,8 @@ pub(in crate::chat) fn plate(
                 .items_center()
                 .justify_center()
                 .child(
-                    gpui_component::Icon::new(gpui_component::IconName::File)
-                        .text_color(cx.theme().muted_foreground),
+                    onehand_ui::glyph(onehand_ui::Icon::File)
+                        .text_color(cx.palette().muted_foreground),
                 )
                 .into_any_element(),
         })
@@ -449,10 +443,10 @@ pub(in crate::chat) fn plate(
                 // The page's own fill under the name, so it reads over a
                 // picture of any colour, and the name in full ink.
                 .py(HAIR_GAP)
-                .bg(cx.theme().background)
+                .bg(cx.palette().background)
                 // Scaled to the plate, not to the chrome around it.
                 .text_size(crate::tokens::MICRO_TEXT)
-                .text_color(cx.theme().foreground)
+                .text_color(cx.palette().foreground)
                 .child(div().min_w_0().truncate().child(name))
                 .children(note.map(|note| div().flex_none().text_color(danger).child(note))),
         )
@@ -470,12 +464,12 @@ pub(in crate::chat) fn opens(
     cx: &App,
     on_press: impl Fn(&mut Window, &mut App) + 'static,
 ) -> gpui::Stateful<gpui::Div> {
-    let edge = cx.theme().muted_foreground;
+    let edge = cx.palette().muted_foreground;
     plate
         .cursor_pointer()
         .hover(move |plate| plate.border_color(edge))
         .tooltip(onehand_ui::tip(move |window, cx| {
-            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            onehand_ui::Tip::new(tip.clone()).build(window, cx)
         }))
         .on_click(move |_, window, cx| on_press(window, cx))
 }

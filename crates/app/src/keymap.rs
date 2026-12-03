@@ -7,12 +7,11 @@ use std::collections::BTreeMap;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Action, App, AppContext, BorrowAppContext, Context, Entity, Focusable as _, InteractiveElement,
-    IntoElement, KeyBinding, Keystroke, ParentElement, Render, Styled, Window, div,
+    Action, App, BorrowAppContext, Context, InteractiveElement, IntoElement, KeyBinding, Keystroke,
+    ParentElement, Render, Styled, Window, div,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 
 use crate::state::Shared;
 
@@ -391,6 +390,10 @@ mod tests {
     use crate::shell::*;
     use gpui::{KeyContext, Keymap};
 
+    // What a field binds in its own context, as the library's field actions
+    // are bound: a key a field holds, which the app's bindings must not take.
+    gpui::actions!(keymap_test, [FieldKey]);
+
     fn action_at(map: &Keymap, key: &str, contexts: &[&str]) -> Option<String> {
         let contexts: Vec<_> = contexts
             .iter()
@@ -406,11 +409,7 @@ mod tests {
 
     #[test]
     fn shortcut_editor_enter_and_escape_win_only_inside_its_input() {
-        let mut installed = vec![KeyBinding::new(
-            "enter",
-            gpui_component::input::SelectAll,
-            Some("Input"),
-        )];
+        let mut installed = vec![KeyBinding::new("enter", FieldKey, Some("Input"))];
         installed.extend(fixed_bindings());
         let map = Keymap::new(replace(installed, &Overrides::new()));
         assert_eq!(
@@ -423,7 +422,7 @@ mod tests {
         );
         assert_eq!(
             action_at(&map, "enter", &["Dialog", "Input"]),
-            Some(gpui_component::input::SelectAll.name().into())
+            Some(FieldKey.name().into())
         );
     }
 
@@ -714,11 +713,7 @@ mod tests {
 
     #[test]
     fn control_shortcuts_cannot_silently_shadow_a_custom_binding() {
-        let library = vec![KeyBinding::new(
-            "ctrl-a",
-            gpui_component::input::SelectAll,
-            Some("Input"),
-        )];
+        let library = vec![KeyBinding::new("ctrl-a", FieldKey, Some("Input"))];
         let overrides = Overrides::from([("toggle_workbench".into(), vec!["ctrl-a".into()])]);
         assert!(validate_controls(&overrides, &library).is_err());
     }
@@ -726,7 +721,7 @@ mod tests {
     #[test]
     fn terminal_tab_passthrough_and_library_bindings_survive_rebinding() {
         let library = vec![
-            KeyBinding::new("tab", gpui_component::input::SelectAll, None),
+            KeyBinding::new("tab", FieldKey, None),
             KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
             KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
         ];
@@ -735,7 +730,7 @@ mod tests {
         assert_eq!(action_at(&map, "shift-tab", &["Shell", "Terminal"]), None);
         assert_eq!(
             action_at(&map, "tab", &["Shell", "Input"]),
-            Some(gpui_component::input::SelectAll.name().into())
+            Some(FieldKey.name().into())
         );
         assert_eq!(
             action_at(

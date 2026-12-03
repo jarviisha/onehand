@@ -14,10 +14,10 @@ use gpui::{
     AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
-use gpui_component::button::ButtonVariants as _;
-use gpui_component::input::InputState;
-use gpui_component::{ActiveTheme, IconName, StyledExt};
 use onehand_core::workflow::{self as core, StepKind};
+use onehand_ui::Icon;
+use onehand_ui::Layout;
+use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use std::path::PathBuf;
 
@@ -67,8 +67,8 @@ pub(super) fn tone(kind: &StepKind) -> Tone {
 /// The ink a mark of `tone` is drawn in.
 fn tone_ink(tone: Tone, cx: &App) -> gpui::Hsla {
     match tone {
-        Tone::Agent => cx.theme().foreground,
-        Tone::Command => cx.theme().muted_foreground,
+        Tone::Agent => cx.palette().foreground,
+        Tone::Command => cx.palette().muted_foreground,
         Tone::Approval => crate::theme::status_ink(cx).warning,
         Tone::Forge => crate::theme::status_ink(cx).success,
     }
@@ -78,7 +78,7 @@ fn tone_ink(tone: Tone, cx: &App) -> gpui::Hsla {
 /// primary, and a ⋯ holding *Import…*; then the row the search leads.
 pub(super) fn head(
     handle: &Entity<WorkflowsPage>,
-    query: &Entity<InputState>,
+    query: &onehand_ui::TextBox,
     cx: &App,
 ) -> [AnyElement; 2] {
     let count = crate::workflow::templates(cx).len();
@@ -93,7 +93,7 @@ pub(super) fn head(
             crate::controls::action("workflows-more-trigger")
                 .short_icon()
                 .quiet_icon(false, cx)
-                .icon(IconName::Ellipsis)
+                .icon(Icon::Ellipsis)
                 .named("More"),
             move |menu, _, _| {
                 let handle = handle.clone();
@@ -116,7 +116,7 @@ pub(super) fn head(
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
-                    .icon(gpui_component::Icon::new(gpui_component::IconName::Plus))
+                    .icon(onehand_ui::glyph(onehand_ui::Icon::Plus))
                     .label("New workflow")
                     .on_click(click(handle, |page, window, cx| {
                         page.new_workflow(window, cx)
@@ -148,8 +148,8 @@ fn card(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let (ring, raised) = (cx.theme().ring, cx.theme().muted_foreground);
-    let muted = cx.theme().muted_foreground;
+    let (ring, raised) = (cx.palette().ring, cx.palette().muted_foreground);
+    let muted = cx.palette().muted_foreground;
     let key = pick::pick_of(entry);
     let acts = pick::card_acts(entry);
     let more = more_menu(
@@ -160,7 +160,7 @@ fn card(
         crate::controls::action(("workflow-card-more-trigger", i))
             .short()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More"),
         cx,
     );
@@ -299,14 +299,14 @@ fn rows(cards: Vec<AnyElement>, columns: usize) -> impl IntoElement {
 /// grid is short. `width` is the grid's own, as measured.
 pub(super) fn grid_page(
     handle: &Entity<WorkflowsPage>,
-    query: &Entity<InputState>,
+    query: &onehand_ui::TextBox,
     focus: &[FocusHandle],
     choices: &[(PathBuf, SharedString)],
     width: Rems,
     cx: &App,
 ) -> AnyElement {
     let entries = crate::workflow::templates(cx);
-    let text = query.read(cx).value().to_string();
+    let text = query.value(cx).to_string();
     let listed = pick::listed(&entries, &text);
     let columns = grid_columns(width);
     let muted = crate::theme::meta_ink(cx);
@@ -365,7 +365,7 @@ pub(super) fn grid_page(
                     ))
                     .child(
                         div()
-                            .font_family(cx.theme().mono_font_family.clone())
+                            .font_family(cx.palette().mono_font_family.clone())
                             .child(core::store::dir().display().to_string()),
                     ),
             )
