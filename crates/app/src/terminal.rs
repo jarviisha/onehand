@@ -34,7 +34,6 @@ use onehand_core::host::wire::HostTerm;
 use onehand_core::workspace::HostName;
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
 use onehand_ui::Layout;
-use onehand_ui::kit::{base::dock::Panel, base::dock::PanelEvent};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -580,13 +579,13 @@ impl TerminalPanel {
 
 /// The behaviour half of the dock's panel trait alone, as the conversation's
 /// is: the strip of shells is this panel's chrome, and the dock draws none.
-impl Panel for TerminalPanel {
+impl onehand_ui::DockPanel for TerminalPanel {
     fn panel_name(&self) -> &'static str {
         "Terminal"
     }
 }
 
-impl EventEmitter<PanelEvent> for TerminalPanel {}
+onehand_ui::dock_panel!(TerminalPanel);
 
 /// What this panel asks the shell for, having no way to do it itself.
 ///

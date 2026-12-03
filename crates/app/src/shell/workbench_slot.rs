@@ -16,78 +16,7 @@
 //! centre leaves.
 
 use super::Shell;
-use gpui::{App, Context, Focusable as _, Pixels, Window, px};
-use onehand_ui::kit::{
-    dock::DockArea, dock::DockLayout, dock::DockPlacement, dock::NodeId, dock::PaneRef,
-};
-
-/// A panel as the dock holds it.
-type PanelView = Arc<dyn onehand_ui::kit::dock::BasePanelView>;
-use onehand_core::config::PanelLayout;
-use std::sync::Arc;
-
-/// Mount the conversation and the Workbench side by side as the centre, the
-/// Workbench's slot at the width `layout` saved. Each is a group of one
-/// panel, and the area's skin draws no tab bar over either.
-pub(super) fn mount(
-    area: &mut DockArea,
-    chat: PanelView,
-    workbench: PanelView,
-    layout: &PanelLayout,
-    window: &mut Window,
-    cx: &mut Context<DockArea>,
-) {
-    // The conversation's slot is left to flex until the centre has been
-    // measured; the first frame that knows its width sizes it.
-    area.set_center(
-        DockLayout::h_split()
-            .child(DockLayout::tabs().panel_view(chat, cx), None)
-            .child(
-                DockLayout::tabs().panel_view(workbench, cx),
-                Some(px(layout.workbench_w)),
-            ),
-        window,
-        cx,
-    );
-}
-
-/// Draw the Workbench's slot `width` wide, the conversation's taking the rest
-/// of the centre as last measured. Nothing is written when the split already
-/// says so, or before the centre has a width.
-pub(super) fn set_width(
-    area: &mut DockArea,
-    width: Pixels,
-    window: &mut Window,
-    cx: &mut Context<DockArea>,
-) {
-    let centre = area.bounds().size.width;
-    if centre <= px(0.) {
-        return;
-    }
-    let sizes = vec![(centre - width).max(px(0.)), width];
-    let Some((node, now)) = split(area) else {
-        return;
-    };
-    if now.iter().copied().eq(sizes.iter().copied().map(Some)) {
-        return;
-    }
-    area.set_split_sizes(node, sizes, window, cx);
-}
-
-/// The width the split holds for the Workbench's slot: the last one set, or
-/// the one a drag on the divider left.
-pub(super) fn width(area: &DockArea, _: &App) -> Option<Pixels> {
-    split(area).and_then(|(_, sizes)| sizes.get(1).copied().flatten())
-}
-
-/// The centre's split and its slot sizes.
-fn split(area: &DockArea) -> Option<(NodeId, Vec<Option<Pixels>>)> {
-    let root = area.layout(DockPlacement::Center)?.root();
-    match root.kind() {
-        PaneRef::Split { sizes, .. } => Some((root.id(), sizes.to_vec())),
-        PaneRef::Tabs { .. } => None,
-    }
-}
+use gpui::{Context, Focusable as _, Window};
 
 /// Put the Workbench on screen or away.
 ///
@@ -116,17 +45,17 @@ pub(super) fn set_open(
     shell
         .workbench
         .update(cx, |panel, cx| panel.set_shown(open, cx));
-    shell.dock.update(cx, |_, cx| cx.notify());
+    shell.dock.refresh(cx);
 }
 
 /// Show the conversation's slot or hide it, the Workbench then taking the
 /// whole centre over the terminal.
 pub(super) fn set_chat_shown(shell: &mut Shell, shown: bool, cx: &mut Context<Shell>) {
-    if onehand_ui::kit::dock::BasePanel::visible(shell.chat.read(cx), cx) == shown {
+    if onehand_ui::DockPanel::panel_visible(shell.chat.read(cx), cx) == shown {
         return;
     }
     shell.chat.update(cx, |pane, cx| pane.set_shown(shown, cx));
-    shell.dock.update(cx, |_, cx| cx.notify());
+    shell.dock.refresh(cx);
 }
 
 #[cfg(test)]

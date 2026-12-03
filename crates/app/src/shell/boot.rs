@@ -10,21 +10,16 @@ use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
 use onehand_ui::Overlays as _;
-use onehand_ui::kit::{dock::DockArea, dock::DockEvent};
 
 pub(super) mod open;
 use open::open;
 pub use open::{open_or_focus, seed_workspace};
 use std::collections::HashMap;
-use std::sync::Arc;
 
 impl Shell {
     pub fn new(workspace: Workspace, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chat = ChatPane::new(window, cx);
-        let dock = cx.new(|cx| {
-            let skin = super::dock_skin::DockSkin::new(chat.entity_id(), cx);
-            DockArea::new("onehand", Some(1), window, cx).with_renderer(skin)
-        });
+        let dock = onehand_ui::Dock::new(chat.entity_id(), window, cx);
         // One ear for the Issues views, the tab's and the page's: both speak
         // to this window's shell.
         let tell = Self::issues_tell(cx);
@@ -142,17 +137,12 @@ impl Shell {
         // root that is about to be on screen and no other.
         let seed_root = workspace.active_root().map(|root| root.path.clone());
         workbench.update(cx, |panel, cx| panel.set_shown(saved.workbench_open, cx));
-        dock.update(cx, |area, cx| {
-            let (chat, workbench) = (Arc::new(chat.clone()), Arc::new(workbench.clone()));
-            super::workbench_slot::mount(area, chat, workbench, &saved, window, cx);
-        });
+        dock.mount_center(&chat, &workbench, px(saved.workbench_w), window, cx);
         // The bottom dock is mounted only while the terminal is showing, so
         // there is nothing to set up here when it is not -- see
         // [`Shell::set_terminal_visible`].
         if saved.terminal_open {
-            dock.update(cx, |area, cx| {
-                super::docks::mount_terminal(area, &terminal, px(saved.terminal_h), window, cx);
-            });
+            dock.mount_bottom(&terminal, px(saved.terminal_h), window, cx);
         }
 
         cx.subscribe_in(
@@ -418,14 +408,10 @@ impl Shell {
             })
             .detach();
 
-        cx.subscribe(&dock, |_: &mut Self, _, event: &DockEvent, cx| {
-            // Redrawn, not saved: the frame reads the sizes back, and saves
-            // only what changed the layout the person wants.
-            if matches!(event, DockEvent::LayoutChanged) {
-                cx.notify();
-            }
-        })
-        .detach();
+        // Redrawn, not saved: the frame reads the sizes back, and saves only
+        // what changed the layout the person wants.
+        dock.on_layout_changed(cx, |_: &mut Self, cx| cx.notify())
+            .detach();
 
         let workspace_name =
             onehand_ui::TextBox::new(window, cx, |b| b.default_value(workspace.name.clone()));

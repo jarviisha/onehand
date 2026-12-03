@@ -20,7 +20,6 @@ use onehand_ui::Icon;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::dock::DockPlacement;
 
 /// A menu item: a command's keymap id and the name it takes in the menu, or
 /// `None` for a separator.
@@ -202,7 +201,7 @@ impl Shell {
     /// the window's menu from a right press, so either stops here before the
     /// bar: a nudge presses the toggle rather than moving the window.
     fn dock_toggles(&self, cx: &App) -> impl IntoElement + use<> {
-        let terminal = self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
+        let terminal = self.dock.is_open(onehand_ui::Side::Bottom, cx);
         let live = self.terminal_live;
         let toggles = h_flex()
             .debug_selector(|| "title-toggles".into())

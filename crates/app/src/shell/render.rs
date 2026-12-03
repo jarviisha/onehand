@@ -26,7 +26,7 @@ impl Render for Shell {
         // nothing of it can catch a click along the edge.
         let rail = (self.app_maximized.is_none() && !self.rail_hidden)
             .then(|| crate::rail::rail(self, window, cx));
-        let dock = div().size_full().child(self.dock.clone());
+        let dock = div().size_full().child(self.dock.view());
         // With no rail there is no split to drag, so there is no split: an
         // `h_resizable` holding one panel would draw a handle against the
         // window's edge that resizes nothing.

@@ -4,7 +4,6 @@
 use super::Shell;
 use gpui::{App, Context, SharedString, Window};
 use onehand_core::gitstat;
-use onehand_ui::kit::dock::DockPlacement;
 
 impl Shell {
     /// Show the workspace page: what waits and what works across every
@@ -174,7 +173,7 @@ impl Shell {
         if self.page_shown(cx) {
             return;
         }
-        let live = self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
+        let live = self.dock.is_open(onehand_ui::Side::Bottom, cx);
         self.terminal_homes.put_away(live);
         self.set_terminal_visible(false, window, cx);
         self.page_hid_workbench = self.workbench_open(cx) || self.stepped_aside;

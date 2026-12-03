@@ -10,7 +10,6 @@ use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, Entity, SharedString};
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::dock::DockArea;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -26,7 +25,6 @@ mod conversation;
 mod routes;
 pub(crate) use confirm::{Confirm, confirm_on};
 mod dock_rules;
-mod dock_skin;
 mod docks;
 mod drafts;
 mod fork;
@@ -412,7 +410,7 @@ pub struct Shell {
     stepped_aside: bool,
     /// The three dockable regions. The rail is deliberately *not* in here --
     /// it is app chrome, not a panel (see [`crate::panels`]).
-    dock: Entity<DockArea>,
+    dock: onehand_ui::Dock,
     /// The centre panel, kept by handle so selecting a session in the rail can
     /// reach it. The dock owns its placement; the shell owns what it shows.
     chat: Entity<ChatPane>,

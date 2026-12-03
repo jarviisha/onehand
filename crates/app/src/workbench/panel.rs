@@ -28,7 +28,6 @@ use gpui::{
 use onehand_core::gitstat::GitStatus;
 use onehand_core::workbench::{Again, Showing};
 use onehand_ui::Layout;
-use onehand_ui::kit::{base::dock::Panel, base::dock::PanelEvent};
 use onehand_workbench::{Ask, Asker, Disk, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -520,17 +519,17 @@ fn failed(why: SharedString, cx: &mut Context<Workbench>) -> gpui::AnyElement {
 
 /// The behaviour half of the dock's panel trait alone, as the conversation's
 /// is: the mode strip is this panel's chrome, and the dock draws none.
-impl Panel for Workbench {
+impl onehand_ui::DockPanel for Workbench {
     fn panel_name(&self) -> &'static str {
         "Workbench"
     }
 
-    fn visible(&self, _: &App) -> bool {
+    fn panel_visible(&self, _: &App) -> bool {
         self.shown
     }
 }
 
-impl EventEmitter<PanelEvent> for Workbench {}
+onehand_ui::dock_panel!(Workbench);
 
 /// What this panel asks the shell for, having no way to do either itself.
 ///

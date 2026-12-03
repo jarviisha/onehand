@@ -20,7 +20,6 @@ use gpui::{
 use onehand_core::chat::Link;
 use onehand_ui::BoxEvent;
 use onehand_ui::OnFieldEscape as _;
-use onehand_ui::kit::{base::dock::Panel, base::dock::PanelEvent};
 use std::collections::HashMap;
 
 mod body;
@@ -598,18 +597,19 @@ impl ChatPane {
 ///
 /// Left zoomable, as the trait has it: maximizing a panel is the dock zooming
 /// its group, and a group refuses a panel that says no.
-impl Panel for ChatPane {
+impl onehand_ui::DockPanel for ChatPane {
     fn panel_name(&self) -> &'static str {
         "AgentPane"
     }
 
-    fn visible(&self, _: &App) -> bool {
+    fn panel_visible(&self, _: &App) -> bool {
         self.shown
     }
 }
 
+onehand_ui::dock_panel!(ChatPane);
+
 impl EventEmitter<ChatPaneEvent> for ChatPane {}
-impl EventEmitter<PanelEvent> for ChatPane {}
 
 impl Focusable for ChatPane {
     fn focus_handle(&self, _: &App) -> FocusHandle {
