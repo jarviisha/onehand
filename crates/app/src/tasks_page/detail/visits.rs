@@ -1,15 +1,14 @@
 //! A run's visit timeline: each visit's row, what it ran with, and, once
 //! opened, what it kept, printed and changed.
 
-use super::{Dirs, FOLD_INDENT, TaskDetail, TasksPage, fold_row, mono_well, rel_time, slot};
-use gpui::{
-    App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, div,
-};
+use super::{Dirs, TaskDetail, TasksPage, mono_well, rel_time};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::chat::now_secs;
 use onehand_core::workflow::{Run, Settings, Visit};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use std::rc::Rc;
 
 /// How many visits a run's timeline draws, its newest ones.
 const VISITS_SHOWN: usize = 100;
@@ -20,9 +19,6 @@ const FILES_SHOWN: usize = 100;
 /// How many lines of one file's diff are drawn.
 const DIFF_LINES: usize = 400;
 
-/// A fold row's chevron, at the dense icon size.
-const CHEVRON_W: gpui::Rems = gpui::rems(0.75);
-
 /// `run`'s visits, oldest first, as a vertical stepper: each a dot on a rail
 /// (a check once it ended, ringed while it runs), opening onto what it kept
 /// and what it changed. `live` when the run is at work, so its open visit is under
@@ -31,6 +27,7 @@ pub(super) fn timeline(
     detail: &TaskDetail,
     run: &Run,
     live: bool,
+    page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
     let muted = cx.palette().muted_foreground;
@@ -91,28 +88,20 @@ pub(super) fn timeline(
         });
         let pinned = visit.start.clone().zip(visit.end.clone());
         let dirs = dirs(run);
+        let name = format!("task-visit-{}-{}", run.id, visit.id);
+        let focus = page.row_focus(&name, cx);
         steps.push(
-            fold_row(
-                SharedString::from(format!("task-visit-{}-{}", run.id, visit.id)),
-                open,
-                cx,
-            )
-            .min_h(onehand_ui::STEP_LINE_H)
-            .on_click(cx.listener(move |page: &mut TasksPage, _, _, cx| {
-                page.toggle_visit(key.clone(), pinned.clone(), dirs.clone(), cx)
-            }))
-            .child(div().flex_none().child(label))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(why),
-            )
-            .child(slot(when, cx))
-            .into_any_element(),
+            onehand_ui::fold_row(name, &focus, label)
+                .in_timeline()
+                .detail(why)
+                .time(when)
+                .toggles(
+                    open,
+                    Rc::new(cx.listener(move |page: &mut TasksPage, _, _, cx| {
+                        page.toggle_visit(key.clone(), pinned.clone(), dirs.clone(), cx)
+                    })),
+                )
+                .into_any_element(),
         );
         let said = visit
             .ran_with
@@ -122,7 +111,7 @@ pub(super) fn timeline(
         if !said.is_empty() {
             steps.push(
                 div()
-                    .pl(FOLD_INDENT)
+                    .pl(onehand_ui::FOLD_ROW_INDENT)
                     .text_xs()
                     .text_color(muted)
                     .child(said)
@@ -134,8 +123,8 @@ pub(super) fn timeline(
                 div()
                     .v_flex()
                     .gap_2()
-                    .pl(FOLD_INDENT)
-                    .children(visit_body(detail, run, visit, live, cx))
+                    .pl(onehand_ui::FOLD_ROW_INDENT)
+                    .children(visit_body(detail, run, visit, live, page, cx))
                     .into_any_element(),
             );
         }
@@ -157,6 +146,7 @@ fn visit_body(
     run: &Run,
     visit: &Visit,
     live: bool,
+    page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
     let mut out = Vec::new();
@@ -225,35 +215,23 @@ fn visit_body(
             None => Some(div().text_color(muted).child("binary")),
         };
         let dirs = dirs(run);
-        let id = SharedString::from(format!("task-file-{}-{}-{i}", run.id, visit.id));
+        let name = format!("task-file-{}-{}-{i}", run.id, visit.id);
+        let focus = page.row_focus(&name, cx);
+        let line = onehand_ui::fold_row(name, &focus, change.path.clone())
+            .code_title()
+            .when_some(counts, |line, counts| line.facts(counts));
         // A binary file has no lines to diff: it is listed, never opened, its
-        // chevron's slot kept so its path starts where the others do.
+        // chevron's column kept so its path starts where the others do.
         let line = match change.lines {
-            Some(_) => fold_row(id, opened.is_some(), cx).on_click(cx.listener(
-                move |page: &mut TasksPage, _, _, cx| {
+            Some(_) => line.toggles(
+                opened.is_some(),
+                Rc::new(cx.listener(move |page: &mut TasksPage, _, _, cx| {
                     page.toggle_file(key.clone(), dirs.clone(), cx)
-                },
-            )),
-            None => onehand_ui::row(false, cx)
-                .id(id)
-                .h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().flex_none().w(CHEVRON_W)),
+                })),
+            ),
+            None => line,
         };
-        out.push(
-            line.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_family(cx.palette().mono_font_family.clone())
-                    .text_size(crate::tokens::CODE_TEXT)
-                    .child(change.path.clone()),
-            )
-            .children(counts.map(|counts| counts.text_xs()))
-            .into_any_element(),
-        );
+        out.push(line.into_any_element());
         let says = onehand_ui::wait::waiting(
             SharedString::from(format!(
                 "{}-visit-diff-{from:?}-{to:?}-{}",

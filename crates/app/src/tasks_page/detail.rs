@@ -12,10 +12,7 @@ use crate::task::Row;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use crate::tokens::LEADING_TIGHT;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, div,
-};
+use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
@@ -42,13 +39,6 @@ const OUTPUT_LINES: usize = 60;
 
 /// How many earlier runs a task's detail lists, its newest ones.
 const EARLIER_SHOWN: usize = 20;
-
-/// Where what a fold row opens onto starts: past the row's inset, its
-/// chevron and the gap after it, on the label's axis.
-const FOLD_INDENT: gpui::Rems = gpui::rems(0.5 + 0.75 + 0.5);
-
-/// The slot a row's time stands in: *2d · 14m 3s* at most.
-const TIME_W: gpui::Rems = gpui::rems(7.);
 
 /// Something read off the UI thread: `None` while it is being read.
 type Loaded<T> = Option<Result<T, String>>;
@@ -285,7 +275,7 @@ pub(super) fn task_detail(
     let title = last.label(task.runs().len());
     out.push(
         page_card(title, Some(last.visits().len()), None, cx)
-            .children(visits::timeline(detail, last, live, cx))
+            .children(visits::timeline(detail, last, live, page, cx))
             .into_any_element(),
     );
     if !earlier.is_empty() {
@@ -302,26 +292,26 @@ pub(super) fn task_detail(
                 .last()
                 .map_or_else(String::new, |t| rel_time(now, t.at));
             let id = run.id.clone();
+            let name = format!("task-earlier-{}", run.id);
+            let focus = page.row_focus(&name, cx);
             section = section.child(
-                fold_row(
-                    SharedString::from(format!("task-earlier-{}", run.id)),
-                    open,
-                    cx,
-                )
-                .on_click(cx.listener(move |page: &mut TasksPage, _, _, cx| {
-                    page.toggle_earlier(id.clone(), cx)
-                }))
-                .child(div().flex_none().font_semibold().child(run.label(n + 1)))
-                .child(div().flex_1().min_w_0().truncate().child(ended))
-                .child(slot(at, cx)),
+                onehand_ui::fold_row(name, &focus, run.label(n + 1))
+                    .detail(ended)
+                    .time(at)
+                    .toggles(
+                        open,
+                        Rc::new(cx.listener(move |page: &mut TasksPage, _, _, cx| {
+                            page.toggle_earlier(id.clone(), cx)
+                        })),
+                    ),
             );
             if open {
                 section = section.child(
                     div()
                         .v_flex()
                         .gap_2()
-                        .pl(FOLD_INDENT)
-                        .children(visits::timeline(detail, run, false, cx)),
+                        .pl(onehand_ui::FOLD_ROW_INDENT)
+                        .children(visits::timeline(detail, run, false, page, cx)),
                 );
             }
         }
@@ -421,34 +411,6 @@ fn trail(
         .children(primary)
         .children(secondary)
         .child(more)
-}
-
-/// A row that opens what is under it: the chevron first, in its own slot, so
-/// what it opens onto starts on the label's axis, [`FOLD_INDENT`] in.
-fn fold_row(id: SharedString, open: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-    onehand_ui::row(false, cx)
-        .id(id)
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .child(
-            onehand_ui::glyph(chevron(open))
-                .beside_meta()
-                .flex_none()
-                .text_color(cx.palette().muted_foreground),
-        )
-}
-
-/// A time or an age at a row's end, in a slot that keeps its width.
-fn slot(text: String, cx: &App) -> gpui::Div {
-    div()
-        .flex_none()
-        .w(TIME_W)
-        .h_flex()
-        .justify_end()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child(text)
 }
 
 /// Whether its issue's view would offer removing `task`'s worktree, by
@@ -775,14 +737,6 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
     ));
     out.push(well.into_any_element());
     out
-}
-
-/// The chevron of something that opens: down while it is open.
-fn chevron(open: bool) -> Icon {
-    match open {
-        true => Icon::ChevronDown,
-        false => Icon::ChevronRight,
-    }
 }
 
 #[cfg(test)]

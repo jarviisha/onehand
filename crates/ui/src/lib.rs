@@ -20,6 +20,7 @@ mod confirm;
 mod control_size;
 mod dock;
 mod field;
+mod fold_row;
 mod icon;
 mod ink;
 mod layout;
@@ -62,6 +63,7 @@ pub use field::{
     TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, disabled_field_fill,
     field, on_typed, on_typed_in, search_input, text_area, text_input,
 };
+pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
     StatusInk, Tint, chosen_fill, chosen_ink, control_fill, control_fill_of, faint_rule, meta_ink,

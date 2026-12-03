@@ -235,8 +235,6 @@ fn the_ui_crate_exposes_no_library_item() {
 /// a row builder of its own, for a row no shared builder fits.
 const ROW_BUILDERS: &[&str] = &[
     "crates/app/src/rail/row.rs",
-    "crates/app/src/tasks_page/detail.rs",
-    "crates/app/src/tasks_page/detail/visits.rs",
     "crates/app/src/terminal/shells.rs",
     "crates/app/src/workspace_page.rs",
     "crates/claude-plugins/src/view/rows.rs",
