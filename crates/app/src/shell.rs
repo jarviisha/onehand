@@ -12,7 +12,6 @@ use gpui::{App, Entity, SharedString};
 use onehand_core::workspace::HostName;
 use onehand_ui::kit::ResizableState;
 use onehand_ui::kit::dock::DockArea;
-use onehand_ui::kit::input::InputState;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -246,7 +245,7 @@ pub struct Shell {
     telegram_draft: TelegramDraft,
     /// Each project's check command field, by root, made as its project
     /// page comes up.
-    check_inputs: HashMap<PathBuf, Entity<InputState>>,
+    check_inputs: HashMap<PathBuf, onehand_ui::TextBox>,
     /// Why the workflow last picked as a project's board was refused, and
     /// for which project's folder.
     board_refused: Option<(PathBuf, String)>,
@@ -273,7 +272,7 @@ pub struct Shell {
     /// title bar's alike: `true` lets it close.
     close_guard: CloseGuard,
     /// The workspace-rename field.
-    workspace_name: Entity<InputState>,
+    workspace_name: onehand_ui::TextBox,
     /// The session whose name is being edited, if any.
     ///
     /// By uid, not by position: the rename outlives its own dialog frame, and a
@@ -285,10 +284,10 @@ pub struct Shell {
     /// field rather than a second piece of state to keep in step with it.
     renaming: Option<u64>,
     /// The conversation-rename field.
-    rename_input: Entity<InputState>,
+    rename_input: onehand_ui::TextBox,
     /// The project being renamed, and the field its new name is typed in,
     /// while that dialog is up.
-    project_rename: Option<(onehand_core::project::ProjectId, Entity<InputState>)>,
+    project_rename: Option<(onehand_core::project::ProjectId, onehand_ui::TextBox)>,
     /// Each project folder's issues file, as the Workbench and the Issues
     /// page were last told it.
     told_issue_files: HashMap<PathBuf, onehand_core::workbench::KeptIssues>,
@@ -326,9 +325,9 @@ pub struct Shell {
     /// itself. `None` when nothing held it, and the conversation takes it.
     dialog_return: Option<gpui::WeakFocusHandle>,
     /// The field the new branch name is typed into.
-    branch_input: Entity<InputState>,
+    branch_input: onehand_ui::TextBox,
     /// The new branch's name field.
-    worktree_branch: Entity<InputState>,
+    worktree_branch: onehand_ui::TextBox,
 
     /// The workspace drive's wait for a burst of changes to end, while one
     /// is armed. Replaced by the next; the drive drops a wait it superseded.

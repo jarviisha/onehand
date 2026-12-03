@@ -12,6 +12,7 @@ use gpui::{
 };
 use onehand_core::attachment::AttachmentSource;
 use onehand_ui::Layout;
+use onehand_ui::Locked as _;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
@@ -132,9 +133,7 @@ impl Composer {
                     .text_size(crate::chat::transcript::TEXT)
                     .line_height(relative(crate::tokens::LEADING))
                     .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.focus(window, cx));
+                        composer.state.focus(window, cx);
                     }))
                     // The `@` and `/` lists take the arrows and Tab while one
                     // is open, as on a session's card.
@@ -163,7 +162,7 @@ impl Composer {
                         text_area(&self.state, cx)
                             .bg(cx.palette().transparent)
                             .border_0()
-                            .disabled(locked)
+                            .locked(locked)
                             .on_paste({
                                 let composer = cx.entity().downgrade();
                                 move |item, window, cx| {

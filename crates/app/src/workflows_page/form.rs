@@ -13,6 +13,7 @@ use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, Window, 
 use onehand_core::workflow::Place;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
+use onehand_ui::Locked as _;
 use onehand_ui::Paint;
 use onehand_ui::Tall as _;
 
@@ -63,9 +64,7 @@ pub(super) fn workflow_column(
             .into_any_element()
         }
     };
-    let input = |state: &Entity<onehand_ui::kit::input::InputState>| {
-        text_input(state, cx).tall().disabled(shipped)
-    };
+    let input = |state: &onehand_ui::TextBox| text_input(state, cx).tall().locked(shipped);
     let half = |element: AnyElement| div().flex_1().min_w(PAIR_MIN).child(element);
     // A pair stands on its controls' line: one field's hint must not push its
     // input below its neighbour's.

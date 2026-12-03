@@ -8,10 +8,9 @@
 use crate::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, Entity, InteractiveElement as _, ParentElement as _, Rems, SharedString,
+    AnyElement, App, Div, InteractiveElement as _, ParentElement as _, Rems, SharedString,
     Styled as _, div, rems,
 };
-use gpui_component::input::InputState;
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// The words of a title at the top of a surface, at the size and the weight
@@ -109,12 +108,12 @@ const SEARCH_MAX: Rems = rems(28.);
 /// A page's search, leading the row under its head: [`crate::search_input`]
 /// at the head's controls' height. It keeps its widest and gives way only when the row
 /// runs short.
-pub fn page_search(state: &Entity<InputState>, cx: &App) -> Div {
+pub fn page_search(field: &crate::TextBox, cx: &App) -> Div {
     div()
         .flex_basis(SEARCH_MAX)
         .min_w(SEARCH_W)
         .max_w(SEARCH_MAX)
-        .child(crate::search_input(state, cx).short())
+        .child(crate::search_input(field, cx).short())
 }
 
 #[cfg(test)]

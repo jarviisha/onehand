@@ -9,7 +9,6 @@ use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
-use onehand_ui::kit::input::InputState;
 use onehand_ui::kit::{ResizableState, WindowExt as _};
 use onehand_ui::kit::{dock::DockArea, dock::DockEvent};
 
@@ -432,7 +431,7 @@ impl Shell {
         .detach();
 
         let workspace_name =
-            cx.new(|cx| InputState::new(window, cx).default_value(workspace.name.clone()));
+            onehand_ui::TextBox::new(window, cx, |b| b.default_value(workspace.name.clone()));
 
         // Renaming auto-saves: there is no Save button on the name field, so
         // nothing would ever commit it otherwise -- debounced, because "on
@@ -443,7 +442,7 @@ impl Shell {
             cx,
             |shell: &mut Self, state, window, cx| {
                 // Put back, field and all, if its write fails.
-                let name = state.read(cx).value().to_string();
+                let name = state.value(cx).to_string();
                 let fx = shell.window.workspace.rename(&name);
                 shell.carry_workspace(fx, window, cx);
             },
@@ -451,7 +450,7 @@ impl Shell {
         .detach();
 
         let worktree_branch =
-            cx.new(|cx| InputState::new(window, cx).placeholder("feat/what-it-is-for"));
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("feat/what-it-is-for"));
 
         // The folder the worktree would land in is written under this field and
         // derived from it, so it only moves if something outside the input is
@@ -469,7 +468,7 @@ impl Shell {
         .detach();
 
         let branch_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("what the branch is for"));
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("what the branch is for"));
         // The complaint above the field is about a name the user has started
         // replacing, so it goes on the first keystroke that replaces it.
         onehand_ui::on_typed_in(&branch_input, window, cx, |shell: &mut Self, _, _, cx| {
@@ -502,8 +501,8 @@ impl Shell {
             renaming: None,
             project_rename: None,
             told_issue_files: HashMap::new(),
-            rename_input: cx.new(|cx| {
-                InputState::new(window, cx).placeholder("What this conversation is about")
+            rename_input: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("What this conversation is about")
             }),
             worktree_draft: None,
             branch_draft: None,

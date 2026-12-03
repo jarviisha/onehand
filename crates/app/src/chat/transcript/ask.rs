@@ -10,7 +10,6 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::tokens::{CONTROL_H, LEADING_TIGHT};
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -20,6 +19,7 @@ use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
+use onehand_ui::OnFieldEscape as _;
 use onehand_ui::Paint;
 use onehand_ui::kit::kbd::Kbd;
 
@@ -536,9 +536,9 @@ impl AskForm<'_> {
             // without this the arrows and the numbers could not be reached
             // again once the caret was in it. What the box has no use for an
             // escape for travels out to here; an escape it uses, it keeps.
-            .on_action({
+            .on_field_escape({
                 let card = card.clone();
-                move |_: &onehand_ui::kit::input::Escape, window, cx| window.focus(&card, cx)
+                move |_, window, cx| window.focus(&card, cx)
             })
             // Esc passes on this question rather than refusing the whole form:
             // the card is walked one question at a time, and the key that means

@@ -7,21 +7,20 @@ use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Subscription, Window, div,
+    AnyElement, App, ClickEvent, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Window, div,
 };
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::input::InputState;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.
 pub struct TelegramDraft {
     /// The bot token, masked as it is typed and emptied once saved.
-    pub token: Entity<InputState>,
+    pub token: onehand_ui::TextBox,
     /// A chat id to allow.
-    pub chat: Entity<InputState>,
+    pub chat: onehand_ui::TextBox,
     /// *Replace…* was pressed: the field shows in place of the saved token.
     pub replacing: bool,
     _typing: [Subscription; 2],
@@ -29,12 +28,12 @@ pub struct TelegramDraft {
 
 impl TelegramDraft {
     pub fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
-        let token = cx.new(|cx| InputState::new(window, cx).masked(true));
-        let chat = cx.new(|cx| InputState::new(window, cx));
+        let token = onehand_ui::TextBox::new(window, cx, |b| b.masked(true));
+        let chat = onehand_ui::TextBox::new(window, cx, |b| b);
         // *Save* and *Add* refuse by what their fields hold, so each key
         // draws the page again.
         let redraw = |_: &mut Shell,
-                      _: &Entity<InputState>,
+                      _: &onehand_ui::TextBox,
                       _: &mut Window,
                       cx: &mut Context<Shell>| { cx.notify() };
         let typing = [
@@ -186,7 +185,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         // Not looked for yet, missing, or being replaced: saving one is how
         // the bridge is set up, switched on or not.
         Some(TokenSource::File(_) | TokenSource::Missing) | None => {
-            let empty = draft.token.read(cx).value().trim().is_empty();
+            let empty = draft.token.value(cx).trim().is_empty();
             let save = handle.clone();
             // Replacing a saved one can be given up, back to the saved one.
             let cancel = draft.replacing.then(|| {
@@ -269,7 +268,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             .into_any_element()
         })
         .collect::<Vec<_>>();
-    let refusal = onehand_core::config::chat_refusal(&draft.chat.read(cx).value(), &allowed);
+    let refusal = onehand_core::config::chat_refusal(&draft.chat.value(cx), &allowed);
     let add = handle.clone();
     div()
         .v_flex()

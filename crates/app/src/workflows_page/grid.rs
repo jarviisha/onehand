@@ -19,7 +19,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::input::InputState;
 use std::path::PathBuf;
 
 /// The least a card takes before the row holds one fewer: room for a name,
@@ -79,7 +78,7 @@ fn tone_ink(tone: Tone, cx: &App) -> gpui::Hsla {
 /// primary, and a ⋯ holding *Import…*; then the row the search leads.
 pub(super) fn head(
     handle: &Entity<WorkflowsPage>,
-    query: &Entity<InputState>,
+    query: &onehand_ui::TextBox,
     cx: &App,
 ) -> [AnyElement; 2] {
     let count = crate::workflow::templates(cx).len();
@@ -300,14 +299,14 @@ fn rows(cards: Vec<AnyElement>, columns: usize) -> impl IntoElement {
 /// grid is short. `width` is the grid's own, as measured.
 pub(super) fn grid_page(
     handle: &Entity<WorkflowsPage>,
-    query: &Entity<InputState>,
+    query: &onehand_ui::TextBox,
     focus: &[FocusHandle],
     choices: &[(PathBuf, SharedString)],
     width: Rems,
     cx: &App,
 ) -> AnyElement {
     let entries = crate::workflow::templates(cx);
-    let text = query.read(cx).value().to_string();
+    let text = query.value(cx).to_string();
     let listed = pick::listed(&entries, &text);
     let columns = grid_columns(width);
     let muted = crate::theme::meta_ink(cx);

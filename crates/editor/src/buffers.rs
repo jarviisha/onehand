@@ -1,15 +1,15 @@
 //! Editor mode: a quick file editor, not an IDE.
 //!
 //! The tab set, the size bound and the mtime guard are core's
-//! (`onehand_core::editor`); what lives here is the `EditorState` buffer per
+//! (`onehand_core::editor`); what lives here is the `onehand_ui::CodeBuffer` per
 //! tab and the drawing. Highlighting comes from gpui-component's tree-sitter
 //! feature over a deliberately small grammar set: highlighting is the whole
 //! ambition here, and there is no language server behind it.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyView, App, AppContext, Entity, IntoElement, ParentElement, Rems, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, rems,
+    AnyView, App, IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, div, rems,
 };
 use onehand_core::editor::{RootEditors, Standing};
 use onehand_ui::Icon;
@@ -17,7 +17,6 @@ use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::kit::popover::Popover;
-use onehand_ui::kit::{input::Editor, input::EditorState};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.
@@ -246,12 +245,8 @@ fn dirty_dot(cx: &App) -> gpui::Div {
 /// zoom reaches it.
 ///
 /// `locked`: read only, its folder's code being elsewhere for now.
-pub(crate) fn body(state: &Entity<EditorState>, locked: bool) -> impl IntoElement + use<> {
-    Editor::new(state)
-        .readonly(locked)
-        .appearance(false)
-        .h_full()
-        .text_size(onehand_ui::tokens::CODE_TEXT)
+pub(crate) fn body(state: &onehand_ui::CodeBuffer, locked: bool) -> impl IntoElement + use<> {
+    onehand_ui::code_buffer_view(state, locked)
 }
 
 /// Build a buffer for a newly opened file.
@@ -260,17 +255,8 @@ pub(crate) fn new_buffer(
     text: &str,
     window: &mut Window,
     cx: &mut App,
-) -> Entity<EditorState> {
-    let language = language_for(path);
-    let text = text.to_string();
-    cx.new(|cx| {
-        let mut state = EditorState::new(window, cx)
-            .language(language)
-            .line_number(true)
-            .soft_wrap(false);
-        state.set_value(text, window, cx);
-        state
-    })
+) -> onehand_ui::CodeBuffer {
+    onehand_ui::CodeBuffer::new(text.to_string(), language_for(path), window, cx)
 }
 
 /// What stands to be said about a save, in words.

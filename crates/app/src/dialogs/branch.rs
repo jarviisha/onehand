@@ -7,7 +7,6 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_ui::Layout;

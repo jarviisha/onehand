@@ -177,9 +177,9 @@ impl Shell {
             let Some(input) = self.check_inputs.get(folder).cloned() else {
                 continue;
             };
-            if input.read(cx).value().trim() != check {
+            if input.value(cx).trim() != check {
                 let check = check.clone();
-                input.update(cx, |input, cx| input.set_value(check, window, cx));
+                input.set_value(check, window, cx);
             }
         }
         // The pages naming projects (its own, the workspace's, Tasks,
@@ -385,9 +385,7 @@ impl Shell {
     /// Put a value whose write failed back on screen.
     fn put_back(&mut self, value: Value, window: &mut Window, cx: &mut Context<Self>) {
         match value {
-            Value::Name(name) => self
-                .workspace_name
-                .update(cx, |input, cx| input.set_value(name, window, cx)),
+            Value::Name(name) => self.workspace_name.set_value(name, window, cx),
             // Drawn from the tree, which the drive has put back.
             Value::Order(_) | Value::Pin { .. } => {}
         }

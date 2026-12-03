@@ -44,7 +44,7 @@ pub(super) fn edit(
 
 /// What the form is called: its name, or what it is while it has none.
 pub(super) fn title(draft: &ScheduleDraft, cx: &App) -> String {
-    let name = draft.name.read(cx).value().trim().to_string();
+    let name = draft.name.value(cx).trim().to_string();
     match (name.is_empty(), draft.original.is_some()) {
         (false, _) => name,
         (true, false) => "New schedule".to_string(),

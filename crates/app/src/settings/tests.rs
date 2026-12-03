@@ -478,7 +478,7 @@ mod strain {
         assert!(drawn(cx, "settings-nav") && drawn(cx, "settings-page"));
         cx.update(|window, cx| {
             let field = shell.read(cx).workspace_name_input().clone();
-            gpui::Focusable::focus_handle(field.read(cx), cx).focus(window, cx);
+            field.focus_handle(cx).focus(window, cx);
         });
         cx.run_until_parked();
         at(&shell, NARROWEST, cx);

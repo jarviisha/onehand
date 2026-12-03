@@ -398,7 +398,7 @@ impl IssuesView {
             })
             .collect();
         let query = self.query(window, cx);
-        let text = query.read(cx).value().to_string();
+        let text = query.value(cx).to_string();
         let columns = self.width.get().0 >= row::COLUMNS_MIN;
         let Some(page) = self.page.as_mut() else {
             return (hint("No page", cx), div().into_any_element(), None);
@@ -561,7 +561,7 @@ impl IssuesView {
     /// state, the project and the label.
     fn clear_narrowing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
-            query.update(cx, |input, cx| input.set_value("", window, cx));
+            query.set_value("", window, cx);
         }
         self.filter(
             |f| {
@@ -577,7 +577,7 @@ impl IssuesView {
     /// Every filter back to where it starts, which a pinned row offers.
     fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
-            query.update(cx, |input, cx| input.set_value("", window, cx));
+            query.set_value("", window, cx);
         }
         self.filter(|f| *f = Filters::default(), cx);
     }

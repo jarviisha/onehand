@@ -15,7 +15,6 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::Layout;
-use onehand_ui::kit::input::InputState;
 use onehand_ui::kit::text::TextViewState;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
@@ -173,7 +172,7 @@ pub(crate) struct IssuesView {
     /// The id this view tells a file it is on it by.
     viewer: u64,
     /// The list's search box, made on its first draw.
-    query: Option<Entity<InputState>>,
+    query: Option<onehand_ui::TextBox>,
     /// Which half of the issues the list shows.
     showing: Showing,
     /// Where the Workbench tab's keys land: a row picked by the pointer takes

@@ -28,7 +28,7 @@ impl Shell {
 
     /// Allow the chat typed in the field; the field empties.
     pub(crate) fn add_telegram_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = self.telegram_draft.chat.read(cx).value().to_string();
+        let typed = self.telegram_draft.chat.value(cx).to_string();
         let before = allowed(cx);
         if onehand_core::config::chat_refusal(&typed, &before).is_some() {
             return;
@@ -39,9 +39,7 @@ impl Shell {
         let mut after = before.clone();
         after.push(id);
         set_chats(before, after, window, cx);
-        self.telegram_draft
-            .chat
-            .update(cx, |field, cx| field.set_value("", window, cx));
+        self.telegram_draft.chat.set_value("", window, cx);
     }
 
     /// Stop allowing `id`. Asks nothing: adding it back undoes it.
@@ -70,13 +68,7 @@ impl Shell {
 
     /// Save the token typed in the field; the field empties.
     pub(crate) fn save_telegram_token(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        let token = self
-            .telegram_draft
-            .token
-            .read(cx)
-            .value()
-            .trim()
-            .to_string();
+        let token = self.telegram_draft.token.value(cx).trim().to_string();
         if token.is_empty() {
             return;
         }
@@ -91,9 +83,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.telegram_draft
-            .token
-            .update(cx, |field, cx| field.set_value("", window, cx));
+        self.telegram_draft.token.set_value("", window, cx);
         self.telegram_draft.replacing = false;
         cx.notify();
     }

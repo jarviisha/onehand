@@ -2,7 +2,7 @@ use super::Shell;
 use super::confirm::Confirm;
 use crate::settings::{AgentDraft, DraftShift, HostDraft, SettingsPage};
 use crate::state::Shared;
-use gpui::{App, BorrowAppContext, Context, Entity, Focusable as _, Window, WindowAppearance};
+use gpui::{App, BorrowAppContext, Context, Entity, Window, WindowAppearance};
 use onehand_core::config::{AgentEdit, AgentSpec, Appearance};
 use onehand_core::workspace::HostName;
 use onehand_ui::Mode;
@@ -362,25 +362,21 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.host_draft
-            .name
-            .update(cx, |input, cx| input.set_value(host, window, cx));
+        self.host_draft.name.set_value(host, window, cx);
         cx.notify();
     }
 
     /// *Add* the host the field names: probe it, and declare what the probe
     /// finds. The field is emptied at once, and the probe said under it.
     pub(crate) fn add_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = self.host_draft.name.read(cx).value().to_string();
+        let typed = self.host_draft.name.value(cx).to_string();
         let declared = &Shared::global(cx).settings.hosts;
         if onehand_core::config::add_refusal(&typed, declared).is_some() {
             return;
         }
         let host = HostName(typed.trim().to_string());
         self.host_draft.adding = Some(host.clone());
-        self.host_draft
-            .name
-            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.host_draft.name.set_value("", window, cx);
         self.check_host(host, window, cx);
     }
 

@@ -6,8 +6,8 @@
 use crate::buffers::{Lead, StripHandlers, body, file_bar, new_buffer, standing_line, top_fade};
 
 use gpui::{
-    AnyView, AnyWindowHandle, App, AppContext as _, Context, Entity, Focusable as _, IntoElement,
-    ParentElement, Render, Styled, Window, div,
+    AnyView, AnyWindowHandle, App, AppContext as _, Context, Entity, IntoElement, ParentElement,
+    Render, Styled, Window, div,
 };
 use onehand_core::editor::RootEditors;
 use onehand_core::editor::SaveOutcome;
@@ -15,7 +15,6 @@ use onehand_core::editor::drive::{Close, Closing, EditorDrive, Effect, Input, Si
 use onehand_ui::Layout;
 use onehand_ui::Paint as _;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::EditorState;
 use onehand_ui::{hint, status_ink, status_line};
 use onehand_workbench::Disk;
 use std::collections::HashMap;
@@ -30,7 +29,7 @@ pub(crate) struct EditorView {
     /// the drive's `typed`. The subscription is held beside its buffer: one
     /// dropped stops delivering at once, which is indistinguishable from never
     /// having subscribed.
-    buffers: HashMap<u64, (Entity<EditorState>, gpui::Subscription)>,
+    buffers: HashMap<u64, (onehand_ui::CodeBuffer, gpui::Subscription)>,
     /// The window this view is drawn in, kept from its first open or draw: a
     /// save is asked for without one, and what it comes to is said there as
     /// soon as it comes back, whether or not the Workbench is showing this mode.
@@ -258,7 +257,7 @@ impl EditorView {
         let Some(text) = self
             .buffers
             .get(&uid)
-            .map(|(state, _)| state.read(cx).text().to_string())
+            .map(|(state, _)| state.value(cx).to_string())
         else {
             // A tab whose buffer is gone: answered all the same, so the save
             // it held is let go.
@@ -284,7 +283,7 @@ impl EditorView {
                         let live = view
                             .buffers
                             .get(&uid)
-                            .map(|(state, _)| state.read(cx).text().to_string());
+                            .map(|(state, _)| state.value(cx).to_string());
                         live.is_some_and(|live| live == **text)
                     }
                     SaveOutcome::Conflict { .. } | SaveOutcome::Failed(_) => false,

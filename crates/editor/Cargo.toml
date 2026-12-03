@@ -19,6 +19,8 @@ onehand-files = { path = "../files" }
 gpui.workspace = true
 
 [dev-dependencies]
+# A word composed in a buffer as an input method composes it.
+onehand-ui = { path = "../ui", features = ["test-support"] }
 # `TestAppContext`, to drive the view the way the panel does.
 gpui = { workspace = true, features = ["test-support"] }
 # The runtime a host disk's calls are polled on.

@@ -60,7 +60,7 @@ fn enter_in_a_dialogs_field_presses_its_primary(cx: &mut gpui::TestAppContext) {
         shell.update(cx, |shell, cx| {
             shell.open_build_host_form(root.clone(), None, window, cx);
             let host = shell.build_host_draft().expect("the form").host.clone();
-            host.update(cx, |input, cx| input.set_value("win", window, cx));
+            host.set_value("win", window, cx);
         })
     });
     cx.run_until_parked();
@@ -125,14 +125,13 @@ fn every_shell_dialog_says_what_enter_does() {
 #[gpui::test]
 fn enter_presses_only_from_a_field(cx: &mut gpui::TestAppContext) {
     use crate::shell::rig::{folder, shell};
-    use gpui::{AppContext as _, Focusable as _};
     use std::cell::Cell;
     use std::rc::Rc;
     let dir = folder("enter-from-a-field");
     let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
     let pressed = Rc::new(Cell::new(0));
     cx.update(|window, cx| {
-        let field = cx.new(|cx| onehand_ui::kit::input::InputState::new(window, cx));
+        let field = onehand_ui::TextBox::new(window, cx, |b| b);
         let field = field.focus_handle(cx);
         let elsewhere = cx.focus_handle();
         let count = pressed.clone();
@@ -163,7 +162,6 @@ fn enter_on_a_refused_entry_keeps_the_form_and_what_was_typed(cx: &mut gpui::Tes
     use crate::shell::rig::{folder, shell};
     use crate::state::Shared;
     use gpui::BorrowAppContext as _;
-    use gpui::Focusable as _;
     use onehand_core::project::{Project, ProjectId, Projects, ProjectsDrive};
     let dir = folder("enter-refused");
     let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
@@ -187,7 +185,7 @@ fn enter_on_a_refused_entry_keeps_the_form_and_what_was_typed(cx: &mut gpui::Tes
             let into = draft.into.clone();
             // A host left blank, and a folder that names nothing inside the
             // project.
-            into.update(cx, |input, cx| input.set_value("../out", window, cx));
+            into.set_value("../out", window, cx);
             draft.host.clone().focus_handle(cx).focus(window, cx);
         })
     });
@@ -200,7 +198,7 @@ fn enter_on_a_refused_entry_keeps_the_form_and_what_was_typed(cx: &mut gpui::Tes
         (
             draft.is_some(),
             draft.and_then(|draft| draft.error.clone()),
-            draft.map(|draft| draft.into.read(cx).value().to_string()),
+            draft.map(|draft| draft.into.value(cx).to_string()),
         )
     });
     assert!(kept, "the form stays");

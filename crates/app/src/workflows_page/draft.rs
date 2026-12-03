@@ -1,6 +1,5 @@
-use gpui::{App, AppContext as _, Entity, Focusable as _, Window};
+use gpui::{App, Window};
 use onehand_core::workflow::{self as core, GateKind, Place, StepKind, StepSpec, Template};
-use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -18,10 +17,10 @@ const PROMPT_MAX_ROWS: usize = 24;
 pub struct WorkflowDraft {
     pub file: Option<PathBuf>,
     pub original: Template,
-    pub name: Entity<InputState>,
-    pub description: Entity<InputState>,
-    pub misses: Entity<InputState>,
-    pub timeout: Entity<InputState>,
+    pub name: onehand_ui::TextBox,
+    pub description: onehand_ui::TextBox,
+    pub misses: onehand_ui::TextBox,
+    pub timeout: onehand_ui::TextBox,
     pub place: Place,
     pub steps: Vec<StepDraft>,
     /// The one step open under its row, if any.
@@ -75,15 +74,15 @@ impl Kind {
 /// points at are all kept whatever the kind, so switching kinds and back
 /// loses nothing typed.
 pub struct StepDraft {
-    pub id: Entity<InputState>,
-    pub label: Entity<InputState>,
+    pub id: onehand_ui::TextBox,
+    pub label: onehand_ui::TextBox,
     pub kind: Kind,
-    pub prompt: Entity<TextareaState>,
+    pub prompt: onehand_ui::TextArea,
     pub gates: Vec<GateKind>,
     pub keep_answer: bool,
     /// The mode an agent step's visits run in; empty, the run's own. Typed,
     /// or set by picking one the agent offers.
-    pub mode: Entity<InputState>,
+    pub mode: onehand_ui::TextBox,
     /// An agent step's options picked from what the agent offers, by id.
     pub picked: BTreeMap<String, String>,
     /// The agent an agent step runs on, by name; `None`, the run's own.
@@ -91,27 +90,27 @@ pub struct StepDraft {
     pub agent: Option<String>,
     /// An agent step's other options, typed, a row each: the option's id,
     /// its value.
-    pub options: Vec<(Entity<InputState>, Entity<InputState>)>,
-    pub command: Entity<InputState>,
+    pub options: Vec<(onehand_ui::TextBox, onehand_ui::TextBox)>,
+    pub command: onehand_ui::TextBox,
     /// How long status checks are waited on.
-    pub wait: Entity<InputState>,
+    pub wait: onehand_ui::TextBox,
     /// How long a command step's command may run, as typed; empty, the
     /// default.
-    pub timeout: Entity<InputState>,
+    pub timeout: onehand_ui::TextBox,
     /// The step a command or status checks go back to, an approval
     /// approves, or a review reviews, by id.
     pub target: String,
     /// The step a review sends back to, by id; empty, the one it reviews.
     pub reject: String,
     /// How many runs may hold the step at once, as typed; empty, no limit.
-    pub limit: Entity<InputState>,
+    pub limit: onehand_ui::TextBox,
 }
 
 impl StepDraft {
     pub(super) fn new(spec: &StepSpec, window: &mut Window, cx: &mut App) -> Self {
         let input = |text: &str, window: &mut Window, cx: &mut App| {
             let text = text.to_string();
-            cx.new(|cx| InputState::new(window, cx).default_value(text))
+            onehand_ui::TextBox::new(window, cx, |b| b.default_value(text))
         };
         let mut wait = core::DEFAULT_WAIT;
         let mut timeout = "";
@@ -230,9 +229,8 @@ impl StepDraft {
             id: input(&spec.id, window, cx),
             label: input(&spec.label, window, cx),
             kind,
-            limit: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("No limit")
+            limit: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("No limit")
                     .default_value(spec.limit.map(|n| n.to_string()).unwrap_or_default())
             }),
             agent: spec.agent().map(str::to_string),
@@ -240,32 +238,27 @@ impl StepDraft {
             // written, from a paragraph to most of a screen, and scrolls past
             // that. Only one step is open at a time, so its height pushes
             // nothing a person is reading.
-            prompt: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .auto_grow(PROMPT_MIN_ROWS, PROMPT_MAX_ROWS)
+            prompt: onehand_ui::TextArea::new(window, cx, |b| {
+                b.auto_grow(PROMPT_MIN_ROWS, PROMPT_MAX_ROWS)
                     .default_value(prompt)
             }),
             gates,
             keep_answer,
-            mode: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("Empty: the run's mode")
-                    .default_value(mode)
+            mode: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("Empty: the run's mode").default_value(mode)
             }),
             picked,
             options: options
                 .into_iter()
                 .map(|(id, value)| option_row(&id, &value, window, cx))
                 .collect(),
-            command: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("Empty: the project's check command")
+            command: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder("Empty: the project's check command")
                     .default_value(command.to_string())
             }),
             wait: input(wait, window, cx),
-            timeout: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder(format!("Empty: {}", core::DEFAULT_COMMAND_TIMEOUT))
+            timeout: onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder(format!("Empty: {}", core::DEFAULT_COMMAND_TIMEOUT))
                     .default_value(timeout.to_string())
             }),
             target: target.to_string(),
@@ -276,7 +269,7 @@ impl StepDraft {
     /// Add an empty option row at the end, the keyboard on its id.
     pub(super) fn add_option(&mut self, window: &mut Window, cx: &mut App) {
         let row = option_row("", "", window, cx);
-        let focus = row.0.read(cx).focus_handle(cx);
+        let focus = row.0.focus_handle(cx);
         window.focus(&focus, cx);
         self.options.push(row);
     }
@@ -285,38 +278,30 @@ impl StepDraft {
     pub(super) fn option_texts(&self, cx: &App) -> Vec<(String, String)> {
         self.options
             .iter()
-            .map(|(id, value)| {
-                (
-                    id.read(cx).value().to_string(),
-                    value.read(cx).value().to_string(),
-                )
-            })
+            .map(|(id, value)| (id.value(cx).to_string(), value.value(cx).to_string()))
             .collect()
     }
 
     pub(super) fn to_spec(&self, cx: &App) -> StepSpec {
-        let command = self.command.read(cx).value().trim().to_string();
-        let (mode, options) = settings_of(
-            &self.mode.read(cx).value(),
-            &self.picked,
-            &self.option_texts(cx),
-        );
+        let command = self.command.value(cx).trim().to_string();
+        let (mode, options) =
+            settings_of(&self.mode.value(cx), &self.picked, &self.option_texts(cx));
         StepSpec {
-            id: self.id.read(cx).value().trim().to_string(),
-            label: self.label.read(cx).value().trim().to_string(),
-            limit: self.limit.read(cx).value().trim().parse().ok(),
+            id: self.id.value(cx).trim().to_string(),
+            label: self.label.value(cx).trim().to_string(),
+            limit: self.limit.value(cx).trim().parse().ok(),
             kind: match self.kind {
                 Kind::Review => StepKind::Review {
                     of: self.target.clone(),
                     on_reject: (!self.reject.is_empty() && self.reject != self.target)
                         .then(|| self.reject.clone()),
                     agent: self.agent.clone(),
-                    prompt: self.prompt.read(cx).value().to_string(),
+                    prompt: self.prompt.value(cx).to_string(),
                     mode,
                     options,
                 },
                 Kind::Agent => StepKind::Agent {
-                    prompt: self.prompt.read(cx).value().to_string(),
+                    prompt: self.prompt.value(cx).to_string(),
                     gates: self.gates.clone(),
                     keep_answer: self.keep_answer,
                     mode,
@@ -324,7 +309,7 @@ impl StepDraft {
                     agent: self.agent.clone(),
                 },
                 Kind::Command => {
-                    let timeout = self.timeout.read(cx).value().trim().to_string();
+                    let timeout = self.timeout.value(cx).trim().to_string();
                     StepKind::Command {
                         command: (!command.is_empty()).then_some(command),
                         on_fail: self.target.clone(),
@@ -338,7 +323,7 @@ impl StepDraft {
                 Kind::PullRequest => StepKind::PullRequest,
                 Kind::StatusChecks => StepKind::StatusChecks {
                     on_fail: self.target.clone(),
-                    wait: self.wait.read(cx).value().trim().to_string(),
+                    wait: self.wait.value(cx).trim().to_string(),
                 },
             },
         }
@@ -355,7 +340,7 @@ impl WorkflowDraft {
         cx: &mut App,
     ) -> Self {
         let input = |text: String, window: &mut Window, cx: &mut App| {
-            cx.new(|cx| InputState::new(window, cx).default_value(text))
+            onehand_ui::TextBox::new(window, cx, |b| b.default_value(text))
         };
         Self {
             file,
@@ -401,8 +386,8 @@ impl WorkflowDraft {
             let rows = step.option_texts(cx);
             for at in adoptable(&rows, &step.picked, &offer).into_iter().rev() {
                 let (id_field, value_field) = &step.options[at];
-                if id_field.read(cx).focus_handle(cx).is_focused(window)
-                    || value_field.read(cx).focus_handle(cx).is_focused(window)
+                if id_field.focus_handle(cx).is_focused(window)
+                    || value_field.focus_handle(cx).is_focused(window)
                 {
                     continue;
                 }
@@ -417,7 +402,7 @@ impl WorkflowDraft {
     /// The template this form describes, or why the allowance of misses does
     /// not read as a number.
     pub fn to_template(&self, cx: &App) -> Result<Template, String> {
-        let misses = self.misses.read(cx).value().trim().to_string();
+        let misses = self.misses.value(cx).trim().to_string();
         let misses = misses
             .parse()
             .map_err(|_| format!("the misses allowed, `{misses}`, is not a whole number"))?;
@@ -425,11 +410,11 @@ impl WorkflowDraft {
             schema_version: 1,
             id: self.original.id.clone(),
             version: self.original.version,
-            name: self.name.read(cx).value().trim().to_string(),
-            description: self.description.read(cx).value().trim().to_string(),
+            name: self.name.value(cx).trim().to_string(),
+            description: self.description.value(cx).trim().to_string(),
             place: self.place,
             misses,
-            timeout: self.timeout.read(cx).value().trim().to_string(),
+            timeout: self.timeout.value(cx).trim().to_string(),
             steps: self.steps.iter().map(|step| step.to_spec(cx)).collect(),
         };
         template.schema_version = template.schema_version_needed();
@@ -460,7 +445,7 @@ impl WorkflowDraft {
         // A limit that is not a whole number reads as no limit, so it is said
         // here rather than dropped on save without a word.
         for (at, step) in self.steps.iter().enumerate() {
-            let limit = step.limit.read(cx).value().trim().to_string();
+            let limit = step.limit.value(cx).trim().to_string();
             if !limit.is_empty() && limit.parse::<u32>().is_err() {
                 problems.push((
                     Some(at),
@@ -493,7 +478,7 @@ impl WorkflowDraft {
         let taken: Vec<String> = self
             .steps
             .iter()
-            .map(|step| step.id.read(cx).value().to_string())
+            .map(|step| step.id.value(cx).to_string())
             .collect();
         let id = (1..)
             .map(|n| format!("step-{n}"))
@@ -575,13 +560,11 @@ fn option_row(
     value: &str,
     window: &mut Window,
     cx: &mut App,
-) -> (Entity<InputState>, Entity<InputState>) {
+) -> (onehand_ui::TextBox, onehand_ui::TextBox) {
     let input = |placeholder: &'static str, text: &str, window: &mut Window, cx: &mut App| {
         let text = text.to_string();
-        cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(placeholder)
-                .default_value(text)
+        onehand_ui::TextBox::new(window, cx, |b| {
+            b.placeholder(placeholder).default_value(text)
         })
     };
     (

@@ -1,11 +1,10 @@
 use super::Shell;
 use super::storage::pick_folder;
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
+use gpui::{App, BorrowAppContext as _, Context, Window};
 use onehand_core::project::{MadeBy, Worktree};
 use onehand_core::workspace::{self};
 use onehand_core::worktree;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::InputState;
 use std::path::{Path, PathBuf};
 
 /// A worktree being set up: which project is being split, where its second
@@ -166,8 +165,7 @@ impl Shell {
         };
         let label = self.window.workspace.roots[root_idx].label.clone();
         self.remember_focus(window, cx);
-        self.worktree_branch
-            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.worktree_branch.set_value("", window, cx);
         // Where the project puts its worktrees, set on its page; beside the
         // repository with none.
         let parent = crate::projects::of(&root, cx).and_then(|project| project.worktree_parent);
@@ -249,8 +247,7 @@ impl Shell {
             return;
         };
         self.remember_focus(window, cx);
-        self.branch_input
-            .update(cx, |state, cx| state.set_value(&from, window, cx));
+        self.branch_input.set_value(&from, window, cx);
         self.branch_draft = Some(BranchDraft {
             form: Draft::new(root),
             from,
@@ -263,7 +260,7 @@ impl Shell {
         self.branch_draft.as_ref()
     }
 
-    pub fn branch_input(&self) -> &Entity<InputState> {
+    pub fn branch_input(&self) -> &onehand_ui::TextBox {
         &self.branch_input
     }
 
@@ -291,7 +288,7 @@ impl Shell {
             return;
         }
         let (root, from) = (draft.root.clone(), draft.from.clone());
-        let name = self.branch_input.read(cx).value().trim().to_string();
+        let name = self.branch_input.value(cx).trim().to_string();
         if name == from {
             self.branch_draft = None;
             cx.notify();
@@ -355,7 +352,7 @@ impl Shell {
         self.worktree_draft.as_ref()
     }
 
-    pub fn worktree_branch(&self) -> &Entity<InputState> {
+    pub fn worktree_branch(&self) -> &onehand_ui::TextBox {
         &self.worktree_branch
     }
 
@@ -367,7 +364,7 @@ impl Shell {
     /// more thing to keep in step with a field being typed into.
     pub fn worktree_target(&self, cx: &App) -> Option<PathBuf> {
         let draft = self.worktree_draft.as_ref()?;
-        let branch = self.worktree_branch.read(cx).value();
+        let branch = self.worktree_branch.value(cx);
         let branch = branch.trim();
         if branch.is_empty() {
             return None;
@@ -441,7 +438,7 @@ impl Shell {
         if draft.busy {
             return;
         }
-        let branch = self.worktree_branch.read(cx).value().trim().to_string();
+        let branch = self.worktree_branch.value(cx).trim().to_string();
         if let Err(why) = worktree::validate_branch(&branch) {
             if let Some(draft) = self.worktree_draft.as_mut() {
                 draft.refuse(why.to_string());
@@ -564,8 +561,7 @@ impl Shell {
     pub fn begin_rename(&mut self, uid: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.remember_focus(window, cx);
         let current = self.chat.read(cx).custom_title(uid, cx).unwrap_or_default();
-        self.rename_input
-            .update(cx, |state, cx| state.set_value(current, window, cx));
+        self.rename_input.set_value(current, window, cx);
         self.renaming = Some(uid);
         self.rename_input.focus_handle(cx).focus(window, cx);
         cx.notify();
@@ -576,7 +572,7 @@ impl Shell {
         let Some(uid) = self.renaming.take() else {
             return;
         };
-        let title = self.rename_input.read(cx).value().to_string();
+        let title = self.rename_input.value(cx).to_string();
         self.chat.update(cx, |pane, cx| {
             pane.rename(uid, &title, cx);
         });
@@ -615,14 +611,14 @@ impl Shell {
             return;
         };
         self.remember_focus(window, cx);
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
+        let input = onehand_ui::TextBox::new(window, cx, |b| b.default_value(name));
         input.focus_handle(cx).focus(window, cx);
         self.project_rename = Some((id, input));
         cx.notify();
     }
 
     /// The field of the project rename dialog, while it is up.
-    pub(crate) fn project_rename_input(&self) -> Option<&Entity<InputState>> {
+    pub(crate) fn project_rename_input(&self) -> Option<&onehand_ui::TextBox> {
         self.project_rename.as_ref().map(|(_, input)| input)
     }
 
@@ -632,7 +628,7 @@ impl Shell {
         let Some((id, input)) = self.project_rename.take() else {
             return;
         };
-        let name = input.read(cx).value().to_string();
+        let name = input.value(cx).to_string();
         let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
             shared.projects.rename(&id, &name)
         });

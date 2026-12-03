@@ -26,7 +26,7 @@ pub(super) fn ask_take(
         AskRow::Custom => {
             let state = session.read(cx).ask_input(idx, field).cloned();
             if let Some(state) = state {
-                let handle = state.read(cx).focus_handle(cx);
+                let handle = state.focus_handle(cx);
                 window.focus(&handle, cx);
                 session.update(cx, |s, cx| {
                     if let Some(rows) = s.chat().ask_at(idx).map(|item| item.row_count(field)) {

@@ -3,7 +3,7 @@
 
 use super::Shell;
 use crate::state::Shared;
-use gpui::{AppContext as _, Context, Entity, SharedString, Window};
+use gpui::{Context, SharedString, Window};
 use onehand_core::preflight;
 use onehand_core::task::drive::Lane;
 use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
@@ -11,7 +11,6 @@ use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
 use onehand_core::worktree;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::path::PathBuf;
 
 /// The launcher's fields, while it is on screen.
@@ -21,9 +20,9 @@ pub struct WorkflowLauncher {
     pub project: String,
     /// The template picked, by position among those on offer.
     pub template: usize,
-    pub title: Entity<InputState>,
-    pub body: Entity<TextareaState>,
-    pub instructions: Entity<TextareaState>,
+    pub title: onehand_ui::TextBox,
+    pub body: onehand_ui::TextArea,
+    pub instructions: onehand_ui::TextArea,
     /// Why the last press of *Run* did not start anything.
     pub error: Option<String>,
     /// A worktree is being made for the run.
@@ -100,13 +99,15 @@ impl Shell {
                 .is_ok_and(|t| workflow.is_none_or(|id| t.id == id))
         };
         let template = entries.iter().position(named).unwrap_or(0);
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("What to do, in a line"));
-        let body = cx.new(|cx| {
-            TextareaState::new(window, cx).placeholder("The details: what is wrong, what is wanted")
+        let title =
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("What to do, in a line"));
+        let body = onehand_ui::TextArea::new(window, cx, |b| {
+            b.placeholder("The details: what is wrong, what is wanted")
         });
-        let instructions = cx
-            .new(|cx| TextareaState::new(window, cx).placeholder("Optional: asked of every step"));
-        title.update(cx, |input, cx| input.focus(window, cx));
+        let instructions = onehand_ui::TextArea::new(window, cx, |b| {
+            b.placeholder("Optional: asked of every step")
+        });
+        title.focus(window, cx);
         self.workflow_launcher = Some(WorkflowLauncher {
             root,
             project: project.to_string(),
@@ -499,15 +500,15 @@ fn launcher_workflow(launcher: &WorkflowLauncher, cx: &gpui::App) -> Result<Temp
 
 /// The brief the launcher's fields say, as typed so far.
 pub(crate) fn brief(
-    title: &Entity<InputState>,
-    body: &Entity<TextareaState>,
-    instructions: &Entity<TextareaState>,
+    title: &onehand_ui::TextBox,
+    body: &onehand_ui::TextArea,
+    instructions: &onehand_ui::TextArea,
     cx: &gpui::App,
 ) -> Brief {
-    let instructions = instructions.read(cx).value().trim().to_string();
+    let instructions = instructions.value(cx).trim().to_string();
     Brief {
-        title: title.read(cx).value().trim().to_string(),
-        body: body.read(cx).value().trim().to_string(),
+        title: title.value(cx).trim().to_string(),
+        body: body.value(cx).trim().to_string(),
         instructions: (!instructions.is_empty()).then_some(instructions),
         closes: None,
     }

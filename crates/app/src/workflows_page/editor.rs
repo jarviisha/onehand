@@ -154,7 +154,7 @@ pub(super) fn editor(
         .v_flex()
         .child(head_row(
             handle,
-            match draft.name.read(cx).value().trim() {
+            match draft.name.value(cx).trim() {
                 "" => "Untitled".into(),
                 name => SharedString::from(name.to_string()),
             },

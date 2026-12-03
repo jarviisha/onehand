@@ -4,8 +4,8 @@
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::task::work::list::{Filters, Listed};
 use onehand_ui::Icon;
@@ -15,7 +15,6 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::input::InputState;
 use onehand_ui::page_search;
 use onehand_ui::{
     ControlSize, action, badge, choice, menu_below, menu_item, neutral_tint, picker, tint,
@@ -36,7 +35,7 @@ impl IssuesView {
         filters: &Filters,
         projects: &[(PathBuf, SharedString)],
         labels: Vec<String>,
-        query: &Entity<InputState>,
+        query: &onehand_ui::TextBox,
         cx: &mut Context<Self>,
     ) -> (AnyElement, AnyElement) {
         let project = {

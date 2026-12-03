@@ -9,7 +9,7 @@ use onehand_ui::{Tall as _, TallLabel as _};
 pub struct Editor {
     editing: Option<usize>,
     focus: gpui::FocusHandle,
-    input: Entity<InputState>,
+    input: onehand_ui::TextBox,
     /// Why the keys typed were refused, said under the field they are in.
     error: Option<String>,
 }
@@ -19,7 +19,7 @@ impl Editor {
         Self {
             editing: None,
             focus: cx.focus_handle(),
-            input: cx.new(|cx| InputState::new(window, cx).placeholder("ctrl-shift-j")),
+            input: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("ctrl-shift-j")),
             error: None,
         }
     }
@@ -28,9 +28,8 @@ impl Editor {
         self.editing = Some(index);
         self.error = None;
         let value = COMMANDS[index].keys(&Shared::global(cx).keymap).join(" ");
-        self.input
-            .update(cx, |input, cx| input.set_value(value, window, cx));
-        self.input.read(cx).focus_handle(cx).focus(window, cx);
+        self.input.set_value(value, window, cx);
+        self.input.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 
@@ -47,7 +46,7 @@ impl Editor {
         if reset {
             overrides.remove(command.id);
         } else {
-            let keys = typed_keys(&self.input.read(cx).value());
+            let keys = typed_keys(&self.input.value(cx));
             overrides.insert(command.id.to_string(), keys);
         }
         let existing: Vec<_> = cx.key_bindings().borrow().bindings().cloned().collect();

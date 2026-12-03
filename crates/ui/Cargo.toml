@@ -9,6 +9,11 @@ license = "MIT OR Apache-2.0"
 name = "onehand_ui"
 path = "src/lib.rs"
 
+[features]
+# What a test in another crate drives a box with: a word composed as an input
+# method composes it.
+test-support = []
+
 [dependencies]
 onehand-core = { path = "../core" }
 gpui.workspace = true

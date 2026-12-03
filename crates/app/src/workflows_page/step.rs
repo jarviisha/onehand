@@ -10,6 +10,7 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div,
 };
+use onehand_ui::Locked as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -130,9 +131,9 @@ fn step_row(
         false => crate::theme::meta_ink(cx),
     };
     let danger = crate::theme::status_ink(cx).danger;
-    let label = step.label.read(cx).value().trim().to_string();
+    let label = step.label.value(cx).trim().to_string();
     let name = match label.is_empty() {
-        true => step.id.read(cx).value().trim().to_string(),
+        true => step.id.value(cx).trim().to_string(),
         false => label,
     };
     #[expect(
@@ -239,15 +240,15 @@ pub(super) fn step_panel(
     let earlier: Vec<Earlier> = draft.steps[..i]
         .iter()
         .map(|step| Earlier {
-            id: step.id.read(cx).value().trim().to_string(),
+            id: step.id.value(cx).trim().to_string(),
             agent: step.kind == Kind::Agent,
             keeps: step.keep_answer,
         })
         .collect();
     let earlier = &earlier[..];
-    let label = step.label.read(cx).value().trim().to_string();
+    let label = step.label.value(cx).trim().to_string();
     let name = match label.is_empty() {
-        true => step.id.read(cx).value().trim().to_string(),
+        true => step.id.value(cx).trim().to_string(),
         false => label,
     };
     let kind_trigger = onehand_ui::picker(
@@ -357,19 +358,19 @@ pub(super) fn step_panel(
         .child(div().flex_1().min_w(NAME_MIN).child(field(
             "Id",
             None,
-            text_input(&step.id, cx).tall().disabled(shipped),
+            text_input(&step.id, cx).tall().locked(shipped),
             cx,
         )))
         .child(div().flex_1().min_w(NAME_MIN).child(field(
             "Label",
             None,
-            text_input(&step.label, cx).tall().disabled(shipped),
+            text_input(&step.label, cx).tall().locked(shipped),
             cx,
         )))
         .child(div().flex_none().w(LIMIT_W).child(field(
             "Limit",
             None,
-            text_input(&step.limit, cx).tall().disabled(shipped),
+            text_input(&step.limit, cx).tall().locked(shipped),
             cx,
         )));
 
@@ -493,7 +494,7 @@ pub(super) fn step_panel(
                         .gap_2()
                         .child(
                             text_area(&step.prompt, cx)
-                                .disabled(shipped)
+                                .locked(shipped)
                                 .when(shipped, |area| area.bg(onehand_ui::disabled_field_fill(cx))),
                         )
                         .child(div().h_flex().justify_end().child(open_larger)),
@@ -554,14 +555,14 @@ pub(super) fn step_panel(
                     col.child(field(
                         "Command",
                         about("Run by onehand in the work, through sh"),
-                        text_input(&step.command, cx).tall().disabled(shipped),
+                        text_input(&step.command, cx).tall().locked(shipped),
                         cx,
                     ))
                     .child(field(
                         "Timeout",
                         // The default is the field's placeholder, from core.
                         about("Such as 30m or 2h, or none; the default when empty"),
-                        text_input(&step.timeout, cx).tall().disabled(shipped),
+                        text_input(&step.timeout, cx).tall().locked(shipped),
                         cx,
                     ))
                 })
@@ -569,7 +570,7 @@ pub(super) fn step_panel(
                     col.child(field(
                         "Wait at most",
                         about("Such as 45m or 2h; passing all, the pull request leaves draft"),
-                        text_input(&step.wait, cx).tall().disabled(shipped),
+                        text_input(&step.wait, cx).tall().locked(shipped),
                         cx,
                     ))
                 })

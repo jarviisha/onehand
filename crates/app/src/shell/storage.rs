@@ -1,12 +1,11 @@
 use super::Shell;
 use super::boot::open_or_focus;
 use crate::state::Shared;
-use gpui::{App, BorrowAppContext, Context, Entity};
+use gpui::{App, BorrowAppContext, Context};
 use onehand_core::config::recents::{Effect as RecentsEffect, Input, Listed, Signal};
 use onehand_core::config::{WorkspaceConfig, WorkspaceLoad};
 use onehand_core::workspace::{self, Workspace};
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::InputState;
 use onehand_ui::kit::notification::Notification;
 use std::path::Path;
 
@@ -110,7 +109,7 @@ impl Shell {
     }
 
     /// The conversation-rename field, for the dialog that edits it.
-    pub fn rename_input(&self) -> &Entity<InputState> {
+    pub fn rename_input(&self) -> &onehand_ui::TextBox {
         &self.rename_input
     }
 
@@ -122,7 +121,7 @@ impl Shell {
             .is_some_and(|uid| self.chat.read(cx).custom_title(uid, cx).is_some())
     }
 
-    pub fn workspace_name_input(&self) -> &Entity<InputState> {
+    pub fn workspace_name_input(&self) -> &onehand_ui::TextBox {
         &self.workspace_name
     }
 

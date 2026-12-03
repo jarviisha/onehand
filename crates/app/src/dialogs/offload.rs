@@ -7,7 +7,6 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::{Shell, offload_refusal};
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::workspace::HostName;
@@ -27,11 +26,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
     let declared = crate::state::Shared::global(cx).settings.hosts.clone();
     let refusal = match &sending {
         Some(_) => Some("Sending the code".to_string()),
-        None => offload_refusal(
-            &host.read(cx).value(),
-            shell.busy_here(&draft.root, cx),
-            &declared,
-        ),
+        None => offload_refusal(&host.value(cx), shell.busy_here(&draft.root, cx), &declared),
     };
     let title = format!("Offload {} to a host", draft.label);
     // What it does while it does it: a first copy of a big project takes a
@@ -46,7 +41,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
     let weak = cx.entity().downgrade();
     let on_branch = draft.on_branch;
     // The branch named as it will be, from what *Host* says now.
-    let typed = host.read(cx).value().trim().to_string();
+    let typed = host.value(cx).trim().to_string();
     let branch = match typed.is_empty() {
         true => "a branch of its own".to_string(),
         false => onehand_core::host::offload::branch::branch_for(&HostName(typed)),

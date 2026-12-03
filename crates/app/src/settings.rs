@@ -7,14 +7,13 @@
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, Div, Entity, FocusHandle, InteractiveElement,
+    AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::config::{AgentSpec, Preset};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::input::InputState;
 
 mod agents;
 pub(crate) mod hosts;
@@ -38,10 +37,10 @@ pub struct AgentDraft {
     pub editing: Option<usize>,
     /// The built-in agent this is, or `None` for one written out in full.
     pub kind: Option<Preset>,
-    pub name: Entity<InputState>,
-    pub command: Entity<InputState>,
-    pub args: Entity<InputState>,
-    pub env: Entity<InputState>,
+    pub name: onehand_ui::TextBox,
+    pub command: onehand_ui::TextBox,
+    pub args: onehand_ui::TextBox,
+    pub env: onehand_ui::TextBox,
     /// The adapter version of the entry being edited, which the form has no
     /// field for and so must not drop.
     version: Option<String>,
@@ -52,10 +51,10 @@ impl AgentDraft {
         let mut draft = Self {
             editing: None,
             kind: None,
-            name: cx.new(|cx| InputState::new(window, cx)),
-            command: cx.new(|cx| InputState::new(window, cx).placeholder("gemini")),
-            args: cx.new(|cx| InputState::new(window, cx).placeholder("--experimental-acp")),
-            env: cx.new(|cx| InputState::new(window, cx)),
+            name: onehand_ui::TextBox::new(window, cx, |b| b),
+            command: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("gemini")),
+            args: onehand_ui::TextBox::new(window, cx, |b| b.placeholder("--experimental-acp")),
+            env: onehand_ui::TextBox::new(window, cx, |b| b),
             version: None,
         };
         draft.set_kind(Some(Preset::ClaudeCode), window, cx);
@@ -74,7 +73,7 @@ impl AgentDraft {
             None => ("Gemini".to_string(), "NAME=value".to_string()),
         };
         for (field, hint) in [(&self.name, name), (&self.env, env)] {
-            field.update(cx, |s, cx| s.set_placeholder(hint, window, cx));
+            field.set_placeholder(hint, window, cx);
         }
     }
 
@@ -94,7 +93,7 @@ impl AgentDraft {
             (&self.args, spec.args_line()),
             (&self.env, onehand_core::config::join_args(&env)),
         ] {
-            field.update(cx, |s, cx| s.set_value(value, window, cx));
+            field.set_value(value, window, cx);
         }
     }
 
@@ -104,14 +103,14 @@ impl AgentDraft {
         self.set_kind(Some(Preset::ClaudeCode), window, cx);
         self.version = None;
         for field in [&self.name, &self.command, &self.args, &self.env] {
-            field.update(cx, |s, cx| s.set_value("", window, cx));
+            field.set_value("", window, cx);
         }
     }
 
     /// The spec this form describes, or why it cannot be saved yet: the
     /// sentence Save refuses with.
     pub fn to_spec(&self, cx: &App) -> Result<AgentSpec, &'static str> {
-        let value = |field: &Entity<InputState>| field.read(cx).value().to_string();
+        let value = |field: &onehand_ui::TextBox| field.value(cx).to_string();
         // Every other entry's name: the one being edited may keep its own.
         let taken = crate::state::Shared::global(cx)
             .settings

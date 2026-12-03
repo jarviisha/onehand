@@ -2,9 +2,8 @@
 //! the schedule they say.
 
 use super::SchedulesPage;
-use gpui::{App, AppContext as _, Context, Entity, Window};
+use gpui::{App, Context, Window};
 use onehand_core::schedule::{self, Missed, Overlap, Quick, Schedule, Starts};
-use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -53,26 +52,26 @@ pub(crate) struct ScheduleDraft {
     /// The schedule as it was opened; `None` for a new one.
     pub(super) original: Option<Schedule>,
     pub(super) id: String,
-    pub(super) name: Entity<InputState>,
+    pub(super) name: onehand_ui::TextBox,
     pub(super) project: Option<PathBuf>,
     /// A session with a prompt, or else a workflow on a brief. What was
     /// typed for the other is kept until the schedule is saved.
     pub(super) prompt_kind: bool,
-    pub(super) prompt: Entity<TextareaState>,
+    pub(super) prompt: onehand_ui::TextArea,
     pub(super) workflow: Option<String>,
-    pub(super) title: Entity<InputState>,
-    pub(super) body: Entity<TextareaState>,
+    pub(super) title: onehand_ui::TextBox,
+    pub(super) body: onehand_ui::TextArea,
     pub(super) agent: Option<String>,
     pub(super) mode: Option<String>,
     pub(super) options: BTreeMap<String, String>,
     pub(super) tools: Vec<String>,
-    pub(super) labels: Entity<InputState>,
+    pub(super) labels: onehand_ui::TextBox,
     pub(super) when: WhenKind,
-    pub(super) hours: Entity<InputState>,
-    pub(super) minute: Entity<InputState>,
-    pub(super) time: Entity<InputState>,
+    pub(super) hours: onehand_ui::TextBox,
+    pub(super) minute: onehand_ui::TextBox,
+    pub(super) time: onehand_ui::TextBox,
     pub(super) weekday: u8,
-    pub(super) expr: Entity<InputState>,
+    pub(super) expr: onehand_ui::TextBox,
     pub(super) missed: Missed,
     pub(super) overlap: Overlap,
     pub(super) on: bool,
@@ -113,10 +112,8 @@ impl ScheduleDraft {
         cx: &mut Context<SchedulesPage>,
     ) -> Self {
         let mut input = |text: &str, hint: &'static str| {
-            let state = cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder(hint)
-                    .default_value(text.to_string())
+            let state = onehand_ui::TextBox::new(window, cx, |b| {
+                b.placeholder(hint).default_value(text.to_string())
             });
             onehand_ui::on_typed(&state, cx, |_, _, cx| cx.notify()).detach();
             state
@@ -155,10 +152,8 @@ impl ScheduleDraft {
             None => WhenKind::Expression,
         };
         let mut area = |text: &str| {
-            let state = cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .auto_grow(4, 16)
-                    .default_value(text.to_string())
+            let state = onehand_ui::TextArea::new(window, cx, |b| {
+                b.auto_grow(4, 16).default_value(text.to_string())
             });
             onehand_ui::on_typed(&state, cx, |_, _, cx| cx.notify()).detach();
             state
@@ -199,8 +194,8 @@ impl ScheduleDraft {
 
     /// The expression the form says, or why it says none.
     pub(super) fn when_expr(&self, cx: &App) -> Result<String, String> {
-        let text = |state: &Entity<InputState>| state.read(cx).value().trim().to_string();
-        let number = |state: &Entity<InputState>, what: &str, max: u8| {
+        let text = |state: &onehand_ui::TextBox| state.value(cx).trim().to_string();
+        let number = |state: &onehand_ui::TextBox, what: &str, max: u8| {
             text(state)
                 .parse::<u8>()
                 .ok()
@@ -250,8 +245,8 @@ impl ScheduleDraft {
 
     /// The schedule the form says, kept fields of the one opened carried.
     pub(super) fn schedule(&self, cx: &App) -> Schedule {
-        let text = |state: &Entity<InputState>| state.read(cx).value().trim().to_string();
-        let area = |state: &Entity<TextareaState>| state.read(cx).value().trim().to_string();
+        let text = |state: &onehand_ui::TextBox| state.value(cx).trim().to_string();
+        let area = |state: &onehand_ui::TextArea| state.value(cx).trim().to_string();
         let starts = match self.prompt_kind {
             true => Starts::Prompt {
                 prompt: area(&self.prompt),

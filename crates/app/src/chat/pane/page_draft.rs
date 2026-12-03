@@ -6,13 +6,13 @@
 use super::{ChatPane, ChatPaneEvent, StartIn};
 use crate::chat::composer::Draft;
 use crate::controls::text_input;
-use gpui::Focusable as _;
 use gpui::InteractiveElement as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
 use onehand_ui::Layout;
+use onehand_ui::Locked as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
@@ -97,7 +97,7 @@ impl ChatPane {
         let Some(root) = self.page_root() else {
             return;
         };
-        let branch = self.page_branch.read(cx).value().to_string();
+        let branch = self.page_branch.value(cx).to_string();
         let kept = self.page_drafts.entry(root).or_default();
         kept.text = draft;
         kept.branch = branch;
@@ -183,8 +183,7 @@ impl ChatPane {
         };
         self.composer
             .update(cx, |composer, cx| composer.restore_draft(text, window, cx));
-        self.page_branch
-            .update(cx, |input, cx| input.set_value(branch, window, cx));
+        self.page_branch.set_value(branch, window, cx);
     }
 
     /// Pick where the page on screen starts its session, and which agent
@@ -240,8 +239,7 @@ impl ChatPane {
         if self.page_root().as_deref() == Some(root) {
             self.composer
                 .update(cx, |composer, cx| composer.clear(window, cx));
-            self.page_branch
-                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.page_branch.set_value("", window, cx);
         }
         cx.notify();
     }
@@ -261,7 +259,7 @@ impl ChatPane {
             .page_drafts
             .get(&root)
             .and_then(|kept| kept.continuing.clone());
-        let branch = self.page_branch.read(cx).value().trim().to_string();
+        let branch = self.page_branch.value(cx).trim().to_string();
         let agent = self.page_agent(&root, cx);
         let kept = self.page_drafts.entry(root.clone()).or_default();
         kept.failure = None;
@@ -408,7 +406,7 @@ impl ChatPane {
             return Some(block.hint().into());
         }
         if kept.is_some_and(|kept| kept.start == StartIn::NewWorktree) {
-            let branch = self.page_branch.read(cx).value();
+            let branch = self.page_branch.value(cx);
             if let Err(why) = onehand_core::worktree::validate_branch(branch.trim()) {
                 return Some(why.into());
             }
@@ -502,7 +500,7 @@ impl ChatPane {
         let failure = kept.and_then(|kept| kept.failure.clone());
         let ink = crate::theme::status_ink(cx);
         let muted = cx.palette().muted_foreground;
-        let branch = self.page_branch.read(cx).value().trim().to_string();
+        let branch = self.page_branch.value(cx).trim().to_string();
         let invalid = (start == StartIn::NewWorktree && !branch.is_empty())
             .then(|| onehand_core::worktree::validate_branch(&branch).err())
             .flatten();
@@ -522,7 +520,7 @@ impl ChatPane {
                         .debug_selector(|| "page-branch".into())
                         .w(BRANCH_FIELD_W)
                         .min_w_0()
-                        .child(text_input(&self.page_branch, cx).disabled(locked)),
+                        .child(text_input(&self.page_branch, cx).locked(locked)),
                 )
             });
         let (cards, cost) = self.page_cards_chip(root, cx).unzip();
@@ -712,9 +710,7 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.page_branch.update(cx, |input, cx| {
-            input.set_value(branch.to_string(), window, cx)
-        });
+        self.page_branch.set_value(branch.to_string(), window, cx);
     }
 
     /// Why the last send from `root`'s page started nothing.

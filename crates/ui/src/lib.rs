@@ -50,7 +50,9 @@ pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
 pub use field::{
-    Typed, disabled_field_fill, field, on_typed, on_typed_in, search_input, text_area, text_input,
+    AreaField, BoxEvent, CodeBuffer, Field, FieldEscape, INPUT_CONTEXT, OnFieldEscape, TextArea,
+    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, disabled_field_fill,
+    field, on_typed, on_typed_in, search_input, text_area, text_input,
 };
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{

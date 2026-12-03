@@ -431,9 +431,7 @@ mod lifecycle {
             cx.update(|window, cx| {
                 pane.update(cx, |pane, cx| {
                     pane.composer.update(cx, |composer, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.set_value(text, window, cx))
+                        composer.state.set_value(text, window, cx)
                     });
                     pane.submit(window, cx);
                 })

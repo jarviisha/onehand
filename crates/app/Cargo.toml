@@ -67,6 +67,8 @@ rfd = "0.15"
 notify-rust = "4"
 
 [dev-dependencies]
+# Words typed and composed into a box, as a person and an input method put them.
+onehand-ui = { path = "../ui", features = ["test-support"] }
 # `TestAppContext`, to drive the Workbench panel the way the shell does.
 gpui = { workspace = true, features = ["test-support"] }
 # Native renderer comparison fixture: selection and scroll transitions.

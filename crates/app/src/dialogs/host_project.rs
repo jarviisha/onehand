@@ -9,7 +9,6 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::shell::{Browse, Shell, Way};
-use gpui::Focusable as _;
 use gpui::SharedString;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -200,15 +199,13 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let refusal = match (&waiting, busy, way) {
         (Some(_), _, _) => Some(WAITING),
         (None, true, _) => Some(ATTACHING),
-        (None, false, Way::Folder) => add_refusal(&host.read(cx).value(), &folder.read(cx).value()),
-        (None, false, Way::Clone) => clone_refusal(
-            &host.read(cx).value(),
-            &repo.read(cx).value(),
-            &folder.read(cx).value(),
-        ),
+        (None, false, Way::Folder) => add_refusal(&host.value(cx), &folder.value(cx)),
+        (None, false, Way::Clone) => {
+            clone_refusal(&host.value(cx), &repo.value(cx), &folder.value(cx))
+        }
     };
     let declared = crate::state::Shared::global(cx).settings.hosts.clone();
-    let only_builds = builds_only(&host.read(cx).value(), &declared).map(SharedString::from);
+    let only_builds = builds_only(&host.value(cx), &declared).map(SharedString::from);
     let refusal = refusal.map(SharedString::from).or(only_builds.clone());
     let (folder_label, folder_about) = match way {
         Way::Folder => ("Folder", "The project's folder on that host, from /"),
@@ -233,7 +230,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let (choices, more_hosts) = host_choices(draft.aliases.clone(), shell.used_hosts(), &declared);
     let shell = cx.entity().downgrade();
     let waits = waiting.is_some();
-    let browse_refusal = browse_refusal(&host.read(cx).value(), busy, draft.waiting.is_some())
+    let browse_refusal = browse_refusal(&host.value(cx), busy, draft.waiting.is_some())
         .map(SharedString::from)
         .or(only_builds);
     let browsing = draft.browse.as_ref().is_some_and(|browse| browse.loading);

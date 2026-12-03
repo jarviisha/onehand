@@ -49,8 +49,7 @@ pub(super) fn when_section(
                         if kind == WhenKind::Expression
                             && let Ok(expr) = d.when_expr(cx)
                         {
-                            d.expr
-                                .update(cx, |state, cx| state.set_value(expr, window, cx));
+                            d.expr.set_value(expr, window, cx);
                         }
                         d.when = kind;
                     }

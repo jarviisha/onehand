@@ -24,11 +24,10 @@
 //! `Esc` needs none of that: the input propagates an escape it has no use for,
 //! and the pane catches the action on its way out.
 
-use gpui::{App, AppContext, Context, Entity, IntoElement, Render, Subscription, Window, div};
+use gpui::{App, Context, IntoElement, Render, Subscription, Window, div};
 use gpui::{Bounds, Pixels};
 use onehand_core::attachment::{AttachmentSnapshot, AttachmentSource, StagedAttachment};
 use onehand_core::completion::ActiveTrigger;
-use onehand_ui::kit::input::TextareaState;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -127,12 +126,12 @@ impl Draft {
 }
 
 /// Where `text` ends, as the line and the character column a caret takes.
-fn end_of(text: &str) -> onehand_ui::kit::input::Position {
+fn end_of(text: &str) -> (u32, u32) {
     let last = text.rsplit('\n').next().unwrap_or_default();
-    onehand_ui::kit::input::Position {
-        line: text.matches('\n').count() as u32,
-        character: last.chars().count() as u32,
-    }
+    (
+        text.matches('\n').count() as u32,
+        last.chars().count() as u32,
+    )
 }
 
 /// Which row the highlight is actually on, given how many rows there are.
@@ -186,7 +185,7 @@ pub enum BranchAct {
 impl gpui::EventEmitter<ComposerEvent> for Composer {}
 
 pub struct Composer {
-    pub state: Entity<TextareaState>,
+    pub state: onehand_ui::TextArea,
     /// The live `@`/`/` trigger, recomputed on every edit.
     trigger: Option<ActiveTrigger>,
     /// What the composer last put in the box itself, so the box changing to
@@ -250,9 +249,8 @@ pub struct Composer {
 
 impl Composer {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let state = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(1, 8)
+        let state = onehand_ui::TextArea::new(window, cx, |b| {
+            b.auto_grow(1, 8)
                 // Enter is the composer's own key, not the buffer's.
                 //
                 // A textarea's default is that Enter inserts a newline and
@@ -273,7 +271,7 @@ impl Composer {
         });
 
         let subscription = onehand_ui::on_typed(&state, cx, |composer: &mut Self, state, cx| {
-            let text = state.read(cx).value().to_string();
+            let text = state.value(cx).to_string();
             // What the composer put in itself is not typing: a picker it
             // opened beside the write would close on it.
             if composer
@@ -283,7 +281,7 @@ impl Composer {
             {
                 return;
             }
-            let caret = state.read(cx).cursor();
+            let caret = state.cursor(cx);
             composer.retrigger(&text, caret, cx);
         });
 
@@ -319,17 +317,16 @@ impl Composer {
     }
 
     pub fn text(&self, cx: &App) -> String {
-        self.state.read(cx).value().to_string()
+        self.state.value(cx).to_string()
     }
 
     /// Note what the box holds now as the composer's own write.
     fn wrote(&mut self, cx: &App) {
-        self.written = Some(self.state.read(cx).value().to_string());
+        self.written = Some(self.state.value(cx).to_string());
     }
 
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.state
-            .update(cx, |state, cx| state.set_value("", window, cx));
+        self.state.set_value("", window, cx);
         self.wrote(cx);
         self.trigger = None;
         self.set_overlay(None);
@@ -354,12 +351,10 @@ impl Composer {
     /// Put a set-aside draft back, the caret after its last character.
     pub fn restore_draft(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
         let end = end_of(&draft.text);
-        self.state.update(cx, |state, cx| {
-            state.set_value(&draft.text, window, cx);
-            // Setting a value puts the caret back at the start, which would
-            // have the next word typed in front of what was written.
-            state.set_cursor_position(end, window, cx);
-        });
+        self.state.set_value(&draft.text, window, cx);
+        // Setting a value puts the caret back at the start, which would
+        // have the next word typed in front of what was written.
+        self.state.set_cursor(end.0, end.1, window, cx);
         self.wrote(cx);
         self.attachments = draft.attachments;
         cx.notify();
@@ -382,8 +377,7 @@ impl Composer {
         } else {
             format!("{}\n{current}", queued.text)
         };
-        self.state
-            .update(cx, |state, cx| state.set_value(&text, window, cx));
+        self.state.set_value(&text, window, cx);
         self.wrote(cx);
         let mut attachments = queued.attachments;
         attachments.append(&mut self.attachments);
@@ -453,7 +447,7 @@ impl Composer {
             (self.overlay != Some(Overlay::Attachments)).then_some(Overlay::Attachments),
         );
         self.selected = 0;
-        self.state.update(cx, |state, cx| state.focus(window, cx));
+        self.state.focus(window, cx);
         cx.notify();
     }
 

@@ -8,13 +8,12 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, AppContext as _, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
+use gpui::{App, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::TextareaState;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -137,17 +136,18 @@ pub(crate) fn open_review(
 /// it, back to be done again, with what to change. Once the run no longer
 /// waits there, sending is refused in place, keeping the note.
 pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App) {
-    let note =
-        cx.new(|cx| TextareaState::new(window, cx).placeholder("What should be done differently?"));
-    note.update(cx, |input, cx| input.focus(window, cx));
+    let note = onehand_ui::TextArea::new(window, cx, |b| {
+        b.placeholder("What should be done differently?")
+    });
+    note.focus(window, cx);
     let changed = Rc::new(Cell::new(false));
     window.open_dialog(cx, move |dialog, _, cx| {
         // Built again on every frame, so the refusal follows the typing.
-        let empty = note.read(cx).value().trim().is_empty();
+        let empty = note.value(cx).trim().is_empty();
         let send = {
             let (note, approval, changed) = (note.clone(), approval.clone(), changed.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                let text = note.read(cx).value().trim().to_string();
+                let text = note.value(cx).trim().to_string();
                 if text.is_empty() {
                     return;
                 }

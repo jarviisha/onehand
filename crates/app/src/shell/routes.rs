@@ -4,9 +4,8 @@
 
 use super::Shell;
 use super::confirm::Confirm;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Focusable as _, Window};
+use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::workspace::RoutedCommand;
-use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::path::{Path, PathBuf};
 
 /// The form's fields, for the project at `root`.
@@ -16,9 +15,9 @@ pub(crate) struct RouteDraft {
     /// The command being changed, as it was when the form opened; none for
     /// one being added.
     pub(crate) editing: Option<RoutedCommand>,
-    pub(crate) words: Entity<InputState>,
+    pub(crate) words: onehand_ui::TextBox,
     /// One path a line.
-    pub(crate) artifacts: Entity<TextareaState>,
+    pub(crate) artifacts: onehand_ui::TextArea,
     /// What the last *Add* or *Save* ran into, until the next one.
     pub(crate) error: Option<String>,
 }
@@ -109,12 +108,9 @@ impl Shell {
             None => Default::default(),
         };
         self.remember_focus(window, cx);
-        let words = cx.new(|cx| InputState::new(window, cx).default_value(words));
-        let artifacts = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(3, 10)
-                .default_value(artifacts)
-        });
+        let words = onehand_ui::TextBox::new(window, cx, |b| b.default_value(words));
+        let artifacts =
+            onehand_ui::TextArea::new(window, cx, |b| b.auto_grow(3, 10).default_value(artifacts));
         words.focus_handle(cx).focus(window, cx);
         self.route_draft = Some(RouteDraft {
             root,
@@ -136,9 +132,7 @@ impl Shell {
     ) {
         if let Some(draft) = self.route_draft.as_mut() {
             draft.error = None;
-            draft
-                .words
-                .update(cx, |input, cx| input.set_value(words, window, cx));
+            draft.words.set_value(words, window, cx);
             cx.notify();
         }
     }
@@ -156,10 +150,7 @@ impl Shell {
             return;
         };
         let (root, editing) = (draft.root.clone(), draft.editing.clone());
-        let read = RoutedCommand::parse(
-            &draft.words.read(cx).value(),
-            &draft.artifacts.read(cx).value(),
-        );
+        let read = RoutedCommand::parse(&draft.words.value(cx), &draft.artifacts.value(cx));
         let Some(id) = self.project_of_row(&root) else {
             return;
         };

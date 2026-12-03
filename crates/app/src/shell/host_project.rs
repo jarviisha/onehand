@@ -7,7 +7,7 @@ use super::confirm::Confirm;
 use crate::dialogs::{add_refusal, busy_body, clone_refusal, clone_target};
 use crate::hosts::{self, HostFailure};
 pub(crate) use browse::Browse;
-use gpui::{App, AppContext as _, Context, Entity, Focusable as _, Subscription, Task, Window};
+use gpui::{App, Context, Subscription, Task, Window};
 use onehand_core::config::builds_only;
 use onehand_core::host::client::HostConn;
 use onehand_core::host::drive::Landing;
@@ -17,7 +17,6 @@ use onehand_core::host::waits::{Want, landed_on};
 use onehand_core::host::wire::HostSession;
 use onehand_core::workspace::HostName;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::InputState;
 use std::path::{Path, PathBuf};
 
 /// The add-a-project-on-a-host form, while it is up. `Some` on the shell is
@@ -28,11 +27,11 @@ use std::path::{Path, PathBuf};
 pub(crate) struct HostProjectDraft {
     /// Which way the project comes: a folder already there, or a clone.
     pub(crate) way: Way,
-    pub(crate) host: Entity<InputState>,
+    pub(crate) host: onehand_ui::TextBox,
     /// *Folder*, or in a clone *Into*: the folder the clone is made in.
-    pub(crate) folder: Entity<InputState>,
+    pub(crate) folder: onehand_ui::TextBox,
     /// The repository a clone is of.
-    pub(crate) repo: Entity<InputState>,
+    pub(crate) repo: onehand_ui::TextBox,
     /// What the last *Add* ran into. Cleared by the next keystroke, because
     /// the reader has started answering it.
     pub(crate) error: Option<String>,
@@ -134,9 +133,9 @@ impl Shell {
             return;
         }
         self.remember_focus(window, cx);
-        let host = cx.new(|cx| InputState::new(window, cx));
-        let folder = cx.new(|cx| InputState::new(window, cx));
-        let repo = cx.new(|cx| InputState::new(window, cx));
+        let host = onehand_ui::TextBox::new(window, cx, |b| b);
+        let folder = onehand_ui::TextBox::new(window, cx, |b| b);
+        let repo = onehand_ui::TextBox::new(window, cx, |b| b);
         // Every keystroke redraws: *Add* refuses until the fields say enough.
         // One typed into *Host* drops the folder list, another host's.
         let typing = [(&host, true), (&folder, false), (&repo, false)].map(|(input, is_host)| {
@@ -216,9 +215,9 @@ impl Shell {
         if draft.busy() {
             return;
         }
-        let host = draft.host.read(cx).value().trim().to_string();
-        let folder = draft.folder.read(cx).value().trim().to_string();
-        let repo = draft.repo.read(cx).value().trim().to_string();
+        let host = draft.host.value(cx).trim().to_string();
+        let folder = draft.folder.value(cx).trim().to_string();
+        let repo = draft.repo.value(cx).trim().to_string();
         // A host declared as one that only builds is never attached to.
         if builds_only(&host, &crate::state::Shared::global(cx).settings.hosts).is_some() {
             return;
@@ -301,9 +300,7 @@ impl Shell {
         // and the failure was about the names before.
         draft.drop_browse();
         draft.error = None;
-        draft
-            .host
-            .update(cx, |input, cx| input.set_value(host, window, cx));
+        draft.host.set_value(host, window, cx);
         cx.notify();
     }
 

@@ -154,9 +154,7 @@ impl Composer {
                     // The whole field's area takes the caret, not only its
                     // first line.
                     .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
-                        composer
-                            .state
-                            .update(cx, |state, cx| state.focus(window, cx));
+                        composer.state.focus(window, cx);
                     }))
                     // Claimed only while a list is open, because this is what
                     // takes the arrow keys away from the caret: with nothing to

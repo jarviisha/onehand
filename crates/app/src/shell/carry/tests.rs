@@ -100,7 +100,7 @@ fn a_failed_write_puts_the_name_back(cx: &mut TestAppContext) {
         let shell = shell.read(cx);
         (
             shell.window.workspace.name.clone(),
-            shell.workspace_name.read(cx).value().to_string(),
+            shell.workspace_name.value(cx).to_string(),
         )
     });
     assert_eq!((name.as_str(), field.as_str()), ("Workspace", "Workspace"));

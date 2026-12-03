@@ -11,7 +11,6 @@ use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::controls::text_input;
 use crate::shell::Shell;
-use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
@@ -169,7 +168,7 @@ use onehand_ui::field;
 pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.rename_input().clone();
     let resettable = shell.rename_is_override(cx);
-    let empty = input.read(cx).value().trim().is_empty();
+    let empty = input.value(cx).trim().is_empty();
 
     Dialog::new(cx)
         .close_button(false)
@@ -244,7 +243,7 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(input) = shell.project_rename_input().cloned() else {
         return Dialog::new(cx);
     };
-    let empty = input.read(cx).value().trim().is_empty();
+    let empty = input.value(cx).trim().is_empty();
     Dialog::new(cx)
         .close_button(false)
         .on_ok(enter_presses(

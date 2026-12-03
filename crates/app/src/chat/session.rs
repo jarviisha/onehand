@@ -18,7 +18,6 @@ use onehand_core::completion;
 use onehand_core::config::AgentSpec;
 use onehand_core::host::client::HostConn;
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::input::TextareaState;
 use onehand_ui::kit::text::TextViewState;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -165,7 +164,7 @@ pub enum ChatEvent {
 /// Both are held rather than detached for the reason the pump is: they write
 /// into this session, so they have no business outliving it.
 struct AskInput {
-    state: Entity<TextareaState>,
+    state: onehand_ui::TextArea,
     _typing: Subscription,
     _keys: Subscription,
 }

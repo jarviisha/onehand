@@ -114,7 +114,7 @@ pub(in crate::workflows_page) fn editor_head(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let name = draft.name.read(cx).value().trim().to_string();
+    let name = draft.name.value(cx).trim().to_string();
     let title = if name.is_empty() {
         "Untitled".to_string()
     } else {

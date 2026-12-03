@@ -358,9 +358,7 @@ fn saved_limit(limit: Option<u32>, typed: Option<&str>, cx: &mut gpui::TestAppCo
         };
         let draft = WorkflowDraft::load(&template, None, false, window, cx);
         if let Some(text) = typed {
-            draft.steps[0]
-                .limit
-                .update(cx, |input, cx| input.set_value(text, window, cx));
+            draft.steps[0].limit.set_value(text, window, cx);
         }
         draft.to_template(cx).unwrap()
     })
@@ -391,9 +389,7 @@ fn a_limit_that_is_not_a_number_is_a_problem(cx: &mut gpui::TestAppContext) {
         let mut draft = WorkflowDraft::load(&template, None, false, window, cx);
         draft.add_step(Kind::Agent, window, cx);
         let at = draft.steps.len() - 1;
-        draft.steps[at]
-            .limit
-            .update(cx, |input, cx| input.set_value("two", window, cx));
+        draft.steps[at].limit.set_value("two", window, cx);
         let problems = draft.problem_list(cx);
         assert!(
             problems

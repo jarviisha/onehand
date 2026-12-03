@@ -338,7 +338,7 @@ impl WorkflowsPage {
         let for_board = file.is_none().then(|| self.for_board.clone()).flatten();
         // Which form this save is for: each form is made anew, with inputs of
         // its own, so its name input says which one it is.
-        let form = draft.name.entity_id();
+        let form = draft.name.id();
         self.writing = true;
         cx.notify();
         cx.spawn_in(window, async move |page, cx| {
@@ -355,9 +355,7 @@ impl WorkflowsPage {
                         // Only the form that was saved learns its file: one
                         // opened on another template meanwhile would otherwise
                         // take this file, and its next save overwrite it.
-                        if let Some(draft) =
-                            page.draft.as_mut().filter(|d| d.name.entity_id() == form)
-                        {
+                        if let Some(draft) = page.draft.as_mut().filter(|d| d.name.id() == form) {
                             draft.file = Some(path.clone());
                             draft.original = written.clone();
                             page.picked = Some(Pick::Own(path));

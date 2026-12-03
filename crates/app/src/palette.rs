@@ -14,15 +14,16 @@ use crate::state::Shared;
 use crate::tokens::{ROW_H, TITLE_SEARCH_W};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, WeakFocusHandle, Window, actions, div,
+    App, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    WeakFocusHandle, Window, actions, div,
 };
+use onehand_ui::BoxEvent;
 use onehand_ui::Icon;
 use onehand_ui::Layout as _;
+use onehand_ui::OnFieldEscape as _;
 use onehand_ui::Paint as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::{input::InputEvent, input::InputState};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 
@@ -37,7 +38,7 @@ const COMMAND_LEAD: char = '>';
 /// The field, the row the keyboard is on, and where the keyboard was before
 /// the palette took it.
 pub(crate) struct Palette {
-    input: Entity<InputState>,
+    input: onehand_ui::TextBox,
     /// Holds the field and its list: the list shows while the keyboard is
     /// anywhere in here.
     focus: FocusHandle,
@@ -54,15 +55,15 @@ pub(crate) struct Palette {
 
 impl Palette {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Shell>) -> Self {
-        let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Search sessions and projects, > for commands")
+        let input = onehand_ui::TextBox::new(window, cx, |b| {
+            b.placeholder("Search sessions and projects, > for commands")
         });
-        let _input = cx.subscribe_in(&input, window, |shell, _, event, window, cx| match event {
+        let _input = input.subscribe_in(window, cx, |shell, event, window, cx| match event {
             // Read as it is typed, below: a word an input method composes
             // sends no change.
-            InputEvent::Change => {}
-            InputEvent::PressEnter { .. } => shell.palette_take(window, cx),
-            InputEvent::Focus | InputEvent::Blur => cx.notify(),
+            BoxEvent::Change => {}
+            BoxEvent::Enter { .. } => shell.palette_take(window, cx),
+            BoxEvent::Focus | BoxEvent::Blur => cx.notify(),
         });
         let _typed = onehand_ui::on_typed(&input, cx, |shell: &mut Shell, _, cx| {
             shell.palette_mut().cursor = 0;
@@ -75,7 +76,7 @@ impl Palette {
         // than giving the keyboard back to something no longer drawn.
         let _left = cx.on_focus_out(&focus, window, |shell, _, window, cx| {
             let input = shell.palette().input.clone();
-            input.update(cx, |input, cx| input.set_value("", window, cx));
+            input.set_value("", window, cx);
             let palette = shell.palette_mut();
             palette.back = None;
             palette.cursor = 0;
@@ -170,7 +171,7 @@ fn find_places(
 impl Shell {
     /// Every hit for what the field holds, uncapped.
     fn palette_hits(&self, cx: &App) -> Vec<Hit> {
-        let query = self.palette().input.read(cx).value();
+        let query = self.palette().input.value(cx);
         if let Some(query) = query.trim_start().strip_prefix(COMMAND_LEAD) {
             let keymap = &Shared::global(cx).keymap;
             return find_commands(query)
@@ -211,7 +212,7 @@ impl Shell {
             self.palette_mut().back = back;
         }
         let input = self.palette().input.clone();
-        input.read(cx).focus_handle(cx).focus(window, cx);
+        input.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 
@@ -219,7 +220,7 @@ impl Shell {
     /// the conversation.
     fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.palette().input.clone();
-        input.update(cx, |input, cx| input.set_value("", window, cx));
+        input.set_value("", window, cx);
         match self
             .palette_mut()
             .back
@@ -280,7 +281,7 @@ pub(crate) fn palette_field(
     // No search mark, and its words a step under the bar's controls, at the
     // regular weight: the bar's quietest thing, until it is used.
     let field = onehand_ui::text_input(&palette.input, cx)
-        .cleanable(true)
+        .with_clear()
         .short()
         .text_xs()
         .font_weight(gpui::FontWeight::NORMAL)
@@ -289,7 +290,7 @@ pub(crate) fn palette_field(
         .bg(gpui::transparent_black())
         .when_some(
             crate::keymap::first_key("focus_rail_search", cx),
-            |input, key| input.suffix(onehand_ui::kit::kbd::Kbd::new(key)),
+            |input, key| input.key_at_end(key),
         );
     div()
         .debug_selector(|| "palette-field".into())
@@ -306,8 +307,8 @@ pub(crate) fn palette_field(
         .on_action(
             cx.listener(|shell: &mut Shell, _: &PaletteDown, _, cx| shell.palette_step(1, cx)),
         )
-        .on_action(cx.listener(
-            |shell: &mut Shell, _: &onehand_ui::kit::input::Escape, window, cx| {
+        .on_field_escape(cx.listener(
+            |shell: &mut Shell, _: &onehand_ui::FieldEscape, window, cx| {
                 shell.close_palette(window, cx)
             },
         ))
@@ -324,8 +325,7 @@ fn list(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
     let cursor = palette.cursor;
     let commands = palette
         .input
-        .read(cx)
-        .value()
+        .value(cx)
         .trim_start()
         .starts_with(COMMAND_LEAD);
     let rows: Vec<_> = hits

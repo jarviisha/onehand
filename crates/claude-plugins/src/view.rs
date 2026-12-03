@@ -14,7 +14,6 @@ use onehand_core::claude_plugins::drive::{Effect, Input, PluginsDrive};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Short as _;
-use onehand_ui::kit::{input::InputEvent, input::InputState};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, Refuses as _, action, choice, hint, status_ink, status_line, switch,
@@ -126,9 +125,9 @@ pub(crate) struct PluginsView {
     market: Option<String>,
     /// The marketplace search. Made on the first draw, since an input needs a
     /// window to be made in.
-    query: Option<Entity<InputState>>,
+    query: Option<onehand_ui::TextBox>,
     /// The installed list's search, made the same way.
-    installed_query: Option<Entity<InputState>>,
+    installed_query: Option<onehand_ui::TextBox>,
     filter: Filter,
     /// One focus handle per installed row, by plugin, so the rows are tab
     /// stops and a row keeps its focus across a re-list.
@@ -233,14 +232,14 @@ impl PluginsView {
         self.perform(effects, cx);
     }
 
-    fn query(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+    fn query(&mut self, window: &mut Window, cx: &mut Context<Self>) -> onehand_ui::TextBox {
         if let Some(query) = &self.query {
             return query.clone();
         }
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search the marketplaces"));
+        let query =
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("Search the marketplaces"));
         // Focus redraws, and so does what is typed, a composed word included.
-        cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        query.subscribe(cx, |_, _, cx| cx.notify()).detach();
         onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.query = Some(query.clone());
         query
@@ -250,15 +249,14 @@ impl PluginsView {
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Entity<InputState> {
+    ) -> onehand_ui::TextBox {
         if let Some(query) = &self.installed_query {
             return query.clone();
         }
         let query =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Search installed plugins"));
+            onehand_ui::TextBox::new(window, cx, |b| b.placeholder("Search installed plugins"));
         // Focus redraws, and so does what is typed, a composed word included.
-        cx.subscribe(&query, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
+        query.subscribe(cx, |_, _, cx| cx.notify()).detach();
         onehand_ui::on_typed(&query, cx, |_, _, cx| cx.notify()).detach();
         self.installed_query = Some(query.clone());
         query
@@ -358,7 +356,7 @@ impl PluginsView {
         let (controls, rows): (AnyElement, Vec<AnyElement>) =
             match self.tab {
                 Tab::Installed => {
-                    let needle = installed_query.read(cx).value().trim().to_lowercase();
+                    let needle = installed_query.value(cx).trim().to_lowercase();
                     let shown: Vec<&Plugin> = catalog
                         .installed
                         .iter()
@@ -423,7 +421,7 @@ impl PluginsView {
                     (self.installed_controls(&installed_query, catalog, cx), rows)
                 }
                 Tab::Marketplace => {
-                    let needle = query.read(cx).value().trim().to_lowercase();
+                    let needle = query.value(cx).trim().to_lowercase();
                     let matching: Vec<&Available> = catalog
                         .available
                         .iter()
@@ -529,7 +527,7 @@ impl PluginsView {
     /// only where there is more than one marketplace to choose between.
     fn market_controls(
         &self,
-        query: &Entity<InputState>,
+        query: &onehand_ui::TextBox,
         catalog: &Catalog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -620,7 +618,7 @@ impl PluginsView {
     /// back empty is a control that says nothing.
     fn installed_controls(
         &self,
-        query: &Entity<InputState>,
+        query: &onehand_ui::TextBox,
         catalog: &Catalog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -653,7 +651,7 @@ impl PluginsView {
 
 /// A list's filter bar: the search taking the free width, then its choices,
 /// wrapping under it when the dock is narrow.
-fn filter_bar(query: &Entity<InputState>, choices: Option<gpui::Div>, cx: &App) -> AnyElement {
+fn filter_bar(query: &onehand_ui::TextBox, choices: Option<gpui::Div>, cx: &App) -> AnyElement {
     div()
         .h_flex()
         .flex_wrap()

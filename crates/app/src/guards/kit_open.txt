@@ -45,15 +45,6 @@ dock::PanelId
 dock::TabGroupContext
 dock::TabGroupRenderer
 init
-input::Editor
-input::EditorState
-input::Escape
-input::InputEvent
-input::InputState
-input::InputState::new
-input::Position
-input::SelectAll
-input::TextareaState
 kbd::Kbd
 kbd::Kbd::binding_for_action
 kbd::Kbd::new

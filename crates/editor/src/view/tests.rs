@@ -82,9 +82,7 @@ fn typed(
     let state = view.read_with(cx, |view, _| view.buffers[&uid].0.clone());
     window
         .update(cx, |_, window, cx| {
-            state.update(cx, |state, cx| {
-                state.set_value(text.to_string(), window, cx)
-            })
+            state.set_value(text.to_string(), window, cx)
         })
         .unwrap();
 }
@@ -164,7 +162,7 @@ fn an_open_reads_once_and_builds_one_buffer(cx: &mut TestAppContext) {
         assert_eq!(view.drive.tabs(&root).unwrap().files().len(), 1);
         assert_eq!(view.buffers.len(), 1);
         let (state, _) = view.buffers.values().next().unwrap();
-        assert_eq!(state.read(cx).text().to_string(), "theirs");
+        assert_eq!(state.value(cx).to_string(), "theirs");
         assert_eq!(view.drive.opening(), None);
     });
     std::fs::remove_dir_all(&root).unwrap();
@@ -298,7 +296,6 @@ fn unsaved_edits_are_counted_per_project_and_go_with_it(cx: &mut TestAppContext)
 /// typed outright does: the box sends no change for it.
 #[gpui::test]
 fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
-    use gpui::EntityInputHandler as _;
     let (root, _file) = folder("compose");
     let (view, window) = mounted(cx);
     view.update(cx, |view, cx| {
@@ -321,9 +318,7 @@ fn a_word_being_composed_marks_its_buffer_unsaved(cx: &mut TestAppContext) {
     });
     assert_eq!(view.read_with(cx, |view, _| view.unsaved(&root)), 0);
     cx.update_window(window.into(), |_, window, cx| {
-        state.update(cx, |state, cx| {
-            state.replace_and_mark_text_in_range(None, "viết", None, window, cx)
-        })
+        state.compose("viết", window, cx)
     })
     .unwrap();
     cx.run_until_parked();

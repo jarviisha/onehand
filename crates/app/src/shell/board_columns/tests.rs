@@ -61,8 +61,8 @@ fn save(shell: &Entity<crate::shell::Shell>, name: &str, limit: &str, cx: &mut V
         shell.update(cx, |shell, cx| {
             let draft = shell.column_draft().expect("a form open");
             let (n, l) = (draft.name.clone(), draft.limit.clone());
-            n.update(cx, |input, cx| input.set_value(name, window, cx));
-            l.update(cx, |input, cx| input.set_value(limit, window, cx));
+            n.set_value(name, window, cx);
+            l.set_value(limit, window, cx);
             shell.save_column(window, cx);
         })
     });
