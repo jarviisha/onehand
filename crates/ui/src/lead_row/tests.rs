@@ -133,3 +133,105 @@ fn enter_on_a_lead_row_in_a_dialog_opens_the_row(cx: &mut TestAppContext) {
     assert_eq!(opened.get(), 1, "the row opens once");
     assert_eq!(confirmed.get(), 0, "the dialog's confirm stays its own");
 }
+
+struct Badged {
+    focus: FocusHandle,
+    other: FocusHandle,
+}
+
+impl Render for Badged {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let badges = |n: usize| {
+            (0..n)
+                .map(|i| crate::label_badge(format!("label-{i}"), cx))
+                .collect::<Vec<_>>()
+        };
+        div()
+            .w(rems(20.))
+            .child(
+                lead_row("badged", &self.focus, "x".repeat(80))
+                    .lead_words("2m")
+                    .badges(badges(3))
+                    .facts("2h ago"),
+            )
+            .child(lead_row("timed", &self.other, "short").lead_words("3d 4h"))
+    }
+}
+
+/// At a narrow width the facts keep their whole width, the badges give
+/// way, and the name keeps its least.
+#[gpui::test]
+fn lead_row_badges_give_way_before_the_name(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, cx| Badged {
+        focus: cx.focus_handle(),
+        other: cx.focus_handle(),
+    });
+    cx.run_until_parked();
+    let row = cx.debug_bounds("badged").expect("row");
+    let title = cx.debug_bounds("badged-title").expect("title");
+    let badges = cx.debug_bounds("badged-badges").expect("badges");
+    let facts = cx.debug_bounds("badged-facts").expect("facts");
+    assert!(facts.right() <= row.right(), "{facts:?} inside {row:?}");
+    assert!(
+        badges.right() <= facts.left(),
+        "{badges:?} before {facts:?}"
+    );
+    assert!(
+        title.right() <= badges.left(),
+        "{title:?} before {badges:?}"
+    );
+    assert!(
+        title.size.width >= px(80.),
+        "the name keeps its least: {title:?}"
+    );
+}
+
+/// A time lead holds a column of its own, so names start on one edge
+/// whatever the time says.
+#[gpui::test]
+fn a_lead_words_holds_its_column(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, cx| Badged {
+        focus: cx.focus_handle(),
+        other: cx.focus_handle(),
+    });
+    cx.run_until_parked();
+    let one = cx.debug_bounds("badged-title").expect("title");
+    let two = cx.debug_bounds("timed-title").expect("title");
+    assert_eq!(one.left(), two.left());
+}
+
+struct Narrow {
+    focus: FocusHandle,
+}
+
+impl Render for Narrow {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        div().w(rems(11.)).child(
+            lead_row("narrow", &self.focus, "x".repeat(80))
+                .lead_words("2m")
+                .facts("started 2h ago · working"),
+        )
+    }
+}
+
+/// Where the row cannot hold the name's least and its facts, the facts go
+/// whole, rather than being cut or pushing past the row's end.
+#[gpui::test]
+fn facts_that_do_not_fit_go_whole(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (_, cx) = cx.add_window_view(|_, cx| Narrow {
+        focus: cx.focus_handle(),
+    });
+    cx.run_until_parked();
+    let row = cx.debug_bounds("narrow").expect("row");
+    let title = cx.debug_bounds("narrow-title").expect("title");
+    assert!(title.right() <= row.right(), "{title:?} inside {row:?}");
+    assert!(
+        cx.debug_bounds("narrow-facts").is_none(),
+        "the facts went whole"
+    );
+}

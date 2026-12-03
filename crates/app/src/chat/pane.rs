@@ -197,6 +197,8 @@ pub struct ChatPane {
     float: Option<float::Float>,
     /// What the float takes the keys with, so Escape reaches it.
     float_focus: FocusHandle,
+    /// A tab stop for each row the resume picker can list.
+    resume_rows: Vec<FocusHandle>,
     /// The float's own scroll, kept as its subagent grows.
     float_scroll: gpui::ScrollHandle,
     /// The float was just opened and takes the keys on its next frame.
@@ -387,6 +389,7 @@ impl ChatPane {
                 focus_handle: cx.focus_handle(),
                 float: None,
                 float_focus: cx.focus_handle(),
+                resume_rows: resume_picker::focus_rows(cx),
                 float_scroll: gpui::ScrollHandle::default(),
                 focus_float: false,
                 conversations: HashMap::new(),

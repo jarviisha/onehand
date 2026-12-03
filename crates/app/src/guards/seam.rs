@@ -234,16 +234,12 @@ fn the_ui_crate_exposes_no_library_item() {
 /// The files outside the UI crate that draw a row from its parts: each holds
 /// a row builder of its own, for a row no shared builder fits.
 const ROW_BUILDERS: &[&str] = &[
-    "crates/app/src/chat/pane/project_page.rs",
-    "crates/app/src/chat/pane/resume_picker.rs",
-    "crates/app/src/dialogs/rows.rs",
     "crates/app/src/rail/row.rs",
     "crates/app/src/tasks_page/detail.rs",
     "crates/app/src/tasks_page/detail/visits.rs",
     "crates/app/src/terminal/shells.rs",
     "crates/app/src/workspace_page.rs",
     "crates/claude-plugins/src/view/rows.rs",
-    "crates/issues/src/view/detail.rs",
     "crates/issues/src/view/list/row.rs",
     "crates/issues/src/view/page/row.rs",
 ];

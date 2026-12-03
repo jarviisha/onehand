@@ -18,6 +18,7 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// How many rows each of the workspace page's two activity groups draws: the
 /// sessions and runs waiting on the user, and those working. Each holds an
@@ -69,8 +70,19 @@ pub(crate) struct WorkspacePage {
     /// Every project's past conversations, newest first, with the project each
     /// belongs to. `None` while the read is out.
     recent: Option<Vec<(PathBuf, ConvMeta)>>,
+    /// A tab stop for each row the page draws: one per session, and one
+    /// per row up to the recent list's and the issue list's caps.
+    keys: RowKeys,
     /// The read in flight, held so that a newer one drops it.
     _load: Option<gpui::Task<()>>,
+}
+
+/// The focus handles the page's rows are tab stops on, kept across frames.
+#[derive(Default)]
+struct RowKeys {
+    sessions: HashMap<u64, gpui::FocusHandle>,
+    recent: Vec<gpui::FocusHandle>,
+    issues: Vec<gpui::FocusHandle>,
 }
 
 /// What the workspace page asks of the window.
@@ -108,7 +120,33 @@ impl WorkspacePage {
             failed: Vec::new(),
             shown: Default::default(),
             recent: None,
+            keys: RowKeys::default(),
             _load: None,
+        }
+    }
+
+    /// A handle for every session listed and every row up to the caps, made
+    /// before the frame that draws them; a session gone lets its handle go.
+    fn keep_row_keys(&mut self, cx: &mut Context<Self>) {
+        let uids: HashSet<u64> = self
+            .projects
+            .iter()
+            .flat_map(|project| project.sessions.iter().map(|(uid, _)| *uid))
+            .collect();
+        let keys = &mut self.keys;
+        keys.sessions.retain(|uid, _| uids.contains(uid));
+        for uid in uids {
+            keys.sessions
+                .entry(uid)
+                .or_insert_with(|| cx.focus_handle().tab_stop(true));
+        }
+        for (list, cap) in [
+            (&mut keys.recent, PAGE_RECENT),
+            (&mut keys.issues, PAGE_ISSUES),
+        ] {
+            while list.len() < cap {
+                list.push(cx.focus_handle().tab_stop(true));
+            }
         }
     }
 
@@ -310,17 +348,16 @@ impl WorkspacePage {
                     .get(&uid)
                     .and_then(|(_, title)| title.clone())
                     .unwrap_or_else(|| fallback.to_string());
-                let row = crate::dialogs::mark_row(
-                    ("workspace-session", uid as usize),
-                    crate::rail::signal_mark(signal, cx),
-                    title,
-                    format!("{} · {}", project.label, signal.word()),
-                    cx,
-                )
-                .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
-                    cx.emit(WorkspacePageEvent::ShowSession { uid, window: here });
-                }))
-                .into_any_element();
+                let Some(focus) = page.keys.sessions.get(&uid) else {
+                    continue;
+                };
+                let row = onehand_ui::lead_row(format!("workspace-session-{uid}"), focus, title)
+                    .lead(onehand_ui::mark_slot(crate::rail::signal_mark(signal, cx)))
+                    .facts(format!("{} · {}", project.label, signal.word()))
+                    .opens(Rc::new(cx.listener(move |_: &mut Self, _, _, cx| {
+                        cx.emit(WorkspacePageEvent::ShowSession { uid, window: here });
+                    })))
+                    .into_any_element();
                 match signal {
                     // Moves on by itself, as a running one does.
                     SessionSignal::Busy | SessionSignal::HostWait | SessionSignal::HostLost => {
@@ -336,21 +373,23 @@ impl WorkspacePage {
         // A list card says what it holds when it holds nothing, rather than
         // leaving a gap: the activity cards stay put whether or not anything is
         // running, so the page keeps one shape from one look to the next.
+        // `total` is how many there are, of which `rows` may hold fewer.
         let list = |title: &'static str,
                     rows: Vec<gpui::AnyElement>,
+                    total: usize,
                     cap: usize,
                     cut: fn(usize) -> onehand_ui::Cut,
                     empty: &'static str| {
-            let count = rows.len();
             onehand_ui::list_box(title)
                 .rows(rows.into_iter().take(cap))
                 .empty(empty)
-                .cut(cut(count.saturating_sub(cap)))
+                .cut(cut(total.saturating_sub(cap)))
         };
         let (waiting_n, working_n) = (waiting.len(), working.len());
         let waiting = list(
             "Waiting on you",
             waiting,
+            waiting_n,
             PAGE_ACTIVE,
             onehand_ui::Cut::more,
             "Nothing is waiting on you",
@@ -359,6 +398,7 @@ impl WorkspacePage {
         let working = list(
             "Working",
             working,
+            working_n,
             PAGE_ACTIVE,
             onehand_ui::Cut::more,
             "Nothing is running",
@@ -469,41 +509,41 @@ impl WorkspacePage {
         // is left out: it is on the rail, and resuming it again would put the
         // same conversation in two sessions.
         let open: &HashSet<String> = &open;
-        let recent: Vec<gpui::AnyElement> = page
-            .recent
-            .iter()
-            .flatten()
-            .filter(|(_, meta)| !open.contains(&meta.session_id))
+        let resumable = || {
+            page.recent
+                .iter()
+                .flatten()
+                .filter(|(_, meta)| !open.contains(&meta.session_id))
+        };
+        let recent_total = resumable().count();
+        let recent: Vec<gpui::AnyElement> = resumable()
+            .zip(&page.keys.recent)
             .enumerate()
-            .map(|(i, (root, meta))| {
+            .map(|(i, ((root, meta), focus))| {
                 let (root, agent, archive) = (
                     root.clone(),
                     SharedString::from(meta.agent.clone()),
                     meta.dir.clone(),
                 );
                 let (ran_in, session) = (meta.root.clone(), meta.session_id.clone());
-                crate::dialogs::page_row(
-                    ("workspace-recent", i),
-                    rel_time(now, meta.updated),
-                    meta.title.clone(),
-                    format!("{} · {}", page.label_of(&root), meta.agent),
-                    cx,
-                )
-                .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
-                    cx.emit(WorkspacePageEvent::ResumeIn {
-                        root: root.clone(),
-                        agent: agent.clone(),
-                        archive: archive.clone(),
-                        ran_in: ran_in.clone(),
-                        session: session.clone(),
-                    });
-                }))
-                .into_any_element()
+                onehand_ui::lead_row(format!("workspace-recent-{i}"), focus, meta.title.clone())
+                    .lead_words(rel_time(now, meta.updated))
+                    .facts(format!("{} · {}", page.label_of(&root), meta.agent))
+                    .opens(Rc::new(cx.listener(move |_: &mut Self, _, _, cx| {
+                        cx.emit(WorkspacePageEvent::ResumeIn {
+                            root: root.clone(),
+                            agent: agent.clone(),
+                            archive: archive.clone(),
+                            ran_in: ran_in.clone(),
+                            session: session.clone(),
+                        });
+                    })))
+                    .into_any_element()
             })
             .collect();
         // A section, not a box: a list read down the page, which the boxes
         // above set apart from the rest.
-        let recent_n = page.recent.is_some().then_some(recent.len());
+        let recent_n = page.recent.is_some().then_some(recent_total);
         let held = onehand_ui::wait::hold(
             gpui::SharedString::from(format!("{}-workspace-recent", cx.entity_id())),
             page.recent.is_none(),
@@ -513,6 +553,7 @@ impl WorkspacePage {
         let recent = list(
             "Recent conversations",
             recent,
+            recent_total,
             PAGE_RECENT,
             onehand_ui::Cut::earlier,
             "No past conversations to pick up",
@@ -559,25 +600,27 @@ impl WorkspacePage {
             .rows
             .iter()
             .filter(|_| !held)
+            .zip(&page.keys.issues)
             .enumerate()
-            .map(|(i, row)| {
+            .map(|(i, (row, focus))| {
                 let (root, number) = (row.root.clone(), row.number);
                 let trailing = page.label_of(&row.root);
-                crate::dialogs::issue_row(
-                    ("workspace-issue", i),
-                    row.reference.clone().unwrap_or_else(|| "Draft".to_string()),
-                    row.title.clone(),
-                    &row.labels,
-                    trailing,
-                    cx,
-                )
-                .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
-                    cx.emit(WorkspacePageEvent::OpenIssue {
-                        root: root.clone(),
-                        number,
-                    });
-                }))
-                .into_any_element()
+                onehand_ui::lead_row(format!("workspace-issue-{i}"), focus, row.title.clone())
+                    .lead_words(row.reference.clone().unwrap_or_else(|| "Draft".to_string()))
+                    .badges(
+                        row.labels
+                            .iter()
+                            .take(3)
+                            .map(|label| onehand_ui::label_badge(label.clone(), cx)),
+                    )
+                    .facts(trailing)
+                    .opens(Rc::new(cx.listener(move |_: &mut Self, _, _, cx| {
+                        cx.emit(WorkspacePageEvent::OpenIssue {
+                            root: root.clone(),
+                            number,
+                        });
+                    })))
+                    .into_any_element()
             })
             .collect();
         let (closed, left_out) = (page.shown.closed, page.shown.left_out);
@@ -654,6 +697,7 @@ impl WorkspacePage {
 
 impl Render for WorkspacePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.keep_row_keys(cx);
         self.page(window, cx)
     }
 }

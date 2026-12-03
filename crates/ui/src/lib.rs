@@ -46,6 +46,7 @@ mod toggle;
 pub mod tokens;
 mod tooltip;
 pub mod wait;
+mod whole;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use boxes::{ListBox, card_title, list_box, page_card, ruled};
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};

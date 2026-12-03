@@ -91,7 +91,7 @@ fn rows(n: usize, cx: &mut VisualTestContext) -> Vec<(Bounds<Pixels>, Bounds<Pix
         .map(|i| {
             (
                 bounds(cx, selector(format!("home-row-{i}"))),
-                bounds(cx, selector(format!("home-more-{i}"))),
+                bounds(cx, selector(format!("home-row-{i}-slot"))),
             )
         })
         .collect()
@@ -249,115 +249,51 @@ fn drawn(text: &str, size: Pixels, cx: &mut VisualTestContext) -> Pixels {
     })
 }
 
-/// Whether a row's facts at `facts` show in its middle at `middle`: on its
-/// first line, not on the one out of sight.
-fn shown(facts: Bounds<Pixels>, middle: Bounds<Pixels>) -> bool {
-    facts.top() + SLACK < middle.bottom()
-}
-
+/// A past conversation's row under strain: one line high at every width and
+/// zoom, its facts whole at its end or gone whole, its name cut before them
+/// and never under its least, its `⋯` inside it.
 #[gpui::test]
-fn a_rows_facts_stand_whole_or_not_at_all(_: &mut TestAppContext) {
+fn a_rows_facts_stand_whole_beside_its_cut_name(_: &mut TestAppContext) {
     each_page(
         "strain-home-facts",
         913_100,
-        |zoom, factor, title, continued, cx| {
+        |zoom, factor, title, _, cx| {
             let rem = cx.update(|window, _| window.rem_size() * factor);
-            let (least, line) = (
-                // A short title's least is its own whole width.
-                super::TITLE_LEAST.to_pixels(rem).min(drawn(
-                    title,
-                    crate::tokens::CHROME_TEXT.to_pixels(rem),
-                    cx,
-                )),
-                onehand_ui::tokens::ROW_H.to_pixels(rem),
-            );
-            // What it continued keeps its words whole, the ellipsis after them.
-            // counted a character at a time, as the cut counts it.
-            let earlier_least: Pixels = "Continued from…"
-                .chars()
-                .map(|c| drawn(&c.to_string(), rems(0.75).to_pixels(rem), cx))
-                .sum();
+            let line = onehand_ui::tokens::ROW_H.to_pixels(rem);
+            // The name's least, the row's own: a short one's whole width.
+            let least = rems(5.).to_pixels(rem).min(drawn(
+                title,
+                crate::tokens::CHROME_TEXT.to_pixels(rem),
+                cx,
+            ));
             width(cx, WIDE);
-            let whole = bounds(cx, "home-facts-0").size.width;
-            assert!(
-                shown(bounds(cx, "home-facts-0"), bounds(cx, "home-middle-0")),
-                "a row's facts are not shown in a wide pane at {zoom}%"
-            );
+            let whole = bounds(cx, "home-row-0-facts").size.width;
             for w in ROW_WIDTHS {
                 width(cx, w);
-                let (row, middle, named, text, facts, more) = (
-                    bounds(cx, "home-row-0"),
-                    bounds(cx, "home-middle-0"),
-                    bounds(cx, "home-title-0"),
-                    bounds(cx, "home-title-text-0"),
-                    bounds(cx, "home-facts-0"),
-                    bounds(cx, "home-more-0"),
-                );
-                assert_inside(more, row, &format!("the row's ⋯ at {w:?}, {zoom}%"));
-                // One line high, whatever it wrapped out of sight.
+                let (row, named) = (bounds(cx, "home-row-0"), bounds(cx, "home-row-0-title"));
                 assert!(
                     same(row.size.height, line),
                     "a row stands {:?} high, not one line's {line:?}, at {w:?}, {zoom}%",
                     row.size.height
                 );
-                assert!(
-                    named.size.width + SLACK >= least.min(middle.size.width),
-                    "the title is down to {named:?} under its least {least:?} at {w:?}, {zoom}%"
-                );
-                // That the second line is out of sight is the middle's clip,
-                // which bounds cannot read: a picture holds it.
-                if shown(facts, middle) {
-                    // While the facts stand, the title's own words keep their
-                    // least, whatever it continued takes beside them.
-                    assert!(
-                        text.size.width + SLACK >= least,
-                        "the title's words are down to {text:?} under {least:?} beside its facts at {w:?}, {zoom}%"
-                    );
-                    assert_inside(facts, middle, &format!("a row's facts at {w:?}, {zoom}%"));
+                assert_inside(named, row, &format!("the row's name at {w:?}, {zoom}%"));
+                if let Some(facts) = cx.debug_bounds("home-row-0-facts") {
                     assert!(
                         same(facts.size.width, whole),
                         "a row's facts are drawn at {facts:?}, narrower than their words' {whole:?}, at {w:?}, {zoom}%"
                     );
                     assert!(
-                        same(facts.right(), middle.right()),
-                        "a row's facts leave its end at {w:?}, {zoom}%"
+                        facts.left() + SLACK >= named.right(),
+                        "the facts run over the name at {w:?}, {zoom}%"
                     );
-                    assert!(
-                        facts.left() >= named.right(),
-                        "the facts run over the title"
-                    );
-                    assert!(
-                        (facts.center().y - named.center().y).abs() <= px(1.),
-                        "a row's facts stand off its title's line at {w:?}, {zoom}%"
-                    );
-                } else {
-                    assert!(
-                        facts.top() + SLACK >= middle.bottom(),
-                        "a row's facts are partly in sight at {w:?}, {zoom}%: {facts:?} in {middle:?}"
-                    );
+                    assert_inside(facts, row, &format!("the row's facts at {w:?}, {zoom}%"));
                 }
-                // What it continued is never cut inside "Continued from": it
-                // is out of sight or as wide as its words.
-                if continued {
-                    let earlier = bounds(cx, "home-continued-0");
-                    let drawn_here = earlier.top() + SLACK < middle.bottom();
-                    assert!(
-                        !drawn_here || earlier.size.width + SLACK >= earlier_least,
-                        "what {title:?} continued is cut to {earlier:?} under its words' {earlier_least:?} at {w:?}, {zoom}%"
-                    );
-                }
-                // A short title leaves its facts room beside it even in the
-                // narrowest pane; any other is cut to its least there first.
-                if w == NARROWEST && title == SHORT && !continued && zoom == "100" {
-                    assert!(
-                        shown(facts, middle),
-                        "a short title's facts are not shown in the narrowest pane"
-                    );
-                } else if w == NARROWEST && title != SHORT {
-                    assert!(
-                        !shown(facts, middle),
-                        "a row's facts are shown in the narrowest pane at {zoom}%"
-                    );
+                assert!(
+                    named.size.width + SLACK >= least,
+                    "the name is down to {named:?} under its least {least:?} at {w:?}, {zoom}%"
+                );
+                if let Some(more) = cx.debug_bounds("home-row-0-slot") {
+                    assert_inside(more, row, &format!("the row's ⋯ at {w:?}, {zoom}%"));
                 }
             }
         },

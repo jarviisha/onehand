@@ -21,7 +21,7 @@ use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
-    ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,
+    ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker,
     status_ink, tab_chip,
 };
 use priority::{priority, priority_icon, priority_name};
@@ -605,6 +605,14 @@ fn on_link(
     }
 }
 
+/// The focus handles for the files an issue's body names, one per row the
+/// list draws.
+pub(super) fn file_rows(cx: &mut App) -> Vec<gpui::FocusHandle> {
+    (0..FILES_SHOWN)
+        .map(|_| cx.focus_handle().tab_stop(true))
+        .collect()
+}
+
 /// The files the body names, under it: each once, in the order it names them,
 /// a row pressed to open in the editor. `None` for a body that names none.
 fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyElement> {
@@ -623,30 +631,24 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
             .pb_3()
             .child(div().font_semibold().child("Files it names"))
             .child(
-                div()
-                    .v_flex()
-                    .children(
-                        files
-                            .into_iter()
-                            .take(FILES_SHOWN)
-                            .enumerate()
-                            .map(|(i, path)| {
-                                let open = path.clone();
-                                row(false, cx)
-                                    .id(("issue-file", i))
-                                    .h_flex()
-                                    .items_center()
-                                    .min_w_0()
-                                    .text_size(CODE_TEXT)
-                                    .font_family(mono.clone())
-                                    .child(div().min_w_0().truncate().child(path))
-                                    .on_click(cx.listener(
+                div().v_flex().children(
+                    files
+                        .into_iter()
+                        .zip(cx.entity().read(cx).file_rows.clone())
+                        .enumerate()
+                        .map(|(i, (path, focus))| {
+                            let open = path.clone();
+                            // A path, in the code face its row inherits.
+                            div().text_size(CODE_TEXT).font_family(mono.clone()).child(
+                                onehand_ui::lead_row(format!("issue-file-{i}"), &focus, path)
+                                    .opens(std::rc::Rc::new(cx.listener(
                                         move |view, _: &ClickEvent, window, cx| {
                                             view.open_path(&open, window, cx)
                                         },
-                                    ))
-                            }),
-                    ),
+                                    ))),
+                            )
+                        }),
+                ),
             )
             .children(onehand_ui::cut_line(
                 &onehand_ui::Cut::more(left_out).of(onehand_ui::Noun::new("file", "files")),

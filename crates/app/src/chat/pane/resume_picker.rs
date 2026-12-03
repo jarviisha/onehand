@@ -6,12 +6,12 @@ use crate::chat::conversation::Conversation;
 use crate::controls::Short as _;
 use crate::tokens::PAGE_NARROW;
 use gpui::{
-    App, Context, Div, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, div,
+    App, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div,
 };
 use onehand_core::chat::ConvMeta;
 use onehand_ui::Layout;
-use onehand_ui::Paint;
+use std::rc::Rc;
 
 /// How many past conversations a session's resume picker offers before the
 /// older ones are counted instead.
@@ -68,34 +68,32 @@ impl ChatPane {
                             .w_full()
                             .min_h_0()
                             .overflow_y_scroll()
-                            .child(
-                                div().v_flex().gap_3().children(
-                                    past.into_iter().take(RESUME_ROWS).enumerate().map(
-                                        |(i, meta)| {
-                                            // The agent is not named here: this picker belongs to a
-                                            // session that already has one, and every row in it was
-                                            // run by that same agent.
-                                            let subtitle = format!(
-                                                "{} · {} items",
-                                                rel_time(now, meta.updated),
-                                                meta.item_count
-                                            );
-                                            conversation_card(
-                                                ("resume", i),
-                                                meta.title.clone().into(),
-                                                subtitle.into(),
-                                                cx,
-                                            )
-                                            .on_click(
-                                                cx.listener(move |pane: &mut Self, _, _, cx| {
-                                                    let meta = pane.choices_of(uid).get(i).cloned();
-                                                    pane.start(uid, meta, cx);
-                                                }),
-                                            )
-                                        },
-                                    ),
+                            .child(div().v_flex().children(
+                                past.into_iter().zip(&self.resume_rows).enumerate().map(
+                                    |(i, (meta, focus))| {
+                                        // The agent is not named here: this picker belongs to a
+                                        // session that already has one, and every row in it was
+                                        // run by that same agent.
+                                        let subtitle = format!(
+                                            "{} · {} items",
+                                            rel_time(now, meta.updated),
+                                            meta.item_count
+                                        );
+                                        onehand_ui::lead_row(
+                                            format!("resume-{i}"),
+                                            focus,
+                                            meta.title.clone(),
+                                        )
+                                        .facts(subtitle)
+                                        .opens(Rc::new(
+                                            cx.listener(move |pane: &mut Self, _, _, cx| {
+                                                let meta = pane.choices_of(uid).get(i).cloned();
+                                                pane.start(uid, meta, cx);
+                                            }),
+                                        ))
+                                    },
                                 ),
-                            ),
+                            )),
                     )
                     .children(onehand_ui::cut_line(&onehand_ui::Cut::earlier(older), cx))
                     .child(
@@ -111,33 +109,9 @@ impl ChatPane {
     }
 }
 
-/// One archived conversation, as a card that can be picked: its name over
-/// the line the caller supplies, the caller hanging its own click on it.
-fn conversation_card(
-    id: impl Into<ElementId>,
-    title: SharedString,
-    subtitle: SharedString,
-    cx: &App,
-) -> Stateful<Div> {
-    onehand_ui::row(false, cx)
-        .id(id)
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .w_full()
-        .py_1p5()
-        .child(
-            div()
-                .v_flex()
-                .gap_0p5()
-                .flex_1()
-                .min_w_0()
-                .child(div().truncate().child(title))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.palette().muted_foreground)
-                        .child(subtitle),
-                ),
-        )
+/// The focus handles for the picker's rows, one per row it can list.
+pub(super) fn focus_rows(cx: &mut App) -> Vec<FocusHandle> {
+    (0..RESUME_ROWS)
+        .map(|_| cx.focus_handle().tab_stop(true))
+        .collect()
 }

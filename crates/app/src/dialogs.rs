@@ -31,7 +31,6 @@ mod column;
 mod host_project;
 mod offload;
 mod route;
-mod rows;
 mod start_task;
 
 pub use agent::agent_form;
@@ -48,7 +47,6 @@ pub(crate) use build_host::build_host;
 pub(crate) use column::column;
 pub(crate) use offload::offload;
 pub(crate) use route::route;
-pub(crate) use rows::{issue_row, mark_row, page_row};
 pub(crate) use start_task::start_task;
 
 /// How tall a form's details field stands: a paragraph in view.

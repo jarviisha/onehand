@@ -36,6 +36,11 @@ pub const MODE_BAR_H: Rems = rems(1.875);
 /// every list in the window stands at one pitch.
 pub const ROW_H: Rems = rems(1.75);
 
+/// The column a row's leading word stands in (an age, a five-digit
+/// reference, *Draft*), so every name after it starts on one edge. Wide
+/// enough for the longest age, *999d ago*, on one line.
+pub const ROW_LEAD_W: Rems = rems(4.);
+
 /// A small control the pointer has to hit: a transcript button, a composer
 /// chip, a blocking card's answers.
 ///
