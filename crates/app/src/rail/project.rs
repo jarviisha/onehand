@@ -13,11 +13,10 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
+use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::menu::ContextMenuExt as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::mark_slot;
 
 mod menu;
@@ -133,7 +132,7 @@ fn git_part(
         .role(gpui::accesskit::Role::Image)
         .aria_label(words.clone())
         .tooltip(covered_tip(row, move |window, cx| {
-            Tooltip::new(words.clone()).build(window, cx)
+            onehand_ui::Tip::new(words.clone()).build(window, cx)
         }))
         .child(mark)
         .child(n.to_string())
@@ -324,7 +323,7 @@ pub(super) fn project_row(
             .tooltip(covered_tip(&key, move |window, cx| {
                 let hint = hint.clone();
                 // The path, last, is machine text and stands in its face.
-                Tooltip::element(move |_, cx: &mut App| {
+                onehand_ui::Tip::element(move |_, cx: &mut App| {
                     let (path, words) = hint
                         .split_last()
                         .map_or((None, &[][..]), |(p, w)| (Some(p), w));
@@ -364,7 +363,7 @@ pub(super) fn project_row(
                             .max_w(MAX_BRANCH_W)
                             .truncate()
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(place.clone()).build(window, cx)
+                                onehand_ui::Tip::new(place.clone()).build(window, cx)
                             }))
                             .child(host),
                     )
@@ -378,7 +377,7 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::Unplug)
@@ -399,7 +398,7 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::Lock)
@@ -416,7 +415,7 @@ pub(super) fn project_row(
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(tip.clone()).build(window, cx)
+                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
                             }))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::GitMerge)
@@ -434,7 +433,7 @@ pub(super) fn project_row(
                             .max_w(MAX_BRANCH_W)
                             .truncate()
                             .tooltip(covered_tip(&key, move |window, cx| {
-                                Tooltip::new(format!("Branch: {branch}")).build(window, cx)
+                                onehand_ui::Tip::new(format!("Branch: {branch}")).build(window, cx)
                             }))
                             .font_family(cx.palette().mono_font_family.clone())
                             .text_size(crate::tokens::CODE_TEXT)

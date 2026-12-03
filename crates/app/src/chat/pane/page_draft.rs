@@ -47,13 +47,8 @@ pub(super) fn page_menu(
     trigger: onehand_ui::Action,
     whole: impl Into<SharedString>,
     above: bool,
-    build: impl Fn(
-        onehand_ui::kit::menu::PopupMenu,
-        &mut Window,
-        &mut Context<onehand_ui::kit::menu::PopupMenu>,
-    ) -> onehand_ui::kit::menu::PopupMenu
-    + 'static,
-) -> onehand_ui::kit::popover::Popover {
+    build: impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static,
+) -> onehand_ui::MenuBelow {
     let id = id.into();
     let marked = id.to_string();
     let trigger = trigger

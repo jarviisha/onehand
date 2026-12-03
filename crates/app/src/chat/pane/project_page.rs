@@ -9,10 +9,9 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_core::chat::ConvMeta;
+use onehand_ui::ContextMenu as _;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::menu::ContextMenuExt as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -526,7 +525,7 @@ impl ChatPane {
                     })
                     .child(path)
                     .tooltip(onehand_ui::tip(move |window, cx| {
-                        Tooltip::new(whole.clone()).build(window, cx)
+                        onehand_ui::Tip::new(whole.clone()).build(window, cx)
                     })),
             )
             .children(self.git.as_ref().map(|git| {

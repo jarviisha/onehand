@@ -106,7 +106,7 @@ pub(super) fn agent_field(
                 }
                 match agents.len().saturating_sub(AGENTS_SHOWN) {
                     0 => menu,
-                    more => menu.label(SharedString::from(format!("{more} more not shown"))),
+                    more => menu.heading(SharedString::from(format!("{more} more not shown"))),
                 }
             },
         )

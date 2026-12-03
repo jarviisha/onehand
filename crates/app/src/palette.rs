@@ -387,7 +387,7 @@ fn row(i: usize, hit: Hit, highlighted: bool, cx: &mut Context<Shell>) -> impl I
     };
     let detail = hit.detail.map(|detail| match hit.pick {
         Pick::Command(_) => gpui::Keystroke::parse(&detail)
-            .map(|key| onehand_ui::kit::kbd::Kbd::new(key).into_any_element())
+            .map(|key| onehand_ui::key_cap(key).into_any_element())
             .unwrap_or_else(|_| detail.into_any_element()),
         _ => div()
             .min_w_0()

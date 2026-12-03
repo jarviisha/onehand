@@ -314,7 +314,7 @@ fn keys<'a>(
     let caps = keys
         .into_iter()
         .filter_map(|key| Keystroke::parse(key).ok())
-        .map(onehand_ui::kit::kbd::Kbd::new)
+        .map(onehand_ui::key_cap)
         .collect::<Vec<_>>();
     if caps.is_empty() {
         return div()

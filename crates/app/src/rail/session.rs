@@ -17,11 +17,10 @@ use gpui::{
 };
 use onehand_core::chat::drive::Closing;
 use onehand_core::control::drive::CloseAsks;
+use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{menu::ContextMenuExt as _, menu::PopupMenu};
 use onehand_ui::mark_slot;
 
 /// What a state says on hover: what it means, and what to do about it.
@@ -113,8 +112,9 @@ pub(super) fn status_mark(
         .id(id)
         .role(gpui::accesskit::Role::Image)
         .aria_label(label.clone());
-    let tip =
-        move |window: &mut Window, cx: &mut App| Tooltip::new(label.clone()).build(window, cx);
+    let tip = move |window: &mut Window, cx: &mut App| {
+        onehand_ui::Tip::new(label.clone()).build(window, cx)
+    };
     match covered_by {
         Some(row) => mark.tooltip(covered_tip(row, tip)),
         None => mark.tooltip(onehand_ui::tip(tip)),
@@ -158,7 +158,7 @@ fn session_menu(
     host_wait: bool,
     host: Option<SharedString>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, cx: &mut App| {
         // A run works in the session: restarting its agent would end the run.
         let run = crate::task::works_in(uid, cx);
@@ -383,7 +383,7 @@ pub(super) fn session_row(
                 .child(
                     faded(("title", uid), title, group.clone(), rest, hovered)
                         .tooltip(onehand_ui::tip(move |window, cx| {
-                            Tooltip::new(tip.clone()).build(window, cx)
+                            onehand_ui::Tip::new(tip.clone()).build(window, cx)
                         }))
                         .text_color(name_ink),
                 )
@@ -427,7 +427,7 @@ pub(super) fn session_row(
                     )
                     .text_color(meta_ink)
                     .tooltip(covered_tip(&group, move |window, cx| {
-                        Tooltip::new(meta_tip.clone()).build(window, cx)
+                        onehand_ui::Tip::new(meta_tip.clone()).build(window, cx)
                     })),
                 )
                 .child(actions(

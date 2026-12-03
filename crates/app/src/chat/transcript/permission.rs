@@ -19,7 +19,6 @@ use onehand_core::chat::{PermItem, TranscriptItemId};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //
@@ -193,7 +192,7 @@ pub(in crate::chat) fn permission(
                                 .text_color(crate::theme::meta_ink(cx))
                                 .child(format!("in {shown}"))
                                 .tooltip(onehand_ui::tip(move |window, cx| {
-                                    Tooltip::new(full.clone()).build(window, cx)
+                                    onehand_ui::Tip::new(full.clone()).build(window, cx)
                                 }))
                         })))
                         .child(copy_button(

@@ -28,6 +28,7 @@ mod named_row;
 mod notice;
 mod page;
 mod palette;
+mod parts;
 mod prose;
 mod resize;
 mod row;
@@ -64,8 +65,8 @@ pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
 pub use menu::{
-    key_hint, menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
-    split_action,
+    ContextMenu, Menu, MenuBelow, MenuCx, MenuRow, Popup, key_hint, menu_below, menu_command,
+    menu_item, menu_label, menu_refused, menu_row, menu_still, popup, split_action,
 };
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
@@ -74,6 +75,12 @@ pub use page::{page_head, page_search, page_top, surface_title};
 pub use palette::{
     Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,
     set_mode, set_mono_family,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub use parts::OnLanded;
+pub use parts::{
+    Badge, FloatingSurface, InSelectionScope, KeyCap, PromptBubble, SelectionScope, Tip, Waiting,
+    key_cap, key_cap_for, outlined_tag, progress_ring, prompt_bubble, spinner,
 };
 pub use prose::{no_code_label, unedged_code};
 pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};

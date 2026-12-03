@@ -15,7 +15,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::menu::DropdownMenu as _;
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its
 /// own, which opens the workspace menu when pressed and on Enter. It stands at
@@ -181,7 +180,7 @@ pub(super) fn sessions_header(
                 // Named for what it is; the tooltip says what it holds now.
                 .accessibility_label("Filter sessions")
                 .tooltip(format!("Showing: {}", filter.label()))
-                .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                .menu(Anchor::TopRight, move |menu, _, _| {
                     Filter::ALL.iter().fold(menu, |menu, f| {
                         let (f, shell) = (*f, shell.clone());
                         menu.item(

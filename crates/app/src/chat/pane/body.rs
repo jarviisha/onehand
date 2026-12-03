@@ -19,8 +19,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::spinner::Spinner;
 
 impl ChatPane {
     /// The blocking cards the agent is parked on, drawn just above the composer.
@@ -170,7 +168,7 @@ impl ChatPane {
                 .w_full()
                 .text_size(crate::tokens::CHROME_TEXT)
                 .text_color(cx.palette().muted_foreground)
-                .child(Spinner::new().small())
+                .child(onehand_ui::spinner().beside_chrome())
                 .child(div().flex_1().min_w_0().truncate().child(status))
                 .child(
                     div()
@@ -655,7 +653,7 @@ fn waiting_hint(what: SharedString, cx: &App) -> impl IntoElement + use<> {
                 .gap_2()
                 .text_size(crate::tokens::CHROME_TEXT)
                 .text_color(crate::theme::meta_ink(cx))
-                .child(Spinner::new().xsmall())
+                .child(onehand_ui::spinner().beside_meta())
                 .child(what),
         )
 }

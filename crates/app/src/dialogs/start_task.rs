@@ -101,7 +101,8 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                             );
                         }
                         if more > 0 {
-                            menu = menu.label(SharedString::from(format!("{more} more not shown")));
+                            menu =
+                                menu.heading(SharedString::from(format!("{more} more not shown")));
                         }
                         menu
                     },

@@ -9,7 +9,6 @@ use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::menu::DropdownMenu as _;
 use std::path::Path;
 
 impl ChatPane {
@@ -247,7 +246,7 @@ impl ChatPane {
             // Anchored to its own right-hand corner: this button sits at the end
             // of the header, and a menu hanging rightwards from it opens off the
             // edge of the window.
-            .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, cx| {
+            .menu(gpui::Anchor::TopRight, move |menu, _, cx| {
                 let muted = cx.palette().muted_foreground;
                 // A project is worked in for months and every conversation had
                 // in it is a row here, so the list is longer than a menu's

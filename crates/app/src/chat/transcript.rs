@@ -95,7 +95,7 @@ fn key_label(action: &dyn gpui::Action, cx: &App) -> Option<gpui::AnyElement> {
     Some(
         div()
             .flex_none()
-            .child(onehand_ui::kit::kbd::Kbd::new(stroke).appearance(false))
+            .child(onehand_ui::key_cap(stroke).bare())
             .into_any_element(),
     )
 }
@@ -191,11 +191,7 @@ pub fn item(
                 && matches!(target, TranscriptItemId::Live(i) if i + 1 == chat.items.len());
             let restart = lost
                 .then(|| {
-                    onehand_ui::kit::kbd::Kbd::binding_for_action(
-                        &crate::shell::RestartSession,
-                        Some("Shell"),
-                        window,
-                    )
+                    onehand_ui::key_cap_for(&crate::shell::RestartSession, Some("Shell"), window)
                 })
                 .flatten();
             // Live by the rule the rail reads: a failed turn until a prompt
@@ -251,7 +247,7 @@ fn notice(
     text: &str,
     level: NoticeLevel,
     past: bool,
-    restart: Option<onehand_ui::kit::kbd::Kbd>,
+    restart: Option<onehand_ui::KeyCap>,
     detail: Option<(&Entity<ChatSession>, TranscriptItemId, &str)>,
     carry_on: Option<&Entity<ChatSession>>,
     cx: &App,
@@ -396,7 +392,7 @@ fn notice_shape(level: NoticeLevel, past: bool) -> NoticeShape {
 /// agent attached folded underneath.
 fn notice_divider(
     text: &str,
-    restart: Option<onehand_ui::kit::kbd::Kbd>,
+    restart: Option<onehand_ui::KeyCap>,
     detail: impl Fn(gpui::Hsla) -> Option<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
@@ -459,7 +455,7 @@ fn host_waiting(
 }
 
 /// The way back to a lost agent: the key the keymap binds now, named.
-fn restart_line(key: onehand_ui::kit::kbd::Kbd) -> gpui::Div {
+fn restart_line(key: onehand_ui::KeyCap) -> gpui::Div {
     div()
         .h_flex()
         .items_center()

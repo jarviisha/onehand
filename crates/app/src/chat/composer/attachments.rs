@@ -325,7 +325,7 @@ impl Composer {
                                     true => format!("{name} could not be read; remove it"),
                                     false => format!("{name}{size}"),
                                 };
-                                onehand_ui::kit::tooltip::Tooltip::new(tip).build(window, cx)
+                                onehand_ui::Tip::new(tip).build(window, cx)
                             })),
                         }
                         .into_any_element()

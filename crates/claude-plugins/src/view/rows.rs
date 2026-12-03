@@ -7,12 +7,13 @@ use gpui::{
     Window, div,
 };
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope, Verb};
+use onehand_ui::ContextMenu as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{menu::ContextMenuExt as _, menu::PopupMenu, menu::PopupMenuItem};
 use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
-type RowMenu = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+type RowMenu =
+    Rc<dyn Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu>;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
@@ -20,7 +21,6 @@ use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
 use onehand_workbench::Ask;
 
@@ -107,7 +107,7 @@ impl PluginsView {
                 .child(shown)
                 .when_some(full, |v, full| {
                     v.tooltip(onehand_ui::tip(move |window, cx| {
-                        Tooltip::new(full.clone()).build(window, cx)
+                        onehand_ui::Tip::new(full.clone()).build(window, cx)
                     }))
                 })
         });
@@ -255,7 +255,7 @@ impl PluginsView {
         plugin: &Plugin,
         trigger: onehand_ui::Action,
         cx: &mut Context<Self>,
-    ) -> (onehand_ui::kit::popover::Popover, RowMenu) {
+    ) -> (onehand_ui::MenuBelow, RowMenu) {
         // Named by what it acts on, so a menu held open across a re-list is
         // one for this plugin and never for whichever row took its place.
         let menu_id = SharedString::from(format!("plugin-menu-{}", plugin.id));
@@ -263,9 +263,9 @@ impl PluginsView {
         let view = cx.entity();
         let ask = self.ask.clone();
         let build = Rc::new(
-            move |menu: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
+            move |menu: onehand_ui::Menu, window: &mut Window, cx: &mut onehand_ui::MenuCx| {
                 let danger = status_ink(cx).danger;
-                let mut groups: Vec<Vec<PopupMenuItem>> = Vec::new();
+                let mut groups: Vec<Vec<onehand_ui::MenuRow>> = Vec::new();
 
                 // Where it lives.
                 let mut about = Vec::new();
@@ -327,7 +327,7 @@ impl PluginsView {
                 );
 
                 // Removing it: last, in the danger ink, and asked about first.
-                let removes: Vec<PopupMenuItem> = plugin
+                let removes: Vec<onehand_ui::MenuRow> = plugin
                     .installed
                     .iter()
                     .map(|scope| {
@@ -346,13 +346,13 @@ impl PluginsView {
 
                 let mut menu = menu;
                 let mut first = true;
-                let mut divide = |menu: PopupMenu| {
+                let mut divide = |menu: onehand_ui::Menu| {
                     let menu = if first { menu } else { menu.separator() };
                     first = false;
                     menu
                 };
                 for group in groups.into_iter().filter(|group| !group.is_empty()) {
-                    menu = group.into_iter().fold(divide(menu), PopupMenu::item);
+                    menu = group.into_iter().fold(divide(menu), onehand_ui::Menu::item);
                 }
 
                 // Where it applies, as two submenus. *Change scope* only for a
@@ -399,8 +399,10 @@ impl PluginsView {
                         })
                 });
 
-                menu = files.into_iter().fold(divide(menu), PopupMenu::item);
-                removes.into_iter().fold(divide(menu), PopupMenu::item)
+                menu = files.into_iter().fold(divide(menu), onehand_ui::Menu::item);
+                removes
+                    .into_iter()
+                    .fold(divide(menu), onehand_ui::Menu::item)
             },
         );
         let context = build.clone();
@@ -409,7 +411,7 @@ impl PluginsView {
                 build(menu, window, cx)
             }),
             Rc::new(
-                move |menu: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
+                move |menu: onehand_ui::Menu, window: &mut Window, cx: &mut onehand_ui::MenuCx| {
                     context(menu, window, cx)
                 },
             ),

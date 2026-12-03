@@ -11,7 +11,6 @@ use gpui::{
 use onehand_ui::Action;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{menu::DropdownMenu as _, menu::PopupMenu};
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
 /// push a popup's width around. This is the bound for the one place a name is
@@ -265,16 +264,16 @@ pub(super) fn meta_control(
 
 /// A row's `⋯`: the same builder its right-click menu is handed. The wrap is
 /// what lets one builder serve both hosts: this one hands over
-/// `&mut Context<PopupMenu>`, the context-menu host `&mut App`, and the first
+/// `&mut onehand_ui::MenuCx`, the context-menu host `&mut App`, and the first
 /// derefs to the second.
 pub(super) fn menu_button(
     control: Action,
     tooltip: &'static str,
-    build: impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + 'static,
+    build: impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + 'static,
 ) -> impl IntoElement {
     control
         .named(tooltip)
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
+        .menu(Anchor::TopRight, move |menu, window, cx| {
             build(menu, window, cx)
         })
 }

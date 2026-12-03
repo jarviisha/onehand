@@ -17,7 +17,6 @@ use onehand_core::task::work::{Act, Next, pull_request_said};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::status_ink;
 use std::rc::Rc;
 
@@ -52,7 +51,7 @@ pub(crate) fn work_mark(
         .role(gpui::accesskit::Role::Image)
         .aria_label(said)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(said).build(window, cx)
+            onehand_ui::Tip::new(said).build(window, cx)
         }))
         .child(onehand_ui::glyph(icon).beside_meta().text_color(ink))
         .into_any_element()

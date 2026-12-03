@@ -11,9 +11,9 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_core::completion::TriggerKind;
+use onehand_ui::FloatingSurface as _;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::ThemeStyled as _;
 use onehand_ui::kit::scroll::ScrollbarMode;
 
 /// The least room a list is ever given, however short the panel is.
@@ -162,7 +162,7 @@ pub(crate) fn popup_surface(cx: &App) -> gpui::Div {
     div()
         .v_flex()
         .w_full()
-        .popover_style(cx)
+        .floating_surface(cx)
         .rounded(cx.palette().radius_lg)
         .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
         .p(POPUP_INSET)

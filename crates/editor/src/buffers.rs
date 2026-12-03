@@ -16,7 +16,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::popover::Popover;
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.
@@ -148,16 +147,16 @@ pub(crate) fn file_bar(
         // opened from it closes it too, through `picking`.
         let id = SharedString::from(format!("editor-file-tree-{}", root.display()));
         let tree = tree.clone();
-        Popover::new(id)
-            .trigger(trigger)
-            .open(picking)
-            .on_open_change(on_pick)
-            .p_0()
-            // A container's corner over the library's, which draws a
-            // popover at a control's.
-            .rounded(cx.palette().radius_lg)
-            .w(TREE_DROPDOWN_W)
-            .content(move |_, _, cx| tree_dropdown(tree.clone(), active, on_close.clone(), cx))
+        onehand_ui::popup(id, trigger, move |_, cx| {
+            tree_dropdown(tree.clone(), active, on_close.clone(), cx)
+        })
+        .open(picking)
+        .on_open_change(on_pick)
+        .p_0()
+        // A container's corner over the library's, which draws a popover at
+        // a control's.
+        .rounded(cx.palette().radius_lg)
+        .w(TREE_DROPDOWN_W)
     });
 
     // A mode's bar, a step lower than the Workbench's over it. No line under

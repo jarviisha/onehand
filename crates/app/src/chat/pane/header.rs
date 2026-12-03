@@ -521,7 +521,7 @@ impl ChatPane {
                         // one the eye has to learn to skip, so it is refused rather
                         // than hidden -- the menu keeps its shape between one turn
                         // and the next.
-                        .disabled(archive.is_none())
+                        .still(archive.is_none())
                         .on_click(move |_, _, cx: &mut App| {
                             let Some(dir) = archive.clone() else {
                                 return;
@@ -574,12 +574,7 @@ fn project_menu(
         board: _,
     }: ProjectFacts,
     pane: Entity<ChatPane>,
-) -> impl Fn(
-    onehand_ui::kit::menu::PopupMenu,
-    &mut Window,
-    &mut Context<onehand_ui::kit::menu::PopupMenu>,
-) -> onehand_ui::kit::menu::PopupMenu
-+ 'static {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
     move |menu, _, cx| {
         let danger = crate::theme::status_ink(cx).danger;
         let act = |action: ProjectAction, pane: Entity<ChatPane>| {
@@ -665,12 +660,12 @@ fn ran_for(elapsed: std::time::Duration) -> String {
 
 /// A menu row that leaves the conversation, refused while it `stays`: still,
 /// so the pointer promises no press, and disabled.
-fn idle_only(label: &'static str, stays: bool) -> onehand_ui::kit::menu::PopupMenuItem {
+fn idle_only(label: &'static str, stays: bool) -> onehand_ui::MenuRow {
     match stays {
         true => crate::controls::menu_still(move |_, _| div().child(label)),
         false => crate::controls::menu_item(label),
     }
-    .disabled(stays)
+    .still(stays)
 }
 
 #[cfg(test)]

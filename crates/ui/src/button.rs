@@ -127,6 +127,19 @@ impl Action {
         self.map(|b| b.custom(variant))
     }
 
+    /// A menu of `build`'s rows opened from its `anchor` corner when pressed.
+    pub fn menu(
+        self,
+        anchor: gpui::Anchor,
+        build: impl Fn(crate::Menu, &mut Window, &mut crate::MenuCx) -> crate::Menu + 'static,
+    ) -> AnyElement {
+        use gpui_component::menu::DropdownMenu as _;
+        let build: crate::menu::Build = std::rc::Rc::new(build);
+        self.0
+            .dropdown_menu_with_anchor(anchor, crate::menu::built(build))
+            .into_any_element()
+    }
+
     /// The library's button inside, for a part of this crate the library
     /// hands a button to.
     pub(crate) fn into_inner(self) -> Button {
@@ -143,20 +156,6 @@ impl Action {
         self.map(|b| b.small())
     }
 }
-
-/// A menu's trigger tells the library whether its menu is open.
-impl gpui_component::Selectable for Action {
-    fn selected(self, selected: bool) -> Self {
-        Action::selected(self, selected)
-    }
-
-    fn is_selected(&self) -> bool {
-        self.0.is_selected()
-    }
-}
-
-/// A button opens a menu of its own below it.
-impl gpui_component::menu::DropdownMenu for Action {}
 
 impl Styled for Action {
     fn style(&mut self) -> &mut StyleRefinement {

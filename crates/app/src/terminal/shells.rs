@@ -225,7 +225,7 @@ impl TerminalPanel {
                             .hover(move |el| el.bg(secondary))
                     })
                     .tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::kit::tooltip::Tooltip::new(name.clone()).build(window, cx)
+                        onehand_ui::Tip::new(name.clone()).build(window, cx)
                     }))
                     // The caret goes to the grid picked: typing is what a shell
                     // is picked for, and the grid it leaves is no longer drawn,

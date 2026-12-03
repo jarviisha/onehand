@@ -11,8 +11,6 @@ use gpui::{
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
 };
 use gpui_component::ActiveTheme as _;
-use gpui_component::menu::PopupMenu;
-use gpui_component::popover::Popover;
 use std::rc::Rc;
 
 /// What a press on a row's act runs.
@@ -83,7 +81,7 @@ impl RowAct {
 }
 
 /// `acts` as rows of `menu`, a removal parted from the rest by a separator.
-pub fn row_menu_items(mut menu: PopupMenu, acts: &[RowAct], cx: &App) -> PopupMenu {
+pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct], cx: &App) -> crate::Menu {
     let danger = cx.theme().danger;
     for (i, act) in acts.iter().enumerate() {
         let press = act.press.clone();
@@ -115,7 +113,7 @@ pub fn row_more(
     name: &'static str,
     acts: Rc<[RowAct]>,
     cx: &App,
-) -> Popover {
+) -> crate::MenuBelow {
     let key: SharedString = key.into();
     crate::menu_below(
         ElementId::Name(format!("{key}-menu").into()),

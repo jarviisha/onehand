@@ -17,12 +17,10 @@ use gpui::{
 use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
+use onehand_ui::ContextMenu as _;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::menu::ContextMenuExt as _;
-use onehand_ui::kit::spinner::Spinner;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -361,7 +359,7 @@ pub(super) fn host_sessions(
                 .h_flex()
                 .items_center()
                 .gap_2()
-                .child(Spinner::new().xsmall().color(muted))
+                .child(onehand_ui::spinner().beside_meta().ink(muted))
                 .child(format!("Attaching to {host}…")),
         ),
         // A condition standing under the box's title, and what answers it
@@ -495,8 +493,7 @@ pub(super) fn host_sessions(
                         .child(div().text_color(ink).child(state)),
                 )
                 .tooltip(onehand_ui::tip(|window, cx| {
-                    onehand_ui::kit::tooltip::Tooltip::new("Attach to this session")
-                        .build(window, cx)
+                    onehand_ui::Tip::new("Attach to this session").build(window, cx)
                 }))
                 .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {
                     cx.emit(ChatPaneEvent::WatchHostSession {

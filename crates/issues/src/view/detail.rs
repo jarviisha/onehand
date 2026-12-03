@@ -18,7 +18,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::kit::{text::TextView, text::TextViewState, text::TextViewStyle};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
@@ -411,7 +410,7 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
             .hover(|reference| reference.underline())
             .tooltip(onehand_ui::tip({
                 let tip = format!("Open on {}", link.connector);
-                move |window, cx| Tooltip::new(tip.clone()).build(window, cx)
+                move |window, cx| onehand_ui::Tip::new(tip.clone()).build(window, cx)
             }))
             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                 view.with_url(number, |url, cx| cx.open_url(&url), cx)
@@ -480,7 +479,7 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                                 .w(AGE_W)
                                 .text_color(muted)
                                 .tooltip(onehand_ui::tip(move |window, cx| {
-                                    Tooltip::new(moment(at)).build(window, cx)
+                                    onehand_ui::Tip::new(moment(at)).build(window, cx)
                                 }))
                                 .child(onehand_core::rel_time(now, at)),
                         )

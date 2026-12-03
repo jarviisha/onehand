@@ -19,7 +19,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::kit::{text::TextView, text::TextViewState, text::TextViewStyle};
 use onehand_ui::{mark_slot, tokens, tree_row};
 use std::collections::HashSet;
@@ -251,7 +250,7 @@ fn doc_row(
     tree_row(("markdown-row", i), row.depth as usize, selected, cx)
         .tooltip(onehand_ui::tip({
             let name = row.name.clone();
-            move |window, cx| Tooltip::new(name.clone()).build(window, cx)
+            move |window, cx| onehand_ui::Tip::new(name.clone()).build(window, cx)
         }))
         .child(mark_slot(mark))
         .child(

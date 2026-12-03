@@ -18,7 +18,7 @@ use gpui::{
     App, Div, Global, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     MouseUpEvent, Window,
 };
-use onehand_ui::kit::{base::ElementExt as _, base::TextSelectionScopeId};
+use onehand_ui::InSelectionScope as _;
 
 /// A part of the window a text drag cannot leave.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub(crate) enum Region {
 /// The region the held drag began in, and the scope the others wait under.
 struct Held {
     region: Option<Region>,
-    aside: TextSelectionScopeId,
+    aside: onehand_ui::SelectionScope,
 }
 
 impl Global for Held {}
@@ -39,7 +39,7 @@ fn held(cx: &mut App) -> &mut Held {
     if !cx.has_global::<Held>() {
         cx.set_global(Held {
             region: None,
-            aside: TextSelectionScopeId::new(),
+            aside: onehand_ui::SelectionScope::new(),
         });
     }
     cx.global_mut::<Held>()
@@ -52,7 +52,7 @@ pub(crate) fn region(region: Region, body: Div, cx: &mut App) -> impl IntoElemen
     let state = held(cx);
     let scope = match state.region {
         Some(other) if other != region => state.aside,
-        _ => TextSelectionScopeId::default(),
+        _ => onehand_ui::SelectionScope::default(),
     };
     // A press anywhere in the region, in the capture phase, so a block that
     // stops the press for its own selection still claims the drag here.
@@ -70,5 +70,5 @@ pub(crate) fn region(region: Region, body: Div, cx: &mut App) -> impl IntoElemen
     body.capture_any_mouse_down(claim)
         .capture_any_mouse_up(free)
         .on_mouse_up_out(MouseButton::Left, free)
-        .text_selection_scope(scope)
+        .in_selection_scope(scope)
 }

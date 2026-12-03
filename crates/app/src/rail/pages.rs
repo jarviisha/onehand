@@ -11,7 +11,6 @@ use gpui::{
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::{Tint, badge, mark_slot};
 
 /// How many page rows the rail draws, each with a focus of its own.
@@ -122,7 +121,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         .track_focus(focus);
     page_fill(row, on, cx)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            let tip = Tooltip::new(tip);
+            let tip = onehand_ui::Tip::new(tip);
             match key {
                 Some(key) => tip.action(key, None),
                 None => tip,

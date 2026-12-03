@@ -437,7 +437,7 @@ impl WorkspacePage {
                     )
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         let said = said.clone();
-                        onehand_ui::kit::tooltip::Tooltip::element(move |_, _| {
+                        onehand_ui::Tip::element(move |_, _| {
                             div().v_flex().gap_0p5().children(said.iter().cloned())
                         })
                         .build(window, cx)

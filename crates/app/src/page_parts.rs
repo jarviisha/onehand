@@ -185,7 +185,7 @@ pub(crate) fn project_filter(
     size: onehand_ui::ControlSize,
     pick: impl Fn(Option<PathBuf>, &mut App) + 'static,
     cx: &App,
-) -> onehand_ui::kit::popover::Popover {
+) -> onehand_ui::MenuBelow {
     let choices: Vec<(SharedString, Option<PathBuf>)> =
         std::iter::once((ALL_PROJECTS.into(), None))
             .chain(

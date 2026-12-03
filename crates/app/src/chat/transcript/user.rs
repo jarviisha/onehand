@@ -14,7 +14,6 @@ use gpui::{
 use onehand_core::chat::{TranscriptItemId, UserMsg};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{bubble::Bubble, bubble::BubbleContent, bubble::BubbleVariant};
 
 /// Attachment rows drawn under a prompt before the rest are counted.
 const MAX_ATTACHMENT_ROWS: usize = 8;
@@ -216,19 +215,13 @@ impl RenderOnce for Prompt {
             // without taking the primary's blue, which is for the one thing to
             // press.
             .child(
-                Bubble::new()
-                    .with_variant(BubbleVariant::Muted)
+                // The size on the surface itself: the library letters a
+                // bubble at its own control size, a step over the prose.
+                onehand_ui::prompt_bubble(BUBBLE_MAX, super::metrics::TEXT)
                     // The library caps a bubble at four fifths of its parent;
                     // the share above and the content's own cap already bound
                     // the width.
                     .max_w_full()
-                    // The size on the surface itself: the library letters a
-                    // bubble at its own control size, a step over the prose.
-                    .content(
-                        BubbleContent::new()
-                            .max_w(BUBBLE_MAX)
-                            .text_size(super::metrics::TEXT),
-                    )
                     .child(
                         div()
                             .relative()
@@ -476,7 +469,7 @@ pub(in crate::chat) fn opens(
         .cursor_pointer()
         .hover(move |plate| plate.border_color(edge))
         .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::kit::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            onehand_ui::Tip::new(tip.clone()).build(window, cx)
         }))
         .on_click(move |_, window, cx| on_press(window, cx))
 }

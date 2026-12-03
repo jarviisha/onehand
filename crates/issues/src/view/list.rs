@@ -15,8 +15,6 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::tag::Tag;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
@@ -585,7 +583,7 @@ impl IssuesView {
                     .child(line),
             )
             .tooltip(onehand_ui::tip(move |window, cx| {
-                Tooltip::new(detail.clone()).build(window, cx)
+                onehand_ui::Tip::new(detail.clone()).build(window, cx)
             }));
         let footer = div()
             .h_flex()
@@ -646,7 +644,7 @@ impl IssuesView {
 }
 
 /// A label as a small tag, on a tint of its kind's hue.
-pub(super) fn chip(label: String, cx: &App) -> Tag {
+pub(super) fn chip(label: String, cx: &App) -> onehand_ui::Badge {
     onehand_ui::label_badge(label, cx)
 }
 

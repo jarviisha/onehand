@@ -7,11 +7,10 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
+use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{menu::ContextMenuExt as _, menu::PopupMenu};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -55,7 +54,7 @@ pub(super) fn workspace_menu(
     current: std::path::PathBuf,
     recents: Vec<onehand_core::config::recents::Listed>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
     move |menu, _, cx| {
         let detail = crate::theme::meta_ink(cx);
         let mut menu = menu.item(crate::controls::menu_label("Workspaces"));
@@ -91,7 +90,7 @@ pub(super) fn workspace_menu(
                     false => crate::controls::menu_row(row),
                 }
                 .checked(is_current)
-                .disabled(is_current)
+                .still(is_current)
                 .on_click(move |_, _, cx: &mut App| {
                     let dir = dir.clone();
                     target
@@ -216,7 +215,7 @@ pub(super) fn new_session_row(
         .text_color(cx.palette().foreground)
         .font_semibold()
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(hint.clone())
+            onehand_ui::Tip::new(hint.clone())
                 .action(&crate::shell::NewSession, None)
                 .build(window, cx)
         }))
@@ -237,7 +236,7 @@ pub(super) fn new_session_row(
                 .font_normal()
                 .text_xs()
                 .text_color(cx.palette().muted_foreground)
-                .child(onehand_ui::kit::kbd::Kbd::new(key).appearance(false))
+                .child(onehand_ui::key_cap(key).bare())
         }))
         .child(
             on_hover(
@@ -269,7 +268,7 @@ fn new_session_menu(
     worktrees: Vec<(PathBuf, SharedString)>,
     agents: Vec<SharedString>,
     shell: WeakEntity<Shell>,
-) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + use<> {
+) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, _cx: &mut App| {
         let mut menu = menu.item(crate::controls::menu_label("Start in"));
         for (idx, label) in &projects {

@@ -7,10 +7,221 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use gpui_component::StyledExt as _;
-use gpui_component::kbd::Kbd;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use gpui_component::popover::Popover;
 use std::rc::Rc;
+
+/// A popup menu being built: its rows, top to bottom.
+pub struct Menu(PopupMenu);
+
+/// What a menu's builder is handed with its window: the app, and the menu
+/// itself for a submenu to hang from.
+pub struct MenuCx<'a, 'b>(&'a mut Context<'b, PopupMenu>);
+
+impl std::ops::Deref for MenuCx<'_, '_> {
+    type Target = App;
+
+    fn deref(&self) -> &App {
+        self.0
+    }
+}
+
+impl std::ops::DerefMut for MenuCx<'_, '_> {
+    fn deref_mut(&mut self) -> &mut App {
+        self.0
+    }
+}
+
+/// What builds a menu's rows when it opens, shared by every open.
+pub(crate) type Build = Rc<dyn Fn(Menu, &mut Window, &mut MenuCx) -> Menu>;
+
+/// A menu's builder: the rows a menu holds, built when it opens.
+pub(crate) fn built(
+    build: Build,
+) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+    move |menu, window, cx| build(Menu(menu), window, &mut MenuCx(cx)).0
+}
+
+impl Menu {
+    /// `row` under the rows before it.
+    pub fn item(self, row: MenuRow) -> Self {
+        Self(self.0.item(row.0))
+    }
+
+    /// A line parting the rows above from those below.
+    pub fn separator(self) -> Self {
+        Self(self.0.separator())
+    }
+
+    /// A row opening a menu of its own, `build`'s rows, beside this one.
+    pub fn submenu(
+        self,
+        label: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut MenuCx,
+        build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
+    ) -> Self {
+        let build: Build = Rc::new(build);
+        Self(self.0.submenu(label, window, cx.0, built(build)))
+    }
+
+    /// Scrolling its rows once they pass its height.
+    pub fn scrollable(self, scrollable: bool) -> Self {
+        Self(self.0.scrollable(scrollable))
+    }
+
+    /// At least `width` wide.
+    pub fn min_w(self, width: impl Into<gpui::Pixels>) -> Self {
+        Self(self.0.min_w(width))
+    }
+
+    /// At most `width` wide.
+    pub fn max_w(self, width: impl Into<gpui::Pixels>) -> Self {
+        Self(self.0.max_w(width))
+    }
+
+    /// At most `height` tall.
+    pub fn max_h(self, height: impl Into<gpui::Pixels>) -> Self {
+        Self(self.0.max_h(height))
+    }
+}
+
+impl gpui::prelude::FluentBuilder for Menu {}
+
+impl Menu {
+    /// A heading in the library's own lettering, a step over the rows.
+    pub fn heading(self, words: impl Into<SharedString>) -> Self {
+        Self(self.0.label(words))
+    }
+}
+
+/// One row of a menu: what [`menu_item`] and its neighbours make.
+pub struct MenuRow(PopupMenuItem);
+
+impl MenuRow {
+    /// With `icon` leading its words.
+    pub fn icon(self, icon: impl Into<crate::Glyph>) -> Self {
+        let glyph: crate::Glyph = icon.into();
+        Self(self.0.icon(gpui_component::Icon::from(glyph)))
+    }
+
+    /// Taking no press while `still`, in the library's resting look.
+    pub fn still(self, still: bool) -> Self {
+        Self(self.0.disabled(still))
+    }
+
+    /// Marked as the choice in force.
+    pub fn checked(self, checked: bool) -> Self {
+        Self(self.0.checked(checked))
+    }
+
+    /// What a press on it runs.
+    pub fn on_click(
+        self,
+        press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self(self.0.on_click(press))
+    }
+}
+
+/// A menu opened under its trigger: what [`menu_below`] makes.
+#[derive(IntoElement)]
+pub struct MenuBelow(Popover);
+
+impl MenuBelow {
+    /// Opened from `anchor`, the trigger's corner it hangs from.
+    pub fn anchor(self, anchor: Anchor) -> Self {
+        Self(self.0.anchor(anchor))
+    }
+
+    /// How the box holding the trigger is laid out by its parent: a trigger
+    /// that fills its slot or gives way takes `flex_1` or `min_w_0` here.
+    pub fn trigger_style(self, style: gpui::StyleRefinement) -> Self {
+        Self(self.0.trigger_style(style))
+    }
+
+    /// What opening or closing it runs, with whether it is now open.
+    pub fn on_open_change(self, changed: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        Self(self.0.on_open_change(changed))
+    }
+}
+
+/// A box of the caller's own opened under its trigger: what [`popup`] makes.
+#[derive(IntoElement)]
+pub struct Popup(Popover);
+
+/// `trigger`, opening `content` under it on a press, its open state and
+/// focus hand-off the library's.
+pub fn popup<E: IntoElement + 'static>(
+    id: impl Into<ElementId>,
+    trigger: crate::Action,
+    content: impl Fn(&mut Window, &mut App) -> E + 'static,
+) -> Popup {
+    Popup(
+        Popover::new(id)
+            .trigger(trigger.into_inner())
+            .content(move |_, window, cx| content(window, cx)),
+    )
+}
+
+impl Popup {
+    /// Held open while `open`, for a caller that keeps the state itself.
+    pub fn open(self, open: bool) -> Self {
+        Self(self.0.open(open))
+    }
+
+    /// What opening or closing it runs, with whether it is now open.
+    pub fn on_open_change(self, changed: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        Self(self.0.on_open_change(changed))
+    }
+}
+
+impl gpui::Styled for Popup {
+    fn style(&mut self) -> &mut gpui::StyleRefinement {
+        gpui::Styled::style(&mut self.0)
+    }
+}
+
+impl gpui::RenderOnce for Popup {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.0
+    }
+}
+
+impl gpui::Styled for MenuBelow {
+    fn style(&mut self) -> &mut gpui::StyleRefinement {
+        gpui::Styled::style(&mut self.0)
+    }
+}
+
+impl gpui::RenderOnce for MenuBelow {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.0
+    }
+}
+
+/// A right-click opening a menu of `build`'s rows.
+pub trait ContextMenu:
+    gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + Sized + 'static
+{
+    /// Its right-click opens `build`'s rows.
+    fn context_menu(
+        self,
+        build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
+    ) -> gpui::AnyElement {
+        let build: Build = Rc::new(build);
+        let build = built(build);
+        gpui_component::menu::ContextMenuExt::context_menu(self, move |menu, window, cx| {
+            build(menu, window, cx)
+        })
+        .into_any_element()
+    }
+}
+
+impl<T: gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + 'static>
+    ContextMenu for T
+{
+}
 
 /// The inset a `PopupMenu` puts between its edge and a row's content.
 ///
@@ -42,10 +253,8 @@ const MENU_INSET: gpui::Pixels = px(8.);
     clippy::disallowed_methods,
     reason = "a menu row is a shared builder, and it gives the pointer"
 )]
-pub fn menu_row<E: IntoElement>(
-    render: impl Fn(&mut Window, &mut App) -> E + 'static,
-) -> PopupMenuItem {
-    PopupMenuItem::element(move |window, cx| {
+pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
+    MenuRow(PopupMenuItem::element(move |window, cx| {
         div()
             .h_flex()
             .items_center()
@@ -57,7 +266,7 @@ pub fn menu_row<E: IntoElement>(
             // are: the library letters every row a step larger.
             .text_size(crate::tokens::CHROME_TEXT)
             .child(render(window, cx))
-    })
+    }))
 }
 
 /// A menu row that does not act now: a refusal, or a line that is only
@@ -65,38 +274,42 @@ pub fn menu_row<E: IntoElement>(
 /// own cursor, since a pointer over it would promise a press.
 pub fn menu_still<E: IntoElement>(
     render: impl Fn(&mut Window, &mut App) -> E + 'static,
-) -> PopupMenuItem {
-    PopupMenuItem::element(move |window, cx| {
-        div()
-            .text_size(crate::tokens::CHROME_TEXT)
-            .child(render(window, cx))
-    })
-    .disabled(true)
+) -> MenuRow {
+    MenuRow(
+        PopupMenuItem::element(move |window, cx| {
+            div()
+                .text_size(crate::tokens::CHROME_TEXT)
+                .child(render(window, cx))
+        })
+        .disabled(true),
+    )
 }
 
 /// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
 /// in its tooltip wherever on the row the pointer rests, its inset counted.
-pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> PopupMenuItem {
+pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> MenuRow {
     let (label, why) = (label.into(), why.into());
-    PopupMenuItem::element(move |_, _| {
-        // Grown rather than sized: the menu is as wide as its rows, so a share
-        // of its width resolves to nothing while it is measured.
-        said(&label)
-            .flex_1()
-            .mx(-MENU_INSET)
-            .px(MENU_INSET)
-            .text_size(crate::tokens::CHROME_TEXT)
-            .child(label.clone())
-            .tooltip(crate::wrapping_tip(why.clone()))
-    })
-    .disabled(true)
+    MenuRow(
+        PopupMenuItem::element(move |_, _| {
+            // Grown rather than sized: the menu is as wide as its rows, so a share
+            // of its width resolves to nothing while it is measured.
+            said(&label)
+                .flex_1()
+                .mx(-MENU_INSET)
+                .px(MENU_INSET)
+                .text_size(crate::tokens::CHROME_TEXT)
+                .child(label.clone())
+                .tooltip(crate::wrapping_tip(why.clone()))
+        })
+        .disabled(true),
+    )
 }
 
 /// A plain worded menu row that does something.
 ///
 /// The shape almost every entry in the app's menus has, so it is spelled once:
 /// [`menu_row`] is for the rows that draw something other than a line of text.
-pub fn menu_item(label: impl Into<SharedString>) -> PopupMenuItem {
+pub fn menu_item(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
     menu_row(move |_, _| said(&label).child(label.clone()))
 }
@@ -116,7 +329,7 @@ fn said(label: &SharedString) -> gpui::Stateful<gpui::Div> {
 /// read, never pressed, at the size the menu's rows take. The library's own
 /// label letters a step larger, over the rows it heads. It stands as tall as
 /// a row, which the library sets for every row drawn as an element.
-pub fn menu_label(label: impl Into<SharedString>) -> PopupMenuItem {
+pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
     menu_still(move |_, _| said(&label).child(label.clone()))
 }
@@ -134,7 +347,7 @@ pub fn menu_command(
     label: impl Into<SharedString>,
     action: Box<dyn Action>,
     context: &'static str,
-) -> PopupMenuItem {
+) -> MenuRow {
     let label = label.into();
     menu_row(move |window, _| {
         div()
@@ -143,14 +356,14 @@ pub fn menu_command(
             .w_full()
             .gap_3()
             .child(said(&label).flex_1().child(label.clone()))
-            .children(Kbd::binding_for_action(action.as_ref(), Some(context), window).map(key_hint))
+            .children(crate::key_cap_for(action.as_ref(), Some(context), window).map(key_hint))
     })
 }
 
 /// A key at the end of a row, as a menu row letters it: the library's key in
 /// its own quiet ink and small size, bare, with no fill and no edge, so a key
 /// reads the same in every list.
-pub fn key_hint(key: Kbd) -> Kbd {
+pub fn key_hint(key: crate::KeyCap) -> crate::KeyCap {
     key.p_0()
         .flex_nowrap()
         .border_0()
@@ -206,47 +419,49 @@ pub fn key_hint(key: Kbd) -> Kbd {
 /// its parent lays out.
 pub fn menu_below(
     id: impl Into<ElementId>,
-    trigger: impl gpui_component::Selectable + IntoElement + 'static,
-    build: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
-) -> Popover {
-    let build = Rc::new(build);
+    trigger: crate::Action,
+    build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
+) -> MenuBelow {
+    let build: Build = Rc::new(build);
     let id = id.into();
     let slot_key = id.clone();
-    Popover::new(id)
-        .appearance(false)
-        .overlay_closable(false)
-        .trigger(trigger)
-        .content(move |_, window, cx| {
-            let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
-                None::<Entity<PopupMenu>>
-            });
-            match slot.read(cx).clone() {
-                Some(menu) => menu,
-                None => {
-                    let build = build.clone();
-                    let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
-                        build(menu, window, cx)
-                    });
-                    slot.update(cx, |state, _| *state = Some(menu.clone()));
-                    menu.focus_handle(cx).focus(window, cx);
-                    // Weak, both: the listener lives as long as the menu,
-                    // which the slot holds, so a strong capture of the slot
-                    // is a cycle that keeps a menu open on a trigger that
-                    // has gone from the frame alive for good.
-                    let popover = cx.entity().downgrade();
-                    window
-                        .subscribe(&menu, cx, {
-                            let slot = slot.downgrade();
-                            move |_, _: &DismissEvent, window, cx| {
-                                _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
-                                _ = slot.update(cx, |state, _| *state = None);
-                            }
-                        })
-                        .detach();
-                    menu
+    MenuBelow(
+        Popover::new(id)
+            .appearance(false)
+            .overlay_closable(false)
+            .trigger(trigger.into_inner())
+            .content(move |_, window, cx| {
+                let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
+                    None::<Entity<PopupMenu>>
+                });
+                match slot.read(cx).clone() {
+                    Some(menu) => menu,
+                    None => {
+                        let build = built(build.clone());
+                        let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
+                            build(menu, window, cx)
+                        });
+                        slot.update(cx, |state, _| *state = Some(menu.clone()));
+                        menu.focus_handle(cx).focus(window, cx);
+                        // Weak, both: the listener lives as long as the menu,
+                        // which the slot holds, so a strong capture of the slot
+                        // is a cycle that keeps a menu open on a trigger that
+                        // has gone from the frame alive for good.
+                        let popover = cx.entity().downgrade();
+                        window
+                            .subscribe(&menu, cx, {
+                                let slot = slot.downgrade();
+                                move |_, _: &DismissEvent, window, cx| {
+                                    _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
+                                    _ = slot.update(cx, |state, _| *state = None);
+                                }
+                            })
+                            .detach();
+                        menu
+                    }
                 }
-            }
-        })
+            }),
+    )
 }
 
 /// An action and the menu of its alternatives as one control: `main` and a
@@ -277,7 +492,7 @@ pub fn split_action(
     caret: crate::Action,
     surface: gpui::Hsla,
     anchor: Anchor,
-    build: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+    build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
 ) -> gpui::Div {
     div()
         .h_flex()

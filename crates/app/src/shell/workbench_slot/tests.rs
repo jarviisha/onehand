@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
     Styled as _, TestAppContext, VisualTestContext, div, size,
 };
-use onehand_ui::kit::ElementExt as _;
+use onehand_ui::OnLanded as _;
 use onehand_ui::kit::{dock::DockLayout, dock::PanelEvent};
 use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;
@@ -39,7 +39,7 @@ impl Render for Probe {
         let width = self.width.clone();
         div()
             .size_full()
-            .on_prepaint(move |bounds, _, _| width.set(bounds.size.width))
+            .on_landed(move |bounds, _, _| width.set(bounds.size.width))
     }
 }
 

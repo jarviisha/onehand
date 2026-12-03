@@ -1,6 +1,6 @@
 use super::*;
 use gpui::{Context, Render, TestAppContext, px};
-use onehand_ui::kit::ElementExt as _;
+use onehand_ui::OnLanded as _;
 use onehand_workbench::{Ask, Asker, Disk, WorkbenchMode as _};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ impl Render for Probe {
         let close = Rc::new(|_: &usize, _: &mut Window, _: &mut App| {});
         div().size_full().child(
             tree_dropdown(self.tree.clone(), 0, close, cx)
-                .on_prepaint(move |bounds, _, _| height.set(bounds.size.height)),
+                .on_landed(move |bounds, _, _| height.set(bounds.size.height)),
         )
     }
 }

@@ -31,7 +31,6 @@ use model::{Filter, Item, Row};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -446,7 +445,7 @@ fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
         .hover(move |d| d.bg(hover))
         .text_color(cx.palette().muted_foreground)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(tip).build(window, cx)
+            onehand_ui::Tip::new(tip).build(window, cx)
         }))
         .on_click(
             cx.listener(move |shell: &mut Shell, _, window, cx| match on_host {

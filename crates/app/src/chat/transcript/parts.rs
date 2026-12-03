@@ -20,8 +20,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::tag::Tag;
 use onehand_ui::kit::{scroll::ScrollableMask, scroll::ScrollbarMode};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
@@ -727,14 +725,13 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
 /// its own ink, as every badge takes, cut short rather than pushing the row.
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
 /// struck words already say which way.
-pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> Tag {
+pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> onehand_ui::Badge {
     let theme = cx.palette();
     let edge = onehand_ui::badge_edge(onehand_ui::Tint {
         fill: theme.secondary,
         ink: theme.secondary_foreground,
     });
-    Tag::custom(theme.secondary, theme.secondary_foreground, edge)
-        .small()
+    onehand_ui::outlined_tag(theme.secondary, theme.secondary_foreground, edge)
         // The shape and the edge `badge` gives every other one.
         .rounded_full()
         .py_1()

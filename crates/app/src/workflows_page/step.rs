@@ -93,7 +93,7 @@ fn step_row(
                 let (up, down, remove) = (up.clone(), down.clone(), remove.clone());
                 menu.item(
                     crate::controls::menu_item("Move up")
-                        .disabled(i == 0)
+                        .still(i == 0)
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             up.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| d.move_step(i, true))
@@ -102,7 +102,7 @@ fn step_row(
                 )
                 .item(
                     crate::controls::menu_item("Move down")
-                        .disabled(last)
+                        .still(last)
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             down.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| {

@@ -116,7 +116,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                             }
                             if more > 0 {
                                 menu = menu
-                                    .label(SharedString::from(format!("{more} more not shown")));
+                                    .heading(SharedString::from(format!("{more} more not shown")));
                             }
                             menu
                         },

@@ -18,7 +18,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::tooltip::Tooltip;
 use onehand_ui::{action, meta_ink, middle_ink, row as row_surface, status_ink};
 
 /// How many labels a row draws before it counts the rest.
@@ -118,7 +117,7 @@ pub(super) fn issue_row(
         .role(gpui::accesskit::Role::Image)
         .aria_label(said_state)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(said_state).build(window, cx)
+            onehand_ui::Tip::new(said_state).build(window, cx)
         }))
         .child(onehand_ui::glyph(glyph).beside_chrome().text_color(hue));
     // The title is what the row is, so it takes weight, as the age does; the
@@ -136,7 +135,7 @@ pub(super) fn issue_row(
             .role(gpui::accesskit::Role::Image)
             .aria_label(said_name.clone())
             .tooltip(onehand_ui::tip(move |window, cx| {
-                Tooltip::new(said_name.clone()).build(window, cx)
+                onehand_ui::Tip::new(said_name.clone()).build(window, cx)
             }))
             .child(
                 onehand_ui::glyph(priority_icon(&said))
@@ -167,7 +166,7 @@ pub(super) fn issue_row(
         .text_xs()
         .text_color(age_ink)
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(moment(changed)).build(window, cx)
+            onehand_ui::Tip::new(moment(changed)).build(window, cx)
         }))
         .child(onehand_core::age(onehand_core::issues::now(), changed));
 
@@ -206,7 +205,7 @@ pub(super) fn issue_row(
                     .text_xs()
                     .text_color(muted)
                     .tooltip(onehand_ui::tip(move |window, cx| {
-                        Tooltip::new(hidden.clone()).build(window, cx)
+                        onehand_ui::Tip::new(hidden.clone()).build(window, cx)
                     }))
                     .child(format!("+{more}")),
             )

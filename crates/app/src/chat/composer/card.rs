@@ -19,9 +19,6 @@ use onehand_ui::Action;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::progress::ProgressCircle;
-use onehand_ui::kit::tooltip::Tooltip;
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while
@@ -491,11 +488,12 @@ fn meter_view(index: usize, meter: Meter, cx: &App) -> impl IntoElement + use<> 
         Level::Danger => crate::theme::status_ink(cx).danger,
     };
     let tip = SharedString::from(meter.tip);
-    let ring = ProgressCircle::new(("meter-ring", index))
-        .small()
-        .color(ink)
-        .value(meter.percent.map_or(100., f32::from))
-        .accessibility_label(meter.label);
+    let ring = onehand_ui::progress_ring(
+        ("meter-ring", index),
+        meter.percent.map_or(100., f32::from),
+        ink,
+        meter.label,
+    );
     div()
         .id(("meter", index))
         .h_flex()
@@ -507,7 +505,7 @@ fn meter_view(index: usize, meter: Meter, cx: &App) -> impl IntoElement + use<> 
         .child(ring)
         .children(meter.percent.map(|percent| format!("{percent}%")))
         .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(tip.clone()).build(window, cx)
+            onehand_ui::Tip::new(tip.clone()).build(window, cx)
         }))
 }
 

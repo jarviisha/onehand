@@ -21,7 +21,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::OnFieldEscape as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::kbd::Kbd;
 
 mod keys;
 mod record;
@@ -103,12 +102,12 @@ const ASK_KEY_ROWS: usize = 9;
 /// shortcut on top of it. One label that never changes with the focus, rather
 /// than one that swapped under the reader as the caret moved; read off the
 /// keymap, so a rebound key is the one named.
-fn ask_key_hint(n: usize, cx: &App) -> Option<Kbd> {
+fn ask_key_hint(n: usize, cx: &App) -> Option<onehand_ui::KeyCap> {
     if n > ASK_KEY_ROWS {
         return None;
     }
     super::bound_key(&super::QuestionPick { index: n - 1 }, cx)
-        .map(|key| onehand_ui::key_hint(Kbd::new(key)))
+        .map(|key| onehand_ui::key_hint(onehand_ui::key_cap(key)))
 }
 
 /// The live form.
