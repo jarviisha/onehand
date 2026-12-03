@@ -115,9 +115,9 @@ use row_actions::hover_slot;
 pub use row_actions::{HoverSlot, Press, RowAct, row_menu_items, row_more};
 
 /// A row's surface and the slot its hidden actions stand in, for a row no
-/// builder here draws (the rail's, a table's). Under a path of their own,
-/// which an alias cannot hide, so a row put together from them anywhere else
-/// is seen.
+/// builder here draws (the rail's, a table's). Under a module of their own,
+/// which a path, a `use` and an alias each name, so a row put together from
+/// them anywhere else is seen.
 pub mod row_parts {
     pub use crate::row::row as surface;
     pub use crate::row_actions::hover_slot;

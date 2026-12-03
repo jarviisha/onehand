@@ -157,11 +157,38 @@ fn closing_the_detail_keeps_the_keyboard_on_the_page(cx: &mut TestAppContext) {
     let (page, cx) = cx.add_window_view(|_, cx| TasksPage::new(cx));
     page.update(cx, |page, cx| page.open_task(Some("t-anything".into()), cx));
     // The keyboard on a row of the detail.
-    let row = page.update(cx, |page, cx| page.row_focus("task-earlier-r", cx));
+    let row = page.update(cx, |page, cx| {
+        page.open.as_ref().unwrap().fold_focus("task-earlier-r", cx)
+    });
     cx.update(|window, cx| row.focus(window, cx));
     page.update_in(cx, |page, window, cx| page.close_detail(window, cx));
     cx.run_until_parked();
     let on_page = page.read_with(cx, |page, _| page.focus.clone());
     assert!(cx.update(|window, _| on_page.is_focused(window)));
     assert!(page.read_with(cx, |page, _| page.open.is_none()));
+}
+
+/// A detail's fold rows (its runs, visits and files) keep their focus with
+/// the detail and let it go with it, so the page's map of task rows does not
+/// grow with every visit and file ever opened.
+#[gpui::test]
+fn a_details_row_focus_goes_with_the_detail(cx: &mut TestAppContext) {
+    cx.update(onehand_ui::init);
+    let (page, cx) = cx.add_window_view(|_, cx| TasksPage::new(cx));
+    page.update(cx, |page, cx| {
+        page.open_task(Some("t-anything".into()), cx);
+        let detail = page.open.as_ref().unwrap();
+        let first = detail.fold_focus("task-visit-r-1", cx);
+        assert_eq!(
+            first,
+            detail.fold_focus("task-visit-r-1", cx),
+            "one handle per row"
+        );
+        page.open_task(Some("t-other".into()), cx);
+        assert!(page.open.as_ref().unwrap().folds.borrow().is_empty());
+        assert!(
+            page.rows.borrow().is_empty(),
+            "no detail row in the task rows' map"
+        );
+    });
 }

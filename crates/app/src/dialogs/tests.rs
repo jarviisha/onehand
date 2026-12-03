@@ -284,6 +284,7 @@ fn every_dialog_builds_its_content_through_form() {
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
         ("dialogs/start_task.rs", include_str!("start_task.rs")),
+        ("task/approval.rs", include_str!("../task/approval.rs")),
         (
             "workflows_page/prompt_dialog.rs",
             include_str!("../workflows_page/prompt_dialog.rs"),

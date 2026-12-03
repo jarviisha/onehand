@@ -156,7 +156,8 @@ impl TasksPage {
 
     /// Task `id`'s row's focus, made the first time the row is drawn.
     // ponytail: kept for every task the page has drawn, a few hundred at
-    // most; let go of with the page.
+    // most; let go of with the page. A detail's fold rows keep theirs in the
+    // detail.
     fn row_focus(&self, id: &str, cx: &mut App) -> FocusHandle {
         self.rows
             .borrow_mut()

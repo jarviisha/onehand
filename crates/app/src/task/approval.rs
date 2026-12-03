@@ -42,9 +42,6 @@ pub(crate) fn press_continue(approval: &Approval, window: &mut Window, cx: &mut 
     }
 }
 
-/// How tall a review's answer grows before it scrolls, so the buttons that
-/// answer it stay on screen.
-const REVIEW_MAX_H: Rems = rems(28.);
 /// How tall the note sent back stands: a few sentences in view.
 const NOTE_H: Rems = rems(10.);
 
@@ -67,23 +64,27 @@ pub(crate) fn open_review(
         task: task.to_string(),
         at: review.at.clone(),
     };
+    let title: gpui::SharedString = format!("{}: waiting for approval", review.of).into();
+    let answer = review.answer;
     window.open_dialog(cx, move |dialog, _, cx| {
-        let body = match review.answer.trim().is_empty() {
-            true => div()
-                .text_color(cx.palette().muted_foreground)
-                .child("The step kept no answer")
-                .into_any_element(),
-            false => onehand_ui::markdown("workflow-review-body", review.answer.clone())
-                .style(onehand_ui::MarkdownStyle::unedged())
-                .selectable(true)
-                .into_any_element(),
-        };
         let approval = approval.clone();
+        let (title, answer) = (title.clone(), answer.clone());
         dialog
             .close_button(false)
-            .titled(format!("{}: waiting for approval", review.of), cx)
-            .child(
-                div()
+            // A form's body: a long answer scrolls under the title, the
+            // actions that answer it kept in view.
+            .content(move |content, window, cx| {
+                let body = match answer.trim().is_empty() {
+                    true => div()
+                        .text_color(cx.palette().muted_foreground)
+                        .child("The step kept no answer")
+                        .into_any_element(),
+                    false => onehand_ui::markdown("workflow-review-body", answer.clone())
+                        .style(onehand_ui::MarkdownStyle::unedged())
+                        .selectable(true)
+                        .into_any_element(),
+                };
+                let column = div()
                     .v_flex()
                     .gap_2()
                     .when(changed, |col| {
@@ -94,12 +95,9 @@ pub(crate) fn open_review(
                                 .child(ANSWER_CHANGED),
                         )
                     })
-                    .child(crate::dialogs::scrolled(
-                        "workflow-review-scroll",
-                        REVIEW_MAX_H,
-                        body,
-                    )),
-            )
+                    .child(body);
+                content.form("workflow-review-form", title.clone(), column, window, cx)
+            })
             .actions(
                 onehand_ui::dialog_actions(
                     crate::controls::action("workflow-review-close")
@@ -151,26 +149,24 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                 cx.defer(move |cx| super::revise(approval, text, cx));
             }
         };
+        let (note, changed) = (note.clone(), changed.get());
         dialog
             .close_button(false)
-            .titled("Send it back", cx)
             // A press beside it would throw the note being written away
             // without asking.
             .overlay_closable(false)
-            .child(
-                div()
+            // A form's body, so the title and the actions stay in view in a
+            // window too short to hold the note.
+            .content(move |content, window, cx| {
+                let column = div()
                     .v_flex()
                     .gap_2()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.palette().muted_foreground)
-                            .child(
-                                "The step it approves runs again, with this note and the \
-                                 answer it gave before.",
-                            ),
-                    )
-                    .when(changed.get(), |col| {
+                    .child(onehand_ui::meta_line(
+                        "The step it approves runs again, with this note and the answer it \
+                         gave before.",
+                        cx,
+                    ))
+                    .when(changed, |col| {
                         col.child(
                             div()
                                 .text_size(crate::tokens::CHROME_TEXT)
@@ -180,8 +176,9 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                                 )),
                         )
                     })
-                    .child(text_area(&note, cx).h(NOTE_H)),
-            )
+                    .child(text_area(&note, cx).h(NOTE_H));
+                content.form("workflow-revise-form", "Send it back", column, window, cx)
+            })
             .actions(
                 onehand_ui::dialog_actions(
                     crate::controls::action("workflow-revise-cancel")
