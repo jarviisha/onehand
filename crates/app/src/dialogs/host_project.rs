@@ -22,7 +22,6 @@ use onehand_core::workspace::HostName;
 use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout as _;
-use onehand_ui::OnDialogConfirm as _;
 use onehand_ui::Paint as _;
 use onehand_ui::TallIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
@@ -454,39 +453,24 @@ fn folder_list(
     shell: &WeakEntity<Shell>,
     cx: &App,
 ) -> AnyElement {
-    let ring = cx.palette().ring;
     let danger = crate::theme::status_ink(cx).danger;
     let muted = cx.palette().muted_foreground;
     let meta = |line: String| div().text_xs().text_color(muted).truncate().child(line);
     let listed = !browse.at.as_os_str().is_empty();
     let row = |id: usize, name: String, to: PathBuf| {
         let shell = shell.clone();
-        onehand_ui::row(false, cx)
-            .id(("host-browse-row", id))
-            .h_flex()
-            .items_center()
-            .text_size(onehand_ui::tokens::CHROME_TEXT)
-            // A tab stop, `Enter` opening it as a press does, ringed for the
-            // keyboard only.
-            .when_some(focus.get(id), |row, focus| row.track_focus(focus))
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(|row| row.border_color(ring))
-            .child(div().min_w_0().truncate().child(name))
-            // The dialog binds `Enter` to its own confirm, which runs before a
-            // focused row's keyboard press; taking that action here, under
-            // it, opens the row instead.
-            .on_dialog_confirm({
-                let (shell, to) = (shell.clone(), to.clone());
-                move |window, cx| {
-                    let to = to.clone();
-                    let _ = shell.update(cx, |shell, cx| shell.browse_to(to, window, cx));
-                }
-            })
-            .on_click(move |_: &ClickEvent, window, cx| {
+        // A tab stop, `Enter` opening it as a press does (the dialog's own
+        // Enter included), ringed for the keyboard only.
+        let focus = focus.get(id).cloned().unwrap_or_else(|| cx.focus_handle());
+        let open = std::rc::Rc::new(
+            move |_: &ClickEvent, window: &mut gpui::Window, cx: &mut App| {
                 let to = to.clone();
                 let _ = shell.update(cx, |shell, cx| shell.browse_to(to, window, cx));
-            })
+            },
+        ) as onehand_ui::Press;
+        div()
+            .text_size(onehand_ui::tokens::CHROME_TEXT)
+            .child(onehand_ui::lead_row(format!("host-browse-row-{id}"), &focus, name).opens(open))
     };
     let up = browse
         .at

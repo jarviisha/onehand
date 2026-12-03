@@ -143,3 +143,52 @@ fn kit_paths_taken_are_the_listed_ones() {
         taken.join("\n")
     );
 }
+
+/// The files outside the UI crate that draw a row from its parts: each holds
+/// a row builder of its own, for a row no shared builder fits.
+const ROW_BUILDERS: &[&str] = &[
+    "crates/app/src/chat/pane/project_page.rs",
+    "crates/app/src/chat/pane/resume_picker.rs",
+    "crates/app/src/dialogs/rows.rs",
+    "crates/app/src/rail/row.rs",
+    "crates/app/src/tasks_page/detail.rs",
+    "crates/app/src/tasks_page/detail/visits.rs",
+    "crates/app/src/terminal/shells.rs",
+    "crates/app/src/workspace_page.rs",
+    "crates/claude-plugins/src/view/rows.rs",
+    "crates/issues/src/view/detail.rs",
+    "crates/issues/src/view/list/row.rs",
+    "crates/issues/src/view/page/row.rs",
+];
+
+/// A row is drawn by its builder: `named_row` or `lead_row` from the UI
+/// crate, or the one builder of its own a listed file keeps. A row put
+/// together from its surface and its slot anywhere else is one more place
+/// for the keys, the ring and the menu to drift from every other row's.
+#[test]
+fn rows_are_drawn_by_their_builders() {
+    const PARTS: &[&str] = &["onehand_ui::row(", "row_surface(", "hover_slot("];
+    let root = workspace_root();
+    let mut offenders = std::collections::BTreeSet::new();
+    for (path, text) in ui_sources() {
+        let rel = std::path::Path::new(&path)
+            .strip_prefix(&root)
+            .map(|p| p.display().to_string())
+            .unwrap_or(path.clone());
+        if rel.starts_with("crates/ui/")
+            || rel.ends_with("tests.rs")
+            || rel.contains("/tests/")
+            || rel.ends_with("guards/seam.rs")
+            || ROW_BUILDERS.contains(&rel.as_str())
+        {
+            continue;
+        }
+        if PARTS.iter().any(|part| text.contains(part)) {
+            offenders.insert(rel);
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "these draw a row from its parts; draw it with named_row or lead_row: {offenders:?}"
+    );
+}
