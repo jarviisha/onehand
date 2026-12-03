@@ -18,6 +18,7 @@ fn issue(number: u64, title: &str, open: bool, updated: u64) -> LocalIssue {
         notes: Vec::new(),
         link: None,
         imported_from: None,
+        held: None,
     }
 }
 

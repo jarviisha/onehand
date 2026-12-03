@@ -124,10 +124,16 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
     rig.view.update(cx, |view, cx| {
         view.show_issue(number, cx);
         let (work, pr) = view.work_on(&rig.project, number, cx);
+        let issue = view
+            .issues_of(&rig.project, cx)
+            .unwrap()
+            .get(number)
+            .cloned();
         Doing {
             work,
             pr,
-            session: None,
+            session: issue.and_then(|issue| view.session_on(&issue)),
+            held: view.held(&rig.project, number, cx),
             page: false,
             publishing: false,
             templates: Vec::new(),
@@ -202,7 +208,7 @@ fn an_issue_whose_task_was_stopped_still_offers_work_here(cx: &mut TestAppContex
     let rig = rig("stopped", TWO_OPEN, work, &[], cx);
     let next = next_of(&rig, 1, cx);
     assert_eq!(next.primary, None);
-    assert_eq!(next.secondary, [Act::WorkHere, Act::Edit]);
+    assert_eq!(next.secondary, [Act::WorkHere, Act::StartTask, Act::Edit]);
 }
 
 #[gpui::test]
@@ -499,4 +505,134 @@ fn picking_the_current_state_writes_nothing(cx: &mut TestAppContext) {
     assert_eq!(issue.state(), State::Open(OpenAs::New));
     assert!(issue.notes().is_empty());
     assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+/// Issue 1 held by task `t1`'s run `r`, issue 2 by a session in `c9`.
+const HELD: &str = r#"{"next": 3, "issues": [
+    {"number": 1, "title": "one", "open_as": "in_progress",
+     "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
+    {"number": 2, "title": "two", "open_as": "in_progress",
+     "held": {"by": {"kind": "session", "conversation": "c9"}, "since": 1}}]}"#;
+
+#[gpui::test]
+fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
+    let rig = rig("start-task", TWO_OPEN, ByNumber::new(), &[], cx);
+    let next = next_of(&rig, 2, cx);
+    assert_eq!(next.secondary, [Act::WorkHere, Act::StartTask, Act::Edit]);
+    let doing = select(&rig, 2, cx);
+    let window = cx.add_empty_window();
+    let pressed = Pressed::of(Act::StartTask, 2, &doing);
+    window.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| pressed.run(view, window, cx))
+    });
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::StartTask { root, number: 2, title })
+            if *root == rig.project && title == "two"
+    ));
+}
+
+#[gpui::test]
+fn an_issue_held_by_a_task_at_work_refuses_hand_on(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("held-at-work", HELD, work, &[], cx);
+    let next = next_of(&rig, 1, cx);
+    assert!(next.secondary.contains(&Act::HandOn));
+    assert!(!next.secondary.contains(&Act::StartTask));
+    assert_eq!(
+        next.refused(Act::HandOn),
+        Some("It is at work: Stop it first")
+    );
+}
+
+/// Whether issue `number`'s file on disk still says it is held.
+fn held_on_disk(rig: &Rig, number: u64, cx: &TestAppContext) -> bool {
+    let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
+    let kept = onehand_core::issues::load_blocking(&file).unwrap();
+    kept.get(number).unwrap().held().is_some()
+}
+
+#[gpui::test]
+fn marking_new_while_the_holding_task_is_at_work_is_refused(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("mark-at-work", HELD, work, &[], cx);
+    select(&rig, 1, cx);
+    rig.view.update(cx, |view, cx| {
+        view.set_state(1, State::Open(OpenAs::New), cx)
+    });
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| view.failed.is_some())
+    });
+    let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
+    assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
+    assert!(held_on_disk(&rig, 1, cx));
+    assert_eq!(
+        kept_issue(&rig, 1, cx).state(),
+        State::Open(OpenAs::InProgress)
+    );
+}
+
+#[gpui::test]
+fn marking_new_once_the_holding_task_is_at_rest_lets_it_go(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let work = [(1, on(fixture::stopped("t1")))].into();
+    let rig = rig("mark-at-rest", HELD, work, &[], cx);
+    select(&rig, 1, cx);
+    assert_eq!(next_of(&rig, 1, cx).refused(Act::HandOn), None);
+    rig.view.update(cx, |view, cx| {
+        view.set_state(1, State::Open(OpenAs::New), cx)
+    });
+    settle(cx, |cx| !held_on_disk(&rig, 1, cx));
+    assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
+}
+
+#[gpui::test]
+fn hand_on_at_rest_lets_the_issue_go(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::stopped("t1")))].into();
+    let rig = rig("hand-on", HELD, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::HandOn, &doing, window);
+    settle(cx, |cx| !held_on_disk(&rig, 1, cx));
+}
+
+#[gpui::test]
+fn an_issue_a_session_holds_says_so_and_opens_it(cx: &mut TestAppContext) {
+    let rig = rig("session-held", HELD, ByNumber::new(), &[], cx);
+    let next = next_of(&rig, 2, cx);
+    assert_eq!(next.said.as_deref(), Some("A session holds it"));
+    assert_eq!(
+        next.secondary,
+        [Act::OpenWorkingSession, Act::HandOn, Act::Edit]
+    );
+    let doing = select(&rig, 2, cx);
+    let window = cx.add_empty_window();
+    let pressed = Pressed::of(Act::OpenWorkingSession, 2, &doing);
+    window.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| pressed.run(view, window, cx))
+    });
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::OpenConversation(c)) if c == "c9"
+    ));
+}
+
+#[gpui::test]
+fn hand_on_pressed_while_its_task_is_at_work_leaves_the_hold(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::running("t1")))].into();
+    let rig = rig("hand-on-at-work", HELD, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::HandOn, &doing, window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| view.failed.is_some())
+    });
+    let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
+    assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
+    assert!(held_on_disk(&rig, 1, cx));
 }

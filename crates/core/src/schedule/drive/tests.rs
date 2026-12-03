@@ -140,10 +140,10 @@ fn a_due_schedule_starts_in_the_first_window_that_holds_it() {
     assert_eq!(starting.brief.body, "look");
     assert_eq!(
         starting.origin,
-        Origin::Schedule {
+        Some(Origin::Schedule {
             id: "a".into(),
             name: "Schedule a".into()
-        }
+        })
     );
     assert_eq!(starting.grant.tools, vec!["list_issues".to_string()]);
     let fx = started(&mut clock, "t-a");

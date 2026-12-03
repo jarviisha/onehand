@@ -15,12 +15,13 @@ use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
+use onehand_core::task::work::Held;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
-    ControlSize, action, card_box, menu_below, menu_item, middle_ink, picker, row, status_ink,
-    tab_chip,
+    ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,
+    status_ink, tab_chip,
 };
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
@@ -42,6 +43,8 @@ pub(super) struct Doing {
     /// for.
     pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
+    /// What holds the issue.
+    pub(super) held: Held,
     /// Drawn on the Issues page rather than in the Workbench's tab.
     pub(super) page: bool,
     /// The issue is being sent to its forge.
@@ -120,7 +123,7 @@ pub(super) fn issue_view(
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_picker(root, number, issue.state(), cx))
+        .child(state_picker(root, number, issue.state(), doing.held, cx))
         .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
 
     // The title, the largest words on the issue: the whole of it, wrapped on
@@ -305,8 +308,15 @@ fn centred(inner: gpui::Div) -> gpui::Div {
 /// The issue's state, a picker naming it in its words, on the set picker's
 /// fill since an issue always has one, opening the six states: the open
 /// ones, then the closed ones, the current one checked. Picking the current
-/// one writes nothing, which core decides.
-fn state_picker(root: &Path, number: u64, now: State, cx: &mut Context<IssuesView>) -> AnyElement {
+/// one writes nothing, which core decides. A mark that would let the hold go
+/// refuses while the holding task is at work, saying why, as core does.
+fn state_picker(
+    root: &Path,
+    number: u64,
+    now: State,
+    held: Held,
+    cx: &mut Context<IssuesView>,
+) -> AnyElement {
     let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx)
         .accessibility_label(format!("State: {}", now.words()));
     let view = cx.entity();
@@ -316,10 +326,19 @@ fn state_picker(root: &Path, number: u64, now: State, cx: &mut Context<IssuesVie
     div()
         .flex_none()
         .child(menu_below(id, trigger, move |mut menu, _, _| {
-            for row in state_rows(now) {
+            for row in state_rows(now, held) {
                 menu = match row {
                     StateRow::Separator => menu.separator(),
-                    StateRow::Pick { state, marked } => {
+                    StateRow::Pick {
+                        state,
+                        refused: Some(why),
+                        ..
+                    } => menu.item(menu_refused(state.words(), why)),
+                    StateRow::Pick {
+                        state,
+                        marked,
+                        refused: None,
+                    } => {
                         let view = view.clone();
                         menu.item(menu_item(state.words()).checked(marked).on_click(
                             move |_, _, cx: &mut App| {
@@ -340,14 +359,17 @@ enum StateRow {
     Pick {
         state: State,
         marked: bool,
+        /// Why marking it is refused, if it is.
+        refused: Option<&'static str>,
     },
     /// Between the open states and the closed ones.
     Separator,
 }
 
 /// The six states as the state's menu offers them, in order, the one `now`
-/// marked, the closed ones parted from the open ones.
-fn state_rows(now: State) -> Vec<StateRow> {
+/// marked, the closed ones parted from the open ones, each refused as core
+/// refuses it on an issue held as `held`.
+fn state_rows(now: State, held: Held) -> Vec<StateRow> {
     let mut rows = Vec::new();
     let mut was_open = None;
     for state in State::ALL {
@@ -358,6 +380,7 @@ fn state_rows(now: State) -> Vec<StateRow> {
         rows.push(StateRow::Pick {
             state,
             marked: state == now,
+            refused: state.refused(held),
         });
     }
     rows

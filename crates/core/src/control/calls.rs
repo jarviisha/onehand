@@ -61,7 +61,7 @@ pub fn workflow_of(named: Option<String>) -> String {
 }
 
 /// The workflow an issue is worked with when none is named.
-const ISSUE_WORKFLOW: &str = "builtin:issue";
+pub(crate) const ISSUE_WORKFLOW: &str = "builtin:issue";
 
 /// Refuse `named` by name when it is no project here but one on a host or
 /// offloaded to one, rather than say it does not exist.

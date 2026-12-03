@@ -2,9 +2,17 @@
 //! by hand here at all, and the note a session that took an issue up by hand
 //! owes the issue, written once the session's agent has named its
 //! conversation, which is what lets the issue open it again.
+//!
+//! **What the work owes its issue** is decided here too: the hold a start
+//! takes, the report a run's end makes, the hold a failed start or a
+//! dismissal gives back, and what a cut-off write left owed at boot. The
+//! issues file learns nothing of tasks beyond the ids in the change.
 
 use super::drive::Change;
+use super::{Holder, Issues, PullRef, RunEnd};
 use crate::chat::Chat;
+use crate::task::Task;
+use crate::workflow::{Outcome, PrOpened, Stop};
 use std::path::PathBuf;
 
 /// What the note says, as a person reading the issue's history sees it.
@@ -26,18 +34,34 @@ impl TakenUp {
         }
     }
 
-    /// The session is as `chat` says: the file and the change to write in
-    /// it, the first time its conversation is named, and never again.
-    #[must_use = "the change is to be written"]
-    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change)> {
+    /// The session is as `chat` says: the file and the changes to write in
+    /// it, in this order, the first time its conversation is named, and
+    /// never again: the session's hold naming that conversation, then the
+    /// note, which lands only if that take went through.
+    #[must_use = "the changes are to be written"]
+    pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change, Change)> {
         let session = chat.session_id.clone().filter(|_| !self.told)?;
         self.told = true;
-        let change = Change::TakenUp {
+        let named = Change::Take {
+            number: self.number,
+            by: Holder::Session {
+                conversation: Some(session.clone()),
+            },
+        };
+        let note = Change::TakenUp {
             number: self.number,
             text: TAKEN_UP_HERE.to_string(),
             session,
         };
-        Some((self.file.clone(), change))
+        Some((self.file.clone(), named, note))
+    }
+
+    /// The session closed, or never came up: the file and the change giving
+    /// the issue back, unless its conversation was named, after which the
+    /// hold is that conversation's and outlives the session.
+    #[must_use = "the change is to be written"]
+    pub fn gone(&self) -> Option<(PathBuf, Change)> {
+        (!self.told).then(|| (self.file.clone(), give_back_unnamed(self.number)))
     }
 }
 
@@ -60,6 +84,110 @@ pub fn work_here<P>(project: Option<P>, file: Option<PathBuf>) -> Result<(P, Pat
         (Some(_), None) => Err(NotHere::NoIssuesFile),
         (Some(project), Some(file)) => Ok((project, file)),
     }
+}
+
+/// What a start of task `task`, its run `run`, takes its issue as.
+pub fn take_for(task: &str, run: &str) -> Holder {
+    Holder::Task {
+        task: task.to_string(),
+        run: run.to_string(),
+    }
+}
+
+/// The report run `run` of task `task` owes issue `number` for ending as
+/// `outcome`, in the conversation `session` when a person took it over,
+/// having opened `pull`, if it did. Only done lets the issue go; taken
+/// over, it passes to that conversation; any other end leaves the work
+/// unfinished, holding it.
+pub fn owed_by_end(
+    number: u64,
+    task: &str,
+    run: &str,
+    outcome: &Outcome,
+    session: Option<String>,
+    pull: Option<&PrOpened>,
+) -> Change {
+    let ended = match outcome {
+        Outcome::Done => RunEnd::Done,
+        Outcome::Stopped(Stop::TakenOver) => RunEnd::TakenOver {
+            conversation: session,
+        },
+        Outcome::Stopped(Stop::ByPerson | Stop::TimedOut | Stop::LinkLost | Stop::Closed)
+        | Outcome::Exhausted { .. }
+        | Outcome::Failed(_) => RunEnd::Kept,
+    };
+    Change::Report {
+        number,
+        task: task.to_string(),
+        run: run.to_string(),
+        ended,
+        pull: pull.map(|pull| PullRef {
+            number: pull.number,
+            url: pull.url.clone(),
+        }),
+    }
+}
+
+/// Issue `number`'s hold given back by task `task`, a start that failed
+/// before it was kept or a dismissal: it lets go only a hold of that task.
+pub fn give_back(number: u64, task: &str) -> Change {
+    Change::Release {
+        number,
+        task: Some(task.to_string()),
+        at_work: false,
+    }
+}
+
+/// Issue `number`'s hold given back by a session that took it and closed,
+/// or never came up, before its conversation was named: it lets go only a
+/// hold of a session not named yet.
+pub fn give_back_unnamed(number: u64) -> Change {
+    Change::GiveBackUnnamed { number }
+}
+
+/// What a cut-off write left owed to `issues`, the tasks `kept` as read at
+/// boot: the report of each holding task's last run that ended done or
+/// taken over, and the hold given back of each task no longer kept, or
+/// dismissed. Each of those changes the hold, so once written it is owed
+/// no more; an end that keeps the issue is not reported here, since it
+/// would be owed again at every boot. Nothing is ever taken here: a hold
+/// is only a start's, so one a person let go stays let go. A hold taken at
+/// or after `booted`, the second the boot began, is a start's racing it,
+/// its task perhaps not kept yet: never given back here.
+pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
+    let mut owed = Vec::new();
+    for issue in &issues.issues {
+        let Some(hold) = issue.held() else {
+            continue;
+        };
+        let Holder::Task { task, run } = &hold.by else {
+            continue;
+        };
+        let Some(held_by) = kept.iter().find(|t| t.id == *task && !t.dismissed) else {
+            if hold.since < booted {
+                owed.push(give_back(issue.number, task));
+            }
+            continue;
+        };
+        let Some(last) = held_by.runs.last().filter(|r| r.id == *run) else {
+            continue;
+        };
+        let lets_go = match &last.outcome {
+            Some(Outcome::Done | Outcome::Stopped(Stop::TakenOver)) => true,
+            Some(
+                Outcome::Stopped(Stop::ByPerson | Stop::TimedOut | Stop::LinkLost | Stop::Closed)
+                | Outcome::Exhausted { .. }
+                | Outcome::Failed(_),
+            )
+            | None => false,
+        };
+        if let Some(outcome) = last.outcome.as_ref().filter(|_| lets_go) {
+            let session = last.session.clone();
+            let pull = last.pull_request.as_ref();
+            owed.push(owed_by_end(issue.number, task, run, outcome, session, pull));
+        }
+    }
+    owed
 }
 
 #[cfg(test)]

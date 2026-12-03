@@ -228,7 +228,13 @@ its notes, its prompt and its cancel, and tells the run of a prompt not taken, i
 and `task::tasks::link` a run and its task. A start off screen's project is kept in its window's workspace by
 `task::tasks::link::keep`, which the window lends its `WorkspaceDrive` for. The note a session
 working an issue by hand owes it once its conversation is named is `issues::link::TakenUp`'s,
-which reads the session's `Chat` and answers the `Change` its file's drive writes. A drive that reads
+which reads the session's `Chat` and answers the `Change` its file's drive writes. What a task's
+work owes its issue is `issues::link`'s too: the hold a start takes (`take_for`), the report a
+run's end makes (`owed_by_end`), the hold a failed start or a dismissal gives back (`give_back`)
+and what a cut-off write left owed at boot (`owed_at_boot`), each a `Change` naming the task and
+run by their ids alone. Its carrier is `crates/app/src/holds.rs`: a start waits for its take's
+answer, and the rest (`Signal::IssueEnded`, `Signal::IssueLetGo`, the boot's) is written through
+`onehand_issues::write` in the order said and left. A drive that reads
 the tasks reads them with the runs under way through `task::tasks::link::Seen`, which says what
 each task is doing. Which of a session's signals checks an offloaded
 project's code is `OffloadDrive::session_said`'s, and how a host stands, the offload poll is
@@ -280,7 +286,10 @@ records what it is asked) a run's push, pull request look, open and read back re
 once and in order, a refused push reaching its drive and opening nothing, a forge not built in
 said, its status checks looked at each time the clock comes round and not a second before, a draft taken
 out of draft once they pass, and a failing one's log read once and sent back to the agent; on a real shell (`crates/app/src/shell/rig.rs`), a
-check's retry running it again at once and a tool's task coming up off screen. Hosts' carrier
+check's retry running it again at once and a tool's task coming up off screen. On a real issues
+file (`crates/app/src/task/tests/hold.rs`), they hold a run on an issue ended done letting it go
+*In review*, one taken over leaving it to the session's conversation, and a dismissed task giving
+it back. Hosts' carrier
 (`crates/app/src/hosts/tests.rs`) holds a wait's end reaching every listener once and the last
 listener going ending the wait and its clock; offloaded projects'
 (`crates/app/src/offload/tests.rs`) an errand's answer landing once, the poll's clock coming round
@@ -299,7 +308,12 @@ apart from it; the settings' (`crates/app/src/saves/tests.rs`) a write landing
 once, a failed appearance put back, the agent list kept, and an agent check's probe answered once
 or failing after its wait, against a channel; the recents'
 (`crates/app/src/shell/storage/tests.rs`) a deleted workspace's folder gone once its window has
-closed, and the list without it; a second launch's (`crates/app/src/instance.rs`) what arrives before
+closed, and the list without it; the holds' (`crates/app/src/holds/tests.rs`, on a real issues
+file) the first taker holding and other work refused, and the boot reporting a cut-off end once,
+letting go a hold of a task no longer kept but not one taken since the boot began, taking
+nothing and writing nothing the second time,
+with a board run's report written before the board's *Done* for the same end
+(`crates/app/src/board/tests.rs`); a second launch's (`crates/app/src/instance.rs`) what arrives before
 the first window carried once it registers, in order; the workspace's (`crates/app/src/shell/carry/tests.rs`, on a real `Shell`) a burst
 written once after its wait, a failed write put back on screen and in its field, a window closing
 writing the burst still waiting, and a run's session ended leaving no agent and no project; an

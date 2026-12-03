@@ -1,0 +1,420 @@
+use super::*;
+use crate::issues::drive::{write_blocking, Applied, Change};
+use crate::issues::{ClosedAs, Draft, OpenAs, State};
+
+const AT_WORK: &str = "It is at work: Stop it first";
+
+fn one_issue(state: State) -> Issues {
+    let mut issues = Issues::default();
+    issues
+        .create(
+            Draft {
+                title: "one".into(),
+                ..Draft::default()
+            },
+            1,
+        )
+        .unwrap();
+    issues.set_state(1, state, false, 1).unwrap();
+    issues
+}
+
+fn task(task: &str, run: &str) -> Holder {
+    Holder::Task {
+        task: task.into(),
+        run: run.into(),
+    }
+}
+
+fn take(issues: &mut Issues, by: Holder, at: u64) -> Result<Applied, String> {
+    Change::Take { number: 1, by }.apply(issues, at)
+}
+
+fn report(issues: &mut Issues, run: &str, ended: RunEnd) -> Result<Applied, String> {
+    Change::Report {
+        number: 1,
+        task: "t1".into(),
+        run: run.into(),
+        ended,
+        pull: None,
+    }
+    .apply(issues, 9)
+}
+
+fn release(issues: &mut Issues, task: Option<&str>, at_work: bool) -> Result<Applied, String> {
+    Change::Release {
+        number: 1,
+        task: task.map(str::to_string),
+        at_work,
+    }
+    .apply(issues, 9)
+}
+
+fn holder(issues: &Issues) -> Option<&Holder> {
+    issues.get(1).unwrap().held().map(|hold| &hold.by)
+}
+
+fn last_note(issues: &Issues) -> &str {
+    issues.get(1).unwrap().notes.last().unwrap().text.as_str()
+}
+
+fn held_ready() -> Issues {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    take(&mut issues, task("t1", "r1"), 2).unwrap();
+    issues
+}
+
+#[test]
+fn a_take_on_a_free_ready_issue_holds_it_and_moves_it_in_progress() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(
+        take(&mut issues, task("t1", "r1"), 2),
+        Ok(Applied::Named(1))
+    );
+    let issue = issues.get(1).unwrap();
+    assert_eq!(
+        issue.held(),
+        Some(&Hold {
+            by: task("t1", "r1"),
+            since: 2
+        })
+    );
+    assert_eq!(issue.state(), State::Open(OpenAs::InProgress));
+    assert_eq!(last_note(&issues), "Taken by task t1 (run r1)");
+    assert_eq!(
+        take(&mut issues, task("t1", "r1"), 3),
+        Ok(Applied::Already(1)),
+        "held exactly so"
+    );
+}
+
+#[test]
+fn a_take_by_other_work_is_refused_and_changes_nothing() {
+    let mut issues = held_ready();
+    let before = issues.clone();
+    assert_eq!(
+        take(&mut issues, task("t2", "r9"), 3),
+        Err("#1 is being worked by another task".to_string())
+    );
+    assert_eq!(
+        take(&mut issues, Holder::Session { conversation: None }, 3),
+        Err("#1 is being worked by another task".to_string())
+    );
+    assert_eq!(issues, before);
+    let mut by_session = one_issue(State::Open(OpenAs::New));
+    take(&mut by_session, Holder::Session { conversation: None }, 2).unwrap();
+    assert_eq!(last_note(&by_session), "Taken by a session");
+    assert_eq!(
+        take(&mut by_session, task("t2", "r9"), 3),
+        Err("#1 is being worked by a session".to_string())
+    );
+}
+
+#[test]
+fn a_session_take_on_its_own_hold_names_its_conversation() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    take(&mut issues, Holder::Session { conversation: None }, 2).unwrap();
+    let named = Holder::Session {
+        conversation: Some("c1".into()),
+    };
+    assert_eq!(take(&mut issues, named.clone(), 3), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), Some(&named));
+    assert_eq!(take(&mut issues, named, 4), Ok(Applied::Already(1)));
+}
+
+#[test]
+fn a_session_take_on_a_hold_of_another_named_conversation_is_refused() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    let named = |c: &str| Holder::Session {
+        conversation: Some(c.into()),
+    };
+    take(&mut issues, named("c1"), 2).unwrap();
+    let before = issues.clone();
+    let refused = Err("#1 is being worked by a session".to_string());
+    assert_eq!(take(&mut issues, named("c2"), 3), refused);
+    assert_eq!(
+        take(&mut issues, Holder::Session { conversation: None }, 3),
+        refused,
+        "a session not named yet is another"
+    );
+    assert_eq!(issues, before);
+    assert_eq!(take(&mut issues, named("c1"), 4), Ok(Applied::Already(1)));
+}
+
+#[test]
+fn a_take_by_the_same_task_replaces_its_run() {
+    let mut issues = held_ready();
+    issues
+        .set_state(1, State::Open(OpenAs::InReview), false, 3)
+        .unwrap();
+    assert_eq!(
+        take(&mut issues, task("t1", "r2"), 4),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r2")));
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+}
+
+#[test]
+fn a_take_on_a_closed_issue_is_refused() {
+    let mut issues = one_issue(State::Closed(ClosedAs::Done));
+    assert_eq!(
+        take(&mut issues, task("t1", "r1"), 2),
+        Err("#1 is closed".to_string())
+    );
+    assert_eq!(holder(&issues), None);
+}
+
+#[test]
+fn a_report_of_the_holding_run_done_lets_go_and_moves_in_review() {
+    let mut issues = held_ready();
+    assert_eq!(
+        report(&mut issues, "r1", RunEnd::Done),
+        Ok(Applied::Named(1))
+    );
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.state(), State::Open(OpenAs::InReview));
+    assert_eq!(last_note(&issues), "Task t1 (run r1) ended done");
+}
+
+#[test]
+fn a_report_that_kept_the_hold_leaves_the_state() {
+    let mut issues = held_ready();
+    assert_eq!(
+        report(&mut issues, "r1", RunEnd::Kept),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+    assert_eq!(last_note(&issues), "Task t1 (run r1) ended unfinished");
+}
+
+#[test]
+fn a_report_of_an_older_run_is_stale_and_writes_nothing() {
+    let path = std::env::temp_dir().join(format!(
+        "onehand-issues-hold-stale-{}.json",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    crate::issues::save_blocking(&path, &held_ready()).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let older = Change::Report {
+        number: 1,
+        task: "t1".into(),
+        run: "r0".into(),
+        ended: RunEnd::Done,
+        pull: None,
+    };
+    let (_, applied) = write_blocking(&path, older, 9).unwrap();
+    assert_eq!(applied, Applied::Stale(1));
+    assert!(!applied.wrote());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_report_taken_over_passes_the_hold_to_the_session() {
+    let mut issues = held_ready();
+    let ended = RunEnd::TakenOver {
+        conversation: Some("c1".into()),
+    };
+    assert_eq!(report(&mut issues, "r1", ended), Ok(Applied::Named(1)));
+    assert_eq!(
+        holder(&issues),
+        Some(&Holder::Session {
+            conversation: Some("c1".into())
+        })
+    );
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+    assert_eq!(
+        last_note(&issues),
+        "Task t1 (run r1) taken over by a session"
+    );
+}
+
+#[test]
+fn a_report_with_a_pull_request_notes_its_number_and_address() {
+    let mut issues = held_ready();
+    let done = Change::Report {
+        number: 1,
+        task: "t1".into(),
+        run: "r1".into(),
+        ended: RunEnd::Done,
+        pull: Some(PullRef {
+            number: 42,
+            url: "https://forge/pull/42".into(),
+        }),
+    };
+    done.apply(&mut issues, 9).unwrap();
+    assert_eq!(
+        last_note(&issues),
+        "Task t1 (run r1) ended done, pull request #42 https://forge/pull/42"
+    );
+}
+
+#[test]
+fn a_persons_release_is_refused_while_at_work_and_goes_through_at_rest() {
+    let mut issues = held_ready();
+    let before = issues.clone();
+    assert_eq!(release(&mut issues, None, true), Err(AT_WORK.to_string()));
+    assert_eq!(issues, before);
+    assert_eq!(release(&mut issues, None, false), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), None);
+    assert_eq!(last_note(&issues), "Handed on from task t1");
+    assert_eq!(
+        release(&mut issues, None, false),
+        Ok(Applied::Already(1)),
+        "free"
+    );
+    // A session that holds is never at work.
+    take(&mut issues, Holder::Session { conversation: None }, 10).unwrap();
+    assert_eq!(release(&mut issues, None, true), Ok(Applied::Named(1)));
+    assert_eq!(last_note(&issues), "Handed on from a session");
+}
+
+#[test]
+fn a_guarded_release_lets_go_only_its_own_task() {
+    let mut issues = held_ready();
+    assert_eq!(
+        release(&mut issues, Some("t2"), false),
+        Ok(Applied::Stale(1))
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(
+        release(&mut issues, Some("t1"), true),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(holder(&issues), None);
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "silently");
+}
+
+#[test]
+fn a_guarded_release_of_a_free_issue_is_already_and_of_a_missing_one_stale() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(
+        release(&mut issues, Some("t1"), false),
+        Ok(Applied::Already(1))
+    );
+    let missing = Change::Release {
+        number: 9,
+        task: Some("t1".into()),
+        at_work: false,
+    };
+    assert_eq!(missing.apply(&mut issues, 9), Ok(Applied::Stale(9)));
+}
+
+#[test]
+fn marking_ready_lets_the_hold_go_so_a_late_report_is_stale() {
+    let mut issues = held_ready();
+    let ready = |at_work| Change::SetState {
+        number: 1,
+        state: State::Open(OpenAs::Ready),
+        at_work,
+    };
+    assert_eq!(ready(true).apply(&mut issues, 3), Err(AT_WORK.to_string()));
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    assert_eq!(ready(false).apply(&mut issues, 3), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), None);
+    assert_eq!(last_note(&issues), "Marked Ready, handed on from task t1");
+    let before = issues.clone();
+    assert_eq!(
+        report(&mut issues, "r1", RunEnd::Done),
+        Ok(Applied::Stale(1))
+    );
+    assert_eq!(issues, before);
+}
+
+#[test]
+fn closing_lets_the_hold_go_and_in_review_keeps_it() {
+    let mut issues = held_ready();
+    let mark = |state| Change::SetState {
+        number: 1,
+        state,
+        at_work: true,
+    };
+    assert_eq!(
+        mark(State::Open(OpenAs::InReview)).apply(&mut issues, 3),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    let mut at_rest = issues.clone();
+    assert_eq!(
+        mark(State::Closed(ClosedAs::Dropped)).apply(&mut issues, 4),
+        Err(AT_WORK.to_string())
+    );
+    let dropped = Change::SetState {
+        number: 1,
+        state: State::Closed(ClosedAs::Dropped),
+        at_work: false,
+    };
+    dropped.apply(&mut at_rest, 4).unwrap();
+    assert_eq!(holder(&at_rest), None);
+}
+
+#[test]
+fn entering_done_lets_its_own_task_go_and_leaves_other_work_alone() {
+    let done = |task: &str| Change::BoardDone {
+        number: 1,
+        forge: None,
+        task: Some(task.into()),
+    };
+    let mut issues = held_ready();
+    let before = issues.clone();
+    assert_eq!(done("t2").apply(&mut issues, 5), Ok(Applied::Already(1)));
+    assert_eq!(issues, before);
+    assert_eq!(done("t1").apply(&mut issues, 5), Ok(Applied::Named(1)));
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+}
+
+#[test]
+fn an_older_reader_reads_a_held_issue_rightly() {
+    #[derive(serde::Deserialize)]
+    struct Older {
+        number: u64,
+        open: bool,
+    }
+    let issues = held_ready();
+    let written = serde_json::to_string(issues.get(1).unwrap()).unwrap();
+    assert!(written.contains(r#""held":{"by":{"kind":"task","task":"t1","run":"r1"}"#));
+    let older: Older = serde_json::from_str(&written).unwrap();
+    assert_eq!((older.number, older.open), (1, true));
+    let free = serde_json::to_string(one_issue(State::Open(OpenAs::New)).get(1).unwrap()).unwrap();
+    assert!(!free.contains("held"), "a free issue is written as before");
+}
+
+/// A session's give-back before it named its conversation lets go only a
+/// hold of a session not named yet: never a named one's, never a task's.
+#[test]
+fn an_unnamed_sessions_give_back_lets_go_of_nothing_else() {
+    let give_back = |issues: &mut Issues| Change::GiveBackUnnamed { number: 1 }.apply(issues, 9);
+    let unnamed = Holder::Session { conversation: None };
+    let named = Holder::Session {
+        conversation: Some("c".into()),
+    };
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(give_back(&mut issues), Ok(Applied::Already(1)));
+    take(&mut issues, unnamed, 2).unwrap();
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), None);
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "said nowhere");
+    take(&mut issues, named.clone(), 3).unwrap();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), Some(&named));
+    let mut issues = held_ready();
+    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+}

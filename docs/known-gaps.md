@@ -567,3 +567,19 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   failed, an issue kept in step with that forge is closed here as *Done*, and the next sync pushes
   the close to the forge; it is not held at *In review*. Telling a failed probe from no forge means
   the read carrying a third answer.
+- **A *Hand on* can be undone by a renewal the tasks refuse in the same moment.** A Retry, Resume
+  or Extend takes the issue before the tasks' drive answers; refused there, the issue is taken
+  again for the run the task last made (`holds::back_to_last_run`). A *Hand on* written between
+  that take and the re-take, in the one frame they lie apart, is overwritten, and the task holds
+  the issue again. Closing it means the re-take naming the run the first take replaced, so the
+  file can tell a hold handed on since from its own.
+- **A task pushed out of the history cap while it holds its issue lets go only at the next boot.**
+  The cap removes the task without a give-back, and the hold stays until a boot finds it held by a
+  task no longer kept (`link::owed_at_boot`); *Hand on* frees it sooner. The cap passes over a
+  board's tasks but not over a task holding an issue; giving the hold back means the cap's removal
+  writing to the issues file, as a dismissal does.
+- **A run taken over before its agent named its conversation leaves a hold nothing will name.**
+  The issue passes to a session with no conversation, which no session goes on to name, and the
+  hold stays until a person lets it go with *Hand on*. Its window closing does not give it back,
+  as that session was the run's, not one *Work here* started. Naming it means the take-over
+  waiting for the conversation, or watching that session for it as *Work here* does.

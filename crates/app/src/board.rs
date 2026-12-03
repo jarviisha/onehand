@@ -75,11 +75,9 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                 });
             }
             Effect::Signal(Signal::NotStarted { id, issue, why }) => {
-                let note = crate::toast::warning(format!(
-                    "Could not start #{issue} from the board: {why}"
-                ));
                 if let Some((window, _)) = holding(&id, cx) {
-                    let _ = window.update(cx, |_, window, cx| window.push_notification(note, cx));
+                    let why = format!("Could not start #{issue} from the board: {why}");
+                    crate::holds::refused(window, why, cx);
                 }
             }
             Effect::ReadIssues { id } => read_issues(id, cx),
@@ -107,9 +105,14 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::EnteredDone { id, issue, forge } => {
+            Effect::EnteredDone {
+                id,
+                issue,
+                forge,
+                task,
+            } => {
                 if let Some((root, file)) = local(&id, cx) {
-                    entered_done(root, file, issue, forge, cx);
+                    entered_done(root, file, issue, forge, task, cx);
                 }
             }
         }
@@ -491,10 +494,10 @@ fn start(
                 project: root,
                 template,
                 brief,
-                origin: Origin::Board {
+                origin: Some(Origin::Board {
                     project: project.clone(),
                     issue,
-                },
+                }),
                 issue: Some(IssueRef {
                     project: project.clone(),
                     number: issue,
@@ -530,8 +533,9 @@ fn start(
 /// Start run `run` of `template` on task `task`, which works `issue` of
 /// `project` and entered column `column`, and report where it landed: on
 /// the work as its last run left it, with what a new task of the board takes
-/// now. A refusal (another branch checked out, its worktree removed, the
-/// task at work or gone) made no run, and is said by its landing.
+/// now, the issue taken for that run first. A refusal (the issue held by
+/// other work, another branch checked out, its worktree removed, the task at
+/// work or gone) made no run, and is said by its landing.
 #[allow(clippy::too_many_arguments)]
 fn next_run(
     project: ProjectId,
@@ -560,6 +564,10 @@ fn next_run(
     };
     let (dir, end) = (last.setup.dir.clone(), last.last_mark().map(str::to_string));
     let check = shell.read(cx).check_of(&last.setup.repo);
+    let held = IssueRef {
+        project: project.clone(),
+        number: issue,
+    };
     cx.spawn(async move |cx| {
         let against = match end {
             Some(end) => cx
@@ -569,17 +577,28 @@ fn next_run(
                 .ok(),
             None => None,
         };
+        let landed = |result: Result<(), String>, kept: bool| Input::Landed {
+            id: project.clone(),
+            issue,
+            task: task.clone(),
+            kept,
+            result,
+        };
+        // What refuses it before anything is taken: the work, and the task
+        // as it stands.
+        let before = cx.update(|cx| {
+            (against.as_ref().and_then(|a| a.refuses_retry()))
+                .or_else(|| crate::task::next_run_refused(&task, cx))
+        });
+        if let Some(why) = before {
+            return cx.update(|cx| handle(landed(Err(why), false), cx));
+        }
+        // Taken first: refused, the row reads *Did not start* with why.
+        let by = onehand_core::issues::link::take_for(&task, &run);
+        if let Err(why) = crate::holds::take(&held, by, cx).await {
+            return cx.update(|cx| handle(landed(Err(why), false), cx));
+        }
         cx.update(|cx| {
-            if let Some(why) = against.as_ref().and_then(|a| a.refuses_retry()) {
-                let landed = Input::Landed {
-                    id: project,
-                    issue,
-                    task,
-                    kept: false,
-                    result: Err(why),
-                };
-                return handle(landed, cx);
-            }
             let current = crate::task::facts::now_for(check, cx);
             let made = crate::task::with_drive(cx, |d| {
                 match d.next_run(&task, run, template, current, column, window) {
@@ -588,25 +607,35 @@ fn next_run(
                 }
             })
             .unwrap_or_else(|| Err("no tasks are kept yet".to_string()));
+            // Refused meanwhile, after the take: the hold goes back to the
+            // run the task last made.
+            if made.is_err() {
+                crate::holds::back_to_last_run(&held, &task, cx);
+            }
             // A next run refused made no run, so nobody else says why.
             let kept = made.is_ok();
-            let landed = Input::Landed {
-                id: project,
-                issue,
-                task,
-                kept,
-                result: made,
-            };
-            handle(landed, cx);
+            handle(landed(made, kept), cx);
         });
     })
     .detach();
 }
 
 /// Write that issue `number` entered Done, `forge` being the name of the
-/// forge the board read its issues with: what that comes to is the change's.
-fn entered_done(root: PathBuf, file: PathBuf, number: u64, forge: Option<String>, cx: &mut App) {
-    let change = Change::BoardDone { number, forge };
+/// forge the board read its issues with and `task` the one its entry named:
+/// what that comes to is the change's.
+fn entered_done(
+    root: PathBuf,
+    file: PathBuf,
+    number: u64,
+    forge: Option<String>,
+    task: Option<String>,
+    cx: &mut App,
+) {
+    let change = Change::BoardDone {
+        number,
+        forge,
+        task,
+    };
     let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {
@@ -636,7 +665,7 @@ fn holding(
 }
 
 /// Where project `project`'s board works and where it keeps its issues.
-fn local(project: &ProjectId, cx: &App) -> Option<(PathBuf, PathBuf)> {
+pub(crate) fn local(project: &ProjectId, cx: &App) -> Option<(PathBuf, PathBuf)> {
     board::local(Shared::global(cx).projects.get(project)?).ok()
 }
 

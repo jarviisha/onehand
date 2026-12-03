@@ -14,6 +14,7 @@ use gpui::{
 use gpui_component::button::Button;
 use gpui_component::{Icon, IconName, StyledExt};
 use onehand_core::issues::LocalIssue;
+use onehand_core::issues::drive::Change;
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
@@ -36,6 +37,7 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
             open: issue.open(),
             pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
             session: doing.session.is_some(),
+            held: doing.held,
             now: onehand_core::issues::now(),
         },
     )
@@ -86,11 +88,11 @@ pub(super) fn actions(
         .chain(next.secondary.clone())
         .filter(|act| *act != Act::OpenBranch)
         .collect();
-    // *Edit* lives in ⋯, never in a button of its own.
+    // *Edit* and *Hand on* live in ⋯, never in a button of their own.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
-        .filter(|act| *act != Act::Edit)
+        .filter(|act| !matches!(act, Act::Edit | Act::HandOn))
         .take(SHOWN)
         .collect();
     rest.retain(|act| !shown.contains(act));
@@ -105,7 +107,7 @@ pub(super) fn actions(
                 .enumerate()
                 .map(|(i, act)| act_button(("issue-action", i), act, number, doing, cx).quiet(cx)),
         )
-        .child(more_menu(root, issue, doing, rest, publish_to, cx))
+        .child(more_menu(root, issue, doing, next, rest, publish_to, cx))
         .into_any_element()
 }
 
@@ -113,7 +115,8 @@ fn tooltip(act: Act) -> Option<&'static str> {
     match act {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
-        Act::Edit => None,
+        Act::StartTask => Some("Start a task on this issue with a workflow you pick"),
+        Act::Edit | Act::HandOn => None,
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -192,6 +195,20 @@ impl Pressed {
         let number = self.number;
         match self.act {
             Act::WorkHere => view.work_here(number, window, cx),
+            Act::StartTask => view.start_task(number, window, cx),
+            // Whether its task is at work is read now, not when the menu was
+            // drawn: a menu left open outlives what it was drawn from.
+            Act::HandOn => {
+                let at_work = view.holder_at_work(number, cx);
+                view.change_now(
+                    Change::Release {
+                        number,
+                        task: None,
+                        at_work,
+                    },
+                    cx,
+                )
+            }
             Act::OpenWorkingSession => {
                 if let Some(session) = self.session {
                     view.open_session(session, window, cx);
@@ -237,6 +254,8 @@ impl Pressed {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MoreRow {
     Act(Act),
+    /// An act that refuses, for the reason given.
+    Refused(Act, &'static str),
     AddToBoard,
     /// *Add to board*, refused for the reason given.
     BoardRefused(String),
@@ -256,7 +275,7 @@ impl MoreRow {
             // A menu row has no tooltip: *Work here* says what it does in its
             // own words.
             MoreRow::Act(Act::WorkHere) => "Work here: a session on this checkout".into(),
-            MoreRow::Act(act) => act.label().into(),
+            MoreRow::Act(act) | MoreRow::Refused(act, _) => act.label().into(),
             MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to board".into(),
             MoreRow::Publish(forge) => {
                 format!("Publish to {forge}: open it there and keep the two in step")
@@ -275,12 +294,18 @@ impl MoreRow {
 /// it. Its state is the state picker's to change, never this menu's.
 pub(super) fn more_rows(
     overflow: &[Act],
+    next: &Next,
     board: Option<&Result<(), String>>,
     publish_to: Option<&'static str>,
     in_tab: bool,
     forge: Option<&str>,
 ) -> Vec<MoreRow> {
-    let mut rows: Vec<MoreRow> = overflow.iter().copied().map(MoreRow::Act).collect();
+    let mut rows: Vec<MoreRow> = (overflow.iter().copied())
+        .map(|act| match next.refused(act) {
+            Some(why) => MoreRow::Refused(act, why),
+            None => MoreRow::Act(act),
+        })
+        .collect();
     match board {
         Some(Ok(())) => rows.push(MoreRow::AddToBoard),
         Some(Err(why)) => rows.push(MoreRow::BoardRefused(why.clone())),
@@ -305,6 +330,7 @@ fn more_menu(
     root: &Path,
     issue: &LocalIssue,
     doing: &Doing,
+    next: &Next,
     overflow: Vec<Act>,
     publish_to: Option<&'static str>,
     cx: &mut Context<IssuesView>,
@@ -315,6 +341,7 @@ fn more_menu(
     // The tab leads to the page, where there is room to read the issue.
     let rows = more_rows(
         &overflow,
+        next,
         doing.board.as_ref(),
         publish_to,
         !doing.page,
@@ -356,6 +383,7 @@ fn more_menu(
                         }))
                     }
                     MoreRow::BoardRefused(why) => menu.item(menu_refused(said, why.clone())),
+                    MoreRow::Refused(_, why) => menu.item(menu_refused(said, *why)),
                     MoreRow::Publish(_) => {
                         menu.item(menu_item(said).on_click(move |_, _, cx: &mut App| {
                             view.update(cx, |view, cx| view.publish(number, cx))

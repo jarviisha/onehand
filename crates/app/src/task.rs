@@ -140,9 +140,17 @@ impl Tasks {
 #[cfg(test)]
 pub(crate) fn hold_place(task: Task, window: AnyWindowHandle, cx: &mut App) {
     let id = task.id().to_string();
-    let place = task.setup().dir.clone();
+    keep(task, cx);
+    occupy(&id, window, cx);
+}
+
+/// Put kept task `id` at work holding its place, from `window`, as
+/// [`hold_place`] does.
+#[cfg(test)]
+pub(crate) fn occupy(id: &str, window: AnyWindowHandle, cx: &mut App) {
+    let id = id.to_string();
+    let place = task(&id, cx).unwrap().setup().dir.clone();
     cx.update_global::<Tasks, _>(|t, _| {
-        let _ = t.drive.add(task);
         let _ = t.drive.request(&id, window);
         let _ = t
             .drive
@@ -198,6 +206,9 @@ pub(crate) const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs
 /// interrupted, and waits for a person to resume it.
 pub(crate) fn boot(cx: &mut App) {
     cx.default_global::<Tasks>();
+    // Before anything here can take an issue: a hold taken since is a
+    // start's, its task perhaps not kept when the boot reads the issues.
+    let booted = onehand_core::Now::read().secs;
     // The process exits right after its last window closes, and a run's last
     // save still queued would die with it. The wait is in the future, which
     // runs once the windows are gone and their sessions have let go of their
@@ -254,6 +265,8 @@ pub(crate) fn boot(cx: &mut App) {
             // A board task cut off by the last exit is not counted, so its
             // team has room again.
             crate::board::pull_all(cx);
+            // What a write cut off by the last exit still owes the issues.
+            crate::holds::settle(booted, cx);
         });
     })
     .detach();
@@ -298,8 +311,33 @@ pub(crate) fn review_of(id: &str, cx: &App) -> Option<UnderReview> {
 
 /// Extend the run that ran out of time at what `approval` names. A board's
 /// task asks its team for a place first, given at once when there is one;
-/// any other goes on at once.
+/// any other goes on at once. One naming an issue takes it for the run it
+/// continues first: refused, nothing is extended and why is said in a
+/// window holding its project.
 pub(crate) fn extend(approval: onehand_core::task::Approval, cx: &mut App) {
+    let task = task(&approval.task, cx);
+    let issue = task.as_ref().and_then(Task::issue);
+    let by = onehand_core::issues::link::take_for(&approval.task, &approval.at.run);
+    let repo = task.map(|t| t.setup().repo.clone());
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| match taken {
+            Ok(()) => extend_held(approval, cx),
+            Err(why) => {
+                let at = repo
+                    .and_then(|repo| crate::windows::holding_root(&repo, cx).into_iter().next());
+                if let Some((window, _)) = at {
+                    crate::holds::refused(window, why, cx);
+                }
+            }
+        },
+        cx,
+    );
+}
+
+/// [`extend`], its issue, if it names one, held for the run it continues.
+fn extend_held(approval: onehand_core::task::Approval, cx: &mut App) {
     use onehand_core::board::ExtendWay;
     let holds = cx
         .try_global::<Tasks>()
@@ -404,7 +442,12 @@ pub(crate) fn work_of_file(
     let Some(t) = cx.try_global::<Tasks>() else {
         return Default::default();
     };
-    onehand_core::issues::work::of_file(file, t.tasks().iter(), |task| t.working(task.id()))
+    onehand_core::issues::work::of_file(
+        file,
+        t.tasks().iter(),
+        |task| t.working(task.id()),
+        |number| onehand_issues::holder(file, number, cx),
+    )
 }
 
 /// The session task `id`'s run is on, with the window that holds it, if a
@@ -473,6 +516,14 @@ pub(crate) fn stop_task(id: &str, cx: &mut App) {
     }
 }
 
+/// Why task `id` can have no next run now, if it cannot.
+pub(crate) fn next_run_refused(id: &str, cx: &App) -> Option<String> {
+    match cx.try_global::<Tasks>() {
+        Some(t) => t.drive.next_run_refused(id),
+        None => Some("no tasks are kept yet".to_string()),
+    }
+}
+
 /// Give task `id` a new run of `template`, from step `from` when that is
 /// earlier than where it would start, and ask for its place from `window`.
 pub(crate) fn retry(
@@ -483,8 +534,9 @@ pub(crate) fn retry(
     cx: &mut App,
 ) {
     let run = onehand_core::task::new_id();
-    with_drive(cx, |d| {
-        ((), d.retry(id, run, template, from, None, window).1)
+    let (made, from) = (id.to_string(), from.map(str::to_string));
+    renew(id, run.clone(), window, cx, move |d| {
+        d.retry(&made, run, template, from.as_deref(), None, window)
     });
 }
 
@@ -504,14 +556,69 @@ pub(crate) fn retry_with(
     cx: &mut App,
 ) {
     let run = onehand_core::task::new_id();
-    with_drive(cx, |d| ((), d.retry_with(id, run, plan, window)));
+    let made = id.to_string();
+    renew(id, run.clone(), window, cx, move |d| {
+        d.retry_with(&made, run, plan, window)
+    });
+}
+
+/// Make task `id` its new run `run` with `make`, which answers whether it
+/// made one, its issue, if it names one, taken for that run first: refused,
+/// nothing is made and why is said in `window`. A task at work is refused by
+/// the drive before anything is taken; one refused only after the take
+/// holds its issue again for the run it last made.
+fn renew(
+    id: &str,
+    run: String,
+    window: AnyWindowHandle,
+    cx: &mut App,
+    make: impl FnOnce(&mut TasksDrive<AnyWindowHandle>) -> (bool, Vec<Effect<AnyWindowHandle>>)
+    + 'static,
+) {
+    let issue = (task(id, cx).and_then(|task| task.issue())).filter(|_| !is_working(id, cx));
+    let by = onehand_core::issues::link::take_for(id, &run);
+    let (id, held) = (id.to_string(), issue.clone());
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| match taken {
+            Ok(()) => {
+                let made = with_drive(cx, make).unwrap_or(false);
+                if let Some(issue) = held.filter(|_| !made) {
+                    crate::holds::back_to_last_run(&issue, &id, cx);
+                }
+            }
+            Err(why) => crate::holds::refused(window, why, cx),
+        },
+        cx,
+    );
 }
 
 /// A Resume pressed on task `id` in `window`: refused as its preflight says,
-/// or asking for its place.
+/// or by its issue held by other work, or asking for its place, the issue
+/// taken for the run it continues first.
 pub(crate) fn resume(id: &str, window: AnyWindowHandle, cx: &mut App) {
-    let refused = task(id, cx).and_then(|task| resume_refused(&task, cx));
-    with_drive(cx, |d| ((), d.resume(id, refused, window)));
+    let task = task(id, cx);
+    let refused = task.as_ref().and_then(|task| resume_refused(task, cx));
+    let id = id.to_string();
+    let issue = task
+        .as_ref()
+        .and_then(Task::issue)
+        .filter(|_| refused.is_none());
+    let run = task
+        .as_ref()
+        .and_then(|t| t.runs().last())
+        .map(|r| r.id.clone());
+    let by = onehand_core::issues::link::take_for(&id, &run.unwrap_or_default());
+    crate::holds::then(
+        issue,
+        by,
+        move |taken, cx| {
+            let refused = refused.or(taken.err());
+            with_drive(cx, |d| ((), d.resume(&id, refused, window)));
+        },
+        cx,
+    );
 }
 
 /// Begin task `id`, whose place it now holds, its work's folder being there

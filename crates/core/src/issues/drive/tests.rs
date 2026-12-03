@@ -205,6 +205,7 @@ fn a_write_landing_syncs_and_the_newest_refused_reads_again() {
             &Change::SetState {
                 number: 1,
                 state: CLOSED,
+                at_work: false,
             },
             at(2)
         )),
@@ -254,6 +255,7 @@ fn a_change_that_does_not_apply_is_left_for_its_write() {
             &Change::SetState {
                 number: 9,
                 state: CLOSED,
+                at_work: false,
             },
             at(2)
         )
@@ -320,7 +322,7 @@ fn written(name: &str, writes: usize) -> Issues {
 }
 
 fn close_first(kept: &mut Issues) -> Result<(), String> {
-    kept.set_state(1, CLOSED, 2).map(drop)
+    kept.set_state(1, CLOSED, false, 2).map(drop)
 }
 
 fn first_open(shown: &Option<Issues>) -> bool {
@@ -382,7 +384,7 @@ fn an_older_write_landing_waits_for_the_newer_one() {
     shown
         .as_mut()
         .unwrap()
-        .set_state(1, State::Open(OpenAs::New), 3)
+        .set_state(1, State::Open(OpenAs::New), false, 3)
         .unwrap();
     pending.send(Maker::View);
     let mut first = written("two", 2);
@@ -406,8 +408,14 @@ fn an_issue_is_worked_by_the_latest_session_it_names_that_is_still_live() {
             1,
         )
         .unwrap();
-    issues.taken_up(n, "first", "old".into(), 2).unwrap();
-    issues.taken_up(n, "second", "new".into(), 3).unwrap();
+    for (text, session, at) in [("first", "old", 2), ("second", "new", 3)] {
+        let by = crate::issues::Holder::Session {
+            conversation: Some(session.into()),
+        };
+        issues.take(n, by, at).unwrap();
+        issues.taken_up(n, text, session.into(), at).unwrap();
+        issues.release(n, None, false, at).unwrap();
+    }
     let issue = issues.get(n).unwrap();
     let live = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     assert_eq!(issue.working_in(&live(&["old", "new"])), Some("new"));
@@ -430,6 +438,7 @@ fn a_change_is_made_as_it_is_named() {
         Change::SetState {
             number: 2,
             state: CLOSED,
+            at_work: false,
         }
         .apply(&mut kept, 3),
         Ok(Applied::Named(2))
@@ -443,6 +452,7 @@ fn a_change_is_made_as_it_is_named() {
     assert!(Change::SetState {
         number: 9,
         state: CLOSED,
+        at_work: false,
     }
     .apply(&mut kept, 5)
     .is_err());
@@ -468,6 +478,13 @@ fn the_outside_writers_changes_are_made_as_they_are_named() {
         text: " said ".into(),
     };
     assert_eq!(note.apply(&mut kept, 2), Ok(Applied::Named(1)));
+    let take = Change::Take {
+        number: 1,
+        by: crate::issues::Holder::Session {
+            conversation: Some("s1".into()),
+        },
+    };
+    assert_eq!(take.apply(&mut kept, 3), Ok(Applied::Named(1)));
     let taken = Change::TakenUp {
         number: 1,
         text: "Taken up".into(),
@@ -485,7 +502,14 @@ fn the_outside_writers_changes_are_made_as_they_are_named() {
         .iter()
         .map(|n| (n.text.as_str(), n.session.as_deref()))
         .collect();
-    assert_eq!(said, [("said", None), ("Taken up", Some("s1"))]);
+    assert_eq!(
+        said,
+        [
+            ("said", None),
+            ("Taken by a session", None),
+            ("Taken up", Some("s1"))
+        ]
+    );
     assert!(issue.labels.is_empty());
     let blank = Change::Note {
         number: 1,
@@ -514,6 +538,36 @@ fn a_create_unless_open_is_not_shown_before_its_write() {
             at(2)
         )
         .is_empty());
+    assert_eq!(drive.issues, before);
+}
+
+/// What the hold decides is decided on disk: none of its changes is shown
+/// before its write.
+#[test]
+fn the_holds_changes_are_not_shown_before_their_write() {
+    let (mut drive, _) = read(issues(true), 1);
+    let before = drive.issues.clone();
+    let changes = [
+        Change::Take {
+            number: 1,
+            by: crate::issues::Holder::Session { conversation: None },
+        },
+        Change::Report {
+            number: 1,
+            task: "t".into(),
+            run: "r".into(),
+            ended: crate::issues::RunEnd::Done,
+            pull: None,
+        },
+        Change::Release {
+            number: 1,
+            task: None,
+            at_work: false,
+        },
+    ];
+    for change in &changes {
+        assert!(drive.show(change, at(2)).is_empty(), "{change:?}");
+    }
     assert_eq!(drive.issues, before);
 }
 
@@ -733,6 +787,7 @@ fn marking_the_state_it_has_writes_nothing() {
     let same = Change::SetState {
         number: 1,
         state: State::Open(OpenAs::New),
+        at_work: false,
     };
     let (_, applied) = write_blocking(&path, same, 2).unwrap();
     assert_eq!(applied, Applied::Already(1));

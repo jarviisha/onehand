@@ -21,6 +21,8 @@ pub fn save_run<W: Copy>(tasks: &mut TasksDrive<W>, run: &RunDrive) -> Option<Ta
 
 /// `run` finished, its current lane's session `chat` if it had one, on
 /// sessions `uids` in `window`, every lane's: what its task does about it.
+/// A run a person took over keeps that session's conversation, where its
+/// issue passes.
 pub fn finished<W: Copy>(
     tasks: &mut TasksDrive<W>,
     run: &RunDrive,
@@ -28,9 +30,11 @@ pub fn finished<W: Copy>(
     uids: Vec<u64>,
     window: W,
 ) -> Vec<Effect<W>> {
+    let mut ended = run.run().clone();
+    ended.ended_in(chat.and_then(|chat| chat.session_id.clone()));
     tasks.run_ended(
         run.task(),
-        run.run().clone(),
+        ended,
         run.pinned(),
         chat.is_some_and(|chat| chat.busy),
         uids,

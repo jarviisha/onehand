@@ -37,7 +37,7 @@ mod work;
 use detail::{Doing, issue_view};
 use form::{Form, form_view};
 use list::Showing;
-pub(crate) use store::IssuesFile;
+pub(crate) use store::{IssuesFile, holder};
 
 /// Write `change` into `file`, of the project at `root`, through the drive
 /// every view of it shares, made outside every view; `answer` hears what it
@@ -571,9 +571,32 @@ impl IssuesView {
         .detach();
     }
 
+    /// The session working `issue`: a live one its history names, else the
+    /// conversation of the session holding it, once named.
+    fn session_on(&self, issue: &LocalIssue) -> Option<String> {
+        let live = issue.working_in(&self.live).map(str::to_string);
+        live.or_else(|| match issue.held().map(|hold| &hold.by) {
+            Some(issues::Holder::Session { conversation }) => conversation.clone(),
+            Some(issues::Holder::Task { .. }) | None => None,
+        })
+    }
+
+    /// Whether the task holding issue `number` of the project on screen is
+    /// at work, as the tasks say now.
+    fn holder_at_work(&self, number: u64, cx: &App) -> bool {
+        self.root.as_ref().is_some_and(|root| {
+            self.held(root, number, cx) == onehand_core::task::work::Held::Task { at_work: true }
+        })
+    }
+
     fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
+        let at_work = self.holder_at_work(number, cx);
         self.change_now(
-            onehand_core::issues::drive::Change::SetState { number, state },
+            onehand_core::issues::drive::Change::SetState {
+                number,
+                state,
+                at_work,
+            },
             cx,
         );
     }
@@ -677,12 +700,14 @@ impl IssuesView {
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
         let (work, pr) = self.work_on(root, issue.number(), cx);
+        let held = work.held(issue.held());
         let doing = Doing {
             work,
             pr,
             publishing,
             page: self.page.is_some(),
-            session: issue.working_in(&self.live).map(str::to_string),
+            session: self.session_on(&issue),
+            held,
             templates,
             project: self
                 .page

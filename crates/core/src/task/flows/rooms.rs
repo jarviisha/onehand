@@ -60,7 +60,7 @@ fn starting(project: &Path, template: &Template, title: &str) -> Starting {
             instructions: None,
             closes: None,
         },
-        origin: Origin::Tool,
+        origin: Some(Origin::Tool),
         issue: None,
         grant: Default::default(),
         agent: None,

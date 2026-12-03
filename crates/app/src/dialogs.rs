@@ -1,6 +1,6 @@
 //! The modal windows: the conversation rename, the worktree split, the branch
-//! rename, the workflow launcher, the agent form and the form that adds a
-//! project on a host.
+//! rename, the workflow launcher, the agent form, the form that adds a
+//! project on a host and *Start task…* on an issue.
 //!
 //! The component library owns overlays, focus traps and Escape handling.
 
@@ -31,6 +31,7 @@ mod host_project;
 mod offload;
 mod route;
 mod rows;
+mod start_task;
 
 pub use agent::agent_form;
 
@@ -47,6 +48,7 @@ pub(crate) use column::column;
 pub(crate) use offload::offload;
 pub(crate) use route::route;
 pub(crate) use rows::{issue_row, mark_row, page_row};
+pub(crate) use start_task::start_task;
 
 /// How tall a form's details field stands: a paragraph in view.
 const DETAILS_H: gpui::Rems = gpui::rems(8.);

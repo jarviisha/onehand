@@ -100,6 +100,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
             let around = Around {
                 open: true,
                 session: false,
+                held: onehand_core::task::work::Held::Free,
                 pr: PrSeen::Unread,
                 now: onehand_core::Now::read().secs,
             };
@@ -163,6 +164,19 @@ pub(crate) fn board_seen(cx: &App) -> Vec<onehand_core::board::drive::Seen> {
             .filter_map(|task| onehand_core::board::seen(task, t.working(task.id())))
             .collect()
     })
+}
+
+/// What a cut-off write left owed to `issues`, given every task kept and
+/// the second the boot began.
+pub(crate) fn owed_at_boot(
+    issues: &onehand_core::issues::Issues,
+    booted: u64,
+    cx: &App,
+) -> Vec<onehand_core::issues::drive::Change> {
+    let kept: Vec<&Task> = cx
+        .try_global::<Tasks>()
+        .map_or(Vec::new(), |t| t.tasks().iter().collect());
+    onehand_core::issues::link::owed_at_boot(issues, &kept, booted)
 }
 
 /// How many of `project`'s board tasks hold a place on its team.

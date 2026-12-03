@@ -3,8 +3,9 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
+use super::{Hold, Holder};
 use crate::project::file::issues_file;
-use crate::task::work::Work;
+use crate::task::work::{Held, Work};
 use crate::task::{Group, PrAsk, Task, Working};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -30,9 +31,11 @@ pub struct Worked {
 }
 
 /// All the work on one issue.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct OnIssue {
-    /// The task last moved.
+    /// The task holding the issue, when it is among the issue's tasks; none
+    /// while a session holds it; otherwise, with no hold or one of a task
+    /// not among them, the task last moved.
     pub in_hand: Option<Worked>,
     /// The others, newest first, at most [`EARLIER_SHOWN`].
     pub earlier: Vec<Worked>,
@@ -52,6 +55,19 @@ pub enum Mark {
 }
 
 impl OnIssue {
+    /// What holds the issue, from `hold` as its file keeps it: a task's hold
+    /// is at work while that task, in hand, is queued, running or waiting.
+    pub fn held(&self, hold: Option<&Hold>) -> Held {
+        match hold.map(|hold| &hold.by) {
+            None => Held::Free,
+            Some(Holder::Session { .. }) => Held::Session,
+            Some(Holder::Task { task, .. }) => Held::Task {
+                at_work: (self.in_hand.as_ref())
+                    .is_some_and(|worked| &worked.task == task && worked.work.active()),
+            },
+        }
+    }
+
     /// The mark on the row of an issue, `open` or closed, by its work in
     /// hand: none for an issue no task works, for work that is history, and
     /// for a closed issue whose work is over, which its view draws quieter.
@@ -71,14 +87,29 @@ impl OnIssue {
 
 pub type ByNumber = BTreeMap<u64, OnIssue>;
 
+/// The workflows a task started on an issue may run, of `templates`: those
+/// a board would run, on a worktree of their own, so it never takes over a
+/// checkout a person works in; the one an issue is worked with by default
+/// first, the rest in the order given.
+pub fn start_offers<'a>(
+    templates: impl IntoIterator<Item = &'a crate::workflow::Template>,
+) -> Vec<&'a crate::workflow::Template> {
+    let mut offered: Vec<_> = (templates.into_iter())
+        .filter(|template| crate::board::usable(Some(template)).is_ok())
+        .collect();
+    offered.sort_by_key(|template| template.id != crate::control::calls::ISSUE_WORKFLOW);
+    offered
+}
+
 /// The work on each issue kept in `file`, from the tasks that name one of
 /// its project's issues. `working` says what a task is doing, and is asked
 /// only of those tasks, since telling it may cost the caller a look at a
-/// live run.
+/// live run; `held`, what holds issue `n`, if anything.
 pub fn of_file<'a>(
     file: &Path,
     tasks: impl Iterator<Item = &'a Task>,
     working: impl Fn(&Task) -> Option<Working>,
+    held: impl Fn(u64) -> Option<Holder>,
 ) -> ByNumber {
     let mut found: BTreeMap<u64, Vec<(&Task, Option<Working>)>> = BTreeMap::new();
     for task in tasks {
@@ -93,6 +124,17 @@ pub fn of_file<'a>(
         .into_iter()
         .map(|(number, mut tasks)| {
             tasks.sort_by_key(|(task, _)| std::cmp::Reverse(task.recency()));
+            // The holder first: a session's hold puts no task in hand.
+            let session = match held(number) {
+                Some(Holder::Task { task, .. }) => {
+                    if let Some(at) = tasks.iter().position(|(t, _)| t.id == task) {
+                        tasks[..=at].rotate_right(1);
+                    }
+                    false
+                }
+                Some(Holder::Session { .. }) => true,
+                None => false,
+            };
             let mut worked = tasks.into_iter().map(|(task, working)| Worked {
                 task: task.id.clone(),
                 run: task.runs.last().map(|r| r.id.clone()).unwrap_or_default(),
@@ -107,7 +149,7 @@ pub fn of_file<'a>(
                 kept: task.runs.last().and_then(|r| r.pull_request.clone()),
                 moved: task.recency().0,
             });
-            let in_hand = worked.next();
+            let in_hand = if session { None } else { worked.next() };
             let earlier: Vec<Worked> = worked.collect();
             let earlier_left_out = earlier.len().saturating_sub(EARLIER_SHOWN);
             let earlier = earlier.into_iter().take(EARLIER_SHOWN).collect();

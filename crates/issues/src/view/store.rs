@@ -53,6 +53,14 @@ impl Deref for IssuesFile {
     }
 }
 
+/// What holds issue `number` of the file `path`, as every view of the file
+/// last read it; none while no view holds the file.
+pub(crate) fn holder(path: &Path, number: u64, cx: &App) -> Option<onehand_core::issues::Holder> {
+    let file = cx.try_global::<Files>()?.0.get(path)?.upgrade()?;
+    let issues = file.read(cx).issues.as_ref()?;
+    Some(issues.get(number)?.held()?.by.clone())
+}
+
 impl IssuesFile {
     /// The file `path`, keeping the issues of the project at `root`: the one
     /// every view holds, made and read on first use.

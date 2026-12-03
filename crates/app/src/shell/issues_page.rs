@@ -86,6 +86,11 @@ impl Shell {
             E::OpenConversation(session) => self.open_conversation(&session, window, cx),
             E::OpenInIssues { root, number } => self.open_issue_on_page(&root, number, window, cx),
             E::Task { id, act } => self.on_issue_task(id, act, window, cx),
+            E::StartTask {
+                root,
+                number,
+                title,
+            } => self.open_start_task(root, number, title, window, cx),
             E::AddToBoard { root, number } => {
                 // Found by its issues file, as the view that offered it did,
                 // among every project on this machine, not this window's only.
@@ -124,6 +129,8 @@ impl Shell {
             // The issue's own acts, which its view carries out itself and
             // never sends here.
             Act::WorkHere
+            | Act::StartTask
+            | Act::HandOn
             | Act::OpenWorkingSession
             | Act::Edit
             | Act::OpenPullRequest

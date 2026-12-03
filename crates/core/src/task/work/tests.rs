@@ -123,6 +123,7 @@ fn open() -> Around<'static> {
     Around {
         open: true,
         session: false,
+        held: Held::Free,
         pr: PrSeen::Unread,
         now: 1_000,
     }
@@ -255,7 +256,7 @@ fn a_run_its_agent_or_a_restart_cut_off_resumes() {
             acts(&next),
             (
                 Some(Act::Resume),
-                vec![Act::Retry, Act::WorkHere, Act::Edit]
+                vec![Act::Retry, Act::WorkHere, Act::StartTask, Act::Edit]
             )
         );
     }
@@ -287,7 +288,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&next),
         (
             Some(Act::Retry),
-            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
         )
     );
     let mut task = ended(
@@ -305,7 +306,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&timed_out),
         (
             Some(Act::Retry),
-            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
         ),
         "Retry keeps the timeout"
     );
@@ -316,7 +317,13 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&next_action(Some(&work), open())),
         (
             Some(Act::Retry),
-            vec![Act::RetryCurrent, Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![
+                Act::RetryCurrent,
+                Act::ShowTask,
+                Act::WorkHere,
+                Act::StartTask,
+                Act::Edit
+            ]
         )
     );
 }
@@ -343,7 +350,13 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
         acts(&next),
         (
             Some(Act::RetryCurrent),
-            vec![Act::Retry, Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![
+                Act::Retry,
+                Act::ShowTask,
+                Act::WorkHere,
+                Act::StartTask,
+                Act::Edit
+            ]
         )
     );
     for kind in [
@@ -355,7 +368,7 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
             acts(&failed(kind)),
             (
                 Some(Act::Retry),
-                vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+                vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
             ),
             "{kind:?}"
         );
@@ -381,7 +394,10 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
     assert_eq!(next.said.as_deref(), Some("Review it on GitHub"));
     assert_eq!(
         acts(&next),
-        (Some(Act::OpenPullRequest), vec![Act::WorkHere, Act::Edit])
+        (
+            Some(Act::OpenPullRequest),
+            vec![Act::WorkHere, Act::StartTask, Act::Edit]
+        )
     );
 }
 
@@ -402,7 +418,10 @@ fn a_merged_pull_request_leaves_the_issue_to_say_whether_anything_is_left() {
         },
     );
     assert_eq!(next.said, None);
-    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+    );
 }
 
 #[test]
@@ -419,7 +438,15 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     let next = next_of(&task, None, around(PrSeen::Read(Some(&merged))));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::RemoveWorktree, Act::WorkHere, Act::Edit])
+        (
+            None,
+            vec![
+                Act::RemoveWorktree,
+                Act::WorkHere,
+                Act::StartTask,
+                Act::Edit
+            ]
+        )
     );
     // Open, it is not offered: the work is not merged.
     let open_pr = pr(PrState::Open, false);
@@ -461,7 +488,7 @@ fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
         acts(&next),
         (
             Some(Act::OpenPullRequest),
-            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -488,7 +515,7 @@ fn a_workflow_with_no_pull_request_step_ends_on_its_branch() {
         acts(&next),
         (
             Some(Act::OpenBranch),
-            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -508,7 +535,10 @@ fn a_done_run_where_no_forge_serves_is_looked_at_on_its_branch() {
         .contains("close the issue when satisfied"));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (
+            None,
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+        )
     );
 }
 
@@ -535,7 +565,7 @@ fn a_pull_request_that_could_not_be_read_is_said_and_refreshed() {
         acts(&next),
         (
             Some(Act::Refresh),
-            vec![Act::ShowTask, Act::WorkHere, Act::Edit]
+            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -561,7 +591,10 @@ fn a_run_ended_by_a_person_is_no_fault_to_fix() {
     for task in [stopped, taken, dismissed] {
         let next = next_of(&task, None, open());
         assert_eq!(next.said, None);
-        assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+        assert_eq!(
+            acts(&next),
+            (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        );
     }
 }
 
@@ -587,9 +620,15 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
     let with = |session| Around { session, ..open() };
 
     let next = next_of(&stopped, None, with(false));
-    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+    );
     let next = next_of(&merged_task, None, merged_around(false));
-    assert_eq!(acts(&next), (None, vec![Act::WorkHere, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+    );
     // Never a second agent beside a task at work.
     let next = next_of(&running, Some(Working::Running), with(false));
     assert!(!next.secondary.contains(&Act::WorkHere));
@@ -600,12 +639,18 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
     let next = next_of(&stopped, None, with(true));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::OpenWorkingSession, Act::Edit])
+        (
+            None,
+            vec![Act::OpenWorkingSession, Act::StartTask, Act::Edit]
+        )
     );
     let next = next_of(&merged_task, None, merged_around(true));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::OpenWorkingSession, Act::Edit])
+        (
+            None,
+            vec![Act::OpenWorkingSession, Act::StartTask, Act::Edit]
+        )
     );
     let next = next_of(&running, Some(Working::Running), with(true));
     assert_eq!(
@@ -1105,4 +1150,86 @@ fn a_way_out_is_shown_for_an_ended_task_and_a_done_one_with_a_pull_request() {
     let work = Work::of(&plain, None, None);
     assert_eq!(work.group, Group::Finished);
     assert_eq!(way_out(&work, PrSeen::Unread, 1_000), None);
+}
+
+fn held(held: Held) -> Around<'static> {
+    Around { held, ..open() }
+}
+
+#[test]
+fn a_free_open_issue_offers_start_task_beside_work_here() {
+    let next = next_action(None, open());
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+    );
+    let stopped = ended(
+        at(task("1", forge_flow(), None), 2, 900),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    let next = next_of(&stopped, None, open());
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+    );
+    // Closed, nothing is started on it.
+    assert!(!next_action(None, closed())
+        .secondary
+        .contains(&Act::StartTask));
+}
+
+#[test]
+fn a_held_issue_offers_hand_on_and_no_second_start() {
+    let stopped = ended(
+        at(task("1", forge_flow(), None), 2, 900),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    let next = next_of(&stopped, None, held(Held::Task { at_work: false }));
+    assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
+    assert_eq!(next.refused(Act::HandOn), None);
+}
+
+#[test]
+fn hand_on_while_its_task_is_at_work_is_refused_with_stop_at_hand() {
+    let running = at(task("1", forge_flow(), None), 2, 900);
+    let next = next_of(
+        &running,
+        Some(Working::Running),
+        held(Held::Task { at_work: true }),
+    );
+    assert!(next.secondary.contains(&Act::HandOn));
+    assert!(next.secondary.contains(&Act::Stop));
+    assert_eq!(
+        next.refused(Act::HandOn),
+        Some("It is at work: Stop it first")
+    );
+    // Queued, Stop is put one press away.
+    let next = next_of(
+        &running,
+        Some(Working::Queued),
+        held(Held::Task { at_work: true }),
+    );
+    assert!(next.secondary.contains(&Act::Stop));
+    assert!(next.refused(Act::HandOn).is_some());
+}
+
+#[test]
+fn an_issue_a_session_holds_says_so_and_is_never_refused() {
+    let next = next_action(
+        None,
+        Around {
+            session: true,
+            ..held(Held::Session)
+        },
+    );
+    assert_eq!(next.said.as_deref(), Some("A session holds it"));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::OpenWorkingSession, Act::HandOn, Act::Edit])
+    );
+    assert_eq!(next.refused(Act::HandOn), None);
+    let next = next_action(None, held(Held::Session));
+    assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
 }

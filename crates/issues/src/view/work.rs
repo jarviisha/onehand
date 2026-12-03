@@ -10,7 +10,7 @@ use super::IssuesView;
 use gpui::{App, Context};
 use onehand_core::connector::PullRequest;
 use onehand_core::issues::work::{ByNumber, OnIssue};
-use onehand_core::task::work::read_pull_request_blocking;
+use onehand_core::task::work::{Held, read_pull_request_blocking};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -103,6 +103,17 @@ impl IssuesView {
             }
         }
         by_file
+    }
+
+    /// What holds issue `number` of `root`, as its file and the tasks say.
+    pub(super) fn held(&self, root: &Path, number: u64, cx: &App) -> Held {
+        let Some(kept) = self.files.get(root) else {
+            return Held::Free;
+        };
+        let issues = self.issues_of(root, cx);
+        let hold = issues.and_then(|issues| issues.get(number)?.held());
+        let work = (self.work_of)(&kept.file, cx).remove(&number);
+        work.unwrap_or_default().held(hold)
     }
 
     /// Read the pull request again, the next time the issue is drawn.

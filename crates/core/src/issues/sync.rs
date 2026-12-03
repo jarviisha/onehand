@@ -61,6 +61,19 @@ impl Field {
     }
 }
 
+impl LocalIssue {
+    /// Take what `from` says of this issue, noting a change of state, since
+    /// one made on the forge is as much a part of its history as one made here.
+    pub(super) fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
+        if self.open != said.open {
+            self.landed(said.open, from, now);
+        }
+        self.title = said.title.clone();
+        self.body = said.body.clone();
+        self.labels = said.labels.clone();
+    }
+}
+
 /// The result of merging one issue's two sides against their common ancestor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Merge {
@@ -338,6 +351,7 @@ fn import(issues: &mut Issues, connector: &str, remote: &RemoteIssue, now: u64) 
             conflict: None,
         }),
         imported_from: Some(connector.to_string()),
+        held: None,
     });
 }
 

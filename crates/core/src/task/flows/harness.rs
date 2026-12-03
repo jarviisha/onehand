@@ -13,7 +13,8 @@ use crate::schedule::Schedule;
 use crate::task::drive::{link, Effect as RunEffect, Input as RunInput, Lane, RunDrive};
 use crate::task::tasks::link::{self as tasks_link, Seen};
 use crate::task::tasks::{
-    Begin, Effect as TasksEffect, Input as TasksInput, Placed, Start, TasksDrive,
+    Begin, Effect as TasksEffect, Input as TasksInput, Placed, Signal as TasksSignal, Start,
+    TasksDrive,
 };
 use crate::task::{marks, queue, Launch};
 use crate::workflow::{Facts, Mark, Template};
@@ -73,6 +74,8 @@ pub(super) struct Flow {
     pub(super) told: Vec<(String, Placed)>,
     /// What a person or the log was told, as the drives said it.
     pub(super) said: Vec<String>,
+    /// What the tasks' drive said of those, as it said it.
+    pub(super) signals: Vec<TasksSignal<Win>>,
     /// The sessions closed, by uid.
     pub(super) closed: Vec<u64>,
     /// The task the clock's start under way is.
@@ -100,6 +103,7 @@ impl Flow {
             runs: BTreeMap::new(),
             told: Vec::new(),
             said: Vec::new(),
+            signals: Vec::new(),
             closed: Vec::new(),
             starting: None,
             queue: VecDeque::new(),
@@ -254,7 +258,10 @@ impl Flow {
             TasksEffect::GiveRoom { task } => self.run_input(&task, RunInput::RoomGiven),
             // No board is played in these flows.
             TasksEffect::RoomFreed { .. } => {}
-            TasksEffect::Signal(signal) => self.said.push(format!("{signal:?}")),
+            TasksEffect::Signal(signal) => {
+                self.said.push(format!("{signal:?}"));
+                self.signals.push(signal);
+            }
             TasksEffect::Refresh => {}
         }
     }

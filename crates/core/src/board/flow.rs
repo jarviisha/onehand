@@ -25,8 +25,8 @@ pub(crate) struct Decided {
     pub(crate) board: Board,
     /// What to start, in order.
     pub(crate) starts: Vec<Begin>,
-    /// The issues that entered Done.
-    pub(crate) entered: Vec<u64>,
+    /// The issues that entered Done, with the task each entry named.
+    pub(crate) entered: Vec<(u64, Option<String>)>,
 }
 
 /// A start a look decided, in the column at `column`.
@@ -78,7 +78,7 @@ pub(crate) fn look(
         for entry in ready {
             let Some(next) = board.columns.get(at + 1) else {
                 board = board.to_done(entry.issue, now);
-                entered.push(entry.issue);
+                entered.push((entry.issue, entry.task.clone()));
                 continue;
             };
             if next

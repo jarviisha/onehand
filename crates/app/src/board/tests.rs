@@ -131,20 +131,23 @@ fn a_held_set_reaches_the_tasks(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A next run the board asks for lands on the same task, as its second run,
-/// started in the column it entered.
-#[gpui::test]
-fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
+/// Task `t1` on issue 4 of project `mint`, open in a window, the issue held
+/// by `by` when some, and the board asking for its next run `r2`: the
+/// project, the window's shell and the project's issues file.
+fn next_run(
+    mint: u64,
+    by: Option<onehand_core::issues::Holder>,
+    cx: &mut TestAppContext,
+) -> (
+    ProjectId,
+    gpui::Entity<crate::shell::Shell>,
+    std::path::PathBuf,
+    &mut VisualTestContext,
+) {
     use onehand_core::board::drive::Effect;
-    use onehand_core::project::Project;
-    let dir = folder("board-next-run");
+    let dir = folder(&format!("board-next-run-{mint}"));
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
-    let root = dir.join("project");
-    std::fs::create_dir_all(&root).unwrap();
-    let root = std::fs::canonicalize(root).unwrap();
-    let project = Project::new(ProjectId::mint(65), None, root.clone());
-    let id = project.id.clone();
-    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let (id, root, file) = crate::holds::tests::project(mint, &dir, by, handle, &shell, cx);
     let at = root.clone();
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
     cx.run_until_parked();
@@ -183,6 +186,14 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
         };
         crate::board::carry(vec![next], cx);
     });
+    (id, shell, file, cx)
+}
+
+/// A next run the board asks for takes the issue for that run, and lands on
+/// the same task, as its second run, started in the column it entered.
+#[gpui::test]
+fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
+    let (_, _, file, cx) = next_run(65, None, cx);
     until(cx, |cx| {
         cx.update(|_, cx| crate::task::task("t1", cx).is_some_and(|t| t.runs().len() == 2))
     });
@@ -198,7 +209,53 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
         (last.id.as_str(), last.column.as_deref()),
         ("r2", Some("Ship"))
     );
-    let _ = std::fs::remove_dir_all(dir);
+    let by = onehand_core::issues::Holder::Task {
+        task: "t1".into(),
+        run: "r2".into(),
+    };
+    assert_eq!(crate::holds::tests::holder(&file), Some(by));
+}
+
+/// A next run on an issue another task holds is refused: no run is made,
+/// the hold stays the other's, the board says why it did not start, and the
+/// row asking for that run reads *Did not start*.
+#[gpui::test]
+fn a_next_run_on_an_issue_held_by_other_work_does_not_start(cx: &mut TestAppContext) {
+    use crate::holds::tests::{holder, other};
+    use onehand_core::board::Entry;
+    let (id, shell, file, cx) = next_run(72, Some(other()), cx);
+    until(cx, |cx| {
+        cx.update(|_, cx| !shell.read(cx).refused.is_empty())
+    });
+    let said = cx.update(|_, cx| shell.update(cx, |s, _| std::mem::take(&mut s.refused)));
+    assert_eq!(
+        said,
+        ["Could not start #4 from the board: #4 is being worked by another task"]
+    );
+    let runs = cx.update(|_, cx| crate::task::task("t1", cx).unwrap().runs().len());
+    assert_eq!(runs, 1, "no run made");
+    assert_eq!(holder(&file), Some(other()));
+    let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+    let entry = Entry {
+        issue: 4,
+        task: Some("t1".into()),
+        run: Some("r2".into()),
+        since: 0,
+        done: false,
+    };
+    board.columns[1].entries.push(entry.clone());
+    let (line, _) = cx.update(|_, cx| {
+        let facts = crate::board::entry_facts(&id, &entry, None, cx);
+        onehand_core::board::line::line(
+            &board,
+            4,
+            facts.run_here,
+            facts.working,
+            facts.starting,
+            facts.start.as_deref(),
+        )
+    });
+    assert_eq!(line.words(), "Did not start");
 }
 
 /// A project open in a window, its board `board` written in `store`.
@@ -438,6 +495,7 @@ fn entered_done(
                 id,
                 issue: 4,
                 forge,
+                task: None,
             }],
             cx,
         );
@@ -452,4 +510,67 @@ fn entered_done(
     let landed = state().unwrap();
     let _ = std::fs::remove_dir_all(dir);
     landed
+}
+
+/// A board task's run ending done owes its issue the run's report, then
+/// the board's Done: written in that order, though the board's comes only
+/// after a later read, so the report finds the hold it names and the issue
+/// ends free and *Done* on its own tracker.
+#[gpui::test]
+fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
+    use onehand_core::board::Entry;
+    use onehand_core::issues::{ClosedAs, State};
+    use onehand_core::task::IssueRef;
+    use onehand_core::task::tasks::{Effect, Signal};
+    use onehand_core::workflow::Outcome;
+    let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+    board.columns[1].entries.push(Entry {
+        issue: 4,
+        task: Some("t1".into()),
+        run: Some("t1".into()),
+        ..Entry::default()
+    });
+    let (id, _, _, cx) = open_board("board-report-first", 105, board, cx);
+    let file = onehand_core::project::file::issues_file(&id);
+    let issues = serde_json::json!({"next": 5, "issues": [{
+        "number": 4, "title": "Ship it", "open_as": "in_progress",
+        "held": {"by": {"kind": "task", "task": "t1", "run": "t1"}, "since": 1},
+    }]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    // As the tasks say a board task's end: its issue's first.
+    let said = vec![
+        Effect::Signal(Signal::IssueEnded {
+            issue: IssueRef {
+                project: id.clone(),
+                number: 4,
+            },
+            task: "t1".into(),
+            run: "t1".into(),
+            outcome: Outcome::Done,
+            session: None,
+            pull: None,
+        }),
+        Effect::Signal(Signal::BoardEnded {
+            project: id.clone(),
+            issue: 4,
+            task: "t1".into(),
+            run: Some("t1".into()),
+            outcome: Some(Outcome::Done),
+        }),
+    ];
+    cx.update(|_, cx| crate::task::with_drive(cx, |_| ((), said)));
+    let read = || {
+        let kept = onehand_core::issues::load_blocking(&file).ok()?;
+        let issue = kept.get(4)?;
+        let notes: Vec<String> = issue.notes().iter().map(|n| n.text.clone()).collect();
+        Some((issue.state(), issue.held().is_some(), notes))
+    };
+    until(cx, |_| {
+        read().is_some_and(|(state, _, _)| state == State::Closed(ClosedAs::Done))
+    });
+    let (_, held, notes) = read().unwrap();
+    assert!(!held, "free");
+    let at = |text: &str| notes.iter().position(|n| n.contains(text));
+    let (report, done) = (at("ended done"), at("on entering Done"));
+    assert!(report.is_some() && report < done, "{notes:?}");
 }

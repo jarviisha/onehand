@@ -53,7 +53,9 @@ pub(crate) mod rig;
 mod roots;
 mod sessions;
 mod settings_page;
+mod start_task;
 pub(crate) use settings_page::apply_appearance;
+pub(crate) use start_task::offers as start_task_offers;
 mod storage;
 mod telegram;
 mod workbench_slot;
@@ -308,6 +310,8 @@ pub struct Shell {
     /// The form that adds or changes one of a project's routed commands.
     route_draft: Option<routes::RouteDraft>,
     column_draft: Option<board_columns::ColumnDraft>,
+    /// The *Start task…* dialog on an issue, while it is up.
+    start_task_draft: Option<start_task::StartTaskDraft>,
     /// The commands each project folder suggests routing, read once a folder.
     route_suggestions: HashMap<PathBuf, Vec<&'static str>>,
     /// The folders of this window's offloaded projects whose writers are
@@ -350,7 +354,7 @@ pub struct Shell {
     /// The words of each refusal this window put up, in order, for a test:
     /// a toast's own words cannot be read back off the window.
     #[cfg(test)]
-    refused: Vec<String>,
+    pub(crate) refused: Vec<String>,
     /// How many times this window asked for the workspace to be saved, for
     /// a test: with no storage bound, the ask itself writes nothing.
     #[cfg(test)]

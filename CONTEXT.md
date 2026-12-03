@@ -226,6 +226,11 @@ Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while o
 *Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
 _Avoid_: status
 
+**Hold**:
+The one piece of work, a task or a session, that an issue names as working it. Taken when a person
+starts the work, kept until that work is done or a person hands the issue on. Unrelated to a room
+or a team place.
+
 **Mark**:
 A point in the work a run measures from: where an agent step started (the commit and the
 fingerprint of the uncommitted work), and the commit a command last passed on. Each step visit's

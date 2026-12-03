@@ -25,7 +25,7 @@ mod workers;
 
 pub(crate) use keeping::watch as watch_conversation;
 use start::start;
-pub(crate) use start::{start_task, start_task_as, template};
+pub(crate) use start::{start_issue, start_task, start_task_as, template};
 pub(crate) use workers::bring_back;
 
 pub(crate) use workers::whose::{
@@ -262,7 +262,8 @@ fn perform_now(
             };
             let answer = answer.take();
             cx.spawn(async move |cx| {
-                let outcome = start(handle, shell, root, template, brief, None, cx).await;
+                let tool = Some(onehand_core::task::Origin::Tool);
+                let outcome = start(handle, shell, root, template, brief, None, tool, cx).await;
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }
@@ -278,28 +279,10 @@ fn perform_now(
             let root = control::pick_project(&projects, &project)?.to_path_buf();
             let workflow = control::calls::workflow_of(workflow);
             let template = template(&workflow, cx)?;
-            let issues = shell.read(cx).issues_file(&root, cx).map(|kept| kept.file);
-            let of = crate::projects::of(&root, cx).map(|p| onehand_core::task::IssueRef {
-                project: p.id,
-                number: issue,
-            });
             let answer = answer.take();
             cx.spawn(async move |cx| {
-                let outcome = async {
-                    let at = root.clone();
-                    let brief = cx
-                        .background_executor()
-                        .spawn(async move {
-                            let all = crate::features::connectors();
-                            let forge = onehand_core::connector::serving(all, &at)
-                                .ok()
-                                .map(|i| all[i]);
-                            onehand_core::issues::supervised_brief_blocking(issues, forge, issue)
-                        })
-                        .await?;
-                    start(handle, shell, root, template, brief, of, cx).await
-                }
-                .await;
+                let tool = Some(onehand_core::task::Origin::Tool);
+                let outcome = start_issue(handle, shell, root, template, issue, tool, cx).await;
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }
@@ -357,7 +340,7 @@ fn perform_now(
                         Ok(Applied::Already(number)) => {
                             Ok(format!("Issue #{number} is already open with that title"))
                         }
-                        Ok(Applied::Nothing | Applied::Named(_)) => {
+                        Ok(Applied::Nothing | Applied::Named(_) | Applied::Stale(_)) => {
                             Err("the issue was not written".to_string())
                         }
                         Err(why) => Err(why),

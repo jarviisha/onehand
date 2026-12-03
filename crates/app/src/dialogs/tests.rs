@@ -104,8 +104,10 @@ fn every_shell_dialog_says_what_enter_does() {
         ("dialogs/branch.rs", include_str!("branch.rs")),
         ("dialogs/build_host.rs", include_str!("build_host.rs")),
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
+        ("dialogs/column.rs", include_str!("column.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
+        ("dialogs/start_task.rs", include_str!("start_task.rs")),
     ] {
         let dialogs = text.matches(&built).count() - text.matches(&empty).count();
         let enters = text.matches(&said).count() - text.matches(&defined).count();
@@ -286,6 +288,7 @@ fn every_dialog_builds_its_content_through_form() {
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
+        ("dialogs/start_task.rs", include_str!("start_task.rs")),
         (
             "workflows_page/prompt_dialog.rs",
             include_str!("../workflows_page/prompt_dialog.rs"),
@@ -298,4 +301,177 @@ fn every_dialog_builds_its_content_through_form() {
              content builder `form(content, ..)`, or its body runs past a short window"
         );
     }
+}
+
+/// A workflow of one agent step, the one that commits, on a worktree of its
+/// own: one a task on an issue is offered.
+fn on_a_worktree() -> onehand_core::workflow::Template {
+    let mut template = onehand_core::workflow::builtin::all()
+        .into_iter()
+        .find(|t| t.id == "builtin:branch")
+        .unwrap();
+    template.steps.retain(|step| step.id == "implement");
+    if let onehand_core::workflow::StepKind::Agent { prompt, .. } = &mut template.steps[0].kind {
+        *prompt = "Do it".into();
+    }
+    template
+}
+
+/// A git repository at `root`, one commit on `main`, to cut a worktree of.
+fn committed(root: &std::path::Path) {
+    use crate::shell::rig::git;
+    git(root, &["init", "-q", "-b", "main"]);
+    git(root, &["config", "user.email", "t@example.com"]);
+    git(root, &["config", "user.name", "T"]);
+    std::fs::write(root.join("a.txt"), "x").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "one"]);
+}
+
+/// Its *Start* starts a task naming the issue, with no origin since a
+/// person started it, which holds the issue; *Cancel* refuses while it
+/// starts, and the dialog goes once it is kept.
+#[gpui::test]
+fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{holder, project, until};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-dialog");
+    let agent = onehand_core::config::AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
+    let (id, root, file) = project(72, &dir, None, window, &shell, cx);
+    committed(&root);
+    let offered = on_a_worktree();
+    cx.update(|window, cx| {
+        crate::workflow::offer(vec![offered], cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.commit_start_task(window, cx);
+            // On its way, the dialog cannot be put away.
+            shell.cancel_start_task(cx);
+            assert!(shell.start_task_draft().is_some_and(|d| d.starting));
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| {
+            let draft = shell.read(cx).start_task_draft();
+            draft.is_none()
+        })
+    });
+    let task = cx
+        .update(|_, cx| crate::task::each(cx, |task, _| Some(task.clone())))
+        .pop()
+        .expect("a task kept");
+    assert_eq!(task.origin(), None);
+    assert_eq!(
+        task.issue(),
+        Some(onehand_core::task::IssueRef {
+            project: id,
+            number: 4
+        })
+    );
+    until(cx, |_| {
+        holder(&file)
+            == Some(onehand_core::issues::Holder::Task {
+                task: task.id().to_string(),
+                run: task.id().to_string(),
+            })
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A workflow no longer on offer, or never offered (one on the checkout),
+/// is refused at *Start*, and nothing starts.
+#[gpui::test]
+fn start_task_refuses_a_workflow_not_on_offer(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{holder, project};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-not-offered");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, file) = project(75, &dir, None, window, &shell, cx);
+    cx.update(|window, cx| {
+        crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.pick_start_workflow("builtin:checkout".into(), cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    cx.run_until_parked();
+    let draft = cx.update(|_, cx| {
+        let draft = shell.read(cx).start_task_draft().unwrap();
+        (draft.starting, draft.error.clone())
+    });
+    assert_eq!(draft, (false, Some("Pick a workflow".to_string())));
+    assert_eq!(holder(&file), None, "nothing taken");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A start the issue's hold refuses is said on the dialog, which stays.
+#[gpui::test]
+fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{other, project, until};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-held");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, _) = project(73, &dir, Some(other()), window, &shell, cx);
+    cx.update(|window, cx| {
+        crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| {
+            shell
+                .read(cx)
+                .start_task_draft()
+                .is_some_and(|d| d.error.is_some())
+        })
+    });
+    let said = cx.update(|_, cx| shell.read(cx).start_task_draft().unwrap().error.clone());
+    assert_eq!(said.as_deref(), Some("#4 is being worked by another task"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// It opens with the keyboard on its first field, the workflow's picker,
+/// not on its body; with nothing on offer the picker refuses, and the
+/// keyboard stays on the body, the dialog's keys still its own.
+#[gpui::test]
+fn start_task_opens_on_its_picker(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::project;
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-focus");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, _) = project(74, &dir, None, window, &shell, cx);
+    let open = |offered: Vec<_>, cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            crate::workflow::offer(offered, cx);
+            shell.update(cx, |shell, cx| {
+                shell.cancel_start_task(cx);
+                shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            })
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let body = shell.read(cx).start_task_draft().unwrap().focus.clone();
+            (body.contains_focused(window, cx), body.is_focused(window))
+        })
+    };
+    assert_eq!(
+        open(vec![on_a_worktree()], cx),
+        (true, false),
+        "on the picker"
+    );
+    // Enter on it presses nothing: the dialog stays, nothing starting.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let draft = cx.update(|_, cx| shell.read(cx).start_task_draft().map(|d| d.starting));
+    assert_eq!(draft, Some(false));
+    assert_eq!(open(Vec::new(), cx), (true, true), "on the body");
+    let _ = std::fs::remove_dir_all(dir);
 }

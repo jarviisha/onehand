@@ -71,6 +71,22 @@ impl State {
         }
     }
 
+    /// Whether marking it lets the issue's hold go: *New* and *Ready* say no
+    /// work holds it, and closing it ends the work.
+    fn releases(self) -> bool {
+        match self {
+            State::Open(OpenAs::New | OpenAs::Ready) | State::Closed(_) => true,
+            State::Open(OpenAs::InProgress | OpenAs::InReview) => false,
+        }
+    }
+
+    /// Why marking it is refused on an issue held as `held`, if it is: one
+    /// that lets the hold go, while the holding task is at work.
+    pub fn refused(self, held: crate::task::work::Held) -> Option<&'static str> {
+        let at_work = held == crate::task::work::Held::Task { at_work: true };
+        (at_work && self.releases()).then_some(super::AT_WORK)
+    }
+
     /// Whether it is one of the open states.
     pub fn open(self) -> bool {
         match self {
@@ -149,7 +165,7 @@ impl LocalIssue {
 
     /// Move it to `to` as a mark made at `now`: the state, the stamp, and a
     /// note saying `text`.
-    fn mark(&mut self, to: State, text: String, now: u64) {
+    pub(super) fn mark(&mut self, to: State, text: String, now: u64) {
         self.put(to);
         self.updated = now;
         self.notes.push(Note {
@@ -163,42 +179,67 @@ impl LocalIssue {
 impl Issues {
     /// Mark issue `number` as standing at `state`, and say whether that
     /// changed anything: marking the state it has writes neither a note nor
-    /// a stamp.
+    /// a stamp. Marking *New* or *Ready*, or closing, says the work that
+    /// held it no longer does, so what it reports later is stale: the hold
+    /// goes too, refused while `at_work` says the holding task is at work.
     pub(crate) fn set_state(
         &mut self,
         number: u64,
         state: State,
+        at_work: bool,
         now: u64,
     ) -> Result<bool, String> {
         let issue = self.find_mut(number)?;
-        let Some(text) = issue.state().note_to(state) else {
-            return Ok(false);
+        let note = issue.state().note_to(state);
+        let from = match state.releases() {
+            true => issue.hand_on(at_work)?,
+            false => None,
+        };
+        let text = match (note, from) {
+            (None, None) => return Ok(false),
+            (Some(note), None) => note,
+            (None, Some(from)) => format!("Handed on from {from}"),
+            (Some(note), Some(from)) => format!("{note}, handed on from {from}"),
         };
         issue.mark(state, text, now);
         Ok(true)
     }
 
-    /// Issue `number`'s board entry entered Done, the project's connector
-    /// being the one named `forge`, if any; and whether that changed
-    /// anything. An open one is closed as *Done*, unless the file is kept
-    /// in step with that forge and the issue is linked to it: then it is left
-    /// open at *In review*, for the forge's own close, which merging its work
-    /// makes, to bring *Done*. One never published has no close to wait for.
+    /// Issue `number`'s board entry, worked by task `task` if by any,
+    /// entered Done, the project's connector being the one named `forge`,
+    /// if any; and whether that changed anything. Held by other work, it is
+    /// left alone; held by that task, the hold goes. An open one is closed
+    /// as *Done*, unless the file is kept in step with that forge and the
+    /// issue is linked to it: then it is left open at *In review*, for the
+    /// forge's own close, which merging its work makes, to bring *Done*. One
+    /// never published has no close to wait for.
     /// Later than any mark a person made on its way there, it stands over
     /// it; one closed already, or gone, is left alone.
-    pub(crate) fn board_done(&mut self, number: u64, forge: Option<&str>, now: u64) -> bool {
+    pub(crate) fn board_done(
+        &mut self,
+        number: u64,
+        forge: Option<&str>,
+        task: Option<&str>,
+        now: u64,
+    ) -> bool {
         let kept = forge.filter(|forge| self.in_step_with(forge));
         let Some(issue) = self.find_mut(number).ok().filter(|issue| issue.open) else {
             return false;
         };
+        let was = issue.held.clone();
+        if !issue.let_go_of(task) {
+            return false;
+        }
         let to = match kept.is_some_and(|forge| issue.link_on(forge).is_some()) {
             true => State::Open(OpenAs::InReview),
             false => State::Closed(ClosedAs::Done),
         };
-        let Some(text) = issue.state().note_to(to) else {
-            return false;
+        let text = match (issue.state().note_to(to), was) {
+            (Some(text), _) => format!("{text} on entering Done"),
+            (None, Some(was)) => format!("Handed on from {} on entering Done", was.by.words()),
+            (None, None) => return false,
         };
-        issue.mark(to, format!("{text} on entering Done"), now);
+        issue.mark(to, text, now);
         true
     }
 }

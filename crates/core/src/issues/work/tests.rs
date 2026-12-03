@@ -1,4 +1,5 @@
 use super::*;
+use crate::issues::Holder;
 use crate::project::ProjectId;
 use crate::task::IssueRef;
 use crate::workflow::{builtin, Brief, Setup};
@@ -45,7 +46,7 @@ fn task_on(project: ProjectId, number: u64, id: &str, at: u64) -> Task {
 }
 
 fn of(tasks: &[Task]) -> ByNumber {
-    of_file(&issues_file(&p1()), tasks.iter(), |_| None)
+    of_file(&issues_file(&p1()), tasks.iter(), |_| None, |_| None)
 }
 
 #[test]
@@ -58,10 +59,15 @@ fn only_a_task_on_an_issue_of_the_file_is_asked_what_it_is_doing() {
         none,
     ];
     let asked = std::cell::RefCell::new(Vec::new());
-    let by = of_file(&issues_file(&p1()), tasks.iter(), |task| {
-        asked.borrow_mut().push(task.id.clone());
-        Some(Working::Running)
-    });
+    let by = of_file(
+        &issues_file(&p1()),
+        tasks.iter(),
+        |task| {
+            asked.borrow_mut().push(task.id.clone());
+            Some(Working::Running)
+        },
+        |_| None,
+    );
     assert_eq!(asked.into_inner(), ["t-here"]);
     let worked = by[&5].in_hand.as_ref().unwrap();
     assert_eq!(worked.work.group, Group::Running);
@@ -90,6 +96,37 @@ fn the_newest_task_on_an_issue_is_in_hand_and_the_rest_are_earlier() {
     );
     assert_eq!(by[&6].earlier.len(), 0);
     assert_eq!(by.len(), 2);
+}
+
+/// The task holding an issue is in hand over a newer one; a session's hold
+/// puts none in hand, every task earlier; a hold of a task not among them
+/// leaves the newest in hand.
+#[test]
+fn the_holders_task_is_in_hand_over_a_newer_one() {
+    let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
+    let held = |holder: Option<Holder>| {
+        of_file(
+            &issues_file(&p1()),
+            tasks.iter(),
+            |_| None,
+            move |n| holder.clone().filter(|_| n == 5),
+        )
+    };
+    let task = |id: &str| Holder::Task {
+        task: id.into(),
+        run: "r".into(),
+    };
+    let by = held(Some(task("t10")));
+    assert_eq!(by[&5].in_hand.as_ref().unwrap().task, "t10");
+    let earlier: Vec<&str> = by[&5].earlier.iter().map(|w| w.task.as_str()).collect();
+    assert_eq!(earlier, ["t30"]);
+    let by = held(Some(Holder::Session { conversation: None }));
+    assert!(by[&5].in_hand.is_none());
+    assert_eq!(by[&5].earlier.len(), 2);
+    assert_eq!(
+        held(Some(task("gone")))[&5].in_hand.as_ref().unwrap().task,
+        "t30"
+    );
 }
 
 #[test]
@@ -175,4 +212,55 @@ fn an_issue_is_marked_by_its_work_and_a_closed_one_only_while_it_works() {
         earlier_left_out: 0,
     };
     assert_eq!(none.mark(true), None);
+}
+
+#[test]
+fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
+    use crate::issues::Hold;
+    use crate::task::work::Held;
+    let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
+    let hold = |by: Holder| Hold { by, since: 1 };
+    let task = |id: &str| {
+        hold(Holder::Task {
+            task: id.into(),
+            run: "r".into(),
+        })
+    };
+    let running = |task: &Task| (task.id == "t10").then_some(Working::Running);
+    let on = |held: &Hold| {
+        let holder = held.by.clone();
+        of_file(&issues_file(&p1()), tasks.iter(), running, move |n| {
+            (n == 5).then(|| holder.clone())
+        })
+        .remove(&5)
+        .unwrap()
+    };
+    let (t10, t30) = (task("t10"), task("t30"));
+    assert_eq!(on(&t10).held(Some(&t10)), Held::Task { at_work: true });
+    assert_eq!(on(&t30).held(Some(&t30)), Held::Task { at_work: false });
+    // A hold naming a task no longer kept is not at work, whatever is in hand.
+    let gone = task("gone");
+    assert_eq!(on(&gone).held(Some(&gone)), Held::Task { at_work: false });
+    let session = hold(Holder::Session { conversation: None });
+    assert_eq!(on(&session).held(Some(&session)), Held::Session);
+    assert_eq!(on(&t10).held(None), Held::Free);
+}
+
+#[test]
+fn a_task_on_an_issue_is_offered_work_an_issue_first_and_no_checkout_workflow() {
+    use crate::workflow::{Place, Template};
+    let workflow = |id: &str, place| {
+        let mut template = Template::blank(id);
+        template.id = id.into();
+        template.place = place;
+        template
+    };
+    let all = [
+        workflow("mine", Place::Worktree),
+        workflow("builtin:checkout", Place::Checkout),
+        workflow("builtin:issue", Place::Worktree),
+        workflow("builtin:branch", Place::Worktree),
+    ];
+    let ids: Vec<&str> = start_offers(&all).iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(ids, ["builtin:issue", "mine", "builtin:branch"]);
 }

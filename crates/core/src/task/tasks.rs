@@ -148,6 +148,24 @@ pub enum Signal<W> {
         run: Option<String>,
         outcome: Option<crate::workflow::Outcome>,
     },
+    /// Task `task`, started on `issue` by whoever started it, let its last
+    /// run `run` go, ended as `outcome`, taken over in the conversation
+    /// `session` if so, having opened `pull` if it did. What that owes the
+    /// issue is the link's.
+    IssueEnded {
+        issue: super::IssueRef,
+        task: String,
+        run: String,
+        outcome: crate::workflow::Outcome,
+        session: Option<String>,
+        pull: Option<crate::workflow::PrOpened>,
+    },
+    /// Task `task`, started on `issue`, was dismissed, written: whatever
+    /// hold of its own the issue keeps is to go.
+    IssueLetGo {
+        issue: super::IssueRef,
+        task: String,
+    },
     /// A dismiss asked for from `window` was not kept, for `why`, and the
     /// task is as it was.
     DismissFailed { window: W, why: String },
@@ -535,7 +553,13 @@ impl<W: Copy> TasksDrive<W> {
             return;
         };
         match written {
-            Ok(()) => fx.extend(self.enforce_cap()),
+            Ok(()) => {
+                if let Some(issue) = self.task(&id).and_then(Task::issue) {
+                    let task = id.clone();
+                    fx.push(Effect::Signal(Signal::IssueLetGo { issue, task }));
+                }
+                fx.extend(self.enforce_cap());
+            }
             // Not kept, so not let go: the task goes back to where it was.
             Err(why) => {
                 if let Some(task) = self.task_mut(&id) {
@@ -575,9 +599,21 @@ impl<W: Copy> TasksDrive<W> {
         run_id: String,
         plan: WithCurrent,
         window: W,
-    ) -> Vec<Effect<W>> {
+    ) -> (bool, Vec<Effect<W>>) {
         self.renew(id, window, |task| task.retry_with(run_id, plan).is_some())
-            .1
+    }
+
+    /// Why task `id` can have no next run now, if it cannot: gone, its
+    /// worktree removed, or at work. Read alone, so a caller can ask it
+    /// before it takes anything for that run.
+    pub fn next_run_refused(&self, id: &str) -> Option<String> {
+        let Some(task) = self.task(id) else {
+            return Some("The task is gone".to_string());
+        };
+        if task.worktree_removed {
+            return Some("Its worktree was removed".to_string());
+        }
+        self.busy(id).then(|| "It is at work".to_string())
     }
 
     /// A next run `run` of `template` on task `id`, for the board's column
@@ -593,12 +629,8 @@ impl<W: Copy> TasksDrive<W> {
         column: String,
         window: W,
     ) -> Result<Vec<Effect<W>>, String> {
-        let task = self.task(id).ok_or("The task is gone")?;
-        if task.worktree_removed {
-            return Err("Its worktree was removed".to_string());
-        }
-        if self.busy(id) {
-            return Err("It is at work".to_string());
+        if let Some(why) = self.next_run_refused(id) {
+            return Err(why);
         }
         // Before its place is asked for, which may drive it at once.
         self.drive_off_screen(id);

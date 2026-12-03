@@ -72,6 +72,7 @@ fn a_write_lands_once_and_its_maker_hears_it(cx: &mut TestAppContext) {
             onehand_core::issues::drive::Change::SetState {
                 number: 1,
                 state: onehand_core::issues::State::Closed(onehand_core::issues::ClosedAs::Done),
+                at_work: false,
             },
             cx,
         )
