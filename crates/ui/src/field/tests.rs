@@ -88,6 +88,47 @@ fn the_field_context_is_the_librarys(cx: &mut TestAppContext) {
     );
 }
 
+struct EveryField {
+    area: TextArea,
+    code: CodeBuffer,
+}
+
+impl Render for EveryField {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .child(super::text_area(&self.area, cx))
+            .child(super::code_buffer_view(&self.code, false))
+    }
+}
+
+/// The key context the keymap's `!Input` bindings name is on the stack of
+/// every kind of field, not the one-line box alone.
+#[gpui::test]
+fn input_context_is_on_every_field_kind(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (view, cx) = cx.add_window_view(|window, cx| EveryField {
+        area: TextArea::new(window, cx, |b| b),
+        code: CodeBuffer::new("", "rust", window, cx),
+    });
+    cx.run_until_parked();
+    let handles: [(&str, FocusHandle); 2] = cx.update(|_, cx| {
+        let view = view.read(cx);
+        [
+            ("area", view.area.focus_handle(cx)),
+            ("code", view.code.focus_handle(cx)),
+        ]
+    });
+    for (kind, focus) in handles {
+        cx.update(|window, cx| window.focus(&focus, cx));
+        cx.run_until_parked();
+        let contexts = cx.update(|window, _| window.context_stack());
+        assert!(
+            contexts.iter().any(|c| c.contains(INPUT_CONTEXT)),
+            "{INPUT_CONTEXT} is not on the focused {kind}'s stack: {contexts:?}"
+        );
+    }
+}
+
 /// A code buffer gives back the text it was set to.
 #[gpui::test]
 fn a_code_buffer_keeps_its_text(cx: &mut TestAppContext) {

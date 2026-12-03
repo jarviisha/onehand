@@ -457,11 +457,11 @@ fn folder_list(
     let muted = cx.palette().muted_foreground;
     let meta = |line: String| div().text_xs().text_color(muted).truncate().child(line);
     let listed = !browse.at.as_os_str().is_empty();
-    let row = |id: usize, name: String, to: PathBuf| {
+    let row = |id: usize, focus: &gpui::FocusHandle, name: String, to: PathBuf| {
         let shell = shell.clone();
         // A tab stop, `Enter` opening it as a press does (the dialog's own
-        // Enter included), ringed for the keyboard only.
-        let focus = focus.get(id).cloned().unwrap_or_else(|| cx.focus_handle());
+        // Enter included), ringed for the keyboard only: one handle kept per
+        // row up to the cap.
         let open = std::rc::Rc::new(
             move |_: &ClickEvent, window: &mut gpui::Window, cx: &mut App| {
                 let to = to.clone();
@@ -470,19 +470,25 @@ fn folder_list(
         ) as onehand_ui::Press;
         div()
             .text_size(onehand_ui::tokens::CHROME_TEXT)
-            .child(onehand_ui::lead_row(format!("host-browse-row-{id}"), &focus, name).opens(open))
+            .child(onehand_ui::lead_row(format!("host-browse-row-{id}"), focus, name).opens(open))
     };
     let up = browse
         .at
         .parent()
-        .map(|parent| row(0, "..".into(), parent.to_path_buf()));
-    let rows = browse.dirs.iter().enumerate().map(|(i, dir)| {
-        let name = dir.file_name().map_or_else(
-            || dir.display().to_string(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-        row(i + 1, name, dir.clone())
-    });
+        .zip(focus.first())
+        .map(|(parent, focus)| row(0, focus, "..".into(), parent.to_path_buf()));
+    let rows = browse
+        .dirs
+        .iter()
+        .zip(focus.iter().skip(1))
+        .enumerate()
+        .map(|(i, (dir, focus))| {
+            let name = dir.file_name().map_or_else(
+                || dir.display().to_string(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+            row(i + 1, focus, name, dir.clone())
+        });
     div()
         .v_flex()
         .gap_1()
