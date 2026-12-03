@@ -7,11 +7,11 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -229,7 +229,7 @@ pub(super) fn new_session_row(
                     }),
                 )
         })
-        .child(mark_slot(Icon::new(IconName::Plus).small()))
+        .child(mark_slot(onehand_ui::glyph(Icon::Plus).beside_chrome()))
         .child(div().flex_1().min_w_0().truncate().child("New session"))
         .children(key.map(|key| {
             div()
@@ -247,7 +247,7 @@ pub(super) fn new_session_row(
                     "new-session-target-name",
                     "Start a session in another project, or with another agent",
                     menu_button(
-                        row_control("new-session-target", IconName::ChevronDown, cx),
+                        row_control("new-session-target", Icon::ChevronDown, cx),
                         "Start a session in another project, or with another agent",
                         move |menu, window, cx| caret_build(menu, window, cx),
                     ),

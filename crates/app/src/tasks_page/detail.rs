@@ -26,11 +26,12 @@ use onehand_core::task::work::{
     read_pull_request_blocking,
 };
 use onehand_core::task::{Approval, PrRead};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -387,7 +388,7 @@ fn trail(
         crate::controls::action("task-more")
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More actions")
             .loading(waits)
             .refuses(empty.then_some("Nothing more to do with this task")),
@@ -432,8 +433,8 @@ fn fold_row(id: SharedString, open: bool, cx: &App) -> gpui::Stateful<gpui::Div>
         .items_center()
         .gap_2()
         .child(
-            Icon::new(chevron(open))
-                .xsmall()
+            onehand_ui::glyph(chevron(open))
+                .beside_meta()
                 .flex_none()
                 .text_color(cx.palette().muted_foreground),
         )
@@ -661,7 +662,7 @@ fn review_card(
             .items_center()
             .gap_2()
             .text_color(warning)
-            .child(Icon::new(IconName::TriangleAlert).small())
+            .child(onehand_ui::glyph(Icon::TriangleAlert).beside_chrome())
             .child("Awaiting approval"),
         None,
         open,
@@ -723,7 +724,7 @@ fn out_of_time_card(
             .items_center()
             .gap_2()
             .text_color(warning)
-            .child(Icon::new(IconName::TriangleAlert).small())
+            .child(onehand_ui::glyph(Icon::TriangleAlert).beside_chrome())
             .child("Out of time"),
         None,
         open,
@@ -783,10 +784,10 @@ fn muted_line(text: &str, cx: &App) -> gpui::AnyElement {
 }
 
 /// The chevron of something that opens: down while it is open.
-fn chevron(open: bool) -> IconName {
+fn chevron(open: bool) -> Icon {
     match open {
-        true => IconName::ChevronDown,
-        false => IconName::ChevronRight,
+        true => Icon::ChevronDown,
+        false => Icon::ChevronRight,
     }
 }
 

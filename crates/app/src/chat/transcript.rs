@@ -16,10 +16,10 @@ use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod ask;
 mod code_view;
@@ -288,7 +288,7 @@ fn notice(
                 .h_flex()
                 .items_center()
                 .text_color(tone)
-                .child(Icon::new(IconName::TriangleAlert).xsmall()),
+                .child(onehand_ui::glyph(Icon::TriangleAlert).beside_meta()),
         )
         .child(
             div()
@@ -347,7 +347,7 @@ fn cut_short(
                 .h_flex()
                 .items_center()
                 .text_color(cx.palette().muted_foreground)
-                .child(Icon::new(IconName::Info).xsmall()),
+                .child(onehand_ui::glyph(Icon::Info).beside_meta()),
         )
         .child(
             div()

@@ -119,7 +119,7 @@ pub(crate) fn pair(left: Div, right: Div) -> Div {
 /// led by `icon`: what a form tells its person while it stands (its problems,
 /// or that it is only read), one line each.
 pub(crate) fn foot_bar(
-    icon: onehand_ui::kit::IconName,
+    icon: onehand_ui::Icon,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -137,7 +137,7 @@ pub(crate) fn foot_bar(
 /// What stands in a page's body, above the thing it is about: the foot
 /// bar's tint, mark and lines in a box of their own, at a box's corner.
 pub(crate) fn notice_box(
-    icon: onehand_ui::kit::IconName,
+    icon: onehand_ui::Icon,
     base: gpui::Hsla,
     lines: Vec<String>,
     cx: &App,
@@ -151,12 +151,7 @@ pub(crate) fn notice_box(
 }
 
 /// Lines on the tint of `base`, `icon` slotted on the first.
-fn tinted_lines(
-    icon: onehand_ui::kit::IconName,
-    base: gpui::Hsla,
-    lines: Vec<String>,
-    cx: &App,
-) -> Div {
+fn tinted_lines(icon: onehand_ui::Icon, base: gpui::Hsla, lines: Vec<String>, cx: &App) -> Div {
     let tint = onehand_ui::tint(base, cx);
     // One line's height, set on the box and on the mark's slot, so the mark
     // stands centred on the first line however many follow it.
@@ -169,12 +164,7 @@ fn tinted_lines(
         .line_height(line)
         .bg(tint.fill)
         .text_color(tint.ink)
-        .child(
-            onehand_ui::mark_slot(onehand_ui::kit::Sizable::small(onehand_ui::kit::Icon::new(
-                icon,
-            )))
-            .h(line),
-        )
+        .child(onehand_ui::mark_slot(onehand_ui::glyph(icon).beside_chrome()).h(line))
         .child(
             div()
                 .v_flex()

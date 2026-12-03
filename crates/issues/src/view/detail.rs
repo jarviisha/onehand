@@ -13,13 +13,13 @@ use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_core::task::work::Held;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
     ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,
@@ -114,7 +114,7 @@ pub(super) fn issue_view(
                 .gap_1()
                 .text_color(muted)
                 .child(div().min_w_0().truncate().child(doing.project.clone()))
-                .child(Icon::new(IconName::ChevronRight).xsmall())
+                .child(onehand_ui::glyph(Icon::ChevronRight).beside_meta())
                 .child(reference_link(issue, named, cx)),
         )
         .child(actions::actions(root, issue, &doing, &next, publish_to, cx))
@@ -158,7 +158,7 @@ pub(super) fn issue_view(
             .h_flex()
             .items_center()
             .gap_1()
-            .child(Icon::new(priority_icon(&priority)).xsmall())
+            .child(onehand_ui::glyph(priority_icon(&priority)).beside_meta())
             .child(format!("Priority: {}", priority_name(&priority)))
             .into_any_element()
     }));

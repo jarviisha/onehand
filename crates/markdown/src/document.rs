@@ -14,13 +14,13 @@ use gpui::{
     App, AppContext as _, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
     StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, tokens, tree_row};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -238,12 +238,12 @@ fn doc_row(
     let is_dir = row.is_dir;
 
     let muted = cx.palette().muted_foreground;
-    let mark = Icon::new(match (is_dir, shut) {
-        (true, true) => IconName::ChevronRight,
-        (true, false) => IconName::ChevronDown,
-        (false, _) => IconName::File,
+    let mark = onehand_ui::glyph(match (is_dir, shut) {
+        (true, true) => Icon::ChevronRight,
+        (true, false) => Icon::ChevronDown,
+        (false, _) => Icon::File,
     })
-    .small()
+    .beside_chrome()
     .when(!selected, |icon| icon.text_color(muted));
     // The file tree's row: one axis, one indent, the open document the
     // picked row, as the open file is the tree's. Indented by depth rather

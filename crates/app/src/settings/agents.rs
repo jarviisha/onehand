@@ -12,7 +12,6 @@ use onehand_core::config::{AgentSpec, Preset, Runs};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::{Tall as _, TallLabel as _};
 
@@ -214,7 +213,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
                         // Not the bundled `replace`, which is a find-and-replace
                         // mark: it reads as swapping this agent for another one
                         // rather than as opening it in the form.
-                        .icon(Icon::new(crate::icons::Icon::SquarePen))
+                        .icon(onehand_ui::glyph(onehand_ui::Icon::SquarePen))
                         .named("Edit")
                         .on_click({
                             let shell = shell.clone();

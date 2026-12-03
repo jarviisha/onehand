@@ -17,10 +17,10 @@ use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
 use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
-use onehand_ui::kit::{IconName, IconNamed as _};
 use std::path::Path;
 
 mod command;
@@ -42,16 +42,16 @@ const MAX_DIFF_LINES: usize = 200;
 /// The drawing for a tool's kind, at the head of its row.
 fn kind_icon(kind: ToolKind) -> SharedString {
     match kind {
-        ToolKind::Read => IconName::File.path(),
-        ToolKind::Search => IconName::Search.path(),
+        ToolKind::Read => Icon::File.path(),
+        ToolKind::Search => Icon::Search.path(),
         // A pencil on a page: the bundled set has no pencil of any kind.
-        ToolKind::Edit => crate::icons::Icon::SquarePen.path(),
-        ToolKind::Delete => IconName::Delete.path(),
-        ToolKind::Move => IconName::ArrowRight.path(),
-        ToolKind::Execute => IconName::SquareTerminal.path(),
-        ToolKind::Fetch => IconName::Globe.path(),
-        ToolKind::Think => IconName::Info.path(),
-        ToolKind::Other => IconName::Settings2.path(),
+        ToolKind::Edit => onehand_ui::Icon::SquarePen.path(),
+        ToolKind::Delete => Icon::Delete.path(),
+        ToolKind::Move => Icon::ArrowRight.path(),
+        ToolKind::Execute => Icon::SquareTerminal.path(),
+        ToolKind::Fetch => Icon::Globe.path(),
+        ToolKind::Think => Icon::Info.path(),
+        ToolKind::Other => Icon::Settings2.path(),
     }
 }
 

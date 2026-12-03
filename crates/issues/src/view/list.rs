@@ -9,6 +9,7 @@ use gpui::{
     Window, div, rems,
 };
 use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
@@ -19,7 +20,6 @@ use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::{InputEvent, InputState};
 use onehand_ui::kit::tag::Tag;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
@@ -280,7 +280,7 @@ impl IssuesView {
                             .when(drafting, |button| button.secondary())
                             .when(!drafting, |button| button.primary())
                             .short()
-                            .icon(Icon::new(IconName::Plus))
+                            .icon(onehand_ui::glyph(Icon::Plus))
                             .map(|button| match worded {
                                 true => button.label("New issue"),
                                 false => button.short_icon().named("New issue"),
@@ -616,7 +616,7 @@ impl IssuesView {
                         action("issues-sync-now")
                             .short_icon()
                             .quiet_icon(false, cx)
-                            .icon(Icon::new(IconName::Redo))
+                            .icon(onehand_ui::glyph(Icon::Redo))
                             .loading(syncing)
                             .named("Sync now")
                     }
@@ -627,7 +627,7 @@ impl IssuesView {
                 action("issues-sync-pause")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(Icon::new(IconName::Pause))
+                    .icon(onehand_ui::glyph(Icon::Pause))
                     .named("Pause auto-sync; links to issues are kept")
                     .on_click(
                         cx.listener(|view, _: &ClickEvent, _, cx| view.set_syncing(false, cx)),
@@ -636,7 +636,7 @@ impl IssuesView {
                 action("issues-sync-resume")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(Icon::new(IconName::Play))
+                    .icon(onehand_ui::glyph(Icon::Play))
                     .named(if paused {
                         format!("Resume auto-sync with {name}")
                     } else {

@@ -17,11 +17,11 @@ use gpui::{
 };
 use onehand_core::chat::drive::Closing;
 use onehand_core::control::drive::CloseAsks;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 
 /// What a state says on hover: what it means, and what to do about it.
@@ -60,24 +60,26 @@ pub(crate) fn status_icon(signal: Option<SessionSignal>, cx: &App) -> gpui::AnyE
                 .into_any_element();
         }
         Some(SessionSignal::Lost | SessionSignal::Failed) => {
-            (Icon::new(IconName::TriangleAlert), ink.danger)
+            (onehand_ui::glyph(Icon::TriangleAlert), ink.danger)
         }
-        Some(SessionSignal::AwaitingUser) => (Icon::new(crate::icons::Icon::Hand), ink.warning),
-        Some(SessionSignal::UnseenTurn) => (Icon::new(IconName::CircleCheck), ink.success),
+        Some(SessionSignal::AwaitingUser) => {
+            (onehand_ui::glyph(onehand_ui::Icon::Hand), ink.warning)
+        }
+        Some(SessionSignal::UnseenTurn) => (onehand_ui::glyph(Icon::CircleCheck), ink.success),
         Some(SessionSignal::HostWait) => (
-            Icon::new(crate::icons::Icon::Hourglass),
+            onehand_ui::glyph(onehand_ui::Icon::Hourglass),
             cx.palette().muted_foreground,
         ),
         Some(SessionSignal::HostLost) => (
-            Icon::new(crate::icons::Icon::Unplug),
+            onehand_ui::glyph(onehand_ui::Icon::Unplug),
             cx.palette().muted_foreground,
         ),
         None => (
-            Icon::new(crate::icons::Icon::Circle),
+            onehand_ui::glyph(onehand_ui::Icon::Circle),
             cx.palette().muted_foreground,
         ),
     };
-    icon.xsmall().text_color(color).into_any_element()
+    icon.beside_meta().text_color(color).into_any_element()
 }
 
 /// The ink a state's word takes on the meta line: its own, for a state that
@@ -392,7 +394,7 @@ pub(super) fn session_row(
                         ("session-menu-name", uid),
                         "Session actions",
                         menu_button(
-                            row_control(("session-menu", uid), IconName::Ellipsis, cx),
+                            row_control(("session-menu", uid), Icon::Ellipsis, cx),
                             "What can be done with this session",
                             session_menu(
                                 root,
@@ -495,7 +497,7 @@ fn actions(
     cx: &mut Context<Shell>,
 ) -> impl IntoElement + use<> {
     let (root, session, uid, signal) = (item.root, item.session, item.uid, item.signal);
-    let button = |id: &'static str, icon: Icon, tip: &'static str, cx: &App| {
+    let button = |id: &'static str, icon: onehand_ui::Glyph, tip: &'static str, cx: &App| {
         meta_control((id, uid), icon, cx).named(tip)
     };
     covering(div().id(("session-actions", uid)), group)
@@ -513,7 +515,7 @@ fn actions(
                 "Stop the turn",
                 button(
                     "session-stop",
-                    Icon::new(crate::icons::Icon::Square),
+                    onehand_ui::glyph(onehand_ui::Icon::Square),
                     "Stop the turn",
                     cx,
                 )
@@ -526,7 +528,7 @@ fn actions(
             d.child(labelled(
                 ("session-again-name", uid),
                 RESEND,
-                button("session-again", Icon::new(IconName::Redo), RESEND, cx).on_click(
+                button("session-again", onehand_ui::glyph(Icon::Redo), RESEND, cx).on_click(
                     cx.listener(move |shell: &mut Shell, _, _, cx| {
                         shell.resend_last_prompt(uid, cx);
                     }),
@@ -538,7 +540,7 @@ fn actions(
             "Close the session",
             button(
                 "session-close",
-                Icon::new(crate::icons::Icon::Archive),
+                onehand_ui::glyph(onehand_ui::Icon::Archive),
                 "Close the session; its conversation is kept",
                 cx,
             )
@@ -565,7 +567,7 @@ fn meta_line(state: StyledText, branch: Option<SharedString>, tail: String) -> i
                     .gap_1()
                     .min_w_0()
                     .flex_shrink_1()
-                    .child(Icon::new(crate::icons::Icon::GitBranch).xsmall())
+                    .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_meta())
                     .child(div().min_w_0().truncate().child(branch)),
             )
         })

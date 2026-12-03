@@ -56,9 +56,8 @@ impl RowMark {
     /// ended in words at the row's end, so the glyph only ever says what the
     /// work is and never changes under the reader.
     fn draw(kind: SharedString, cx: &App) -> gpui::AnyElement {
-        Icon::empty()
-            .path(kind)
-            .xsmall()
+        onehand_ui::glyph_at(kind)
+            .beside_meta()
             .text_color(cx.palette().muted_foreground)
             .into_any_element()
     }

@@ -15,7 +15,6 @@ use gpui::{
 use onehand_core::chat::{ChatItem, Standing, SubagentItem, SubagentState};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{Icon, Sizable as _};
 
 /// The line for one subagent: its mark, its name, what it is doing or how it
 /// ended, and its steps and time at the end.
@@ -70,7 +69,7 @@ pub(super) fn subagent(
             div()
                 .w_3()
                 .flex_none()
-                .child(Icon::new(crate::icons::Icon::CornerDownRight).xsmall()),
+                .child(onehand_ui::glyph(onehand_ui::Icon::CornerDownRight).beside_meta()),
         )
         .child(
             div()

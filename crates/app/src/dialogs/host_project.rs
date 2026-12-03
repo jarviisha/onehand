@@ -20,10 +20,10 @@ use onehand_core::config::{HostSpec, builds_only};
 use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
+use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::TallIcon as _;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Tall as _, TallLabel as _};
@@ -428,7 +428,7 @@ pub(crate) fn host_menu(
         crate::controls::action("host-choices-trigger")
             .tall_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::ChevronDown)
+            .icon(Icon::ChevronDown)
             .named("Pick a host"),
         move |mut menu, _, _| {
             for host in &choices {

@@ -12,11 +12,12 @@ use gpui::{
 use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
-use onehand_ui::kit::{Icon, IconName, Selectable as _, Sizable as _};
+use onehand_ui::kit::{Selectable as _, Sizable as _};
 
 /// How far the cut end of the tray fades out over the chips it hides.
 const TRAY_FADE: Rems = rems(3.);
@@ -273,7 +274,7 @@ impl Composer {
                         let unstage = crate::controls::action(("unstage", i))
                             .secondary()
                             .xsmall()
-                            .icon(Icon::new(IconName::Close))
+                            .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
                             .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
                                 cx.stop_propagation();
@@ -423,7 +424,7 @@ impl Composer {
                         let remove = crate::controls::action(("remove-managed-attachment", i))
                             .quiet_icon(false, cx)
                             .short_icon()
-                            .icon(Icon::new(IconName::Close))
+                            .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
                             .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
                                 cx.stop_propagation();
@@ -438,7 +439,11 @@ impl Composer {
                                 .w_full()
                                 .min_w_0()
                                 .child(onehand_ui::mark_slot(div().children(unavailable.then(
-                                    || Icon::new(IconName::Info).small().text_color(danger),
+                                    || {
+                                        onehand_ui::glyph(Icon::Info)
+                                            .beside_chrome()
+                                            .text_color(danger)
+                                    },
                                 ))))
                         };
                         let row = contents(div())

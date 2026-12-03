@@ -15,7 +15,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{Icon, Sizable as _};
 
 impl Composer {
     /// The page's card: `agent` the chip picking who runs the session,
@@ -33,7 +32,7 @@ impl Composer {
         let send = crate::controls::action("page-send")
             .primary()
             .short_icon()
-            .icon(Icon::new(crate::icons::Icon::ArrowUpLight))
+            .icon(onehand_ui::glyph(onehand_ui::Icon::ArrowUpLight))
             .accessibility_label("Send");
         let send = match refuses {
             Some(why) => send.refuses(Some(why.to_string())),
@@ -50,7 +49,7 @@ impl Composer {
         let add = onehand_ui::menu_below(
             "page-add",
             super::attachments::chip("page-add-trigger", false, cx)
-                .child(Icon::new(crate::icons::Icon::PlusLight).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command")
                 .tooltip_placement(onehand_ui::kit::Placement::Bottom),

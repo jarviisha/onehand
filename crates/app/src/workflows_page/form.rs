@@ -11,10 +11,10 @@ use crate::controls::text_input;
 use crate::settings::{about, field, lead_section, section};
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::workflow::Place;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Tall as _;
-use onehand_ui::kit::{Icon, IconName};
 
 /// The least a field of a pair takes before the pair stacks: a name stays
 /// readable beside its neighbour, or goes under it.
@@ -152,7 +152,7 @@ pub(super) fn steps_column(
             crate::controls::action("add-step-trigger")
                 .quiet(cx)
                 .short()
-                .icon(Icon::new(IconName::Plus))
+                .icon(onehand_ui::glyph(Icon::Plus))
                 .label("Add step"),
             move |mut menu, _, _| {
                 for kind in Kind::ALL {
@@ -202,7 +202,7 @@ pub(super) fn problems(draft: &super::WorkflowDraft, cx: &App) -> Vec<String> {
 pub(super) fn message_bar(draft: &super::WorkflowDraft, cx: &App) -> Option<AnyElement> {
     let (icon, base, lines) = if draft.shipped {
         (
-            IconName::Info,
+            Icon::Info,
             cx.palette().foreground,
             vec!["Built in, read-only: duplicate it to change it".to_string()],
         )
@@ -213,7 +213,7 @@ pub(super) fn message_bar(draft: &super::WorkflowDraft, cx: &App) -> Option<AnyE
             return None;
         }
         (
-            IconName::TriangleAlert,
+            Icon::TriangleAlert,
             crate::theme::status_ink(cx).danger,
             problems,
         )

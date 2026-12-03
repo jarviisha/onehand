@@ -17,12 +17,12 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -111,7 +111,7 @@ pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoEle
                     crate::controls::action("dialog-close")
                         .short_icon()
                         .quiet_icon(false, cx)
-                        .icon(Icon::new(IconName::Close))
+                        .icon(onehand_ui::glyph(Icon::Close))
                         .named("Close"),
                 ),
             ),
@@ -647,8 +647,8 @@ pub(crate) fn finding_line(
         cx.palette().muted_foreground,
     );
     let (mark, ink) = match finding.blocks {
-        true => (IconName::TriangleAlert, danger),
-        false => (IconName::Info, muted),
+        true => (Icon::TriangleAlert, danger),
+        false => (Icon::Info, muted),
     };
     div()
         .h_flex()
@@ -667,7 +667,7 @@ pub(crate) fn finding_line(
                 .text_color(ink)
                 // The mark says whether it blocks the start or only tells,
                 // centred on the first line's height when the text wraps.
-                .child(onehand_ui::mark_slot(Icon::new(mark).xsmall()).h(FINDING_LINE))
+                .child(onehand_ui::mark_slot(onehand_ui::glyph(mark).beside_meta()).h(FINDING_LINE))
                 .child(div().flex_1().min_w_0().child(text)),
         )
         // What is not known only because the agent itself has not come up

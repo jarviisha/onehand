@@ -28,10 +28,10 @@ use gpui::{
 };
 use gpui::{Rems, rems};
 use model::{Filter, Item, Row};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 
@@ -454,7 +454,7 @@ fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
                 true => shell.begin_host_project(window, cx),
             }),
         )
-        .child(mark_slot(Icon::new(IconName::Plus).small()))
+        .child(mark_slot(onehand_ui::glyph(Icon::Plus).beside_chrome()))
         .child(label)
         .into_any_element()
 }

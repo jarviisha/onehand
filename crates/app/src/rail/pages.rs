@@ -8,10 +8,10 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, Window, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{Tint, badge, mark_slot};
 
 /// How many page rows the rail draws, each with a focus of its own.
@@ -36,7 +36,7 @@ pub(super) fn pages(
         .gap_0p5()
         .child(page_row(
             (overview, ring(overview), "rail-overview", "Overview"),
-            Icon::new(IconName::LayoutDashboard),
+            onehand_ui::glyph(Icon::LayoutDashboard),
             shell.workspace_shown(cx),
             None,
             (
@@ -48,7 +48,7 @@ pub(super) fn pages(
         ))
         .child(page_row(
             (tasks_focus, ring(tasks_focus), "rail-tasks", "Tasks"),
-            Icon::new(IconName::Inbox),
+            onehand_ui::glyph(Icon::Inbox),
             shell.tasks_shown(cx),
             tasks,
             (
@@ -60,7 +60,7 @@ pub(super) fn pages(
         ))
         .child(page_row(
             (issues, ring(issues), "rail-issues", "Issues"),
-            Icon::new(crate::icons::Icon::CircleDot),
+            onehand_ui::glyph(onehand_ui::Icon::CircleDot),
             shell.issues_shown(cx),
             None,
             (
@@ -72,7 +72,7 @@ pub(super) fn pages(
         ))
         .child(page_row(
             (workflows, ring(workflows), "rail-workflows", "Workflows"),
-            Icon::new(IconName::Play),
+            onehand_ui::glyph(Icon::Play),
             shell.workflows_shown(cx),
             None,
             ("Every workflow, to run one or write one", None),
@@ -81,7 +81,7 @@ pub(super) fn pages(
         ))
         .child(page_row(
             (schedules, ring(schedules), "rail-schedules", "Schedules"),
-            Icon::new(IconName::Calendar),
+            onehand_ui::glyph(Icon::Calendar),
             shell.schedules_shown(cx),
             None,
             (
@@ -98,7 +98,7 @@ pub(super) fn pages(
 /// as a click does.
 fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
     (focus, ring, id, label): (&FocusHandle, bool, &'static str, &'static str),
-    icon: Icon,
+    icon: onehand_ui::Glyph,
     on: bool,
     count: Option<String>,
     (tip, key): (&'static str, Option<&'static dyn gpui::Action>),
@@ -132,7 +132,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         .on_click(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| go(shell, window, cx)),
         )
-        .child(mark_slot(icon.small()))
+        .child(mark_slot(icon.beside_chrome()))
         .child(div().flex_1().child(label))
         .children(count.map(|n| badge(n, rail_badge(cx.palette().secondary_foreground, cx))))
         .children(ring.then(|| super::row::key_ring(cx)))

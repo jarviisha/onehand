@@ -10,12 +10,13 @@ use crate::controls::Short as _;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Anchor, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, div};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
+use onehand_ui::kit::Selectable as _;
 use onehand_ui::kit::menu::DropdownMenu as _;
-use onehand_ui::kit::{Icon, IconName, Selectable as _};
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its
 /// own, which opens the workspace menu when pressed and on Enter. It stands at
@@ -159,7 +160,7 @@ pub(super) fn sessions_header(
             crate::controls::action("rail-search")
                 .quiet_icon(false, cx)
                 .short_icon()
-                .icon(Icon::new(IconName::Search))
+                .icon(onehand_ui::glyph(Icon::Search))
                 .named_with_action(
                     "Search sessions, projects and commands",
                     &super::FocusRailSearch,
@@ -177,7 +178,7 @@ pub(super) fn sessions_header(
             crate::controls::action("rail-filter")
                 .quiet_icon(filter != Filter::ByProject, cx)
                 .short_icon()
-                .icon(Icon::new(crate::icons::Icon::ListFilter))
+                .icon(onehand_ui::glyph(onehand_ui::Icon::ListFilter))
                 // Named for what it is; the tooltip says what it holds now.
                 .accessibility_label("Filter sessions")
                 .tooltip(format!("Showing: {}", filter.label()))

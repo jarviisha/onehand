@@ -428,7 +428,7 @@ pub(in crate::chat) fn plate(
                 .items_center()
                 .justify_center()
                 .child(
-                    onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::File)
+                    onehand_ui::glyph(onehand_ui::Icon::File)
                         .text_color(cx.palette().muted_foreground),
                 )
                 .into_any_element(),

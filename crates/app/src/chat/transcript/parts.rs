@@ -15,13 +15,14 @@ use gpui::{
 };
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::button::Button;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
 use onehand_ui::kit::tag::Tag;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -163,7 +164,7 @@ fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> 
         .quiet_icon(false, cx)
         .short_icon()
         .flex_none()
-        .icon(IconName::Copy)
+        .icon(Icon::Copy)
         .named(tip)
 }
 
@@ -181,7 +182,7 @@ pub(super) fn fork_button(
         .quiet_icon(false, cx)
         .short_icon()
         .flex_none()
-        .icon(Icon::new(crate::icons::Icon::GitFork))
+        .icon(onehand_ui::glyph(onehand_ui::Icon::GitFork))
         .named(
             "Fork from here: a new session from just before this prompt, with it in the \
              composer. Files stay as they are",
@@ -264,10 +265,10 @@ pub(in crate::chat) fn accent(cx: &App) -> gpui::Hsla {
 
 /// A disclosure's arrow: one shape that turns as its block opens, so opening
 /// moves nothing beside it.
-pub(super) fn chevron(open: bool) -> Icon {
-    Icon::new(IconName::ChevronRight)
-        .xsmall()
-        .rotate(gpui::radians(match open {
+pub(super) fn chevron(open: bool) -> onehand_ui::Glyph {
+    onehand_ui::glyph(Icon::ChevronRight)
+        .beside_meta()
+        .turned(gpui::radians(match open {
             true => std::f32::consts::FRAC_PI_2,
             false => 0.,
         }))
@@ -588,7 +589,7 @@ pub(super) fn card_body() -> gpui::Div {
 /// the title as the mark is inked: the one place a waiting card carries its
 /// colour.
 pub(super) fn card_head(
-    mark: Option<Icon>,
+    mark: Option<onehand_ui::Glyph>,
     title: impl Into<SharedString>,
     tone: Option<gpui::Hsla>,
     aside: Option<SharedString>,
@@ -603,7 +604,7 @@ pub(super) fn card_head(
         .py_2p5()
         .border_b_1()
         .border_color(cx.palette().border)
-        .children(mark.map(|mark| mark.small().flex_none()))
+        .children(mark.map(|mark| mark.beside_chrome().flex_none()))
         .child(
             div()
                 .flex_1()

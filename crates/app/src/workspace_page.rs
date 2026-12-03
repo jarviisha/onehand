@@ -12,9 +12,9 @@ use gpui::{
 };
 use onehand_core::chat::ConvMeta;
 use onehand_core::rel_time;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -404,7 +404,11 @@ impl WorkspacePage {
                             .h(PAGE_TITLE_LINE)
                             .h_flex()
                             .items_center()
-                            .child(Icon::new(IconName::Folder).small().text_color(muted)),
+                            .child(
+                                onehand_ui::glyph(Icon::Folder)
+                                    .beside_chrome()
+                                    .text_color(muted),
+                            ),
                     )
                     .child(
                         div()

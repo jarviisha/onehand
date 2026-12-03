@@ -16,11 +16,11 @@ use gpui::{
 use onehand_core::acp::{PermissionWeight, ToolKind};
 use onehand_core::chat::activity;
 use onehand_core::chat::{PermItem, TranscriptItemId};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName};
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //
@@ -157,7 +157,7 @@ pub(in crate::chat) fn permission(
         // The one card that keeps its mark: a grant is the block where a
         // misread costs most.
         .child(card_head(
-            Some(Icon::new(IconName::TriangleAlert).text_color(warning)),
+            Some(onehand_ui::glyph(Icon::TriangleAlert).text_color(warning)),
             // A subagent's request says whose it is: the agent itself is the
             // one asking otherwise.
             match &p.asker {

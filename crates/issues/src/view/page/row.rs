@@ -13,13 +13,13 @@ use gpui::{
 use onehand_core::issues::LabelKind;
 use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
-use onehand_ui::{AppIcon, action, meta_ink, middle_ink, row as row_surface, status_ink};
+use onehand_ui::{action, meta_ink, middle_ink, row as row_surface, status_ink};
 
 /// How many labels a row draws before it counts the rest.
 const ROW_LABELS: usize = 3;
@@ -103,14 +103,14 @@ pub(super) fn issue_row(
         .gap_1()
         .text_xs()
         .text_color(muted)
-        .child(Icon::new(IconName::Folder).xsmall())
+        .child(onehand_ui::glyph(Icon::Folder).beside_meta())
         .child(div().min_w_0().truncate().child(project));
     // Whether it is open, in the hue of its state, the one coloured mark on
     // the line: open in the success ink, closed in the closed ink; the state
     // itself in its tooltip and its name.
     let (glyph, hue) = match issue.open() {
-        true => (Icon::from(AppIcon::CircleDot), ink.success),
-        false => (Icon::new(IconName::CircleCheck), ink.closed),
+        true => (Icon::CircleDot, ink.success),
+        false => (Icon::CircleCheck, ink.closed),
     };
     let said_state = issue.state().words();
     let state = div()
@@ -120,7 +120,7 @@ pub(super) fn issue_row(
         .tooltip(onehand_ui::tip(move |window, cx| {
             Tooltip::new(said_state).build(window, cx)
         }))
-        .child(Icon::new(glyph).small().text_color(hue));
+        .child(onehand_ui::glyph(glyph).beside_chrome().text_color(hue));
     // The title is what the row is, so it takes weight, as the age does; the
     // reference, the note and the project are context, in the regular weight
     // and the quieter inks.
@@ -138,7 +138,11 @@ pub(super) fn issue_row(
             .tooltip(onehand_ui::tip(move |window, cx| {
                 Tooltip::new(said_name.clone()).build(window, cx)
             }))
-            .child(Icon::new(priority_icon(&said)).xsmall().text_color(muted))
+            .child(
+                onehand_ui::glyph(priority_icon(&said))
+                    .beside_meta()
+                    .text_color(muted),
+            )
     });
     // Where a row that stopped matching went, after the title.
     let note = row
@@ -304,7 +308,7 @@ pub(super) fn head_row(columns: bool, cx: &mut Context<IssuesView>) -> AnyElemen
                     div()
                         .flex_none()
                         .invisible()
-                        .child(Icon::new(IconName::CircleCheck).small()),
+                        .child(onehand_ui::glyph(Icon::CircleCheck).beside_chrome()),
                 )
                 .child(div().flex_none().min_w(REFERENCE_W).child("Issue"))
                 .child(name("Title")),

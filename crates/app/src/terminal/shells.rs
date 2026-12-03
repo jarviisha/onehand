@@ -9,9 +9,9 @@ use gpui::{
     Context, FocusHandle, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint as _;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 // The keys of a row in the list, keymap commands bound in `ShellRow`, the
 // context only a row of the list carries.
@@ -105,7 +105,7 @@ impl TerminalPanel {
             // to be pressed.
             .child(
                 div().h_flex().items_center().px_1().child(
-                    onehand_ui::strip_control("add-shell", IconName::Plus, false, cx)
+                    onehand_ui::strip_control("add-shell", Icon::Plus, false, cx)
                         .named("New shell in this project")
                         .on_click(cx.listener(|panel: &mut Self, _, window, cx| {
                             panel.open_shell(window, cx);
@@ -125,8 +125,8 @@ impl TerminalPanel {
                         onehand_ui::strip_control(
                             "maximize-terminal",
                             match full {
-                                true => IconName::Minimize,
-                                false => IconName::Maximize,
+                                true => Icon::Minimize,
+                                false => Icon::Maximize,
                             },
                             false,
                             cx,
@@ -148,7 +148,7 @@ impl TerminalPanel {
                     // never `Dash`, whose stroke is written as literal black and
                     // ignores `text_color`.
                     .child(
-                        onehand_ui::strip_control("hide-terminal", IconName::Minus, false, cx)
+                        onehand_ui::strip_control("hide-terminal", Icon::Minus, false, cx)
                             .named_with_action(
                                 "Hide the terminal",
                                 &crate::shell::ToggleTerminal,
@@ -251,8 +251,8 @@ impl TerminalPanel {
                         },
                     ))
                     .child(onehand_ui::mark_slot(
-                        Icon::new(IconName::SquareTerminal)
-                            .small()
+                        onehand_ui::glyph(Icon::SquareTerminal)
+                            .beside_chrome()
                             .when(!row.chosen, |icon| icon.text_color(muted)),
                     ))
                     .child(div().flex_1().min_w_0().truncate().child(row.name))

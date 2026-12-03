@@ -9,9 +9,9 @@ use gpui::{
 };
 use onehand_core::acp::PlanStatus;
 use onehand_core::chat::{PlanItem, TranscriptItemId};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 /// Plan entries drawn before the list is truncated.
 const MAX_TODO_ITEMS: usize = 50;
@@ -76,11 +76,11 @@ pub(super) fn plan(
                             // a dash for one not begun. That the one in hand is
                             // being worked on now is told by its words.
                             let icon = match entry.status {
-                                PlanStatus::Completed => IconName::Check,
-                                PlanStatus::InProgress => IconName::LoaderCircle,
-                                PlanStatus::Pending => IconName::Minus,
+                                PlanStatus::Completed => Icon::Check,
+                                PlanStatus::InProgress => Icon::LoaderCircle,
+                                PlanStatus::Pending => Icon::Minus,
                             };
-                            let mark = Icon::new(icon).xsmall().text_color(muted);
+                            let mark = onehand_ui::glyph(icon).beside_meta().text_color(muted);
                             let words = match (entry.status, busy) {
                                 (PlanStatus::InProgress, true) => {
                                     let (text, code) = code_spans(&entry.content);

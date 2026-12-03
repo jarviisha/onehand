@@ -14,9 +14,9 @@ use gpui::{
 use onehand_core::chat::ChatItem;
 use onehand_core::chat::activity;
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::IconName;
 
 // ── activity strip ──────────────────────────────────────────────────────────
 
@@ -522,16 +522,15 @@ pub fn activity_group(
 /// comes from the app's own checked-in assets while its five neighbours do not.
 /// The path is what both kinds resolve to anyway.
 pub(super) fn activity_identity(group: activity::ActivityGroup) -> (&'static str, SharedString) {
-    use onehand_ui::kit::IconNamed as _;
     match group {
-        activity::ActivityGroup::Explored => ("Explored", IconName::Search.path()),
+        activity::ActivityGroup::Explored => ("Explored", Icon::Search.path()),
         // A pencil on a page. The library's nearest shape, `Replace`, is a
         // find-and-replace mark -- one box swapped for another, which is what
         // this group is *not*: it edited files in place.
-        activity::ActivityGroup::Changed => ("Changed", crate::icons::Icon::SquarePen.path()),
-        activity::ActivityGroup::Ran => ("Ran", IconName::SquareTerminal.path()),
-        activity::ActivityGroup::Verified => ("Verified", IconName::CircleCheck.path()),
-        activity::ActivityGroup::Reasoned => ("Reasoned", IconName::Info.path()),
-        activity::ActivityGroup::Other => ("Other", IconName::Settings2.path()),
+        activity::ActivityGroup::Changed => ("Changed", onehand_ui::Icon::SquarePen.path()),
+        activity::ActivityGroup::Ran => ("Ran", Icon::SquareTerminal.path()),
+        activity::ActivityGroup::Verified => ("Verified", Icon::CircleCheck.path()),
+        activity::ActivityGroup::Reasoned => ("Reasoned", Icon::Info.path()),
+        activity::ActivityGroup::Other => ("Other", Icon::Settings2.path()),
     }
 }

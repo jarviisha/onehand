@@ -481,21 +481,21 @@ impl ChatPane {
 /// while it waits on them, a pen while it writes, the network while it
 /// connects.
 fn activity_mark(activity: TurnActivity, cx: &App) -> gpui::AnyElement {
+    use onehand_ui::Icon;
     use onehand_ui::Paint as _;
-    use onehand_ui::kit::{Icon, IconName, Sizable as _};
     let muted = cx.palette().muted_foreground;
     let (icon, ink) = match activity {
-        TurnActivity::Connecting => (Icon::new(IconName::Network), muted),
+        TurnActivity::Connecting => (onehand_ui::glyph(Icon::Network), muted),
         TurnActivity::Approval | TurnActivity::Answer => (
-            Icon::new(IconName::Bell),
+            onehand_ui::glyph(Icon::Bell),
             crate::theme::status_ink(cx).warning,
         ),
-        TurnActivity::Responding => (Icon::new(crate::icons::Icon::PenLine), muted),
+        TurnActivity::Responding => (onehand_ui::glyph(onehand_ui::Icon::PenLine), muted),
         TurnActivity::InStep | TurnActivity::Working => {
-            (Icon::new(crate::icons::Icon::Activity), muted)
+            (onehand_ui::glyph(onehand_ui::Icon::Activity), muted)
         }
     };
-    icon.xsmall().text_color(ink).into_any_element()
+    icon.beside_meta().text_color(ink).into_any_element()
 }
 
 /// How many sections an opened cluster draws before the earlier ones are

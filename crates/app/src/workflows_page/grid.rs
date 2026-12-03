@@ -15,10 +15,10 @@ use gpui::{
     ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::workflow::{self as core, StepKind};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 use std::path::PathBuf;
@@ -95,7 +95,7 @@ pub(super) fn head(
             crate::controls::action("workflows-more-trigger")
                 .short_icon()
                 .quiet_icon(false, cx)
-                .icon(IconName::Ellipsis)
+                .icon(Icon::Ellipsis)
                 .named("More"),
             move |menu, _, _| {
                 let handle = handle.clone();
@@ -118,7 +118,7 @@ pub(super) fn head(
                 crate::controls::action("new-workflow")
                     .short()
                     .primary()
-                    .icon(onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::Plus))
+                    .icon(onehand_ui::glyph(onehand_ui::Icon::Plus))
                     .label("New workflow")
                     .on_click(click(handle, |page, window, cx| {
                         page.new_workflow(window, cx)
@@ -162,7 +162,7 @@ fn card(
         crate::controls::action(("workflow-card-more-trigger", i))
             .short()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More"),
         cx,
     );

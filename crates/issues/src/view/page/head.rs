@@ -8,6 +8,7 @@ use gpui::{
     ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::task::work::list::{Filters, Listed};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
@@ -16,10 +17,9 @@ use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::page_search;
 use onehand_ui::{
-    AppIcon, ControlSize, action, badge, choice, menu_below, menu_item, neutral_tint, picker, tint,
+    ControlSize, action, badge, choice, menu_below, menu_item, neutral_tint, picker, tint,
 };
 use std::path::PathBuf;
 
@@ -179,7 +179,7 @@ impl IssuesView {
                         action("issues-page-refresh")
                             .short_icon()
                             .quiet_icon(false, cx)
-                            .icon(Icon::new(AppIcon::Refresh))
+                            .icon(onehand_ui::glyph(Icon::RefreshCw))
                             .named("Read the issues again")
                             .on_click(
                                 cx.listener(|view, _: &ClickEvent, _, cx| view.mark_stale(cx)),
@@ -191,7 +191,7 @@ impl IssuesView {
                     .short()
                     .when(covered, |button| button.secondary())
                     .when(!covered, |button| button.primary())
-                    .icon(Icon::new(IconName::Plus))
+                    .icon(onehand_ui::glyph(Icon::Plus))
                     .label("New issue")
                     .tooltip("In the project filtered to, or the one picked")
                     .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {

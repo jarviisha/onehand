@@ -7,7 +7,6 @@ use super::{ChatPane, ChatPaneEvent, SessionSignal};
 use crate::control::Worker;
 use gpui::{App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::Icon;
 use std::cmp::Ordering;
 
 /// Which of two states is the more urgent, by the signal's own order; no
@@ -106,7 +105,7 @@ impl ChatPane {
             .collect();
         let trigger = crate::chat::composer::status_chip(
             "lead-chip",
-            Icon::new(crate::icons::Icon::Users),
+            onehand_ui::glyph(onehand_ui::Icon::Users),
             summary(&signals),
             name,
             open,

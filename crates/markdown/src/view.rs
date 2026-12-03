@@ -5,11 +5,12 @@ use crate::document::{RootDocs, list, reader};
 use gpui::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{IconName, resizable_panel};
+use onehand_ui::kit::resizable_panel;
 use onehand_ui::{
     ListWidths, back_link, hint, list_detail, measure_width, status_ink, status_line,
 };
@@ -447,8 +448,8 @@ impl MarkdownView {
                     onehand_ui::strip_control(
                         "markdown-toggle-list",
                         match self.list_shown {
-                            true => IconName::PanelRightClose,
-                            false => IconName::PanelRightOpen,
+                            true => Icon::PanelRightClose,
+                            false => Icon::PanelRightOpen,
                         },
                         false,
                         cx,

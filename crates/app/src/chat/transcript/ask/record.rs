@@ -141,6 +141,5 @@ pub(super) fn ask_pairs(a: &AskItem) -> Vec<(SharedString, SharedString)> {
 
 /// The mark on a row that is about the person rather than the agent.
 pub(in crate::chat::transcript) fn user_icon() -> SharedString {
-    use onehand_ui::kit::IconNamed as _;
-    IconName::User.path()
+    Icon::User.path()
 }

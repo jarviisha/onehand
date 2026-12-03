@@ -16,10 +16,10 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use onehand_core::chat::Standing;
+use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::IconName;
 
 gpui::actions!(subagent_float, [CloseSubagent]);
 
@@ -173,7 +173,7 @@ impl ChatPane {
             })
             .collect();
 
-        let icon = |id: &'static str, icon: IconName, name: &'static str| {
+        let icon = |id: &'static str, icon: Icon, name: &'static str| {
             crate::controls::action(id)
                 .quiet_icon(false, cx)
                 .short_icon()
@@ -211,7 +211,7 @@ impl ChatPane {
                     .child(div().flex_1())
                     .when(nested, |row| {
                         row.child(
-                            icon("subagent-back", IconName::ArrowLeft, "Back")
+                            icon("subagent-back", Icon::ArrowLeft, "Back")
                                 .on_click(cx.listener(|this, _, _, cx| this.back_subagent(cx))),
                         )
                     })
@@ -222,22 +222,16 @@ impl ChatPane {
                             beside.len()
                         )))
                         .child(
-                            icon(
-                                "subagent-previous",
-                                IconName::ChevronLeft,
-                                "Previous subagent",
-                            )
-                            .refuses(previous.is_none().then_some("This is the first"))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
+                            icon("subagent-previous", Icon::ChevronLeft, "Previous subagent")
+                                .refuses(previous.is_none().then_some("This is the first"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(key) = previous {
                                         this.step_subagent(key, cx);
                                     }
-                                },
-                            )),
+                                })),
                         )
                         .child(
-                            icon("subagent-next", IconName::ChevronRight, "Next subagent")
+                            icon("subagent-next", Icon::ChevronRight, "Next subagent")
                                 .refuses(next.is_none().then_some("This is the last"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(key) = next {
@@ -246,7 +240,7 @@ impl ChatPane {
                                 })),
                         )
                     })
-                    .child(icon("subagent-close", IconName::Close, "Close").on_click(
+                    .child(icon("subagent-close", Icon::Close, "Close").on_click(
                         cx.listener(|this, _, window, cx| this.close_subagent(window, cx)),
                     )),
             );
@@ -378,7 +372,7 @@ impl ChatPane {
         Some(
             crate::chat::composer::status_chip(
                 "subagent-chip",
-                onehand_ui::kit::Icon::new(crate::icons::Icon::CornerDownRight),
+                onehand_ui::glyph(onehand_ui::Icon::CornerDownRight),
                 counts
                     .into_iter()
                     .map(|(standing, n)| (standing_signal(standing), n))

@@ -7,7 +7,7 @@ Nearly every UI glyph comes from `gpui_component::IconName` instead — the enum
 naming the SVGs of `gpui-kit-assets`' default bundle, which the library's own
 components already draw from. A glyph that bundle holds no equivalent of is
 picked by name from the kit's complete Lucide catalog in
-`crates/app/src/icons.rs`, with its reason beside it; nothing is fetched or
+`crates/ui/src/icon.rs`, with its reason beside it; nothing is fetched or
 checked in for it. Two kinds of thing live here instead:
 
 - a **brand mark**, which belongs to the product it stands for rather than to a

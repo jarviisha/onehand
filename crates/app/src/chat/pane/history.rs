@@ -6,9 +6,9 @@ use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
 use onehand_core::control::drive::ResumeRefused;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::menu::DropdownMenu as _;
 use std::path::Path;
 
@@ -242,7 +242,7 @@ impl ChatPane {
         };
         let this = cx.entity();
 
-        onehand_ui::strip_control("history", IconName::GalleryVerticalEnd, false, cx)
+        onehand_ui::strip_control("history", Icon::GalleryVerticalEnd, false, cx)
             .named("Open a past conversation in a new session")
             // Anchored to its own right-hand corner: this button sits at the end
             // of the header, and a menu hanging rightwards from it opens off the

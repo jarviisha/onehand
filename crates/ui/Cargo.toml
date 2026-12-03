@@ -39,5 +39,7 @@ gpui-kit-assets.workspace = true
 gpui-base.workspace = true
 
 [dev-dependencies]
+# The icon manifest, read by the registry's tests.
+toml = "0.8"
 # `TestAppContext` and `debug_bounds`, to draw a page's head under strain.
 gpui = { workspace = true, features = ["test-support"] }

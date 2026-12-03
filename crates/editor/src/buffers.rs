@@ -12,12 +12,12 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::editor::{RootEditors, Standing};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::kit::input::{Editor, EditorState};
 use onehand_ui::kit::popover::Popover;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.
@@ -116,8 +116,8 @@ pub(crate) fn file_bar(
         // which way round it is.
         Lead::Toggle(shown) => {
             let (icon, hint) = match shown {
-                true => (IconName::PanelRightClose, "Hide the file tree"),
-                false => (IconName::PanelRightOpen, "Show the file tree"),
+                true => (Icon::PanelRightClose, "Hide the file tree"),
+                false => (Icon::PanelRightOpen, "Show the file tree"),
             };
             let toggle = onehand_ui::strip_control("toggle-file-tree", icon, false, cx)
                 .named(hint)
@@ -188,8 +188,8 @@ pub(crate) fn file_bar(
 fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App) -> gpui::Div {
     let head = onehand_ui::tree_row("editor-close-file", 0, false, cx)
         .child(onehand_ui::mark_slot(
-            Icon::new(IconName::Close)
-                .small()
+            onehand_ui::glyph(Icon::Close)
+                .beside_chrome()
                 .text_color(cx.palette().muted_foreground),
         ))
         .child(div().flex_1().min_w_0().truncate().child("Close file"))

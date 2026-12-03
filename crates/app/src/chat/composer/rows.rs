@@ -3,10 +3,11 @@ use crate::controls::Quiet as _;
 use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::button::Button;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, middle_ink};
 
 /// The leading column every popup row's name stands in.
@@ -129,7 +130,7 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
         // rows, so neither list has a gap in it where the other has a glyph.
         .children(
             row.mark
-                .map(|mark| mark_slot(mark.small().text_color(second))),
+                .map(|mark| mark_slot(mark.beside_chrome().text_color(second))),
         )
         // **A column of a fixed width, not a box that fits its name.** The name
         // is what the eye runs down, so it has to start at the same x on every
@@ -262,7 +263,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Bu
     popup_row(id, highlighted, cx)
         .h(ROW_H)
         // A glyph leading the name takes the name's ink, in a slot of its own.
-        .children(row.mark.map(|mark| mark_slot(mark.small())))
+        .children(row.mark.map(|mark| mark_slot(mark.beside_chrome())))
         .child(
             div()
                 .min_w_0()
@@ -285,7 +286,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Bu
         )
         .children(
             row.checked
-                .then(|| Icon::new(IconName::Check).small().flex_none()),
+                .then(|| onehand_ui::glyph(Icon::Check).beside_chrome().flex_none()),
         )
 }
 

@@ -9,12 +9,12 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Rems, Render,
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::IconName;
 use onehand_ui::strip;
 use onehand_ui::{action, hint};
 
@@ -73,7 +73,7 @@ impl IssuesView {
                 action("issues-page-close")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(IconName::Close)
+                    .icon(Icon::Close)
                     .named_with_action("Close", &crate::IssuesClose, "Issues")
                     .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
                         if let Some(page) = view.page.as_mut() {

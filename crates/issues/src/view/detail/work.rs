@@ -14,10 +14,10 @@ use gpui::{
 };
 use onehand_core::issues::work::{Mark, OnIssue};
 use onehand_core::task::work::{Act, Next, pull_request_said};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 use onehand_ui::status_ink;
 use std::rc::Rc;
 
@@ -42,8 +42,8 @@ pub(crate) fn work_mark(
     cx: &App,
 ) -> AnyElement {
     let (icon, ink) = match mark {
-        Mark::AtWork | Mark::Queued => (IconName::Loader, rest),
-        Mark::NeedsPerson => (IconName::Bell, status_ink(cx).warning),
+        Mark::AtWork | Mark::Queued => (Icon::Loader, rest),
+        Mark::NeedsPerson => (Icon::Bell, status_ink(cx).warning),
     };
     let said = mark_said(mark);
     div()
@@ -54,7 +54,7 @@ pub(crate) fn work_mark(
         .tooltip(onehand_ui::tip(move |window, cx| {
             Tooltip::new(said).build(window, cx)
         }))
-        .child(Icon::new(icon).xsmall().text_color(ink))
+        .child(onehand_ui::glyph(icon).beside_meta().text_color(ink))
         .into_any_element()
 }
 

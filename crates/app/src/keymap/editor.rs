@@ -330,10 +330,5 @@ fn keys<'a>(
 /// A problem with the keymap, in a box on the danger tint led by the warning
 /// mark, so it reads as something to answer rather than as one more line.
 fn problem(text: String, danger: gpui::Hsla, cx: &App) -> gpui::AnyElement {
-    crate::page_parts::notice_box(
-        onehand_ui::kit::IconName::TriangleAlert,
-        danger,
-        vec![text],
-        cx,
-    )
+    crate::page_parts::notice_box(onehand_ui::Icon::TriangleAlert, danger, vec![text], cx)
 }

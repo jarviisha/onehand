@@ -18,10 +18,10 @@ use onehand_core::chat::{Level, Meter};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use onehand_ui::kit::progress::ProgressCircle;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, Sizable as _};
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while
@@ -83,7 +83,7 @@ impl Composer {
         let add = {
             let session = session.clone();
             chip("add", add_open, cx)
-                .child(Icon::new(crate::icons::Icon::PlusLight).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 // Named whether or not its menu is open; the tooltip only
                 // stands down over the menu.
                 .accessibility_label(
@@ -318,7 +318,7 @@ impl Composer {
                 .flex_shrink_1()
                 .min_w_0()
                 .accessibility_label(format!("Branch: {line}"))
-                .child(Icon::new(crate::icons::Icon::GitBranch).small())
+                .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_chrome())
                 .child(chip_text(line))
                 .dropdown_caret(true)
                 .when(!branch_open, |chip| {
@@ -394,7 +394,7 @@ impl Composer {
 /// its accessible name and, while no menu of its own is `open`, its tooltip.
 pub(in crate::chat) fn status_chip(
     id: &'static str,
-    mark: Icon,
+    mark: onehand_ui::Glyph,
     counts: Vec<(Option<crate::chat::pane::SessionSignal>, usize)>,
     name: String,
     open: bool,
@@ -403,7 +403,7 @@ pub(in crate::chat) fn status_chip(
     let muted = cx.palette().muted_foreground;
     chip(id, false, cx)
         .gap_1p5()
-        .child(mark.small().text_color(muted))
+        .child(mark.beside_chrome().text_color(muted))
         .children(counts.into_iter().map(|(signal, n)| {
             div()
                 .h_flex()
@@ -437,7 +437,7 @@ fn mode_action_chip(
         .flex_shrink_1()
         .min_w_0()
         .accessibility_label(format!("Mode: {label}"))
-        .child(Icon::new(crate::icons::Icon::Shield).small())
+        .child(onehand_ui::glyph(onehand_ui::Icon::Shield).beside_chrome())
         .child(chip_text(label))
         .dropdown_caret(true)
         // The mode has a key that steps through it, which its tooltip says.
@@ -469,8 +469,8 @@ fn control_chip(
             .flex_shrink_1()
             .min_w_0()
             .child(
-                Icon::new(onehand_ui::kit::IconName::Bot)
-                    .small()
+                onehand_ui::glyph(onehand_ui::Icon::Bot)
+                    .beside_chrome()
                     .text_color(crate::theme::status_ink(cx).warning),
             )
             .child(chip_text("Controls onehand"))
@@ -514,9 +514,9 @@ fn meter_view(index: usize, meter: Meter, cx: &App) -> impl IntoElement + use<> 
 }
 
 /// Fast mode's mark: the muted ink at rest, the warning ink while fast.
-pub(in crate::chat) fn bolt(lit: bool, cx: &App) -> Icon {
-    Icon::new(crate::icons::Icon::Zap)
-        .small()
+pub(in crate::chat) fn bolt(lit: bool, cx: &App) -> onehand_ui::Glyph {
+    onehand_ui::glyph(onehand_ui::Icon::Zap)
+        .beside_chrome()
         .text_color(match lit {
             true => crate::theme::status_ink(cx).warning,
             false => cx.palette().muted_foreground,
@@ -626,7 +626,7 @@ fn send_controls(
         true => control("send").short_icon().secondary(),
         false => control("send").primary().short_icon(),
     }
-    .icon(Icon::new(crate::icons::Icon::ArrowUpLight))
+    .icon(onehand_ui::glyph(onehand_ui::Icon::ArrowUpLight))
     // Named apart from its tooltip, which teaches the keys, and kept while it
     // refuses, which only says why.
     .accessibility_label("Send");

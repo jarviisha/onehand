@@ -6,9 +6,9 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::chat::{Chat, ConvMeta};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::IconName;
 use onehand_ui::strip_control;
 use std::path::PathBuf;
 
@@ -200,7 +200,7 @@ impl ChatPane {
                     // reach says "dismiss this" -- beside a panel toggle it
                     // read as closing a panel, and a power mark read as
                     // quitting the whole app.
-                    strip_control("close-session", crate::icons::Icon::LogOut, false, cx)
+                    strip_control("close-session", onehand_ui::Icon::LogOut, false, cx)
                         .named_with_action(
                             "Close this session and its agent",
                             &crate::shell::CloseSession,
@@ -417,11 +417,12 @@ impl ChatPane {
         // the dropdown's every anchor opens the menu *over* its trigger and
         // the ask here is that the popup land under the dots that were
         // pressed.
-        let trigger = strip_control("conversation-menu", IconName::EllipsisVertical, false, cx)
-            .named(match project.is_some() {
+        let trigger = strip_control("conversation-menu", Icon::EllipsisVertical, false, cx).named(
+            match project.is_some() {
                 true => "Everything done to this project",
                 false => "Everything done to this conversation",
-            });
+            },
+        );
         let row = div().h_flex().items_center().gap_1().min_w_0().child(name);
 
         // Two names as well as two keys: the project page's menu and a

@@ -11,10 +11,10 @@ use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use std::path::{Path, PathBuf};
 
@@ -165,7 +165,7 @@ pub(in crate::workflows_page) fn editor_head(
         crate::controls::action("workflow-more-trigger")
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(IconName::Ellipsis)
+            .icon(Icon::Ellipsis)
             .named("More"),
         cx,
     ));

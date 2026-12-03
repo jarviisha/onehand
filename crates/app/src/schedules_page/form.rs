@@ -10,9 +10,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{ControlSize, Short as _, ShortIcon as _, Tall as _};
 use std::path::PathBuf;
@@ -86,7 +86,7 @@ pub(super) fn head(
                 crate::controls::action("schedule-more-trigger")
                     .short_icon()
                     .quiet_icon(false, cx)
-                    .icon(IconName::Ellipsis)
+                    .icon(Icon::Ellipsis)
                     .named("More"),
                 move |menu, _, cx| {
                     let handle = handle.clone();

@@ -6,9 +6,9 @@ use crate::controls::Named as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
 
@@ -84,8 +84,8 @@ fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Button {
     onehand_ui::strip_control(
         "maximize-workbench",
         match full {
-            true => IconName::Minimize,
-            false => IconName::Maximize,
+            true => Icon::Minimize,
+            false => Icon::Maximize,
         },
         false,
         cx,
@@ -111,7 +111,7 @@ fn maximize_control(full: bool, cx: &mut Context<Workbench>) -> Button {
 /// with `stroke` written into it as literal black -- so it ignores
 /// `text_color` and comes out invisible on a dark panel.
 fn hide_control(cx: &mut Context<Workbench>) -> Button {
-    onehand_ui::strip_control("hide-workbench", IconName::Minus, false, cx)
+    onehand_ui::strip_control("hide-workbench", Icon::Minus, false, cx)
         .named_with_action(
             "Hide the Workbench",
             &crate::shell::ToggleWorkbenchVisibility,

@@ -50,7 +50,7 @@ pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel}
 pub use field::{
     Typed, disabled_field_fill, field, on_typed, on_typed_in, search_input, text_area, text_input,
 };
-pub use icon::AppIcon;
+pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
     StatusInk, Tint, chosen_fill, chosen_ink, control_fill, control_fill_of, faint_rule, meta_ink,
     middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,

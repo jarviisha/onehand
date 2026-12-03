@@ -18,11 +18,11 @@ use gpui::{
     IntoElement, ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, WeakFocusHandle, Window, actions, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::h_flex;
 use onehand_ui::kit::input::{InputEvent, InputState};
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 
@@ -381,8 +381,8 @@ fn list(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
 /// as the key's hint is drawn.
 fn row(i: usize, hit: Hit, highlighted: bool, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
     let mark = match hit.pick {
-        Pick::Session { .. } => Some(IconName::Bot),
-        Pick::Project(_) => Some(IconName::Folder),
+        Pick::Session { .. } => Some(Icon::Bot),
+        Pick::Project(_) => Some(Icon::Folder),
         Pick::Command(_) => None,
     };
     let detail = hit.detail.map(|detail| match hit.pick {
@@ -400,7 +400,7 @@ fn row(i: usize, hit: Hit, highlighted: bool, cx: &mut Context<Shell>) -> impl I
     let pick = hit.pick;
     crate::chat::composer::popup_row(("palette-row", i), highlighted, cx)
         .h(ROW_H)
-        .children(mark.map(|mark| onehand_ui::mark_slot(Icon::new(mark).small())))
+        .children(mark.map(|mark| onehand_ui::mark_slot(onehand_ui::glyph(mark).beside_chrome())))
         .child(
             div()
                 .min_w_0()

@@ -9,7 +9,6 @@ use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
 use onehand_core::workspace::RoutedCommand;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
@@ -59,7 +58,7 @@ pub(super) fn routed_commands(
                         crate::controls::action(("edit-route", idx))
                             .short_icon()
                             .secondary()
-                            .icon(Icon::new(crate::icons::Icon::SquarePen))
+                            .icon(onehand_ui::glyph(onehand_ui::Icon::SquarePen))
                             .named("Edit")
                             .on_click(move |_, window, cx| {
                                 edit.update(cx, |shell, cx| {

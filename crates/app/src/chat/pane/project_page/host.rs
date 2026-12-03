@@ -20,10 +20,10 @@ use onehand_core::workspace::HostName;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::spinner::Spinner;
-use onehand_ui::kit::{Icon, Sizable as _};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -291,7 +291,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
     crate::controls::action("host-sessions-refresh")
         .short_icon()
         .quiet_icon(false, cx)
-        .icon(Icon::new(crate::icons::Icon::RefreshCw))
+        .icon(onehand_ui::glyph(onehand_ui::Icon::RefreshCw))
         .loading(listing)
         .named(format!("Refresh the sessions on {host}"))
         .on_click(cx.listener(|pane: &mut ChatPane, _, _, cx| {

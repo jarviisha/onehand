@@ -16,11 +16,12 @@ use gpui::{
     list, px,
 };
 use onehand_core::chat::{Link, TranscriptItemId};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::Sizable as _;
 use onehand_ui::kit::spinner::Spinner;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 impl ChatPane {
     /// The blocking cards the agent is parked on, drawn just above the composer.
@@ -232,7 +233,7 @@ impl ChatPane {
                     crate::controls::action("drop-queued")
                         .quiet_icon(false, cx)
                         .short_icon()
-                        .icon(Icon::new(IconName::Close))
+                        .icon(onehand_ui::glyph(Icon::Close))
                         .named("Remove from the queue")
                         .on_click(cx.listener(|pane: &mut Self, _, _, cx| {
                             if let Some(session) = pane.session() {
@@ -612,7 +613,7 @@ impl ChatPane {
                                                 .quiet_icon(false, cx)
                                                 .short_icon()
                                                 .rounded(cx.palette().radius)
-                                                .icon(Icon::new(IconName::ChevronDown))
+                                                .icon(onehand_ui::glyph(Icon::ChevronDown))
                                                 .named("Jump to the latest activity")
                                                 .on_click(cx.listener(
                                                     |pane: &mut Self, _, _, cx| {

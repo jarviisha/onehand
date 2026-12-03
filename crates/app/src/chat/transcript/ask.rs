@@ -18,11 +18,12 @@ use gpui::{
 };
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::kit::Selectable as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::kbd::Kbd;
-use onehand_ui::kit::{Icon, IconName, Selectable as _, Sizable as _};
 
 mod keys;
 mod record;
@@ -193,7 +194,7 @@ impl AskForm<'_> {
                             .items_center()
                             .gap_1p5()
                             .map(|tab| match answered {
-                                true => tab.child(Icon::new(IconName::Check).xsmall()),
+                                true => tab.child(onehand_ui::glyph(Icon::Check).beside_meta()),
                                 false => tab.child(format!("{}", f + 1)),
                             })
                             // Only a *tab* label is cut short; a choice never
@@ -465,7 +466,7 @@ impl AskForm<'_> {
                                     false => "Next",
                                 })
                                 .when(!last, |label| {
-                                    label.child(Icon::new(IconName::ArrowRight).xsmall())
+                                    label.child(onehand_ui::glyph(Icon::ArrowRight).beside_meta())
                                 })
                                 .children(
                                     super::key_label(&super::PinnedNext, cx)

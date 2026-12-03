@@ -11,10 +11,10 @@ use gpui::{
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::config::{AgentSpec, Preset};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod agents;
 pub(crate) mod hosts;
@@ -442,15 +442,15 @@ impl SettingsPage {
     }
 
     /// The mark leading its nav row.
-    fn icon(self) -> Icon {
+    fn icon(self) -> onehand_ui::Glyph {
         match self {
-            Self::Appearance => Icon::new(IconName::Palette),
-            Self::Workspace => Icon::new(IconName::Building2),
-            Self::Agents => Icon::new(IconName::Bot),
-            Self::Hosts => Icon::new(crate::icons::Icon::Server),
-            Self::Projects => Icon::new(IconName::Folder),
-            Self::Connections => Icon::new(IconName::Network),
-            Self::Shortcuts => Icon::new(crate::icons::Icon::Keyboard),
+            Self::Appearance => onehand_ui::glyph(Icon::Palette),
+            Self::Workspace => onehand_ui::glyph(Icon::Building2),
+            Self::Agents => onehand_ui::glyph(Icon::Bot),
+            Self::Hosts => onehand_ui::glyph(onehand_ui::Icon::Server),
+            Self::Projects => onehand_ui::glyph(Icon::Folder),
+            Self::Connections => onehand_ui::glyph(Icon::Network),
+            Self::Shortcuts => onehand_ui::glyph(onehand_ui::Icon::Keyboard),
         }
     }
 }
@@ -502,7 +502,7 @@ fn nav_row(
     // down the column.
     div().w_full().child(
         crate::rail::page_fill(row, page == current, cx)
-            .child(onehand_ui::mark_slot(page.icon().small()))
+            .child(onehand_ui::mark_slot(page.icon().beside_chrome()))
             .child(page.label())
             .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                 let focus = handle.update(cx, |shell, cx| {

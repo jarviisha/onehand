@@ -10,7 +10,6 @@ use gpui::{
 };
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Icon;
 use onehand_ui::kit::button::Button;
 use onehand_ui::kit::menu::{DropdownMenu as _, PopupMenu};
 
@@ -240,20 +239,28 @@ pub(super) fn on_hover(
 
 /// A row's own control: a fold, a new session, a `⋯`. Ghost and icon-only, at
 /// the size a row's actions take.
-pub(super) fn row_control(id: impl Into<ElementId>, icon: impl Into<Icon>, cx: &App) -> Button {
+pub(super) fn row_control(
+    id: impl Into<ElementId>,
+    icon: impl Into<onehand_ui::Glyph>,
+    cx: &App,
+) -> Button {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .icon(icon.into())
+        .icon(Into::<onehand_ui::Glyph>::into(icon))
 }
 
 /// A control laid over a row's line of meta text, at the size an action in
 /// dense content takes: *Stop*, *Send the last prompt again*, *Close*.
-pub(super) fn meta_control(id: impl Into<ElementId>, icon: impl Into<Icon>, cx: &App) -> Button {
+pub(super) fn meta_control(
+    id: impl Into<ElementId>,
+    icon: impl Into<onehand_ui::Glyph>,
+    cx: &App,
+) -> Button {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .icon(icon.into())
+        .icon(Into::<onehand_ui::Glyph>::into(icon))
 }
 
 /// A row's `⋯`: the same builder its right-click menu is handed. The wrap is

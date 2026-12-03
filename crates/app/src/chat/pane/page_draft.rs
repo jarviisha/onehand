@@ -361,7 +361,7 @@ impl ChatPane {
                     crate::controls::action("page-continuing-drop")
                         .short_icon()
                         .ghost()
-                        .icon(onehand_ui::kit::Icon::new(onehand_ui::kit::IconName::Close))
+                        .icon(onehand_ui::glyph(onehand_ui::Icon::Close))
                         .tooltip("Start fresh instead")
                         .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {
                             if let Some(kept) = pane.page_drafts.get_mut(&drop_at) {

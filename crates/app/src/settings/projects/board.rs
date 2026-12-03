@@ -14,9 +14,9 @@ use gpui::{
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
 use onehand_core::project::Toward;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 use onehand_ui::{Refuses as _, Short as _, ShortIcon as _};
 use std::path::Path;
@@ -203,7 +203,7 @@ fn columns_field(
         .take(COLUMNS_SHOWN)
         .map(|(at, column)| {
             let id = column.id.clone();
-            let shift = |toward: Toward, name: &'static str, icon: IconName, refuse: bool| {
+            let shift = |toward: Toward, name: &'static str, icon: Icon, refuse: bool| {
                 let (handle, root, id) = (handle.clone(), root.to_path_buf(), id.clone());
                 crate::controls::action((name, at))
                     .short_icon()
@@ -222,7 +222,7 @@ fn columns_field(
                 crate::controls::action(("edit-column", at))
                     .short_icon()
                     .secondary()
-                    .icon(Icon::new(crate::icons::Icon::SquarePen))
+                    .icon(onehand_ui::glyph(onehand_ui::Icon::SquarePen))
                     .named("Edit")
                     .on_click(move |_, window, cx| {
                         handle.update(cx, |shell, cx| {
@@ -240,7 +240,7 @@ fn columns_field(
                 crate::controls::action(("edit-column-workflow", at))
                     .short_icon()
                     .secondary()
-                    .icon(IconName::Settings)
+                    .icon(Icon::Settings)
                     .named("Edit workflow")
                     .on_click(move |_, window, cx| {
                         handle.update(cx, |shell, cx| {
@@ -278,11 +278,11 @@ fn columns_field(
                     .h_flex()
                     .items_center()
                     .gap_2()
-                    .child(shift(Toward::Up, "Move up", IconName::ChevronUp, at == 0))
+                    .child(shift(Toward::Up, "Move up", Icon::ChevronUp, at == 0))
                     .child(shift(
                         Toward::Down,
                         "Move down",
-                        IconName::ChevronDown,
+                        Icon::ChevronDown,
                         at == last,
                     ))
                     .child(edit)

@@ -16,11 +16,12 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, InteractiveElement as _, IntoElement, Menu, MenuItem, ParentElement as _, Styled as _, div,
 };
+use onehand_ui::Icon;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
+use onehand_ui::kit::TitleBar;
 use onehand_ui::kit::dock::DockPlacement;
-use onehand_ui::kit::{Icon, IconName, TitleBar};
 
 /// A menu item: a command's keymap id and the name it takes in the menu, or
 /// `None` for a separator.
@@ -168,7 +169,7 @@ impl Shell {
     fn title_start(&self, cx: &mut gpui::Context<Self>) -> impl IntoElement + use<> {
         let rail = panel_toggle(
             "title-rail",
-            IconName::PanelLeft,
+            Icon::PanelLeft,
             "Show or hide the rail",
             self.rail_shown(),
             Box::new(ToggleRail),
@@ -222,7 +223,7 @@ impl Shell {
                     .flex_none()
                     .child(panel_toggle(
                         "title-terminal",
-                        IconName::PanelBottom,
+                        Icon::PanelBottom,
                         match live {
                             true => {
                                 "A command is running in a shell here; show or hide the terminal"
@@ -247,7 +248,7 @@ impl Shell {
                     .into_any_element(),
                 Toggle::Workbench => panel_toggle(
                     "title-workbench",
-                    IconName::PanelRight,
+                    Icon::PanelRight,
                     "Show or hide the Workbench",
                     self.workbench_open(cx),
                     Box::new(ToggleWorkbenchVisibility),
@@ -256,7 +257,7 @@ impl Shell {
                 .into_any_element(),
                 Toggle::Settings => panel_toggle(
                     "title-settings",
-                    IconName::Settings,
+                    Icon::Settings,
                     "Open or close Settings",
                     self.settings_shown(cx),
                     Box::new(OpenSettings),
@@ -295,7 +296,7 @@ fn toggle_order() -> [Toggle; 3] {
 /// key, as every control a key reaches does.
 fn panel_toggle(
     id: &'static str,
-    icon: IconName,
+    icon: Icon,
     name: &'static str,
     on: bool,
     act: Box<dyn gpui::Action>,
@@ -309,7 +310,7 @@ fn panel_toggle(
         .debug_selector(move || id.into())
         .quiet(cx)
         .short_icon()
-        .icon(Icon::new(icon).text_color(ink))
+        .icon(onehand_ui::glyph(icon).text_color(ink))
         .named_with_action(name, &*act, "Shell")
         .on_click(move |_, window, cx| window.dispatch_action(act.boxed_clone(), cx))
 }

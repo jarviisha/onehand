@@ -15,9 +15,9 @@ use onehand_ui::{Tall as _, TallLabel as _};
 
 use crate::controls::Named as _;
 use onehand_core::workflow::{GateKind, Place};
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{Icon, IconName, Sizable as _};
 
 mod settings;
 
@@ -86,7 +86,7 @@ fn step_row(
             crate::controls::action(("step-more-trigger", i))
                 .short_icon()
                 .quiet_icon(false, cx)
-                .icon(IconName::Ellipsis)
+                .icon(Icon::Ellipsis)
                 .named("Move or remove this step"),
             move |menu, _, _| {
                 let (up, down, remove) = (up.clone(), down.clone(), remove.clone());
@@ -186,7 +186,11 @@ fn step_row(
                 .gap_1()
                 .text_xs()
                 .text_color(danger)
-                .child(Icon::new(IconName::TriangleAlert).xsmall().flex_none())
+                .child(
+                    onehand_ui::glyph(Icon::TriangleAlert)
+                        .beside_meta()
+                        .flex_none(),
+                )
                 .child(div().truncate().child(problem))
         }))
         // A press on the ⋯ stays on it, or the row under it would open or
@@ -276,7 +280,7 @@ pub(super) fn step_panel(
     // Each sets which step is open: the one before, the one after, or none.
     // A step past either end refuses, saying there is none.
     let go = |id: &'static str,
-              icon: IconName,
+              icon: Icon,
               tip: &'static str,
               key: &'static dyn gpui::Action,
               to: Option<usize>,
@@ -285,7 +289,7 @@ pub(super) fn step_panel(
         crate::controls::action((id, i))
             .short_icon()
             .quiet_icon(false, cx)
-            .icon(Icon::new(icon))
+            .icon(onehand_ui::glyph(icon))
             .named_with_action(tip, key, "WorkflowsPage")
             .refuses(refused.map(str::to_string))
             .on_click(move |_, window: &mut Window, cx: &mut App| {
@@ -318,7 +322,7 @@ pub(super) fn step_panel(
         .child(div().flex_1())
         .child(go(
             "step-panel-up",
-            IconName::ChevronUp,
+            Icon::ChevronUp,
             "The step before",
             &super::WorkflowStepUp,
             i.checked_sub(1),
@@ -326,7 +330,7 @@ pub(super) fn step_panel(
         ))
         .child(go(
             "step-panel-down",
-            IconName::ChevronDown,
+            Icon::ChevronDown,
             "The step after",
             &super::WorkflowStepDown,
             (!last).then_some(i + 1),
@@ -334,7 +338,7 @@ pub(super) fn step_panel(
         ))
         .child(go(
             "step-panel-close",
-            IconName::Close,
+            Icon::Close,
             "Close the step",
             &super::CloseWorkflowForm,
             None,
@@ -378,7 +382,7 @@ pub(super) fn step_panel(
                 crate::controls::action(("step-prompt-larger", i))
                     .tall()
                     .quiet(cx)
-                    .icon(Icon::new(IconName::Maximize))
+                    .icon(onehand_ui::glyph(Icon::Maximize))
                     .tall_label(if shipped {
                         "Read larger…"
                     } else {

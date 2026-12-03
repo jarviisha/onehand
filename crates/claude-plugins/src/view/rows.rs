@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
 type RowMenu = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Named as _;
@@ -20,7 +21,6 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
 use onehand_workbench::Ask;
 
@@ -79,7 +79,7 @@ impl PluginsView {
         )))
         .quiet_icon(false, cx)
         .short_icon()
-        .icon(Icon::new(IconName::Ellipsis))
+        .icon(onehand_ui::glyph(Icon::Ellipsis))
         .named("Where it is on, and removing it")
         .refuses(busy.then_some(ONE_AT_A_TIME));
         let (menu, context) = self.row_menu(plugin, trigger, cx);
@@ -586,7 +586,7 @@ impl PluginsView {
         )))
         .short_icon()
         .quiet_icon(false, cx)
-        .icon(Icon::new(IconName::ChevronDown))
+        .icon(onehand_ui::glyph(Icon::ChevronDown))
         .named("Install for…")
         .refuses(busy.then_some(ONE_AT_A_TIME));
         let (id, view) = (plugin.id.clone(), cx.entity());
