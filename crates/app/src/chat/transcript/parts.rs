@@ -15,14 +15,14 @@ use gpui::{
 };
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::button::Button;
-use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
 use onehand_ui::kit::tag::Tag;
+use onehand_ui::kit::{scroll::ScrollableMask, scroll::ScrollbarMode};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -159,7 +159,7 @@ impl RenderOnce for BlockingBody {
 /// Copy to the clipboard: the one copy control the transcript draws, on a
 /// fenced block, a tool's well, a permission's command and the turn's footer.
 /// A quiet icon at an icon button's size, named by `tip`, at rest in the muted ink.
-fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> Button {
+fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
@@ -176,7 +176,7 @@ pub(super) fn fork_button(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     cx: &App,
-) -> Button {
+) -> Action {
     let session = session.clone();
     crate::controls::action(id)
         .quiet_icon(false, cx)
@@ -199,7 +199,7 @@ pub(super) fn copy_button(
     text: impl Into<SharedString>,
     tip: &'static str,
     cx: &App,
-) -> Button {
+) -> Action {
     let text = text.into();
     copy_control(id, tip, cx).on_click(move |_, _, cx: &mut App| {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
@@ -213,7 +213,7 @@ pub(super) fn copy_turn_button(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     cx: &App,
-) -> Button {
+) -> Action {
     let session = session.clone();
     copy_control("copy-answer", "Copy the closing paragraph", cx).on_click(
         move |_, _, cx: &mut App| {
@@ -231,7 +231,7 @@ pub(super) fn show_more(
     id: impl Into<gpui::ElementId>,
     label: impl Into<SharedString>,
     cx: &App,
-) -> Button {
+) -> Action {
     crate::controls::action(id)
         .quiet(cx)
         .short()
@@ -518,7 +518,7 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
 /// wrong about in the same place. A single line lands back on exactly the row
 /// `.short()` draws: [`crate::tokens::CONTROL_H`] is that height, and the
 /// padding is what a second line grows by rather than what a first line needs.
-pub(super) fn grows(button: Button) -> Button {
+pub(super) fn grows(button: Action) -> Action {
     button
         .short()
         .h(Length::Auto)

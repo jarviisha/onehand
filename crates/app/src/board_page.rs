@@ -14,7 +14,6 @@ use gpui::{
 use onehand_core::project::ProjectId;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 

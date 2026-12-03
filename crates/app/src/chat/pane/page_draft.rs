@@ -14,8 +14,8 @@ use gpui::{
 };
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::{Path, PathBuf};
 
 /// A page's project files and folders for `@`, scanned off the UI loop.
@@ -44,7 +44,7 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 /// One under the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
-    trigger: onehand_ui::kit::button::Button,
+    trigger: onehand_ui::Action,
     whole: impl Into<SharedString>,
     above: bool,
     build: impl Fn(
@@ -58,9 +58,7 @@ pub(super) fn page_menu(
     let marked = id.to_string();
     let trigger = trigger
         .tooltip(whole)
-        .when(above, |chip| {
-            chip.tooltip_placement(onehand_ui::kit::Placement::Bottom)
-        })
+        .when(above, |chip| chip.tip_below())
         .debug_selector(move || marked)
         .flex_shrink_1()
         .min_w_0();
@@ -360,7 +358,7 @@ impl ChatPane {
                 .child(
                     crate::controls::action("page-continuing-drop")
                         .short_icon()
-                        .ghost()
+                        .quiet(cx)
                         .icon(onehand_ui::glyph(onehand_ui::Icon::Close))
                         .tooltip("Start fresh instead")
                         .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {

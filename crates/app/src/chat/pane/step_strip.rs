@@ -10,7 +10,6 @@ use onehand_core::task::Approval;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 impl ChatPane {
     /// Where the run driving this session stands: its template's

@@ -14,8 +14,7 @@ use gpui::{App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window
 use onehand_ui::Layout as _;
 use onehand_ui::Paint;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::text::{TextView, TextViewStyle};
+use onehand_ui::kit::{text::TextView, text::TextViewStyle};
 
 /// The most lines the dialog draws; past it, it says how many it left out
 /// and Copy still takes them all.

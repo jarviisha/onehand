@@ -14,7 +14,6 @@ use onehand_core::attachment::AttachmentSource;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 impl Composer {
     /// The page's card: `agent` the chip picking who runs the session,
@@ -52,7 +51,7 @@ impl Composer {
                 .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command")
-                .tooltip_placement(onehand_ui::kit::Placement::Bottom),
+                .tip_below(),
             move |menu, _, _| {
                 let act = |what: fn(&mut Composer, &mut gpui::Window, &mut Context<Composer>)| {
                     let me = me.clone();

@@ -12,8 +12,8 @@ use onehand_core::chat::Cards;
 use onehand_core::chat::MODE_SELECTOR;
 use onehand_core::config::AgentFacts;
 use onehand_ui::Paint;
+use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::Path;
 
 /// A group's choices as a chip draws them: its id, the label over its menu,
@@ -183,7 +183,7 @@ impl ChatPane {
         let (pane, at, gid) = (cx.entity().downgrade(), root.to_path_buf(), id.to_string());
         crate::controls::action("page-fast")
             .short_icon()
-            .ghost()
+            .quiet(cx)
             .icon(crate::chat::composer::bolt(switch.on, cx))
             .tooltip("Fast")
             .on_click(move |_, _, cx: &mut App| {

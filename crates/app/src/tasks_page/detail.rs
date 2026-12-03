@@ -30,8 +30,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -486,7 +484,7 @@ fn facts(
         let (told, tip) = (named.clone(), format!("Show issue {named}"));
         crate::controls::action("task-issue")
             .link()
-            .xsmall()
+            .beside_meta()
             .label(named)
             .tooltip(tip)
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -604,7 +602,7 @@ fn pull_request_line(pr: &onehand_core::connector::PullRequest) -> gpui::Div {
     div().h_flex().min_w_0().child(
         crate::controls::action("task-pull-request")
             .link()
-            .xsmall()
+            .beside_meta()
             .max_w_full()
             .label(said.clone())
             .tooltip(format!(
@@ -645,7 +643,7 @@ fn review_card(
     };
     let (on_read, revised, pressed, read) =
         (task.to_string(), approval.clone(), approval, review.clone());
-    let answer_row = |button: onehand_ui::kit::button::Button, said: String| {
+    let answer_row = |button: onehand_ui::Action, said: String| {
         div()
             .h_flex()
             .gap_2()

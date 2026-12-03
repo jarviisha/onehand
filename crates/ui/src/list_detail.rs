@@ -13,7 +13,6 @@ use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
 use gpui_component::ResizableState;
-use gpui_component::button::Button;
 use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
 use std::ops::Range;
 
@@ -127,12 +126,12 @@ fn fit(dragged: Option<f32>, widths: &ListWidths, container: f32) -> (bool, f32)
 
 /// The way back from a detail shown alone to the list it was picked from,
 /// named for that list. The caller says what a press does.
-pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> Button {
+pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
     crate::action(id)
         .quiet(cx)
         .short()
         .flex_none()
-        .icon(Icon::new(IconName::ArrowLeft))
+        .icon(crate::Icon::ArrowLeft)
         .label(list)
 }
 
@@ -140,7 +139,7 @@ pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> Button {
 /// opened from, by name, in the muted ink the trail's steps take, pressed to
 /// go back to it. A button, so the keyboard reaches it; the caller says what a
 /// press does.
-pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> Button {
+pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
     crate::action(id)
         .quiet(cx)
         .short()
@@ -153,7 +152,7 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> Button {
 /// [`crumb_link`]), then each of `steps` after a chevron, the steps muted but
 /// the last, which is the page itself. A step that runs long truncates; the
 /// way back never does.
-pub fn crumbs(back: Button, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
+pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
     let steps: Vec<SharedString> = steps.into_iter().collect();
     let last = steps.len().saturating_sub(1);
     let (muted, ink) = (cx.theme().muted_foreground, cx.theme().foreground);

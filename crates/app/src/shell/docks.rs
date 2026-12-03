@@ -3,7 +3,7 @@ use crate::workbench::NEOVIM_MODE;
 use gpui::{App, Context, Focusable as _, Window, px};
 use gpui::{Entity, EntityId};
 use onehand_core::config::PanelLayout;
-use onehand_ui::kit::dock::{DockArea, DockLayout, DockPlacement, PanelId};
+use onehand_ui::kit::{dock::DockArea, dock::DockLayout, dock::DockPlacement, dock::PanelId};
 use std::path::Path;
 
 impl Shell {

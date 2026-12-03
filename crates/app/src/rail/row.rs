@@ -8,10 +8,10 @@ use gpui::{
     ParentElement, Rems, Render, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, rems,
 };
+use onehand_ui::Action;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::Button;
-use onehand_ui::kit::menu::{DropdownMenu as _, PopupMenu};
+use onehand_ui::kit::{menu::DropdownMenu as _, menu::PopupMenu};
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
 /// push a popup's width around. This is the bound for the one place a name is
@@ -243,7 +243,7 @@ pub(super) fn row_control(
     id: impl Into<ElementId>,
     icon: impl Into<onehand_ui::Glyph>,
     cx: &App,
-) -> Button {
+) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
@@ -256,7 +256,7 @@ pub(super) fn meta_control(
     id: impl Into<ElementId>,
     icon: impl Into<onehand_ui::Glyph>,
     cx: &App,
-) -> Button {
+) -> Action {
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
@@ -268,7 +268,7 @@ pub(super) fn meta_control(
 /// `&mut Context<PopupMenu>`, the context-menu host `&mut App`, and the first
 /// derefs to the second.
 pub(super) fn menu_button(
-    control: Button,
+    control: Action,
     tooltip: &'static str,
     build: impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + 'static,
 ) -> impl IntoElement {

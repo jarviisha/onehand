@@ -12,7 +12,6 @@ use gpui::{
 };
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 
 use crate::state::Shared;

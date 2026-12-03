@@ -7,7 +7,7 @@ use super::{AskBox, AskInput, ChatSession};
 use gpui::{AppContext, Context, Entity, Window};
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::AskPlace;
-use onehand_ui::kit::input::{InputEvent, TextareaState};
+use onehand_ui::kit::{input::InputEvent, input::TextareaState};
 use std::collections::HashSet;
 
 /// The rows the typed answer to a question holds at rest, and the most it

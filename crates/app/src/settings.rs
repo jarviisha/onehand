@@ -462,7 +462,7 @@ const NAV_ROW_H: gpui::Rems = gpui::rems(1.625);
 /// One row in the nav column.
 ///
 /// A div and not the app's button wrapper, for the reason the rail's rows are:
-/// a full-width [`onehand_ui::kit::button::Button`] centres its own content and
+/// a full-width [`onehand_ui::Action`] centres its own content and
 /// that is not style-refinable from outside, so a column of them reads as a row
 /// of banners rather than as a list. Each leads with its page's mark on the
 /// rail's own icon column, so the column reads as the same kind of list the

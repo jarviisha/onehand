@@ -19,7 +19,6 @@ use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 mod ask;
 mod code_view;

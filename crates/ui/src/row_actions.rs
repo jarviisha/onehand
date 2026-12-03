@@ -10,9 +10,9 @@ use gpui::{
     AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
 };
+use gpui_component::ActiveTheme as _;
 use gpui_component::menu::PopupMenu;
 use gpui_component::popover::Popover;
-use gpui_component::{ActiveTheme as _, IconName};
 use std::rc::Rc;
 
 /// What a press on a row's act runs.
@@ -122,7 +122,7 @@ pub fn row_more(
         crate::action(ElementId::Name(key))
             .quiet_icon(false, cx)
             .short_icon()
-            .icon(IconName::Ellipsis)
+            .icon(crate::Icon::Ellipsis)
             .named(name),
         move |menu, _, cx| row_menu_items(menu, &acts, cx),
     )

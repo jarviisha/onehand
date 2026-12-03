@@ -12,12 +12,11 @@ use gpui::{
 use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
+use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::{Button, ButtonVariants as _};
-use onehand_ui::kit::{Selectable as _, Sizable as _};
 
 /// How far the cut end of the tray fades out over the chips it hides.
 const TRAY_FADE: Rems = rems(3.);
@@ -273,7 +272,7 @@ impl Composer {
                         // row's it covered a third of the picture.
                         let unstage = crate::controls::action(("unstage", i))
                             .secondary()
-                            .xsmall()
+                            .on_plate()
                             .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
                             .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
@@ -527,7 +526,7 @@ fn openable(attachment: &StagedAttachment) -> Option<std::path::PathBuf> {
 ///
 /// Quiet rather than the filled trigger a picker takes elsewhere: a filled
 /// chip for each setting would crowd the field they sit under.
-pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Button {
+pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet(cx)
         .short()

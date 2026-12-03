@@ -11,7 +11,7 @@ use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
 use onehand_core::worktree;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::input::{InputState, TextareaState};
+use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::path::PathBuf;
 
 /// The launcher's fields, while it is on screen.

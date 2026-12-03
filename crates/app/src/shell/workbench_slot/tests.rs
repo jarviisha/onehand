@@ -4,7 +4,7 @@ use gpui::{
     Styled as _, TestAppContext, VisualTestContext, div, size,
 };
 use onehand_ui::kit::ElementExt as _;
-use onehand_ui::kit::dock::{DockLayout, PanelEvent};
+use onehand_ui::kit::{dock::DockLayout, dock::PanelEvent};
 use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;
 use std::rc::Rc;

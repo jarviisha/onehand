@@ -15,7 +15,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::Selectable as _;
 use onehand_ui::kit::menu::DropdownMenu as _;
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its

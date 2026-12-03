@@ -8,7 +8,7 @@ use gpui::{
 };
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope, Verb};
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use onehand_ui::kit::{menu::ContextMenuExt as _, menu::PopupMenu, menu::PopupMenuItem};
 use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
@@ -253,7 +253,7 @@ impl PluginsView {
     fn row_menu(
         &self,
         plugin: &Plugin,
-        trigger: onehand_ui::kit::button::Button,
+        trigger: onehand_ui::Action,
         cx: &mut Context<Self>,
     ) -> (onehand_ui::kit::popover::Popover, RowMenu) {
         // Named by what it acts on, so a menu held open across a re-list is

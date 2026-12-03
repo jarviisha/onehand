@@ -14,7 +14,6 @@ use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal
 use onehand_ui::Layout;
 use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{action, hint, status_ink, status_line};
 use onehand_workbench::{Ask, Asker};
 use std::collections::HashMap;

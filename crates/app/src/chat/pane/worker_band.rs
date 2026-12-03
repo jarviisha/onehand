@@ -6,7 +6,6 @@ use super::{ChatPane, ChatPaneEvent};
 use crate::controls::Short as _;
 use gpui::{App, Context, IntoElement, ParentElement, Styled, div};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 /// What the standing's one button does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

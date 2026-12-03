@@ -21,7 +21,6 @@ use gpui::{
 use onehand_core::host::client::HostConn;
 use onehand_core::host::wire::{HostTerm, TermInfo};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 /// How the attach for the host project on screen is coming along.
 #[derive(Default)]

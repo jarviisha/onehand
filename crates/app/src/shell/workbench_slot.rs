@@ -17,7 +17,9 @@
 
 use super::Shell;
 use gpui::{App, Context, Focusable as _, Pixels, Window, px};
-use onehand_ui::kit::dock::{DockArea, DockLayout, DockPlacement, NodeId, PaneRef};
+use onehand_ui::kit::{
+    dock::DockArea, dock::DockLayout, dock::DockPlacement, dock::NodeId, dock::PaneRef,
+};
 
 /// A panel as the dock holds it.
 type PanelView = Arc<dyn onehand_ui::kit::dock::BasePanelView>;

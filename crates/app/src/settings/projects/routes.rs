@@ -9,7 +9,6 @@ use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
 use onehand_core::workspace::RoutedCommand;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
 

@@ -14,8 +14,7 @@ use onehand_core::claude_plugins::drive::{Effect, Input, PluginsDrive};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Short as _;
-use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::input::{InputEvent, InputState};
+use onehand_ui::kit::{input::InputEvent, input::InputState};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, Refuses as _, action, choice, hint, status_ink, status_line, switch,

@@ -16,8 +16,7 @@ use gpui::{
 use onehand_ui::Layout as _;
 use onehand_ui::Paint;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::text::{TableData, TextView};
+use onehand_ui::kit::{text::TableData, text::TextView};
 
 /// The most rows the dialog draws; past it, it says how many it left out and
 /// Copy still takes them all.

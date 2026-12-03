@@ -15,7 +15,7 @@ use gpui::{
 use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::text::{TextView, TextViewStyle};
+use onehand_ui::kit::{text::TextView, text::TextViewStyle};
 
 // ── agent answer ────────────────────────────────────────────────────────────
 

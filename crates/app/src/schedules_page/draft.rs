@@ -4,7 +4,7 @@
 use super::SchedulesPage;
 use gpui::{App, AppContext as _, Context, Entity, Window};
 use onehand_core::schedule::{self, Missed, Overlap, Quick, Schedule, Starts};
-use onehand_ui::kit::input::{InputState, TextareaState};
+use onehand_ui::kit::{input::InputState, input::TextareaState};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

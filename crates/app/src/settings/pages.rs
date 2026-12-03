@@ -9,7 +9,6 @@ use gpui::{
 use onehand_core::config::Appearance;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 /// How many entries a Settings list draws before it counts the rest.

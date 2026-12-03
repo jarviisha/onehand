@@ -14,7 +14,6 @@ use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::Path;
 
 /// How many of a stopped copy's changes the box lists.

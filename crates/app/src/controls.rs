@@ -19,7 +19,7 @@
 use gpui::ElementId;
 
 mod setting_row;
-use onehand_ui::kit::button::Button;
+use onehand_ui::Action;
 pub(crate) use setting_row::{SettingPick, setting_row};
 
 /// A button that answers the pointer, which is every button this app draws.
@@ -33,7 +33,7 @@ pub(crate) use setting_row::{SettingPick, setting_row};
 /// **Refuse through [`Refuses`] on anything that can be disabled.** A pointer
 /// over a control that refuses is the same lie as a Send that stays lit over a
 /// prompt it will discard: it promises a press will do something.
-pub(crate) fn action(id: impl Into<ElementId>) -> Button {
+pub(crate) fn action(id: impl Into<ElementId>) -> Action {
     onehand_ui::action(id)
 }
 

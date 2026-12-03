@@ -11,9 +11,8 @@ use gpui::{
     App, ElementId, InteractiveElement as _, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, rems,
 };
-use gpui_component::button::Button;
 use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme as _, Icon, IconName, StyledExt as _};
+use gpui_component::{ActiveTheme as _, StyledExt as _};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -64,7 +63,7 @@ pub fn tab_select(
     label: gpui::SharedString,
     hint: gpui::SharedString,
     cx: &gpui::App,
-) -> gpui_component::button::Button {
+) -> crate::Action {
     crate::action(id)
         .quiet(cx)
         .short()
@@ -163,11 +162,11 @@ pub fn panel_tab_frame(
 
 /// The cross closing a tab, always shown, its glyph muted. The caller's press
 /// should stop the click there, or it also picks the tab it closes.
-pub fn tab_close(id: impl Into<ElementId>, hint: &'static str, cx: &App) -> Button {
+pub fn tab_close(id: impl Into<ElementId>, hint: &'static str, cx: &App) -> crate::Action {
     crate::action(id)
         .quiet_icon(false, cx)
         .short_icon()
         .flex_none()
-        .icon(Icon::new(IconName::Close))
+        .icon(crate::Icon::Close)
         .named(hint)
 }

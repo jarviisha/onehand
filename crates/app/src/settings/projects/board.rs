@@ -16,7 +16,6 @@ use onehand_core::board::{Board, MovesOn, Starts, Work};
 use onehand_core::project::Toward;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 use onehand_ui::{Refuses as _, Short as _, ShortIcon as _};
 use std::path::Path;

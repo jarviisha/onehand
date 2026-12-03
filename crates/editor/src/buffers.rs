@@ -16,8 +16,8 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
-use onehand_ui::kit::input::{Editor, EditorState};
 use onehand_ui::kit::popover::Popover;
+use onehand_ui::kit::{input::Editor, input::EditorState};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.

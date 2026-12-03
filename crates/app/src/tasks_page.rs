@@ -514,7 +514,7 @@ impl TaskAct {
         key: &str,
         row: &Row,
         cx: &Context<TasksPage>,
-    ) -> onehand_ui::kit::button::Button {
+    ) -> onehand_ui::Action {
         let press = self.press(row, cx);
         let button = crate::controls::action(SharedString::from(format!("{key}-{}", self.label())))
             .short()
@@ -575,7 +575,7 @@ pub(super) fn open_session(
     id: &str,
     row: &Row,
     cx: &mut Context<TasksPage>,
-) -> Option<onehand_ui::kit::button::Button> {
+) -> Option<onehand_ui::Action> {
     row.session?;
     Some(TaskAct::OpenSession.button(id, row, cx).quiet(cx))
 }

@@ -27,7 +27,6 @@ use onehand_core::schedule::{self, Schedule};
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::path::PathBuf;
 use std::rc::Rc;
 

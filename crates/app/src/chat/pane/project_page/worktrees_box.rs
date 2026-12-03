@@ -18,7 +18,6 @@ use onehand_core::project::Project;
 use onehand_core::project::worktrees::WorktreeRow;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

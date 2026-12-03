@@ -16,10 +16,9 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::input::{InputEvent, InputState};
 use onehand_ui::kit::tag::Tag;
 use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{input::InputEvent, input::InputState};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,

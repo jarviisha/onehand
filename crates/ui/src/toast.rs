@@ -32,7 +32,6 @@ pub fn failed_then(
     then: impl Into<gpui::SharedString>,
     press: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Notification {
-    use gpui_component::button::ButtonVariants as _;
     struct WayOut;
     let (then, press) = (then.into(), std::rc::Rc::new(press));
     failed(what, why)
@@ -46,6 +45,7 @@ pub fn failed_then(
                     press(window, cx);
                     note.dismiss(window, cx);
                 }))
+                .into_inner()
         })
 }
 

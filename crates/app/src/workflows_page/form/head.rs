@@ -11,11 +11,11 @@ use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
+use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use std::path::{Path, PathBuf};
 
 /// *Run…*: which project to start the workflow of id `workflow` on, the
@@ -28,7 +28,7 @@ pub(in crate::workflows_page) fn run_menu(
     choices: &[(PathBuf, SharedString)],
     refuses: Option<String>,
     id: impl Into<ElementId>,
-    trigger: Button,
+    trigger: Action,
 ) -> AnyElement {
     if let Some(why) = refuses {
         return trigger.refuses(Some(why)).into_any_element();
@@ -62,7 +62,7 @@ pub(in crate::workflows_page) fn more_menu(
     pick: Pick,
     acts: CardActs,
     id: impl Into<ElementId>,
-    trigger: Button,
+    trigger: Action,
     cx: &App,
 ) -> AnyElement {
     let handle = handle.clone();

@@ -1,10 +1,186 @@
 //! The button every crate draws: the pointer it answers, the refusal that
 //! says why, the name an icon alone carries, and the quiet ghost.
 
-use crate::Short as _;
-use gpui::{App, ElementId, SharedString, Styled as _};
+use crate::{Glyph, Icon, Short as _};
+use gpui::{
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement, Interactivity, IntoElement,
+    ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+};
 use gpui_component::button::{Button, ButtonRounded, ButtonVariants as _};
-use gpui_component::{Icon, IconName, Selectable as _};
+use gpui_component::{Selectable as _, Sizable as _};
+
+/// A button Onehand draws, made by [`action`]: its words, its icon, what it
+/// says on a hover and what a press runs, and the role it plays, named for
+/// that role.
+#[derive(IntoElement)]
+pub struct Action(Button);
+
+impl Action {
+    fn map(self, f: impl FnOnce(Button) -> Button) -> Self {
+        Self(f(self.0))
+    }
+
+    /// Its words.
+    pub fn label(self, words: impl Into<SharedString>) -> Self {
+        self.map(|b| b.label(words))
+    }
+
+    /// Its accessible name, where its words are its children.
+    pub fn accessibility_label(self, name: impl Into<SharedString>) -> Self {
+        self.map(|b| b.accessibility_label(name))
+    }
+
+    /// Its icon, before its words.
+    pub fn icon(self, icon: impl Into<Glyph>) -> Self {
+        let glyph: Glyph = icon.into();
+        self.map(|b| b.icon(gpui_component::Icon::from(glyph)))
+    }
+
+    /// What it says on a hover.
+    pub fn tooltip(self, words: impl Into<SharedString>) -> Self {
+        self.map(|b| b.tooltip(words))
+    }
+
+    /// What it says on a hover, with the keys bound to `action` in `context`.
+    pub fn tooltip_with_action(
+        self,
+        words: impl Into<SharedString>,
+        action: &dyn gpui::Action,
+        context: Option<&str>,
+    ) -> Self {
+        self.map(|b| b.tooltip_with_action(words, action, context))
+    }
+
+    /// Its work running: a spinner in place of its icon, presses refused.
+    pub fn loading(self, loading: bool) -> Self {
+        self.map(|b| b.loading(loading))
+    }
+
+    /// What a press runs.
+    pub fn on_click(self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.map(|b| b.on_click(press))
+    }
+
+    /// A caret after its words, for a button that opens a menu.
+    pub fn dropdown_caret(self, caret: bool) -> Self {
+        self.map(|b| b.dropdown_caret(caret))
+    }
+
+    /// Marked as the choice in force among its neighbours.
+    pub fn selected(self, selected: bool) -> Self {
+        self.map(|b| b.selected(selected))
+    }
+
+    /// The one action a view is for: the one blue.
+    pub fn primary(self) -> Self {
+        self.map(|b| b.primary())
+    }
+
+    /// An action beside the primary one, on a fill of its own.
+    pub fn secondary(self) -> Self {
+        self.map(|b| b.secondary())
+    }
+
+    /// An action that removes or ends something.
+    pub fn danger(self) -> Self {
+        self.map(|b| b.danger())
+    }
+
+    /// Words that read as a link in a line of text.
+    pub fn link(self) -> Self {
+        self.map(|b| b.link())
+    }
+
+    /// Its tooltip under it rather than over it, for a control whose menu
+    /// opens upward over where the tooltip would stand.
+    pub fn tip_below(self) -> Self {
+        self.map(|b| b.tooltip_placement(gpui_component::Placement::Bottom))
+    }
+
+    /// Its words alone, with no fill, edge or padding of a button's: a tab's
+    /// name, which its tab already frames.
+    pub fn words_only(self) -> Self {
+        self.map(|b| b.text())
+    }
+
+    /// An icon alone inside a fixed object smaller than a row of controls (an
+    /// attachment's plate, a thumbnail), at a size that does not crowd it.
+    pub fn on_plate(self) -> Self {
+        self.map(|b| b.xsmall())
+    }
+
+    /// A row of a popup's list drawn as a button: the library's small step,
+    /// with the caller lettering its words and setting its geometry.
+    pub fn popup_row(self) -> Self {
+        self.map(|b| b.small())
+    }
+
+    /// Words at the size of the meta text they stand in: a link in a line of
+    /// facts.
+    pub fn beside_meta(self) -> Self {
+        self.map(|b| b.xsmall())
+    }
+
+    /// A variant of its own colours, for a builder in this crate that draws a
+    /// choice or a picker.
+    pub(crate) fn custom_step(self, variant: gpui_component::button::ButtonCustomVariant) -> Self {
+        self.map(|b| b.custom(variant))
+    }
+
+    /// The library's button inside, for a part of this crate the library
+    /// hands a button to.
+    pub(crate) fn into_inner(self) -> Button {
+        self.0
+    }
+
+    /// The library's extra-small step, which every short size builds on.
+    pub(crate) fn xsmall_step(self) -> Self {
+        self.map(|b| b.xsmall())
+    }
+
+    /// The library's small step, which the tall size and a short icon build on.
+    pub(crate) fn small_step(self) -> Self {
+        self.map(|b| b.small())
+    }
+}
+
+/// A menu's trigger tells the library whether its menu is open.
+impl gpui_component::Selectable for Action {
+    fn selected(self, selected: bool) -> Self {
+        Action::selected(self, selected)
+    }
+
+    fn is_selected(&self) -> bool {
+        self.0.is_selected()
+    }
+}
+
+/// A button opens a menu of its own below it.
+impl gpui_component::menu::DropdownMenu for Action {}
+
+impl Styled for Action {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.0.style()
+    }
+}
+
+impl ParentElement for Action {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.0.extend(elements)
+    }
+}
+
+impl InteractiveElement for Action {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.0.interactivity()
+    }
+}
+
+impl RenderOnce for Action {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.0
+    }
+}
 
 /// A button that answers the pointer, which is every button Onehand draws.
 ///
@@ -35,17 +211,19 @@ use gpui_component::{Icon, IconName, Selectable as _};
     clippy::disallowed_methods,
     reason = "the wrapper every button is made through, which gives it the pointer"
 )]
-pub fn action(id: impl Into<ElementId>) -> Button {
-    Button::new(id)
-        .cursor_pointer()
-        .rounded(ButtonRounded::Medium)
+pub fn action(id: impl Into<ElementId>) -> Action {
+    Action(
+        Button::new(id)
+            .cursor_pointer()
+            .rounded(ButtonRounded::Medium),
+    )
 }
 
 /// The cursor for an action that is currently refusing.
 ///
 /// Applied on the disabled branch, so the pointer is a promise the control can
 /// keep: it appears over things that will act on a click and nowhere else.
-fn resting(button: Button) -> Button {
+fn resting(button: Action) -> Action {
     button.cursor_default()
 }
 
@@ -77,7 +255,7 @@ pub trait Refuses: Sized {
     fn refuses(self, why: Option<impl Into<SharedString>>) -> Self;
 }
 
-impl Refuses for Button {
+impl Refuses for Action {
     #[expect(
         clippy::disallowed_methods,
         reason = "the refusal is the one way a button is disabled, and it says why"
@@ -86,7 +264,7 @@ impl Refuses for Button {
         use gpui_component::Disableable as _;
 
         match why {
-            Some(why) => resting(self).disabled(true).tooltip(why.into()),
+            Some(why) => resting(self).map(|b| b.disabled(true)).tooltip(why.into()),
             None => self,
         }
     }
@@ -120,7 +298,7 @@ pub trait Named: Sized {
     ) -> Self;
 }
 
-impl Named for Button {
+impl Named for Action {
     fn named(self, name: impl Into<SharedString>) -> Self {
         let name = name.into();
         self.accessibility_label(name.clone()).tooltip(name)
@@ -155,9 +333,9 @@ pub trait Quiet {
     fn quiet_icon(self, on: bool, cx: &App) -> Self;
 }
 
-impl Quiet for Button {
+impl Quiet for Action {
     fn quiet(self, _: &App) -> Self {
-        self.ghost()
+        self.map(|b| b.ghost())
     }
 
     fn quiet_icon(self, on: bool, cx: &App) -> Self {
@@ -173,13 +351,16 @@ impl Quiet for Button {
 /// On the secondary variant rather than a ghost: it starts its own line at the
 /// block's edge, where a ghost's padding would set its chevron in from the
 /// text above it with nothing drawn to say where it begins.
-pub fn fold_toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, open: bool) -> Button {
+pub fn fold_toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, open: bool) -> Action {
     action(id)
         .secondary()
         .short()
-        .icon(Icon::new(match open {
-            true => IconName::ChevronDown,
-            false => IconName::ChevronRight,
-        }))
+        .icon(match open {
+            true => Icon::ChevronDown,
+            false => Icon::ChevronRight,
+        })
         .label(label.into())
 }
+
+#[cfg(test)]
+mod tests;

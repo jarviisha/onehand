@@ -24,10 +24,10 @@ use gpui::{
     Styled as _, WeakEntity, Window, canvas, div, prelude::FluentBuilder as _,
 };
 use onehand_ui::Paint as _;
-use onehand_ui::kit::base::{HandleEdge, ResizeHandleContext};
-use onehand_ui::kit::dock::{
-    DockArea, DockAreaRenderer, DockContext, DockEvent, DockPlacement, PanelId, TabGroupContext,
-    TabGroupRenderer,
+use onehand_ui::kit::{base::HandleEdge, base::ResizeHandleContext};
+use onehand_ui::kit::{
+    dock::DockArea, dock::DockAreaRenderer, dock::DockContext, dock::DockEvent,
+    dock::DockPlacement, dock::PanelId, dock::TabGroupContext, dock::TabGroupRenderer,
 };
 use onehand_ui::tokens::REGION_GAP;
 use std::cell::Cell;

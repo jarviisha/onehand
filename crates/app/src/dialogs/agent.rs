@@ -10,7 +10,6 @@ use gpui::{
 };
 use onehand_core::config::Preset;
 use onehand_ui::Layout as _;
-use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Tall as _, TallLabel as _};
 

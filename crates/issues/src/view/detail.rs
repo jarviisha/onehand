@@ -18,8 +18,8 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
+use onehand_ui::kit::{text::TextView, text::TextViewState, text::TextViewStyle};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
     ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,

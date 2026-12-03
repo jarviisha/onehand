@@ -12,7 +12,6 @@ use crate::controls::text_area;
 use gpui::{App, AppContext as _, Entity, ParentElement, Styled, Window, div};
 use onehand_ui::Layout;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::TextareaState;
 
 /// How wide the dialog stands: a page's reading column and a little more,

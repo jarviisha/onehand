@@ -13,7 +13,6 @@ use gpui::{
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 

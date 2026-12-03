@@ -20,7 +20,7 @@ use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
+use onehand_ui::kit::{scroll::ScrollableMask, scroll::ScrollbarMode};
 use std::path::Path;
 
 mod command;

@@ -9,9 +9,9 @@ use crate::workbench::Workbench;
 use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
-use onehand_ui::kit::dock::{DockArea, DockEvent};
 use onehand_ui::kit::input::InputState;
 use onehand_ui::kit::{ResizableState, WindowExt as _};
+use onehand_ui::kit::{dock::DockArea, dock::DockEvent};
 
 pub(super) mod open;
 use open::open;

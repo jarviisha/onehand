@@ -14,13 +14,13 @@ use gpui::{
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
+use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::Button;
 use onehand_ui::{action, menu_below, menu_item, menu_refused};
 use std::path::Path;
 
@@ -145,7 +145,7 @@ fn act_button(
     number: u64,
     doing: &Doing,
     cx: &mut Context<IssuesView>,
-) -> Button {
+) -> Action {
     let pressed = Pressed::of(act, number, doing);
     let button = action(id).short().label(act.label());
     let button = match tooltip(act) {

@@ -14,7 +14,6 @@ use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::TextareaState;
 use std::cell::Cell;
 use std::rc::Rc;

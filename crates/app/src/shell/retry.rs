@@ -19,7 +19,6 @@ use onehand_core::workflow::{Changed, Field, Run, Template, WithCurrent};
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -447,7 +446,7 @@ fn kept_lines(last: &Run, differs: &[Changed]) -> Vec<(String, bool)> {
 /// button keeps it on the row.
 fn footer(
     id: &'static str,
-    beside: Option<onehand_ui::kit::button::Button>,
+    beside: Option<onehand_ui::Action>,
     confirm: &'static str,
     blocked: bool,
     run: impl Fn(&mut Window, &mut App) + 'static,

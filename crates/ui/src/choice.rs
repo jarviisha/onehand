@@ -1,13 +1,14 @@
 //! Picking one of a few: a picker's trigger, a choice, a segment, and the
 //! switch and the track that hold segments side by side.
 
+use crate::Action;
 use crate::{ControlSize, Quiet as _, action, control_fill};
 use gpui::{
     AnyElement, App, BoxShadow, Div, ElementId, Hsla, IntoElement, ParentElement as _, Rems,
     SharedString, Styled as _, Window, div, point, px, rems,
 };
-use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_component::{ActiveTheme as _, Colorize as _, Selectable as _, StyledExt as _, Theme};
+use gpui_component::button::ButtonCustomVariant;
+use gpui_component::{ActiveTheme as _, Colorize as _, StyledExt as _, Theme};
 use std::rc::Rc;
 
 /// A picker's trigger: a button naming what it is set to, then the caret that
@@ -22,22 +23,36 @@ pub fn picker(
     set: bool,
     size: ControlSize,
     cx: &App,
-) -> Button {
+) -> Action {
     let button = size.label(action(id), label).dropdown_caret(true);
     size.on(match set {
         true => button.secondary(),
-        // The variant's own ink rather than one laid over it, so the caret,
-        // which the library inks from the variant, rests with the words.
-        false => {
-            let theme = cx.theme();
-            button.custom(
-                ButtonCustomVariant::new(cx)
-                    .foreground(theme.muted_foreground)
-                    .hover(control_fill(cx))
-                    .active(control_fill(cx)),
-            )
-        }
+        false => unset(button, cx.theme().muted_foreground, cx),
     })
+}
+
+/// A [`picker`] whose choice needs the person, left unset: its unset look in
+/// the warning ink.
+pub fn warned_picker(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    size: ControlSize,
+    cx: &App,
+) -> Action {
+    let button = size.label(action(id), label).dropdown_caret(true);
+    size.on(unset(button, crate::status_ink(cx).warning, cx))
+}
+
+/// A picker's unset look in `ink`: the variant's own ink rather than one laid
+/// over it, so the caret, which the library inks from the variant, rests with
+/// the words.
+fn unset(button: Action, ink: gpui::Hsla, cx: &App) -> Action {
+    button.custom_step(
+        ButtonCustomVariant::new(cx)
+            .foreground(ink)
+            .hover(control_fill(cx))
+            .active(control_fill(cx)),
+    )
 }
 
 /// One of a few choices, the one taken among them filled: a ghost button,
@@ -54,7 +69,7 @@ pub fn choice(
     on: bool,
     size: ControlSize,
     cx: &App,
-) -> Button {
+) -> Action {
     size.on(size.label(action(id).quiet(cx), label).selected(on))
 }
 
@@ -73,13 +88,13 @@ pub fn segment(
     on: bool,
     size: ControlSize,
     cx: &App,
-) -> Button {
+) -> Action {
     let theme = cx.theme();
     let fills = segment_fills(theme);
     let button = size.label(action(id), label).selected(on);
     let button = size.on(match on {
         true => button
-            .custom(
+            .custom_step(
                 ButtonCustomVariant::new(cx)
                     .color(fills.pick)
                     .foreground(theme.foreground)
@@ -89,7 +104,7 @@ pub fn segment(
             .shadow(segment_lift(cx)),
         false => {
             let step = fills.track.mix_oklab(fills.pick, 0.5);
-            button.custom(
+            button.custom_step(
                 ButtonCustomVariant::new(cx)
                     .foreground(theme.muted_foreground)
                     .hover(step)

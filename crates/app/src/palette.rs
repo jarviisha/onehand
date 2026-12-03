@@ -22,7 +22,7 @@ use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::h_flex;
-use onehand_ui::kit::input::{InputEvent, InputState};
+use onehand_ui::kit::{input::InputEvent, input::InputState};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 

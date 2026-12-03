@@ -14,7 +14,7 @@ use gpui::{
 use onehand_core::chat::{TranscriptItemId, UserMsg};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::bubble::{Bubble, BubbleContent, BubbleVariant};
+use onehand_ui::kit::{bubble::Bubble, bubble::BubbleContent, bubble::BubbleVariant};
 
 /// Attachment rows drawn under a prompt before the rest are counted.
 const MAX_ATTACHMENT_ROWS: usize = 8;

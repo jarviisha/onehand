@@ -7,7 +7,6 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use gpui_component::StyledExt as _;
-use gpui_component::button::Button;
 use gpui_component::kbd::Kbd;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use gpui_component::popover::Popover;
@@ -274,8 +273,8 @@ pub fn menu_below(
 /// joined pair and grows `main`, so the caret stays square.
 pub fn split_action(
     id: impl Into<ElementId>,
-    main: Button,
-    caret: Button,
+    main: crate::Action,
+    caret: crate::Action,
     surface: gpui::Hsla,
     anchor: Anchor,
     build: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,

@@ -15,7 +15,6 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
 use onehand_ui::page_search;
 use onehand_ui::{

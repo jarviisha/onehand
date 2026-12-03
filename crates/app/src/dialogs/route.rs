@@ -8,7 +8,6 @@ use gpui::Focusable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
 use onehand_ui::Layout as _;
-use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{Short as _, Tall as _, TallLabel as _};
 

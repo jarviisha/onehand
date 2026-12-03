@@ -22,7 +22,6 @@ use gpui::{
 use onehand_core::workspace::{BuildHost, ProjectRoot};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{Short as _, ShortIcon as _, Tall as _};
 #[cfg(test)]
 pub(super) use routes::route_line;

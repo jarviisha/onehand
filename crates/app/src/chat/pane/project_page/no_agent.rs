@@ -5,7 +5,6 @@ use crate::controls::Short as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::button::ButtonVariants as _;
 
 /// What the pane shows while no agent is set up: the line saying so, each
 /// built-in agent offered when it is on this machine and its install command

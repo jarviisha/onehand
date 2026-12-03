@@ -21,8 +21,9 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::button::ButtonVariants;
-use onehand_ui::kit::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
+use onehand_ui::kit::{
+    dialog::Dialog, dialog::DialogClose, dialog::DialogContent, dialog::DialogTitle,
+};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;

@@ -15,11 +15,11 @@ use gpui::{
 };
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
+use onehand_ui::Action;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use onehand_ui::kit::progress::ProgressCircle;
 use onehand_ui::kit::tooltip::Tooltip;
 
@@ -399,7 +399,7 @@ pub(in crate::chat) fn status_chip(
     name: String,
     open: bool,
     cx: &App,
-) -> Button {
+) -> Action {
     let muted = cx.palette().muted_foreground;
     chip(id, false, cx)
         .gap_1p5()
@@ -594,7 +594,7 @@ fn send_controls(
 ) -> gpui::Div {
     use onehand_core::chat::SubmitBlock;
 
-    fn control(id: &'static str) -> Button {
+    fn control(id: &'static str) -> Action {
         crate::controls::action(id)
     }
 

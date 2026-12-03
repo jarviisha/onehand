@@ -21,7 +21,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::TallIcon as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::Path;
 use std::rc::Rc;

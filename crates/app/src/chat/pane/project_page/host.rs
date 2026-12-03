@@ -21,7 +21,6 @@ use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::Sizable as _;
-use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::spinner::Spinner;
 use std::path::Path;
@@ -302,7 +301,7 @@ pub(super) fn refresh(host: &HostName, listing: bool, cx: &mut Context<ChatPane>
 
 /// *Restart now*, for what waits on `host`'s busy sessions: the shell asks
 /// before the service is restarted.
-fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> onehand_ui::kit::button::Button {
+fn restart_now(host: &HostName, cx: &mut Context<ChatPane>) -> onehand_ui::Action {
     let host = host.clone();
     crate::controls::action("host-sessions-restart")
         .secondary()

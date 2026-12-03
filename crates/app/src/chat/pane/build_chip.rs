@@ -14,7 +14,6 @@ use onehand_core::host::route::{Builds, Machine, builds, routable_hosts};
 use onehand_core::project::Project;
 use onehand_core::workspace::HostName;
 use onehand_ui::kit::WindowExt as _;
-use onehand_ui::kit::button::{ButtonCustomVariant, ButtonVariants as _};
 
 /// How many build hosts the menu lists before it says how many it left out,
 /// as Settings lists them.
@@ -36,22 +35,11 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
     // The row checked is the pick itself, while the switch is off too.
     let picked = project.builds_on.clone().filter(|on| hosts.contains(on));
     let (label, warn) = chip_label(&now);
-    let mut trigger = onehand_ui::picker(
-        "page-builds-trigger",
-        label,
-        false,
-        onehand_ui::ControlSize::Short,
-        cx,
-    );
-    if warn {
-        // The picker's own unset look, in the warning ink.
-        trigger = trigger.custom(
-            ButtonCustomVariant::new(cx)
-                .foreground(crate::theme::status_ink(cx).warning)
-                .hover(onehand_ui::control_fill(cx))
-                .active(onehand_ui::control_fill(cx)),
-        );
-    }
+    let size = onehand_ui::ControlSize::Short;
+    let trigger = match warn {
+        true => onehand_ui::warned_picker("page-builds-trigger", label, size, cx),
+        false => onehand_ui::picker("page-builds-trigger", label, false, size, cx),
+    };
     let id = project.id.clone();
     let more = hosts.len().saturating_sub(HOSTS_SHOWN);
     let rows: Vec<(Option<HostName>, String)> = std::iter::once((None, "This machine".into()))

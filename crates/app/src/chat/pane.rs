@@ -18,8 +18,8 @@ use gpui::{
     IntoElement, ParentElement, Rems, Render, SharedString, Styled, Window, div, rems,
 };
 use onehand_core::chat::Link;
-use onehand_ui::kit::base::dock::{Panel, PanelEvent};
 use onehand_ui::kit::input::InputEvent;
+use onehand_ui::kit::{base::dock::Panel, base::dock::PanelEvent};
 use std::collections::HashMap;
 
 mod body;
