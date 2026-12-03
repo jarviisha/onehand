@@ -18,8 +18,6 @@ use onehand_ui::Paint;
 /// The most lines the dialog draws; past it, it says how many it left out
 /// and Copy still takes them all.
 const CODE_VIEW_MAX_LINES: usize = 2_000;
-/// How wide the dialog opens: code is wide, so wider than a form.
-const CODE_VIEW_W: Rems = rems(60.);
 /// How tall the dialog's code stands before it scrolls.
 const CODE_VIEW_MAX_H: Rems = rems(36.);
 
@@ -72,7 +70,6 @@ pub(super) fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let width = crate::dialogs::width_in(window, CODE_VIEW_W);
     // Fenced once: the dialog is built again on every frame it shows.
     let (shown, total) = capped(&code, CODE_VIEW_MAX_LINES);
     let fenced = SharedString::from(fence(shown, lang.as_deref()));
@@ -88,9 +85,9 @@ pub(super) fn open(
             .filter(|l| !l.trim().is_empty())
             .unwrap_or_else(|| "Code".into());
         dialog
-            .w(width)
+            .size(onehand_ui::DialogSize::Viewer, window)
             .close_button(false)
-            .child(crate::dialogs::title_row(title, cx))
+            .titled(title, cx)
             .child(
                 div()
                     .v_flex()
@@ -112,25 +109,23 @@ pub(super) fn open(
                         )
                     }),
             )
-            .footer(
-                crate::dialogs::footer_row()
-                    .justify_end()
-                    .child(
-                        crate::controls::action("code-view-close")
-                            .short()
-                            .quiet(cx)
-                            .label("Close")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        crate::controls::action("code-view-copy")
-                            .short()
-                            .primary()
-                            .label("Copy")
-                            .on_click(move |_, _, cx: &mut App| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
-                            }),
-                    ),
+            .actions(
+                onehand_ui::dialog_actions(
+                    crate::controls::action("code-view-close")
+                        .short()
+                        .quiet(cx)
+                        .label("Close")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .primary(
+                    crate::controls::action("code-view-copy")
+                        .short()
+                        .primary()
+                        .label("Copy")
+                        .on_click(move |_, _, cx: &mut App| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
+                        }),
+                ),
             )
     });
 }

@@ -9,14 +9,11 @@ use super::WorkflowsPage;
 use crate::controls::Quiet as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, ParentElement, Styled, Window, div};
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Overlays as _;
-
-/// How wide the dialog stands: a page's reading column and a little more,
-/// so a prompt's lines run as long as they will in the agent's view.
-const PROMPT_DIALOG_W: gpui::Rems = gpui::rems(56.);
 
 /// How tall its field stands: most of a screen, scrolling past that.
 const PROMPT_EDITOR_H: gpui::Rems = gpui::rems(28.);
@@ -34,8 +31,7 @@ pub(super) fn open(
     let text = prompt.value(cx).to_string();
     let editor = onehand_ui::TextArea::new(window, cx, |b| b.default_value(text));
     let field = editor.clone();
-    let width = crate::dialogs::width_in(window, PROMPT_DIALOG_W);
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let done = {
             let (page, prompt, editor) = (page.clone(), prompt.clone(), editor.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
@@ -50,16 +46,15 @@ pub(super) fn open(
             .quiet(cx)
             .label(if read_only { "Close" } else { "Cancel" })
             .on_click(|_, window, cx| window.close_dialog(cx));
-        let footer = crate::dialogs::footer_row()
-            .justify_end()
-            .child(dismiss)
-            .children((!read_only).then(|| {
+        let footer = onehand_ui::dialog_actions(dismiss).when(!read_only, |actions| {
+            actions.primary(
                 crate::controls::action("prompt-dialog-done")
                     .short()
                     .primary()
                     .label("Use prompt")
-                    .on_click(done)
-            }));
+                    .on_click(done),
+            )
+        });
         let (title, editor) = (
             match label.is_empty() {
                 true => "Prompt".to_string(),
@@ -68,7 +63,7 @@ pub(super) fn open(
             editor.clone(),
         );
         dialog
-            .w(width)
+            .size(onehand_ui::DialogSize::Viewer, window)
             .p_4()
             .close_button(false)
             // A press beside it would throw the prompt being written away
@@ -80,16 +75,9 @@ pub(super) fn open(
                     .gap_4()
                     .child(super::form::variables_hint(cx))
                     .child(text_area(&editor, cx).h(PROMPT_EDITOR_H).locked(read_only));
-                crate::dialogs::form(
-                    content,
-                    "prompt-dialog-form",
-                    title.clone(),
-                    body,
-                    window,
-                    cx,
-                )
+                content.form("prompt-dialog-form", title.clone(), body, window, cx)
             })
-            .footer(footer)
+            .actions(footer)
     });
     // After the dialog is up: it keeps what held the keyboard before it as
     // where the keyboard goes back to on closing, and takes the keyboard for

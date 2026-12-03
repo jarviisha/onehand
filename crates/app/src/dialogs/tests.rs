@@ -293,7 +293,7 @@ fn every_dialog_builds_its_content_through_form() {
         assert_eq!(
             dialogs, forms,
             "{file}: {dialogs} dialogs built, {forms} through `form`; give each \
-             content builder `form(content, ..)`, or its body runs past a short window"
+             content builder `content.form(..)`, or its body runs past a short window"
         );
     }
 }

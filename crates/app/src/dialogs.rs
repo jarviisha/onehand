@@ -4,7 +4,6 @@
 //!
 //! The component library owns overlays, focus traps and Escape handling.
 
-use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
@@ -14,14 +13,12 @@ use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
+    StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use onehand_ui::Dialog;
-use onehand_ui::DialogBody;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::ShortIcon as _;
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;
@@ -60,67 +57,6 @@ const PREVIEW_MAX_H: gpui::Rems = gpui::rems(12.);
 /// One line of a preflight finding: the extra small text size (0.75rem) at
 /// the reading leading, so its mark sits on the first line's centre.
 const FINDING_LINE: gpui::Rems = gpui::rems(0.75 * crate::tokens::LEADING);
-
-/// A dialog's name, and the ✕ that closes it.
-///
-/// Both sit in the dialog's *content* rather than in its own `title` and
-/// `close_button` slots, for two separate reasons that happen to share one
-/// answer.
-///
-/// **The name.** A dialog opened from a trigger rebuilds itself from nothing on
-/// every press, and what survives that is its content builder, its style and its
-/// props — not its title, header or footer, which are elements and so cannot be
-/// cloned into a closure that runs again on each open. A name set through the
-/// slot is therefore dropped in silence on any dialog the rail opens, and the
-/// content builder is the only slot left to put it in. Every dialog here goes
-/// through this one, trigger or not: a rule half the call sites follow is the
-/// rule the next call site forgets.
-///
-/// **The ✕.** The library builds its own out of a plain library button inside
-/// the dialog element, so it never passes through the app's action wrapper and
-/// ends up the single control on a dialog drawing the arrow cursor while
-/// everything inside it answers the pointer. Turning that one off and drawing
-/// ours puts it on the line that already carries the name.
-///
-/// It still closes through the library's own `DialogClose`, which dispatches the
-/// dialog's cancel action — the same path the built-in took, so the handlers
-/// that clear a half-finished rename or worktree still run. The fixed box around
-/// it is what contains that element's `size_full`, which would otherwise take
-/// the whole row away from the name beside it.
-pub(crate) fn title_row(name: impl Into<SharedString>, cx: &App) -> impl IntoElement {
-    div()
-        .h_flex()
-        .items_center()
-        .justify_between()
-        .gap_2()
-        .w_full()
-        .child(
-            onehand_ui::dialog_title()
-                .min_w_0()
-                .truncate()
-                .text_size(crate::tokens::TITLE_TEXT)
-                .font_weight(crate::tokens::TITLE_WEIGHT)
-                .child(name.into()),
-        )
-        .child(
-            div()
-                .flex_none()
-                .size(crate::tokens::CONTROL_H)
-                .child(onehand_ui::dialog_close(
-                    crate::controls::action("dialog-close")
-                        .short_icon()
-                        .quiet_icon(false, cx)
-                        .icon(onehand_ui::glyph(Icon::Close))
-                        .named("Close"),
-                )),
-        )
-}
-
-/// A dialog's footer: a third action at its start, where there is one, then
-/// a spacer, then the dismissing button and the primary at its end.
-pub(crate) fn footer_row() -> gpui::Div {
-    div().h_flex().items_center().gap_2().w_full()
-}
 
 /// What Enter does in a dialog of the shell's: from one of its one-line
 /// `fields`, what its primary button does, while that button `takes` a
@@ -178,8 +114,7 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         ))
         .content(move |content, window, cx: &mut App| {
             let body = field("Title", None, text_input(&input, cx).short(), cx);
-            form(
-                content,
+            content.form(
                 "rename-session-form",
                 "Rename conversation",
                 body,
@@ -187,44 +122,41 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                 cx,
             )
         })
-        .footer(
-            footer_row()
-                // Offered only when there is an override to drop. On a
-                // conversation that never had one this button would look like
-                // it clears the title, and it does not: the title comes back,
-                // derived from the first prompt. A third action, so at the
-                // footer's start, apart from the two that close it.
-                .when(resettable, |row| {
-                    row.child(
-                        crate::controls::action("reset-title")
-                            .short()
-                            .secondary()
-                            .label("Use the automatic title")
-                            .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                                shell.reset_conversation_title(cx);
-                            })),
-                    )
-                })
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-rename")
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-rename")
+                    .short()
+                    .quiet(cx)
+                    .label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_rename(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("save-rename")
+                    .short()
+                    .primary()
+                    .label("Rename")
+                    .refuses(empty.then_some("Name it first"))
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.commit_rename(cx);
+                    })),
+            )
+            // Offered only when there is an override to drop. On a
+            // conversation that never had one this button would look like
+            // it clears the title, and it does not: the title comes back,
+            // derived from the first prompt.
+            .when(resettable, |actions| {
+                actions.third(
+                    crate::controls::action("reset-title")
                         .short()
-                        .quiet(cx)
-                        .label("Cancel")
+                        .secondary()
+                        .label("Use the automatic title")
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_rename(cx);
+                            shell.reset_conversation_title(cx);
                         })),
                 )
-                .child(
-                    crate::controls::action("save-rename")
-                        .short()
-                        .primary()
-                        .label("Rename")
-                        .refuses(empty.then_some("Name it first"))
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.commit_rename(cx);
-                        })),
-                ),
+            }),
         )
         // Esc and the close button both mean the same thing here, and both have
         // to clear the state that is putting this on screen -- otherwise the
@@ -252,37 +184,28 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         ))
         .content(move |content, window, cx: &mut App| {
             let body = field("Name", None, text_input(&input, cx).short(), cx);
-            form(
-                content,
-                "rename-project-form",
-                "Rename project",
-                body,
-                window,
-                cx,
-            )
+            content.form("rename-project-form", "Rename project", body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-project-rename")
-                        .short()
-                        .quiet(cx)
-                        .label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_project_rename(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("save-project-rename")
-                        .short()
-                        .primary()
-                        .label("Rename")
-                        .refuses(empty.then_some("Name it first"))
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.commit_project_rename(cx);
-                        })),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-project-rename")
+                    .short()
+                    .quiet(cx)
+                    .label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_project_rename(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("save-project-rename")
+                    .short()
+                    .primary()
+                    .label("Rename")
+                    .refuses(empty.then_some("Name it first"))
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.commit_project_rename(cx);
+                    })),
+            ),
         )
         .on_close(cx.listener(|shell: &mut Shell, _, _, cx| {
             shell.cancel_project_rename(cx);
@@ -343,7 +266,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let picker_name = picked.map_or_else(|| "Pick a workflow".to_string(), |e| e.name());
 
     Dialog::new(cx)
-        .w(form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .p_4()
         .close_button(false)
         .on_ok(enter_presses(
@@ -465,8 +388,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 // How many of them block it, last, standing over
                 // the footer's primary.
                 .children(blocking_note(blocking, cx));
-            form(
-                content,
+            content.form(
                 "workflow-launcher-body",
                 heading.clone(),
                 column,
@@ -474,51 +396,42 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 cx,
             )
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-workflow")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .refuses(busy.then_some(STARTING))
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_workflow(cx);
-                        })),
-                )
-                .child({
-                    let run = crate::controls::action("run-workflow")
-                        .tall()
-                        .primary()
-                        .tall_label("Run")
-                        .loading(busy);
-                    let why = match busy {
-                        true => Some(STARTING.to_string()),
-                        false => blocked(blocking),
-                    };
-                    match why {
-                        Some(why) => run.refuses(Some(why)),
-                        None => run.on_click(cx.listener(
-                            |shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.commit_workflow(window, cx);
-                            },
-                        )),
-                    }
-                }),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-workflow")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .refuses(busy.then_some(STARTING))
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_workflow(cx);
+                    })),
+            )
+            .primary({
+                let run = crate::controls::action("run-workflow")
+                    .tall()
+                    .primary()
+                    .tall_label("Run")
+                    .loading(busy);
+                let why = match busy {
+                    true => Some(STARTING.to_string()),
+                    false => blocked(blocking),
+                };
+                match why {
+                    Some(why) => run.refuses(Some(why)),
+                    None => run.on_click(cx.listener(
+                        |shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.commit_workflow(window, cx);
+                        },
+                    )),
+                }
+            }),
         )
         // Esc and the close button have to clear what is putting this on
         // screen, or it renders straight back.
         .on_close(cx.listener(|shell: &mut Shell, _, _, cx| {
             shell.cancel_workflow(cx);
         }))
-}
-
-/// How wide a dialog that holds a form stands: [`crate::tokens::DIALOG_FORM`],
-/// or the window less its margin on each side when that is narrower, since the
-/// library centres a dialog by its width and never shrinks it.
-fn form_width(window: &Window) -> gpui::Pixels {
-    width_in(window, crate::tokens::DIALOG_FORM)
 }
 
 /// A part of a dialog's body that scrolls by itself, `body` up to `max_h`
@@ -539,69 +452,6 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
             .child(body)
             .scroll_y_with_bar(),
     )
-}
-
-/// A form dialog's content: its title (`name`, through [`title_row`]), then
-/// `body`, which scrolls when the window is too short to hold it, the title
-/// and the footer kept in view.
-///
-/// The library holds the dialog inside the window, but the content it is
-/// handed is a column that never shrinks, so a long form was cut off at the
-/// window's foot with no way to reach its last fields. Here the content may
-/// shrink, and what shrinks is a box that scrolls with a bar, `body` inside it
-/// at its own height. The frame reaches back through the dialog's padding
-/// on the right and the box gives that much back, as [`scrolled`]'s does, so
-/// the thumb runs in the padding and over none of the fields.
-pub(crate) fn form(
-    content: DialogBody,
-    id: &'static str,
-    name: impl Into<SharedString>,
-    body: impl IntoElement,
-    window: &mut Window,
-    cx: &mut App,
-) -> DialogBody {
-    let scroll = window
-        .use_keyed_state(id, cx, |_, _| gpui::ScrollHandle::new())
-        .read(cx)
-        .clone();
-    let lane = crate::tokens::SCROLLBAR_W;
-    content.min_h_0().child(title_row(name, cx)).child(
-        // A column only to hand its one child, the scrolling box, the height
-        // it shrank to; the fields are laid out inside that box, not here.
-        div()
-            .relative()
-            .flex()
-            .flex_col()
-            .min_h_0()
-            .mr(-lane)
-            .debug_selector(move || format!("{id}-frame"))
-            .child(
-                div()
-                    .id(id)
-                    .pr(lane)
-                    .overflow_y_scroll()
-                    .track_scroll(&scroll)
-                    .child(div().debug_selector(move || id.to_string()).child(body)),
-            )
-            .child(
-                onehand_ui::scrollbar(&scroll)
-                    .id(gpui::ElementId::Name(format!("{id}-bar").into()))
-                    // Shown at rest, and only when the body runs past its
-                    // room: the cut can fall between two fields, where
-                    // nothing else says that more lies under it.
-                    .always_shown(),
-            ),
-    )
-}
-
-/// `width`, or the window less a dialog's margin on each side when that is
-/// narrower: the library centres a dialog by its width and never shrinks it.
-pub(crate) fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
-    let rem = window.rem_size();
-    let frame = onehand_ui::window_frame(window);
-    let room =
-        window.viewport_size().width - frame.left - frame.right - rem * DIALOG_SIDE_MARGIN * 2.;
-    (rem * width.0).min(room).max(gpui::px(0.))
 }
 
 /// A form's sections, a hairline between each two: what a run is, where it
@@ -697,10 +547,6 @@ fn blocked(blocking: usize) -> Option<String> {
 // back, nor asked for a second time.
 const STARTING: &str = "The run is starting";
 const BLOCKED: &str = "Clear what blocks the start first";
-
-/// The margin a form dialog keeps from the window's left and right edges, in
-/// rems; above and below it the library keeps its own.
-const DIALOG_SIDE_MARGIN: f32 = 3.;
 
 /// How many steps the launcher's preview lists before saying how many more
 /// there are.

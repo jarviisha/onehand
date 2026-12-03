@@ -1,8 +1,8 @@
 //! The form that offloads a project to a host: its new sessions run there,
 //! on a copy of its folder the host keeps.
 
+use super::field;
 use super::host_project::{PickHost, host_choices, host_menu};
-use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
@@ -60,7 +60,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
     };
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         .on_ok(super::enter_presses(
             weak.clone(),
@@ -113,33 +113,31 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 .when_some(error.clone(), |form, why| {
                     form.child(onehand_ui::problem_line(why, cx))
                 });
-            super::form(content, "offload-form", title.clone(), body, window, cx)
+            content.form("offload-form", title.clone(), body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-offload")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_offload(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("commit-offload")
-                        .tall()
-                        .primary()
-                        .tall_label(act)
-                        .loading(sending.is_some())
-                        .refuses(refusal)
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.commit_offload(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-offload")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_offload(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("commit-offload")
+                    .tall()
+                    .primary()
+                    .tall_label(act)
+                    .loading(sending.is_some())
+                    .refuses(refusal)
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.commit_offload(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc clears the state putting this on screen, or the next frame
         // renders it straight back.

@@ -21,9 +21,6 @@ use onehand_ui::Table;
 /// The most rows the dialog draws; past it, it says how many it left out and
 /// Copy still takes them all.
 const TABLE_VIEW_MAX_ROWS: usize = 1_000;
-/// How wide the dialog asks to open: a wide table is the reason it exists, so
-/// the window's width, less its margins, is what it usually gets.
-const TABLE_VIEW_W: Rems = rems(96.);
 /// How tall the dialog's table stands before it scrolls.
 const TABLE_VIEW_MAX_H: Rems = rems(36.);
 
@@ -31,7 +28,6 @@ const TABLE_VIEW_MAX_H: Rems = rems(36.);
 /// rows scrolling both ways, saying how many it left out, and Copy taking the
 /// whole table as Markdown.
 pub(super) fn open(table: &Table, window: &mut Window, cx: &mut App) {
-    let width = crate::dialogs::width_in(window, TABLE_VIEW_W);
     let markdown = table.markdown.clone();
     let rows = table.rows;
     // A pipe table is a line per row under its head and delimiter lines, so
@@ -45,9 +41,9 @@ pub(super) fn open(table: &Table, window: &mut Window, cx: &mut App) {
             .style(super::prose::prose_style(window, cx));
         let markdown = markdown.clone();
         dialog
-            .w(width)
+            .size(onehand_ui::DialogSize::Table, window)
             .close_button(false)
-            .child(crate::dialogs::title_row("Table", cx))
+            .titled("Table", cx)
             .child(
                 div()
                     .v_flex()
@@ -72,27 +68,23 @@ pub(super) fn open(table: &Table, window: &mut Window, cx: &mut App) {
                         )
                     }),
             )
-            .footer(
-                crate::dialogs::footer_row()
-                    .justify_end()
-                    .child(
-                        crate::controls::action("table-view-close")
-                            .short()
-                            .quiet(cx)
-                            .label("Close")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        crate::controls::action("table-view-copy")
-                            .short()
-                            .primary()
-                            .label("Copy")
-                            .on_click(move |_, _, cx: &mut App| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    markdown.to_string(),
-                                ));
-                            }),
-                    ),
+            .actions(
+                onehand_ui::dialog_actions(
+                    crate::controls::action("table-view-close")
+                        .short()
+                        .quiet(cx)
+                        .label("Close")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .primary(
+                    crate::controls::action("table-view-copy")
+                        .short()
+                        .primary()
+                        .label("Copy")
+                        .on_click(move |_, _, cx: &mut App| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(markdown.to_string()));
+                        }),
+                ),
             )
     });
 }

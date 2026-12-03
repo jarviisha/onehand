@@ -2,7 +2,7 @@
 //! cloned there, and the words of the question asked when that host runs
 //! another build.
 
-use super::{field, footer_row};
+use super::field;
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
@@ -237,7 +237,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let rows = draft.rows.clone();
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         .on_ok(super::enter_presses(
             shell.clone(),
@@ -365,8 +365,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                             .child(restart),
                     )
                 });
-            super::form(
-                content,
+            content.form(
                 "host-project-form",
                 "Add a project on a host",
                 body,
@@ -374,31 +373,29 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 cx,
             )
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-host-project")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_host_project(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("add-host-project")
-                        .tall()
-                        .primary()
-                        .tall_label(act)
-                        .loading(busy && !waits)
-                        .refuses(refusal.clone())
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.commit_host_project(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-host-project")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_host_project(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("add-host-project")
+                    .tall()
+                    .primary()
+                    .tall_label(act)
+                    .loading(busy && !waits)
+                    .refuses(refusal.clone())
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.commit_host_project(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc and the ✕ clear the state putting this on screen, or the next
         // frame renders it straight back.

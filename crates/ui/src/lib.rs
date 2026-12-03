@@ -85,9 +85,9 @@ pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::worktree::removal::Process;
 pub use overlay::{
-    Alert, Dialog, DialogBody, DialogFooter, DialogTitle, OnDialogConfirm, Overlays, Sheet,
-    TitleBar, Toast, dialog_close, dialog_footer, dialog_title, hear_key_up, init, root_view,
-    title_bar, window_frame, window_options, window_root,
+    Alert, Dialog, DialogActions, DialogBody, DialogSize, OnDialogConfirm, Overlays, Sheet,
+    TitleBar, Toast, dialog_actions, hear_key_up, init, root_view, title_bar, window_frame,
+    window_options, window_root,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use overlay::{add_root_window, toasts_shown};

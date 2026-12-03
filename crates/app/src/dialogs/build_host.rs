@@ -1,7 +1,7 @@
 //! The form that adds or changes one of a project's build hosts.
 
+use super::field;
 use super::host_project::{PickHost, host_menu};
-use super::{field, footer_row};
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
@@ -47,7 +47,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         // What is wrong with the entry is said in the form, which stays.
         .on_ok(super::enter_presses(
@@ -97,31 +97,29 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 .when_some(error.clone(), |form, why| {
                     form.child(onehand_ui::problem_line(why, cx))
                 });
-            super::form(content, "build-host-form", title.clone(), body, window, cx)
+            content.form("build-host-form", title.clone(), body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-build-host")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_build_host(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("save-build-host")
-                        .tall()
-                        .primary()
-                        .tall_label(act)
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.save_build_host(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-build-host")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_build_host(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("save-build-host")
+                    .tall()
+                    .primary()
+                    .tall_label(act)
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.save_build_host(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc clears the state putting this on screen, or the next frame
         // renders it straight back.
