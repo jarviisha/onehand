@@ -305,7 +305,7 @@ fn every_dialog_builds_its_content_through_form() {
 
 /// A workflow of one agent step, the one that commits, on a worktree of its
 /// own: one a task on an issue is offered.
-fn on_a_worktree() -> onehand_core::workflow::Template {
+pub(crate) fn on_a_worktree() -> onehand_core::workflow::Template {
     let mut template = onehand_core::workflow::builtin::all()
         .into_iter()
         .find(|t| t.id == "builtin:branch")
@@ -318,7 +318,7 @@ fn on_a_worktree() -> onehand_core::workflow::Template {
 }
 
 /// A git repository at `root`, one commit on `main`, to cut a worktree of.
-fn committed(root: &std::path::Path) {
+pub(crate) fn committed(root: &std::path::Path) {
     use crate::shell::rig::git;
     git(root, &["init", "-q", "-b", "main"]);
     git(root, &["config", "user.email", "t@example.com"]);

@@ -68,7 +68,8 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 let focus = focus.clone();
                 window.defer(cx, move |window, cx| first_control(&focus, window, cx));
             }
-            // Nothing on offer, nothing starts: the tick is locked with it.
+            // Locked while nothing is on offer, which starts nothing, and while
+            // the start is on its way, which already carries the tick.
             let locked = starting || blocked.is_some();
             let tick = finishes_tick(finishes, closes_itself, locked, &weak, cx);
             let (offered, picked, weak) = (offered.clone(), picked.clone(), weak.clone());

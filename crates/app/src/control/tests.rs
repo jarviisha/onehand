@@ -203,6 +203,53 @@ fn an_outside_call_lands_in_the_window_in_front(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A tool's task never marks its issue done when its run succeeds: that is
+/// only ever a person's choice, so `start_issue` and `start_workflow` both
+/// keep a task that does not finish.
+#[gpui::test]
+fn a_tools_task_never_finishes_its_issue(cx: &mut TestAppContext) {
+    use crate::dialogs::tests::{committed, on_a_worktree};
+    use crate::holds::tests::project;
+    let dir = crate::shell::rig::folder("call-no-finish");
+    let agent = onehand_core::config::AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    // The project's folder is the workspace's, so the tools find it by name.
+    std::fs::create_dir_all(dir.join("project")).unwrap();
+    let seeded = std::fs::canonicalize(dir.join("project")).unwrap();
+    let ws = onehand_core::workspace::Workspace::seeded(&seeded);
+    let (window, shell, cx) = crate::shell::rig::shell_on(cx, dir.join("tasks"), vec![agent], ws);
+    let (_, root, _) = project(77, &dir, None, window, &shell, cx);
+    committed(&root);
+    let offered = on_a_worktree();
+    let workflow = offered.id.clone();
+    cx.update(|_, cx| crate::workflow::offer(vec![offered], cx));
+    let calls = [
+        Call::StartIssue {
+            project: "project".into(),
+            issue: 4,
+            workflow: Some(workflow.clone()),
+        },
+        Call::StartWorkflow {
+            project: "project".into(),
+            workflow,
+            title: "Tidy up".into(),
+            brief: None,
+        },
+    ];
+    for call in calls {
+        let said = ask(Peer::Outside, call, cx).expect("started");
+        let id = said.split_whitespace().nth(1).expect("a task id");
+        let task = cx
+            .update(|_, cx| crate::task::task(id, cx))
+            .expect("kept as a task");
+        assert!(!task.finishes(), "{said}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A session's call lands in the window holding it; a token no session
 /// holds is refused.
 #[gpui::test]
