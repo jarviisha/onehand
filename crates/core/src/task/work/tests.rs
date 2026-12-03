@@ -122,6 +122,7 @@ pub(super) fn ended(mut task: Task, outcome: Outcome, why: Option<&str>) -> Task
 fn open() -> Around<'static> {
     Around {
         open: true,
+        in_review: false,
         session: false,
         held: Held::Free,
         pr: PrSeen::Unread,
@@ -461,6 +462,49 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     assert!(!work.removal_offered(Some(&merged)));
     assert!(Work::of(&task, None, None).removal_offered(Some(&merged)));
     assert!(!Work::of(&task, None, None).removal_offered(None));
+}
+
+#[test]
+fn an_issue_in_review_whose_pull_request_merged_offers_mark_done() {
+    let task = ended(
+        at(task("1", forge_flow(), Some("GitHub")), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let merged = pr(PrState::Merged, false);
+    let in_review = |pr| Around {
+        in_review: true,
+        held: Held::Task { at_work: false },
+        pr,
+        ..open()
+    };
+    let next = next_of(&task, None, in_review(PrSeen::Read(Some(&merged))));
+    assert_eq!(next.primary, Some(Act::MarkDone));
+    assert_eq!(Act::MarkDone.label(), "Mark done");
+
+    // Not while the pull request is open, closed unmerged, unread or failed
+    // to read.
+    let open_pr = pr(PrState::Open, false);
+    let shut = pr(PrState::Closed, false);
+    for seen in [
+        PrSeen::Read(Some(&open_pr)),
+        PrSeen::Read(Some(&shut)),
+        PrSeen::Read(None),
+        PrSeen::Unread,
+        PrSeen::Failed("gh: no network"),
+    ] {
+        let next = next_of(&task, None, in_review(seen));
+        assert_ne!(next.primary, Some(Act::MarkDone), "offered for {seen:?}");
+        assert!(!next.secondary.contains(&Act::MarkDone));
+    }
+    // Nor for an issue in any other state, its pull request merged.
+    let elsewhere = Around {
+        in_review: false,
+        ..in_review(PrSeen::Read(Some(&merged)))
+    };
+    let next = next_of(&task, None, elsewhere);
+    assert_eq!(next.primary, None);
+    assert!(!next.secondary.contains(&Act::MarkDone));
 }
 
 #[test]

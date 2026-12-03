@@ -9,6 +9,7 @@ fn offered(held: Held) -> Next {
         None,
         Around {
             open: true,
+            in_review: false,
             session: false,
             held,
             pr: PrSeen::Unread,

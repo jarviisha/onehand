@@ -321,11 +321,12 @@ impl Task {
         &self.grant
     }
 
-    /// What started it, when that was not a person.
+    /// Whether a run of it ending done closes its issue as done.
     pub fn finishes(&self) -> bool {
         self.finishes
     }
 
+    /// What started it, when that was not a person.
     pub fn origin(&self) -> Option<&Origin> {
         self.origin.as_ref()
     }

@@ -74,7 +74,8 @@ running, what needs me, and what has finished.
 - **A task may finish its issue** (`Task::finishes`): a person's choice when starting it, never
   a board's, a schedule's or a tool's, and off unless chosen. Kept on the task, so a Retry, a
   Resume and a next run carry it. Its run ending done then closes the issue as *Done* in the same
-  guarded report, the hold let go (*Closed: task t (run r) succeeded*); any other end reports as
+  guarded report, the hold let go (*Closed: task t (run r) succeeded*), even after a person
+  marked the issue *In review* meanwhile, a mark that keeps the hold; any other end reports as
   any task's does. An issue kept in step with a forge and linked to it is never closed by a run,
   chosen or not: it goes to *In review*, and the forge's own close, which merging its work makes,
   brings *Done* at the next sync. That is the board's rule for entering Done, said once

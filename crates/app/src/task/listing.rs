@@ -99,6 +99,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
             let work = Work::of(task, working, None);
             let around = Around {
                 open: true,
+                in_review: false,
                 session: false,
                 held: onehand_core::task::work::Held::Free,
                 pr: PrSeen::Unread,

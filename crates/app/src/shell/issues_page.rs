@@ -133,6 +133,7 @@ impl Shell {
             | Act::HandOn
             | Act::OpenWorkingSession
             | Act::Edit
+            | Act::MarkDone
             | Act::OpenPullRequest
             | Act::OpenBranch
             | Act::Refresh => return,

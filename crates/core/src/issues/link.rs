@@ -95,10 +95,10 @@ pub fn take_for(task: &str, run: &str) -> Holder {
 }
 
 /// The report run `run` of task `task`, which `finishes` its issue or not,
-/// owes issue `number` for ending as `outcome`, in the conversation `session` when a person took it over,
-/// having opened `pull`, if it did. Only done lets the issue go; taken
-/// over, it passes to that conversation; any other end leaves the work
-/// unfinished, holding it.
+/// owes issue `number` for ending as `outcome`, in the conversation
+/// `session` when a person took it over, having opened `pull`, if it did.
+/// Only done lets the issue go; taken over, it passes to that conversation;
+/// any other end leaves the work unfinished, holding it.
 pub fn owed_by_end(
     number: u64,
     task: &str,

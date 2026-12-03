@@ -400,7 +400,8 @@ room and leaves the terminal as it is.
   pressed to show the task, capped with *and N more*. The work in hand is the task holding the
   issue; while a session holds it, its work line says *A session holds it* and its actions
   *Open session* (while that session is known). Its actions are the ones
-  the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
+  the work in hand offers (on an issue *In review* whose work's pull request was read merged,
+  *Mark done* first, which marks it *Done* as the state's picker does), then *Open session* while a *Work here* session is on the issue, else
   *Work here* while the issue is free and no task is at work on it, with *Start task…* after it
   while the issue is also open. While the issue is held, ⋯ holds *Hand on*, never a button of its
   own, which lets the issue go; it refuses (muted, *It is at work: Stop it first* in its tooltip)

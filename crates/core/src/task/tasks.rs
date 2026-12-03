@@ -150,9 +150,8 @@ pub enum Signal<W> {
     },
     /// Task `task`, started on `issue` by whoever started it, which
     /// `finishes` it or not, let its last run `run` go, ended as `outcome`,
-    /// taken over in the conversation
-    /// `session` if so, having opened `pull` if it did. What that owes the
-    /// issue is the link's.
+    /// taken over in the conversation `session` if so, having opened `pull`
+    /// if it did. What that owes the issue is the link's.
     IssueEnded {
         issue: super::IssueRef,
         task: String,
