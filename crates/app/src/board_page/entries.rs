@@ -2,12 +2,11 @@
 //! with its line, its one waiting act and its moves, and Done.
 
 use super::column::{ColumnKey, ColumnParts, column, column_count};
-use super::rows::Button;
 use super::{BoardPage, BoardPageEvent};
 use crate::drag::DragGhost;
 use gpui::{
     App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, WeakEntity, div,
+    SharedString, Styled as _, WeakEntity, div,
 };
 use gpui_component::ActiveTheme as _;
 use onehand_core::board::line::{EntryAct, Line};
@@ -200,7 +199,7 @@ impl BoardPage {
                     ..Default::default()
                 };
                 let offered = offers(board, n, None, &standing);
-                let acts = row_acts(&page, id, board, n, &offered);
+                let acts = row_acts(&page, id, board, n, &offered, None);
                 let key = super::RowKey::Issue(n);
                 // A drop before itself, or before the row after it, moves nothing.
                 let above = at.checked_sub(1).map(|i| entries[i].issue);
@@ -208,15 +207,15 @@ impl BoardPage {
                 let line = drop_line(super::rows::row_group(&key), still, cx);
                 let land = to_backlog(id, Some(n));
                 let drag = (!working).then(|| draggable(n, entry.task.clone(), title_of(n)));
-                let drags = move |row: Stateful<gpui::Div>| {
-                    let row = row.relative().child(line).on_drop(land);
+                let drags = move |row: onehand_ui::NamedRow| {
+                    let row = row.lands(line, land);
                     match drag {
                         Some(drag) => drag(row),
                         None => row,
                     }
                 };
                 let line = (format!("#{n}"), onehand_ui::LineInk::Detail);
-                self.issue_row(n, title_of(n), line, acts.into(), None, drags, cx)
+                self.issue_row(n, title_of(n), line, acts.into(), drags, cx)
             })
             .collect();
         let empty = entries.is_empty();
@@ -279,16 +278,8 @@ impl BoardPage {
             start: facts.start,
         };
         let offered = offers(board, issue, act.as_ref(), &standing);
-        let button = act.as_ref().and_then(|act| {
-            let (offer, refused) = offered.iter().find(|(o, _)| is_act(o, act))?.clone();
-            Some(Button {
-                label: offer.words(),
-                press: press(&cx.entity().downgrade(), id, board, issue, &offer),
-                refused,
-            })
-        });
         let page = cx.entity().downgrade();
-        let moves = row_acts(&page, id, board, issue, &offered);
+        let moves = row_acts(&page, id, board, issue, &offered, act.as_ref());
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -315,19 +306,17 @@ impl BoardPage {
             });
             let still = std::iter::once(issue).chain(above).collect();
             let line = drop_line(super::rows::row_group(&key), still, cx);
-            move |row: Stateful<gpui::Div>| {
-                row.relative()
-                    .child(line)
-                    .on_drop(move |drag: &EntryDrag, window, cx| {
-                        if drag.issue != issue {
-                            let to = Some(column.clone());
-                            crate::board::place(&id, drag.issue, to, Some(issue), window, cx)
-                        }
-                    })
+            move |row: onehand_ui::NamedRow| {
+                row.lands(line, move |drag: &EntryDrag, window, cx| {
+                    if drag.issue != issue {
+                        let to = Some(column.clone());
+                        crate::board::place(&id, drag.issue, to, Some(issue), window, cx)
+                    }
+                })
             }
         };
         let drag = (!working).then(|| draggable(issue, entry.task.clone(), title.clone()));
-        let drags = move |row: Stateful<gpui::Div>| {
+        let drags = move |row: onehand_ui::NamedRow| {
             let row = lands(row);
             match drag {
                 Some(drag) => drag(row),
@@ -347,11 +336,11 @@ impl BoardPage {
         match row {
             Some(row) => {
                 let words = words.map(|words| (words, ink));
-                self.task_row(row, words, moves, button, drags, cx)
+                self.task_row(row, words, moves, drags, cx)
             }
             None => {
                 let line = (words.unwrap_or_else(|| format!("#{issue}")), ink);
-                self.issue_row(issue, title, line, moves.into(), button, drags, cx)
+                self.issue_row(issue, title, line, moves.into(), drags, cx)
             }
         }
     }
@@ -374,12 +363,12 @@ impl BoardPage {
             .cloned();
         let page = cx.entity().downgrade();
         let offered = offers(board, entry.issue, None, &Default::default());
-        let acts = row_acts(&page, id, board, entry.issue, &offered);
+        let acts = row_acts(&page, id, board, entry.issue, &offered, None);
         match row {
-            Some(row) => self.task_row(row, None, acts, None, |row| row, cx),
+            Some(row) => self.task_row(row, None, acts, |row| row, cx),
             None => {
                 let line = (format!("#{}", entry.issue), onehand_ui::LineInk::Detail);
-                self.issue_row(entry.issue, title, line, acts.into(), None, |row| row, cx)
+                self.issue_row(entry.issue, title, line, acts.into(), |row| row, cx)
             }
         }
     }
@@ -450,11 +439,14 @@ fn row_acts(
     board: &Board,
     issue: u64,
     offered: &[(Offer, Option<String>)],
+    waits: Option<&EntryAct>,
 ) -> Vec<RowAct> {
     (offered.iter())
         .map(|(offer, refused)| {
             let act = RowAct::new(offer.words(), press(page, id, board, issue, offer))
-                .refuses(refused.is_some());
+                .refuses(refused.clone())
+                // The act its line names, drawn beside its `⋯` as well.
+                .answer(waits.is_some_and(|waits| is_act(offer, waits)));
             match offer {
                 Offer::Remove => act.danger(),
                 Offer::ShowIssue
@@ -569,10 +561,10 @@ fn draggable(
     issue: u64,
     task: Option<String>,
     title: String,
-) -> impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> {
+) -> impl FnOnce(onehand_ui::NamedRow) -> onehand_ui::NamedRow {
     let ghost = SharedString::from(title);
     move |row| {
-        row.on_drag(EntryDrag { issue, task }, move |_, _, _, cx| {
+        row.drags(EntryDrag { issue, task }, move |_, _, _, cx| {
             let ghost = ghost.clone();
             cx.new(|_| DragGhost(ghost))
         })

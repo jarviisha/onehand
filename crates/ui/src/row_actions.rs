@@ -18,15 +18,22 @@ use std::rc::Rc;
 /// What a press on a row's act runs.
 pub type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// One thing a row offers from its ⋯ and from a right-click on it.
+/// One thing a row offers from its ⋯ and from a right-click on it, and, where
+/// the row waits on the person for it, as a button beside them.
 #[derive(Clone)]
 pub struct RowAct {
-    label: SharedString,
-    danger: bool,
-    press: Press,
-    /// Whether it cannot act now: kept in the menu, refusing, so the menu
-    /// keeps its shape.
-    refused: bool,
+    pub(crate) label: SharedString,
+    pub(crate) danger: bool,
+    pub(crate) press: Press,
+    /// Why it cannot act now: kept in the menu and as a button, refusing,
+    /// so neither changes its shape.
+    pub(crate) refused: Option<SharedString>,
+    /// What its button says it does, on a hover.
+    pub(crate) tip: Option<SharedString>,
+    /// Its work is still running, said on its button.
+    pub(crate) loading: bool,
+    /// Drawn as a button too, the row waiting on the person for it.
+    pub(crate) answer: bool,
 }
 
 impl RowAct {
@@ -35,19 +42,42 @@ impl RowAct {
             label: label.into(),
             danger: false,
             press,
-            refused: false,
+            refused: None,
+            tip: None,
+            loading: false,
+            answer: false,
         }
     }
 
-    /// One that cannot act now: listed, but refusing the press.
-    pub fn refuses(mut self, refused: bool) -> Self {
-        self.refused = refused;
+    /// One that cannot act now, for the reason given: listed, refusing.
+    pub fn refuses(mut self, why: Option<impl Into<SharedString>>) -> Self {
+        self.refused = why.map(Into::into);
         self
     }
 
     /// A removal, in the danger ink and after a separator.
     pub fn danger(mut self) -> Self {
         self.danger = true;
+        self
+    }
+
+    /// What its button says it does, on a hover.
+    pub fn tip(mut self, words: Option<impl Into<SharedString>>) -> Self {
+        self.tip = words.map(Into::into);
+        self
+    }
+
+    /// Its work is still running.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// What the row waits on the person for: drawn as a button beside the
+    /// row's `⋯` as well as in it, while `waits`. A removal never is: it is
+    /// asked for in the menu alone.
+    pub fn answer(mut self, waits: bool) -> Self {
+        self.answer = waits;
         self
     }
 }
@@ -61,13 +91,16 @@ pub fn row_menu_items(mut menu: PopupMenu, acts: &[RowAct], cx: &App) -> PopupMe
         if act.danger && i > 0 {
             menu = menu.separator();
         }
-        // A refused removal draws as any refused row does, not in the
-        // danger ink that says it would remove.
-        let item = match act.danger && !act.refused {
+        // A refused one, a removal too, draws as any refused row does, saying
+        // why on a hover, not in the danger ink that says it would remove.
+        if let Some(why) = &act.refused {
+            menu = menu.item(crate::menu_refused(label, why.clone()));
+            continue;
+        }
+        let item = match act.danger {
             true => crate::menu_row(move |_, _| div().text_color(danger).child(label.clone())),
             false => crate::menu_item(label),
         };
-        let item = item.disabled(act.refused);
         menu = menu.item(item.on_click(move |event, window, cx| press(event, window, cx)));
     }
     menu

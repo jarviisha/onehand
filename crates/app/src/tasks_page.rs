@@ -412,14 +412,9 @@ fn task_row(
     // A row needing attention keeps its next action drawn: that attention is
     // earned. Every other row shows its actions while it is pointed at.
     let earned = row.group.section() == Section::NeedsAttention;
-    let actions = if earned {
-        row_actions(&format!("{name}-{i}"), &row, cx)
-    } else {
-        Vec::new()
-    };
     let acts: Rc<[onehand_ui::RowAct]> = task_acts(&row, false)
         .into_iter()
-        .map(|act| onehand_ui::RowAct::new(act.label(), act.press(&row, cx)))
+        .map(|act| act.row_act(&row, cx).answer(earned))
         .collect();
     let id = row.id.clone();
     let open: onehand_ui::Press = Rc::new(cx.listener(
@@ -430,7 +425,6 @@ fn task_row(
     onehand_ui::named_row(format!("{name}-task-{i}"), focus, row.title)
         .line(said)
         .opens(open)
-        .answers(actions)
         .acts("Task actions", acts)
         .into_any_element()
 }
@@ -498,6 +492,21 @@ impl TaskAct {
         })
     }
 
+    /// This act as a row offers it: in its `⋯` and, where the row waits on
+    /// the person, as a button, which says what it does and why a blocked
+    /// Resume refuses, as [`Self::button`] does.
+    fn row_act(self, row: &Row, cx: &Context<TasksPage>) -> onehand_ui::RowAct {
+        let refused = match self == Self::Resume {
+            true => crate::task::task(&row.id, cx)
+                .and_then(|task| crate::task::resume_refused(&task, cx)),
+            false => None,
+        };
+        onehand_ui::RowAct::new(self.label(), self.press(row, cx))
+            .tip(self.tooltip())
+            .refuses(refused)
+            .loading(self == Self::Stop && row.stopping)
+    }
+
     /// The act as a quiet button keyed by `key`.
     pub(super) fn button(
         self,
@@ -558,15 +567,6 @@ pub(crate) fn task_acts(row: &Row, retry_finished: bool) -> Vec<TaskAct> {
         }
     }
     acts
-}
-
-/// What can be done with the task `row` from a row, keyed by `key`: each a
-/// quiet button.
-fn row_actions(key: &str, row: &Row, cx: &mut Context<TasksPage>) -> Vec<gpui::AnyElement> {
-    task_acts(row, false)
-        .into_iter()
-        .map(|act| act.button(key, row, cx).quiet(cx).into_any_element())
-        .collect()
 }
 
 /// *Open session* on the session `row` runs in, if it has one.

@@ -6,8 +6,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, Styled as _, Window,
+    AnyElement, App, Bounds, Element, ElementId, FocusHandle, GlobalElementId, InspectorElementId,
+    InteractiveElement as _, IntoElement, LayoutId, ParentElement as _, Pixels, Styled as _,
+    Window,
 };
 
 /// How far past the clip a part may reach and still count as whole: under a
@@ -28,11 +29,24 @@ pub(super) fn strip_bounds(into: StripBounds) -> impl IntoElement {
 
 /// `child`, drawn only where the strip whose bounds `strip` records holds all
 /// of it. Measured against the strip itself, not against what clips it, so a
-/// row scrolled half out of its list keeps its parts as they were.
-pub(super) fn whole(strip: StripBounds, child: impl IntoElement) -> Whole {
+/// row scrolled half out of its list keeps its parts as they were. The child
+/// stands in a box tracking `holder`, no tab stop of its own, so the keyboard
+/// on the child when it is left out is known, and goes to `back`.
+pub(super) fn whole(
+    strip: StripBounds,
+    holder: FocusHandle,
+    back: FocusHandle,
+    child: impl IntoElement,
+) -> Whole {
     Whole {
         strip,
-        child: child.into_any_element(),
+        child: gpui::div()
+            .flex_none()
+            .track_focus(&holder)
+            .child(child)
+            .into_any_element(),
+        holder,
+        back,
         shown: false,
     }
 }
@@ -40,6 +54,8 @@ pub(super) fn whole(strip: StripBounds, child: impl IntoElement) -> Whole {
 pub(super) struct Whole {
     strip: StripBounds,
     child: AnyElement,
+    holder: FocusHandle,
+    back: FocusHandle,
     /// Whether the child was found whole in this frame's prepaint, so its
     /// paint follows.
     shown: bool,
@@ -99,6 +115,13 @@ impl Element for Whole {
         self.shown = self.strip.get().is_some_and(|strip| inside(bounds, strip));
         if self.shown {
             self.child.prepaint(window, cx);
+        } else if self.holder.contains_focused(window, cx) {
+            // The keyboard was on it in the frame before: it goes back to the
+            // row, which stays in this one, so it is never on what is not
+            // drawn. A focus moved while drawing asks for no frame of its own,
+            // so one is asked for once this one is done.
+            window.focus(&self.back, cx);
+            window.defer(cx, |window, _| window.refresh());
         }
     }
 

@@ -77,4 +77,4 @@ pub use tabs::{
     unmeasured,
 };
 pub use toggle::{Locked, labelled_toggle, toggle};
-pub use tooltip::{put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub use tooltip::{lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};

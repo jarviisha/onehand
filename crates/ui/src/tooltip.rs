@@ -156,3 +156,24 @@ impl Render for Nothing {
         gpui::Empty
     }
 }
+
+/// A tooltip saying `lines`, one under another, each wrapping as
+/// [`wrapping_tip`]'s words do: a name whole, then the facts beside it that a
+/// row cut. Lines rather than words joined by a newline, which the text
+/// shaper is never handed.
+pub fn lines_tip(
+    lines: Vec<gpui::SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    tip(move |window, cx| {
+        let lines = lines.clone();
+        gpui_component::tooltip::Tooltip::element(move |_, _| {
+            gpui::div()
+                .max_w(WRAPPING_TIP_W)
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .children(lines.iter().cloned())
+        })
+        .build(window, cx)
+    })
+}

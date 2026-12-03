@@ -333,7 +333,7 @@ mod columns {
         let xs: Vec<_> = order.iter().map(|s| x(s, cx)).collect();
         assert!(xs.windows(2).all(|w| w[0] < w[1]), "left to right");
         assert!(
-            cx.debug_bounds("board-issue-4-button").is_some(),
+            cx.debug_bounds("board-issue-4-answer-0").is_some(),
             "a row waiting for Start draws Start"
         );
         let _ = std::fs::remove_dir_all(dir);

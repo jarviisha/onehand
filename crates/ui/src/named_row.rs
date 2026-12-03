@@ -8,11 +8,15 @@
 //! the trailing slot holding its width so nothing moves when it shows. The
 //! caller says what the row holds; it never lays the row out.
 
-use crate::{Press, RowAct, hover_slot, row, row_menu_items, row_more, tokens};
+use crate::{
+    Press, Quiet as _, Refuses as _, RowAct, Short as _, hover_slot, row, row_menu_items, row_more,
+    tokens,
+};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
+    AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Point, Render, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Window, div,
 };
 use gpui::{Rems, rems};
 use gpui_component::menu::ContextMenuExt as _;
@@ -47,13 +51,13 @@ const TITLE_BESIDE_ANSWERS: Rems = rems(5.);
 /// large makes them give way all but whole before the title starts to.
 const GIVES_FIRST: f32 = 1e3;
 
-/// What the row does under a drag.
-type Drags = Box<dyn FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>>;
+/// What the row does under a drag, or with what is dropped on it.
+type Drag = Box<dyn FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>>;
 
 /// A row naming one thing, keyed `name`, a tab stop on `focus`, its title
 /// `title`. Its parts mark themselves for a test as `name` (the row),
-/// `{name}-title` and `{name}-slot` (the trailing slot), and its hover keys
-/// on the group `{name}-row`.
+/// `{name}-title`, `{name}-answer-{i}` (its answers) and `{name}-slot` (the
+/// trailing slot), and its hover keys on [`named_row_group`].
 pub fn named_row(
     name: impl Into<SharedString>,
     focus: &FocusHandle,
@@ -66,9 +70,9 @@ pub fn named_row(
         lines: Vec::new(),
         opens: None,
         acts: None,
-        answers: Vec::new(),
         control: None,
-        drags: None,
+        drag: None,
+        lands: Vec::new(),
     }
 }
 
@@ -81,9 +85,9 @@ pub struct NamedRow {
     lines: Vec<(SharedString, LineInk)>,
     opens: Option<Press>,
     acts: Option<(&'static str, Rc<[RowAct]>)>,
-    answers: Vec<AnyElement>,
     control: Option<AnyElement>,
-    drags: Option<Drags>,
+    drag: Option<Drag>,
+    lands: Vec<Drag>,
 }
 
 impl NamedRow {
@@ -107,23 +111,17 @@ impl NamedRow {
         self
     }
 
-    /// Its acts, behind a `⋯` named `what` shown while the row is in hand,
-    /// and on a right-click; one list for both. None, no `⋯` and no menu.
+    /// Its acts: behind a `⋯` named `what` shown while the row is in hand,
+    /// and on a right-click, one list for both. Those marked
+    /// [`RowAct::answer`] are drawn as buttons beside the `⋯` too, made from
+    /// the same act, and keep the `⋯` shown at rest; the first stays drawn
+    /// whatever the room, and where the row is too narrow for the title's
+    /// least and the rest, the last give way first, each left out whole. None,
+    /// no `⋯` and no menu.
     pub fn acts(mut self, what: &'static str, acts: Rc<[RowAct]>) -> Self {
         if !acts.is_empty() {
             self.acts = Some((what, acts));
         }
-        self
-    }
-
-    /// The answers a row waiting on the person keeps drawn beside its `⋯`,
-    /// quiet buttons at a row control's size, the first the most wanted.
-    /// Given any, the `⋯` stays shown at rest. The first stays drawn
-    /// whatever the room; where the row is too narrow for the title's least
-    /// and the rest, the last give way first, each left out whole: give them
-    /// only with `acts` that offer them too.
-    pub fn answers(mut self, answers: impl IntoIterator<Item = AnyElement>) -> Self {
-        self.answers.extend(answers);
         self
     }
 
@@ -134,14 +132,54 @@ impl NamedRow {
         self
     }
 
-    /// What the row does under a drag, where its list lets rows be moved.
-    pub fn drags(
+    /// Dragged, the row carries `value`, `ghost` drawing it under the
+    /// pointer. A row carries one thing: a second call replaces the first.
+    pub fn drags<T: 'static, W: Render>(
         mut self,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
+        value: T,
+        ghost: impl Fn(&T, Point<Pixels>, &mut Window, &mut App) -> Entity<W> + 'static,
     ) -> Self {
-        self.drags = Some(Box::new(drags));
+        self.drag = Some(Box::new(move |row| row.on_drag(value, ghost)));
         self
     }
+
+    /// A `T` dropped on the row runs `drop`; `mark`, laid over the row, says
+    /// where it would land while one is dragged over it.
+    pub fn lands<T: 'static>(
+        mut self,
+        mark: impl IntoElement,
+        drop: impl Fn(&T, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        // Laid over the row whole, out of its flow, so a mark of any shape
+        // moves none of the row's parts.
+        let mark = div().absolute().inset_0().child(mark);
+        self.lands.push(Box::new(move |row| {
+            row.relative().child(mark).on_drop(drop)
+        }));
+        self
+    }
+}
+
+/// The button act `act` is drawn as, keyed `key`: a quiet one at a row
+/// control's size, saying what it does on a hover,
+/// refusing with its reason, its running work said on it.
+fn answer_button(key: &str, act: &RowAct, cx: &App) -> AnyElement {
+    let press = act.press.clone();
+    // Keyed by what it does, not where it stands: the keyboard on one stays
+    // on that act, never on another that came to stand where it was.
+    let button = crate::action(SharedString::from(key.to_string()))
+        .short()
+        .quiet(cx)
+        .label(act.label.clone())
+        .loading(act.loading);
+    let button = match &act.tip {
+        Some(tip) => button.tooltip(tip.clone()),
+        None => button,
+    };
+    button
+        .refuses(act.refused.clone())
+        .on_click(move |event, window, cx| press(event, window, cx))
+        .into_any_element()
 }
 
 impl RenderOnce for NamedRow {
@@ -149,7 +187,8 @@ impl RenderOnce for NamedRow {
         clippy::disallowed_methods,
         reason = "the row's words and its control are presses no button draws; this builder gives them the pointer"
     )]
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let drag = self.drag.take();
         let NamedRow {
             name,
             focus,
@@ -157,9 +196,9 @@ impl RenderOnce for NamedRow {
             lines,
             opens,
             acts,
-            answers,
             control,
-            drags,
+            drag: _,
+            lands,
         } = self;
         let theme = cx.theme();
         let ring = theme.ring;
@@ -169,10 +208,21 @@ impl RenderOnce for NamedRow {
             LineInk::Warning => crate::status_ink(cx).warning,
         };
         let group = named_row_group(&name);
-        let title = crate::cut_name("title", title).debug_selector({
-            let name = name.clone();
-            move || format!("{name}-title")
-        });
+        // Said whole on a hover, the name first, then each line, which the
+        // row cuts where it is narrow as it cuts the name.
+        let said: Vec<SharedString> = std::iter::once(title.clone())
+            .chain(lines.iter().map(|(words, _)| words.clone()))
+            .collect();
+        let title = div()
+            .id("title")
+            .debug_selector({
+                let name = name.clone();
+                move || format!("{name}-title")
+            })
+            .min_w_0()
+            .truncate()
+            .child(title)
+            .tooltip(crate::lines_tip(said));
         let words = div()
             .id("words")
             .v_flex()
@@ -195,18 +245,54 @@ impl RenderOnce for NamedRow {
                     .cursor_pointer()
                     .on_click(move |event, window, cx| open(event, window, cx))
             });
-        let held = !answers.is_empty();
+        // Each answer keyed by its words, and by how many before it said the
+        // same, so two worded alike never share a focus.
+        let mut said_before = std::collections::HashMap::<SharedString, usize>::new();
+        let answered: Vec<(String, AnyElement)> = acts
+            .iter()
+            .flat_map(|(_, acts)| acts.iter())
+            .filter(|act| act.answer && !act.danger)
+            .enumerate()
+            .map(|(i, act)| {
+                let before = said_before.entry(act.label.clone()).or_default();
+                let key = format!("{name}-answer-{}-{before}", act.label);
+                *before += 1;
+                let selector = format!("{name}-answer-{i}");
+                let drawn = div()
+                    .flex_none()
+                    .debug_selector(move || selector.clone())
+                    .child(answer_button(&key, act, cx))
+                    .into_any_element();
+                (key, drawn)
+            })
+            .collect();
+        let held = !answered.is_empty();
         // The first answer, the one the row is waiting on, drawn whatever the
         // room, as the title gives way beside it. The rest on one line after
         // it: where the title would go under its least they give way before
         // it does, and one that no longer fits whole wraps to a line out of
-        // sight and is left out, the `⋯` beside them still offering it.
-        let mut answers = answers.into_iter();
-        let first = answers.next().map(|answer| div().flex_none().child(answer));
-        let rest: Vec<AnyElement> = answers.collect();
+        // sight and is left out, the `⋯` beside them still offering it; the
+        // keyboard on one left out goes back to the row.
+        let mut answered = answered.into_iter();
+        let first = answered.next().map(|(_, drawn)| drawn);
+        let rest: Vec<(String, AnyElement)> = answered.collect();
         let rest = (!rest.is_empty()).then(|| {
-            let name = name.clone();
             let strip = whole::StripBounds::default();
+            let parts: Vec<_> = rest
+                .into_iter()
+                .map(|(key, answer)| {
+                    let holder = window
+                        .use_keyed_state(
+                            SharedString::from(format!("{key}-holder")),
+                            cx,
+                            |_, cx| cx.focus_handle(),
+                        )
+                        .read(cx)
+                        .clone();
+                    whole::whole(strip.clone(), holder, focus.clone(), answer)
+                })
+                .collect();
+            let name = name.clone();
             div()
                 .debug_selector(move || format!("{name}-answers"))
                 .relative()
@@ -218,10 +304,8 @@ impl RenderOnce for NamedRow {
                 .flex_row()
                 .flex_wrap()
                 .gap_1()
-                .child(whole::strip_bounds(strip.clone()))
-                .children(rest.into_iter().map(move |answer| {
-                    whole::whole(strip.clone(), div().flex_none().child(answer))
-                }))
+                .child(whole::strip_bounds(strip))
+                .children(parts)
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
         let more = acts.map(|(what, acts)| row_more(format!("{name}-more"), what, acts, cx));
@@ -262,10 +346,7 @@ impl RenderOnce for NamedRow {
             .children(rest)
             .children(slot)
             .children(control.map(|control| div().flex_none().cursor_pointer().child(control)));
-        let surface = match drags {
-            Some(drags) => drags(surface),
-            None => surface,
-        };
+        let surface = (lands.into_iter().chain(drag)).fold(surface, |row, drag| drag(row));
         // The library opens no menu for an empty list, but a row with no
         // acts takes none at all.
         match menu {

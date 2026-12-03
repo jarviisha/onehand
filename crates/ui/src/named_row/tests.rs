@@ -3,7 +3,7 @@
 //! and the row growing for its lines.
 
 use super::named_row;
-use crate::{RowAct, Short as _};
+use crate::RowAct;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -159,24 +159,27 @@ struct Waiting {
     acts: bool,
     focus: FocusHandle,
     opened: Rc<std::cell::Cell<usize>>,
+    /// The answers it waits on, by their words.
+    answers: Vec<&'static str>,
+    /// The words of each answer pressed, in order.
+    pressed: Rc<std::cell::RefCell<Vec<&'static str>>>,
 }
 
 impl Render for Waiting {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(px(16.));
         let acts: Rc<[RowAct]> = match self.acts {
-            true => ANSWERS
-                .iter()
-                .map(|label| RowAct::new(*label, Rc::new(|_, _, _| {})))
+            true => (self.answers.iter())
+                .map(|label| {
+                    let (label, pressed) = (*label, self.pressed.clone());
+                    let press = Rc::new(move |_: &_, _: &mut _, _: &mut _| {
+                        pressed.borrow_mut().push(label)
+                    });
+                    RowAct::new(label, press).answer(true)
+                })
                 .collect(),
             false => Rc::new([]),
         };
-        let answers = ANSWERS.iter().enumerate().map(|(i, label)| {
-            div()
-                .debug_selector(move || format!("waiting-answer-{i}"))
-                .child(crate::action(("answer", i)).short().label(*label))
-                .into_any_element()
-        });
         let opened = self.opened.clone();
         div()
             .w(self.width)
@@ -185,7 +188,6 @@ impl Render for Waiting {
                 named_row("waiting", &self.focus, long())
                     .line("Needs you")
                     .opens(Rc::new(move |_, _, _| opened.set(opened.get() + 1)))
-                    .answers(answers)
                     .acts("Waiting actions", acts),
             )
     }
@@ -210,6 +212,8 @@ fn waiting(
         acts,
         focus: cx.focus_handle().tab_stop(true),
         opened: counted,
+        answers: ANSWERS.to_vec(),
+        pressed: Rc::default(),
     });
     cx.run_until_parked();
     (view, cx, opened)
@@ -310,4 +314,66 @@ fn a_row_with_no_acts_draws_no_more(app: &mut TestAppContext) {
     }
     let (_, cx, _) = waiting(60., None, true, app);
     assert!(cx.debug_bounds("waiting-slot").is_some(), "acts with no ⋯");
+}
+
+#[gpui::test]
+fn the_keyboard_on_an_answer_left_out_goes_back_to_its_row(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (view, cx, _) = waiting(60., None, true, cx);
+    let focus = cx.update(|_, cx| view.read(cx).focus.clone());
+    // The row, then its answers in order: the last of them holds the keys.
+    cx.update(|window, cx| {
+        focus.focus(window, cx);
+        for _ in 0..ANSWERS.len() {
+            window.focus_next(cx);
+        }
+    });
+    cx.run_until_parked();
+    let on_last =
+        cx.update(|window, cx| focus.contains_focused(window, cx) && !focus.is_focused(window));
+    assert!(on_last, "the keys never reached the row's last answer");
+    // Narrowed until that answer is left out.
+    view.update(cx, |view, cx| {
+        view.width = rems(10.);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("waiting-answer-2").is_none(),
+        "the last answer still drawn at the narrow width"
+    );
+    assert!(
+        cx.update(|window, _| focus.is_focused(window)),
+        "the keys stayed on an answer no longer drawn"
+    );
+}
+
+#[gpui::test]
+fn the_keyboard_stays_on_its_act_when_the_acts_before_it_go(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (view, cx, _) = waiting(60., None, true, cx);
+    let focus = cx.update(|_, cx| view.read(cx).focus.clone());
+    // On the second answer, Retry.
+    cx.update(|window, cx| {
+        focus.focus(window, cx);
+        window.focus_next(cx);
+        window.focus_next(cx);
+    });
+    cx.run_until_parked();
+    // The first answer goes: Retry now stands first, Dismiss second.
+    view.update(cx, |view, cx| {
+        view.answers = vec!["Retry…", "Dismiss"];
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    let pressed = cx.update(|_, cx| view.read(cx).pressed.borrow().clone());
+    assert_eq!(
+        pressed,
+        vec!["Retry…"],
+        "Enter ran another act than the one in hand"
+    );
 }

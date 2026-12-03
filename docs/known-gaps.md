@@ -33,10 +33,10 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
 - **A long menu's scrollbar lies over the ends of its rows.** The library lays the thumb over a
   scrolling menu's rows itself (a session's history, the Issues page's label filters), where
   every other scrolling region keeps a lane clear for it. Fixing it means a menu of the app's own.
-- **A refused menu row cannot say why.** The library's menu row takes no tooltip, so a row that
-  refuses (*Move up* on a workflow's first step, a board row's move while its task works or into a
-  full column) is drawn refusing without its reason, which its place has to say: for a board
-  row, its line and its column's head (*n of limit*).
+- **A refused menu row cannot say why** where its menu is built from the library's rows: *Move
+  up* on a workflow's first step is drawn refusing without its reason, which its place has to say.
+  A row's `⋯` (`row_menu_items`, a board row's moves among them) and the Issues menus say theirs on a
+  hover (`menu_refused`).
 - **A cut name is not said whole everywhere.** The workspace's name, a project's and a
   session's row on the rail, a past conversation's title on a project's page, the overview's rows
   and project tiles, and a dock's tabs say their name whole in a tooltip, and the

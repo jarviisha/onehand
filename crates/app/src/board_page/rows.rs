@@ -4,57 +4,36 @@
 use super::{BoardPage, BoardPageEvent, RowKey};
 use crate::task::Row;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{Context, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful, div};
+use gpui::{Context, IntoElement, SharedString};
 use onehand_core::task::Section;
-use onehand_ui::{LineInk, Quiet as _, Refuses as _, RowAct, Short as _};
+use onehand_ui::{LineInk, NamedRow, RowAct};
 use std::rc::Rc;
-
-/// A row's one act drawn beside its `⋯`, for a row waiting on a person: its
-/// words, its press, and why it refuses when it does.
-pub(super) struct Button {
-    pub(super) label: String,
-    pub(super) press: onehand_ui::Press,
-    pub(super) refused: Option<String>,
-}
 
 impl BoardPage {
     /// A row of an issue no task works: its title over `line`, its acts in
-    /// its `⋯` and on a right-click, `button` drawn beside them.
-    #[allow(clippy::too_many_arguments)]
+    /// its `⋯` and on a right-click, the one it waits on drawn beside them.
     pub(super) fn issue_row(
         &mut self,
         number: u64,
         title: String,
         line: (String, LineInk),
         acts: Rc<[RowAct]>,
-        button: Option<Button>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
+        drags: impl FnOnce(NamedRow) -> NamedRow,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        self.row(
-            RowKey::Issue(number),
-            title,
-            line,
-            acts,
-            button,
-            None,
-            drags,
-            cx,
-        )
+        self.row(RowKey::Issue(number), title, line, acts, None, drags, cx)
     }
 
     /// A row of a task: its title over `line`, else what it waits on as the
     /// Tasks page sorts it and its detail says it. Pressed, it opens the
     /// task; its `⋯` and right-click offer the Tasks page's acts, then
     /// `more`.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn task_row(
         &mut self,
         row: Row,
         line: Option<(String, LineInk)>,
         more: Vec<RowAct>,
-        button: Option<Button>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
+        drags: impl FnOnce(NamedRow) -> NamedRow,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let (said, ink) = match line {
@@ -86,22 +65,13 @@ impl BoardPage {
             .chain(more)
             .collect();
         let key = RowKey::Task(row.id.clone());
-        self.row(
-            key,
-            row.title,
-            (said, ink),
-            acts,
-            button,
-            Some(open),
-            drags,
-            cx,
-        )
+        self.row(key, row.title, (said, ink), acts, Some(open), drags, cx)
     }
 
     /// A row in a column: `title` over `line`, a tab stop whose `⋯` and
-    /// right-click offer `acts`, `button` drawn beside them; pressing its
-    /// text runs `open` if it has one. `drags` adds what the row does under a
-    /// drag.
+    /// right-click offer `acts`, the one it waits on drawn beside them;
+    /// pressing its text runs `open` if it has one. `drags` adds what the row
+    /// does under a drag.
     #[allow(clippy::too_many_arguments)]
     fn row(
         &mut self,
@@ -109,9 +79,8 @@ impl BoardPage {
         title: String,
         (line, ink): (String, LineInk),
         acts: Rc<[RowAct]>,
-        button: Option<Button>,
         open: Option<onehand_ui::Press>,
-        drags: impl FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div> + 'static,
+        drags: impl FnOnce(NamedRow) -> NamedRow,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let focus = self.handle(key.clone(), cx);
@@ -119,34 +88,11 @@ impl BoardPage {
             RowKey::Issue(n) => (format!("board-issue-{n}"), "Issue actions"),
             RowKey::Task(id) => (format!("board-task-{id}"), "Task actions"),
         };
-        // The act a person is waited on for stays drawn, a quiet button as
-        // the Tasks page's row actions are.
-        let button = button.map(
-            |Button {
-                 label,
-                 press,
-                 refused,
-             }| {
-                let selector = format!("{name}-button");
-                div()
-                    .debug_selector(move || selector.clone())
-                    .child(
-                        crate::controls::action(SharedString::from(format!("{name}-act")))
-                            .short()
-                            .quiet(cx)
-                            .label(label)
-                            .refuses(refused)
-                            .on_click(move |event, window, cx| press(event, window, cx)),
-                    )
-                    .into_any_element()
-            },
-        );
         onehand_ui::named_row(name, &focus, title)
             .line_in(line, ink)
             .when_some(open, |row, open| row.opens(open))
-            .answers(button)
             .acts(what, acts)
-            .drags(drags)
+            .map(drags)
             .into_any_element()
     }
 }
