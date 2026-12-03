@@ -1,13 +1,15 @@
 //! A task started on an issue it holds, its run's end told, and what the
 //! link answers for that end applied to the issues in memory: done, the
 //! issue is free and in review; marked *Ready* by a person on the way, the
-//! late report is stale and the person's mark stands.
+//! late report is stale and the person's mark stands. A task started to
+//! finish its issue closes it on the success of a Retry, never on the
+//! failure before it.
 
 use super::harness::{repo, Flow};
 use crate::acp::AcpEvent;
 use crate::issues::drive::{Applied, Change};
 use crate::issues::link::{owed_by_end, take_for};
-use crate::issues::{Draft, Issues, OpenAs, State};
+use crate::issues::{ClosedAs, Draft, Issues, OpenAs, State};
 use crate::project::ProjectId;
 use crate::task::tasks::Signal;
 use crate::task::{IssueRef, Origin, Starting};
@@ -59,6 +61,7 @@ fn starting(project: &Path, template: &Template) -> Starting {
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     }
 }
 
@@ -93,6 +96,7 @@ fn owed(flow: &Flow) -> Vec<Change> {
                 task,
                 run,
                 outcome,
+                finishes,
                 session,
                 pull,
             } => Some(owed_by_end(
@@ -100,6 +104,7 @@ fn owed(flow: &Flow) -> Vec<Change> {
                 task,
                 run,
                 outcome,
+                *finishes,
                 session.clone(),
                 pull.as_ref(),
             )),
@@ -181,4 +186,75 @@ fn a_persons_ready_on_the_way_makes_the_late_report_stale() {
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
     assert_eq!(issue.state(), State::Open(OpenAs::Ready));
+}
+
+/// A person's start ticked to finish its issue: its run fails, which keeps
+/// the issue held and in progress; its Retry, taking the hold for the new
+/// run, succeeds and closes the issue as *Done*.
+#[test]
+fn a_task_that_finishes_closes_its_issue_on_its_retrys_success_only() {
+    let mut issues = ready();
+    let project = repo("flow-holds-finishes");
+    let template = one_turn();
+    let mut flow = Flow::new(vec![template.clone()], NOW);
+    let take = |run: &str| Change::Take {
+        number: 1,
+        by: take_for("t1", run),
+    };
+    assert_eq!(take("t1").apply(&mut issues, NOW), Ok(Applied::Named(1)));
+    let ticked = Starting {
+        origin: None,
+        finishes: true,
+        ..starting(&project, &template)
+    };
+    let id = flow.start(ticked);
+    assert!(flow.tasks.task(&id).unwrap().finishes());
+    flow.agent(
+        &id,
+        AcpEvent::Error {
+            text: "The turn failed".into(),
+            detail: None,
+        },
+    );
+    flow.agent(
+        &id,
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    );
+    assert!(matches!(
+        flow.tasks.task(&id).unwrap().outcome(),
+        Some(Outcome::Failed(_))
+    ));
+    let failed = owed(&flow);
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    for change in failed {
+        assert_eq!(change.apply(&mut issues, NOW + 1), Ok(Applied::Named(1)));
+    }
+    let issue = issues.get(1).unwrap();
+    assert!(issue.held().is_some(), "the failure keeps the hold");
+    assert_eq!(issue.state(), State::Open(OpenAs::InProgress));
+
+    assert_eq!(
+        take("r2").apply(&mut issues, NOW + 2),
+        Ok(Applied::Named(1))
+    );
+    flow.retry(&id, "r2", template);
+    assert!(flow.tasks.task(&id).unwrap().finishes(), "the choice kept");
+    flow.agent(
+        &id,
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    );
+    assert_eq!(flow.tasks.task(&id).unwrap().outcome(), Some(Outcome::Done));
+    let done: Vec<Change> = owed(&flow).into_iter().skip(1).collect();
+    assert_eq!(done.len(), 1, "{done:?}");
+    for change in done {
+        assert_eq!(change.apply(&mut issues, NOW + 3), Ok(Applied::Named(1)));
+    }
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    let _ = std::fs::remove_dir_all(project);
 }

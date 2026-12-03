@@ -94,21 +94,22 @@ pub fn take_for(task: &str, run: &str) -> Holder {
     }
 }
 
-/// The report run `run` of task `task` owes issue `number` for ending as
-/// `outcome`, in the conversation `session` when a person took it over,
-/// having opened `pull`, if it did. Only done lets the issue go; taken
-/// over, it passes to that conversation; any other end leaves the work
-/// unfinished, holding it.
+/// The report run `run` of task `task`, which `finishes` its issue or not,
+/// owes issue `number` for ending as `outcome`, in the conversation
+/// `session` when a person took it over, having opened `pull`, if it did.
+/// Only done lets the issue go; taken over, it passes to that conversation;
+/// any other end leaves the work unfinished, holding it.
 pub fn owed_by_end(
     number: u64,
     task: &str,
     run: &str,
     outcome: &Outcome,
+    finishes: bool,
     session: Option<String>,
     pull: Option<&PrOpened>,
 ) -> Change {
     let ended = match outcome {
-        Outcome::Done => RunEnd::Done,
+        Outcome::Done => RunEnd::Done { finishes },
         Outcome::Stopped(Stop::TakenOver) => RunEnd::TakenOver {
             conversation: session,
         },
@@ -184,7 +185,16 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         if let Some(outcome) = last.outcome.as_ref().filter(|_| lets_go) {
             let session = last.session.clone();
             let pull = last.pull_request.as_ref();
-            owed.push(owed_by_end(issue.number, task, run, outcome, session, pull));
+            let finishes = held_by.finishes;
+            owed.push(owed_by_end(
+                issue.number,
+                task,
+                run,
+                outcome,
+                finishes,
+                session,
+                pull,
+            ));
         }
     }
     owed

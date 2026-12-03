@@ -16,7 +16,7 @@
 //! that rewrites the file drops the hold; that loss is accepted.
 
 use super::drive::Applied;
-use super::{Issues, LocalIssue, Note, OpenAs, State};
+use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};
 use serde::{Deserialize, Serialize};
 
 /// The work that holds an issue, and since when, in seconds since the epoch.
@@ -56,8 +56,8 @@ impl Holder {
 /// How a run that holds an issue ended, as its report says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunEnd {
-    /// It ended done.
-    Done,
+    /// It ended done, of a task that `finishes` its issue or not.
+    Done { finishes: bool },
     /// It failed, ran out of time, lost its agent or was stopped by a
     /// person: the work is not over, and keeps the issue.
     Kept,
@@ -192,6 +192,7 @@ impl Issues {
                     run: run.to_string(),
                 }
         };
+        let forge_closes = self.forge_closes(number, self.synced_with());
         let Some(issue) =
             (self.find_mut(number).ok()).filter(|i| i.held.as_ref().is_some_and(names))
         else {
@@ -199,7 +200,14 @@ impl Issues {
         };
         let mut to = issue.state();
         let mut text = match ended {
-            RunEnd::Done => {
+            // A forge it is kept in step with closes it, when its work
+            // merges: the run leaves it in review for that, ticked or not.
+            RunEnd::Done { finishes: true } if !forge_closes => {
+                issue.held = None;
+                to = State::Closed(ClosedAs::Done);
+                format!("Closed: task {task} (run {run}) succeeded")
+            }
+            RunEnd::Done { .. } => {
                 issue.held = None;
                 if to == State::Open(OpenAs::InProgress) {
                     to = State::Open(OpenAs::InReview);

@@ -66,6 +66,7 @@ fn starting(project: &Path, template: &Template, title: &str) -> Starting {
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     }
 }
 

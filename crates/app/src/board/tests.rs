@@ -547,6 +547,7 @@ fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
             task: "t1".into(),
             run: "t1".into(),
             outcome: Outcome::Done,
+            finishes: false,
             session: None,
             pull: None,
         }),

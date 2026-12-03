@@ -90,7 +90,8 @@ impl Shell {
                 root,
                 number,
                 title,
-            } => self.open_start_task(root, number, title, window, cx),
+                closes_itself,
+            } => self.open_start_task(root, number, title, closes_itself, window, cx),
             E::AddToBoard { root, number } => {
                 // Found by its issues file, as the view that offered it did,
                 // among every project on this machine, not this window's only.
@@ -133,6 +134,7 @@ impl Shell {
             | Act::HandOn
             | Act::OpenWorkingSession
             | Act::Edit
+            | Act::MarkDone
             | Act::OpenPullRequest
             | Act::OpenBranch
             | Act::Refresh => return,

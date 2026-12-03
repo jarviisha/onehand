@@ -14,6 +14,9 @@ pub(crate) struct StartTaskDraft {
     pub(crate) number: u64,
     /// The issue's title, which the dialog names it by.
     pub(crate) title: String,
+    /// A forge closes the issue when its pull request merges, so a run
+    /// that succeeds leaves it in review, ticked or not.
+    pub(crate) closes_itself: bool,
     /// What the dialog's body tracks, given the keyboard as it opens, so its
     /// keys (Esc, Tab to its controls) are the dialog's until its first
     /// control is drawn to take them.
@@ -24,6 +27,9 @@ pub(crate) struct StartTaskDraft {
     pub(crate) seat: Rc<Cell<bool>>,
     /// The workflow to run, by id, while one is on offer.
     pub(crate) workflow: Option<String>,
+    /// *Mark done when the run succeeds* is ticked: off until a person
+    /// ticks it.
+    pub(crate) finishes: bool,
     /// Its start is on its way.
     pub(crate) starting: bool,
     /// What refused the last start, until the next one.
@@ -46,12 +52,14 @@ impl Shell {
     }
 
     /// Open the dialog on issue `number` of the project at `root`, called
-    /// `title`, the first workflow on offer picked.
+    /// `title`, the first workflow on offer picked; `closes_itself` when a
+    /// forge closes it.
     pub(crate) fn open_start_task(
         &mut self,
         root: PathBuf,
         number: u64,
         title: String,
+        closes_itself: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -66,9 +74,11 @@ impl Shell {
             root,
             number,
             title,
+            closes_itself,
             focus,
             seat: Rc::new(Cell::new(true)),
             workflow,
+            finishes: false,
             starting: false,
             error: None,
         });
@@ -80,6 +90,14 @@ impl Shell {
         if let Some(draft) = self.start_task_draft.as_mut() {
             draft.workflow = Some(id);
             draft.error = None;
+            cx.notify();
+        }
+    }
+
+    /// The dialog's *Mark done when the run succeeds* is ticked when `on`.
+    pub(crate) fn tick_start_finishes(&mut self, on: bool, cx: &mut Context<Self>) {
+        if let Some(draft) = self.start_task_draft.as_mut().filter(|d| !d.starting) {
+            draft.finishes = on;
             cx.notify();
         }
     }
@@ -116,12 +134,14 @@ impl Shell {
         };
         draft.starting = true;
         draft.error = None;
-        let (root, number) = (draft.root.clone(), draft.number);
+        let (root, number, finishes) = (draft.root.clone(), draft.number, draft.finishes);
         let handle = window.window_handle();
         let shell = cx.entity();
         cx.spawn(async move |this, cx| {
-            let started =
-                crate::control::start_issue(handle, shell, root, template, number, None, cx).await;
+            let started = crate::control::start_issue(
+                handle, shell, root, template, number, None, finishes, cx,
+            )
+            .await;
             let _ = this.update(cx, |this: &mut Self, cx| {
                 match started {
                     Ok(_) => this.start_task_draft = None,

@@ -172,7 +172,7 @@ fn a_take_on_a_closed_issue_is_refused() {
 fn a_report_of_the_holding_run_done_lets_go_and_moves_in_review() {
     let mut issues = held_ready();
     assert_eq!(
-        report(&mut issues, "r1", RunEnd::Done),
+        report(&mut issues, "r1", RunEnd::Done { finishes: false }),
         Ok(Applied::Named(1))
     );
     let issue = issues.get(1).unwrap();
@@ -209,7 +209,7 @@ fn a_report_of_an_older_run_is_stale_and_writes_nothing() {
         number: 1,
         task: "t1".into(),
         run: "r0".into(),
-        ended: RunEnd::Done,
+        ended: RunEnd::Done { finishes: false },
         pull: None,
     };
     let (_, applied) = write_blocking(&path, older, 9).unwrap();
@@ -249,7 +249,7 @@ fn a_report_with_a_pull_request_notes_its_number_and_address() {
         number: 1,
         task: "t1".into(),
         run: "r1".into(),
-        ended: RunEnd::Done,
+        ended: RunEnd::Done { finishes: false },
         pull: Some(PullRef {
             number: 42,
             url: "https://forge/pull/42".into(),
@@ -329,7 +329,7 @@ fn marking_ready_lets_the_hold_go_so_a_late_report_is_stale() {
     assert_eq!(last_note(&issues), "Marked Ready, handed on from task t1");
     let before = issues.clone();
     assert_eq!(
-        report(&mut issues, "r1", RunEnd::Done),
+        report(&mut issues, "r1", RunEnd::Done { finishes: false }),
         Ok(Applied::Stale(1))
     );
     assert_eq!(issues, before);
@@ -417,4 +417,114 @@ fn an_unnamed_sessions_give_back_lets_go_of_nothing_else() {
     let mut issues = held_ready();
     assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
     assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+}
+
+const FINISHES: RunEnd = RunEnd::Done { finishes: true };
+
+/// Issue #1 linked to the forge named `forge`.
+fn linked(issues: &mut Issues, forge: &str) {
+    issues.find_mut(1).unwrap().link = Some(crate::issues::Link {
+        connector: forge.into(),
+        key: "1".into(),
+        reference: "#1".into(),
+        base: Default::default(),
+        conflict: None,
+    });
+}
+
+#[test]
+fn a_done_report_of_a_task_that_finishes_closes_the_issue_as_done() {
+    let mut issues = held_ready();
+    assert_eq!(report(&mut issues, "r1", FINISHES), Ok(Applied::Named(1)));
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    assert!(!issue.open());
+    assert_eq!(last_note(&issues), "Closed: task t1 (run r1) succeeded");
+}
+
+/// One the forge it is kept in step with closes is left open in review,
+/// ticked or not, and the forge's close at the next sync brings *Done*.
+#[test]
+fn a_task_that_finishes_leaves_an_issue_the_forge_closes_in_review() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    issues.sync_with(Some("Forge".into()));
+    linked(&mut issues, "Forge");
+    take(&mut issues, task("t1", "r1"), 2).unwrap();
+    assert_eq!(report(&mut issues, "r1", FINISHES), Ok(Applied::Named(1)));
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.state(), State::Open(OpenAs::InReview));
+    assert_eq!(last_note(&issues), "Task t1 (run r1) ended done");
+    let closed = crate::issues::Snapshot {
+        open: false,
+        ..issues.get(1).unwrap().snapshot()
+    };
+    issues.issues[0].apply(&closed, "Forge", 10);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Closed(ClosedAs::Done)
+    );
+}
+
+/// A synced project's issue never published, or one linked to a forge the
+/// file is no longer in step with, has no forge's close to wait for.
+#[test]
+fn a_task_that_finishes_closes_an_issue_no_forge_closes() {
+    let mut unpublished = one_issue(State::Open(OpenAs::Ready));
+    unpublished.sync_with(Some("Forge".into()));
+    let mut elsewhere = one_issue(State::Open(OpenAs::Ready));
+    elsewhere.sync_with(Some("Other".into()));
+    linked(&mut elsewhere, "Forge");
+    for mut issues in [unpublished, elsewhere] {
+        take(&mut issues, task("t1", "r1"), 2).unwrap();
+        assert_eq!(report(&mut issues, "r1", FINISHES), Ok(Applied::Named(1)));
+        assert_eq!(
+            issues.get(1).unwrap().state(),
+            State::Closed(ClosedAs::Done)
+        );
+    }
+}
+
+/// The issue says it closes itself only when a forge will close it.
+#[test]
+fn an_issue_closes_itself_when_the_forge_its_file_is_in_step_with_links_it() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    assert!(!crate::issues::closes_itself(&issues, 1));
+    issues.sync_with(Some("Forge".into()));
+    assert!(!crate::issues::closes_itself(&issues, 1), "unpublished");
+    linked(&mut issues, "Forge");
+    assert!(crate::issues::closes_itself(&issues, 1));
+    assert!(!crate::issues::closes_itself(&issues, 9), "gone");
+}
+
+#[test]
+fn a_kept_report_of_a_task_that_finishes_leaves_the_hold_and_the_state() {
+    let mut issues = held_ready();
+    assert_eq!(
+        report(&mut issues, "r1", RunEnd::Kept),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+}
+
+/// Marked *Ready* while the success is on its way: the late report that
+/// would have closed it is stale.
+#[test]
+fn marking_ready_makes_a_finishing_report_stale() {
+    let mut issues = held_ready();
+    let ready = Change::SetState {
+        number: 1,
+        state: State::Open(OpenAs::Ready),
+        at_work: false,
+    };
+    ready.apply(&mut issues, 3).unwrap();
+    let before = issues.clone();
+    assert_eq!(report(&mut issues, "r1", FINISHES), Ok(Applied::Stale(1)));
+    assert_eq!(issues, before);
+    assert!(issues.get(1).unwrap().open());
 }

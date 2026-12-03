@@ -156,6 +156,15 @@ impl Flow {
         id
     }
 
+    /// Retry task `id` as run `run` of `template`, as a person does once
+    /// asked, and carry out what that says.
+    pub(super) fn retry(&mut self, id: &str, run: &str, template: Template) {
+        let (given, fx) = (self.tasks).retry(id, run.to_string(), template, None, None, WINDOW);
+        assert!(given, "a retry given");
+        self.queue.extend(fx.into_iter().map(Work::Tasks));
+        self.settle();
+    }
+
     /// The agent of the session task `id` works in now says `event`.
     pub(super) fn agent(&mut self, id: &str, event: AcpEvent) {
         let driven = self.runs.get_mut(id).expect("a run under way");

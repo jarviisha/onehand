@@ -305,7 +305,7 @@ fn every_dialog_builds_its_content_through_form() {
 
 /// A workflow of one agent step, the one that commits, on a worktree of its
 /// own: one a task on an issue is offered.
-fn on_a_worktree() -> onehand_core::workflow::Template {
+pub(crate) fn on_a_worktree() -> onehand_core::workflow::Template {
     let mut template = onehand_core::workflow::builtin::all()
         .into_iter()
         .find(|t| t.id == "builtin:branch")
@@ -318,7 +318,7 @@ fn on_a_worktree() -> onehand_core::workflow::Template {
 }
 
 /// A git repository at `root`, one commit on `main`, to cut a worktree of.
-fn committed(root: &std::path::Path) {
+pub(crate) fn committed(root: &std::path::Path) {
     use crate::shell::rig::git;
     git(root, &["init", "-q", "-b", "main"]);
     git(root, &["config", "user.email", "t@example.com"]);
@@ -348,7 +348,7 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     cx.update(|window, cx| {
         crate::workflow::offer(vec![offered], cx);
         shell.update(cx, |shell, cx| {
-            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), false, window, cx);
             shell.commit_start_task(window, cx);
             // On its way, the dialog cannot be put away.
             shell.cancel_start_task(cx);
@@ -366,6 +366,7 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
         .pop()
         .expect("a task kept");
     assert_eq!(task.origin(), None);
+    assert!(!task.finishes(), "left unticked");
     assert_eq!(
         task.issue(),
         Some(onehand_core::task::IssueRef {
@@ -383,6 +384,41 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// *Mark done when the run succeeds* opens off; ticked, the task it starts
+/// finishes its issue.
+#[gpui::test]
+fn start_task_ticked_starts_a_task_that_finishes_its_issue(cx: &mut gpui::TestAppContext) {
+    use crate::holds::tests::{project, until};
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("start-task-ticked");
+    let agent = onehand_core::config::AgentSpec {
+        name: "a".into(),
+        command: "true".into(),
+        ..Default::default()
+    };
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
+    let (_, root, _) = project(76, &dir, None, window, &shell, cx);
+    committed(&root);
+    cx.update(|window, cx| {
+        crate::workflow::offer(vec![on_a_worktree()], cx);
+        shell.update(cx, |shell, cx| {
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), false, window, cx);
+            assert!(shell.start_task_draft().is_some_and(|d| !d.finishes), "off");
+            shell.tick_start_finishes(true, cx);
+            shell.commit_start_task(window, cx);
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| shell.read(cx).start_task_draft().is_none())
+    });
+    let task = cx
+        .update(|_, cx| crate::task::each(cx, |task, _| Some(task.clone())))
+        .pop()
+        .expect("a task kept");
+    assert!(task.finishes());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A workflow no longer on offer, or never offered (one on the checkout),
 /// is refused at *Start*, and nothing starts.
 #[gpui::test]
@@ -395,7 +431,7 @@ fn start_task_refuses_a_workflow_not_on_offer(cx: &mut gpui::TestAppContext) {
     cx.update(|window, cx| {
         crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
         shell.update(cx, |shell, cx| {
-            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), false, window, cx);
             shell.pick_start_workflow("builtin:checkout".into(), cx);
             shell.commit_start_task(window, cx);
         })
@@ -421,7 +457,7 @@ fn start_task_on_a_held_issue_says_why_on_the_dialog(cx: &mut gpui::TestAppConte
     cx.update(|window, cx| {
         crate::workflow::offer(onehand_core::workflow::builtin::all(), cx);
         shell.update(cx, |shell, cx| {
-            shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+            shell.open_start_task(root.clone(), 4, "Ship it".into(), false, window, cx);
             shell.commit_start_task(window, cx);
         })
     });
@@ -453,7 +489,7 @@ fn start_task_opens_on_its_picker(cx: &mut gpui::TestAppContext) {
             crate::workflow::offer(offered, cx);
             shell.update(cx, |shell, cx| {
                 shell.cancel_start_task(cx);
-                shell.open_start_task(root.clone(), 4, "Ship it".into(), window, cx);
+                shell.open_start_task(root.clone(), 4, "Ship it".into(), false, window, cx);
             })
         });
         cx.run_until_parked();

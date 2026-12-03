@@ -180,6 +180,10 @@ pub struct Task {
     /// started it, so a Retry or a Resume is never given more.
     #[serde(default)]
     pub(crate) grant: Grant,
+    /// A person asked for its issue to close as done when a run of it ends
+    /// done: kept on the task, so a Retry, a Resume and a next run carry it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) finishes: bool,
 }
 
 /// An issue of a project, by the project's own number for it.
@@ -317,6 +321,11 @@ impl Task {
         &self.grant
     }
 
+    /// Whether a run of it ending done closes its issue as done.
+    pub fn finishes(&self) -> bool {
+        self.finishes
+    }
+
     /// What started it, when that was not a person.
     pub fn origin(&self) -> Option<&Origin> {
         self.origin.as_ref()
@@ -377,6 +386,7 @@ impl Task {
             origin: None,
             issue: None,
             grant: Grant::default(),
+            finishes: false,
         }
     }
 

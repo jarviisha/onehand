@@ -135,8 +135,11 @@ fn a_take_is_for_the_task_and_its_run() {
 /// end keeps the issue, the work not over.
 #[test]
 fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
-    let owed = |outcome: Outcome| owed_by_end(3, "t1", "r1", &outcome, None, None);
-    assert_eq!(owed(Outcome::Done), report(RunEnd::Done, None));
+    let owed = |outcome: Outcome| owed_by_end(3, "t1", "r1", &outcome, false, None, None);
+    assert_eq!(
+        owed(Outcome::Done),
+        report(RunEnd::Done { finishes: false }, None)
+    );
     for kept in [
         Outcome::Failed("no".into()),
         Outcome::Exhausted { step: "s".into() },
@@ -149,7 +152,7 @@ fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
     }
     let over = Outcome::Stopped(Stop::TakenOver);
     assert_eq!(
-        owed_by_end(3, "t1", "r1", &over, Some("c1".into()), None),
+        owed_by_end(3, "t1", "r1", &over, false, Some("c1".into()), None),
         report(
             RunEnd::TakenOver {
                 conversation: Some("c1".into())
@@ -162,9 +165,9 @@ fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
         url: "https://forge/pull/42".into(),
     };
     assert_eq!(
-        owed_by_end(3, "t1", "r1", &Outcome::Done, None, Some(&pull)),
+        owed_by_end(3, "t1", "r1", &Outcome::Done, false, None, Some(&pull)),
         report(
-            RunEnd::Done,
+            RunEnd::Done { finishes: false },
             Some(PullRef {
                 number: 42,
                 url: "https://forge/pull/42".into()
@@ -281,6 +284,7 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
                 "done",
                 "r1",
                 &Outcome::Done,
+                false,
                 None,
                 done.runs[0].pull_request.as_ref()
             ),
@@ -310,6 +314,7 @@ fn at_boot_a_taken_over_run_passes_its_conversation_and_a_dismissed_task_lets_go
                 "over",
                 "r1",
                 &Outcome::Stopped(Stop::TakenOver),
+                false,
                 Some("c1".into()),
                 None
             ),
@@ -353,4 +358,41 @@ fn at_boot_what_was_written_is_not_owed_again() {
     let before = notes(&issues);
     assert_eq!(owed_at_boot(&issues, &kept, BOOTED), Vec::new());
     assert_eq!(notes(&issues), before);
+}
+
+/// A run of a task that finishes its issue reports so, by its end or at
+/// boot; only a done end carries it.
+#[test]
+fn a_task_that_finishes_its_issue_reports_so() {
+    assert_eq!(
+        owed_by_end(3, "t1", "r1", &Outcome::Done, true, None, None),
+        report(RunEnd::Done { finishes: true }, None)
+    );
+    assert_eq!(
+        owed_by_end(
+            3,
+            "t1",
+            "r1",
+            &Outcome::Failed("no".into()),
+            true,
+            None,
+            None
+        ),
+        report(RunEnd::Kept, None)
+    );
+    let issues = issues_held(&[(1, take_for("done", "r1"))]);
+    let mut done = kept_task("done", "r1", Some(Outcome::Done));
+    done.finishes = true;
+    assert_eq!(
+        owed_at_boot(&issues, &[&done], BOOTED),
+        vec![owed_by_end(
+            1,
+            "done",
+            "r1",
+            &Outcome::Done,
+            true,
+            None,
+            None
+        )]
+    );
 }

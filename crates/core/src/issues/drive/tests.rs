@@ -556,7 +556,7 @@ fn the_holds_changes_are_not_shown_before_their_write() {
             number: 1,
             task: "t".into(),
             run: "r".into(),
-            ended: crate::issues::RunEnd::Done,
+            ended: crate::issues::RunEnd::Done { finishes: false },
             pull: None,
         },
         Change::Release {

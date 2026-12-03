@@ -62,11 +62,12 @@ impl IssuesView {
     /// Ask the shell to start a task on issue `number`, its workflow picked
     /// in a dialog of the shell's.
     pub(super) fn start_task(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(title) = self
-            .root
-            .as_deref()
-            .and_then(|root| self.issues_of(root, cx)?.get(number))
-            .map(|issue| issue.title().to_string())
+        let Some((title, closes_itself)) = (self.root.as_deref())
+            .and_then(|root| self.issues_of(root, cx))
+            .and_then(|issues| {
+                let title = issues.get(number)?.title().to_string();
+                Some((title, issues::closes_itself(issues, number)))
+            })
         else {
             return;
         };
@@ -74,6 +75,7 @@ impl IssuesView {
             root: root.to_path_buf(),
             number,
             title,
+            closes_itself,
         });
     }
 

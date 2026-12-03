@@ -168,6 +168,7 @@ pub(crate) fn migrate_blocking(old: &Path, new: &Path) -> Vec<String> {
                 origin: None,
                 issue: None,
                 grant: super::Grant::default(),
+                finishes: false,
             };
             serde_json::to_string_pretty(&task).map_err(|err| err.to_string())
         },

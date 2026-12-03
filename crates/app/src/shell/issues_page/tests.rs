@@ -290,13 +290,14 @@ fn start_task_on_an_issue_opens_its_dialog(cx: &mut TestAppContext) {
         root: root.clone(),
         number: 4,
         title: "Ship it".into(),
+        closes_itself: true,
     };
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.on_issues_event(event, window, cx)));
     let open = cx.update(|_, cx| {
         let draft = shell.read(cx).start_task_draft();
-        draft.map(|draft| (draft.root.clone(), draft.number))
+        draft.map(|d| (d.root.clone(), d.number, d.closes_itself, d.finishes))
     });
-    assert_eq!(open, Some((root, 4)));
+    assert_eq!(open, Some((root, 4, true, false)));
     let _ = std::fs::remove_dir_all(dir);
 }
 

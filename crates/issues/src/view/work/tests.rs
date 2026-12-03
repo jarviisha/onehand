@@ -529,8 +529,34 @@ fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
     window.run_until_parked();
     assert!(matches!(
         rig.told.borrow().last(),
-        Some(IssuesEvent::StartTask { root, number: 2, title })
+        Some(IssuesEvent::StartTask { root, number: 2, title, closes_itself: false })
             if *root == rig.project && title == "two"
+    ));
+}
+
+/// An issue a forge closes, linked to the forge its file is kept in step
+/// with, is said so to the shell, whose dialog says the run will not close it.
+#[gpui::test]
+fn start_task_on_an_issue_a_forge_closes_says_so(cx: &mut TestAppContext) {
+    let synced = r##"{"next": 2, "synced_with": "GitHub", "issues": [
+        {"number": 1, "title": "one", "link": {"connector": "GitHub", "key": "6",
+         "reference": "#6", "base": {"title": "", "open": true}}}]}"##;
+    let rig = rig("start-task-forge", synced, ByNumber::new(), &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    let pressed = Pressed::of(Act::StartTask, 1, &doing);
+    window.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| pressed.run(view, window, cx))
+    });
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::StartTask {
+            number: 1,
+            closes_itself: true,
+            ..
+        })
     ));
 }
 
@@ -635,4 +661,84 @@ fn hand_on_pressed_while_its_task_is_at_work_leaves_the_hold(cx: &mut TestAppCon
     let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
     assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
     assert!(held_on_disk(&rig, 1, cx));
+}
+
+static MERGED_PR: Fake = Fake {
+    pulls: &[("b1", PrState::Merged, "https://forge/pr/1")],
+    ..Fake::SERVING
+};
+static MERGED_PR_ON: [&dyn Connector; 1] = [&MERGED_PR];
+
+/// Issue 1 *In review*, issue 2 *In progress*, both held by their done
+/// task's run.
+const IN_REVIEW: &str = r#"{"next": 3, "issues": [
+    {"number": 1, "title": "one", "open_as": "in_review",
+     "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
+    {"number": 2, "title": "two", "open_as": "in_progress",
+     "held": {"by": {"kind": "task", "task": "t2", "run": "r"}, "since": 1}}]}"#;
+
+#[gpui::test]
+fn mark_done_on_an_issue_in_review_whose_pull_request_merged_closes_it(cx: &mut TestAppContext) {
+    use onehand_core::issues::{ClosedAs, State};
+    let work = [
+        (1, on(fixture::done("t1", "b1", "Forge"))),
+        (2, on(fixture::done("t2", "b1", "Forge"))),
+    ]
+    .into();
+    let rig = rig("mark-done", IN_REVIEW, work, &MERGED_PR_ON, cx);
+    // In progress, its pull request merged: closing it is not offered.
+    select(&rig, 2, cx);
+    read_landed(&rig, cx);
+    let next = next_of(&rig, 2, cx);
+    assert_ne!(next.primary, Some(Act::MarkDone));
+    assert!(!next.secondary.contains(&Act::MarkDone));
+
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::MarkDone, &doing, window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, cx| {
+            view.issues_of(&rig.project, cx)
+                .and_then(|kept| kept.get(1))
+                .is_some_and(|issue| !issue.open())
+        })
+    });
+    let issue = kept_issue(&rig, 1, cx);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    // Closing it lets the hold go, as the state picker's close does.
+    assert_eq!(
+        issue.notes().last().unwrap().text,
+        "Closed, handed on from task t1"
+    );
+    settle(cx, |cx| !held_on_disk(&rig, 1, cx));
+}
+
+/// Issue 1 *In review* and free: its done task's report let the hold go.
+const FREE_IN_REVIEW: &str = r#"{"next": 2, "issues": [
+    {"number": 1, "title": "one", "open_as": "in_review"}]}"#;
+
+#[gpui::test]
+fn mark_done_on_a_free_issue_in_review_closes_it(cx: &mut TestAppContext) {
+    use onehand_core::issues::{ClosedAs, State};
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("mark-done-free", FREE_IN_REVIEW, work, &MERGED_PR_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::MarkDone, &doing, window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, cx| {
+            view.issues_of(&rig.project, cx)
+                .and_then(|kept| kept.get(1))
+                .is_some_and(|issue| !issue.open())
+        })
+    });
+    let issue = kept_issue(&rig, 1, cx);
+    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    assert_eq!(issue.notes().last().unwrap().text, "Closed");
 }

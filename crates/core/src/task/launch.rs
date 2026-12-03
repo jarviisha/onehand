@@ -26,6 +26,9 @@ pub struct Starting {
     pub mode: Option<String>,
     /// The board's column it starts in, when a board starts it.
     pub column: Option<String>,
+    /// Whether a run of it ending done closes its issue as done: a person's
+    /// choice, never a board's, a schedule's or a tool's.
+    pub finishes: bool,
 }
 
 /// A launch that may go: a workflow, its brief, its setup, and what its task
@@ -39,6 +42,7 @@ pub struct Launch {
     issue: Option<IssueRef>,
     grant: Grant,
     column: Option<String>,
+    finishes: bool,
 }
 
 impl Launch {
@@ -78,6 +82,7 @@ impl Launch {
             issue: None,
             grant: Grant::default(),
             column: None,
+            finishes: false,
         })
     }
 
@@ -116,6 +121,7 @@ impl Launch {
             issue: starting.issue,
             grant: starting.grant,
             column: starting.column,
+            finishes: starting.finishes,
         })
     }
 
@@ -157,6 +163,7 @@ impl Launch {
             origin: self.origin,
             issue: self.issue,
             grant: self.grant,
+            finishes: self.finishes,
             ..Task::new(id, self.template, self.brief, self.setup)
         };
         if let Some(run) = task.runs.first_mut() {
@@ -306,7 +313,31 @@ mod tests {
             agent: None,
             mode: Some("plan".into()),
             column: None,
+            finishes: false,
         }
+    }
+
+    /// A start asked to finish its issue makes a task that keeps the choice;
+    /// one read from a file from before the choice does not finish it.
+    #[test]
+    fn a_task_keeps_whether_it_finishes_its_issue() {
+        let given = Starting {
+            finishes: true,
+            ..starting()
+        };
+        let task = Launch::off_screen(&[], given, None, None)
+            .unwrap()
+            .task("t".into());
+        assert!(task.finishes());
+        let mut old = serde_json::to_value(&task).unwrap();
+        old.as_object_mut().unwrap().remove("finishes");
+        let read: Task = serde_json::from_value(old).unwrap();
+        assert!(!read.finishes());
+        let plain = Launch::off_screen(&[], starting(), None, None)
+            .unwrap()
+            .task("t".into());
+        let written = serde_json::to_value(&plain).unwrap();
+        assert!(written.get("finishes").is_none(), "written as before");
     }
 
     /// A start a board makes in one of its columns: its first run keeps the

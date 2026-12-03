@@ -43,6 +43,7 @@ fn starting(project: PathBuf, origin: Origin) -> Starting {
         agent: None,
         mode: None,
         column: None,
+        finishes: false,
     }
 }
 
@@ -142,6 +143,7 @@ fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext
                 brief(),
                 Some(kept),
                 tool,
+                false,
                 cx,
             )
             .await

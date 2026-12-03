@@ -13,8 +13,8 @@ use gpui::{
 };
 use gpui_component::button::Button;
 use gpui_component::{Icon, IconName, StyledExt};
-use onehand_core::issues::LocalIssue;
 use onehand_core::issues::drive::Change;
+use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
 use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
@@ -35,6 +35,7 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
         doing.work.in_hand.as_ref().map(|worked| &worked.work),
         Around {
             open: issue.open(),
+            in_review: issue.state() == State::Open(OpenAs::InReview),
             pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
             session: doing.session.is_some(),
             held: doing.held,
@@ -127,6 +128,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::Retry
         | Act::RetryCurrent
         | Act::RemoveWorktree
+        | Act::MarkDone
         | Act::OpenPullRequest
         | Act::OpenBranch
         | Act::Refresh => None,
@@ -215,6 +217,9 @@ impl Pressed {
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
+            // As the state picker marks it: whether its holder is at work is
+            // read at the press.
+            Act::MarkDone => view.set_state(number, State::Closed(ClosedAs::Done), cx),
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review

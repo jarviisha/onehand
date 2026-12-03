@@ -506,6 +506,7 @@ fn start(
                 agent: None,
                 mode: None,
                 column: Some(column),
+                finishes: false,
             };
             let (_, placed) =
                 crate::control::start_task_as(id.clone(), window, shell, starting, cx).await?;

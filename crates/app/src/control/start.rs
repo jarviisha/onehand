@@ -16,7 +16,8 @@ pub(crate) fn template(id: &str, cx: &App) -> Result<Template, String> {
 }
 
 /// A start that is not the launcher's, said as the caller reads it: a
-/// tool's, or `origin` `None` for a person's from an issue.
+/// tool's, or `origin` `None` for a person's from an issue. `finishes` when
+/// its run succeeding marks its issue done, only ever a person's choice.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn start(
     window: gpui::AnyWindowHandle,
@@ -26,6 +27,7 @@ pub(super) async fn start(
     brief: Brief,
     issue: Option<IssueRef>,
     origin: Option<Origin>,
+    finishes: bool,
     cx: &mut gpui::AsyncApp,
 ) -> Result<String, String> {
     let title = brief.title.clone();
@@ -39,6 +41,7 @@ pub(super) async fn start(
         agent: None,
         mode: None,
         column: None,
+        finishes,
     };
     match start_task(window, shell, starting, cx).await? {
         (id, Placed::Started) => Ok(format!("Task {id} started: {title}")),
@@ -49,7 +52,9 @@ pub(super) async fn start(
 
 /// Start `template` on issue `number` of the project at `root` as the
 /// `start_issue` tool does: a supervised task from the issue's brief, which
-/// takes the issue first. `origin` is who started it, `None` for a person.
+/// takes the issue first. `origin` is who started it, `None` for a person;
+/// `finishes` when its run succeeding marks the issue done.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn start_issue(
     window: gpui::AnyWindowHandle,
     shell: gpui::Entity<crate::shell::Shell>,
@@ -57,6 +62,7 @@ pub(crate) async fn start_issue(
     template: Template,
     number: u64,
     origin: Option<Origin>,
+    finishes: bool,
     cx: &mut gpui::AsyncApp,
 ) -> Result<String, String> {
     let (issues, of) = cx.update(|cx| {
@@ -78,7 +84,10 @@ pub(crate) async fn start_issue(
             onehand_core::issues::supervised_brief_blocking(issues, forge, number)
         })
         .await?;
-    start(window, shell, root, template, brief, of, origin, cx).await
+    start(
+        window, shell, root, template, brief, of, origin, finishes, cx,
+    )
+    .await
 }
 
 /// Start `starting` off screen in `window`, with what the launcher's

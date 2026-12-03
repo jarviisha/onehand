@@ -397,25 +397,31 @@ room and leaves the terminal as it is.
   *Activity N* (the history) and, while any task has worked the issue, *Work N*: the task in hand,
   then the earlier ones newest first, each its workflow over how it stands in the Tasks page's
   words and when it last moved (*Needs attention · 5m ago*), its words whole in its tooltip,
-  pressed to show the task, capped with *and N more*. The work in hand is the task holding the
+  pressed to show the task, capped with *and N more*; a task no longer kept is not listed, and its
+  runs' notes, which carry the task and run ids and the pull request, stay in *Activity*. The work in hand is the task holding the
   issue; while a session holds it, its work line says *A session holds it* and its actions
   *Open session* (while that session is known). Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
   *Work here* while the issue is free and no task is at work on it, with *Start task…* after it
-  while the issue is also open. While the issue is held, ⋯ holds *Hand on*, never a button of its
-  own, which lets the issue go; it refuses (muted, *It is at work: Stop it first* in its tooltip)
-  while the holding task is queued, running or waiting, *Stop* then among the actions, and never
-  for a session. *Start task…* opens a dialog, *Start a task*, holding the keyboard, which opens
-  on the picker: the issue's
-  title, whole, over a muted sentence saying what it starts; *Workflow* (a picker of the
-  workflows that work on a branch of their own, *Work an issue* first and picked, refusing with
-  the blocking note's words while none is on offer); the picked
-  one's description; a refusal in the danger ink, standing over the footer as its blocking note
-  while no such workflow is on offer; then *Cancel* and *Start*, its primary, which refuses
-  while no workflow is picked or none is on offer and spins while the task starts. Enter
-  presses nothing. While it starts, *Cancel*, ✕ and Esc refuse; it closes once the task is
-  kept, and what refused it stays said on it. Sections are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it
-  on the Issues page. Here and in the Issues page's issue panel alike, the state's picker opens the
+  while the issue is also open. On an issue *In review* whose work's pull request was read
+  merged, *Mark done* comes first, however its run ended, once no run is at work; it marks the
+  issue *Done* as the state's picker does. While the issue is held, ⋯ holds *Hand on*, never a
+  button of its own, which lets the issue go; it refuses (muted, *It is at work: Stop it first*
+  in its tooltip) while the holding task is queued, running or waiting, *Stop* then among the
+  actions, and never for a session. *Start task…* opens a dialog, *Start a task*, holding the
+  keyboard, which opens on the picker: the issue's title, whole, over a muted sentence saying what
+  it starts; *Workflow* (a picker of the workflows that work on a branch of their own, *Work an
+  issue* first and picked, refusing with the blocking note's words while none is on offer); the
+  picked one's description; *Mark done when the run succeeds*, a switch with its words, off as the
+  dialog opens and locked while nothing is on offer or the task starts, which the task keeps so its
+  run ending done closes the issue as *Done*; under it, for an issue a forge closes, the muted line
+  *A forge closes this issue when its pull request merges; the run leaves it in review.*; a refusal
+  in the danger ink, standing over the footer as its blocking note while no such workflow is on
+  offer; then *Cancel* and *Start*, its primary, which refuses while no workflow is picked or none
+  is on offer and spins while the task starts. Enter presses nothing. While it starts, *Cancel*, ✕
+  and Esc refuse; it closes once the task is kept, and what refused it stays said on it. Sections
+  are parted by space, not rules. ⋯ ▸ *Open in Issues* opens it on the Issues page. Here and in the
+  Issues page's issue panel alike, the state's picker opens the
   six states, the four open ones, a separator, then *Done* and *Dropped*, the current one checked;
   picking one marks it, picking the current one writes nothing; while a task holding the issue is
   at work, the marks that would let it go (*New*, *Ready*, *Done*, *Dropped*) refuse (muted,

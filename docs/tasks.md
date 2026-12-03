@@ -41,7 +41,8 @@ running, what needs me, and what has finished.
   lead back to the issue by it.
 - **A start takes its issue first** (`issues::link::take_for`), with the task's id, before
   anything is made or a worktree cut (`control::start_task_as`): `start_issue`, *Start task…* and
-  the board's start alike. *Start task…* starts as `start_issue` does, a supervised task from the
+  the board's start alike. Taking it moves the issue from *New*, *Ready* or *In review* to *In
+  progress*, with a note naming the task and its run. *Start task…* starts as `start_issue` does, a supervised task from the
   issue's brief, with no origin, since a person started it; offered while the issue is open and
   free, it asks only the workflow (*Work an issue* first, never one that works in the checkout),
   and what refuses it is said on its dialog, which stays. Held by other work, or closed, the start makes nothing and says why (*#N is being
@@ -60,6 +61,12 @@ running, what needs me, and what has finished.
   conversation was named), it is given back, letting go only a session's hold not named yet
   (`link::give_back_unnamed`). The give-back is heard by the app, not the window, so it is
   written after the window has gone.
+- **A person's mark and the hold.** Marking an issue *New* or *Ready*, or closing it, lets its
+  hold go in the same change, so what that work reports later is stale and changes nothing;
+  marking it *In progress* or *In review* keeps the hold. *Hand on* lets the hold go alone, with a
+  note (*Handed on from <what>*). Both are refused while the holding task is queued, running or
+  waiting (*It is at work: Stop it first*), and go through once it is at rest. A session that holds
+  is never at work in this sense: handing it on only ends its claim on the issue.
 - **A run's end reports to its issue** (`link::owed_by_end`), as the tasks say it
   (`Signal::IssueEnded`), for every task naming an issue, whoever started it: ended done, it lets
   the issue go, *In progress* moving to *In review*; taken over by a person, the issue passes to
@@ -71,6 +78,17 @@ running, what needs me, and what has finished.
   later read of the file; the issues file writes in the order asked. A dismissed task naming an
   issue gives its hold back once the dismissal is written (`Signal::IssueLetGo`,
   `link::give_back`). A failed write is said in a window holding the project.
+- **A task may finish its issue** (`Task::finishes`): a person's choice when starting it, never
+  a board's, a schedule's or a tool's, and off unless chosen. Kept on the task, so a Retry, a
+  Resume and a next run carry it. Its run ending done then closes the issue as *Done* in the same
+  guarded report, the hold let go (*Closed: task t (run r) succeeded*), even after a person
+  marked the issue *In review* meanwhile, a mark that keeps the hold; any other end reports as
+  any task's does. An issue kept in step with a forge and linked to it is never closed by a run,
+  chosen or not: it goes to *In review*, and the forge's own close, which merging its work makes,
+  brings *Done* at the next sync. That is the board's rule for entering Done, said once
+  (`Issues::forge_closes`), here with the forge the issues file says it is kept in step with;
+  `issues::closes_itself` answers it for an issue. A task file from before the choice reads as not
+  finishing.
 - **At boot**, once the tasks are read, the issues file of each project on this machine is read
   off the UI thread, and what a write cut off by the last exit left owed is written, in order
   (`link::owed_at_boot`): the report of a holding task's last run that ended done or taken over,

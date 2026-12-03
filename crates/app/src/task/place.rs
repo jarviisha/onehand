@@ -491,11 +491,19 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
             task,
             run,
             outcome,
+            finishes,
             session,
             pull,
         } => {
-            let owed =
-                link::owed_by_end(issue.number, &task, &run, &outcome, session, pull.as_ref());
+            let owed = link::owed_by_end(
+                issue.number,
+                &task,
+                &run,
+                &outcome,
+                finishes,
+                session,
+                pull.as_ref(),
+            );
             let what = format!("Reporting to #{}", issue.number);
             crate::holds::write(&issue, owed, &what, cx);
         }

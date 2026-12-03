@@ -207,8 +207,15 @@ mod hold {
         assert_eq!(runs(k.cx).0, 1, "no run made");
         let issue = k.issue.clone();
         k.cx.update(|_, cx| {
-            let report =
-                onehand_core::issues::link::owed_by_end(4, "t1", "t1", &Outcome::Done, None, None);
+            let report = onehand_core::issues::link::owed_by_end(
+                4,
+                "t1",
+                "t1",
+                &Outcome::Done,
+                false,
+                None,
+                None,
+            );
             crate::holds::write(&issue, report, "Reporting", cx);
         });
         until(k.cx, |_| holder(&k.file).is_none());

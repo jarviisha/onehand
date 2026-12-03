@@ -205,6 +205,16 @@ impl Issues {
         Ok(true)
     }
 
+    /// Whether issue `number` is one the forge named `forge` closes: the
+    /// file is kept in step with it and the issue linked to it. One never
+    /// published has no close to wait for.
+    pub(crate) fn forge_closes(&self, number: u64, forge: Option<&str>) -> bool {
+        forge.is_some_and(|forge| {
+            self.in_step_with(forge)
+                && (self.get(number)).is_some_and(|issue| issue.link_on(forge).is_some())
+        })
+    }
+
     /// Issue `number`'s board entry, worked by task `task` if by any,
     /// entered Done, the project's connector being the one named `forge`,
     /// if any; and whether that changed anything. Held by other work, it is
@@ -222,7 +232,7 @@ impl Issues {
         task: Option<&str>,
         now: u64,
     ) -> bool {
-        let kept = forge.filter(|forge| self.in_step_with(forge));
+        let forge_closes = self.forge_closes(number, forge);
         let Some(issue) = self.find_mut(number).ok().filter(|issue| issue.open) else {
             return false;
         };
@@ -230,7 +240,7 @@ impl Issues {
         if !issue.let_go_of(task) {
             return false;
         }
-        let to = match kept.is_some_and(|forge| issue.link_on(forge).is_some()) {
+        let to = match forge_closes {
             true => State::Open(OpenAs::InReview),
             false => State::Closed(ClosedAs::Done),
         };
@@ -242,6 +252,12 @@ impl Issues {
         issue.mark(to, text, now);
         true
     }
+}
+
+/// Whether issue `number` of `issues` closes by itself, on the forge the
+/// file is kept in step with, so no run of a task closes it.
+pub fn closes_itself(issues: &Issues, number: u64) -> bool {
+    issues.forge_closes(number, issues.synced_with())
 }
 
 #[cfg(test)]

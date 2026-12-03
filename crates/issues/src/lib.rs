@@ -52,11 +52,13 @@ pub enum IssuesEvent {
     /// Put issue `number` of project `root` last in its board's Backlog.
     AddToBoard { root: PathBuf, number: u64 },
     /// Ask which workflow to start a task with on issue `number` of project
-    /// `root`, called `title`, and start it.
+    /// `root`, called `title`, and start it. `closes_itself` when a forge
+    /// closes the issue, so a run that succeeds leaves it in review.
     StartTask {
         root: PathBuf,
         number: u64,
         title: String,
+        closes_itself: bool,
     },
 }
 

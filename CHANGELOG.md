@@ -163,6 +163,12 @@ minor bump may break any of them.
   The issue says who holds it, *Hand on* in its `⋯` lets it go while the holding task is not at
   work, and *Start task…* chooses a workflow, `builtin:issue` first, and starts a task on it. An
   older build that rewrites the issues file forgets the holds.
+- *Start task…* can mark the issue done when its run succeeds: *Mark done when the run succeeds*,
+  off unless ticked, is kept on the task, so a Retry, a Resume and a next run carry it. An issue a
+  forge closes goes to *In review* instead, ticked or not, and reads *Done* once the forge closes
+  it. An issue in review whose pull request merged offers *Mark done*. A task a board, a schedule
+  or a tool starts never closes its issue; an older build that rewrites the tasks file forgets the
+  choice.
 
 ### Hosts
 
