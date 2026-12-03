@@ -176,18 +176,20 @@ macro_rules! a_box {
             fn observe<T: 'static>(
                 &self,
                 cx: &mut Context<T>,
-                mut changed: impl FnMut(&mut T, &mut Context<T>) + 'static,
+                mut changed: impl FnMut(&mut T, &Self, &mut Context<T>) + 'static,
             ) -> Subscription {
-                cx.observe(&self.0, move |this, _, cx| changed(this, cx))
+                cx.observe(&self.0, move |this, entity, cx| changed(this, &Self(entity), cx))
             }
 
             fn observe_in<T: 'static>(
                 &self,
                 window: &mut Window,
                 cx: &mut Context<T>,
-                mut changed: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+                mut changed: impl FnMut(&mut T, &Self, &mut Window, &mut Context<T>) + 'static,
             ) -> Subscription {
-                cx.observe_in(&self.0, window, move |this, _, window, cx| changed(this, window, cx))
+                cx.observe_in(&self.0, window, move |this, entity, window, cx| {
+                    changed(this, &Self(entity), window, cx)
+                })
             }
         }
     };
@@ -301,19 +303,21 @@ impl super::Typed for CodeBuffer {
     fn observe<T: 'static>(
         &self,
         cx: &mut Context<T>,
-        mut changed: impl FnMut(&mut T, &mut Context<T>) + 'static,
+        mut changed: impl FnMut(&mut T, &Self, &mut Context<T>) + 'static,
     ) -> Subscription {
-        cx.observe(&self.0, move |this, _, cx| changed(this, cx))
+        cx.observe(&self.0, move |this, entity, cx| {
+            changed(this, &Self(entity), cx)
+        })
     }
 
     fn observe_in<T: 'static>(
         &self,
         window: &mut Window,
         cx: &mut Context<T>,
-        mut changed: impl FnMut(&mut T, &mut Window, &mut Context<T>) + 'static,
+        mut changed: impl FnMut(&mut T, &Self, &mut Window, &mut Context<T>) + 'static,
     ) -> Subscription {
-        cx.observe_in(&self.0, window, move |this, _, window, cx| {
-            changed(this, window, cx)
+        cx.observe_in(&self.0, window, move |this, entity, window, cx| {
+            changed(this, &Self(entity), window, cx)
         })
     }
 }

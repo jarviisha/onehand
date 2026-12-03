@@ -101,3 +101,23 @@ fn a_code_buffer_keeps_its_text(cx: &mut TestAppContext) {
         })
     });
 }
+
+/// A box read as it is typed, its subscription let go, is released once
+/// nothing else holds it: the watch never keeps the box alive by itself.
+#[gpui::test]
+fn a_watched_box_is_released_when_dropped(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (heard, cx) = cx.add_window_view(|_, _| Heard::default());
+    let weak = cx.update(|window, cx| {
+        heard.update(cx, |_, cx| {
+            let line = TextBox::new(window, cx, |b| b);
+            on_typed(&line, cx, |_: &mut Heard, _, _| {}).detach();
+            line.0.downgrade()
+        })
+    });
+    cx.run_until_parked();
+    assert!(
+        weak.upgrade().is_none(),
+        "the box outlived every handle to it"
+    );
+}

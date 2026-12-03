@@ -221,11 +221,12 @@ pub trait Typed: Clone + 'static {
     /// What the box holds now, a word an input method is composing included.
     fn typed(&self, cx: &App) -> Typing;
 
-    /// Call `changed` whenever the box notifies.
+    /// Call `changed` whenever the box notifies, with the box. The watch
+    /// holds the box only weakly, so it never keeps a dropped box alive.
     fn observe<T: 'static>(
         &self,
         cx: &mut gpui::Context<T>,
-        changed: impl FnMut(&mut T, &mut gpui::Context<T>) + 'static,
+        changed: impl FnMut(&mut T, &Self, &mut gpui::Context<T>) + 'static,
     ) -> gpui::Subscription;
 
     /// [`Typed::observe`], with the window the box is drawn in.
@@ -233,7 +234,7 @@ pub trait Typed: Clone + 'static {
         &self,
         window: &mut gpui::Window,
         cx: &mut gpui::Context<T>,
-        changed: impl FnMut(&mut T, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
+        changed: impl FnMut(&mut T, &Self, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
     ) -> gpui::Subscription;
 }
 
@@ -249,12 +250,11 @@ pub fn on_typed<T: 'static, B: Typed>(
     typed: impl Fn(&mut T, &B, &mut gpui::Context<T>) + 'static,
 ) -> gpui::Subscription {
     let mut last = field.typed(cx);
-    let watched = field.clone();
-    field.observe(cx, move |this, cx| {
-        let now = watched.typed(cx);
+    field.observe(cx, move |this, field, cx| {
+        let now = field.typed(cx);
         if now != last {
             last = now;
-            typed(this, &watched, cx);
+            typed(this, field, cx);
         }
     })
 }
@@ -267,12 +267,11 @@ pub fn on_typed_in<T: 'static, B: Typed>(
     typed: impl Fn(&mut T, &B, &mut gpui::Window, &mut gpui::Context<T>) + 'static,
 ) -> gpui::Subscription {
     let mut last = field.typed(cx);
-    let watched = field.clone();
-    field.observe_in(window, cx, move |this, window, cx| {
-        let now = watched.typed(cx);
+    field.observe_in(window, cx, move |this, field, window, cx| {
+        let now = field.typed(cx);
         if now != last {
             last = now;
-            typed(this, &watched, window, cx);
+            typed(this, field, window, cx);
         }
     })
 }
