@@ -42,9 +42,6 @@ pub(crate) fn press_continue(approval: &Approval, window: &mut Window, cx: &mut 
     }
 }
 
-/// How tall a review's answer grows before it scrolls, so the buttons that
-/// answer it stay on screen.
-const REVIEW_MAX_H: Rems = rems(28.);
 /// How tall the note sent back stands: a few sentences in view.
 const NOTE_H: Rems = rems(10.);
 
@@ -74,8 +71,8 @@ pub(crate) fn open_review(
         let (title, answer) = (title.clone(), answer.clone());
         dialog
             .close_button(false)
-            // A form's body, so the title and the actions stay in view and
-            // only the answer scrolls in a window too short to hold it.
+            // A form's body: a long answer scrolls under the title, the
+            // actions that answer it kept in view.
             .content(move |content, window, cx| {
                 let body = match answer.trim().is_empty() {
                     true => div()
@@ -98,11 +95,7 @@ pub(crate) fn open_review(
                                 .child(ANSWER_CHANGED),
                         )
                     })
-                    .child(crate::dialogs::scrolled(
-                        "workflow-review-scroll",
-                        REVIEW_MAX_H,
-                        body,
-                    ));
+                    .child(body);
                 content.form("workflow-review-form", title.clone(), column, window, cx)
             })
             .actions(

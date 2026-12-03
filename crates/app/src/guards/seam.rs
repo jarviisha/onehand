@@ -81,8 +81,9 @@ fn members_naming(crates: &[&str]) -> Vec<String> {
 /// The library's items a public signature of the UI crate names: a `pub use`
 /// of a library path, or a public function, trait or type alias naming a
 /// library path or a library item its file imports, or a public field naming
-/// one, a tuple struct's included. A tuple struct's private field, a sealed trait in a private module and the hidden `__private`
-/// module the dock's panel macro expands to are not its surface.
+/// one, a tuple struct's included. A tuple struct's private field, a sealed
+/// trait in a private module and the hidden `__private` module the dock's
+/// panel macro expands to are not its surface.
 ///
 /// A partial check, as every scan here is: an item reached through a
 /// re-exported module, or named in a signature split across lines past its
