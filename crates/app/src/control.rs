@@ -263,7 +263,8 @@ fn perform_now(
             let answer = answer.take();
             cx.spawn(async move |cx| {
                 let tool = Some(onehand_core::task::Origin::Tool);
-                let outcome = start(handle, shell, root, template, brief, None, tool, cx).await;
+                let outcome =
+                    start(handle, shell, root, template, brief, None, tool, false, cx).await;
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }
@@ -282,7 +283,8 @@ fn perform_now(
             let answer = answer.take();
             cx.spawn(async move |cx| {
                 let tool = Some(onehand_core::task::Origin::Tool);
-                let outcome = start_issue(handle, shell, root, template, issue, tool, cx).await;
+                let outcome =
+                    start_issue(handle, shell, root, template, issue, tool, false, cx).await;
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }

@@ -529,8 +529,34 @@ fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
     window.run_until_parked();
     assert!(matches!(
         rig.told.borrow().last(),
-        Some(IssuesEvent::StartTask { root, number: 2, title })
+        Some(IssuesEvent::StartTask { root, number: 2, title, closes_itself: false })
             if *root == rig.project && title == "two"
+    ));
+}
+
+/// An issue a forge closes, linked to the forge its file is kept in step
+/// with, is said so to the shell, whose dialog says the run will not close it.
+#[gpui::test]
+fn start_task_on_an_issue_a_forge_closes_says_so(cx: &mut TestAppContext) {
+    let synced = r##"{"next": 2, "synced_with": "GitHub", "issues": [
+        {"number": 1, "title": "one", "link": {"connector": "GitHub", "key": "6",
+         "reference": "#6", "base": {"title": "", "open": true}}}]}"##;
+    let rig = rig("start-task-forge", synced, ByNumber::new(), &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    let pressed = Pressed::of(Act::StartTask, 1, &doing);
+    window.update(|window, app| {
+        rig.view
+            .update(app, |view, cx| pressed.run(view, window, cx))
+    });
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::StartTask {
+            number: 1,
+            closes_itself: true,
+            ..
+        })
     ));
 }
 

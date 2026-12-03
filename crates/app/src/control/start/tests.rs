@@ -143,6 +143,7 @@ fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext
                 brief(),
                 Some(kept),
                 tool,
+                false,
                 cx,
             )
             .await
@@ -160,6 +161,7 @@ fn a_tools_start_on_an_issue_keeps_the_issue_on_its_task(cx: &mut TestAppContext
         .expect("kept as a task");
     assert_eq!(task.issue(), Some(issue));
     assert!(matches!(task.origin(), Some(Origin::Tool)));
+    assert!(!task.finishes(), "a tool's task never finishes its issue");
     let _ = std::fs::remove_dir_all(dir);
 }
 

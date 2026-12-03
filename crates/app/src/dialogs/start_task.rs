@@ -46,6 +46,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     };
     let (starting, error) = (draft.starting, draft.error.clone());
     let issue = draft.title.clone();
+    let (finishes, closes_itself) = (draft.finishes, draft.closes_itself);
     let (focus, seat) = (draft.focus.clone(), draft.seat.clone());
     let danger = crate::theme::status_ink(cx).danger;
     let weak = cx.entity().downgrade();
@@ -67,6 +68,9 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 let focus = focus.clone();
                 window.defer(cx, move |window, cx| first_control(&focus, window, cx));
             }
+            // Nothing on offer, nothing starts: the tick is locked with it.
+            let locked = starting || blocked.is_some();
+            let tick = finishes_tick(finishes, closes_itself, locked, &weak, cx);
             let (offered, picked, weak) = (offered.clone(), picked.clone(), weak.clone());
             let trigger = onehand_ui::picker(
                 "start-task-workflow-trigger",
@@ -133,6 +137,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 .when_some(about.clone().filter(|a| !a.is_empty()), |form, about| {
                     form.child(div().text_xs().text_color(muted).child(about))
                 })
+                .child(tick)
                 .when_some(
                     error.clone().or(blocked.map(str::to_string)),
                     |form, why| form.child(div().text_xs().text_color(danger).child(why)),
@@ -171,6 +176,40 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .on_close(cx.listener(|shell: &mut Shell, _, _, cx| {
             shell.cancel_start_task(cx);
         }))
+}
+
+/// *Mark done when the run succeeds*, `locked` while no start can be made
+/// or one is on its way; under it, for an issue a forge closes, that the
+/// run will not close it.
+fn finishes_tick(
+    on: bool,
+    closes_itself: bool,
+    locked: bool,
+    weak: &gpui::WeakEntity<Shell>,
+    cx: &App,
+) -> gpui::Div {
+    let weak = weak.clone();
+    let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
+    div()
+        .v_flex()
+        .gap_1()
+        .child(div().h_flex().child(onehand_ui::labelled_toggle(
+            "start-task-finishes",
+            on,
+            "Mark done when the run succeeds",
+            locked,
+            move |on: &bool, _, cx: &mut App| {
+                let on = *on;
+                let _ = weak.update(cx, |shell, cx| shell.tick_start_finishes(on, cx));
+            },
+            cx,
+        )))
+        .when(closes_itself, |tick| {
+            tick.child(div().text_xs().text_color(muted).child(
+                "A forge closes this issue when its pull request merges; the run leaves it in \
+                 review.",
+            ))
+        })
 }
 
 /// Move the keyboard from `body`, which holds it as the dialog opens, to the
