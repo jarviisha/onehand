@@ -595,3 +595,9 @@ the ones that exist. What workflows and tasks do not do is listed at the end of
   hold stays until a person lets it go with *Hand on*. Its window closing does not give it back,
   as that session was the run's, not one *Work here* started. Naming it means the take-over
   waiting for the conversation, or watching that session for it as *Work here* does.
+- **An agent cannot mark an issue's state or leave a note through onehand's tools.** `list_issues`
+  only reads; the state and the notes are a person's to write, or the work that holds the issue's.
+  Writing them from a session means tools that go through the same marks a person's do, which a
+  session's agent has not been given.
+- **`#N` in the composer is not a completion trigger.** Typing `@` or `/` opens a list; an issue
+  is named by its number written out, and nothing offers the project's issues as one is typed.
