@@ -425,6 +425,11 @@ minor bump may break any of them.
   person holds as their own, in the rail and beside any session already on the project, for a
   session's agent as for an outside program, so asking an agent for a new session no longer
   gives a worker refused on its own folder.
+- The rows of the Tasks and Schedules pages, a board and an issue's Work tab are drawn one way:
+  a name cut short is said whole in its tooltip, and Enter or Space opens a row the keyboard is
+  on, a board's task and an issue's task included. A board row waiting on a person keeps its `⋯`
+  beside its answer. Where a row is too narrow, the answers after its first go into its `⋯`
+  rather than squeezing its title away.
 
 ### Remote bridge
 

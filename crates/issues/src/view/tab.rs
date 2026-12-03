@@ -113,6 +113,9 @@ impl IssuesView {
     /// alone, the first press opens the row picked rather than moving, as a
     /// closed issue on the page does.
     fn tab_step(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        // The keys come back to the tab: a row of the issue's Work that held
+        // them leaves the frame with the issue.
+        window.focus(&self.tab_focus, cx);
         let Some(root) = self.root.clone() else {
             return;
         };

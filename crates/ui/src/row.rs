@@ -1,9 +1,11 @@
-//! A list row's surface, a tree's row, and the slot a row's mark stands in.
+//! A list row's surface, a tree's row, the slot a row's mark stands in, and
+//! a name cut where its room ends.
 
 use crate::{chosen_fill, chosen_ink, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, div,
+    App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
@@ -22,6 +24,21 @@ pub fn mark_slot(mark: impl IntoElement) -> Div {
         .items_center()
         .justify_center()
         .child(mark)
+}
+
+/// The name of a thing a person can open or pick, keyed `id`: on one line,
+/// cut where its room ends, and said whole in its tooltip, wrapping where a
+/// long one would run past a narrow window. The caller gives it its share of
+/// the line (`flex_1`, a basis) and its weight; the cut and the tooltip are
+/// this one's.
+pub fn cut_name(id: impl Into<ElementId>, name: impl Into<SharedString>) -> Stateful<Div> {
+    let name = name.into();
+    div()
+        .id(id)
+        .min_w_0()
+        .truncate()
+        .child(name.clone())
+        .tooltip(crate::wrapping_tip(name))
 }
 
 /// A tree's row, as Files and Markdown draw theirs: a list row at

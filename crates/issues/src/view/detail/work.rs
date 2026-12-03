@@ -16,7 +16,8 @@ use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
 use onehand_core::issues::work::{Mark, OnIssue};
 use onehand_core::task::work::{Act, Next, pull_request_said};
-use onehand_ui::{row, status_ink};
+use onehand_ui::status_ink;
+use std::rc::Rc;
 
 /// What a mark says, on hover and to assistive technology.
 pub(crate) fn mark_said(mark: Mark) -> &'static str {
@@ -126,7 +127,11 @@ pub(super) fn count(work: &OnIssue) -> usize {
 /// newest first: its workflow over how it stands, in the words a list of
 /// tasks says it in, and when it last moved, pressed to show the task. The
 /// issue's title is not said again: every task on it carries that.
-pub(super) fn work_list(work: &OnIssue, cx: &mut Context<IssuesView>) -> AnyElement {
+pub(super) fn work_list(
+    work: &OnIssue,
+    focus: &[gpui::FocusHandle],
+    cx: &mut Context<IssuesView>,
+) -> AnyElement {
     let muted = cx.theme().muted_foreground;
     let left_out = work.earlier_left_out;
     let now = onehand_core::issues::now();
@@ -135,42 +140,30 @@ pub(super) fn work_list(work: &OnIssue, cx: &mut Context<IssuesView>) -> AnyElem
         .v_flex()
         .px_4()
         .py_3()
+        // A row's workflow at the chrome's size, as the dock's lists name
+        // theirs.
+        .text_size(onehand_ui::tokens::CHROME_TEXT)
         .children(
             work.in_hand
                 .iter()
                 .chain(&work.earlier)
                 .enumerate()
-                .map(|(i, worked)| {
+                .zip(focus)
+                .map(|((i, worked), focus)| {
                     let task = worked.task.clone();
                     let stands = format!(
                         "{} · {}",
                         worked.work.group.section().heading(),
                         onehand_core::rel_time(now, worked.moved)
                     );
-                    let whole = [worked.workflow.as_str(), stands.as_str()]
-                        .into_iter()
-                        .filter(|part| !part.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                    row(false, cx)
-                        .id(("issue-work", i))
-                        .v_flex()
-                        .gap_0p5()
-                        .py_1p5()
-                        .min_w_0()
-                        .tooltip(onehand_ui::tip(move |window, cx| {
-                            Tooltip::new(whole.clone()).build(window, cx)
-                        }))
-                        .child(
-                            div()
-                                .text_size(onehand_ui::tokens::CHROME_TEXT)
-                                .truncate()
-                                .child(worked.workflow.clone()),
-                        )
-                        .child(div().text_xs().text_color(muted).truncate().child(stands))
-                        .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                    let show: onehand_ui::Press = Rc::new(cx.listener(
+                        move |view: &mut IssuesView, _: &ClickEvent, window, cx| {
                             view.tell_task(task.clone(), Act::ShowTask, window, cx)
-                        }))
+                        },
+                    ));
+                    onehand_ui::named_row(format!("issue-work-{i}"), focus, worked.workflow.clone())
+                        .line(stands)
+                        .opens(show)
                 }),
         )
         .when(left_out > 0, |list| {

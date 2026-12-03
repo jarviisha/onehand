@@ -119,20 +119,12 @@ pub(super) fn issue_row(
             Tooltip::new(said_state).build(window, cx)
         }))
         .child(Icon::new(glyph).small().text_color(hue));
-    let title = issue.title().to_string();
     // The title is what the row is, so it takes weight, as the age does; the
     // reference, the note and the project are context, in the regular weight
     // and the quieter inks.
-    let title = div()
-        .id(("issues-page-title", i))
+    let title = onehand_ui::cut_name(("issues-page-title", i), issue.title().to_string())
         .flex_initial()
-        .min_w_0()
-        .truncate()
-        .font_medium()
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            Tooltip::new(title.clone()).build(window, cx)
-        }))
-        .child(issue.title().to_string());
+        .font_medium();
     let priority = priority(issue.body()).map(|said| {
         let name = priority_name(&said).to_string();
         let said_name = format!("Priority: {name}");

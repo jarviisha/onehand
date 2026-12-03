@@ -28,6 +28,7 @@ use gpui_component::{ActiveTheme as _, StyledExt as _};
 use onehand_core::schedule::{self, Schedule};
 use onehand_ui::Short as _;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// How many schedules the page lists before saying how many more there are.
 const SCHEDULES_SHOWN: usize = 50;
@@ -365,7 +366,7 @@ impl Render for SchedulesPage {
                     .entry(s.id.clone())
                     .or_insert_with(|| cx.focus_handle().tab_stop(true))
                     .clone();
-                schedule_row(&handle, (&focus, i), s, &label, now, cx)
+                schedule_row(&handle, (&focus, i), s, &label, now)
             })
             .collect();
         let empty = rows.is_empty();
@@ -494,20 +495,13 @@ impl SchedulesPage {
 /// One schedule, as a task's row is drawn: its name, then when it runs, its
 /// project and when it runs next, then what its last look said; its switch
 /// at the end. A tab stop, which Enter or Space opens as its words do.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a schedule row and its switch, made by hand, which no shared builder draws"
-)]
 fn schedule_row(
     handle: &Entity<SchedulesPage>,
     (focus, i): (&FocusHandle, usize),
     s: &Schedule,
     project: &SharedString,
     now: u64,
-    cx: &App,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
-    let ink = crate::theme::status_ink(cx);
     let parses = schedule::parse(&s.when).is_ok();
     let next = match (s.on, parses) {
         (false, _) => "off".to_string(),
@@ -529,71 +523,33 @@ fn schedule_row(
     } else {
         "Switch it on"
     };
-    let ring = cx.theme().ring;
-    let open = {
+    let open: onehand_ui::Press = {
         let (handle, id) = (handle.clone(), s.id.clone());
-        move |window: &mut Window, cx: &mut App| {
+        Rc::new(move |_, window: &mut Window, cx: &mut App| {
             handle.update(cx, |page, cx| page.edit_schedule(&id, window, cx))
-        }
+        })
     };
-    let keyed = open.clone();
-    onehand_ui::row(false, cx)
-        .id(("schedule-row", i))
-        .track_focus(focus)
-        .rounded_none()
-        .border_1()
-        .border_color(gpui::transparent_black())
-        .focus_visible(move |row| row.border_color(ring))
-        // The words open it on a click; this is the keys' way, the row being
-        // what holds them.
-        .on_click(
-            move |event: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                if event.is_keyboard() {
-                    keyed(window, cx);
-                }
-            },
-        )
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .py_1p5()
-        .child(
-            // Pressed, it opens the schedule in the form, as a task's row
-            // opens its task.
-            div()
-                .id(("schedule-open", i))
-                .v_flex()
-                .gap_0p5()
-                .flex_1()
-                .min_w_0()
-                .cursor_pointer()
-                .on_click(move |_, window: &mut Window, cx: &mut App| open(window, cx))
-                .child(div().truncate().child(s.name.clone()))
-                .child(
-                    div()
-                        .text_xs()
-                        .truncate()
-                        .text_color(if parses { muted } else { ink.warning })
-                        .child(line.join(" · ")),
-                )
-                .children(s.said.clone().map(|said| {
-                    div()
-                        .text_xs()
-                        .truncate()
-                        .text_color(ink.warning)
-                        .child(said)
-                })),
-        )
-        // Held to its own width, as the other switches are, and given the
-        // pointer the switch does not set itself. Its name is the row's.
-        .child(
-            div().flex_none().cursor_pointer().child(
-                onehand_ui::toggle(SharedString::from(format!("schedule-on-{}", s.id)), s.on)
-                    .tooltip(tip)
-                    .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
-                        crate::schedules::set_on(&id, *on, window, cx);
-                    }),
-            ),
+    let line = line.join(" · ");
+    let row = onehand_ui::named_row(format!("schedule-row-{i}"), focus, s.name.clone());
+    let row = match parses {
+        true => row.line(line),
+        false => row.line_in(line, onehand_ui::LineInk::Warning),
+    };
+    // Pressed, it opens the schedule in the form, as a task's row opens its
+    // task. Its switch's name is the row's.
+    s.said
+        .clone()
+        .into_iter()
+        .fold(row, |row, said| {
+            row.line_in(said, onehand_ui::LineInk::Warning)
+        })
+        .opens(open)
+        .control(
+            onehand_ui::toggle(SharedString::from(format!("schedule-on-{}", s.id)), s.on)
+                .tooltip(tip)
+                .on_click(move |on: &bool, window: &mut Window, cx: &mut App| {
+                    crate::schedules::set_on(&id, *on, window, cx);
+                }),
         )
         .into_any_element()
 }

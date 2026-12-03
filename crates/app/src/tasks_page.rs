@@ -15,7 +15,6 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
-use gpui_component::menu::ContextMenuExt as _;
 use gpui_component::{ActiveTheme, StyledExt};
 use onehand_core::task::{Group, Section};
 use std::path::{Path, PathBuf};
@@ -408,76 +407,25 @@ fn task_row(
     page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> gpui::AnyElement {
-    let muted = cx.theme().muted_foreground;
     let said = row_said(&row, page);
     let (name, i) = key;
     // A row needing attention keeps its next action drawn: that attention is
     // earned. Every other row shows its actions while it is pointed at.
     let earned = row.group.section() == Section::NeedsAttention;
-    let actions = if earned {
-        row_actions(&format!("{name}-{i}"), &row, cx)
-    } else {
-        Vec::new()
-    };
     let acts: Rc<[onehand_ui::RowAct]> = task_acts(&row, false)
         .into_iter()
-        .map(|act| onehand_ui::RowAct::new(act.label(), act.press(&row, cx)))
+        .map(|act| act.row_act(&row, cx).answer(earned))
         .collect();
-    let more = (!acts.is_empty()).then(|| {
-        onehand_ui::row_more(format!("{name}-more-{i}"), "Task actions", acts.clone(), cx)
-    });
-    let group = SharedString::from(format!("{name}-row-{i}"));
     let id = row.id.clone();
-    let keyed = row.id.clone();
-    let ring = cx.theme().ring;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a task's words open it, a hand-made press no shared builder draws"
-    )]
-    let text = div()
-        .id(SharedString::from(format!("{name}-open-{i}")))
-        .v_flex()
-        .gap_0p5()
-        .flex_1()
-        .min_w_0()
-        .child(div().truncate().child(row.title))
-        .child(div().text_xs().text_color(muted).truncate().child(said))
-        .cursor_pointer()
-        .on_click(cx.listener(move |page: &mut TasksPage, _, window, cx| {
+    let open: onehand_ui::Press = Rc::new(cx.listener(
+        move |page: &mut TasksPage, _: &gpui::ClickEvent, window, cx| {
             page.open_from_row(id.clone(), window, cx)
-        }));
-    onehand_ui::row(false, cx)
-        .id(SharedString::from(format!("{name}-task-{i}")))
-        .group(group.clone())
-        .track_focus(focus)
-        .rounded_none()
-        .border_1()
-        .border_color(gpui::transparent_black())
-        .focus_visible(move |row| row.border_color(ring))
-        // The text opens it on a click; this is the keys' way, the row
-        // being what holds them.
-        .on_click(cx.listener(
-            move |page: &mut TasksPage, event: &gpui::ClickEvent, window, cx| {
-                if event.is_keyboard() {
-                    page.open_from_row(keyed.clone(), window, cx);
-                }
-            },
-        ))
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .py_1p5()
-        .child(text)
-        .child(
-            onehand_ui::hover_slot(
-                group,
-                earned,
-                div().h_flex().gap_1().children(actions).children(more),
-            )
-            .focus(focus),
-        )
-        // The library opens no menu for an empty list.
-        .context_menu(move |menu, _, cx| onehand_ui::row_menu_items(menu, &acts, cx))
+        },
+    ));
+    onehand_ui::named_row(format!("{name}-task-{i}"), focus, row.title)
+        .line(said)
+        .opens(open)
+        .acts("Task actions", acts)
         .into_any_element()
 }
 
@@ -544,6 +492,21 @@ impl TaskAct {
         })
     }
 
+    /// This act as a row offers it: in its `⋯` and, where the row waits on
+    /// the person, as a button, which says what it does and why a blocked
+    /// Resume refuses, as [`Self::button`] does.
+    fn row_act(self, row: &Row, cx: &Context<TasksPage>) -> onehand_ui::RowAct {
+        let refused = match self == Self::Resume {
+            true => crate::task::task(&row.id, cx)
+                .and_then(|task| crate::task::resume_refused(&task, cx)),
+            false => None,
+        };
+        onehand_ui::RowAct::new(self.label(), self.press(row, cx))
+            .tip(self.tooltip())
+            .refuses(refused)
+            .loading(self == Self::Stop && row.stopping)
+    }
+
     /// The act as a quiet button keyed by `key`.
     pub(super) fn button(
         self,
@@ -604,15 +567,6 @@ pub(crate) fn task_acts(row: &Row, retry_finished: bool) -> Vec<TaskAct> {
         }
     }
     acts
-}
-
-/// What can be done with the task `row` from a row, keyed by `key`: each a
-/// quiet button.
-fn row_actions(key: &str, row: &Row, cx: &mut Context<TasksPage>) -> Vec<gpui::AnyElement> {
-    task_acts(row, false)
-        .into_iter()
-        .map(|act| act.button(key, row, cx).quiet(cx).into_any_element())
-        .collect()
 }
 
 /// *Open session* on the session `row` runs in, if it has one.

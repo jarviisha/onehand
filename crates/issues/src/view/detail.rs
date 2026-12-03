@@ -39,6 +39,8 @@ const CODE_INSET: Rems = rems(0.75);
 pub(super) struct Doing {
     /// The tasks that work the issue.
     pub(super) work: OnIssue,
+    /// Its rows' focus, in the order they are listed.
+    pub(super) work_focus: Vec<gpui::FocusHandle>,
     /// The pull request of the task in hand, as read, when it has been asked
     /// for.
     pub(super) pr: Option<PrRead>,
@@ -262,7 +264,9 @@ pub(super) fn issue_view(
             })
             .children(body.and_then(|(_, files)| referenced(files, cx))),
         IssueTab::Activity => div().v_flex().child(activity(issue, cx)),
-        IssueTab::Work => div().v_flex().child(work::work_list(&doing.work, cx)),
+        IssueTab::Work => div()
+            .v_flex()
+            .child(work::work_list(&doing.work, &doing.work_focus, cx)),
     };
 
     // Under the trail everything scrolls as one, so a long title never pins

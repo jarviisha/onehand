@@ -117,7 +117,8 @@ The neutral inks of T-04, on a neutral surface:
   minimum and grows to fit its lines at shared padding and leading, never clipping to that
   height. Multi-line variants align their primary labels and second lines across peers.
 - Checked by: tests `a_project_row_stays_inside_the_rail`,
-  `every_history_row_keeps_its_height_and_its_trailing_slot` for one height; look for a
+  `every_history_row_keeps_its_height_and_its_trailing_slot` for one height,
+  `a_row_grows_for_each_line_and_never_wraps_one` for the growth; look for a
   second line.
 
 ### Control sizes
@@ -257,7 +258,8 @@ large or its list overfull. Each came from a fault seen in the app.
   `a_long_page_title_leaves_its_actions_in_place`,
   `a_long_project_name_truncates_and_its_tail_keeps_its_width`,
   `a_long_task_title_stays_inside_its_column`,
-  `the_heads_place_stays_on_one_line_beside_its_actions`.
+  `the_heads_place_stays_on_one_line_beside_its_actions`,
+  `a_long_title_is_cut_and_the_rows_end_keeps_its_place`.
 
 #### L-05 A control with a fixed place keeps it
 
@@ -287,7 +289,8 @@ large or its list overfull. Each came from a fault seen in the app.
   answers wrap onto a second line whole before a label is cut.
 - Checked by: tests `a_cards_answers_as_worded_stand_on_one_line`,
   `a_question_cards_answers_as_worded_stand_on_one_line`,
-  `the_composers_controls_stay_inside_their_boxes`; for the exception,
+  `the_composers_controls_stay_inside_their_boxes`,
+  `answers_give_way_last_first_and_whole_before_the_title_does`; for the exception,
   `answers_that_do_not_fit_wrap_whole`, `answers_worded_long_wrap_whole`.
 
 #### L-08 The last item stands off its container's end
@@ -872,7 +875,8 @@ Keyboard focus and its ring are T-24.
   (K-24).
 - Unless: a drag whose result another control gives as well (a menu's *Move to…*) needs no
   key of its own.
-- Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
+- Checked by: test `enter_and_space_open_the_row_the_keyboard_holds` for the rows `named_row`
+  draws; review; `docs/known-gaps.md` lists where it does not hold yet.
 
 ### Words
 

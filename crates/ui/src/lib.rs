@@ -22,6 +22,7 @@ mod icon;
 mod ink;
 mod list_detail;
 mod menu;
+mod named_row;
 mod notice;
 mod page;
 mod prose;
@@ -58,12 +59,13 @@ pub use menu::{
     key_hint, menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
     split_action,
 };
+pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::worktree::removal::Process;
 pub use page::{page_head, page_search, page_top, surface_title};
 pub use prose::{no_code_label, unedged_code};
 pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};
-pub use row::{mark_slot, row, tree_row};
+pub use row::{cut_name, mark_slot, row, tree_row};
 pub use row_actions::{HoverSlot, Press, RowAct, hover_slot, row_menu_items, row_more};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
@@ -75,4 +77,4 @@ pub use tabs::{
     unmeasured,
 };
 pub use toggle::{Locked, labelled_toggle, toggle};
-pub use tooltip::{put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub use tooltip::{lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};
