@@ -3,7 +3,6 @@
 //! `onehand_core::claude_plugins::drive::PluginsDrive`'s; what lives here is
 //! carrying its reads and changes off the UI loop, and the drawing.
 
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, ParentElement, Render, SharedString,
@@ -415,9 +414,11 @@ impl PluginsView {
                             cx,
                         ));
                     }
-                    if cut > 0 {
-                        rows.push(note(format!("{cut} more not shown"), cx));
-                    }
+                    rows.extend(
+                        onehand_ui::Cut::more(cut)
+                            .words()
+                            .map(|words| note(words, cx)),
+                    );
                     (self.installed_controls(&installed_query, catalog, cx), rows)
                 }
                 Tab::Marketplace => {
@@ -448,9 +449,12 @@ impl PluginsView {
                             cx,
                         ));
                     }
-                    if cut > 0 {
-                        rows.push(note(format!("{cut} more not shown; narrow the search"), cx));
-                    }
+                    rows.extend(
+                        onehand_ui::Cut::more(cut)
+                            .hint("narrow the search")
+                            .words()
+                            .map(|words| note(words, cx)),
+                    );
                     (self.market_controls(&query, catalog, cx), rows)
                 }
             };
@@ -481,13 +485,7 @@ impl PluginsView {
                             .border_1()
                             .border_color(cx.palette().border)
                             .overflow_hidden()
-                            .children(rows.into_iter().enumerate().map(|(i, row)| {
-                                div()
-                                    .when(i > 0, |row| {
-                                        row.border_t_1().border_color(cx.palette().border)
-                                    })
-                                    .child(row)
-                            })),
+                            .child(onehand_ui::ruled(rows, cx)),
                     ),
             )
             // What is happening, while it happens, and what waits on a

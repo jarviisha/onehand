@@ -14,7 +14,7 @@ mod when;
 gpui::actions!(schedules_page, [CloseScheduleForm]);
 
 use crate::controls::Refuses as _;
-use crate::page_parts::{page_card, page_head, page_top, ruled};
+use crate::page_parts::{page_head, page_top};
 use crate::state::Shared;
 use draft::ScheduleDraft;
 use gpui::prelude::FluentBuilder as _;
@@ -25,7 +25,6 @@ use gpui::{
 };
 use onehand_core::schedule::{self, Schedule};
 use onehand_ui::Layout as _;
-use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -286,14 +285,9 @@ impl Render for SchedulesPage {
             // and says why on hover.
             let problems = draft.problems(cx);
             let say = !problems.is_empty() && (draft.original.is_some() || draft.dirty(cx));
-            let bar = say.then(|| {
-                crate::page_parts::foot_bar(
-                    onehand_ui::Icon::TriangleAlert,
-                    crate::theme::status_ink(cx).danger,
-                    problems,
-                    cx,
-                )
-            });
+            let bar = say
+                .then(|| onehand_ui::problems_bar(problems, cx))
+                .flatten();
             return div()
                 .key_context("SchedulesPage")
                 .track_focus(&self.focus_handle)
@@ -369,8 +363,6 @@ impl Render for SchedulesPage {
                 schedule_row(&handle, (&focus, i), s, &label, now)
             })
             .collect();
-        let empty = rows.is_empty();
-        let meta = crate::theme::meta_ink(cx);
         // Before the first read, waiting; a read that failed, said here.
         let read = crate::schedules::read(cx);
         let narrowed = self.filter.is_some();
@@ -379,37 +371,23 @@ impl Render for SchedulesPage {
         // then, and the list waits for it to have stood its least.
         let wait = onehand_ui::wait::line("schedules-reading", read.is_none(), cx);
         let reading = wait != onehand_ui::wait::Line::Done;
-        let empty = empty && !reading;
         let rows = if reading { Vec::new() } else { rows };
-        let list = page_card("Schedules", Some(mine.len()), None, cx)
-            .when(reading, |card| {
-                card.child(
-                    div()
-                        .text_xs()
-                        .text_color(meta)
-                        .when(wait == onehand_ui::wait::Line::Due, |line| line.invisible())
-                        .child("Reading the schedules…"),
-                )
-            })
+        let list = onehand_ui::list_box("Schedules")
+            .count(mine.len())
             .when_some(read.and_then(Result::err), |card, why| {
-                card.child(
-                    div()
-                        .text_xs()
-                        .text_color(crate::theme::status_ink(cx).warning)
-                        .child(format!("The schedules could not be read: {why}")),
-                )
+                card.failed(format!("The schedules could not be read: {why}"))
             })
-            .when(empty && !narrowed, |card| card.child(nothing_yet(cx)))
-            .when(empty && narrowed, |card| {
-                card.child(div().text_xs().text_color(meta).child("No schedules match"))
+            .rows(rows)
+            .empty(match narrowed {
+                true => "No schedules match".to_string(),
+                false => format!("No schedules yet, kept in {}", schedule::path().display()),
             })
-            .when(!empty, |card| card.child(ruled(rows, cx)))
-            .when(left_out > 0, |card| {
-                card.child(
+            .cut(onehand_ui::Cut::more(left_out))
+            .when(reading, |card| {
+                card.waiting(
                     div()
-                        .text_xs()
-                        .text_color(meta)
-                        .child(format!("{left_out} more not shown")),
+                        .when(wait == onehand_ui::wait::Line::Due, |line| line.invisible())
+                        .child(onehand_ui::waiting_line("Reading the schedules…", cx)),
                 )
             });
 
@@ -558,18 +536,3 @@ fn schedule_row(
 /// What a schedule is for: the Schedules page's line under its name, and a
 /// new schedule's while it has nothing of its own to say.
 const SCHEDULES_ARE_FOR: &str = "Start tasks on a cadence you choose";
-
-fn nothing_yet(cx: &App) -> impl IntoElement + use<> {
-    div()
-        .h_flex()
-        .flex_wrap()
-        .gap_1()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child("No schedules yet, kept in")
-        .child(
-            div()
-                .font_family(cx.palette().mono_font_family.clone())
-                .child(schedule::path().display().to_string()),
-        )
-}

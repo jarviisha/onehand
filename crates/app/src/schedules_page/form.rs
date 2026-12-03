@@ -87,19 +87,11 @@ pub(super) fn head(
                     .quiet_icon(false, cx)
                     .icon(Icon::Ellipsis)
                     .named("More"),
-                move |menu, _, cx| {
+                move |menu, _, _| {
                     let handle = handle.clone();
-                    let danger = crate::theme::status_ink(cx).danger;
-                    menu.item(
-                        crate::controls::menu_row(move |_, _| {
-                            div().text_color(danger).child("Delete…")
-                        })
-                        .on_click(
-                            move |_, window: &mut Window, cx: &mut App| {
-                                handle.update(cx, |page, cx| page.confirm_delete(window, cx))
-                            },
-                        ),
-                    )
+                    menu.removal("Delete…", move |_, window: &mut Window, cx: &mut App| {
+                        handle.update(cx, |page, cx| page.confirm_delete(window, cx))
+                    })
                 },
             )
             .into_any_element(),

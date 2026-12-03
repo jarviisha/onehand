@@ -1112,3 +1112,31 @@ fn a_step_session_opens_on_its_named_agent_or_says_why_not(cx: &mut gpui::TestAp
     });
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The keyboard is never left on what is not drawn: a row that held it and
+/// is gone in the next frame (a session ended, a list narrowed) hands it
+/// back to the conversation.
+#[gpui::test]
+fn a_kept_handle_past_the_list_is_not_drawn(cx: &mut gpui::TestAppContext) {
+    let dir = crate::shell::rig::folder("focus-not-drawn");
+    let (_, shell, cx) =
+        crate::shell::rig::shell(cx, dir.join("tasks"), vec![crate::shell::rig::nowhere()]);
+    cx.run_until_parked();
+    // The keyboard on something drawn, as it is while a person works.
+    cx.update(|window, cx| {
+        let chat = shell.read(cx).chat.clone();
+        chat.update(cx, |pane, cx| pane.reclaim_focus(window, cx));
+    });
+    cx.run_until_parked();
+    // A row's handle, kept, whose row is no longer drawn.
+    let gone = cx.update(|_, cx| cx.focus_handle().tab_stop(true));
+    cx.update(|window, cx| gone.focus(window, cx));
+    cx.run_until_parked();
+    let held = cx.update(|window, cx| window.focused(cx));
+    assert!(held.is_some(), "the keyboard went nowhere");
+    assert!(
+        held.as_ref() != Some(&gone),
+        "the keyboard stays on a row that is not drawn"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

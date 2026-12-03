@@ -453,16 +453,10 @@ fn rows(
         }))
         // The cap is core's, and a tree that silently stops is a tree the user
         // thinks they have seen all of.
-        .when(left_out > 0, |tree| {
-            tree.child(
-                div()
-                    .pl(tokens::ROW_INSET)
-                    .py_1()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("{left_out} more not shown")),
-            )
-        });
+        .children(
+            onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx)
+                .map(|line| div().pl(tokens::ROW_INSET).py_1().child(line)),
+        );
     div()
         .id("file-tree")
         .size_full()

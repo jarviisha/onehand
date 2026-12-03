@@ -10,7 +10,6 @@ use gpui::{
     AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
 };
-use gpui_component::ActiveTheme as _;
 use std::rc::Rc;
 
 /// What a press on a row's act runs.
@@ -81,8 +80,7 @@ impl RowAct {
 }
 
 /// `acts` as rows of `menu`, a removal parted from the rest by a separator.
-pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct], cx: &App) -> crate::Menu {
-    let danger = cx.theme().danger;
+pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct]) -> crate::Menu {
     for (i, act) in acts.iter().enumerate() {
         let press = act.press.clone();
         let label = act.label.clone();
@@ -96,7 +94,7 @@ pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct], cx: &App) -> crate
             continue;
         }
         let item = match act.danger {
-            true => crate::menu_row(move |_, _| div().text_color(danger).child(label.clone())),
+            true => crate::menu_row(move |_, cx| crate::menu::removal_words(label.clone(), cx)),
             false => crate::menu_item(label),
         };
         menu = menu.item(item.on_click(move |event, window, cx| press(event, window, cx)));
@@ -122,7 +120,7 @@ pub fn row_more(
             .short_icon()
             .icon(crate::Icon::Ellipsis)
             .named(name),
-        move |menu, _, cx| row_menu_items(menu, &acts, cx),
+        move |menu, _, _| row_menu_items(menu, &acts),
     )
 }
 

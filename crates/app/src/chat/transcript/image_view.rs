@@ -15,20 +15,17 @@ use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
 use std::path::PathBuf;
 
-/// How wide the dialog opens, as the code view does.
-const IMAGE_VIEW_W: Rems = rems(60.);
 /// How tall the picture stands in it; a taller one is scaled to fit.
 const IMAGE_VIEW_MAX_H: Rems = rems(36.);
 
 /// Put the picture at `path` up whole, under its `name`.
 pub(in crate::chat) fn open(path: PathBuf, name: SharedString, window: &mut Window, cx: &mut App) {
-    let width = crate::dialogs::width_in(window, IMAGE_VIEW_W);
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let ink = cx.palette().muted_foreground;
         dialog
-            .w(width)
+            .size(onehand_ui::DialogSize::Viewer, window)
             .close_button(false)
-            .child(crate::dialogs::title_row(name.clone(), cx))
+            .titled(name.clone(), cx)
             .child(
                 div()
                     .id("image-view")
@@ -51,14 +48,12 @@ pub(in crate::chat) fn open(path: PathBuf, name: SharedString, window: &mut Wind
                             }),
                     ),
             )
-            .footer(
-                crate::dialogs::footer_row().justify_end().child(
-                    crate::controls::action("image-view-close")
-                        .short()
-                        .quiet(cx)
-                        .label("Close")
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                ),
-            )
+            .actions(onehand_ui::dialog_actions(
+                crate::controls::action("image-view-close")
+                    .short()
+                    .quiet(cx)
+                    .label("Close")
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            ))
     });
 }

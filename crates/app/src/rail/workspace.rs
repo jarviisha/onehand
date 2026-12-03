@@ -100,14 +100,7 @@ pub(super) fn workspace_menu(
             );
         }
         let left_out = recents.len().saturating_sub(MENU_CAP);
-        if left_out > 0 {
-            menu = menu.item(crate::controls::menu_still(move |_, _| {
-                div()
-                    .text_xs()
-                    .text_color(detail)
-                    .child(format!("{left_out} more not shown"))
-            }));
-        }
+        menu = menu.cut(&onehand_ui::Cut::more(left_out));
         let new = shell.clone();
         menu.separator()
             .item(crate::controls::menu_item("New workspace…").on_click(
@@ -297,9 +290,7 @@ fn new_session_menu(
                     },
                 ));
             }
-            if let Some(more) = crate::projects::more_not_shown(worktrees.len()) {
-                menu = menu.item(crate::controls::menu_label(more));
-            }
+            menu = menu.cut(&crate::projects::worktrees_cut(worktrees.len()));
         }
         let Some(root) = target.or(projects.first().map(|(idx, _)| *idx)) else {
             return menu;

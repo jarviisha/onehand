@@ -8,7 +8,6 @@ use crate::shell::Shell;
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, div};
 use onehand_core::workspace::RoutedCommand;
 use onehand_ui::Layout;
-use onehand_ui::Paint;
 use onehand_ui::{Short as _, ShortIcon as _};
 use std::path::Path;
 
@@ -36,8 +35,6 @@ pub(super) fn routed_commands(
     routes: &[RoutedCommand],
     cx: &App,
 ) -> AnyElement {
-    let ink = crate::theme::status_ink(cx);
-    let muted = cx.palette().muted_foreground;
     let more = routes.len().saturating_sub(ROUTES_SHOWN);
     let rows: Vec<AnyElement> = routes
         .iter()
@@ -68,8 +65,7 @@ pub(super) fn routed_commands(
                     .child(
                         crate::controls::action(("remove-route", idx))
                             .short()
-                            .secondary()
-                            .text_color(ink.danger)
+                            .removes(cx)
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {
@@ -87,7 +83,6 @@ pub(super) fn routed_commands(
             .into_any_element()
         })
         .collect();
-    let said = |line: String| div().text_xs().text_color(muted).child(line);
     let (add, add_root) = (handle.clone(), root.to_path_buf());
     onehand_ui::field(
         "Routed commands",
@@ -98,8 +93,12 @@ pub(super) fn routed_commands(
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children((more > 0).then(|| said(format!("{more} more not shown"))))
-            .children(routes.is_empty().then(|| said("No routed commands".into())))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
+            .children(
+                routes
+                    .is_empty()
+                    .then(|| onehand_ui::meta_line("No routed commands", cx)),
+            )
             .child(
                 div().h_flex().child(
                     crate::controls::action("add-route")

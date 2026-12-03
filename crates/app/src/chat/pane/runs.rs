@@ -372,17 +372,7 @@ impl ChatPane {
                 false => Vec::new(),
                 true => {
                     let over = strip.sections.len().saturating_sub(CLUSTER_SECTIONS);
-                    (over > 0)
-                        .then(|| {
-                            div()
-                                .text_xs()
-                                .text_color(crate::theme::meta_ink(cx))
-                                .child(match over {
-                                    1 => "1 earlier row not shown".to_string(),
-                                    n => format!("{n} earlier rows not shown"),
-                                })
-                                .into_any_element()
-                        })
+                    onehand_ui::cut_line(&onehand_ui::Cut::earlier(over).of(ROWS).above(), cx)
                         .into_iter()
                         .chain(strip.sections[over..].iter().map(|section| {
                             self.section_element(section, session, room, window, cx)
@@ -588,3 +578,6 @@ fn column(lead: Rems, margin: Rems, content: Vec<gpui::AnyElement>) -> gpui::Div
                 .children(content),
         )
 }
+
+/// What the run strip lists, as its cap names them.
+const ROWS: onehand_ui::Noun = onehand_ui::Noun::new("row", "rows");

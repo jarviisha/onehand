@@ -18,6 +18,23 @@ use gpui::{
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 use std::rc::Rc;
 
+/// The least the name keeps before the badges beside it give way: enough of
+/// its start to tell it from its neighbours.
+const TITLE_LEAST: gpui::Rems = gpui::rems(5.);
+
+/// How much faster than one another the badges and the facts shrink. The
+/// name stands on a basis of none, growing into the room, so it gives up its
+/// room first, down to its least; past that, flex shares the shortfall by
+/// each part's factor times its width, so the badges give way all but whole
+/// before the facts do.
+const GIVES_FIRST: f32 = 1e3;
+
+/// What a hover over the row says: the caller's words, or the name whole,
+/// since the row cuts its name where its room ends.
+fn hover_words(tip: Option<SharedString>, title: &SharedString) -> SharedString {
+    tip.unwrap_or_else(|| title.clone())
+}
+
 /// A row pressed whole, keyed `name`, a tab stop on `focus`, its name
 /// `title`. Its parts mark themselves for a test as `name` (the row),
 /// `{name}-title`, `{name}-facts` and `{name}-slot`.
@@ -31,6 +48,8 @@ pub fn lead_row(
         focus: focus.clone(),
         title: title.into(),
         lead: None,
+        lead_words: None,
+        badges: Vec::new(),
         facts: None,
         tip: None,
         opens: None,
@@ -45,6 +64,8 @@ pub struct LeadRow {
     focus: FocusHandle,
     title: SharedString,
     lead: Option<AnyElement>,
+    lead_words: Option<SharedString>,
+    badges: Vec<crate::Badge>,
     facts: Option<AnyElement>,
     tip: Option<SharedString>,
     opens: Option<Press>,
@@ -58,13 +79,28 @@ impl LeadRow {
         self
     }
 
+    /// A short word leading it (how long ago, *2m*; its number, *#12*), in a
+    /// column of its own, so the names down a list start on one edge.
+    pub fn lead_words(mut self, words: impl Into<SharedString>) -> Self {
+        self.lead_words = Some(words.into());
+        self
+    }
+
+    /// Its badges (its labels), between its name and its facts. Where the
+    /// row is too narrow for them and the name's least, the last give way
+    /// first, each left out whole.
+    pub fn badges(mut self, badges: impl IntoIterator<Item = crate::Badge>) -> Self {
+        self.badges.extend(badges);
+        self
+    }
+
     /// What to know about it, at its line's end in the meta size, kept whole.
     pub fn facts(mut self, facts: impl IntoElement) -> Self {
         self.facts = Some(facts.into_any_element());
         self
     }
 
-    /// What a hover over it says.
+    /// What a hover over it says, in place of its name whole.
     pub fn tip(mut self, words: impl Into<SharedString>) -> Self {
         self.tip = Some(words.into());
         self
@@ -98,6 +134,8 @@ impl RenderOnce for LeadRow {
             focus,
             title,
             lead,
+            lead_words,
+            badges,
             facts,
             tip,
             opens,
@@ -109,21 +147,66 @@ impl RenderOnce for LeadRow {
             let name = name.clone();
             move || format!("{name}-{part}")
         };
+        let lead = lead.or_else(|| {
+            lead_words.map(|words| {
+                div()
+                    .w(crate::tokens::ROW_LEAD_W)
+                    .whitespace_nowrap()
+                    .text_xs()
+                    .text_color(crate::meta_ink(cx))
+                    .child(words)
+                    .into_any_element()
+            })
+        });
+        let title_words = title.clone();
         let title = div()
             .debug_selector(marked("title"))
             .flex_1()
-            .min_w_0()
+            .min_w(TITLE_LEAST)
             .truncate()
             .child(title);
-        let facts = facts.map(|facts| {
+        // Once the name is down to its least, the badges give way: they
+        // shrink all but whole before the facts do, and each one the strip
+        // cannot hold whole is left out of the frame.
+        let badges = (!badges.is_empty()).then(|| {
+            let strip = crate::whole::StripBounds::default();
             div()
-                .debug_selector(marked("facts"))
-                .flex_none()
+                .debug_selector(marked("badges"))
+                .relative()
+                .flex_shrink(GIVES_FIRST * GIVES_FIRST)
+                .min_w_0()
+                .overflow_hidden()
                 .h_flex()
                 .gap_1()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(facts)
+                .child(crate::whole::strip_bounds(strip.clone()))
+                .children(
+                    badges
+                        .into_iter()
+                        .map(|badge| crate::whole::whole_still(strip.clone(), badge)),
+                )
+        });
+        // The facts keep their whole width or go whole: they give way after
+        // the badges, the name keeping its least.
+        let facts = facts.map(|facts| {
+            let strip = crate::whole::StripBounds::default();
+            div()
+                .relative()
+                .flex_shrink(GIVES_FIRST)
+                .min_w_0()
+                .overflow_hidden()
+                .h_flex()
+                .child(crate::whole::strip_bounds(strip.clone()))
+                .child(crate::whole::whole_still(
+                    strip,
+                    div()
+                        .debug_selector(marked("facts"))
+                        .h_flex()
+                        .gap_1()
+                        .whitespace_nowrap()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(facts),
+                ))
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
         let slot = acts.map(|(what, acts)| {
@@ -159,9 +242,10 @@ impl RenderOnce for LeadRow {
             .w_full()
             .children(lead.map(|lead| div().flex_none().child(lead)))
             .child(title)
+            .children(badges)
             .children(facts)
             .children(slot)
-            .when_some(tip, |row, tip| row.tooltip(crate::wrapping_tip(tip)))
+            .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))
             .when_some(opens, |row, open| {
                 let on_enter = open.clone();
                 row.cursor_pointer()
@@ -171,8 +255,8 @@ impl RenderOnce for LeadRow {
                     })
             });
         match menu {
-            Some(acts) => crate::ContextMenu::context_menu(surface, move |menu, _, cx| {
-                row_menu_items(menu, &acts, cx)
+            Some(acts) => crate::ContextMenu::context_menu(surface, move |menu, _, _| {
+                row_menu_items(menu, &acts)
             }),
             None => surface.into_any_element(),
         }

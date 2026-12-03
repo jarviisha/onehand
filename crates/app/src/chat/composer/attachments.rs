@@ -1,4 +1,4 @@
-use super::popup::{edge_scrolled, more_text, popup_header, popup_surface};
+use super::popup::{edge_scrolled, more_slot, popup_header, popup_surface};
 use super::{Composer, ComposerEvent, Overlay};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
@@ -362,13 +362,10 @@ impl Composer {
                 )
                 .when(cut && !lists_all, |tray| {
                     let left = self.attachments.len().saturating_sub(MAX_TRAY_CHIPS);
-                    tray.children((left > 0).then(|| {
-                        div()
-                            .flex_none()
-                            .text_xs()
-                            .text_color(cx.palette().muted_foreground)
-                            .child(format!("{left} more not shown"))
-                    }))
+                    tray.children(
+                        onehand_ui::cut_line(&onehand_ui::Cut::more(left), cx)
+                            .map(|line| div().flex_none().child(line)),
+                    )
                 })
                 .when(cut && lists_all, |tray| {
                     tray.child(
@@ -484,9 +481,12 @@ impl Composer {
             // Under the list, where the rows it stands for would be: it only
             // exists once there are more attachments than the manager draws.
             .when(hidden > 0, |popup| {
-                popup.child(more_text(cx).child(format!(
-                    "{hidden} more; remove visible items to reveal them"
-                )))
+                popup.child(more_slot(
+                    onehand_ui::Cut::more(hidden)
+                        .hint("remove visible items to reveal them")
+                        .words(),
+                    cx,
+                ))
             })
     }
 }

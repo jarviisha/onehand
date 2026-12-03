@@ -88,66 +88,121 @@ fn members_naming(crates: &[&str]) -> Vec<String> {
 /// re-exported module, or named in a signature split across lines past its
 /// first, is not seen.
 fn library_items_exposed_by_ui() -> Vec<String> {
-    const LIBRARY: &[&str] = &["gpui_component::", "gpui_base::", "gpui_kit_assets::"];
     let mut out = Vec::new();
     for (path, text) in ui_sources() {
         if !path.contains("/crates/ui/src/") || path.ends_with("tests.rs") {
             continue;
         }
-        let mut imported = Vec::new();
-        for statement in text.split(';') {
-            let statement = statement.trim();
-            let Some(body) = LIBRARY.iter().find_map(|lib| {
-                statement
-                    .strip_prefix("use ")
-                    .and_then(|s| s.strip_prefix(*lib))
-            }) else {
-                continue;
+        out.extend(
+            exposed_in(&text)
+                .into_iter()
+                .map(|code| format!("{path}: {code}")),
+        );
+    }
+    out
+}
+
+/// The lines of one source that put a library item on the UI crate's
+/// surface: a public signature or a public field naming one. An impl of a
+/// library trait, or for a library type, is not surface: no crate but this
+/// one can name the library to call it.
+fn exposed_in(text: &str) -> Vec<String> {
+    const LIBRARY: &[&str] = &["gpui_component::", "gpui_base::", "gpui_kit_assets::"];
+    let mut out = Vec::new();
+    let mut imported = Vec::new();
+    for statement in text.split(';') {
+        let statement = statement.trim();
+        let Some(body) = LIBRARY.iter().find_map(|lib| {
+            statement
+                .strip_prefix("use ")
+                .and_then(|s| s.strip_prefix(*lib))
+        }) else {
+            continue;
+        };
+        // `X as Y` brings `Y` in, and `X as _` nothing.
+        let words: Vec<&str> = body
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|w| !w.is_empty())
+            .collect();
+        let mut i = 0;
+        while i < words.len() {
+            let (name, step) = match words.get(i + 1) {
+                Some(&"as") => (words.get(i + 2).copied().unwrap_or("_"), 3),
+                _ => (words[i], 1),
             };
-            for word in body.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
-                if word.starts_with(|c: char| c.is_ascii_uppercase()) {
-                    imported.push(word.to_string());
-                }
+            if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                imported.push(name.to_string());
             }
-            // `X as _` brings no name in.
-            imported.retain(|name| !body.contains(&format!("{name} as _")));
+            i += step;
         }
-        let mut in_private = false;
-        for line in text.lines() {
-            let code = line.trim_start();
-            if code.starts_with("mod private") || code.starts_with("pub mod __private") {
-                in_private = true;
-            }
-            if in_private && line.starts_with('}') {
-                in_private = false;
-                continue;
-            }
-            if in_private {
-                continue;
-            }
-            let public = [
-                "pub fn ",
-                "pub trait ",
-                "pub type ",
-                "pub use ",
-                "pub const ",
-            ]
-            .iter()
-            .any(|kind| code.starts_with(kind));
-            if !public || code.starts_with("pub use dock::__private") {
-                continue;
-            }
-            let names_library = LIBRARY.iter().any(|lib| code.contains(lib))
-                || imported.iter().any(|name| {
-                    code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                        .any(|word| word == name)
-                });
-            if names_library {
-                out.push(format!("{path}: {code}"));
-            }
+    }
+    let mut in_private = false;
+    for line in text.lines() {
+        let code = line.trim_start();
+        if code.starts_with("mod private") || code.starts_with("pub mod __private") {
+            in_private = true;
+        }
+        if in_private && line.starts_with('}') {
+            in_private = false;
+            continue;
+        }
+        if in_private {
+            continue;
+        }
+        let signature = [
+            "pub fn ",
+            "pub trait ",
+            "pub type ",
+            "pub use ",
+            "pub const ",
+        ]
+        .iter()
+        .any(|kind| code.starts_with(kind));
+        // A public field: `pub name: Type`.
+        let field = code.strip_prefix("pub ").is_some_and(|rest| {
+            rest.split_once(':').is_some_and(|(name, _)| {
+                !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            })
+        });
+        if !(signature || field) || code.starts_with("pub use dock::__private") {
+            continue;
+        }
+        let names_library = LIBRARY.iter().any(|lib| code.contains(lib))
+            || imported.iter().any(|name| {
+                code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|word| word == name)
+            });
+        if names_library {
+            out.push(code.to_string());
         }
     }
     out
+}
+
+/// The scan reads a public field of a library type as the surface it is,
+/// and takes an imported name by its alias.
+#[test]
+fn exposure_scan_sees_public_fields() {
+    let text = "use gpui_component::{Foo, dialog::Dialog as LibDialog};\n\
+        pub struct A {\n    pub x: gpui_component::Foo,\n}\n\
+        pub struct B {\n    pub y: Foo,\n}\n\
+        pub struct C {\n    pub z: LibDialog,\n}\n\
+        pub fn dialog() -> Dialog {}\n";
+    let found = exposed_in(text);
+    for wanted in [
+        "pub x: gpui_component::Foo",
+        "pub y: Foo",
+        "pub z: LibDialog",
+    ] {
+        assert!(
+            found.iter().any(|line| line.contains(wanted)),
+            "{wanted:?} not seen in {found:?}"
+        );
+    }
+    assert!(
+        !found.iter().any(|line| line.contains("-> Dialog")),
+        "a name brought in under an alias is not the name itself: {found:?}"
+    );
 }
 
 /// Only the UI crate depends on the component library. Any other member
@@ -176,32 +231,54 @@ fn the_ui_crate_exposes_no_library_item() {
     );
 }
 
-/// The files outside the UI crate that draw a row from its parts: each holds
-/// a row builder of its own, for a row no shared builder fits.
-const ROW_BUILDERS: &[&str] = &[
-    "crates/app/src/chat/pane/project_page.rs",
-    "crates/app/src/chat/pane/resume_picker.rs",
-    "crates/app/src/dialogs/rows.rs",
-    "crates/app/src/rail/row.rs",
-    "crates/app/src/tasks_page/detail.rs",
-    "crates/app/src/tasks_page/detail/visits.rs",
-    "crates/app/src/terminal/shells.rs",
-    "crates/app/src/workspace_page.rs",
-    "crates/claude-plugins/src/view/rows.rs",
-    "crates/issues/src/view/detail.rs",
-    "crates/issues/src/view/list/row.rs",
-    "crates/issues/src/view/page/row.rs",
+/// The files outside the UI crate that draw a row from its parts, each with
+/// why no shared builder fits it.
+const ROW_BUILDERS: &[(&str, &str)] = &[
+    (
+        "crates/app/src/rail/row.rs",
+        "the rail's kit: its rows drag, fade where they are cut and stand chosen",
+    ),
+    (
+        "crates/app/src/workspace_page.rs",
+        "a project's tile in a wrapping grid, the one tile in the app",
+    ),
+    (
+        "crates/claude-plugins/src/view/rows.rs",
+        "a menu of sections, checks and submenus, and a split button for a control",
+    ),
+    (
+        "crates/issues/src/view/page/row.rs",
+        "a table's row, its columns lined up under a head",
+    ),
 ];
 
-/// A row is drawn by its builder: `named_row` or `lead_row` from the UI
-/// crate, or the one builder of its own a listed file keeps. A row put
-/// together from its surface and its slot anywhere else is one more place
-/// for the keys, the ring and the menu to drift from every other row's.
+/// Whether `text` draws a row from the UI crate's row parts.
+fn draws_from_parts(text: &str) -> bool {
+    text.contains("row_parts::")
+}
+
+#[test]
+fn a_row_drawn_from_its_parts_is_seen_under_an_alias() {
+    assert!(draws_from_parts("use onehand_ui::row_parts::surface as s;"));
+    assert!(draws_from_parts(
+        "onehand_ui::row_parts::hover_slot(g, false, c)"
+    ));
+    assert!(!draws_from_parts(
+        "onehand_ui::lead_row(name, &focus, title)"
+    ));
+}
+
+/// A row is drawn by its builder: `named_row`, `lead_row`, `fold_row`,
+/// `pick_row` or `tree_row` from the UI crate, or the one builder of its own
+/// a listed file keeps. A row put together from its surface and its slot
+/// anywhere else is one more place for the keys, the ring and the menu to
+/// drift from every other row's. A listed file that no longer draws one is
+/// taken off the list.
 #[test]
 fn rows_are_drawn_by_their_builders() {
-    const PARTS: &[&str] = &["onehand_ui::row(", "row_surface(", "hover_slot("];
     let root = workspace_root();
     let mut offenders = std::collections::BTreeSet::new();
+    let mut kept = std::collections::BTreeSet::new();
     for (path, text) in ui_sources() {
         let rel = std::path::Path::new(&path)
             .strip_prefix(&root)
@@ -211,16 +288,26 @@ fn rows_are_drawn_by_their_builders() {
             || rel.ends_with("tests.rs")
             || rel.contains("/tests/")
             || rel.ends_with("guards/seam.rs")
-            || ROW_BUILDERS.contains(&rel.as_str())
+            || !draws_from_parts(&text)
         {
             continue;
         }
-        if PARTS.iter().any(|part| text.contains(part)) {
-            offenders.insert(rel);
+        match ROW_BUILDERS.iter().any(|(listed, _)| *listed == rel) {
+            true => _ = kept.insert(rel),
+            false => _ = offenders.insert(rel),
         }
     }
     assert!(
         offenders.is_empty(),
-        "these draw a row from its parts; draw it with named_row or lead_row: {offenders:?}"
+        "these draw a row from its parts; draw it with a row builder: {offenders:?}"
+    );
+    let stale: Vec<_> = ROW_BUILDERS
+        .iter()
+        .map(|(listed, _)| *listed)
+        .filter(|listed| !kept.contains(*listed))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these no longer draw a row from its parts: {stale:?}"
     );
 }

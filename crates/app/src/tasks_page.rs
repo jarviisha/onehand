@@ -7,7 +7,7 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::page_parts::PageProject;
-use crate::page_parts::{page_card, page_head, pair, ruled};
+use crate::page_parts::{page_head, pair};
 use crate::task::Row;
 use crate::tokens::PAGE_WIDE;
 use gpui::prelude::FluentBuilder as _;
@@ -17,7 +17,6 @@ use gpui::{
 };
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
-use onehand_ui::Paint;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -173,6 +172,13 @@ impl TasksPage {
         self.open_task(Some(id), cx);
     }
 
+    /// Close the task's detail. The keyboard goes to the page first: the
+    /// detail's fold row that may hold it leaves the frame with the detail.
+    fn close_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.clone().focus(window, cx);
+        self.open_task(None, cx);
+    }
+
     fn filter_tasks(&mut self, only: Option<PathBuf>, cx: &mut Context<Self>) {
         self.filter = only;
         cx.notify();
@@ -182,8 +188,6 @@ impl TasksPage {
     /// runs: a task moving already refreshes every window.
     fn page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let page = self;
-        let muted = cx.palette().muted_foreground;
-        let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
         let roots: Vec<PathBuf> = match &page.filter {
             Some(only) => vec![only.clone()],
             None => page.projects.iter().map(|p| p.root.clone()).collect(),
@@ -281,10 +285,11 @@ impl TasksPage {
                     task_row((key, i), row, &focus, page, cx)
                 })
                 .collect();
-            page_card(title, Some(count), None, cx)
-                .children((count == 0).then(|| muted_line(empty.to_string())))
-                .child(ruled(drawn, cx))
-                .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
+            onehand_ui::list_box(title)
+                .count(count)
+                .rows(drawn)
+                .empty(empty.to_string())
+                .cut(onehand_ui::Cut::more(hidden))
         };
         let attention = card(
             Section::NeedsAttention.heading(),
@@ -314,12 +319,12 @@ impl TasksPage {
             "Nothing has finished yet",
             cx,
         )
-        .children((removed > 0).then(|| {
-            muted_line(match removed {
+        .when(removed > 0, |card| {
+            card.note(match removed {
                 1 => "1 older task was removed".to_string(),
                 n => format!("{n} older tasks were removed"),
             })
-        }));
+        });
 
         let body = vec![
             pair(attention, running).into_any_element(),
@@ -339,9 +344,11 @@ impl TasksPage {
         div()
             .key_context("TasksPage")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|page: &mut Self, _: &CloseTaskDetail, _, cx| {
-                page.open_task(None, cx);
-            }))
+            .on_action(
+                cx.listener(|page: &mut Self, _: &CloseTaskDetail, window, cx| {
+                    page.close_detail(window, cx);
+                }),
+            )
             .size_full()
             .v_flex()
             .when(!top.is_empty(), |page| {

@@ -1,11 +1,11 @@
 //! The form that adds or changes one of a board's columns.
 
-use super::{field, footer_row};
+use super::field;
 use crate::controls::Quiet as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, SharedString, Styled, Window, div};
+use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::board::{MovesOn, Starts};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
@@ -28,7 +28,6 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     };
     let (person, starts, moves_on) = (draft.person, draft.starts, draft.moves_on);
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     let templates = crate::workflow::library(cx);
     let offered: Vec<(String, String)> = templates
         .iter()
@@ -43,7 +42,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         // What is wrong with the entry is said in the form, which stays.
         .on_ok(super::enter_presses(
@@ -114,10 +113,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                                         }),
                                 );
                             }
-                            if more > 0 {
-                                menu = menu
-                                    .heading(SharedString::from(format!("{more} more not shown")));
-                            }
+                            menu = menu.cut(&onehand_ui::Cut::more(more));
                             menu
                         },
                     ),
@@ -189,33 +185,31 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
-            super::form(content, "column-form", title.clone(), body, window, cx)
+            content.form("column-form", title.clone(), body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-column")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_column(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("save-column")
-                        .tall()
-                        .primary()
-                        .tall_label(act)
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.save_column(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-column")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_column(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("save-column")
+                    .tall()
+                    .primary()
+                    .tall_label(act)
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.save_column(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc clears the state putting this on screen, or the next frame
         // renders it straight back.

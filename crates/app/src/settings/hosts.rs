@@ -233,9 +233,8 @@ fn host_row(
             .when(declared, |row| {
                 row.child(
                     crate::controls::action(("remove-host", idx))
-                        .secondary()
                         .short()
-                        .text_color(ink.danger)
+                        .removes(cx)
                         .label("Remove…")
                         .refuses(refusal)
                         .on_click({
@@ -353,18 +352,12 @@ pub(super) fn hosts_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             host_row(handle, idx, spec, *is_declared, users, cx)
         })
         .collect::<Vec<_>>();
-    let muted = cx.palette().muted_foreground;
     let list = section(None, None, cx)
         .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
-        .children(super::more_not_shown(more, cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .when(all.is_empty(), |list| {
-            list.child(
-                div()
-                    .text_size(crate::tokens::CHROME_TEXT)
-                    .text_color(muted)
-                    .child("No hosts yet"),
-            )
+            list.child(onehand_ui::meta_line("No hosts yet", cx))
         });
     div()
         .v_flex()

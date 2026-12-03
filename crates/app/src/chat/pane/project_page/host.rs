@@ -325,7 +325,6 @@ pub(super) fn host_sessions(
 ) -> Div {
     let (cwd, listed, listing) = (project.cwd(), &project.listed, project.listing);
     let muted = cx.palette().muted_foreground;
-    let line = || div().text_xs().text_color(muted);
     // What the host listed, or what this machine kept of it while away.
     let shown = match listed {
         Some(Ok(all) | Err(Unlisted::Away { kept: all, .. })) => Some(all),
@@ -352,7 +351,9 @@ pub(super) fn host_sessions(
     };
     let card = match listed {
         _ if attaching => card.child(
-            line()
+            div()
+                .text_xs()
+                .text_color(muted)
                 .h_flex()
                 .items_center()
                 .gap_2()
@@ -409,85 +410,84 @@ pub(super) fn host_sessions(
                     .child(answer),
             )
             .when(none_kept, |card| {
-                card.child(line().child("No sessions kept on this machine for this folder"))
+                card.child(onehand_ui::meta_line(
+                    "No sessions kept on this machine for this folder",
+                    cx,
+                ))
             })
         }
-        Some(Ok(_)) if rows.is_empty() => {
-            card.child(line().child(format!("No sessions on {host} for this folder yet")))
-        }
+        Some(Ok(_)) if rows.is_empty() => card.child(onehand_ui::meta_line(
+            format!("No sessions on {host} for this folder yet"),
+            cx,
+        )),
         Some(Ok(_)) | None => card,
     };
     let running = cx.palette().info;
     card.child(ruled(
-        rows.into_iter().enumerate().map(|(i, info)| {
-            let agent = SharedString::from(info.agent.clone());
-            let session = info.session.clone();
-            let since = onehand_core::rel_time(now, info.session.started().0);
-            let (state, ink) = match info.busy {
-                true => ("running", running),
-                false if info.ended => ("ended", muted),
-                // Neither mid-turn nor over: an agent waiting for its next
-                // prompt is still running there.
-                false => ("running", muted),
-            };
-            let watch = {
-                let (pane, agent, session) = (cx.entity(), agent.clone(), session.clone());
-                Rc::new(
-                    move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-                        let (agent, session) = (agent.clone(), session.clone());
-                        pane.update(cx, |_: &mut ChatPane, cx| {
-                            cx.emit(ChatPaneEvent::WatchHostSession { agent, session });
-                        });
-                    },
-                ) as onehand_ui::Press
-            };
-            let mut acts = vec![onehand_ui::RowAct::new("Attach", watch.clone())];
-            // An ended one has no agent left there to stop.
-            if !info.ended {
-                let words = format!("End on {host}…");
-                let (pane, host, session) = (cx.entity(), host.clone(), session.clone());
-                let label = format!("{agent} (started {since})");
-                let end = Rc::new(
-                    move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-                        let event = ChatPaneEvent::EndHostSession {
-                            host: host.clone(),
-                            session: session.clone(),
-                            label: label.clone(),
-                        };
-                        pane.update(cx, |_: &mut ChatPane, cx| cx.emit(event));
-                    },
-                ) as onehand_ui::Press;
-                acts.push(onehand_ui::RowAct::new(words, end).danger());
-            }
-            let acts: Rc<[onehand_ui::RowAct]> = acts.into();
-            // A tab stop, `Enter` attaching as a press does, ringed for the
-            // keyboard only; a row past the handles kept is reached by the
-            // pointer alone.
-            let focus = project
-                .host_rows
-                .get(i)
-                .cloned()
-                .unwrap_or_else(|| cx.focus_handle());
-            onehand_ui::lead_row(format!("host-session-{i}"), &focus, agent.clone())
-                .facts(
-                    div()
-                        .h_flex()
-                        .gap_1()
-                        .text_color(muted)
-                        .child(format!("started {since}"))
-                        .child("·")
-                        .child(div().text_color(ink).child(state)),
-                )
-                .tip("Attach to this session")
-                .opens(watch)
-                .acts("Session actions", acts)
-                .into_any_element()
-        }),
+        rows.into_iter()
+            .zip(&project.host_rows)
+            .enumerate()
+            .map(|(i, (info, focus))| {
+                let agent = SharedString::from(info.agent.clone());
+                let session = info.session.clone();
+                let since = onehand_core::rel_time(now, info.session.started().0);
+                let (state, ink) = match info.busy {
+                    true => ("running", running),
+                    false if info.ended => ("ended", muted),
+                    // Neither mid-turn nor over: an agent waiting for its next
+                    // prompt is still running there.
+                    false => ("running", muted),
+                };
+                let watch = {
+                    let (pane, agent, session) = (cx.entity(), agent.clone(), session.clone());
+                    Rc::new(
+                        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                            let (agent, session) = (agent.clone(), session.clone());
+                            pane.update(cx, |_: &mut ChatPane, cx| {
+                                cx.emit(ChatPaneEvent::WatchHostSession { agent, session });
+                            });
+                        },
+                    ) as onehand_ui::Press
+                };
+                let mut acts = vec![onehand_ui::RowAct::new("Attach", watch.clone())];
+                // An ended one has no agent left there to stop.
+                if !info.ended {
+                    let words = format!("End on {host}…");
+                    let (pane, host, session) = (cx.entity(), host.clone(), session.clone());
+                    let label = format!("{agent} (started {since})");
+                    let end = Rc::new(
+                        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                            let event = ChatPaneEvent::EndHostSession {
+                                host: host.clone(),
+                                session: session.clone(),
+                                label: label.clone(),
+                            };
+                            pane.update(cx, |_: &mut ChatPane, cx| cx.emit(event));
+                        },
+                    ) as onehand_ui::Press;
+                    acts.push(onehand_ui::RowAct::new(words, end).danger());
+                }
+                let acts: Rc<[onehand_ui::RowAct]> = acts.into();
+                // A tab stop, `Enter` attaching as a press does, ringed for the
+                // keyboard only: one handle kept per row up to the cap.
+                onehand_ui::lead_row(format!("host-session-{i}"), focus, agent.clone())
+                    .facts(
+                        div()
+                            .h_flex()
+                            .gap_1()
+                            .text_color(muted)
+                            .child(format!("started {since}"))
+                            .child("·")
+                            .child(div().text_color(ink).child(state)),
+                    )
+                    .tip("Attach to this session")
+                    .opens(watch)
+                    .acts("Session actions", acts)
+                    .into_any_element()
+            }),
         cx,
     ))
-    .when(left_out > 0, |card| {
-        card.child(line().child(format!("{left_out} more on this host")))
-    })
+    .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
 }
 
 #[cfg(test)]

@@ -44,7 +44,9 @@ impl Pick {
     pub(super) fn words(&self) -> Option<String> {
         match self {
             Self::Issue(..) => None,
-            Self::More(n) => Some(format!("{n} more: add them from the issue")),
+            Self::More(n) => onehand_ui::Cut::more(*n)
+                .hint("add them from the issue")
+                .words(),
             Self::Nothing => Some("No open issue to add".to_string()),
         }
     }

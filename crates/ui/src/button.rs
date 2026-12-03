@@ -86,6 +86,14 @@ impl Action {
         self.map(|b| b.danger())
     }
 
+    /// An action that removes something, offered beside others rather than
+    /// as a dialog's answer: on the secondary fill, its words in the danger
+    /// ink.
+    pub fn removes(self, cx: &App) -> Self {
+        let danger = crate::status_ink(cx).danger;
+        self.secondary().map(|b| b.text_color(danger))
+    }
+
     /// Words that read as a link in a line of text.
     pub fn link(self) -> Self {
         self.map(|b| b.link())

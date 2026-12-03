@@ -63,10 +63,8 @@ pub(in crate::workflows_page) fn more_menu(
     acts: CardActs,
     id: impl Into<ElementId>,
     trigger: Action,
-    cx: &App,
 ) -> AnyElement {
     let handle = handle.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     crate::controls::menu_below(id, trigger, move |mut menu, _, _| {
         let act =
             |act: fn(&mut WorkflowsPage, &Pick, &mut Window, &mut gpui::Context<WorkflowsPage>)| {
@@ -85,10 +83,9 @@ pub(in crate::workflows_page) fn more_menu(
                 .item(crate::controls::menu_item("Export…").on_click(act(WorkflowsPage::export)));
         }
         if acts.delete {
-            menu = menu.separator().item(
-                crate::controls::menu_row(move |_, _| div().text_color(danger).child("Delete…"))
-                    .on_click(act(WorkflowsPage::confirm_delete)),
-            );
+            menu = menu
+                .separator()
+                .removal("Delete…", act(WorkflowsPage::confirm_delete));
         }
         menu
     })
@@ -167,7 +164,6 @@ pub(in crate::workflows_page) fn editor_head(
             .quiet_icon(false, cx)
             .icon(Icon::Ellipsis)
             .named("More"),
-        cx,
     ));
     // *Cancel*, then *Save*, the head's primary, at its end: what the
     // editor is for, in reach whatever column the caret is in.

@@ -1,13 +1,13 @@
 //! The dialog *Start task…* on an issue opens: which workflow its task runs.
 
-use super::{field, footer_row};
+use super::field;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
-    ParentElement, SharedString, Styled, Window, div,
+    ParentElement, Styled, Window, div,
 };
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
@@ -47,11 +47,10 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     let issue = draft.title.clone();
     let (finishes, closes_itself) = (draft.finishes, draft.closes_itself);
     let (focus, seat) = (draft.focus.clone(), draft.seat.clone());
-    let danger = crate::theme::status_ink(cx).danger;
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         // No field to type in: Enter presses nothing, and leaves the dialog
         // up rather than closing it as the library's own confirm would.
@@ -100,10 +99,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                                     }),
                             );
                         }
-                        if more > 0 {
-                            menu =
-                                menu.heading(SharedString::from(format!("{more} more not shown")));
-                        }
+                        menu = menu.cut(&onehand_ui::Cut::more(more));
                         menu
                     },
                 )
@@ -141,36 +137,34 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 .child(tick)
                 .when_some(
                     error.clone().or(blocked.map(str::to_string)),
-                    |form, why| form.child(div().text_xs().text_color(danger).child(why)),
+                    |form, why| form.child(onehand_ui::problem_line(why, cx)),
                 );
-            super::form(content, "start-task-form", "Start a task", body, window, cx)
+            content.form("start-task-form", "Start a task", body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-start-task")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .refuses(starting.then(|| "The task is starting".to_string()))
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_start_task(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("commit-start-task")
-                        .tall()
-                        .primary()
-                        .tall_label("Start")
-                        .loading(starting)
-                        .refuses(refusal)
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.commit_start_task(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-start-task")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .refuses(starting.then(|| "The task is starting".to_string()))
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_start_task(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("commit-start-task")
+                    .tall()
+                    .primary()
+                    .tall_label("Start")
+                    .loading(starting)
+                    .refuses(refusal)
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.commit_start_task(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc clears the state putting this on screen, or the next frame
         // renders it straight back.

@@ -33,6 +33,7 @@ pub mod completion;
 pub mod config;
 pub mod connector;
 pub mod control;
+pub mod cut;
 pub mod diff;
 pub mod disk;
 pub mod editor;

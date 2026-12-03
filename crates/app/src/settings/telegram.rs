@@ -169,9 +169,8 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 )
                 .child(
                     crate::controls::action("telegram-token-delete")
-                        .secondary()
                         .short()
-                        .text_color(ink.danger)
+                        .removes(cx)
                         .label("Delete…")
                         .loading(writing)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -236,8 +235,6 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let allowed = drive.allowed().to_vec();
     let draft = handle.read(cx).telegram_draft();
-    let muted = cx.palette().muted_foreground;
-    let danger = crate::theme::status_ink(cx).danger;
     let more = allowed.len().saturating_sub(super::pages::LIST_SHOWN);
     let rows = allowed
         .iter()
@@ -255,9 +252,8 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 title,
                 None,
                 crate::controls::action(("telegram-chat-remove", idx))
-                    .secondary()
                     .short()
-                    .text_color(danger)
+                    .removes(cx)
                     .label("Remove")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         let id = id.clone();
@@ -275,15 +271,13 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         .gap_2()
         .child(sub_head("Allowed chats"))
         .when(rows.is_empty(), |list| {
-            list.child(
-                div()
-                    .text_size(crate::tokens::CHROME_TEXT)
-                    .text_color(muted)
-                    .child("No chat is allowed yet; the bot answers nobody"),
-            )
+            list.child(onehand_ui::meta_line(
+                "No chat is allowed yet; the bot answers nobody",
+                cx,
+            ))
         })
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
-        .children(super::more_not_shown(more, cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .child(
             div()
                 .h_flex()

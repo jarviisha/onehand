@@ -277,7 +277,7 @@ impl RenderOnce for NamedRow {
         let first = answered.next().map(|(_, drawn)| drawn);
         let rest: Vec<(String, AnyElement)> = answered.collect();
         let rest = (!rest.is_empty()).then(|| {
-            let strip = whole::StripBounds::default();
+            let strip = crate::whole::StripBounds::default();
             let parts: Vec<_> = rest
                 .into_iter()
                 .map(|(key, answer)| {
@@ -289,7 +289,7 @@ impl RenderOnce for NamedRow {
                         )
                         .read(cx)
                         .clone();
-                    whole::whole(strip.clone(), holder, focus.clone(), answer)
+                    crate::whole::whole(strip.clone(), holder, focus.clone(), answer)
                 })
                 .collect();
             let name = name.clone();
@@ -304,7 +304,7 @@ impl RenderOnce for NamedRow {
                 .flex_row()
                 .flex_wrap()
                 .gap_1()
-                .child(whole::strip_bounds(strip))
+                .child(crate::whole::strip_bounds(strip))
                 .children(parts)
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
@@ -351,7 +351,7 @@ impl RenderOnce for NamedRow {
         // acts takes none at all.
         match menu {
             Some(acts) => surface
-                .context_menu(move |menu, _, cx| row_menu_items(menu, &acts, cx))
+                .context_menu(move |menu, _, _| row_menu_items(menu, &acts))
                 .into_any_element(),
             None => surface.into_any_element(),
         }
@@ -360,4 +360,3 @@ impl RenderOnce for NamedRow {
 
 #[cfg(test)]
 mod tests;
-mod whole;

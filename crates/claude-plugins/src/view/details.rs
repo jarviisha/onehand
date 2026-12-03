@@ -194,9 +194,7 @@ pub(super) fn note(text: impl Into<gpui::SharedString>, cx: &App) -> AnyElement 
     div()
         .flex_none()
         .px_2()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child(text.into())
+        .child(onehand_ui::meta_line(text, cx))
         .into_any_element()
 }
 

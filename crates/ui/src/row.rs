@@ -4,8 +4,8 @@
 use crate::{chosen_fill, chosen_ink, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
@@ -73,6 +73,19 @@ pub fn tree_row(
             tokens::ROW_INSET.0 - tokens::ROW_GUTTER.0 + depth as f32 * tokens::TREE_INDENT.0,
         ))
         .pr(gpui::rems(tokens::ROW_INSET.0 - tokens::ROW_GUTTER.0))
+}
+
+/// A tree row's close (a shell's): `close`, at the row's end in the slot
+/// that keeps its width, shown while the row in group `group` is hovered or
+/// holds the keyboard on `focus`.
+pub fn tree_close(
+    group: impl Into<SharedString>,
+    focus: &gpui::FocusHandle,
+    close: impl IntoElement,
+) -> AnyElement {
+    crate::row_actions::hover_slot(group, false, close)
+        .focus(focus)
+        .into_any_element()
 }
 
 /// A list row's surface: at least [`tokens::ROW_H`] tall, inset `px_2`, at

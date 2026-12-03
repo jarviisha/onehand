@@ -86,14 +86,7 @@ pub(crate) fn setting_row(
             std::iter::once(chip(0, run.into(), None, current.is_none())).chain(chips),
             cx,
         ))
-        .when(more > 0, |col| {
-            col.child(
-                div()
-                    .text_xs()
-                    .text_color(crate::theme::meta_ink(cx))
-                    .child(format!("{more} more")),
-            )
-        })
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .into_any_element()
 }
 

@@ -4,12 +4,11 @@
 
 use super::section;
 use crate::controls::Named as _;
-use crate::settings::{list_row, list_rows, more_not_shown};
+use crate::settings::{list_row, list_rows};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
-    Styled, div,
+    AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, Styled, div,
 };
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
@@ -39,13 +38,9 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
                 .unreadable(&project.id)
         })
         .map(|why| format!("Its board cannot be read, and is left as it is: {why}"));
-    let refusal = (shell.board_refusal(root).map(str::to_string).or(unreadable)).map(|why| {
-        div()
-            .text_xs()
-            .text_color(crate::theme::status_ink(cx).danger)
-            .child(why)
-    });
-    let refusal = refusal.map(|line| line.debug_selector(|| "board-refusal".into()));
+    let refusal = (shell.board_refusal(root).map(str::to_string).or(unreadable))
+        .map(|why| onehand_ui::problem_line(why, cx));
+    let refusal = refusal.map(|line| div().debug_selector(|| "board-refusal".into()).child(line));
     let remove = || {
         let (handle, root) = (handle.clone(), root.to_path_buf());
         div()
@@ -53,8 +48,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
             .child(
                 crate::controls::action("board-remove")
                     .tall()
-                    .secondary()
-                    .text_color(crate::theme::status_ink(cx).danger)
+                    .removes(cx)
                     .tall_label("Remove the board…")
                     .on_click(move |_, window, cx| {
                         handle.update(cx, |shell, cx| shell.remove_board(root.clone(), window, cx));
@@ -136,9 +130,7 @@ fn workflow_menu(
                     },
                 ));
             }
-            if more > 0 {
-                menu = menu.heading(SharedString::from(format!("{more} more not shown")));
-            }
+            menu = menu.cut(&onehand_ui::Cut::more(more));
             menu
         },
     )
@@ -301,7 +293,7 @@ fn columns_field(
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children(more_not_shown(more, cx))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
             .children(refusal)
             .child(
                 div()

@@ -93,7 +93,6 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         scroll,
     } = parts;
     let muted = cx.palette().muted_foreground;
-    let muted_line = |text: String| div().text_xs().text_color(muted).child(text);
     let hidden = count.saturating_sub(BOARD_SHOWN);
     // A column with rows to scroll keeps the wheel; one that fits hands it
     // on to the board, which moves sideways. Its own axis only, so a
@@ -148,7 +147,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .child(onehand_ui::scrollbar(&scroll).id(key.bar_id())),
         )
         .children(end)
-        .children((hidden > 0).then(|| muted_line(format!("{hidden} more not shown"))))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx))
 }
 
 /// Where the board scrolls to with an issue dragged to `x` over a scroller

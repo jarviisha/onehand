@@ -79,18 +79,20 @@ pub(super) fn showing_line(
     showing: Showing,
     drawn: usize,
 ) -> Option<String> {
-    (narrowing.narrows(showing) && drawn > 0).then(|| {
-        let of = issues
-            .listed()
-            .iter()
-            .filter(|issue| issue.open() == (showing == Showing::Open))
-            .count();
-        let which = match showing {
-            Showing::Open => "open",
-            Showing::Closed => "closed",
-        };
-        format!("Showing {drawn} of {of} {which} issues")
-    })
+    (narrowing.narrows(showing) && drawn > 0)
+        .then_some(())
+        .and_then(|()| {
+            let of = issues
+                .listed()
+                .iter()
+                .filter(|issue| issue.open() == (showing == Showing::Open))
+                .count();
+            let which = match showing {
+                Showing::Open => "open",
+                Showing::Closed => "closed",
+            };
+            onehand_ui::shown_of(drawn, of).map(|shown| format!("{shown} {which} issues"))
+        })
 }
 
 /// The state filter once the search jumped to an issue at `to`: dropped

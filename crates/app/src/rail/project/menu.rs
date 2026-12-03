@@ -3,7 +3,7 @@
 use crate::chat::pane::ProjectFacts;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ParentElement as _, Styled as _, WeakEntity, Window, div};
+use gpui::{App, WeakEntity, Window};
 
 /// Everything a project row offers, behind one button.
 ///
@@ -45,8 +45,7 @@ pub(super) fn project_menu(
     asks: bool,
     shell: WeakEntity<Shell>,
 ) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
-    move |menu, _, cx: &mut App| {
-        let danger = crate::theme::status_ink(cx).danger;
+    move |menu, _, _: &mut App| {
         let away = shell.clone();
         let rename = shell.clone();
         let open_settings = shell.clone();
@@ -175,20 +174,18 @@ pub(super) fn project_menu(
             )
         })
         .separator()
-        .item(
-            crate::controls::menu_row(move |_, _| {
-                div().text_color(danger).child(match asks {
-                    true => "Remove from workspace…",
-                    false => "Remove from workspace",
-                })
-            })
-            .on_click(move |_, window, cx: &mut App| {
+        .removal(
+            match asks {
+                true => "Remove from workspace…",
+                false => "Remove from workspace",
+            },
+            move |_, window, cx: &mut App| {
                 remove
                     .update(cx, |shell: &mut Shell, cx| {
                         shell.remove_root(root_idx, window, cx);
                     })
                     .ok();
-            }),
+            },
         )
     }
 }

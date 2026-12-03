@@ -14,6 +14,10 @@ use gpui_component::dialog::{AlertDialog, Dialog as LibDialog, DialogContent};
 use gpui_component::notification::Notification;
 use gpui_component::sheet::Sheet as LibSheet;
 
+mod dialog;
+
+pub use dialog::{DialogActions, DialogSize, dialog_actions};
+
 /// Set the library up: its theme, its key bindings, its layers. Runs once,
 /// before the first window.
 pub fn init(cx: &mut App) {
@@ -191,31 +195,6 @@ impl Dialog {
     ) -> Self {
         self.map(|d| d.content(move |body, window, cx| content(DialogBody(body), window, cx).0))
     }
-
-    /// Its title row.
-    pub fn title(self, title: impl IntoElement) -> Self {
-        self.map(|d| d.title(title))
-    }
-
-    /// Its footer.
-    pub fn footer(self, footer: impl IntoElement) -> Self {
-        self.map(|d| d.footer(footer))
-    }
-
-    /// `width` wide, the window allowing.
-    pub fn width(self, width: impl Into<gpui::Pixels>) -> Self {
-        self.map(|d| d.width(width))
-    }
-
-    /// At most `width` wide.
-    pub fn max_w(self, width: impl Into<gpui::Pixels>) -> Self {
-        self.map(|d| d.max_w(width))
-    }
-
-    /// `width` wide.
-    pub fn w(self, width: impl Into<gpui::Pixels>) -> Self {
-        self.map(|d| d.w(width))
-    }
 }
 
 impl Styled for Dialog {
@@ -259,9 +238,11 @@ impl Alert {
         Self(f(self.0))
     }
 
-    /// Its title.
-    pub fn title(self, title: impl IntoElement) -> Self {
-        self.map(|a| a.title(title))
+    /// Its title, in the library's own lettering: an alert asks one thing
+    /// and has no close mark, since it is answered.
+    pub fn title(self, words: impl Into<gpui::SharedString>) -> Self {
+        let words: gpui::SharedString = words.into();
+        self.map(|a| a.title(crate::surface_title(words)))
     }
 
     /// The line under its title.
@@ -273,11 +254,6 @@ impl Alert {
     /// What Enter runs; `true` closes it.
     pub fn on_ok(self, ok: impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static) -> Self {
         self.map(|a| a.on_ok(ok))
-    }
-
-    /// Its footer, in place of the library's buttons.
-    pub fn footer(self, footer: impl IntoElement) -> Self {
-        self.map(|a| a.footer(footer))
     }
 }
 
@@ -310,10 +286,10 @@ impl ParentElement for Sheet {
 
 /// A dialog's title, as its title row holds it.
 #[derive(IntoElement)]
-pub struct DialogTitle(gpui_component::dialog::DialogTitle);
+pub(crate) struct DialogTitle(gpui_component::dialog::DialogTitle);
 
 /// A dialog's title, for its title row.
-pub fn dialog_title() -> DialogTitle {
+pub(crate) fn dialog_title() -> DialogTitle {
     DialogTitle(gpui_component::dialog::DialogTitle::new())
 }
 
@@ -335,35 +311,8 @@ impl RenderOnce for DialogTitle {
     }
 }
 
-/// An alert's footer, its buttons in a row.
-#[derive(IntoElement)]
-pub struct DialogFooter(gpui_component::dialog::DialogFooter);
-
-/// An alert's footer.
-pub fn dialog_footer() -> DialogFooter {
-    DialogFooter(gpui_component::dialog::DialogFooter::new())
-}
-
-impl Styled for DialogFooter {
-    fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
-    }
-}
-
-impl ParentElement for DialogFooter {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
-    }
-}
-
-impl RenderOnce for DialogFooter {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
-    }
-}
-
 /// `control`, closing the dialog it stands in when pressed, as Escape does.
-pub fn dialog_close(control: impl IntoElement) -> AnyElement {
+pub(crate) fn dialog_close(control: impl IntoElement) -> AnyElement {
     gpui_component::dialog::DialogClose::new()
         .child(control)
         .into_any_element()

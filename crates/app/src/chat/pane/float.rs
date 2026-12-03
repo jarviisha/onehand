@@ -323,14 +323,10 @@ impl ChatPane {
                             div()
                                 .v_flex()
                                 .gap_2()
-                                .when(over > 0, |body| {
-                                    body.child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(muted)
-                                            .child(format!("{over} earlier rows not shown")),
-                                    )
-                                })
+                                .children(onehand_ui::cut_line(
+                                    &onehand_ui::Cut::earlier(over).of(ROWS).above(),
+                                    cx,
+                                ))
                                 .children(body),
                         ),
                 )
@@ -401,3 +397,6 @@ fn standing_signal(standing: Standing) -> Option<super::SessionSignal> {
         Standing::Stopped => None,
     }
 }
+
+/// What the run strip lists, as its cap names them.
+const ROWS: onehand_ui::Noun = onehand_ui::Noun::new("row", "rows");

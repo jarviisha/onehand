@@ -625,7 +625,7 @@ impl ChatPane {
                         .map(|(folder, branch)| (StartIn::Folder(folder.clone()), branch.clone())),
                 )
                 .collect();
-        let more = crate::projects::more_not_shown(worktrees.len());
+        let more = crate::projects::worktrees_cut(worktrees.len());
         let current = start.clone();
         page_menu(
             "page-start-in",
@@ -655,9 +655,7 @@ impl ChatPane {
                             .on_click(pick(start.clone())),
                     );
                 }
-                if let Some(more) = more.clone() {
-                    menu = menu.item(crate::controls::menu_label(more));
-                }
+                menu = menu.cut(&more);
                 if splits {
                     menu = menu.separator().item(
                         crate::controls::menu_item("New worktree…")

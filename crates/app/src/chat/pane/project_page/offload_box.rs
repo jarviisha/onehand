@@ -96,7 +96,6 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
             .text_color(cx.palette().foreground)
             .child(text)
     };
-    let danger = crate::theme::status_ink(cx).danger;
     let update = crate::controls::action("offload-update-host")
         .secondary()
         .short()
@@ -122,7 +121,7 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
                 [branch.refused.clone(), failed]
                     .into_iter()
                     .flatten()
-                    .map(|why| div().text_xs().text_color(danger).child(why)),
+                    .map(|why| onehand_ui::problem_line(why, cx)),
             )
             .child(div().h_flex().pt_2().child(update))
             .child(div().text_xs().text_color(muted).child(format!(
@@ -163,7 +162,6 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
     let moved = o.state.as_ref().map(|s| s.moved).filter(|at| *at > 0);
     let now = onehand_core::chat::now_secs();
     let failed = o.failed.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     let (host, moving) = (o.host.clone(), o.moving);
     let on = page_card(format!("On {host}"), None, None, cx).child(
         div()
@@ -176,7 +174,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
                     .text_color(muted)
                     .child(format!("Last moved {}", onehand_core::rel_time(now, at)))
             }))
-            .children(failed.map(|why| div().text_xs().text_color(danger).child(why))),
+            .children(failed.map(|why| onehand_ui::problem_line(why, cx))),
     );
     let stopped_box = stopped.map(|changes| {
         let all = changed_lines(&changes);
@@ -215,12 +213,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
                         .map(|item| line(item, cx).min_w_0().truncate()),
                 ),
             )
-            .children((left_out > 0).then(|| {
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("{left_out} more not shown"))
-            }))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
             .child(
                 div()
                     .h_flex()

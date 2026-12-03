@@ -1226,7 +1226,7 @@ fn a_tools_answer_says_the_exit_what_came_back_and_the_last_lines() {
     // Only the last lines are kept, and the answer says how many came before.
     let long = answer(&stopped, &tail_of(TOOL_LINES + 3));
     assert!(
-        long.starts_with("did not finish\n… 3 earlier lines not shown\nline 4\n"),
+        long.starts_with("did not finish\n3 earlier lines not shown\nline 4\n"),
         "{long}"
     );
     assert!(long.ends_with(&format!("line {}", TOOL_LINES + 3)));

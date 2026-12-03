@@ -15,10 +15,7 @@ use crate::controls::Named as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
-    div,
-};
+use gpui::{AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::workspace::{BuildHost, ProjectRoot};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -160,9 +157,7 @@ fn picker(
                         }),
                 );
             }
-            if more > 0 {
-                menu = menu.heading(SharedString::from(format!("{more} more not shown")));
-            }
+            menu = menu.cut(&onehand_ui::Cut::more(more));
             menu
         },
     )
@@ -171,8 +166,6 @@ fn picker(
 
 /// One row per host the project builds on, then the way to add one.
 fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &App) -> AnyElement {
-    let ink = crate::theme::status_ink(cx);
-    let muted = cx.palette().muted_foreground;
     let more = builds.len().saturating_sub(BUILD_HOSTS_SHOWN);
     let on = |act: fn(&mut Shell, PathBuf, &mut Window, &mut gpui::Context<Shell>)| {
         let (handle, root) = (handle.clone(), root.to_path_buf());
@@ -214,8 +207,7 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
                     .child(
                         crate::controls::action(("remove-build-host", idx))
                             .short()
-                            .secondary()
-                            .text_color(ink.danger)
+                            .removes(cx)
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {
@@ -233,7 +225,6 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
             .into_any_element()
         })
         .collect();
-    let said = |line: String| div().text_xs().text_color(muted).child(line);
     onehand_ui::field(
         "Build hosts",
         Some("Where this project builds, and what comes back".into_any_element()),
@@ -241,8 +232,12 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
             .v_flex()
             .gap_2()
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
-            .children((more > 0).then(|| said(format!("{more} more not shown"))))
-            .children(builds.is_empty().then(|| said("No build hosts".into())))
+            .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
+            .children(
+                builds
+                    .is_empty()
+                    .then(|| onehand_ui::meta_line("No build hosts", cx)),
+            )
             .child(
                 div().h_flex().child(
                     crate::controls::action("add-build-host")

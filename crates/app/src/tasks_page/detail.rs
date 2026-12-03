@@ -12,10 +12,7 @@ use crate::task::Row;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use crate::tokens::LEADING_TIGHT;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, div,
-};
+use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
@@ -42,13 +39,6 @@ const OUTPUT_LINES: usize = 60;
 
 /// How many earlier runs a task's detail lists, its newest ones.
 const EARLIER_SHOWN: usize = 20;
-
-/// Where what a fold row opens onto starts: past the row's inset, its
-/// chevron and the gap after it, on the label's axis.
-const FOLD_INDENT: gpui::Rems = gpui::rems(0.5 + 0.75 + 0.5);
-
-/// The slot a row's time stands in: *2d · 14m 3s* at most.
-const TIME_W: gpui::Rems = gpui::rems(7.);
 
 /// Something read off the UI thread: `None` while it is being read.
 type Loaded<T> = Option<Result<T, String>>;
@@ -285,7 +275,7 @@ pub(super) fn task_detail(
     let title = last.label(task.runs().len());
     out.push(
         page_card(title, Some(last.visits().len()), None, cx)
-            .children(visits::timeline(detail, last, live, cx))
+            .children(visits::timeline(detail, last, live, page, cx))
             .into_any_element(),
     );
     if !earlier.is_empty() {
@@ -302,33 +292,34 @@ pub(super) fn task_detail(
                 .last()
                 .map_or_else(String::new, |t| rel_time(now, t.at));
             let id = run.id.clone();
+            let name = format!("task-earlier-{}", run.id);
+            let focus = page.row_focus(&name, cx);
             section = section.child(
-                fold_row(
-                    SharedString::from(format!("task-earlier-{}", run.id)),
-                    open,
-                    cx,
-                )
-                .on_click(cx.listener(move |page: &mut TasksPage, _, _, cx| {
-                    page.toggle_earlier(id.clone(), cx)
-                }))
-                .child(div().flex_none().font_semibold().child(run.label(n + 1)))
-                .child(div().flex_1().min_w_0().truncate().child(ended))
-                .child(slot(at, cx)),
+                onehand_ui::fold_row(name, &focus, run.label(n + 1))
+                    .detail(ended)
+                    .time(at)
+                    .toggles(
+                        open,
+                        Rc::new(cx.listener(move |page: &mut TasksPage, _, _, cx| {
+                            page.toggle_earlier(id.clone(), cx)
+                        })),
+                    ),
             );
             if open {
                 section = section.child(
                     div()
                         .v_flex()
                         .gap_2()
-                        .pl(FOLD_INDENT)
-                        .children(visits::timeline(detail, run, false, cx)),
+                        .pl(onehand_ui::FOLD_ROW_INDENT)
+                        .children(visits::timeline(detail, run, false, page, cx)),
                 );
             }
         }
         let hidden = earlier.len().saturating_sub(EARLIER_SHOWN);
-        if hidden > 0 {
-            section = section.child(muted_line(&format!("{hidden} older runs not shown"), cx));
-        }
+        section = section.children(onehand_ui::cut_line(
+            &onehand_ui::Cut::earlier(hidden).of(onehand_ui::Noun::new("run", "runs")),
+            cx,
+        ));
         out.push(section.into_any_element());
     }
     out
@@ -351,8 +342,9 @@ fn trail(
         .file_name()
         .map(|name| SharedString::from(name.to_string_lossy().into_owned()));
     let back = onehand_ui::crumbs(
-        onehand_ui::crumb_link("task-back", "Tasks", cx)
-            .on_click(cx.listener(|page: &mut TasksPage, _, _, cx| page.open_task(None, cx))),
+        onehand_ui::crumb_link("task-back", "Tasks", cx).on_click(
+            cx.listener(|page: &mut TasksPage, _, window, cx| page.close_detail(window, cx)),
+        ),
         project
             .into_iter()
             .chain([SharedString::from(row.name.clone())]),
@@ -380,7 +372,6 @@ fn trail(
         crate::task::pressed(task.id(), cx),
         Some(Act::RemoveWorktree)
     );
-    let danger = crate::theme::status_ink(cx).danger;
     let more = crate::controls::menu_below(
         SharedString::from(format!("task-more-{}", task.id())),
         crate::controls::action("task-more")
@@ -403,12 +394,9 @@ fn trail(
                 if !rest.is_empty() {
                     menu = menu.separator();
                 }
-                menu = menu.item(
-                    crate::controls::menu_row(move |_, _| {
-                        div().text_color(danger).child(Act::RemoveWorktree.label())
-                    })
-                    .on_click(move |event, window, cx| press(event, window, cx)),
-                );
+                menu = menu.removal(Act::RemoveWorktree.label(), move |event, window, cx| {
+                    press(event, window, cx)
+                });
             }
             menu
         },
@@ -420,34 +408,6 @@ fn trail(
         .children(primary)
         .children(secondary)
         .child(more)
-}
-
-/// A row that opens what is under it: the chevron first, in its own slot, so
-/// what it opens onto starts on the label's axis, [`FOLD_INDENT`] in.
-fn fold_row(id: SharedString, open: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-    onehand_ui::row(false, cx)
-        .id(id)
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .child(
-            onehand_ui::glyph(chevron(open))
-                .beside_meta()
-                .flex_none()
-                .text_color(cx.palette().muted_foreground),
-        )
-}
-
-/// A time or an age at a row's end, in a slot that keeps its width.
-fn slot(text: String, cx: &App) -> gpui::Div {
-    div()
-        .flex_none()
-        .w(TIME_W)
-        .h_flex()
-        .justify_end()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child(text)
 }
 
 /// Whether its issue's view would offer removing `task`'s worktree, by
@@ -625,7 +585,7 @@ fn review_card(
     let open = open_session("task-review-open", row, cx).map(IntoElement::into_any_element);
     let (shown, left_out) = last_lines(&review.answer, ANSWER_LINES);
     let said = match review.answer.trim().is_empty() {
-        true => vec![muted_line("The step kept no answer", cx)],
+        true => vec![onehand_ui::meta_line("The step kept no answer", cx)],
         false => mono_well(shown, cx),
     };
     let lines = review.answer.lines().count();
@@ -766,27 +726,14 @@ fn mono_well(text: &str, cx: &App) -> Vec<gpui::AnyElement> {
             })
         }));
     let mut out = Vec::new();
-    if hidden > 0 {
-        out.push(muted_line(&format!("{hidden} earlier lines not shown"), cx));
-    }
+    out.extend(onehand_ui::cut_line(
+        &onehand_ui::Cut::earlier(hidden)
+            .of(onehand_ui::Noun::new("line", "lines"))
+            .above(),
+        cx,
+    ));
     out.push(well.into_any_element());
     out
-}
-
-fn muted_line(text: &str, cx: &App) -> gpui::AnyElement {
-    div()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
-        .child(text.to_string())
-        .into_any_element()
-}
-
-/// The chevron of something that opens: down while it is open.
-fn chevron(open: bool) -> Icon {
-    match open {
-        true => Icon::ChevronDown,
-        false => Icon::ChevronRight,
-    }
 }
 
 #[cfg(test)]

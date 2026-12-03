@@ -17,11 +17,11 @@ const SLACK: f32 = 0.5;
 
 /// Where a strip of parts drawn whole stands, as its frame finds it: read by
 /// each part as it is laid out, after the strip.
-pub(super) type StripBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
+pub(crate) type StripBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 /// What records a strip's bounds: put first in the strip, `absolute` over it
 /// whole, so it is prepainted before the parts that read them.
-pub(super) fn strip_bounds(into: StripBounds) -> impl IntoElement {
+pub(crate) fn strip_bounds(into: StripBounds) -> impl IntoElement {
     gpui::canvas(move |bounds, _, _| into.set(Some(bounds)), |_, _, _, _| {})
         .absolute()
         .size_full()
@@ -32,7 +32,7 @@ pub(super) fn strip_bounds(into: StripBounds) -> impl IntoElement {
 /// row scrolled half out of its list keeps its parts as they were. The child
 /// stands in a box tracking `holder`, no tab stop of its own, so the keyboard
 /// on the child when it is left out is known, and goes to `back`.
-pub(super) fn whole(
+pub(crate) fn whole(
     strip: StripBounds,
     holder: FocusHandle,
     back: FocusHandle,
@@ -45,17 +45,28 @@ pub(super) fn whole(
             .track_focus(&holder)
             .child(child)
             .into_any_element(),
-        holder,
-        back,
+        keys: Some((holder, back)),
         shown: false,
     }
 }
 
-pub(super) struct Whole {
+/// `child`, drawn only where the strip whose bounds `strip` records holds all
+/// of it, as [`whole`] draws one; for a part the keyboard never reaches.
+pub(crate) fn whole_still(strip: StripBounds, child: impl IntoElement) -> Whole {
+    Whole {
+        strip,
+        child: gpui::div().flex_none().child(child).into_any_element(),
+        keys: None,
+        shown: false,
+    }
+}
+
+pub(crate) struct Whole {
     strip: StripBounds,
     child: AnyElement,
-    holder: FocusHandle,
-    back: FocusHandle,
+    /// What tracks the keyboard on the child, and where it goes when the
+    /// child is left out; none for a part the keyboard never reaches.
+    keys: Option<(FocusHandle, FocusHandle)>,
     /// Whether the child was found whole in this frame's prepaint, so its
     /// paint follows.
     shown: bool,
@@ -115,12 +126,14 @@ impl Element for Whole {
         self.shown = self.strip.get().is_some_and(|strip| inside(bounds, strip));
         if self.shown {
             self.child.prepaint(window, cx);
-        } else if self.holder.contains_focused(window, cx) {
+        } else if let Some((holder, back)) = &self.keys
+            && holder.contains_focused(window, cx)
+        {
             // The keyboard was on it in the frame before: it goes back to the
             // row, which stays in this one, so it is never on what is not
             // drawn. A focus moved while drawing asks for no frame of its own,
             // so one is asked for once this one is done.
-            window.focus(&self.back, cx);
+            window.focus(back, cx);
             window.defer(cx, |window, _| window.refresh());
         }
     }

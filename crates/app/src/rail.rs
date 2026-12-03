@@ -377,10 +377,8 @@ fn note(text: &'static str, in_project: bool, cx: &App) -> AnyElement {
         .when(in_project, |d| d.ml(INDENT))
         .px_2()
         .gap_2()
-        .text_xs()
-        .text_color(cx.palette().muted_foreground)
         .child(mark_slot(div()))
-        .child(text)
+        .child(onehand_ui::meta_line(text, cx))
         .into_any_element()
 }
 

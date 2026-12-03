@@ -506,8 +506,9 @@ impl IssuesView {
             listed.open
         };
         let rule = faint_rule(cx);
-        let foot = (!listed.rows.is_empty()).then(|| {
-            let which = if filters.closed { "closed" } else { "open" };
+        let which = if filters.closed { "closed" } else { "open" };
+        let showing = onehand_ui::shown_of(shown, of).filter(|_| !listed.rows.is_empty());
+        let foot = showing.map(|showing| {
             div()
                 .flex_none()
                 .px_8()
@@ -516,12 +517,13 @@ impl IssuesView {
                 .border_color(rule)
                 .text_xs()
                 .text_color(muted)
-                .child(format!("Showing {shown} of {of} {which} issues"))
+                .child(format!("{showing} {which} issues"))
                 .into_any_element()
         });
         // At the rows' inset, so its words start where theirs do.
-        let line =
-            |text: String| column(div().px_2().py_2().text_xs().text_color(muted).child(text));
+        let line = |text: String, cx: &gpui::App| {
+            column(div().px_2().py_2().child(onehand_ui::meta_line(text, cx)))
+        };
 
         // The head and the filters stay put over a line the pane's whole
         // width, as every page with filters keeps them; the list scrolls
@@ -541,7 +543,7 @@ impl IssuesView {
             // name the columns of.
             .children((!held && !rows.is_empty()).then(|| head_row(columns, cx)))
             .children(if held { Vec::new() } else { rows })
-            .children(empty.map(|empty| line(empty.to_string())))
+            .children(empty.map(|empty| line(empty.to_string(), cx)))
             .into_any_element();
         (top, rows, foot)
     }

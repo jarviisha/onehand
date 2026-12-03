@@ -296,7 +296,6 @@ fn outside_section(cx: &App) -> AnyElement {
 /// Deleting this window's workspace: the window closes and its folder goes;
 /// its projects, and their issues, stay kept.
 fn delete_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
-    let ink = crate::theme::status_ink(cx);
     let delete = handle.clone();
     section(
         Some("Delete workspace"),
@@ -307,8 +306,7 @@ fn delete_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         div().h_flex().child(
             crate::controls::action("delete-workspace")
                 .tall()
-                .secondary()
-                .text_color(ink.danger)
+                .removes(cx)
                 .tall_label("Delete workspace…")
                 .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                     delete.update(cx, |shell, cx| shell.confirm_delete_workspace(window, cx));

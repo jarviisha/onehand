@@ -9,6 +9,7 @@ use super::Shell;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Styled as _, Window};
 use onehand_core::preflight;
 use onehand_core::task::Task;
@@ -254,7 +255,7 @@ impl Shell {
                             .child(line.clone())
                     }));
             alert
-                .title(onehand_ui::surface_title(format!("Retry {title}?")))
+                .title(format!("Retry {title}?"))
                 .description(said)
                 .children(menu)
                 .child(kept_view)
@@ -272,7 +273,7 @@ impl Shell {
                         true
                     }
                 })
-                .footer(footer(
+                .actions(footer(
                     "retry",
                     Some(with_current),
                     "Retry",
@@ -356,9 +357,7 @@ impl Shell {
                     });
                 }
             };
-            let alert = alert.title(onehand_ui::surface_title(format!(
-                "Retry {title} with current settings?"
-            )));
+            let alert = alert.title(format!("Retry {title} with current settings?"));
             // With no workflow to plan from, what blocks it is the whole
             // story, and an empty line would only push it down.
             let alert = match said.is_empty() {
@@ -385,7 +384,7 @@ impl Shell {
                         true
                     }
                 })
-                .footer(footer(
+                .actions(footer(
                     "retry-current",
                     None,
                     preflight::RETRY_CURRENT,
@@ -439,11 +438,8 @@ fn kept_lines(last: &Run, differs: &[Changed]) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// A retry dialog's footer: the third action at its start, then *Cancel* and
-/// the confirm at its end, spent while something blocks it. Wrapped, for a
-/// narrow window. Cancel closes through the library's close box, as every
-/// cancel here does; that box is full width, so a box of its own sized to the
-/// button keeps it on the row.
+/// A retry dialog's actions: the third action at its start, then *Cancel*
+/// and the confirm at its end, spent while something blocks it.
 fn footer(
     id: &'static str,
     beside: Option<onehand_ui::Action>,
@@ -451,33 +447,26 @@ fn footer(
     blocked: bool,
     run: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
-) -> onehand_ui::DialogFooter {
-    onehand_ui::dialog_footer()
-        .flex_wrap()
-        .w_full()
-        .children(beside)
-        .child(gpui::div().flex_1())
-        .child(
-            gpui::div().flex_none().child(onehand_ui::dialog_close(
-                crate::controls::action(SharedString::from(format!("{id}-cancel")))
-                    .short()
-                    .quiet(cx)
-                    .label("Cancel"),
-            )),
-        )
-        .child({
-            let button = crate::controls::action(SharedString::from(format!("{id}-confirm")))
-                .short()
-                .primary()
-                .label(confirm);
-            match blocked {
-                true => button.refuses(Some("A finding above blocks it")),
-                false => button.on_click(move |_, window: &mut Window, cx: &mut App| {
-                    window.close_dialog(cx);
-                    run(window, cx);
-                }),
-            }
-        })
+) -> onehand_ui::DialogActions {
+    let cancel = crate::controls::action(SharedString::from(format!("{id}-cancel")))
+        .short()
+        .quiet(cx)
+        .label("Cancel")
+        .on_click(|_, window: &mut Window, cx: &mut App| window.close_dialog(cx));
+    let button = crate::controls::action(SharedString::from(format!("{id}-confirm")))
+        .short()
+        .primary()
+        .label(confirm);
+    let button = match blocked {
+        true => button.refuses(Some("A finding above blocks it")),
+        false => button.on_click(move |_, window: &mut Window, cx: &mut App| {
+            window.close_dialog(cx);
+            run(window, cx);
+        }),
+    };
+    onehand_ui::dialog_actions(cancel)
+        .primary(button)
+        .when_some(beside, |actions, beside| actions.third(beside))
 }
 
 impl Shell {

@@ -89,9 +89,29 @@ impl Menu {
 impl gpui::prelude::FluentBuilder for Menu {}
 
 impl Menu {
+    /// A row that removes or deletes, `label` in the danger ink, running
+    /// `press`. A removal stands last in its menu.
+    pub fn removal(
+        self,
+        label: impl Into<SharedString>,
+        press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let label: SharedString = label.into();
+        self.item(menu_row(move |_, cx| removal_words(label.clone(), cx)).on_click(press))
+    }
+
     /// A heading in the library's own lettering, a step over the rows.
     pub fn heading(self, words: impl Into<SharedString>) -> Self {
         Self(self.0.label(words))
+    }
+
+    /// What the menu's cap left out, said where its rows end; nothing when
+    /// it left nothing out.
+    pub fn cut(self, cut: &crate::Cut) -> Self {
+        match cut.words() {
+            Some(words) => self.heading(words),
+            None => self,
+        }
     }
 }
 
@@ -267,6 +287,11 @@ pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 's
             .text_size(crate::tokens::CHROME_TEXT)
             .child(render(window, cx))
     }))
+}
+
+/// A removal's words, in the danger ink.
+pub(crate) fn removal_words(label: SharedString, cx: &App) -> gpui::Div {
+    div().text_color(crate::status_ink(cx).danger).child(label)
 }
 
 /// A menu row that does not act now: a refusal, or a line that is only
@@ -513,3 +538,6 @@ pub fn split_action(
             .anchor(anchor),
         )
 }
+
+#[cfg(test)]
+mod tests;

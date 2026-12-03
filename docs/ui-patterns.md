@@ -473,12 +473,11 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-19 A box groups one thing on a page
 
 - When: a group stands on a page (K-02).
-- Then: `card_box`: edged in a control's edge (`input`) at `radius_lg`, on no fill, padded
-  `p_3`, its parts `gap_2` apart. Its title row (`card_title`) holds the title in semibold, a
-  muted count, and at most one control at the end, at a fixed height so boxes side by side
-  line up. Boxes sit side by side while the measured column holds two, and stack when it does
-  not (L-12).
-- Checked by: look.
+- Then: `page_card`, or `list_box` for a box that lists: edged in a control's edge at
+  `radius_lg`, on no fill, its title row holding the title in semibold, a muted count and at
+  most one control at the end, at a fixed height so boxes side by side line up. Boxes sit side
+  by side while the measured column holds two (`pair`), and stack when it does not (L-12).
+- Checked by: api for the box and its title row; look for where boxes stand.
 
 #### K-20 A box that opens what it shows is pressed on its body
 
@@ -491,17 +490,20 @@ large or its list overfull. Each came from a fault seen in the app.
 
 ### Lists
 
-#### K-21 A row is drawn by the row builder, and its fills stand off the edges
+#### K-21 A row is drawn by its builder, and its fills stand off the edges
 
 - When: a list row is drawn.
-- Then: `row`: `ROW_H` tall (K-08), padded `px_2` with `gap_2`, at `radius`, hovered and chosen
+- Then: one of the row builders, by the row's role: `named_row` (a listed thing opened from its
+  words), `lead_row` (pressed whole), `fold_row` (opening what is under it), `pick_row` (picked
+  by its list's keys), `tree_row` (a tree's). Each is `ROW_H` tall (K-08), hovered and chosen
   as T-22 and T-23 say. A row standing on a region's bare surface keeps its fills off that
-  region's edges: a tree in a dock by `tokens::ROW_GUTTER`, any other list in a dock by its
-  own padding, a list page by its inset.
+  region's edges: a tree in a dock by `tokens::ROW_GUTTER`, any other list in a dock by its own
+  padding, a list page by its inset.
 - Unless: rows inside a box are the box's parts: their fills run to its edge, as the hairlines
-  between them do (K-25).
-- Checked by: test `a_project_row_stays_inside_the_rail` for one height and staying inside;
-  look for the fills.
+  between them do (K-25). The few rows no builder fits (the rail's, a table's, a tile, the
+  Plugins rows) are listed with their reason in the guard, and draw from `row_parts`.
+- Checked by: guard `rows_are_drawn_by_their_builders`; test
+  `a_project_row_stays_inside_the_rail` for one height and staying inside; look for the fills.
 
 #### K-22 Two fills never touch
 
@@ -524,38 +526,37 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-24 A row's actions show when the row is the one in hand
 
 - When: a row has actions of its own.
-- Then: a row's actions follow what the person must do next. They are ghost buttons at their
-  control sizes, shown on hover, on the selected row, on keyboard
-  focus and while their action runs; a focus a click leaves does not show them. They sit
-  behind a `⋯` (`row_more`), shown on hover, on the keyboard's row and always on the current
-  one, and the same items open on a right-click (`row_menu_items`), one list for both, a
-  removal last in the danger ink; a row's own press is offered there by name too. A row whose
-  actions hide at rest is a tab stop.
-- Unless: a row waiting on the person keeps its actions drawn as buttons beside its `⋯`, since
-  they are its point; a row the keys only pass through, whose content is open on screen
-  already holding those actions, lays none.
-- Checked by: look, with a hover and with the keyboard on the row.
+- Then: they follow what the person must do next. They stand behind a `⋯`, shown on hover, on
+  the keyboard's row and always on the current one, and the same acts open on a right-click,
+  one list for both (`RowAct`), a removal last in the danger ink; a row's own press is offered
+  there by name too. A row whose actions hide at rest is a tab stop.
+- Unless: a row waiting on the person keeps its answers drawn as buttons beside its `⋯`
+  (`RowAct::answer`); a row the keys only pass through (`pick_row`), whose content is open on
+  screen already holding those actions, lays none.
+- Checked by: api (`named_row`, `lead_row` and `fold_row` take a focus handle and draw the
+  slot); look, with a hover and with the keyboard on the row.
 
 #### K-25 Rows in a box are parted by hairlines
 
 - When: rows stand inside a box.
-- Then: each is parted from the next by a hairline (`ruled`), drawn on a wrapper of the row's
-  own so its focus ring moves nothing; so are a settings group's list rows (`list_rows`),
-  inside their group's box. A table in a box is rows split by hairlines, each with one under
-  it, under a head row in meta text on the page's own surface, its rows square at the row
-  inset. A row's trailing facts
-  reach the box's edge.
+- Then: `list_box` (or `ruled`) parts each from the next by a hairline drawn on a wrapper of
+  the row's own, so its focus ring moves nothing; a settings group's list rows (`list_rows`)
+  likewise. A table in a box is rows split by hairlines, each with one under it, under a head
+  row in meta text on the page's own surface, its rows square at the row inset. A row's
+  trailing facts reach the box's edge.
 - Unless: a list page's table keeps the list page's rows, with no lines between them (K-16).
-- Checked by: look.
+- Checked by: api; look for a table.
 
 #### K-26 Every list has a named cap, and says why it is short
 
 - When: a list is drawn.
-- Then: it stops at a named cap. Its last line, in meta text, says why it is short: a list
-  the cap cut says how many more there are (*N more*); a list a search or a filter narrows
-  says how many it shows of how many there are (*Showing N of M*).
-- Checked by: tests `past_the_cap_the_page_says_how_many_more`,
-  `a_group_past_the_cap_says_how_many_more_until_shown_whole`; review for a new list.
+- Then: it stops at a named cap, and says why it is short in meta text with the words
+  `onehand_core::cut` makes: a list the cap cut says how many more there are (`Cut`, drawn by
+  `cut_line`, `Menu::cut` or `ListBox::cut`), under the list, or above a history read newest
+  last (`Cut::above`); a list a search or a filter narrows says how many it shows of how many
+  there are (`shown_of`).
+- Checked by: guard `cap_words_are_made_in_one_place`; tests `cut_words_agree_with_their_count`,
+  `past_the_cap_the_page_says_how_many_more`; review for a new list's cap.
 
 ### List and detail
 
@@ -587,33 +588,30 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a form cannot be sent.
 - Then: its submit, the form's one primary action, refuses, its tooltip saying why (C-05).
-  The problems stand above the submit in the danger ink; in a page's form, in one box on the
-  danger tint's fill led by the warning mark, each a sentence. A new form nobody has changed
-  yet shows none until the first change; one opened on something (a file, a copy, an import)
-  says them at once.
-- Unless: a page form whose submit stands in the page's head sets them in a bar along the
-  page's foot, the page's whole width, on its kind's tint led by its mark: the problems on the
-  danger tint with the warning mark, a standing note on the accent's tint with the info mark.
-- Checked by: review.
+  The problems stand above the submit: in a dialog, `problem_line`; in a page's form,
+  `problems`, one box on the danger tint led by the warning mark, each a sentence. A new form
+  nobody has changed yet shows none until the first change; one opened on something (a file, a
+  copy, an import) says them at once.
+- Unless: a page form whose submit stands in the page's head sets them along the page's foot
+  (`problems_bar`), and a standing note there on the accent's tint (`note_bar`).
+- Checked by: api for how they are drawn; review for when they show.
 
 ### Dialogs
 
-#### K-30 A dialog is the library's, titled and footed by the shared builders
+#### K-30 A dialog is sized by its role, titled and footed by its own builders
 
-- When: a dialog holds fields.
-- Then: the library's `Dialog` at its own width over a backdrop that dims the window, titled
-  through `title_row` (`TITLE_TEXT` at `TITLE_WEIGHT`, as a page's title is: a step over the
-  chrome and a step under the library's own title), its close mark muted and named in its
-  tooltip. Its
-  fields are `field`s, `gap_4` apart; what blocks it stands above the footer in the danger
-  ink. Its footer (`footer_row`) sits on the right: the dismissing button first, then the one
-  primary action or the danger word, at its fields' size. A third action stands at the
-  footer's start, apart from the two that close it, on the secondary fill, as it starts its
-  line (C-06). One that asks one thing stands at its own width with `.short()` controls; one
-  that holds a form stands at `DIALOG_FORM` with `.tall()` ones.
-- Unless: a question without fields (a retry, a removal) is an alert dialog (S-13), never a
-  dialog of its own; a start that fails is said once, in an error toast.
-- Checked by: review.
+- When: a dialog holds fields or something to read.
+- Then: `Dialog::size` by its role (`DialogSize::Question` at the library's width with
+  `.short()` controls, `Form` at `DIALOG_FORM` with `.tall()` ones, `Viewer`, `Table`), held
+  inside the window. Its title row is `DialogBody::titled` (or `form`, whose body scrolls), its
+  close mark muted and named. What blocks it stands above its foot (`problem_line`). Its foot
+  is `dialog_actions`: the dismissing button, then the one primary action or the danger word,
+  at its fields' size; a third action at the start, apart from the two that close it, on the
+  secondary fill (C-06).
+- Unless: a question without fields (a retry, a removal) is an alert (S-13), titled by
+  `Alert::title` with no close mark; a start that fails is said once, in an error toast.
+- Checked by: api; tests `a_dialog_role_never_runs_past_the_window`,
+  `dialog_actions_stand_in_order`; review for the control sizes.
 
 #### K-31 A dialog that starts a run says what the run is before its fields
 
@@ -652,9 +650,10 @@ large or its list overfull. Each came from a fault seen in the app.
 #### S-02 Content on its way is one meta line
 
 - When: a read runs before content can show.
-- Then: one meta line where the content will appear, naming the work and ending on an
-  ellipsis: *Reading the workflows…*. A panel never sits blank once its line is due (S-14).
-- Checked by: review.
+- Then: `waiting_line` where the content will appear, naming the work and ending on an
+  ellipsis: *Reading the workflows…*; in a box that lists, `ListBox::waiting`. A panel never
+  sits blank once its line is due (S-14).
+- Checked by: api for the line; review for its words.
 
 #### S-03 An action in flight shows on the button that started it
 
@@ -745,16 +744,17 @@ large or its list overfull. Each came from a fault seen in the app.
 #### S-09 An empty view says so in one meta line
 
 - When: a list, a box or a panel has nothing to show.
-- Then: one meta line, in sentence case, without a period: at the list's place and
-  left-aligned inside a list; centred (`hint`) when it fills the whole panel. *No <things>
-  yet* when there have never been any; *No <things> match* when a search or a filter hides
-  them all; *Nothing <state>* for a status box. A page whose
-  boxes all list one kind of thing, none holding any, says so once, centred, in place of them.
+- Then: `meta_line` at the list's place, left-aligned (`ListBox::empty` in a box), in sentence
+  case, without a period; centred (`hint`) when it fills the whole panel. *No <things> yet*
+  when there have never been any; *No <things> match* when a search or a filter hides them
+  all; *Nothing <state>* for a status box. A page whose boxes all list one kind of thing, none
+  holding any, says so once, centred, in place of them.
 - Unless: an empty state that blocks every action in the window may carry, under its line,
   what fixes it: commands in the code face and one secondary button to the place it is fixed,
   all centred in one column.
-- Checked by: test `a_flat_list_names_no_projects_and_says_when_nothing_matches` for one
-  list; review.
+- Checked by: api for the line; guard `no_local_meta_line_helpers`; test
+  `a_flat_list_names_no_projects_and_says_when_nothing_matches` for one list; review for the
+  words.
 
 ### Failing and refusing
 
@@ -875,8 +875,11 @@ Keyboard focus and its ring are T-24.
   (K-24).
 - Unless: a drag whose result another control gives as well (a menu's *Move to…*) needs no
   key of its own.
-- Checked by: test `enter_and_space_open_the_row_the_keyboard_holds` for the rows `named_row`
-  draws; review; `docs/known-gaps.md` lists where it does not hold yet.
+- Checked by: api for the rows (`named_row`, `lead_row` and `fold_row` take a focus handle and
+  open on Enter); tests `enter_and_space_open_the_row_the_keyboard_holds`, `enter_opens_the_row`,
+  `a_fold_row_toggles_on_press_enter_and_space`, and `a_kept_handle_past_the_list_is_not_drawn`
+  for a row that leaves the frame holding the keyboard; review; `docs/known-gaps.md` lists where
+  it does not hold yet.
 
 ### Words
 
@@ -926,4 +929,6 @@ Keyboard focus and its ring are T-24.
   stands a space from its unit (*12 MB*); a duration or an age is written close, as the
   clock draws it (*45s*, *3m*, *2h*). Parts of one line that stand side by side are parted
   by ` · `; a sentence joins its clauses with a comma, a semicolon or a colon, never a dash.
-- Checked by: guard `on_screen_words_take_no_dash` for the dash; review for the rest.
+- Checked by: guard `on_screen_words_take_no_dash` for the dash; guard
+  `cap_words_are_made_in_one_place` and test `cut_words_agree_with_their_count` for a cap's
+  count; api for a picked row's parts (`pick_row` parts them); review for the rest.

@@ -274,10 +274,9 @@ pub(crate) fn place(
 /// menus offering *In <branch>*) before it says how many it left out.
 pub(crate) const WORKTREES_SHOWN: usize = 20;
 
-/// What a list cut at [`WORKTREES_SHOWN`] says of the `n` it left out.
-pub(crate) fn more_not_shown(n: usize) -> Option<String> {
-    let more = n.checked_sub(WORKTREES_SHOWN).filter(|more| *more > 0)?;
-    Some(format!("{more} more not shown"))
+/// What a list of `n` worktrees cut at [`WORKTREES_SHOWN`] left out.
+pub(crate) fn worktrees_cut(n: usize) -> onehand_ui::Cut {
+    onehand_ui::Cut::more(n.saturating_sub(WORKTREES_SHOWN))
 }
 
 /// The id of the project holding `of`, a folder here.

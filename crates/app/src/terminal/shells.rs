@@ -268,22 +268,16 @@ impl TerminalPanel {
                     // Inside the row, so `stop_propagation` is what keeps the
                     // press that closes a shell from also picking the one it
                     // closed.
-                    .child(onehand_ui::hover_slot(group, false, close).focus(&handle)),
+                    .child(onehand_ui::tree_close(group, &handle, close)),
             );
         }
         // A list that silently stops is one the user thinks they have seen
         // all of. A shell past the cap that is chosen is still named in the
         // bar above.
-        list.when(left_out > 0, |list| {
-            list.child(
-                div()
-                    .pl(onehand_ui::tokens::ROW_INSET)
-                    .py_1()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("{left_out} more")),
-            )
-        })
+        list.children(
+            onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx)
+                .map(|line| div().pl(onehand_ui::tokens::ROW_INSET).py_1().child(line)),
+        )
     }
 
     /// Put the keyboard on row `to` of the list, when it is drawn. Closing a

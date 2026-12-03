@@ -1,4 +1,4 @@
-use super::{field, footer_row};
+use super::field;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
@@ -39,13 +39,14 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
         .and_then(|idx| shell.agents(cx).get(idx))
         .map(|spec| spec.name.clone());
     let kind = draft.kind;
+    let edits = editing.is_some();
     let title = match &editing {
         Some(name) => format!("Edit {name}"),
         None => "Add an agent".to_string(),
     };
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         .on_ok(super::enter_presses(
             handle.downgrade(),
@@ -124,36 +125,46 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                     ),
                     text_input(&env, cx).tall(),
                     cx,
-                ));
-            super::form(content, "agent-form", title.clone(), body, window, cx)
+                ))
+                // What blocks it, above its foot, once there is something to
+                // block: a new form nobody has typed in yet says nothing.
+                .children(
+                    refusal
+                        .filter(|_| {
+                            edits
+                                || [&name, &command, &args, &env]
+                                    .iter()
+                                    .any(|field| !field.value(cx).is_empty())
+                        })
+                        .map(|why| onehand_ui::problem_line(why, cx)),
+                );
+            content.form("agent-form", title.clone(), body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-agent")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.close_agent_form(window, cx);
-                            }),
-                        ),
-                )
-                .child(
-                    crate::controls::action("save-agent")
-                        .tall()
-                        .primary()
-                        // Refused, saying why, until the agent could be started.
-                        .refuses(refusal)
-                        .tall_label(if editing.is_some() { "Save" } else { "Add" })
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.save_agent_draft(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-agent")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.close_agent_form(window, cx);
+                        }),
+                    ),
+            )
+            .primary(
+                crate::controls::action("save-agent")
+                    .tall()
+                    .primary()
+                    // Refused, saying why, until the agent could be started.
+                    .refuses(refusal)
+                    .tall_label(if editing.is_some() { "Save" } else { "Add" })
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.save_agent_draft(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc and the ✕ clear the state putting this on screen, or the next
         // frame renders it straight back.

@@ -103,3 +103,72 @@ fn on_screen_words_take_no_dash() {
          semicolon or a colon, and part a line's pieces with ` · `."
     );
 }
+
+/// A line standing where content would (nothing to show, content on its
+/// way, a cap) is the UI crate's `meta_line` or `waiting_line`. Each copy a
+/// page made of its own (`muted_line`, `said`) drifted in size or ink from
+/// its neighbours'; the name most of them took is caught here. (`said` was
+/// one too, but it also names a sentence held in a variable all over.)
+#[test]
+fn no_local_meta_line_helpers() {
+    let offenders: Vec<String> = drawn()
+        .into_iter()
+        .filter(|(path, _)| !path.contains("crates/ui/"))
+        .filter(|(_, line)| {
+            let code = line.trim_start();
+            code.starts_with("let muted_line =") || code.contains("fn muted_line(")
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "draw a line standing for content with onehand_ui::meta_line: {offenders:?}"
+    );
+}
+
+/// What a cap left out, or how much a filter shows, is said by the words
+/// `onehand_core::cut` makes, so every list's line reads one way and its
+/// count agrees with its noun. No other source, core's included, writes
+/// them in a string of its own.
+#[test]
+fn cap_words_are_made_in_one_place() {
+    const SAID: &[&str] = &["not shown", "Showing "];
+    // Statements, not a list's cap: no count to agree with (a history kept
+    // short, an index that stopped walking), content cut rather than a list
+    // (a long file's lines), or words to an agent.
+    const STATEMENTS: &[&str] = &[
+        "Older messages in this conversation are not shown",
+        "More documents not shown",
+        "Showing the first ",
+        "Showing the last ",
+        "It is in the rail, not shown",
+    ];
+    let mut lines = drawn();
+    for (path, text) in super::sources_under(&["crates/core/src"]) {
+        if path.ends_with("tests.rs") || path.ends_with("core/src/cut.rs") {
+            continue;
+        }
+        let production = text.split("#[cfg(test)]").next().unwrap_or_default();
+        lines.extend(
+            production
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| !line.trim_start().starts_with("//"))
+                .map(|(n, line)| (format!("{path}:{}", n + 1), line.to_string())),
+        );
+    }
+    let offenders: Vec<String> = lines
+        .into_iter()
+        .filter(|(_, line)| {
+            quoted(line).iter().any(|words| {
+                SAID.iter().any(|said| words.contains(said))
+                    && !STATEMENTS.iter().any(|statement| words.contains(statement))
+            })
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "say a cap with onehand_ui::Cut (cut_line, Menu::cut, shown_of): {offenders:?}"
+    );
+}

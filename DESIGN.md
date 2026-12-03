@@ -413,7 +413,8 @@ What each region holds, and in what order, is `docs/screens.md`'s, under the reg
 ## Colour and state
 
 The palette is onehand's own, a light one and a dark one under one set of rules. Pairs under
-WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it reaches.
+WCAG AA are in `docs/known-gaps.md`; the palette's tests (`crates/ui/src/palette/setup.rs`) hold each
+at what it reaches.
 
 #### T-17 A colour is a theme token, read at the call site
 
@@ -674,7 +675,8 @@ WCAG AA are in `docs/known-gaps.md`; `crate::theme`'s tests hold each at what it
 - Then: an icon beside text takes its line's size, `Glyph::beside_meta` or `beside_chrome`,
   and an optical correction belongs there. Icons down a column share one slot width
   (`mark_slot`), so the labels after them start on one edge.
-- Checked by: api for the sizes (no other size is reachable); look for the slot.
+- Checked by: api for the role sizes (`beside_meta`, `beside_chrome`); review for a size set
+  through `Styled`, which a `Glyph` still takes; look for the slot.
 
 #### C-15 An icon is added only when it helps
 

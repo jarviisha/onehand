@@ -15,10 +15,7 @@
 fn no_dialog_names_itself_through_the_library_slot() {
     // Assembled at run time so this test is not a match for itself.
     let slot = format!(".{}(", "title");
-    for (file, text) in [
-        ("dialogs.rs", include_str!("../dialogs.rs")),
-        ("dialogs/rows.rs", include_str!("rows.rs")),
-    ] {
+    for (file, text) in [("dialogs.rs", include_str!("../dialogs.rs"))] {
         for (n, line) in text.lines().enumerate() {
             assert!(
                 !line.contains(&slot),
@@ -296,7 +293,7 @@ fn every_dialog_builds_its_content_through_form() {
         assert_eq!(
             dialogs, forms,
             "{file}: {dialogs} dialogs built, {forms} through `form`; give each \
-             content builder `form(content, ..)`, or its body runs past a short window"
+             content builder `content.form(..)`, or its body runs past a short window"
         );
     }
 }

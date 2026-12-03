@@ -1,6 +1,6 @@
 //! The form that adds or changes one of a project's routed commands.
 
-use super::{field, footer_row};
+use super::field;
 use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
@@ -22,7 +22,6 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         None => (format!("Add a routed command to {}", draft.label), "Add"),
     };
     let error = draft.error.clone();
-    let danger = crate::theme::status_ink(cx).danger;
     // What the folder suggests, less what the project routes already.
     let routed = shell.routes_of(&draft.root, cx);
     let offered: Vec<&'static str> = shell
@@ -34,7 +33,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
-        .w(super::form_width(window))
+        .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         // What is wrong with the entry is said in the form, which stays.
         .on_ok(super::enter_presses(
@@ -98,33 +97,31 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     cx,
                 ))
                 .when_some(error.clone(), |form, why| {
-                    form.child(div().text_xs().text_color(danger).child(why))
+                    form.child(onehand_ui::problem_line(why, cx))
                 });
-            super::form(content, "route-form", title.clone(), body, window, cx)
+            content.form("route-form", title.clone(), body, window, cx)
         })
-        .footer(
-            footer_row()
-                .child(div().flex_1())
-                .child(
-                    crate::controls::action("cancel-route")
-                        .tall()
-                        .quiet(cx)
-                        .tall_label("Cancel")
-                        .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.cancel_route(cx);
-                        })),
-                )
-                .child(
-                    crate::controls::action("save-route")
-                        .tall()
-                        .primary()
-                        .tall_label(act)
-                        .on_click(
-                            cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
-                                shell.save_route(window, cx);
-                            }),
-                        ),
-                ),
+        .actions(
+            onehand_ui::dialog_actions(
+                crate::controls::action("cancel-route")
+                    .tall()
+                    .quiet(cx)
+                    .tall_label("Cancel")
+                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
+                        shell.cancel_route(cx);
+                    })),
+            )
+            .primary(
+                crate::controls::action("save-route")
+                    .tall()
+                    .primary()
+                    .tall_label(act)
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.save_route(window, cx);
+                        }),
+                    ),
+            ),
         )
         // Esc clears the state putting this on screen, or the next frame
         // renders it straight back.

@@ -80,10 +80,8 @@ pub(crate) fn open_review(
         };
         let approval = approval.clone();
         dialog
-            .title(onehand_ui::surface_title(format!(
-                "{}: waiting for approval",
-                review.of
-            )))
+            .close_button(false)
+            .titled(format!("{}: waiting for approval", review.of), cx)
             .child(
                 div()
                     .v_flex()
@@ -102,29 +100,24 @@ pub(crate) fn open_review(
                         body,
                     )),
             )
-            .footer(
-                div()
-                    .h_flex()
-                    .gap_2()
-                    .w_full()
-                    .justify_end()
-                    .child(
-                        crate::controls::action("workflow-review-close")
-                            .short()
-                            .quiet(cx)
-                            .label("Close")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        crate::controls::action("workflow-review-continue")
-                            .short()
-                            .primary()
-                            .label("Continue")
-                            .on_click(move |_, window: &mut Window, cx: &mut App| {
-                                window.close_dialog(cx);
-                                press_continue(&approval, window, cx);
-                            }),
-                    ),
+            .actions(
+                onehand_ui::dialog_actions(
+                    crate::controls::action("workflow-review-close")
+                        .short()
+                        .quiet(cx)
+                        .label("Close")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .primary(
+                    crate::controls::action("workflow-review-continue")
+                        .short()
+                        .primary()
+                        .label("Continue")
+                        .on_click(move |_, window: &mut Window, cx: &mut App| {
+                            window.close_dialog(cx);
+                            press_continue(&approval, window, cx);
+                        }),
+                ),
             )
     });
 }
@@ -159,7 +152,8 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
             }
         };
         dialog
-            .title(onehand_ui::surface_title("Send it back"))
+            .close_button(false)
+            .titled("Send it back", cx)
             // A press beside it would throw the note being written away
             // without asking.
             .overlay_closable(false)
@@ -188,27 +182,22 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                     })
                     .child(text_area(&note, cx).h(NOTE_H)),
             )
-            .footer(
-                div()
-                    .h_flex()
-                    .gap_2()
-                    .w_full()
-                    .justify_end()
-                    .child(
-                        crate::controls::action("workflow-revise-cancel")
-                            .short()
-                            .quiet(cx)
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        crate::controls::action("workflow-revise-send")
-                            .short()
-                            .primary()
-                            .label("Send back")
-                            .refuses(empty.then_some("Say what to change first"))
-                            .on_click(send),
-                    ),
+            .actions(
+                onehand_ui::dialog_actions(
+                    crate::controls::action("workflow-revise-cancel")
+                        .short()
+                        .quiet(cx)
+                        .label("Cancel")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .primary(
+                    crate::controls::action("workflow-revise-send")
+                        .short()
+                        .primary()
+                        .label("Send back")
+                        .refuses(empty.then_some("Say what to change first"))
+                        .on_click(send),
+                ),
             )
     });
 }

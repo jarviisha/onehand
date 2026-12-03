@@ -133,7 +133,6 @@ pub(super) fn work_list(
     focus: &[gpui::FocusHandle],
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let muted = cx.palette().muted_foreground;
     let left_out = work.earlier_left_out;
     let now = onehand_core::issues::now();
     div()
@@ -167,15 +166,9 @@ pub(super) fn work_list(
                         .opens(show)
                 }),
         )
-        .when(left_out > 0, |list| {
-            list.child(
-                div()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!("and {left_out} more")),
-            )
-        })
+        .children(
+            onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx)
+                .map(|line| div().px_2().py_1().child(line)),
+        )
         .into_any_element()
 }

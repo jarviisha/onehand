@@ -338,9 +338,8 @@ fn list(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
     let note = match (total, commands) {
         (0, true) => Some("No command matches".to_string()),
         (0, false) => Some("No session or project matches".to_string()),
-        (n, _) if n > PALETTE_CAP => {
-            Some(format!("Showing {PALETTE_CAP} of {n}; type more to narrow"))
-        }
+        (n, _) if n > PALETTE_CAP => onehand_ui::shown_of(PALETTE_CAP, n)
+            .map(|shown| format!("{shown}; type more to narrow")),
         _ => None,
     };
     let surface = crate::chat::composer::popup_surface(cx)

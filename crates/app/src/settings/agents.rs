@@ -228,9 +228,8 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
             // other control here that removes something for good.
             .child(
                 crate::controls::action(("delete-agent", idx))
-                    .secondary()
                     .short()
-                    .text_color(ink.danger)
+                    .removes(cx)
                     .label("Delete…")
                     .on_click({
                         let shell = shell.clone();
@@ -307,14 +306,9 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
         .children(offered)
-        .children(super::more_not_shown(more, cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .when(specs.is_empty(), |list| {
-            list.child(
-                div()
-                    .text_size(crate::tokens::CHROME_TEXT)
-                    .text_color(cx.palette().muted_foreground)
-                    .child("No agents yet"),
-            )
+            list.child(onehand_ui::meta_line("No agents yet", cx))
         })
         .child(
             div().h_flex().child(
