@@ -75,9 +75,9 @@ impl ChatPane {
                                         // session that already has one, and every row in it was
                                         // run by that same agent.
                                         let subtitle = format!(
-                                            "{} · {} items",
+                                            "{} · {}",
                                             rel_time(now, meta.updated),
-                                            meta.item_count
+                                            crate::page_parts::count_of(meta.item_count, "item")
                                         );
                                         onehand_ui::lead_row(
                                             format!("resume-{i}"),

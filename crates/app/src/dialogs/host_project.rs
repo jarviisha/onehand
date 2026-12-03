@@ -492,17 +492,19 @@ fn folder_list(
                 cx,
             ),
             |list| {
-                list.child(onehand_ui::meta_line(
+                list.child(onehand_ui::waiting_line(
                     format!("Reading the folders on {}…", browse.host),
                     cx,
                 ))
             },
         )
         .when(listed, |list| {
-            list.child(onehand_ui::meta_line(
+            // A line of facts, cut on one line: a deep path wrapped would
+            // push the folders down by a line for every level.
+            list.child(div().min_w_0().truncate().child(onehand_ui::meta_line(
                 format!("Folders in {} on {}", browse.at.display(), browse.host),
                 cx,
-            ))
+            )))
             .child(
                 div()
                     .id("host-browse")

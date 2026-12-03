@@ -27,7 +27,6 @@ pub(super) fn timeline(
     detail: &TaskDetail,
     run: &Run,
     live: bool,
-    page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
     let muted = cx.palette().muted_foreground;
@@ -89,7 +88,7 @@ pub(super) fn timeline(
         let pinned = visit.start.clone().zip(visit.end.clone());
         let dirs = dirs(run);
         let name = format!("task-visit-{}-{}", run.id, visit.id);
-        let focus = page.row_focus(&name, cx);
+        let focus = detail.fold_focus(&name, cx);
         steps.push(
             onehand_ui::fold_row(name, &focus, label)
                 .in_timeline()
@@ -124,7 +123,7 @@ pub(super) fn timeline(
                     .v_flex()
                     .gap_2()
                     .pl(onehand_ui::FOLD_ROW_INDENT)
-                    .children(visit_body(detail, run, visit, live, page, cx))
+                    .children(visit_body(detail, run, visit, live, cx))
                     .into_any_element(),
             );
         }
@@ -146,7 +145,6 @@ fn visit_body(
     run: &Run,
     visit: &Visit,
     live: bool,
-    page: &TasksPage,
     cx: &mut Context<TasksPage>,
 ) -> Vec<gpui::AnyElement> {
     let mut out = Vec::new();
@@ -216,7 +214,7 @@ fn visit_body(
         };
         let dirs = dirs(run);
         let name = format!("task-file-{}-{}-{i}", run.id, visit.id);
-        let focus = page.row_focus(&name, cx);
+        let focus = detail.fold_focus(&name, cx);
         let line = onehand_ui::fold_row(name, &focus, change.path.clone())
             .code_title()
             .when_some(counts, |line, counts| line.facts(counts));

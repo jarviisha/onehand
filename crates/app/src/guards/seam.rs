@@ -80,8 +80,8 @@ fn members_naming(crates: &[&str]) -> Vec<String> {
 
 /// The library's items a public signature of the UI crate names: a `pub use`
 /// of a library path, or a public function, trait or type alias naming a
-/// library path or a library item its file imports. A tuple struct's private
-/// field, a sealed trait in a private module and the hidden `__private`
+/// library path or a library item its file imports, or a public field naming
+/// one, a tuple struct's included. A tuple struct's private field, a sealed trait in a private module and the hidden `__private`
 /// module the dock's panel macro expands to are not its surface.
 ///
 /// A partial check, as every scan here is: an item reached through a
@@ -158,12 +158,14 @@ fn exposed_in(text: &str) -> Vec<String> {
         ]
         .iter()
         .any(|kind| code.starts_with(kind));
-        // A public field: `pub name: Type`.
+        // A public field: `pub name: Type`, or a tuple struct's `pub Type`,
+        // on its struct's line or on a line of its own.
         let field = code.strip_prefix("pub ").is_some_and(|rest| {
             rest.split_once(':').is_some_and(|(name, _)| {
                 !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
-            })
-        });
+            }) || rest.ends_with(',')
+        }) || (code.starts_with("pub struct ")
+            && (code.contains("(pub ") || code.contains(", pub ")));
         if !(signature || field) || code.starts_with("pub use dock::__private") {
             continue;
         }
@@ -187,18 +189,29 @@ fn exposure_scan_sees_public_fields() {
         pub struct A {\n    pub x: gpui_component::Foo,\n}\n\
         pub struct B {\n    pub y: Foo,\n}\n\
         pub struct C {\n    pub z: LibDialog,\n}\n\
+        pub struct D(pub Foo);\n\
+        pub struct E(u8, pub gpui_component::Bar);\n\
+        pub struct F(\n    pub Foo,\n);\n\
+        pub struct G(Foo);\n\
         pub fn dialog() -> Dialog {}\n";
     let found = exposed_in(text);
     for wanted in [
         "pub x: gpui_component::Foo",
         "pub y: Foo",
         "pub z: LibDialog",
+        "pub struct D(pub Foo)",
+        "pub gpui_component::Bar",
+        "pub Foo,",
     ] {
         assert!(
             found.iter().any(|line| line.contains(wanted)),
             "{wanted:?} not seen in {found:?}"
         );
     }
+    assert!(
+        !found.iter().any(|line| line.contains("G(Foo)")),
+        "a tuple struct's private field is not its surface: {found:?}"
+    );
     assert!(
         !found.iter().any(|line| line.contains("-> Dialog")),
         "a name brought in under an alias is not the name itself: {found:?}"
@@ -252,14 +265,25 @@ const ROW_BUILDERS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Whether `text` draws a row from the UI crate's row parts.
+/// Whether `text` draws a row from the UI crate's row parts: whether its code
+/// names the module at all, since a path, a `use` of a part and an alias of
+/// the module each must.
 fn draws_from_parts(text: &str) -> bool {
-    text.contains("row_parts::")
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .any(|line| {
+            line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| word == "row_parts")
+        })
 }
 
 #[test]
 fn a_row_drawn_from_its_parts_is_seen_under_an_alias() {
     assert!(draws_from_parts("use onehand_ui::row_parts::surface as s;"));
+    assert!(draws_from_parts(
+        "use onehand_ui::row_parts as p;\np::surface(id)"
+    ));
+    assert!(draws_from_parts("use onehand_ui::{lead_row, row_parts};"));
     assert!(draws_from_parts(
         "onehand_ui::row_parts::hover_slot(g, false, c)"
     ));

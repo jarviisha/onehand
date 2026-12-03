@@ -12,7 +12,7 @@ use crate::task::Row;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use crate::tokens::LEADING_TIGHT;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use gpui::{App, Context, FocusHandle, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::rel_time;
@@ -61,6 +61,21 @@ pub(super) struct TaskDetail {
     /// the detail opens on a task that opened one, and again once the task
     /// is on another run: what its issue's view judges the ways out by.
     pr: Option<PrRead>,
+    /// Its fold rows' focus (its earlier runs, visits and files), by row:
+    /// a tab stop each, made the first time the row is drawn and let go of
+    /// with the detail.
+    folds: std::cell::RefCell<HashMap<String, FocusHandle>>,
+}
+
+impl TaskDetail {
+    /// Fold row `name`'s focus, made the first time the row is drawn.
+    pub(super) fn fold_focus(&self, name: &str, cx: &mut App) -> FocusHandle {
+        self.folds
+            .borrow_mut()
+            .entry(name.to_string())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
+    }
 }
 
 impl TasksPage {
@@ -77,6 +92,7 @@ impl TasksPage {
             changes: HashMap::new(),
             files: HashMap::new(),
             pr: None,
+            folds: Default::default(),
         });
         cx.notify();
         self.read_pr(cx);
@@ -275,7 +291,7 @@ pub(super) fn task_detail(
     let title = last.label(task.runs().len());
     out.push(
         page_card(title, Some(last.visits().len()), None, cx)
-            .children(visits::timeline(detail, last, live, page, cx))
+            .children(visits::timeline(detail, last, live, cx))
             .into_any_element(),
     );
     if !earlier.is_empty() {
@@ -293,7 +309,7 @@ pub(super) fn task_detail(
                 .map_or_else(String::new, |t| rel_time(now, t.at));
             let id = run.id.clone();
             let name = format!("task-earlier-{}", run.id);
-            let focus = page.row_focus(&name, cx);
+            let focus = detail.fold_focus(&name, cx);
             section = section.child(
                 onehand_ui::fold_row(name, &focus, run.label(n + 1))
                     .detail(ended)
@@ -311,7 +327,7 @@ pub(super) fn task_detail(
                         .v_flex()
                         .gap_2()
                         .pl(onehand_ui::FOLD_ROW_INDENT)
-                        .children(visits::timeline(detail, run, false, page, cx)),
+                        .children(visits::timeline(detail, run, false, cx)),
                 );
             }
         }
