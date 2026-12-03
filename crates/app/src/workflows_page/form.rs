@@ -199,25 +199,17 @@ pub(super) fn problems(draft: &super::WorkflowDraft, cx: &App) -> Vec<String> {
 /// on hover, and the problems wait for the first change; one opened on
 /// something (a file, a copy, an import) says them at once.
 pub(super) fn message_bar(draft: &super::WorkflowDraft, cx: &App) -> Option<AnyElement> {
-    let (icon, base, lines) = if draft.shipped {
-        (
-            Icon::Info,
-            cx.palette().foreground,
-            vec!["Built in, read-only: duplicate it to change it".to_string()],
-        )
-    } else {
-        let untouched = draft.file.is_none() && draft.original.name.is_empty() && !draft.dirty(cx);
-        let problems = problems(draft, cx);
-        if untouched || problems.is_empty() {
-            return None;
-        }
-        (
-            Icon::TriangleAlert,
-            crate::theme::status_ink(cx).danger,
-            problems,
-        )
-    };
-    Some(crate::page_parts::foot_bar(icon, base, lines, cx))
+    if draft.shipped {
+        return Some(onehand_ui::note_bar(
+            ["Built in, read-only: duplicate it to change it"],
+            cx,
+        ));
+    }
+    let untouched = draft.file.is_none() && draft.original.name.is_empty() && !draft.dirty(cx);
+    match untouched {
+        true => None,
+        false => onehand_ui::problems_bar(problems(draft, cx), cx),
+    }
 }
 
 /// What a prompt may use, a hint in meta text with each variable in mono, so

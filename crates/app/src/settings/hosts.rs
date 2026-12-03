@@ -233,9 +233,8 @@ fn host_row(
             .when(declared, |row| {
                 row.child(
                     crate::controls::action(("remove-host", idx))
-                        .secondary()
                         .short()
-                        .text_color(ink.danger)
+                        .removes(cx)
                         .label("Remove…")
                         .refuses(refusal)
                         .on_click({

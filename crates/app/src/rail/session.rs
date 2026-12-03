@@ -170,7 +170,6 @@ fn session_menu(
             shell.clone(),
             shell.clone(),
         );
-        let danger = crate::theme::status_ink(cx).danger;
         menu.when(resend, |menu| {
             menu.item(
                 crate::controls::menu_item(RESEND).on_click(move |_, _, cx: &mut App| {
@@ -246,17 +245,12 @@ fn session_menu(
         // On a host, closing only stops watching; this stops its agent there.
         .when_some(host.clone(), |menu, host| {
             let words = SharedString::from(format!("End on {host}…"));
-            menu.item(
-                crate::controls::menu_row(move |_, _| {
-                    div().text_color(danger).child(words.clone())
+            menu.removal(words.clone(), move |_, window, cx: &mut App| {
+                end.update(cx, |shell: &mut Shell, cx| {
+                    shell.ask_end_session(uid, window, cx);
                 })
-                .on_click(move |_, window, cx: &mut App| {
-                    end.update(cx, |shell: &mut Shell, cx| {
-                        shell.ask_end_session(uid, window, cx);
-                    })
-                    .ok();
-                }),
-            )
+                .ok();
+            })
         })
     }
 }

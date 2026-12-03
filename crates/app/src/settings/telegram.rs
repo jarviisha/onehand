@@ -169,9 +169,8 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 )
                 .child(
                     crate::controls::action("telegram-token-delete")
-                        .secondary()
                         .short()
-                        .text_color(ink.danger)
+                        .removes(cx)
                         .label("Delete…")
                         .loading(writing)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -236,7 +235,6 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let allowed = drive.allowed().to_vec();
     let draft = handle.read(cx).telegram_draft();
-    let danger = crate::theme::status_ink(cx).danger;
     let more = allowed.len().saturating_sub(super::pages::LIST_SHOWN);
     let rows = allowed
         .iter()
@@ -254,9 +252,8 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 title,
                 None,
                 crate::controls::action(("telegram-chat-remove", idx))
-                    .secondary()
                     .short()
-                    .text_color(danger)
+                    .removes(cx)
                     .label("Remove")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         let id = id.clone();

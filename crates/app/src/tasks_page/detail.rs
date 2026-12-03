@@ -371,7 +371,6 @@ fn trail(
         crate::task::pressed(task.id(), cx),
         Some(Act::RemoveWorktree)
     );
-    let danger = crate::theme::status_ink(cx).danger;
     let more = crate::controls::menu_below(
         SharedString::from(format!("task-more-{}", task.id())),
         crate::controls::action("task-more")
@@ -394,12 +393,9 @@ fn trail(
                 if !rest.is_empty() {
                     menu = menu.separator();
                 }
-                menu = menu.item(
-                    crate::controls::menu_row(move |_, _| {
-                        div().text_color(danger).child(Act::RemoveWorktree.label())
-                    })
-                    .on_click(move |event, window, cx| press(event, window, cx)),
-                );
+                menu = menu.removal(Act::RemoveWorktree.label(), move |event, window, cx| {
+                    press(event, window, cx)
+                });
             }
             menu
         },

@@ -166,7 +166,6 @@ fn picker(
 
 /// One row per host the project builds on, then the way to add one.
 fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &App) -> AnyElement {
-    let ink = crate::theme::status_ink(cx);
     let more = builds.len().saturating_sub(BUILD_HOSTS_SHOWN);
     let on = |act: fn(&mut Shell, PathBuf, &mut Window, &mut gpui::Context<Shell>)| {
         let (handle, root) = (handle.clone(), root.to_path_buf());
@@ -208,8 +207,7 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
                     .child(
                         crate::controls::action(("remove-build-host", idx))
                             .short()
-                            .secondary()
-                            .text_color(ink.danger)
+                            .removes(cx)
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {

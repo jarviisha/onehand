@@ -64,3 +64,17 @@ fn a_short_action_stands_at_the_control_height(cx: &mut TestAppContext) {
     let height = cx.debug_bounds("one").expect("drawn").size.height;
     assert_eq!(height, tokens::CONTROL_H.to_pixels(px(16.)));
 }
+
+/// A removing button's words take the danger ink, on the secondary fill.
+#[gpui::test]
+fn a_removing_action_words_take_the_danger_ink(cx: &mut gpui::TestAppContext) {
+    use gpui::Styled as _;
+    cx.update(gpui_component::init);
+    cx.update(|cx| {
+        let mut button = crate::action("remove").label("Remove…").removes(cx);
+        assert_eq!(
+            button.style().text.color,
+            Some(crate::status_ink(cx).danger)
+        );
+    });
+}

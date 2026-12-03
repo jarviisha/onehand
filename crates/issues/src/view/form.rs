@@ -15,7 +15,7 @@ use onehand_ui::Refuses as _;
 use onehand_ui::Short as _;
 use onehand_ui::text_area;
 use onehand_ui::text_input;
-use onehand_ui::{action, field, status_ink};
+use onehand_ui::{action, field};
 
 /// The form a new issue or an edit is written in.
 pub(super) struct Form {
@@ -247,12 +247,7 @@ pub(super) fn form_view(
             .flex_1()
             .min_h_0(),
         )
-        .children(shown.map(|problem| {
-            div()
-                .text_xs()
-                .text_color(status_ink(cx).danger)
-                .child(problem)
-        }))
+        .children(onehand_ui::problems(shown, cx))
         .child(
             div()
                 .h_flex()

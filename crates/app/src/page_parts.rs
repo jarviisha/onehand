@@ -2,11 +2,8 @@
 //! parted by a line, and a pair of boxes set side by side while the column
 //! holds two; and the projects a page about more than one of them lists.
 
-use gpui::{
-    AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
-};
+use gpui::{App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems};
 use onehand_ui::Layout;
-use onehand_ui::Paint;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -57,65 +54,6 @@ pub(crate) fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
         .w_full()
         .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(left))
         .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(right))
-}
-
-/// A bar along a page's foot, the page's whole width, on the tint of `base`,
-/// led by `icon`: what a form tells its person while it stands (its problems,
-/// or that it is only read), one line each.
-pub(crate) fn foot_bar(
-    icon: onehand_ui::Icon,
-    base: gpui::Hsla,
-    lines: Vec<String>,
-    cx: &App,
-) -> AnyElement {
-    // Across the page's foot, on its kind's tint, so it reads as one standing
-    // condition of the whole form rather than of the column it sits in.
-    tinted_lines(icon, base, lines, cx)
-        .flex_none()
-        .w_full()
-        .px_8()
-        .py_3()
-        .into_any_element()
-}
-
-/// What stands in a page's body, above the thing it is about: the foot
-/// bar's tint, mark and lines in a box of their own, at a box's corner.
-pub(crate) fn notice_box(
-    icon: onehand_ui::Icon,
-    base: gpui::Hsla,
-    lines: Vec<String>,
-    cx: &App,
-) -> AnyElement {
-    tinted_lines(icon, base, lines, cx)
-        .w_full()
-        .px_3()
-        .py_2()
-        .rounded(cx.palette().radius_lg)
-        .into_any_element()
-}
-
-/// Lines on the tint of `base`, `icon` slotted on the first.
-fn tinted_lines(icon: onehand_ui::Icon, base: gpui::Hsla, lines: Vec<String>, cx: &App) -> Div {
-    let tint = onehand_ui::tint(base, cx);
-    // One line's height, set on the box and on the mark's slot, so the mark
-    // stands centred on the first line however many follow it.
-    let line = gpui::rems(crate::tokens::CHROME_TEXT.0 * crate::tokens::LEADING);
-    div()
-        .h_flex()
-        .items_start()
-        .gap_2()
-        .text_size(crate::tokens::CHROME_TEXT)
-        .line_height(line)
-        .bg(tint.fill)
-        .text_color(tint.ink)
-        .child(onehand_ui::mark_slot(onehand_ui::glyph(icon).beside_chrome()).h(line))
-        .child(
-            div()
-                .v_flex()
-                .gap_1()
-                .min_w_0()
-                .children(lines.into_iter().map(|line| div().child(line))),
-        )
 }
 
 /// A page's project filter: a picker named for the project the list is

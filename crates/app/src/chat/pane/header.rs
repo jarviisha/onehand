@@ -531,16 +531,9 @@ impl ChatPane {
                     )
                     .when_some(on_host, |menu, host| {
                         let words = gpui::SharedString::from(format!("End on {host}…"));
-                        menu.item(
-                            crate::controls::menu_row(move |_, _| {
-                                div().text_color(danger).child(words.clone())
-                            })
-                            .on_click(move |_, _, cx: &mut App| {
-                                end.update(cx, |_: &mut Self, cx| {
-                                    cx.emit(ChatPaneEvent::EndOnHost)
-                                });
-                            }),
-                        )
+                        menu.removal(words.clone(), move |_, _, cx: &mut App| {
+                            end.update(cx, |_: &mut Self, cx| cx.emit(ChatPaneEvent::EndOnHost));
+                        })
                     })
                 },
             ),
@@ -573,8 +566,7 @@ fn project_menu(
     }: ProjectFacts,
     pane: Entity<ChatPane>,
 ) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
-    move |menu, _, cx| {
-        let danger = crate::theme::status_ink(cx).danger;
+    move |menu, _, _| {
         let act = |action: ProjectAction, pane: Entity<ChatPane>| {
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
                 pane.update(cx, |_: &mut ChatPane, cx| {
@@ -628,14 +620,12 @@ fn project_menu(
             })
         })
         .separator()
-        .item(
-            crate::controls::menu_row(move |_, _| {
-                div().text_color(danger).child(match asks {
-                    true => "Remove from workspace…",
-                    false => "Remove from workspace",
-                })
-            })
-            .on_click(act(ProjectAction::Remove, pane.clone())),
+        .removal(
+            match asks {
+                true => "Remove from workspace…",
+                false => "Remove from workspace",
+            },
+            act(ProjectAction::Remove, pane.clone()),
         )
     }
 }

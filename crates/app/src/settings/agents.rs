@@ -228,9 +228,8 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
             // other control here that removes something for good.
             .child(
                 crate::controls::action(("delete-agent", idx))
-                    .secondary()
                     .short()
-                    .text_color(ink.danger)
+                    .removes(cx)
                     .label("Delete…")
                     .on_click({
                         let shell = shell.clone();

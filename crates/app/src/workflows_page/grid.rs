@@ -162,7 +162,6 @@ fn card(
             .quiet_icon(false, cx)
             .icon(Icon::Ellipsis)
             .named("More"),
-        cx,
     );
     let body = match &entry.template {
         Ok(template) => {

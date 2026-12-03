@@ -205,5 +205,88 @@ impl RenderOnce for ListBox {
     }
 }
 
+/// What stops a page's form being sent, in one box in its body: on the
+/// danger tint, led by the warning mark, one sentence a line; nothing while
+/// nothing does.
+pub fn problems(
+    lines: impl IntoIterator<Item = impl Into<SharedString>>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let lines: Vec<SharedString> = lines.into_iter().map(Into::into).collect();
+    (!lines.is_empty()).then(|| {
+        tinted_lines(
+            crate::Icon::TriangleAlert,
+            crate::status_ink(cx).danger,
+            lines,
+            cx,
+        )
+        .w_full()
+        .px_3()
+        .py_2()
+        .rounded(cx.theme().radius_lg)
+        .into_any_element()
+    })
+}
+
+/// What stops a page's form being sent, where its submit stands in the
+/// page's head: in a bar along the page's foot, its whole width, on the
+/// danger tint led by the warning mark; nothing while nothing does.
+pub fn problems_bar(
+    lines: impl IntoIterator<Item = impl Into<SharedString>>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let lines: Vec<SharedString> = lines.into_iter().map(Into::into).collect();
+    (!lines.is_empty()).then(|| {
+        foot_bar(
+            crate::Icon::TriangleAlert,
+            crate::status_ink(cx).danger,
+            lines,
+            cx,
+        )
+    })
+}
+
+/// A note that stands while a page's form does (that it is only read), in
+/// a bar along the page's foot on the accent's tint, led by the info mark.
+pub fn note_bar(lines: impl IntoIterator<Item = impl Into<SharedString>>, cx: &App) -> AnyElement {
+    let lines = lines.into_iter().map(Into::into).collect();
+    foot_bar(crate::Icon::Info, cx.theme().foreground, lines, cx)
+}
+
+/// Across the page's foot, on its kind's tint, so it reads as one standing
+/// condition of the whole form rather than of the column it sits in.
+fn foot_bar(icon: crate::Icon, base: gpui::Hsla, lines: Vec<SharedString>, cx: &App) -> AnyElement {
+    tinted_lines(icon, base, lines, cx)
+        .flex_none()
+        .w_full()
+        .px_8()
+        .py_3()
+        .into_any_element()
+}
+
+/// Lines on the tint of `base`, `icon` slotted on the first.
+fn tinted_lines(icon: crate::Icon, base: gpui::Hsla, lines: Vec<SharedString>, cx: &App) -> Div {
+    let tint = crate::tint(base, cx);
+    // One line's height, set on the box and on the mark's slot, so the mark
+    // stands centred on the first line however many follow it.
+    let line = rems(crate::tokens::CHROME_TEXT.0 * crate::tokens::LEADING);
+    div()
+        .h_flex()
+        .items_start()
+        .gap_2()
+        .text_size(crate::tokens::CHROME_TEXT)
+        .line_height(line)
+        .bg(tint.fill)
+        .text_color(tint.ink)
+        .child(crate::mark_slot(crate::glyph(icon).beside_chrome()).h(line))
+        .child(
+            div()
+                .v_flex()
+                .gap_1()
+                .min_w_0()
+                .children(lines.into_iter().map(|line| div().child(line))),
+        )
+}
+
 #[cfg(test)]
 mod tests;

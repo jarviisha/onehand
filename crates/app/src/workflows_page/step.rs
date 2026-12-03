@@ -81,7 +81,6 @@ fn step_row(
     // up or down, refusing at the ends, or removed.
     let more = {
         let (up, down, remove) = (handle.clone(), handle.clone(), handle.clone());
-        let danger = crate::theme::status_ink(cx).danger;
         crate::controls::menu_below(
             ("step-more", i),
             crate::controls::action(("step-more-trigger", i))
@@ -112,16 +111,13 @@ fn step_row(
                         }),
                 )
                 .separator()
-                .item(
-                    crate::controls::menu_row(move |_, _| div().text_color(danger).child("Remove"))
-                        .on_click(move |_, window: &mut Window, cx: &mut App| {
-                            remove.update(cx, |page, cx| {
-                                page.edit_workflow_draft(window, cx, |d, _, _| {
-                                    d.remove_step(i);
-                                })
-                            })
-                        }),
-                )
+                .removal("Remove", move |_, window: &mut Window, cx: &mut App| {
+                    remove.update(cx, |page, cx| {
+                        page.edit_workflow_draft(window, cx, |d, _, _| {
+                            d.remove_step(i);
+                        })
+                    })
+                })
             },
         )
     };

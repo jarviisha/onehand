@@ -35,7 +35,6 @@ pub(super) fn routed_commands(
     routes: &[RoutedCommand],
     cx: &App,
 ) -> AnyElement {
-    let ink = crate::theme::status_ink(cx);
     let more = routes.len().saturating_sub(ROUTES_SHOWN);
     let rows: Vec<AnyElement> = routes
         .iter()
@@ -66,8 +65,7 @@ pub(super) fn routed_commands(
                     .child(
                         crate::controls::action(("remove-route", idx))
                             .short()
-                            .secondary()
-                            .text_color(ink.danger)
+                            .removes(cx)
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {

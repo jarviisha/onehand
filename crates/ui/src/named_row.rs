@@ -351,7 +351,7 @@ impl RenderOnce for NamedRow {
         // acts takes none at all.
         match menu {
             Some(acts) => surface
-                .context_menu(move |menu, _, cx| row_menu_items(menu, &acts, cx))
+                .context_menu(move |menu, _, _| row_menu_items(menu, &acts))
                 .into_any_element(),
             None => surface.into_any_element(),
         }

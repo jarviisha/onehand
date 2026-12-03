@@ -124,3 +124,15 @@ fn a_failed_read_stands_over_the_rows(cx: &mut TestAppContext) {
     let row = cx.debug_bounds("row-0").expect("row");
     assert!(failed.bottom() <= row.top(), "{failed:?} over {row:?}");
 }
+
+/// A form with nothing in its way draws no box and no bar.
+#[gpui::test]
+fn problems_draw_nothing_when_there_are_none(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    cx.update(|cx| {
+        assert!(super::problems(Vec::<String>::new(), cx).is_none());
+        assert!(super::problems_bar(Vec::<String>::new(), cx).is_none());
+        assert!(super::problems(["Name it first"], cx).is_some());
+        assert!(super::problems_bar(["Name it first"], cx).is_some());
+    });
+}

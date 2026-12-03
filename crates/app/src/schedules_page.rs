@@ -285,14 +285,9 @@ impl Render for SchedulesPage {
             // and says why on hover.
             let problems = draft.problems(cx);
             let say = !problems.is_empty() && (draft.original.is_some() || draft.dirty(cx));
-            let bar = say.then(|| {
-                crate::page_parts::foot_bar(
-                    onehand_ui::Icon::TriangleAlert,
-                    crate::theme::status_ink(cx).danger,
-                    problems,
-                    cx,
-                )
-            });
+            let bar = say
+                .then(|| onehand_ui::problems_bar(problems, cx))
+                .flatten();
             return div()
                 .key_context("SchedulesPage")
                 .track_focus(&self.focus_handle)

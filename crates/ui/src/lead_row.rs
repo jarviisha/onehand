@@ -246,8 +246,8 @@ impl RenderOnce for LeadRow {
                     })
             });
         match menu {
-            Some(acts) => crate::ContextMenu::context_menu(surface, move |menu, _, cx| {
-                row_menu_items(menu, &acts, cx)
+            Some(acts) => crate::ContextMenu::context_menu(surface, move |menu, _, _| {
+                row_menu_items(menu, &acts)
             }),
             None => surface.into_any_element(),
         }

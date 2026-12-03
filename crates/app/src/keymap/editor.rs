@@ -108,7 +108,6 @@ impl Render for Editor {
 
         let overrides = Shared::global(cx).keymap.clone();
         let muted = cx.palette().muted_foreground;
-        let danger = crate::theme::status_ink(cx).danger;
         if let Some(index) = self.editing {
             let command = &COMMANDS[index];
             return div()
@@ -157,7 +156,7 @@ impl Render for Editor {
                         .children(
                             self.error
                                 .as_ref()
-                                .map(|error| problem(error.clone(), danger, cx)),
+                                .and_then(|error| problem(error.clone(), cx)),
                         )
                         .child(
                             // The action first, under the field it acts on.
@@ -246,17 +245,16 @@ impl Render for Editor {
                 APP,
                 cx,
             ))
-            .children(cx.global::<LoadWarning>().0.as_ref().map(|error| {
+            .children(cx.global::<LoadWarning>().0.as_ref().and_then(|error| {
                 problem(
                     format!("Loaded defaults because the saved keymap is invalid: {error}"),
-                    danger,
                     cx,
                 )
             }))
             .children(
                 self.error
                     .as_ref()
-                    .map(|error| problem(error.clone(), danger, cx)),
+                    .and_then(|error| problem(error.clone(), cx)),
             )
             .child(
                 lead_section(
@@ -328,6 +326,6 @@ fn keys<'a>(
 
 /// A problem with the keymap, in a box on the danger tint led by the warning
 /// mark, so it reads as something to answer rather than as one more line.
-fn problem(text: String, danger: gpui::Hsla, cx: &App) -> gpui::AnyElement {
-    crate::page_parts::notice_box(onehand_ui::Icon::TriangleAlert, danger, vec![text], cx)
+fn problem(text: String, cx: &App) -> Option<gpui::AnyElement> {
+    onehand_ui::problems([text], cx)
 }
