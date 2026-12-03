@@ -15,7 +15,6 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::Layout;
-use onehand_ui::kit::text::TextViewState;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
 use onehand_workbench::Asker;
 use std::collections::HashMap;
@@ -148,7 +147,7 @@ pub(crate) struct IssuesView {
     files: HashMap<PathBuf, KeptIssues>,
     /// Each project's issues file, and what is open in it.
     roots: HashMap<PathBuf, RootIssues>,
-    split: Entity<onehand_ui::kit::ResizableState>,
+    split: onehand_ui::SplitState,
     /// Whether the issue or the form shows rather than the list, while the
     /// tab is too narrow for the two side by side. Opening an issue or the
     /// form sets it and the way back clears it; what is picked is kept.
@@ -243,7 +242,7 @@ struct Body {
     /// The issue and the stamp it was parsed at.
     number: u64,
     updated: u64,
-    parsed: Entity<TextViewState>,
+    parsed: onehand_ui::MarkdownState,
     /// The files it names that exist, in the order it names them. Empty
     /// until the check, which reads the disk, has come back.
     files: Vec<String>,
@@ -289,7 +288,7 @@ impl IssuesView {
             root: None,
             files: HashMap::new(),
             roots: HashMap::new(),
-            split: cx.new(|_| onehand_ui::kit::ResizableState::default()),
+            split: onehand_ui::SplitState::new(cx),
             detail: false,
             width: onehand_ui::unmeasured(),
             status: None,
@@ -744,7 +743,7 @@ impl IssuesView {
         root: &Path,
         issue: &LocalIssue,
         cx: &mut Context<Self>,
-    ) -> Option<(Entity<TextViewState>, Vec<String>)> {
+    ) -> Option<(onehand_ui::MarkdownState, Vec<String>)> {
         if issue.body().is_empty() {
             return None;
         }
@@ -755,7 +754,7 @@ impl IssuesView {
         {
             return Some((body.parsed.clone(), body.files.clone()));
         }
-        let parsed = cx.new(|cx| TextViewState::markdown(issue.body(), cx));
+        let parsed = onehand_ui::MarkdownState::new(issue.body(), cx);
         state.body = Some(Body {
             number: issue.number(),
             updated: issue.updated(),
@@ -794,8 +793,7 @@ impl IssuesView {
                     return;
                 }
                 body.files = files;
-                body.parsed
-                    .update(cx, |parsed, cx| parsed.set_text(&linked, cx));
+                body.parsed.set_text(&linked, cx);
                 cx.notify();
             });
         })

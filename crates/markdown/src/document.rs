@@ -11,15 +11,15 @@
 use crate::index::{DocIndex, DocRow};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
-    StatefulInteractiveElement, Styled, Window, div, relative, rems,
+    App, InteractiveElement, IntoElement, ParentElement, Rems, StatefulInteractiveElement, Styled,
+    Window, div, relative, rems,
 };
 use onehand_ui::Icon;
 use onehand_ui::Layout;
+use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::{text::TextView, text::TextViewState, text::TextViewStyle};
 use onehand_ui::{mark_slot, tokens, tree_row};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -74,7 +74,7 @@ pub(crate) struct OpenDoc {
     /// whether the file moved under the reader, and nothing is re-read or
     /// re-parsed while it has not.
     pub(crate) mtime: Option<SystemTime>,
-    state: Entity<TextViewState>,
+    state: onehand_ui::MarkdownState,
 }
 
 impl RootDocs {
@@ -94,7 +94,7 @@ impl RootDocs {
         mtime: Option<SystemTime>,
         cx: &mut App,
     ) {
-        let state = cx.new(|cx| TextViewState::markdown(text, cx));
+        let state = onehand_ui::MarkdownState::new(text, cx);
         self.open = Some(OpenDoc {
             path,
             label,
@@ -125,7 +125,7 @@ impl RootDocs {
             return;
         }
         doc.mtime = mtime;
-        doc.state.update(cx, |state, cx| state.set_text(text, cx));
+        doc.state.set_text(text, cx);
     }
 
     /// Record that the file moved without its new contents being readable, and
@@ -353,7 +353,7 @@ pub(crate) fn reader(
                     .relative()
                     .child(measure)
                     .child(
-                        onehand_ui::no_code_label(TextView::new(&doc.state))
+                        onehand_ui::markdown_view(&doc.state)
                             .selectable(true)
                             // Virtualized: a long document draws the rows on
                             // screen rather than all of it.
@@ -385,23 +385,19 @@ pub(crate) fn reader(
 /// panel's zoom has to be written into it by hand — that is what `rem` is, and
 /// why it is a parameter rather than a reading off the window. The code block's
 /// text size is in rems, which the override *does* reach.
-fn doc_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
-    let mut style = TextViewStyle::default()
-        .code_block(
-            gpui::StyleRefinement::default()
-                .p_3()
-                .text_size(tokens::CODE_TEXT)
-                .border_0()
-                // **The fill is named here rather than left to the library**, and
-                // it is the step past the well: the dock this document is read on
-                // sits so near the well that a block filled with it showed only its
-                // padding. Written out, a panel that changes surface again is one
-                // edit in one place rather than a block that quietly disappears.
-                .bg(cx.palette().secondary),
-        )
-        .heading_font_size(|level, rem| rem * tokens::doc_heading(level).0);
-    style.heading_base_font_size = rem;
-    style
+fn doc_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
+    MarkdownStyle::document(rem).code_block(
+        gpui::StyleRefinement::default()
+            .p_3()
+            .text_size(tokens::CODE_TEXT)
+            .border_0()
+            // **The fill is named here rather than left to the library**, and
+            // it is the step past the well: the dock this document is read on
+            // sits so near the well that a block filled with it showed only its
+            // padding. Written out, a panel that changes surface again is one
+            // edit in one place rather than a block that quietly disappears.
+            .bg(cx.palette().secondary),
+    )
 }
 
 /// The mode's empty line, filling a body that is not a flex column itself.

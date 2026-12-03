@@ -13,7 +13,6 @@ use onehand_core::issues::Issues;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::resizable_panel;
 use onehand_ui::{ListWidths, back_link, list_detail};
 use std::path::Path;
 
@@ -32,7 +31,7 @@ impl IssuesView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let layout = list_detail(
-            self.split.read(cx),
+            &self.split.sizes(cx),
             &LIST,
             self.width.get(),
             window.rem_size(),
@@ -53,7 +52,7 @@ impl IssuesView {
                         // panel in the group grows by default, and a list
                         // that grows takes the room the issue was opened
                         // to be read in.
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size(layout.start)
                             .size_range(layout.range)
                             .flex_none()
@@ -67,7 +66,7 @@ impl IssuesView {
                                     .child(list),
                             ),
                     )
-                    .child(resizable_panel().child(detail)),
+                    .child(onehand_ui::split_panel().child(detail)),
             )
         } else if self.detail && self.has_detail(root, issues) {
             let back = back_link("issues-back", "Issues", cx)
@@ -103,7 +102,7 @@ impl IssuesView {
     /// Whether the tab is wide enough for the list beside the issue.
     fn side_by_side(&self, window: &Window, cx: &App) -> bool {
         list_detail(
-            self.split.read(cx),
+            &self.split.sizes(cx),
             &LIST,
             self.width.get(),
             window.rem_size(),

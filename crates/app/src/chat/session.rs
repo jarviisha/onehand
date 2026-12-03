@@ -18,7 +18,6 @@ use onehand_core::completion;
 use onehand_core::config::AgentSpec;
 use onehand_core::host::client::HostConn;
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::text::TextViewState;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -235,7 +234,7 @@ pub struct ChatSession {
     /// crate that must not know a front end exists. Growth is spliced in by byte
     /// count rather than re-parsed, so a long answer does not get slower as it
     /// streams.
-    md: HashMap<MdId, (usize, Entity<TextViewState>)>,
+    md: HashMap<MdId, (usize, onehand_ui::MarkdownState)>,
     /// Decoded-image handles for inline results, keyed by the payload `Arc`'s
     /// pointer -- stable for the item's life, so one handle is reused across
     /// frames instead of re-hashing megabytes on every redraw. `RefCell`
@@ -952,7 +951,7 @@ impl ChatSession {
     /// Both routes that put a block in the transcript sync in the same update
     /// as the change: the event pump for a streamed one, [`Self::adopt`] for a
     /// whole archived conversation.
-    pub fn md_view(&self, md: &Md) -> Option<&Entity<TextViewState>> {
+    pub fn md_view(&self, md: &Md) -> Option<&onehand_ui::MarkdownState> {
         self.md.get(&md.id).map(|(_, state)| state)
     }
 
@@ -1029,14 +1028,14 @@ impl ChatSession {
             match (edit, self.md.get_mut(&id)) {
                 (Edit::Append(delta), Some((parsed, state))) => {
                     *parsed += delta.len();
-                    state.update(cx, |state, cx| state.push_str(&delta, cx));
+                    state.push_str(&delta, cx);
                 }
                 (Edit::Replace(source), Some((parsed, state))) => {
                     *parsed = source.len();
-                    state.update(cx, |state, cx| state.set_text(&source, cx));
+                    state.set_text(&source, cx);
                 }
                 (Edit::Create(source), _) => {
-                    let state = cx.new(|cx| TextViewState::markdown(&source, cx));
+                    let state = onehand_ui::MarkdownState::new(&source, cx);
                     self.md.insert(id, (source.len(), state));
                 }
                 (Edit::Append(_) | Edit::Replace(_), None) => {}

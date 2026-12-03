@@ -9,7 +9,7 @@ use crate::tokens::LEADING;
 use crate::tokens::SCROLLBAR_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Axis, ClickEvent, Entity, InteractiveElement, IntoElement, Length, ParentElement, Rems,
+    App, ClickEvent, Entity, InteractiveElement, IntoElement, Length, ParentElement, Rems,
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
     relative, rems,
 };
@@ -20,7 +20,6 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{scroll::ScrollableMask, scroll::ScrollbarMode};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -149,8 +148,11 @@ impl RenderOnce for BlockingBody {
                         )),
                 )
             })
-            .child(ScrollableMask::new(Axis::Vertical, &scroll).id(("blocking-body-mask", key)))
-            .child(onehand_ui::scrollbar(&scroll).mode(ScrollbarMode::Always))
+            .child(onehand_ui::scroll_mask(
+                ("blocking-body-mask", key),
+                &scroll,
+            ))
+            .child(onehand_ui::scrollbar(&scroll).always_shown())
     }
 }
 
@@ -393,11 +395,7 @@ impl RenderOnce for ScrollBody {
                     .children(self.children),
             )
             .child(contain_wheel(scroll.clone()))
-            .child(
-                onehand_ui::scrollbar(&scroll)
-                    .axis(onehand_ui::kit::scroll::ScrollbarAxis::Both)
-                    .mode(ScrollbarMode::Always),
-            )
+            .child(onehand_ui::scrollbar(&scroll).both_ways().always_shown())
     }
 }
 

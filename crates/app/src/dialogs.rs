@@ -533,7 +533,7 @@ fn form_width(window: &Window) -> gpui::Pixels {
 /// that much back, so the thumb runs in the padding: `body` is as wide as it
 /// was, and nothing of it lies under the thumb.
 pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoElement) -> gpui::Div {
-    use onehand_ui::kit::scroll::ScrollableElement as _;
+    use onehand_ui::Scrolls as _;
     let lane = crate::tokens::SCROLLBAR_W;
     div().mr(-lane).child(
         div()
@@ -541,7 +541,7 @@ pub(crate) fn scrolled(id: &'static str, max_h: gpui::Rems, body: impl IntoEleme
             .max_h(max_h)
             .pr(lane)
             .child(body)
-            .overflow_y_scrollbar(),
+            .scroll_y_with_bar(),
     )
 }
 
@@ -593,7 +593,7 @@ pub(crate) fn form(
                     // Shown at rest, and only when the body runs past its
                     // room: the cut can fall between two fields, where
                     // nothing else says that more lies under it.
-                    .mode(onehand_ui::kit::scroll::ScrollbarMode::Always),
+                    .always_shown(),
             ),
     )
 }

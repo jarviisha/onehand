@@ -73,13 +73,10 @@ pub(crate) fn open_review(
                 .text_color(cx.palette().muted_foreground)
                 .child("The step kept no answer")
                 .into_any_element(),
-            false => onehand_ui::no_code_label(onehand_ui::kit::text::TextView::markdown(
-                "workflow-review-body",
-                review.answer.clone(),
-            ))
-            .style(onehand_ui::unedged_code())
-            .selectable(true)
-            .into_any_element(),
+            false => onehand_ui::markdown("workflow-review-body", review.answer.clone())
+                .style(onehand_ui::MarkdownStyle::unedged())
+                .selectable(true)
+                .into_any_element(),
         };
         let approval = approval.clone();
         dialog

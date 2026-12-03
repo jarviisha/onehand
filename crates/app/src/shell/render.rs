@@ -8,15 +8,13 @@ use super::{FocusedPanel, SelectSession, Shell, ZoomStep};
 use crate::state::Shared;
 use crate::workbench::{EDITOR_MODE, MARKDOWN_MODE};
 use gpui::{
-    Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div,
-    px,
+    Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use onehand_core::config::PanelLayout;
 use onehand_ui::Layout;
 use onehand_ui::Overlays as _;
 use onehand_ui::Paint as _;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ResizableState, resizable_panel};
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -42,7 +40,7 @@ impl Render for Shell {
                     // not using -- which is most of the window. Fixed also keeps
                     // it at the width dragged to when the window resizes, where
                     // the split would scale it by the same share as the dock.
-                    resizable_panel()
+                    onehand_ui::split_panel()
                         .size(px(self.window.workspace.layout.rail_w))
                         .size_range(px(PanelLayout::RAIL_MIN)..px(PanelLayout::RAIL_MAX))
                         .fixed()
@@ -55,12 +53,12 @@ impl Render for Shell {
                                 .child(rail),
                         ),
                 )
-                .child(resizable_panel().child(dock))
+                .child(onehand_ui::split_panel().child(dock))
                 // Called once, when a drag ends: the one thing that changes the
                 // width the person wants. Saved through the same debounce the
                 // dock's own resizing goes through.
                 .on_resize(
-                    cx.listener(|shell: &mut Self, _: &Entity<ResizableState>, _, cx| {
+                    cx.listener(|shell: &mut Self, _: &onehand_ui::SplitState, _, cx| {
                         shell.window.workspace.layout_mut().rail_w = shell.rail_width(cx);
                         shell.save_workspace_soon(cx);
                     }),

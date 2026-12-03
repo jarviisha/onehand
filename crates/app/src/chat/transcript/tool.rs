@@ -10,7 +10,7 @@ use crate::tokens::SCROLLBAR_W;
 use gpui::StyledImage as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Axis, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, rems,
 };
 use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
@@ -20,7 +20,6 @@ use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::{scroll::ScrollableMask, scroll::ScrollbarMode};
 use std::path::Path;
 
 mod command;

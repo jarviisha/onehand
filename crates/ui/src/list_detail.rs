@@ -12,7 +12,6 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
-use gpui_component::ResizableState;
 use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
 use std::ops::Range;
 
@@ -64,17 +63,18 @@ pub struct ListDetail {
 }
 
 /// Lay out a list beside its detail in a container `container` wide, as last
-/// measured, the list at the width `split` was dragged to. `rem` is the base in
-/// force, which the split's pixels are read and written against.
+/// measured, the list at the width the split's `sizes` say it was dragged to.
+/// `rem` is the base in force, which the split's pixels are read and written
+/// against.
 pub fn list_detail(
-    split: &ResizableState,
+    sizes: &[Pixels],
     widths: &ListWidths,
     container: Rems,
     rem: Pixels,
 ) -> ListDetail {
     // A size outside the range is the split seeding its panels before anything
     // was measured, not a width anybody dragged to.
-    let dragged = list_size(split.sizes(), widths.last).map(|w| w / rem);
+    let dragged = list_size(sizes, widths.last).map(|w| w / rem);
     let (side_by_side, max) = fit(dragged, widths, container.0);
     let detail = detail_range(widths.min.0..max, container.0);
     ListDetail {

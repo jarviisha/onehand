@@ -90,14 +90,19 @@ pub use parts::{
     Badge, FloatingSurface, InSelectionScope, KeyCap, PromptBubble, SelectionScope, Tip, Waiting,
     key_cap, key_cap_for, outlined_tag, progress_ring, prompt_bubble, spinner,
 };
-pub use prose::{no_code_label, unedged_code};
-pub use resize::{edge_handle, h_resizable, seam_line, v_resizable};
+pub use prose::{
+    CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
+};
+pub use resize::{
+    Split, SplitPanel, SplitState, edge_handle, h_resizable, seam_line, split_panel, v_resizable,
+};
 pub use row::{cut_name, mark_slot, row, tree_row};
 pub use row_actions::{HoverSlot, Press, RowAct, hover_slot, row_menu_items, row_more};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
-    card_box, dock_surface, end_fade, region, scrollbar, scrollbar_horizontal, well,
+    Bar, Scrolled, Scrolls, card_box, dock_surface, end_fade, region, scroll_mask, scrollbar,
+    scrollbar_horizontal, well,
 };
 pub use tabs::{
     Measured, TAB_MAX_W, measure_width, panel_tab_frame, tab_bar, tab_chip, tab_close, tab_select,

@@ -10,7 +10,6 @@ use crate::terminal::TerminalPanel;
 use crate::workbench::Workbench;
 use gpui::{App, Entity, SharedString};
 use onehand_core::workspace::HostName;
-use onehand_ui::kit::ResizableState;
 use onehand_ui::kit::dock::DockArea;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -234,7 +233,7 @@ pub struct Shell {
     /// frame has to be able to read it back, and the rail is not rendered at
     /// all while it is hidden or a panel is maximized -- state living in the
     /// element would be reset by the first frame it is missing from.
-    rail_split: Entity<ResizableState>,
+    rail_split: onehand_ui::SplitState,
     /// The agent add/edit form.
     agent_draft: AgentDraft,
     /// Whether the agent form is open over the page.

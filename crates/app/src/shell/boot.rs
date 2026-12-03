@@ -10,7 +10,6 @@ use gpui::{App, AppContext, BorrowAppContext, Context, Window, px};
 use onehand_core::config::{AppConfig, Appearance};
 use onehand_core::workspace::Workspace;
 use onehand_ui::Overlays as _;
-use onehand_ui::kit::ResizableState;
 use onehand_ui::kit::{dock::DockArea, dock::DockEvent};
 
 pub(super) mod open;
@@ -478,7 +477,7 @@ impl Shell {
         let mut shell = Self {
             window: WorkspaceWindow::new(workspace),
             rail_hidden: false,
-            rail_split: cx.new(|_| ResizableState::default()),
+            rail_split: onehand_ui::SplitState::new(cx),
             agent_draft: AgentDraft::new(window, cx),
             agent_form: false,
             host_draft: HostDraft::new(window, cx),

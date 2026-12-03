@@ -14,7 +14,6 @@ use onehand_core::completion::TriggerKind;
 use onehand_ui::FloatingSurface as _;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::kit::scroll::ScrollbarMode;
 
 /// The least room a list is ever given, however short the panel is.
 ///
@@ -109,7 +108,7 @@ pub(super) fn edge_scrolled(
         // Only over a list that runs past its box: on one that fits, the
         // thumb filled the whole track and said nothing but "a bar".
         .when(scrolls, |list| {
-            list.child(onehand_ui::scrollbar(scroll).mode(ScrollbarMode::Always))
+            list.child(onehand_ui::scrollbar(scroll).always_shown())
         })
 }
 

@@ -104,8 +104,7 @@ impl Shell {
     /// leaves it outside that range.
     pub fn rail_width(&self, cx: &App) -> f32 {
         self.rail_split
-            .read(cx)
-            .sizes()
+            .sizes(cx)
             .first()
             .map(|w| f32::from(*w))
             .filter(|w| (PanelLayout::RAIL_MIN..=PanelLayout::RAIL_MAX).contains(w))

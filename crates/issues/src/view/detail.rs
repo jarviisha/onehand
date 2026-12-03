@@ -5,9 +5,9 @@ use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, HighlightStyle, InteractiveElement as _,
-    IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled,
-    WeakEntity, Window, div, rems,
+    AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement as _, IntoElement,
+    ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, WeakEntity, Window,
+    div, rems,
 };
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
@@ -15,10 +15,10 @@ use onehand_core::issues::{LocalIssue, State, sync};
 use onehand_core::task::work::Held;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
+use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::kit::{text::TextView, text::TextViewState, text::TextViewStyle};
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{
     ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker, row,
@@ -85,7 +85,7 @@ pub(super) enum IssueTab {
 pub(super) fn issue_view(
     root: &Path,
     issue: &LocalIssue,
-    body: Option<(Entity<TextViewState>, Vec<String>)>,
+    body: Option<(onehand_ui::MarkdownState, Vec<String>)>,
     publish_to: Option<&'static str>,
     mut doing: Doing,
     window: &mut Window,
@@ -249,7 +249,7 @@ pub(super) fn issue_view(
                     .text_size(onehand_ui::tokens::CHROME_TEXT)
                     .line_height(gpui::relative(LEADING))
                     .child(
-                        onehand_ui::no_code_label(TextView::new(parsed))
+                        onehand_ui::markdown_view(parsed)
                             .selectable(true)
                             .style(body_style(window.rem_size(), cx))
                             .on_link_click(on_link(cx.entity().downgrade())),
@@ -670,9 +670,9 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
 /// is written in by hand, and each level is scaled from it here: the
 /// renderer's own scale tops out at twice the body, which over an issue reads
 /// as a page title shouting from inside the description.
-fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
+fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
     let theme = cx.palette();
-    let mut style = TextViewStyle::default()
+    MarkdownStyle::document(rem)
         .code_block(
             gpui::StyleRefinement::default()
                 .p(CODE_INSET)
@@ -689,9 +689,6 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> TextViewStyle {
             background_color: Some(theme.muted),
             ..HighlightStyle::default()
         })
-        .heading_font_size(|level, rem| rem * onehand_ui::tokens::doc_heading(level).0);
-    style.heading_base_font_size = rem;
-    style
 }
 
 /// The start of a description, for the line that sets two of them side by

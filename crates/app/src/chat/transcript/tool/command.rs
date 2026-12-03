@@ -155,7 +155,7 @@ impl RenderOnce for CommandBlock {
             )
             // The mask takes the wheel in the capture phase and nothing else,
             // so a press still reaches whatever is drawn on top of it.
-            .child(ScrollableMask::new(Axis::Vertical, &scroll).id(("perm-command-mask", key)))
+            .child(onehand_ui::scroll_mask(("perm-command-mask", key), &scroll))
             // **What says the command does not end where the box does.** It goes
             // as soon as the end is reached, so
             // it is never a gradient laid over the last line of a command
@@ -178,7 +178,7 @@ impl RenderOnce for CommandBlock {
             // Over the fade, once opened and still longer than the panel's
             // share: the one thing that says how far the command runs.
             .when(open && overflows, |block| {
-                block.child(onehand_ui::scrollbar(&scroll).mode(ScrollbarMode::Always))
+                block.child(onehand_ui::scrollbar(&scroll).always_shown())
             });
         div()
             .v_flex()

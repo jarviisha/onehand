@@ -10,7 +10,6 @@ use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::resizable_panel;
 use onehand_ui::{
     ListWidths, back_link, hint, list_detail, measure_width, status_ink, status_line,
 };
@@ -64,7 +63,7 @@ pub(crate) struct MarkdownView {
     /// hidden. Kept out of the split entirely while the list is hidden, so the
     /// group never renders holding one panel — that truncates the state to one
     /// size and loses the width the user chose.
-    split: Entity<onehand_ui::kit::ResizableState>,
+    split: onehand_ui::SplitState,
     /// Whether the index needs walking again before it is next drawn.
     ///
     /// The walk is the whole project, so it is deliberately not run when the
@@ -107,7 +106,7 @@ impl MarkdownView {
             detail: false,
             width: onehand_ui::unmeasured(),
             reader_width: onehand_ui::unmeasured(),
-            split: cx.new(|_| onehand_ui::kit::ResizableState::default()),
+            split: onehand_ui::SplitState::new(cx),
             stale: false,
             _scan: None,
             watch: None,
@@ -422,7 +421,7 @@ impl MarkdownView {
         };
 
         let rem = window.rem_size();
-        let layout = list_detail(self.split.read(cx), &DOC_LIST, self.width.get(), rem);
+        let layout = list_detail(&self.split.sizes(cx), &DOC_LIST, self.width.get(), rem);
         let alone = !layout.side_by_side;
 
         // The reader's header: the way back to the list at its start while the
@@ -528,7 +527,7 @@ impl MarkdownView {
                 h_resizable("markdown-split")
                     .with_state(&self.split)
                     .child(
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size_range(layout.detail.clone())
                             .child(reader),
                     )
@@ -539,7 +538,7 @@ impl MarkdownView {
                         // most of the panel. The width here is only the one it
                         // starts at; once dragged, the split's own state is
                         // what answers.
-                        resizable_panel()
+                        onehand_ui::split_panel()
                             .size(layout.start)
                             .size_range(layout.range)
                             .flex_none()
