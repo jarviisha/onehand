@@ -14,11 +14,12 @@ use gpui::{
     App, AppContext as _, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
     StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
+use onehand_ui::Layout;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::text::{TextView, TextViewState, TextViewStyle};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, tokens, tree_row};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

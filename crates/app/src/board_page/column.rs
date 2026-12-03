@@ -6,7 +6,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_core::board::BOARD_SHOWN;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 
 /// How wide each column stands: a task's title and its line of facts with
 /// room for its `⋯`, so a board of four steps fits a wide pane and a longer

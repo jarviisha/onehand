@@ -16,8 +16,9 @@ use gpui::BorrowAppContext as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::config::{self, AgentSpec};
+use onehand_ui::Layout as _;
+use onehand_ui::kit::ActiveTheme as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::path::{Path, PathBuf};
 
 pub(crate) use onehand_core::config::drive::Checking;

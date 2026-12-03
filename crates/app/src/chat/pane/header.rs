@@ -6,7 +6,8 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::chat::{Chat, ConvMeta};
-use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme, IconName};
 use onehand_ui::strip_control;
 use std::path::PathBuf;
 

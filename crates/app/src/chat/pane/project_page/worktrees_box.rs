@@ -16,8 +16,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div};
 use onehand_core::project::Project;
 use onehand_core::project::worktrees::WorktreeRow;
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

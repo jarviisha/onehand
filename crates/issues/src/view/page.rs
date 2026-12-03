@@ -24,7 +24,8 @@ use gpui::{
 };
 use onehand_core::issues::{IssueKey, LocalIssue};
 use onehand_core::task::work::list::{Filters, Held, Item, list};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::{faint_rule, hint};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

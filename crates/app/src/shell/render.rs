@@ -12,10 +12,9 @@ use gpui::{
     px,
 };
 use onehand_core::config::PanelLayout;
+use onehand_ui::Layout;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{
-    ActiveTheme as _, ResizableState, StyledExt, WindowExt as _, resizable_panel,
-};
+use onehand_ui::kit::{ActiveTheme as _, ResizableState, WindowExt as _, resizable_panel};
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

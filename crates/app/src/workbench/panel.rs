@@ -27,7 +27,7 @@ use gpui::{
 };
 use onehand_core::gitstat::GitStatus;
 use onehand_core::workbench::{Again, Showing};
-use onehand_ui::kit::StyledExt;
+use onehand_ui::Layout;
 use onehand_ui::kit::base::dock::{Panel, PanelEvent};
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_workbench::{Ask, Asker, Disk, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};

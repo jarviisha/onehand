@@ -11,10 +11,11 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, AppContext as _, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::TextareaState;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::cell::Cell;
 use std::rc::Rc;
 

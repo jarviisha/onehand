@@ -10,9 +10,10 @@ use gpui::{
     Action, App, AppContext, BorrowAppContext, Context, Entity, Focusable as _, InteractiveElement,
     IntoElement, KeyBinding, Keystroke, ParentElement, Render, Styled, Window, div,
 };
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 use crate::state::Shared;
 

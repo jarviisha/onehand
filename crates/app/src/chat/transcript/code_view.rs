@@ -11,9 +11,10 @@ use crate::controls::{Quiet as _, Short as _};
 use crate::tokens::{CHROME_TEXT, CODE_TEXT, LEADING};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, rems};
+use onehand_ui::Layout as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::text::{TextView, TextViewStyle};
-use onehand_ui::kit::{ActiveTheme, StyledExt as _, WindowExt as _};
+use onehand_ui::kit::{ActiveTheme, WindowExt as _};
 
 /// The most lines the dialog draws; past it, it says how many it left out
 /// and Copy still takes them all.

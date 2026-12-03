@@ -33,7 +33,7 @@ use onehand_core::host::client::HostConn;
 use onehand_core::host::wire::HostTerm;
 use onehand_core::workspace::HostName;
 use onehand_terminal_ui::{Program, PtyTab, TerminalThemeKey, spawn_pty, terminal_palette};
-use onehand_ui::kit::StyledExt;
+use onehand_ui::Layout;
 use onehand_ui::kit::base::dock::{Panel, PanelEvent};
 use onehand_ui::kit::button::ButtonVariants as _;
 use std::collections::HashMap;

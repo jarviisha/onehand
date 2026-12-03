@@ -24,9 +24,10 @@ use gpui::{
     Window, div,
 };
 use onehand_core::schedule::{self, Schedule};
+use onehand_ui::Layout as _;
 use onehand_ui::Short as _;
+use onehand_ui::kit::ActiveTheme as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::path::PathBuf;
 use std::rc::Rc;
 

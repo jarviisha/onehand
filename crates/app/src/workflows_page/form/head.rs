@@ -11,10 +11,11 @@ use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
+use onehand_ui::Layout;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::IconName;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
-use onehand_ui::kit::{IconName, StyledExt};
 use std::path::{Path, PathBuf};
 
 /// *Run…*: which project to start the workflow of id `workflow` on, the

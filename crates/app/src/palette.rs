@@ -18,8 +18,10 @@ use gpui::{
     IntoElement, ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, WeakFocusHandle, Window, actions, div,
 };
+use onehand_ui::Layout as _;
+use onehand_ui::h_flex;
 use onehand_ui::kit::input::{InputEvent, InputState};
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex};
+use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
 
 actions!(palette, [PaletteUp, PaletteDown]);
 

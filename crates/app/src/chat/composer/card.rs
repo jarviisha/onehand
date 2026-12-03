@@ -15,11 +15,12 @@ use gpui::{
 };
 use onehand_core::attachment::AttachmentSource;
 use onehand_core::chat::{Level, Meter};
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
 use onehand_ui::kit::progress::ProgressCircle;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
 
 /// The ring a file dragged over the card draws, in pixels as a hairline is. A
 /// shadow rather than a border, so the card does not shift by its width while

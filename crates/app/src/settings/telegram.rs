@@ -11,9 +11,10 @@ use gpui::{
     SharedString, Styled, Subscription, Window, div,
 };
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 
 /// The fields the group is typed into.

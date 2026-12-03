@@ -2,7 +2,8 @@
 //! with.
 
 use gpui::{App, InteractiveElement, IntoElement, ParentElement, Styled, div};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 
 /// One issue as a pressable row: how it is named — the forge's number, or
 /// *Draft* — in its slot in the middle ink, then the title, a few labels

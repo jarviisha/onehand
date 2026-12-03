@@ -6,7 +6,8 @@
 use super::{ChatPane, ChatPaneEvent, SessionSignal};
 use crate::control::Worker;
 use gpui::{App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, div};
-use onehand_ui::kit::{Icon, StyledExt as _};
+use onehand_ui::Layout as _;
+use onehand_ui::kit::Icon;
 use std::cmp::Ordering;
 
 /// Which of two states is the more urgent, by the signal's own order; no

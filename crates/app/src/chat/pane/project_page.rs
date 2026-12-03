@@ -9,10 +9,11 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_core::chat::ConvMeta;
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 

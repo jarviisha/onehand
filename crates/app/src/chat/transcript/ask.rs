@@ -18,9 +18,10 @@ use gpui::{
 };
 use onehand_core::acp::ElicitKind;
 use onehand_core::chat::{AskItem, AskPlace, TranscriptItemId};
+use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::kbd::Kbd;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _};
 
 mod keys;
 mod record;

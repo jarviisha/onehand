@@ -9,8 +9,9 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems,
     SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
+use onehand_ui::Layout;
 use onehand_ui::back_link;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::kit::ActiveTheme;
 use std::path::PathBuf;
 
 /// The workflow column's width: room for a field's hint to run a line or

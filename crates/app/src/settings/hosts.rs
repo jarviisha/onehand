@@ -16,9 +16,10 @@ use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
 use std::rc::Rc;
 

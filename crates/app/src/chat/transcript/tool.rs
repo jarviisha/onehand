@@ -17,8 +17,9 @@ use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
 use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
 use onehand_core::diff::Row as DiffRow;
+use onehand_ui::Layout;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
-use onehand_ui::kit::{ActiveTheme, IconName, IconNamed as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, IconName, IconNamed as _};
 use std::path::Path;
 
 mod command;

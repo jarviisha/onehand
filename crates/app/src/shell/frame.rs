@@ -17,8 +17,9 @@ use gpui::{
     App, InteractiveElement as _, IntoElement, Menu, MenuItem, ParentElement as _, Styled as _, div,
 };
 use onehand_ui::ShortIcon as _;
+use onehand_ui::h_flex;
 use onehand_ui::kit::dock::DockPlacement;
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, TitleBar, h_flex};
+use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, TitleBar};
 
 /// A menu item: a command's keymap id and the name it takes in the menu, or
 /// `None` for a separator.

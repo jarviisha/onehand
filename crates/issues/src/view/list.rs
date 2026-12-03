@@ -9,6 +9,7 @@ use gpui::{
     Window, div, rems,
 };
 use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -17,7 +18,7 @@ use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::{InputEvent, InputState};
 use onehand_ui::kit::tag::Tag;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName};
 use onehand_ui::search_input;
 use onehand_ui::{
     ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,

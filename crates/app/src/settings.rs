@@ -11,8 +11,9 @@ use gpui::{
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::config::{AgentSpec, Preset};
+use onehand_ui::Layout;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 mod agents;
 pub(crate) mod hosts;

@@ -11,8 +11,9 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_core::completion::TriggerKind;
+use onehand_ui::Layout;
 use onehand_ui::kit::scroll::ScrollbarMode;
-use onehand_ui::kit::{ActiveTheme, StyledExt, ThemeStyled as _};
+use onehand_ui::kit::{ActiveTheme, ThemeStyled as _};
 
 /// The least room a list is ever given, however short the panel is.
 ///

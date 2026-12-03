@@ -6,7 +6,8 @@ use crate::chat::session::ChatSession;
 use crate::chat::transcript::{self};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, Window, div};
-use onehand_ui::kit::{ActiveTheme as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme as _;
 
 /// The gap between the overlay's slots: the cards and the composer.
 const COLUMN_GAP: gpui::Rems = gpui::rems(0.5);

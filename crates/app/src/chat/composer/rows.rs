@@ -3,8 +3,9 @@ use crate::controls::Quiet as _;
 use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
+use onehand_ui::Layout;
 use onehand_ui::kit::button::Button;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::{mark_slot, middle_ink};
 
 /// The leading column every popup row's name stands in.

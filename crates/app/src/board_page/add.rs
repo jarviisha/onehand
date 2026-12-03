@@ -10,7 +10,7 @@ use onehand_core::board::{Board, addable};
 use onehand_core::connector::Connector;
 use onehand_core::issues::Issues;
 use onehand_core::project::ProjectId;
-use onehand_ui::kit::StyledExt as _;
+use onehand_ui::Layout as _;
 use onehand_ui::{Quiet as _, Refuses as _, Short as _};
 
 /// How many issues the menu lists before it says how many more there are:

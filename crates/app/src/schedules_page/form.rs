@@ -10,8 +10,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
+use onehand_ui::Layout as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme as _, IconName, StyledExt as _};
+use onehand_ui::kit::{ActiveTheme as _, IconName};
 use onehand_ui::{ControlSize, Short as _, ShortIcon as _, Tall as _};
 use std::path::PathBuf;
 use std::rc::Rc;

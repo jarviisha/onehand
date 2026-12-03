@@ -11,9 +11,10 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, relative,
 };
 use onehand_core::attachment::AttachmentSource;
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
 
 impl Composer {
     /// The page's card: `agent` the chip picking who runs the session,

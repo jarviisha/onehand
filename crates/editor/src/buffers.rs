@@ -12,10 +12,11 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::editor::{RootEditors, Standing};
+use onehand_ui::Layout;
 use onehand_ui::Named as _;
 use onehand_ui::kit::input::{Editor, EditorState};
 use onehand_ui::kit::popover::Popover;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use std::path::Path;
 
 /// The unsaved-edits mark on the open file.

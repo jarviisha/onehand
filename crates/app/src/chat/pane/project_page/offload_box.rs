@@ -12,8 +12,9 @@ use gpui::{App, Context, Div, IntoElement as _, ParentElement as _, Styled as _,
 use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
+use onehand_ui::Layout as _;
+use onehand_ui::kit::ActiveTheme as _;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme as _, StyledExt as _};
 use std::path::Path;
 
 /// How many of a stopped copy's changes the box lists.

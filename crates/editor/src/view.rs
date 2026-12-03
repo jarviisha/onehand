@@ -12,9 +12,10 @@ use gpui::{
 use onehand_core::editor::RootEditors;
 use onehand_core::editor::SaveOutcome;
 use onehand_core::editor::drive::{Close, Closing, EditorDrive, Effect, Input, Signal};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme as _;
 use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::input::EditorState;
-use onehand_ui::kit::{ActiveTheme as _, StyledExt};
 use onehand_ui::{hint, status_ink, status_line};
 use onehand_workbench::Disk;
 use std::collections::HashMap;

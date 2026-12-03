@@ -12,8 +12,9 @@ use gpui::{
 };
 use onehand_core::gitstat::{FileChange, GitStatus};
 use onehand_core::tree::{FileTree, TreeEntry};
+use onehand_ui::Layout;
 use onehand_ui::kit::menu::ContextMenuExt as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::{hint, mark_slot, menu_item, status_ink, status_line, tokens, tree_row};
 use onehand_workbench::{Ask, Asker, Disk};
 use std::collections::{BTreeMap, HashMap};

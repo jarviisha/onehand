@@ -10,7 +10,8 @@ use gpui::{
 };
 use onehand_core::chat::now_secs;
 use onehand_core::workflow::{Run, Settings, Visit};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 
 /// How many visits a run's timeline draws, its newest ones.
 const VISITS_SHOWN: usize = 100;

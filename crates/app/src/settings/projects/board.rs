@@ -14,7 +14,7 @@ use gpui::{
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
 use onehand_core::project::Toward;
-use onehand_ui::kit::StyledExt;
+use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::{Icon, IconName};
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};

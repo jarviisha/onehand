@@ -17,9 +17,10 @@ use gpui::{
 };
 use onehand_core::chat::drive::Closing;
 use onehand_core::control::drive::CloseAsks;
+use onehand_ui::Layout;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 
 /// What a state says on hover: what it means, and what to do about it.

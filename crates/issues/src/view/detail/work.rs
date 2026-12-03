@@ -14,8 +14,9 @@ use gpui::{
 };
 use onehand_core::issues::work::{Mark, OnIssue};
 use onehand_core::task::work::{Act, Next, pull_request_said};
+use onehand_ui::Layout;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::status_ink;
 use std::rc::Rc;
 

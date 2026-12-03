@@ -10,7 +10,8 @@ use gpui::{
 };
 use onehand_core::issues::work::Mark;
 use onehand_core::issues::{self, LocalIssue};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::{middle_ink, row as row_surface, status_ink};
 
 impl IssuesView {

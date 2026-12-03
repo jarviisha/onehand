@@ -16,8 +16,9 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use onehand_core::chat::Standing;
+use onehand_ui::Layout as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::kit::{ActiveTheme as _, IconName, StyledExt as _};
+use onehand_ui::kit::{ActiveTheme as _, IconName};
 
 gpui::actions!(subagent_float, [CloseSubagent]);
 

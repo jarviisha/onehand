@@ -12,8 +12,9 @@ use gpui::{
     Render, ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
 use onehand_core::project::ProjectId;
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::collections::HashMap;
 use std::path::PathBuf;
 

@@ -7,8 +7,9 @@ use crate::task::approval::{open_review, open_revise, press_continue};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Context, IntoElement, ParentElement, Styled, div};
 use onehand_core::task::Approval;
+use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 impl ChatPane {
     /// Where the run driving this session stands: its template's

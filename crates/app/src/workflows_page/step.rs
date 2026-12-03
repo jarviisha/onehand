@@ -15,7 +15,8 @@ use onehand_ui::{Tall as _, TallLabel as _};
 
 use crate::controls::Named as _;
 use onehand_core::workflow::{GateKind, Place};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 mod settings;
 

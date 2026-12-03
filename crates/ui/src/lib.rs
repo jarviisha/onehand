@@ -21,6 +21,7 @@ mod field;
 mod icon;
 mod ink;
 pub mod kit;
+mod layout;
 mod list_detail;
 mod menu;
 mod named_row;
@@ -53,6 +54,7 @@ pub use ink::{
     StatusInk, Tint, chosen_fill, chosen_ink, control_fill, control_fill_of, faint_rule, meta_ink,
     middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
 };
+pub use layout::{Layout, h_flex, v_flex};
 pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };

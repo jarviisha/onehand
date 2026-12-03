@@ -14,7 +14,7 @@ use gpui::{
 use onehand_core::connector::Connector;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
-use onehand_ui::kit::StyledExt;
+use onehand_ui::Layout;
 use onehand_ui::kit::input::InputState;
 use onehand_ui::kit::text::TextViewState;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};

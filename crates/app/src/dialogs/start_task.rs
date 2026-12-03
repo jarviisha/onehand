@@ -9,7 +9,7 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
     ParentElement, SharedString, Styled, Window, div,
 };
-use onehand_ui::kit::StyledExt as _;
+use onehand_ui::Layout as _;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::Dialog;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};

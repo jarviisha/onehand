@@ -9,7 +9,8 @@ use gpui::{
     Context, FocusHandle, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div,
 };
-use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme as _, Icon, IconName, Sizable as _};
 
 // The keys of a row in the list, keymap commands bound in `ShellRow`, the
 // context only a row of the list carries.

@@ -12,7 +12,8 @@ use gpui::{
 };
 use onehand_core::chat::ConvMeta;
 use onehand_core::rel_time;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 

@@ -7,9 +7,10 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
 };
+use onehand_ui::Layout;
 use onehand_ui::kit::menu::{ContextMenuExt as _, PopupMenu};
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 

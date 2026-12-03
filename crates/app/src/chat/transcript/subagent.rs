@@ -13,7 +13,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, div,
 };
 use onehand_core::chat::{ChatItem, Standing, SubagentItem, SubagentState};
-use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme, Icon, Sizable as _};
 
 /// The line for one subagent: its mark, its name, what it is doing or how it
 /// ended, and its steps and time at the end.

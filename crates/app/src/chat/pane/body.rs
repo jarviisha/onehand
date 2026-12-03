@@ -16,9 +16,10 @@ use gpui::{
     list, px,
 };
 use onehand_core::chat::{Link, TranscriptItemId};
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::spinner::Spinner;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 impl ChatPane {
     /// The blocking cards the agent is parked on, drawn just above the composer.

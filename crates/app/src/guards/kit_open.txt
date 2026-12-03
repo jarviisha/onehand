@@ -19,7 +19,6 @@ Root::new
 Selectable
 Sizable
 Sizable::small
-StyledExt
 Theme
 Theme::update
 ThemeColor
@@ -73,7 +72,6 @@ dock::PanelEvent
 dock::PanelId
 dock::TabGroupContext
 dock::TabGroupRenderer
-h_flex
 init
 input::Editor
 input::EditorState

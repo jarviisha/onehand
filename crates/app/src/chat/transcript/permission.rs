@@ -16,9 +16,10 @@ use gpui::{
 use onehand_core::acp::{PermissionWeight, ToolKind};
 use onehand_core::chat::activity;
 use onehand_core::chat::{PermItem, TranscriptItemId};
+use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName};
 
 // ── the record a settled exchange leaves ────────────────────────────────────
 //

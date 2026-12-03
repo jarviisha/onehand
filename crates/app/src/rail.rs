@@ -28,8 +28,9 @@ use gpui::{
 };
 use gpui::{Rems, rems};
 use model::{Filter, Item, Row};
+use onehand_ui::Layout;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::mark_slot;
 use std::path::PathBuf;
 

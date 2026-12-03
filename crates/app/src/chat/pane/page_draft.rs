@@ -12,9 +12,10 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 use std::path::{Path, PathBuf};
 
 /// A page's project files and folders for `@`, scanned off the UI loop.

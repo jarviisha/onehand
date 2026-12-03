@@ -17,10 +17,11 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants;
 use onehand_ui::kit::dialog::{Dialog, DialogClose, DialogContent, DialogTitle};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 use onehand_ui::{Tall as _, TallLabel as _};
 
 mod agent;

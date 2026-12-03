@@ -17,11 +17,12 @@ use gpui::{
 use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
 use onehand_core::workspace::HostName;
+use onehand_ui::Layout as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::menu::ContextMenuExt as _;
 use onehand_ui::kit::spinner::Spinner;
-use onehand_ui::kit::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _};
+use onehand_ui::kit::{ActiveTheme as _, Icon, Sizable as _};
 use std::path::Path;
 use std::rc::Rc;
 

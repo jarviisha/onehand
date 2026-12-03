@@ -6,7 +6,8 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, Rems, SharedString, Styled, div, rems,
 };
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use std::path::PathBuf;
 use std::rc::Rc;
 

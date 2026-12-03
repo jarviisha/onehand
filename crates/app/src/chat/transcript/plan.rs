@@ -9,7 +9,8 @@ use gpui::{
 };
 use onehand_core::acp::PlanStatus;
 use onehand_core::chat::{PlanItem, TranscriptItemId};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 /// Plan entries drawn before the list is truncated.
 const MAX_TODO_ITEMS: usize = 50;

@@ -16,8 +16,9 @@ use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::chat::{ChatItem, NoticeLevel, TranscriptItemId};
+use onehand_ui::Layout;
 use onehand_ui::kit::button::ButtonVariants as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 mod ask;
 mod code_view;

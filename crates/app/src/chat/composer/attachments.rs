@@ -12,9 +12,10 @@ use gpui::{
 use onehand_core::attachment::{
     AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
 };
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::{Button, ButtonVariants as _};
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, Sizable as _};
 
 /// How far the cut end of the tray fades out over the chips it hides.
 const TRAY_FADE: Rems = rems(3.);

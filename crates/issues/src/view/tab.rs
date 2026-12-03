@@ -10,8 +10,9 @@ use gpui::{
     div,
 };
 use onehand_core::issues::Issues;
+use onehand_ui::Layout;
 use onehand_ui::h_resizable;
-use onehand_ui::kit::{ActiveTheme, StyledExt, resizable_panel};
+use onehand_ui::kit::{ActiveTheme, resizable_panel};
 use onehand_ui::{ListWidths, back_link, list_detail};
 use std::path::Path;
 

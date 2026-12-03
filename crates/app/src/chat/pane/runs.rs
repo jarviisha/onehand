@@ -8,7 +8,7 @@ use gpui::{
     relative, rems,
 };
 use onehand_core::chat::{ChatItem, Link, TranscriptItemId, TurnActivity};
-use onehand_ui::kit::StyledExt;
+use onehand_ui::Layout;
 
 impl ChatPane {
     /// The line under a live turn: its clock, how many steps run, and what

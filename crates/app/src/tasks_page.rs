@@ -16,7 +16,8 @@ use gpui::{
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_core::task::{Group, Section};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 

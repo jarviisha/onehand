@@ -13,8 +13,9 @@ use gpui::{
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
 use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
+use onehand_ui::Layout;
+use onehand_ui::kit::ActiveTheme;
 use onehand_ui::kit::text::{TextView, TextViewStyle};
-use onehand_ui::kit::{ActiveTheme, StyledExt};
 
 // ── agent answer ────────────────────────────────────────────────────────────
 

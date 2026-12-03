@@ -10,9 +10,10 @@ use crate::controls::Quiet as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::{App, AppContext as _, Entity, ParentElement, Styled, Window, div};
+use onehand_ui::Layout;
+use onehand_ui::kit::WindowExt as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::TextareaState;
-use onehand_ui::kit::{StyledExt, WindowExt as _};
 
 /// How wide the dialog stands: a page's reading column and a little more,
 /// so a prompt's lines run as long as they will in the agent's view.

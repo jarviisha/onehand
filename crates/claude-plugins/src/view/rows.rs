@@ -13,12 +13,13 @@ use std::rc::Rc;
 
 /// A row's menu, built when it opens: the one its ••• and its right-click share.
 type RowMenu = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::kit::tooltip::Tooltip;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName};
 use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
 use onehand_workbench::Ask;
 

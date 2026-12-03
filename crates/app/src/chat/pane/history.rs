@@ -6,8 +6,9 @@ use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
 use onehand_core::control::drive::ResumeRefused;
+use onehand_ui::Layout;
 use onehand_ui::kit::menu::DropdownMenu as _;
-use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
+use onehand_ui::kit::{ActiveTheme, IconName};
 use std::path::Path;
 
 impl ChatPane {

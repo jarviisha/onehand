@@ -10,9 +10,11 @@ use crate::controls::Short as _;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Anchor, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, div};
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::h_flex;
 use onehand_ui::kit::menu::DropdownMenu as _;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _, StyledExt, h_flex};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Selectable as _};
 
 /// The workspace's name and a chevron, a quiet button and a tab stop of its
 /// own, which opens the workspace menu when pressed and on Enter. It stands at

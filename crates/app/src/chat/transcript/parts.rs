@@ -15,11 +15,12 @@ use gpui::{
 };
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::Button;
 use onehand_ui::kit::scroll::{ScrollableMask, ScrollbarMode};
 use onehand_ui::kit::tag::Tag;
-use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _, StyledExt};
+use onehand_ui::kit::{ActiveTheme, Icon, IconName, Sizable as _};
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.

@@ -15,10 +15,11 @@ use gpui::{
     ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
 };
 use onehand_core::workflow::{self as core, StepKind};
+use onehand_ui::Layout;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::kit::button::ButtonVariants as _;
 use onehand_ui::kit::input::InputState;
-use onehand_ui::kit::{ActiveTheme, IconName, StyledExt};
+use onehand_ui::kit::{ActiveTheme, IconName};
 use std::path::PathBuf;
 
 /// The least a card takes before the row holds one fewer: room for a name,
