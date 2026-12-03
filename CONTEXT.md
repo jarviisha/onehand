@@ -225,7 +225,7 @@ _Avoid_: template on its own (that is a workflow)
 Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
 *Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
 A forge speaks only open and closed: its close reads *Done* and its reopen *New*; a sync that
-changes neither keeps the state.
+leaves open or closed as it was keeps the state.
 _Avoid_: status
 
 **Hold**:

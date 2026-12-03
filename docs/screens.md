@@ -398,7 +398,7 @@ room and leaves the terminal as it is.
   then the earlier ones newest first, each its workflow over how it stands in the Tasks page's
   words and when it last moved (*Needs attention · 5m ago*), its words whole in its tooltip,
   pressed to show the task, capped with *and N more*; a task no longer kept is not listed, and its
-  runs' notes stay in *Activity*, which carry the task and run ids and the pull request. The work in hand is the task holding the
+  runs' notes, which carry the task and run ids and the pull request, stay in *Activity*. The work in hand is the task holding the
   issue; while a session holds it, its work line says *A session holds it* and its actions
   *Open session* (while that session is known). Its actions are the ones
   the work in hand offers, then *Open session* while a *Work here* session is on the issue, else
