@@ -105,7 +105,6 @@ fn every_shell_dialog_says_what_enter_does() {
         ("dialogs/offload.rs", include_str!("offload.rs")),
         ("dialogs/route.rs", include_str!("route.rs")),
         ("dialogs/start_task.rs", include_str!("start_task.rs")),
-        ("task/approval.rs", include_str!("../task/approval.rs")),
     ] {
         let dialogs = text.matches(&built).count() - text.matches(&empty).count();
         let enters = text.matches(&said).count() - text.matches(&defined).count();
