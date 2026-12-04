@@ -1,11 +1,11 @@
 //! How the storybook presents what it shows: a page centred in the room
 //! beside the list, a section per builder (its name as the API spells it, a
-//! line on its role, then its samples), and a light frame around each sample.
+//! line on its role, then its samples), each sample bare on the page.
 //!
-//! The storybook's own words always stand outside a frame, and what is shown
-//! always inside one, so its own head is never taken for a page head on show.
-//! One frame per sample and nothing boxed around it: the section is told by
-//! the gap, the sample by its frame.
+//! No edge is drawn around a sample: a part looks as it does in the app only
+//! standing on the page's own fill with nothing around it. The storybook's
+//! own head is told from a page head on show by having no hairline under it,
+//! the section by the gap.
 
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -74,29 +74,17 @@ pub(crate) fn section(name: &str, role: &str, body: impl IntoElement, cx: &App) 
         .into_any_element()
 }
 
-/// The light edge around one sample, in the ink a page's box takes (the
-/// plain border is too near the page's fill in dark to show). Drawn outside
-/// what it holds and a step off it, so a sample keeps the whole of its width
-/// and a hairline the sample draws on its own edge is not lost in the frame's.
-pub(crate) fn frame(sample: impl IntoElement, cx: &App) -> gpui::Div {
-    edged(sample, cx.palette().input, cx)
+/// The box one sample stands in: no edge to be seen, a step of room around
+/// it, and what runs past its bounds clipped, so a sample that overflows
+/// shows where rather than widening the page.
+pub(crate) fn frame(sample: impl IntoElement, _: &App) -> gpui::Div {
+    div().flex_none().p_1().overflow_hidden().child(sample)
 }
 
-/// What stands beside a frame and must line up with it (a column's name, a
-/// note where there is no sample): the same edge and step, unseen.
+/// What stands beside a sample and must line up with it (a column's name, a
+/// note where there is no sample): the same step around it.
 pub(crate) fn unframed(words: impl IntoElement, cx: &App) -> gpui::Div {
-    edged(words, cx.palette().transparent, cx)
-}
-
-fn edged(held: impl IntoElement, ink: gpui::Hsla, cx: &App) -> gpui::Div {
-    div()
-        .flex_none()
-        .p_1()
-        .border_1()
-        .border_color(ink)
-        .rounded(cx.palette().radius_lg)
-        .overflow_hidden()
-        .child(held)
+    frame(words, cx)
 }
 
 /// One sample under the name of the state it is in.
@@ -127,7 +115,7 @@ pub(crate) fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// One sample in its frame, as wide as the page.
+/// One sample as wide as the page, clipped at its edges.
 pub(crate) fn framed(sample: impl IntoElement, cx: &App) -> AnyElement {
     frame(div().w_full().child(sample), cx)
         .w_full()
