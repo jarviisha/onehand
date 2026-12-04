@@ -295,28 +295,35 @@ impl ChatPane {
         // Cleared here and set only on the one path that mounts a composer, so
         // every early return below leaves it false without having to say so.
         self.composer_drawn = false;
+        // Opening and the connect after it are one wait in one place, so the
+        // line never shows for a wait that ends at once and never blinks out
+        // between the two. Asked on every path the pane is drawn by, so a
+        // wait that showed is known to have ended when the pane shows
+        // something else.
+        let wait_key = SharedString::from(format!("{}-pane-wait", cx.entity_id()));
+        let not_waiting = |cx: &App| {
+            onehand_ui::wait::said(wait_key.clone(), None, cx);
+        };
         if let Some(page) = &self.page {
+            not_waiting(cx);
             return self.view_page(page.view.clone(), cx);
         }
         // A session choosing which conversation to resume has no transcript and
         // no composer yet: nothing is connected until the choice is made.
         if let Some(uid) = self.active.filter(|uid| self.is_choosing(*uid)) {
+            not_waiting(cx);
             return self.resume_picker(uid, cx).into_any_element();
         }
         // Opening is a wait, not an absence: the scan for past conversations is
         // running, or a restart has just dropped one adapter and is a line away
         // from spawning the next. The hint for "no session here" told the user
         // to start one they had already started.
-        //
-        // Opening and the connect after it are one wait in one place, so the
-        // line never shows for a wait that ends at once and never blinks out
-        // between the two.
-        let wait_key = SharedString::from(format!("{}-pane-wait", cx.entity_id()));
         if self.active.is_some_and(|uid| self.is_opening(uid)) {
             let said = onehand_ui::wait::said(wait_key, Some("Opening the session…".into()), cx);
             return waiting_hint(said, cx).into_any_element();
         }
         let Some(session) = self.session() else {
+            not_waiting(cx);
             return self.project_home(window, cx);
         };
         // Copied out rather than borrowed, so recording the connect and drawing
@@ -325,6 +332,7 @@ impl ChatPane {
             .active_chat(cx)
             .map(|chat| (chat.link, chat.activity_status()))
         else {
+            not_waiting(cx);
             return self.project_home(window, cx);
         };
         // Set the first time an adapter is actually up and never unset: it is

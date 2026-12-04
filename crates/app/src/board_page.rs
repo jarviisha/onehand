@@ -204,13 +204,22 @@ impl BoardPage {
     /// The page, read per frame: a task moving already redraws every window,
     /// and a write to the issues wakes it through the file it holds.
     fn page(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        // Asked on every path the page is drawn by, so a reading line that
+        // showed is known to have ended when the page shows something else.
+        const READING: &str = "board-issues-reading";
+        let reading_key = gpui::SharedString::from(format!("{}-{READING}", cx.entity_id()));
+        let not_reading = |cx: &App| {
+            onehand_ui::wait::waiting(reading_key.clone(), false, cx);
+        };
         let Some(id) = self.project.clone() else {
+            not_reading(cx);
             return self.frame(
                 head("Board", String::new(), None, cx),
                 onehand_ui::hint("No board shown", cx),
             );
         };
         let Some(project) = Shared::global(cx).projects.get(&id).cloned() else {
+            not_reading(cx);
             return self.frame(
                 head("Board", String::new(), None, cx),
                 onehand_ui::hint("This project is no longer kept", cx),
@@ -220,6 +229,7 @@ impl BoardPage {
         let Some(board) = boards.board(&id).cloned() else {
             let head = head("Board", project.name.clone(), None, cx);
             let Some(why) = boards.unreadable(&id).map(str::to_string) else {
+                not_reading(cx);
                 return self.frame(head, onehand_ui::hint("This project has no board", cx));
             };
             let body = refusal(
@@ -228,6 +238,7 @@ impl BoardPage {
                 cx.entity().downgrade(),
                 cx,
             );
+            not_reading(cx);
             return self.frame(head, body);
         };
         let line = format!("{} · team of {}", project.name, board.team);
@@ -239,6 +250,7 @@ impl BoardPage {
         );
         if let Err(why) = onehand_core::board::local(&project) {
             let body = refusal(why, project.path.clone(), cx.entity().downgrade(), cx);
+            not_reading(cx);
             return self.frame(head, body);
         }
         let columns = self.columns(&id, &board, cx);
@@ -309,12 +321,8 @@ impl BoardPage {
         });
         // A read that ends at once never says it is reading: the line keeps
         // its place unseen until it is due, and once shown stands its least.
-        const READING: &str = "board-issues-reading";
-        let shows = onehand_ui::wait::waiting(
-            gpui::SharedString::from(format!("{}-{READING}", cx.entity_id())),
-            matches!(read, Some((_, _, READING))),
-            cx,
-        );
+        let shows =
+            onehand_ui::wait::waiting(reading_key, matches!(read, Some((_, _, READING))), cx);
         let read = match read {
             None if shows => Some((
                 "Reading the issues…".to_string(),

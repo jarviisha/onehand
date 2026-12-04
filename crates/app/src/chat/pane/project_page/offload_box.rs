@@ -134,8 +134,19 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
 /// The box *On <host>*, for the offloaded project at `path`, and the box
 /// *Bringing the code back stopped* under it while that stands.
 pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div> {
-    let o = crate::offload::get(cx, path)?;
+    // Asked on every path, so a reading line that showed is known to have
+    // ended when the box goes or shows a branch instead.
+    let key = gpui::SharedString::from(format!(
+        "{}-offload-reading-{}",
+        cx.entity_id(),
+        path.display()
+    ));
+    let Some(o) = crate::offload::get(cx, path) else {
+        onehand_ui::wait::waiting(key, false, cx);
+        return None;
+    };
     if let Some(branch) = o.branch.clone() {
+        onehand_ui::wait::waiting(key, false, cx);
         let on = BranchBox {
             host: o.host.clone(),
             branch,
@@ -166,15 +177,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
     // A read of what was kept that ends at once never says so: the line keeps
     // its place unseen until it is due, and once shown stands its least.
     let reading = o.moving.is_none() && o.state.is_none();
-    let shows = onehand_ui::wait::waiting(
-        gpui::SharedString::from(format!(
-            "{}-offload-reading-{}",
-            cx.entity_id(),
-            path.display()
-        )),
-        reading,
-        cx,
-    );
+    let shows = onehand_ui::wait::waiting(key, reading, cx);
     let holder = match (reading, shows) {
         (false, true) => "Reading what was kept…".to_string(),
         _ => holder_line(o),

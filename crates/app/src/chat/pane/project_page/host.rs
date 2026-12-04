@@ -357,7 +357,9 @@ pub(super) fn host_sessions(
         cx,
     );
     let card = match listed {
-        _ if attaching || shows => card.child(
+        // Only a list that came waits behind a line standing its least: a
+        // failure, an away host or a busy one says itself at once.
+        _ if attaching || (shows && matches!(listed, Some(Ok(_)))) => card.child(
             div()
                 .when(!shows, |line| line.invisible())
                 .text_xs()
