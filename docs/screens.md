@@ -278,10 +278,13 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last
   *Delete workspace*, asking first; its projects and their issues stay kept.
-- Hosts: each declared host, its system, what its check found, *Builds only* on a host that runs no
-  sessions, what is wrong, *Used by <projects>*; *Check*, and *Remove…*, refused while a project
-  uses it. A host named but not declared is *Not declared*, with only *Check*. *Add a host* takes an
-  SSH alias or `user@machine` and checks it before it is kept.
+- Hosts, a row each; *Add a host* takes an SSH alias or `user@machine` and checks it before it is
+  kept:
+
+  | A host | Its row says | Its actions |
+  |---|---|---|
+  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, *Used by <projects>* | *Check*; *Remove…*, refused while a project uses it |
+  | Named but not declared | *Not declared* | *Check* only |
 - Connections: each connector with *Check again*; *Outside control* (`docs/control.md`); *Telegram*:
   its switch, the bridge's state, the token, *Allowed chats* (*No chat is allowed yet; the bot
   answers nobody*), the last five ignored chats with *Allow*. A token saved or deleted restarts the bridge, keeping what each chat pointed
