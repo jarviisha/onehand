@@ -258,25 +258,3 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
   tasks are read, then takes them up and is written as version 4. A board an earlier build kept in
   `project.toml` moves to `board.toml` at first start, the key dropped only once the file is
   written; a board file already there wins. What older builds then see is in `board::file`.
-
-## Not built
-
-- **Agent and Command columns.** A column is a person's or runs a saved workflow; no one-step
-  column made on the spot, as the project's check is.
-- **One board per project**, none spanning projects or repositories; none on a host.
-- **Several runs at once on one issue.** A task is at one step of one run; a move is refused while
-  its run works.
-- **No move log.** When an issue entered its column is kept; time spent in earlier ones is not.
-- **No named outputs across workflows.** `{handover}` is the only word one column's run hands the
-  next; `{output.<id>}` reaches only the run's own steps.
-- **No branching.** An issue moves only to the next column; column order and a person's move cover
-  the rest.
-- **No agent runs the board.** Starting, team, limits and moving on are the engine's, in core; no
-  coordinator agent, no rule in a prompt.
-- **Only a person puts an issue on the board.** An agent writes one with `create_issue`; no tool
-  adds or moves one.
-- **The board's tasks are the ones it started.** A task started otherwise (launcher, schedule,
-  `start_issue`, *Run check*) is not on the board, even running a column's workflow, and its issue
-  stays where it was.
-- **No column merges.** The line ends at a pull request or a person's approval; merging is the
-  person's, or a later forge step's.

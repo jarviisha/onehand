@@ -547,11 +547,6 @@ tasks kept in `<config_dir>/onehand/pipeline-runs/` becomes a task of the same i
 that one run, cut off, by the templates' rules; a task already in `tasks/` wins, since it may have
 moved on.
 
-## Not built
-
-- **A run takes its steps in a straight line.** There is no branching on a step's answer, no
-  step that runs only sometimes, and no two steps at once; a command's failure going back to an
-  earlier step is the only way back, besides a revision.
 
 ## Checking it by hand
 

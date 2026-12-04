@@ -1,8 +1,6 @@
 # Known gaps in this build
 
-What this build does not do yet, and why: an unwritten gap reads as a bug. What workflows, tasks
-and boards do not do is at the end of [workflows.md](workflows.md#not-built),
-[tasks.md](tasks.md#not-built) and [board.md](board.md#not-built).
+What this build does not do, by choice or not yet, and why: an unwritten gap reads as a bug.
 
 ## Runs
 
@@ -17,6 +15,12 @@ and boards do not do is at the end of [workflows.md](workflows.md#not-built),
   GPUI gives no hook that can refuse a process ended from outside.
 - ***Continue* is offered in a run's session too.** A session does not know a run drives it;
   pressing it is a person's prompt there, after the run already read the turn as failed.
+- **A run takes its steps in a straight line.** There is no branching on a step's answer, no
+  step that runs only sometimes, and no two steps at once; a command's failure going back to an
+  earlier step is the only way back, besides a revision.
+- **No cap on concurrency across every task.** A task waits only for its place.
+- **No arbitrary commands as tasks.** Only the project's check command, until a real need shows.
+- **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
 
 ## Look and accessibility
 
@@ -184,6 +188,25 @@ and boards do not do is at the end of [workflows.md](workflows.md#not-built),
   (`link::owed_at_boot`); *Hand on* frees it sooner.
 - **A run taken over before its agent named its conversation leaves a hold nothing names**, until
   a person uses *Hand on*.
+- **No Agent or Command columns.** A column is a person's or runs a saved workflow; no one-step
+  column made on the spot, as the project's check is.
+- **One board per project**, none spanning projects or repositories; none on a host.
+- **Never several runs at once on one issue.** A task is at one step of one run; a move is refused while
+  its run works.
+- **No move log.** When an issue entered its column is kept; time spent in earlier ones is not.
+- **No named outputs across workflows.** `{handover}` is the only word one column's run hands the
+  next; `{output.<id>}` reaches only the run's own steps.
+- **No branching.** An issue moves only to the next column; column order and a person's move cover
+  the rest.
+- **No agent runs the board.** Starting, team, limits and moving on are the engine's, in core; no
+  coordinator agent, no rule in a prompt.
+- **Only a person puts an issue on the board.** An agent writes one with `create_issue`; no tool
+  adds or moves one.
+- **The board's tasks are the ones it started.** A task started otherwise (launcher, schedule,
+  `start_issue`, *Run check*) is not on the board, even running a column's workflow, and its issue
+  stays where it was.
+- **No column merges.** The line ends at a pull request or a person's approval; merging is the
+  person's, or a later forge step's.
 
 ## Hosts and builds
 

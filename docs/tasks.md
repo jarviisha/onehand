@@ -331,9 +331,3 @@ boot finishes; ids are stable, so a file in both places becomes one task; a file
 read stays, listed as unreadable; an old directory goes only once empty. Every old run becomes a
 task with one interrupted run. There is no way back to an older build, which this pre-release
 accepts; that does not excuse a move that can lose a file.
-
-## Not built
-
-- **A cap on concurrency across every task.** A task waits only for its place.
-- **Arbitrary commands as tasks.** Only the project's check command, until a real need shows.
-- **Plain sessions on the page.** A card a plain session parks is signalled on the rail.

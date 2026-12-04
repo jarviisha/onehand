@@ -607,7 +607,3 @@ On a branch:
   stands in the box until an update lands; a check's own failure goes with the next check. Success
   says only the count.
 - **Run here again** whenever not fetching or updating, leaving mirror, branch and ref as they are.
-
-## Not built
-
-Every step of the design is built; what each leaves out is in [known-gaps.md](known-gaps.md).
