@@ -16,6 +16,7 @@
 #![warn(unreachable_pub)]
 
 mod frame;
+mod rows;
 mod sample;
 
 use frame::Storybook;
