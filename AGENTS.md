@@ -17,8 +17,8 @@ Read the relevant one **before** changing the area it covers. These routes are n
   binding as DESIGN.md is.
 - [docs/ui-patterns.md](docs/ui-patterns.md): the patterns every screen repeats and how they behave.
 - **Every UI change** follows the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/) when your
-  host does not load skills): checks, a code review, a handover for the owner's look.
-  Contract-only work takes the skill's contract path.
+  host does not load skills): checks, a code review (a small change takes none), a handover for
+  the owner's look. Contract-only work takes the skill's contract path.
 - [docs/drives.md](docs/drives.md): where behaviour lives; **every change that adds or moves
   behaviour** follows it.
 - [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md): the reasons behind the rules and

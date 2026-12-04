@@ -120,9 +120,16 @@ author never starts the GUI, a headless session or a screenshot to check a UI ch
 runs only when the owner asks for it in so many words. A rule checked by *look* stays unchecked
 until the owner has looked, whatever passed: never call a change visually verified.
 
-**The code review.** An implementation change in this skill's reach ends with a review its
-author does not write: a fresh agent with no part in the change (in Claude Code, the Agent tool
-with `general-purpose`), or a second session where the host has no subagents. Where none can be
+**A small change takes no review.** It changes only words a control or a line already has (a
+label, a tooltip, a message), adds a `.refuses(..)` to a control that lacks one, or swaps an icon
+for another of the same role, and touches no layout, token, size or builder, and no state but
+that refusal. Its author still names the rules it touches, runs the checks and hands over a
+short look. A change that could cut or wrap words it did not before
+([`L-03`](../../../docs/ui-patterns.md#l-03-a-controls-words-stay-on-one-line), [`L-13`](../../../docs/ui-patterns.md#l-13-a-name-that-is-cut-is-said-whole-in-its-tooltip)) is not small. In doubt, it is not small.
+
+**The code review.** Every other implementation change in this skill's reach ends with a review its
+author does not write: a fresh agent with no part in the change, started by whatever means the host
+has for one, or a second session where the host has none. Where none can be
 started, the report says *Not reviewed: no second agent*. It reads the code and never runs the
 app. It gets the diff (`git diff BASE...HEAD -- crates .claude docs DESIGN.md AGENTS.md
 CONTEXT.md`, BASE usually main), what the change is for, the rules it touches by id, and these
@@ -193,7 +200,8 @@ Take the path the diff needs; neither path's evidence proves the other complete.
    every other crate touched, `make clippy CLIPPY_EXTRA="-- -D warnings"` and `make fmt`. Quote
    any failure. A site that needs a banned call takes
    `#[expect(clippy::disallowed_methods, reason = "…")]` on the narrowest item.
-2. **Have the code reviewed** as *Who checks what* says, or say why not.
+2. **Have the code reviewed** as *Who checks what* says (a small change takes none), or say why
+   not.
 3. **Carry the documents** in the same change: what a region holds, its order or where it
    leads to `docs/screens.md` (a feature's page to its own document), and a new region's one line
    to DESIGN.md *Layout*; a principle, the frame
