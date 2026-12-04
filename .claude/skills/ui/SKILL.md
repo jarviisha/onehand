@@ -197,7 +197,7 @@ Take the path the diff needs; neither path's evidence proves the other complete.
 1. Keep each rule with its owner: DESIGN.md the visual rules and the frame, screens.md what each
    region holds, UI patterns layouts and behaviour, catalog.md what is built; this
    skill applies them and is never a second system. No rule rests on another product; the palette
-   is onehand's own, written once in `crate::theme`.
+   is onehand's own, written once in `crates/ui/src/palette/setup.rs`.
 2. A rule added or changed keeps the form (`DESIGN.md`, *How a rule reads*): a new id in its
    family, never a reused one; a *When* that names a situation, not a screen; one *Unless*; and
    a *Checked by* naming a checker that exists, a test only for the part it holds. What only
