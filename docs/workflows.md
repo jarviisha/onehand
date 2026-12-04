@@ -208,10 +208,10 @@ check, over the person's own file with that id, else into a new one.
 
 Code: `crates/core/src/workflow/run/room.rs`, `crates/app/src/workflows_page/step.rs`
 
-`limit` on any step, at least 1, caps how many tasks of one project run that step at once; without
-it there is no cap. 0 is refused (*limit is 0: give at least 1, or leave the key out*). The
-editor's *Limit* field beside the label takes the number; one that is not a whole number is a
-problem of the draft, said and not read as no limit. Waiting for room is in
+`limit` on any step, at least 1, caps how many tasks of one repository, running the same workflow,
+take that step at once; without it there is no cap. 0 is refused (*limit is 0: give at least 1, or
+leave the key out*). The editor's *Limit* field beside the label takes the number; one that is not a
+whole number is a problem of the draft, said and not read as no limit. Waiting for room is in
 [The engine](#the-engine).
 
 ### Validation
@@ -515,16 +515,16 @@ offers. A failure to come up, or no answer within 90 seconds, is said there (*�
 checked: …*).
 
 **Every start goes through the queue**, Resume included. A place is the checkout git sees: the
-canonical top level of the repository, or a folder's own canonical path outside git, so two
-projects that are folders of one checkout share one place. One task works in a place at a time; a
-start finding it taken waits, first in, first out, says so in a notification (*… is queued behind
-<its title>, working in <folder>*) and shows under *Queued* on the Tasks page, where *Stop* calls
-it off. A task called off before its run took a step drops that empty run and reads as stopped by
-a person; a resume called off goes back to how it was. **A place is given up only once the work
-has stopped**: a run ending while its session's turn goes on keeps it until that turn ends, the
-agent goes or the session closes, and a command step ends only once its process group exited. The
-end mark is pinned first; then the next task waiting starts in the window it was asked from. A
-worktree workflow's worktree is its own place, so it never waits.
+canonical top level of the repository, or a folder's own canonical path outside git, so two projects
+that are folders of one checkout share one place. One task works in a place at a time; a start
+finding it taken waits, first in, first out, says so in a notification (*… is queued behind <its
+title>, working in <folder>*) and shows under *Queued* on the Tasks page, where *Stop* calls it off.
+A task called off before its run took a step drops that empty run and reads as stopped by a person;
+a resume called off goes back to how it was. **A place is given up only once the work has stopped**:
+a run ending while its session's turn goes on keeps it until that turn ends, the agent goes or the
+session closes, or thirty seconds pass, and a command step ends only once its process group
+exited. The end mark is pinned first; then the next task waiting starts in the window it was asked
+from. A worktree workflow's worktree is its own place, so it never waits.
 
 The launcher keeps the new task before asking for its place, so one waiting survives a restart.
 After a restart nothing is running or queued: a task whose last run has no outcome reads as
@@ -540,7 +540,8 @@ column: that column's workflow, from its first step, on the task's own place (pr
 branch and forge), carrying no answer, with the agent, mode, check command and timeout a new task
 takes now. It keeps the column's name, which labels it in the task's detail, and is handed what the
 run before last answered as `{handover}`; a Retry of it keeps both. It is refused while the task
-works or once its worktree was removed. [board.md](board.md) says when a board starts one.
+works, once its worktree was removed, or while another branch is checked out than the one its last
+run worked on. [board.md](board.md) says when a board starts one.
 
 At boot, behind the instance lock and right after the templates move, every run a build from before
 tasks kept in `<config_dir>/onehand/pipeline-runs/` becomes a task of the same id in `tasks/`, with

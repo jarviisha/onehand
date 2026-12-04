@@ -241,9 +241,10 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
 - *Worktrees*, on this machine: a row per recorded worktree, *New session* picking it under *Start
   in*, and *Remove worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this
   project* for a checkout of the folder no project records. 20; no box outside git.
-- *Remove worktree…* asks, saying whether the branch goes, and refuses while anything uses the
-  checkout (uncommitted files, a session, a shell, an unsaved file, a process, another project, a
-  task), listing each; judged again when answered.
+- *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
+  [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
+  refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
+  a process, another project, a task), listing each; judged again when answered.
 - *Builds* shows only for a project here that builds on a Linux host, and only when this machine
   runs Linux: *Builds: This machine*, *Builds: <host>*, *(hosts off)*, *(<host> not answering)*.
   Its menu: *This machine*, each Linux build host, then *Build on hosts*, the machine's switch, also
@@ -283,7 +284,7 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
 
   | A host | Its row says | Its actions |
   |---|---|---|
-  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, *Used by <projects>* | *Check*; *Remove…*, refused while a project uses it |
+  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, *Used by <projects>* | *Check*; *Remove…*, refused while a project of an open window runs or builds on it |
   | Named but not declared | *Not declared* | *Check* only |
 - Connections: each connector with *Check again*; *Outside control* (`docs/control.md`); *Telegram*:
   its switch, the bridge's state, the token, *Allowed chats* (*No chat is allowed yet; the bot
