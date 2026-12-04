@@ -1,0 +1,140 @@
+//! One part drawn in every hard case at once: a column per case, a band per
+//! width and zoom.
+//!
+//! A cell's width is set outside its zoom, as a panel's dock keeps its width
+//! when the panel is zoomed: at 150% a part gets the same pixels and fewer
+//! rems, so zoom only ever strains it harder. A cell never shrinks or grows to
+//! fit and clips what runs past it, so an overflow shows as clipping rather
+//! than being absorbed. The grid outgrows the window, so it scrolls both ways
+//! in a plain box.
+
+use crate::frame::Part;
+use crate::rows::{Case, row};
+use crate::sample::{NARROW, SHORT, WIDE, unbroken, words};
+use crate::strips::{head, tabs};
+use gpui::{
+    AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Rems, StatefulInteractiveElement as _, Styled as _, div,
+};
+use onehand_ui::{Layout as _, meta_line, zoom::Zoom};
+
+/// The hard cases, one column each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Column {
+    Short,
+    Words,
+    Unbroken,
+    Refusing,
+    AtWork,
+}
+
+impl Column {
+    const ALL: [Column; 5] = [
+        Column::Short,
+        Column::Words,
+        Column::Unbroken,
+        Column::Refusing,
+        Column::AtWork,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Column::Short => "Short name",
+            Column::Words => "200 characters of words",
+            Column::Unbroken => "200 characters, no break",
+            Column::Refusing => "An act that refuses",
+            Column::AtWork => "An act at work",
+        }
+    }
+}
+
+/// Whether `part` has the case `column` draws: every part takes a name, and
+/// only the parts that carry acts can refuse or be at work.
+pub(crate) fn applies(part: Part, column: Column) -> bool {
+    match column {
+        Column::Short | Column::Words | Column::Unbroken => true,
+        Column::Refusing | Column::AtWork => {
+            matches!(part, Part::NamedRow | Part::LeadRow | Part::PageHead)
+        }
+    }
+}
+
+/// What `part` draws in `column`, or `None` where it has no such case.
+fn content(
+    part: Part,
+    column: Column,
+    key: &str,
+    focus: &FocusHandle,
+    cx: &App,
+) -> Option<AnyElement> {
+    if !applies(part, column) {
+        return None;
+    }
+    let (title, case) = match column {
+        Column::Short => (SHORT.to_string(), Case::Plain),
+        Column::Words => (words(), Case::Plain),
+        Column::Unbroken => (unbroken(), Case::Plain),
+        Column::Refusing => (SHORT.to_string(), Case::Refusing),
+        Column::AtWork => (SHORT.to_string(), Case::AtWork),
+    };
+    match part {
+        Part::PageHead => head(key, &title, case, cx),
+        Part::TabChip => Some(tabs(key, &title, cx)),
+        _ => row(part, key, &title, case, focus, cx),
+    }
+}
+
+/// One cell: `part` in `column`, `width` wide whatever its zoom.
+fn cell(
+    part: Part,
+    column: Column,
+    (band, width): (&'static str, Rems),
+    percent: u32,
+    focus: &FocusHandle,
+    cx: &App,
+) -> AnyElement {
+    let key = format!("cell-{}-{column:?}-{band}-{percent}", part.label());
+    let drawn = match content(part, column, &key, focus, cx) {
+        Some(drawn) => Zoom::at(percent as f32 / 100.)
+            .scale(drawn)
+            .into_any_element(),
+        None => meta_line("Not applicable", cx),
+    };
+    div()
+        .debug_selector(move || key.clone())
+        .v_flex()
+        .gap_1()
+        .flex_none()
+        .w(width)
+        .overflow_hidden()
+        .child(meta_line(column.label(), cx))
+        .child(drawn)
+        .into_any_element()
+}
+
+/// `part` in every column, at a wide and a narrow width, each at 100% and
+/// 150%.
+pub(crate) fn matrix(part: Part, focus: &FocusHandle, cx: &App) -> AnyElement {
+    let bands = [("wide", WIDE), ("narrow", NARROW)]
+        .into_iter()
+        .flat_map(|band| [100, 150].into_iter().map(move |percent| (band, percent)));
+    let bands = bands.map(|(band, percent)| {
+        let cells = Column::ALL
+            .iter()
+            .map(|&column| cell(part, column, band, percent, focus, cx));
+        div()
+            .v_flex()
+            .gap_2()
+            .child(meta_line(format!("{}, {percent}%", band.0), cx))
+            .child(div().h_flex().items_start().gap_6().children(cells))
+    });
+    div()
+        .id("matrix")
+        .size_full()
+        .overflow_scroll()
+        .child(div().v_flex().gap_8().p_4().children(bands))
+        .into_any_element()
+}
+
+#[cfg(test)]
+mod tests;

@@ -5,8 +5,7 @@ use crate::frame::Part;
 use crate::sample::{SHORT, WIDE};
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _,
-    Styled as _, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 use onehand_ui::{
     Layout as _, Press, RowAct, cut_name, fold_row, lead_row, meta_line, named_row, pick_row,

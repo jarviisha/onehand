@@ -16,6 +16,7 @@
 #![warn(unreachable_pub)]
 
 mod frame;
+mod matrix;
 mod rows;
 mod sample;
 mod strips;

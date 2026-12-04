@@ -4,8 +4,8 @@
 use crate::sample::VIEWS_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, div,
+    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, Window, div,
 };
 use onehand_ui::{ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, switch};
 use std::rc::Rc;
@@ -140,7 +140,13 @@ impl Storybook {
                 .iter()
                 .map(|&part| {
                     let name = SharedString::from(format!("part-{}", part.label()));
-                    self.entry(name, part == self.part, part.label(), (View::Matrix, part), cx)
+                    self.entry(
+                        name,
+                        part == self.part,
+                        part.label(),
+                        (View::Matrix, part),
+                        cx,
+                    )
                 })
                 .collect(),
             _ => Vec::new(),
@@ -167,7 +173,7 @@ impl Storybook {
         match self.view {
             View::Rows => crate::rows::rows(&self.focus, cx),
             View::Strips => crate::strips::strips(cx),
-            View::Matrix => meta_line(self.view.label(), cx),
+            View::Matrix => crate::matrix::matrix(self.part, &self.focus, cx),
         }
     }
 }

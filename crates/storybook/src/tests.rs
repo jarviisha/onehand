@@ -1,8 +1,6 @@
 use crate::frame::{Part, Storybook, View};
 use crate::setup;
-use gpui::{
-    AppContext as _, IntoElement as _, TestAppContext, VisualTestContext, point, px, size,
-};
+use gpui::{AppContext as _, IntoElement as _, TestAppContext, VisualTestContext, point, px, size};
 use onehand_ui::Mode;
 
 /// Every view, with every part the matrix offers, in both palettes, through

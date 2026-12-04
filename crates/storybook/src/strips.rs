@@ -4,8 +4,8 @@
 use crate::rows::Case;
 use crate::sample::{SHORT, WIDE};
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 use onehand_ui::{
     Icon, Layout as _, Refuses as _, action, meta_line, mode_strip, page_head, page_top, strip,
@@ -23,14 +23,28 @@ pub(crate) fn head(key: &str, title: &str, case: Case, cx: &App) -> Option<AnyEl
         Case::Picked | Case::Acts => return None,
     };
     let line = meta_line("2 hours ago", cx);
-    Some(page_head(title.to_string(), Some(line), vec![act.into_any_element()], cx).into_any_element())
+    Some(
+        page_head(
+            title.to_string(),
+            Some(line),
+            vec![act.into_any_element()],
+            cx,
+        )
+        .into_any_element(),
+    )
 }
 
 /// A tab bar holding a tab named `title`, chosen, between two short ones.
 pub(crate) fn tabs(key: &str, title: &str, cx: &App) -> AnyElement {
     let chip = |i: usize, label: &str, chosen: bool| {
         let label = SharedString::from(label.to_string());
-        tab_chip((SharedString::from(key.to_string()), i), label.clone(), label, chosen, cx)
+        tab_chip(
+            (SharedString::from(key.to_string()), i),
+            label.clone(),
+            label,
+            chosen,
+            cx,
+        )
     };
     tab_bar(cx)
         .child(chip(0, "Files", false))
@@ -50,7 +64,11 @@ fn filled(bar: gpui::Div, key: &'static str, cx: &App) -> AnyElement {
 /// Every head and strip, each under its builder's name.
 pub(crate) fn strips(cx: &App) -> AnyElement {
     let named = |name: &'static str, drawn: AnyElement| {
-        div().v_flex().gap_1().child(meta_line(name, cx)).child(drawn)
+        div()
+            .v_flex()
+            .gap_1()
+            .child(meta_line(name, cx))
+            .child(drawn)
     };
     let plain = head("strips", SHORT, Case::Plain, cx);
     let topped = head("strips-top", SHORT, Case::Plain, cx);
@@ -65,9 +83,11 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
                 .gap_6()
                 .p_4()
                 .children(plain.map(|plain| named("page_head", plain)))
-                .children(topped.map(|topped| {
-                    named("page_top", page_top(None, [topped]).into_any_element())
-                }))
+                .children(
+                    topped.map(|topped| {
+                        named("page_top", page_top(None, [topped]).into_any_element())
+                    }),
+                )
                 .child(named("strip", filled(strip(cx), "strip-more", cx)))
                 .child(named(
                     "workbench_strip",
