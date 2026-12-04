@@ -288,3 +288,22 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   at and followed.
 - Shortcuts: the window's commands, then a group per place (the rail's list, a page, a card, the
   composer) in the keymap's order, then the terminal's fixed keys.
+
+### A new setting
+
+Where a setting lives is decided by whose it is; what it means stays in its feature's document.
+
+| Whose it is | Its page | Kept in | Code |
+|---|---|---|---|
+| The person's, in every window and workspace: the theme, the agents, the hosts, the connections, a key | Appearance, Agents, Hosts, Connections, Shortcuts | `onehand.toml` | `crates/core/src/config.rs`, `crates/core/src/config/drive.rs` |
+| One workspace's: its name | Workspace | the workspace's `onehand-workspace.toml` | `crates/core/src/config/workspace.rs`, `crates/core/src/workspace/drive.rs` |
+| One project's: the check command, build hosts, routed commands, the worktree folder | Projects | the project's `project.toml` | `crates/core/src/project/file.rs`, `crates/core/src/project/drive.rs` |
+| A project's board | Projects, the *Board* box | `board.toml` beside `project.toml` ([board.md](board.md#setting-it-up)) | `crates/core/src/board/file.rs` |
+| A credential, such as a bot token | its connection's | its own owner-only file, or an environment variable; never `onehand.toml`, which settings write into and people paste into reports | `crates/core/src/config/secret.rs` |
+
+- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting and
+  has no page.
+- A file without the setting still loads, the setting at its default. `onehand.toml` is written
+  back as a difference: a person's comments, and keys a newer build wrote, stay.
+- A change shows at once and is saved after, in order; a save that fails puts it back and says so
+  once (`S-04` to `S-06`, saves of one thing).
