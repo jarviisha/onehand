@@ -30,6 +30,12 @@ The whole set holds 18 links with an anchor; most cross-references are a file na
 
 ## Non-goals
 
+- No split of `docs/ui-patterns.md`: the 800-line limit is for code, and the id index plus routing
+  by situation reach a rule without reading the file.
+- No change to the `ui` skill's review policy (a lighter path for small changes, host-neutral
+  wording): a separate PR, its own decision.
+- No `look` rule moved to a test, and no known gap closed: code work, separate PRs.
+
 - No further cut in word count for its own sake; the count may rise slightly.
 - No product behaviour change, and no contract changed to fit the code. A conflict found on the
   way is reported to the owner, not settled.
@@ -110,7 +116,13 @@ It scans the `.md` files at the workspace root, under `docs/` and under `.claude
 document in code. It skips history and archives, so renaming a heading never forces an edit to
 them: `CHANGELOG.md`, `.superpowers/`, `assets/`, `vendor/`, `target/`, `localDocs/`.
 
-- every backticked path on a `Code:` line, and in a table column headed `Code` (the index), exists;
+- every backticked workspace path (`crates/…`, `docs/…`, `vendor/…`) anywhere in the scanned
+  documents exists, the `Code:` lines and the index's `Code` column included; catalog.md's short
+  names (`image_view.rs`, `rows.rs`, `metrics.rs`) are written in full first;
+- every test or guard named after `Checked by:` is a `fn` under `crates/` (today L-06 names
+  `a_rows_facts_stand_whole_or_not_at_all`, renamed `a_rows_facts_stand_whole_beside_its_cut_name`);
+- every rule id (`T-`, `C-`, `K-`, `L-`, `S-`, `W-` and two digits) heads exactly one rule, and every
+  id cited anywhere heads one;
 - every relative Markdown link resolves to an existing file, and its `#anchor`, if any, to a
   heading of that file under GitHub's slug rules (lower case, punctuation other than `-` and
   space dropped, spaces to `-`, duplicates suffixed `-1`, `-2`).
@@ -118,7 +130,19 @@ them: `CHANGELOG.md`, `.superpowers/`, `assets/`, `vendor/`, `target/`, `localDo
 The section anchor is the heading, so a heading named in the index or linked is renamed only
 with its links, which the guard enforces.
 
-### 4. One owner per rule
+### 3a. Rule ids: a key, not a route
+
+The ids stay as they are, never renumbered: they survive a reworded title, PRs and reviews cite
+them, and the guard can check them. They stop being how a reader finds a rule:
+
+- **Cited with a short name.** Every citation of a rule in the documents and the `ui` skill reads
+  the id and a few words of its title: "`S-14` (waiting that ends at once never shows)".
+- **The `ui` skill routes by situation.** Its *Read* table's id ranges ("`K-09` to `K-32`")
+  become rows of situations, each naming the two to five rules it touches, e.g. adding a waiting
+  state: `S-02`, `S-03`, `S-14`; adding a removal: `S-13`, `W-08`, `W-09`.
+- **An id index, grouped by topic, with titles**, heads DESIGN's rules and ui-patterns, so an id
+  out of number order (`S-14` beside `S-03`, `W-11` before `W-07`) is found without a scan.
+- The skill's sentence that the guards "read the documents" says what they check.
 
 Scope: CONTEXT, DESIGN, the docs under `docs/`. AGENTS.md's one-line Invariants, Rules and
 Gotchas, and the `ui` skill, keep their summaries on purpose: AGENTS.md is always in context and
@@ -180,7 +204,7 @@ Others found while editing follow the same test.
 ## Safeguards in the PR
 
 - One PR, branch `docs/doc-routing`, one commit per part: convention and guard; index; `Code:`
-  lines; known-gaps; settings; one owner; tables; removal of this spec and the ledger.
+  lines; rule ids (index, citations, skill routing); known-gaps; settings; one owner; tables; removal of this spec and the ledger.
 - A ledger of every sentence removed or moved and where it lives now is kept at
   `docs/superpowers/plans/2026-12-04-doc-routing-ledger.md` and removed with this spec in the
   last commit. The PR body stays plain text (house style) and summarizes it in bullets.
