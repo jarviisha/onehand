@@ -32,6 +32,14 @@ impl Default for Zoom {
 }
 
 impl Zoom {
+    /// A zoom at `factor`, snapped to the step and kept in the range, as a
+    /// press would leave it.
+    pub fn at(factor: f32) -> Self {
+        let mut zoom = Self::default();
+        zoom.set(factor);
+        zoom
+    }
+
     pub fn factor(self) -> f32 {
         self.0
     }
@@ -183,6 +191,13 @@ mod tests {
             zoom.zoom_out();
         }
         assert_eq!(zoom.factor(), MIN);
+    }
+
+    #[test]
+    fn at_snaps_and_clamps() {
+        assert_eq!(Zoom::at(1.5).factor(), 1.5);
+        assert_eq!(Zoom::at(1.04).factor(), 1.0);
+        assert_eq!(Zoom::at(9.).factor(), MAX);
     }
 
     #[test]

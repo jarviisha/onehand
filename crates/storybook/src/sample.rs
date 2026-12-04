@@ -1,0 +1,38 @@
+//! The sample values every view draws with, and the widths it draws at.
+
+use gpui::{Rems, rems};
+
+/// A name of the length most names are.
+pub(crate) const SHORT: &str = "Notes";
+
+/// Two hundred characters of words, which a line may break between.
+pub(crate) fn words() -> String {
+    "word ".repeat(40)
+}
+
+/// Two hundred characters with nowhere to break.
+pub(crate) fn unbroken() -> String {
+    "x".repeat(200)
+}
+
+/// The list of views down the window's start.
+pub(crate) const VIEWS_W: Rems = rems(12.5);
+
+/// The narrowest pane the app gives a row: the least the Files tree and the
+/// Markdown list may be dragged to.
+pub(crate) const NARROW: Rems = rems(8.75);
+
+/// The widest the app's list panes may be dragged to.
+pub(crate) const WIDE: Rems = rems(26.25);
+
+/// The narrowest the agent pane gets beside a dock, where a page and its head
+/// are drawn: the conversation's least in `crates/app/src/shell/presentation.rs`.
+pub(crate) const PAGE_NARROWEST: Rems = rems(30.);
+
+/// The narrowest useful Workbench, where the tab bar sits: the dock's least in
+/// `crates/app/src/shell/presentation.rs`.
+pub(crate) const DOCK_NARROWEST: Rems = rems(24.);
+
+/// A Workbench dragged to about half a wide screen. The app sets no most for
+/// the dock, so this is a roomy width of the storybook's own.
+pub(crate) const DOCK_WIDE: Rems = rems(48.);

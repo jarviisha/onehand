@@ -94,6 +94,7 @@ fn ui_sources() -> Vec<(String, String)> {
         "crates/issues/src",
         "crates/markdown/src",
         "crates/neovim/src",
+        "crates/storybook/src",
         "crates/telegram/src",
         "crates/terminal-ui/src",
         "crates/ui/src",

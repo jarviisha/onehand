@@ -16,6 +16,7 @@ members = [
     "crates/issues",
     "crates/markdown",
     "crates/neovim",
+    "crates/storybook",
     "crates/telegram",
     "crates/terminal-ui",
     "crates/ui",

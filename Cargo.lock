@@ -4669,6 +4669,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "onehand-storybook"
+version = "0.1.0"
+dependencies = [
+ "gpui-pre",
+ "gpui-pre-platform",
+ "onehand-ui",
+]
+
+[[package]]
 name = "onehand-telegram"
 version = "0.1.0"
 dependencies = [
