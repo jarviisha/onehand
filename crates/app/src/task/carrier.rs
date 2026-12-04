@@ -13,6 +13,18 @@
 //! with the session of the lane it works in now, and what another lane's
 //! session says reaches it as that lane's, so the drive alone decides what
 //! a lane it is not working in may still do to it.
+//!
+//! What the session says, as the drive hears it: a turn the run sent ending
+//! is read for its facts in the background and reported ended (a review's
+//! turn is judged at once on its verdict, its work never read, since a
+//! failed read would fail a run its reviewer had judged; a turn whose agent
+//! still works on the step is reported once it no longer does); a turn
+//! cancelled is a person's Stop; one that failed (an error, a refusal, a
+//! limit reached) fails the run in its words; a prompt the run did not send
+//! is a take over; the adapter going is the link lost; the session released
+//! is closed. *Stop* on the strip cancels the turn first. The forge calls'
+//! answers and each look at the status checks, on the clock the drive arms,
+//! come back the same way.
 
 use super::Tasks;
 use crate::chat::session::{ChatEvent, ChatSession, Owed};

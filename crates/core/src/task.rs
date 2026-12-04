@@ -8,6 +8,17 @@
 //! - [`files`] keeps every task, one file each, written in order;
 //! - [`history`] says which finished tasks are old enough to let go;
 //! - [`work`] says where an issue's work stands and what to do next.
+//!
+//! A [`Task`] keeps its id (its first run's), its brief and setup as well as
+//! each run's, so a task called off before its run started still says what
+//! it was, its runs, and whether it was dismissed. Its outcome, whether it
+//! may be resumed and the group it is listed in are each worked out once
+//! here, never per caller, and never stored, so the page and the rail count
+//! cannot drift apart: the front end tells only what it alone knows (queued,
+//! running or waiting), and otherwise a task not dismissed whose last run has
+//! no outcome or one that needs attention is ended, everything else
+//! finished. A file from before `source`, or one an earlier build wrote for
+//! an issue it worked unattended, reads as a workflow's.
 
 pub mod drive;
 pub mod files;

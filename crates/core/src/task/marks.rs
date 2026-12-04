@@ -4,7 +4,23 @@
 //! A commit made from a temporary index, never the person's own, and pointed
 //! at by a ref under `refs/onehand/`, so `git gc` keeps it. Not `git stash
 //! create`, which leaves untracked files out and makes a commit nothing points
-//! at.
+//! at, so `git gc` prunes it within weeks. In git's terms:
+//!
+//! ```text
+//! GIT_INDEX_FILE=<temp> git read-tree HEAD
+//! GIT_INDEX_FILE=<temp> git add -A
+//! tree=$(GIT_INDEX_FILE=<temp> git write-tree)
+//! commit=$(git commit-tree $tree -p HEAD -m "onehand mark")
+//! git update-ref refs/onehand/tasks/<task>/<run>/<visit>/<start|end> $commit
+//! ```
+//!
+//! The visit id is in the ref, so a step visited twice keeps both pairs. The
+//! commit is made as onehand's own author and committer, so a repository with
+//! no identity set still gets its marks, and an unborn `HEAD` reads as an
+//! empty tree. Its message carries `Branch: <name>`, the branch checked out,
+//! so a retry can tell the work moved to another branch without the run's
+//! file changing; a mark from before it names none, and that check is
+//! skipped. The refs go when their task falls out of the history.
 
 use crate::process::output_within;
 use crate::workflow::Run;

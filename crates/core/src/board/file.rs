@@ -1,5 +1,13 @@
 //! `board.toml`: a project's board, in its project's folder beside
 //! `project.toml`, written whole.
+//!
+//! **What older builds see.** One that knew the board only in
+//! `project.toml` sees none once the key is moved out, and never touches
+//! this file, so To do changed there meanwhile is lost to this build. One
+//! that reads an earlier version finds a newer file unreadable and leaves it
+//! as it is. One that does not know the board skips a board task it cannot
+//! read (`Origin::Board` is unknown to it), and one saving a task drops the
+//! run's column and hand-over. The issues, the project's own, are untouched.
 
 use super::model::Board;
 use crate::config::write_atomic;

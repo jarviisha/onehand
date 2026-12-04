@@ -9,6 +9,12 @@
 //! no thread and no I/O of its own, so every rule below is a rule a test can
 //! hold it to; the front end does the work and brings back what came of it.
 //!
+//! **Each effect says what its late answer gets.** A pin, a command, a push,
+//! opening a pull request and taking a draft out of draft are awaited, so a
+//! Stop waits for them; a read, a look and a clock are dropped; a save is
+//! recorded, and a failed one is said once in the run's window until a write
+//! lands ([`Signal::SaveFailed`]).
+//!
 //! **Its commands are the link's to give.** Nothing outside this crate calls
 //! them: a front end gives each through [`link::Joined`], which holds the
 //! run with its session for the call and makes what the run asked of its

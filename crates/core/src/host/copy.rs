@@ -3,6 +3,20 @@
 //! `<root>/<host>/<session>.jsonl`. It lets a host session be read while the
 //! host is not connected, and a later watch carry on from where it ends.
 //! Beside the copies, `sessions.json` keeps the host's last session list.
+//!
+//! **No entry is ever missing below the last.** Every entry a watch takes,
+//! replayed or live, is appended before it is yielded, and one whose seq is
+//! not past the copy's last is not written twice. A line a crash cut short is
+//! cut off before the next is written; a write that fails drops the whole
+//! copy, and the next watch fills it again.
+//!
+//! **A watch says where the copy ends:** `Watch` carries `after`, the seq of
+//! the copy's last whole line, and the host replays only later lines when its
+//! journal has that line; the copy's entries are yielded first, the host's
+//! after them. A `Replay` with no `after` replays all (a copy longer than the
+//! journal): the copy is dropped and the whole replay taken, since the host's
+//! journal is the truth. A copy with a line that does not parse has no last,
+//! and is dropped before the watch.
 
 use std::cell::Cell;
 use std::fs::{self, File, OpenOptions};

@@ -29,6 +29,14 @@ impl MarkdownState {
     }
 }
 
+// A fenced block cannot carry a header row (path, language, copy) or fold on
+// its own: the renderer offers one style for every block and one closure for a
+// box it pins top-right, so the language goes in that box. Owning the block
+// through `markdown_block_parser` and `markdown_block_renderer` would work but
+// lose selection, since the element carrying it is private to the library. Nor
+// can the comment colour be retinted: the highlight theme's colour is private,
+// reachable only by deserializing a colour literal back in.
+
 /// How Markdown is set: its headings' scale, its code, its tables.
 #[derive(Clone)]
 pub struct MarkdownStyle(TextViewStyle);

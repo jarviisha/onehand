@@ -1,4 +1,15 @@
 //! Where a retry of a run starts and what it carries over from the last.
+//!
+//! [`Run::retry_offer`] says the latest step a retry may start from and the
+//! one its dialog offers first, built on where a retry would start, what is
+//! offered and the recheck; [`Run::retry_plan`] says where a retry from a
+//! picked step starts and how many answers it carries, which is what the
+//! dialog says, and [`Run::retry_of`] builds the new run from that plan. A
+//! step counts as passed by where it stood in the last run's own template,
+//! so dropping an earlier step never moves a failed one into the past. On
+//! work changed since, the start is held at or before the last command step
+//! up to it: a retry carries the commit the last check passed on, and a push
+//! must not send it unless the check ran again on the work as it is now.
 
 use super::{Outcome, Run, Setup};
 use crate::workflow::prompt;
