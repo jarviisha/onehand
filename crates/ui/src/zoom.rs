@@ -152,7 +152,6 @@ impl Element for Zoomed {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
