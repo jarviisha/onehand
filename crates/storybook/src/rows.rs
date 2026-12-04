@@ -150,7 +150,7 @@ pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
         "rows",
         "Rows",
         "Each row builder with the same name: its default first, then each state it has",
-        div().v_flex().gap_10().children(sections),
+        div().v_flex().gap_6().children(sections),
         cx,
     )
 }

@@ -59,3 +59,37 @@ fn each_row_has_a_focus_of_its_own(cx: &mut TestAppContext) {
     assert_ne!(a, b);
     assert_eq!(a, again);
 }
+
+/// Every dialog and toast the layers view opens, opened and drawn in turn: they
+/// open only on a press, which drawing the view never makes, so a panic in
+/// one would otherwise wait for the owner's click.
+#[gpui::test]
+fn every_layer_opens_and_draws(cx: &mut TestAppContext) {
+    use crate::layers::{Layer, TOASTS, open};
+    use onehand_ui::Overlays as _;
+    cx.update(setup);
+    let mut built = None;
+    let window = onehand_ui::add_root_window(cx, |_, cx| {
+        let storybook = cx.new(Storybook::new);
+        built = Some(storybook.clone());
+        storybook
+    });
+    let storybook = built.expect("the window was built without the storybook");
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.run_until_parked();
+    for layer in Layer::ALL {
+        cx.update(|window, cx| open(layer, &storybook, window, cx));
+        cx.run_until_parked();
+        assert!(
+            cx.update(|window, cx| window.has_dialog(cx)),
+            "{layer:?} did not open"
+        );
+        cx.update(|window, cx| window.close_dialog(cx));
+        cx.run_until_parked();
+    }
+    for (_, make) in TOASTS {
+        cx.update(|window, cx| window.toast(make(), cx));
+    }
+    cx.run_until_parked();
+    assert_eq!(cx.update(onehand_ui::toasts_shown), TOASTS.len());
+}

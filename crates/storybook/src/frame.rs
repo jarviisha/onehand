@@ -1,6 +1,7 @@
 //! The storybook's one entity: which view is shown, which part the strain
 //! matrix draws, and which palette is in force. It holds nothing else.
 
+use crate::controls::Fields;
 use crate::sample::VIEWS_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -17,16 +18,32 @@ use std::rc::Rc;
 pub(crate) enum View {
     Rows,
     Strips,
+    Controls,
+    Containers,
+    Layers,
+    Marks,
     Matrix,
 }
 
 impl View {
-    pub(crate) const ALL: [View; 3] = [View::Rows, View::Strips, View::Matrix];
+    pub(crate) const ALL: [View; 7] = [
+        View::Rows,
+        View::Strips,
+        View::Controls,
+        View::Containers,
+        View::Layers,
+        View::Marks,
+        View::Matrix,
+    ];
 
     fn label(self) -> &'static str {
         match self {
             View::Rows => "Rows",
             View::Strips => "Heads and strips",
+            View::Controls => "Controls",
+            View::Containers => "Boxes and surfaces",
+            View::Layers => "Dialogs, toasts and tips",
+            View::Marks => "Lines and marks",
             View::Matrix => "Strain matrix",
         }
     }
@@ -96,6 +113,8 @@ pub(crate) struct Storybook {
     handles: Handles,
     /// Where the strain matrix is scrolled to, which its scrollbar reads.
     scroll: ScrollHandle,
+    /// The fields' boxes, made at the first frame, where the window is.
+    fields: Option<Fields>,
 }
 
 impl Storybook {
@@ -106,6 +125,7 @@ impl Storybook {
             mode: Mode::Light,
             handles: Handles::default(),
             scroll: ScrollHandle::new(),
+            fields: None,
         }
     }
 
@@ -195,25 +215,34 @@ impl Storybook {
             .into_any_element()
     }
 
-    fn shown(&self, cx: &App) -> AnyElement {
+    fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.view {
             View::Rows => crate::rows::rows(&self.handles, cx),
             View::Strips => crate::strips::strips(cx),
+            View::Controls => {
+                let fields = self.fields.get_or_insert_with(|| Fields::new(window, cx));
+                crate::controls::controls(fields, cx)
+            }
+            View::Containers => crate::containers::containers(&self.handles, cx),
+            View::Layers => crate::layers::layers(&cx.entity(), cx),
+            View::Marks => crate::marks::marks(cx),
             View::Matrix => crate::matrix::matrix(self.part, &self.handles, &self.scroll, cx),
         }
     }
 }
 
 impl Render for Storybook {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let list = self.list(cx);
+        let shown = self.shown(window, cx);
         div()
             .h_flex()
             .items_start()
             .size_full()
             .bg(cx.palette().background)
             .text_color(cx.palette().foreground)
-            .child(self.list(cx))
-            .child(div().flex_1().min_w_0().h_full().child(self.shown(cx)))
+            .child(list)
+            .child(div().flex_1().min_w_0().h_full().child(shown))
     }
 }
 

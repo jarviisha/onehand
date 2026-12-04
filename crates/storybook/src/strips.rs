@@ -150,7 +150,7 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
         "strips",
         "Heads and strips",
         "Each head and bar at one width, framed, so their heights, text axes and ends compare",
-        div().v_flex().gap_10().children(sections),
+        div().v_flex().gap_6().children(sections),
         cx,
     )
 }
