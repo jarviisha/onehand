@@ -13,6 +13,21 @@
 //! it: a folder and an artifact reach it as one word each, and the command
 //! reaches the shell that runs it as the person wrote it.
 //!
+//! **A stopped build ends its command on the host** before the folder's lock
+//! is let go, so the next build never checks out under a command still
+//! writing. On a POSIX host with `setsid` the command runs in a session of
+//! its own, still in the foreground, its process group written to
+//! `RUN_PID` while it runs; a stop sends that group TERM, then KILL after
+//! five seconds, over a connection of its own. Without `setsid` the file holds
+//! the command's own id, and only it is stopped. A stop during the checkout,
+//! before the file is written, stops nothing there; a Windows host writes no
+//! such file, and its command is left as ssh going leaves it.
+//!
+//! **A routed run brings back what it wrote:** `ROUTE_MARK` is touched just
+//! before the command, and of the route's artifacts those holding something
+//! newer come back, as does a file whose host copy is newer than the one
+//! here (one that once failed to arrive would never be written again).
+//!
 //! Blocking throughout; a front end runs it off its UI.
 
 mod bring;

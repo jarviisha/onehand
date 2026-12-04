@@ -1,6 +1,22 @@
 //! The socket's `onehand/route` call: an agent's command, handed by its
 //! shim to the running onehand, decided and built on the project's build
 //! host there, its lines streamed back as they come.
+//!
+//! **The wire.** The shim sends one line,
+//! `{"method":"onehand/route","params":{"program","args","cwd"}}`, and
+//! nothing after. Back come `onehand/line` notifications, `{"out":…}` for a
+//! line the command printed (split into several when one would pass
+//! [`LINE_CAP`] as JSON) or `{"note":…}` for onehand's own, with
+//! `"started":<host>` on the note said once the code is checked out and the
+//! command starts there; then the answer, `{"exit":<code>}` for a command
+//! that ran on the host or `{"run":"here","settled":<bool>}` for one the shim
+//! runs itself. `settled` means a command it starts in turn runs here too
+//! without asking: builds on hosts are off, or the host did not answer.
+//!
+//! **Cut off.** A connection that drops before the answer stops the build.
+//! To the shim, onehand gone before the command started is a fall-back and
+//! the command runs here; gone after it started is `Unreached::Cut`, exit
+//! 1, never run a second time.
 
 use std::cell::RefCell;
 use std::io::{BufRead as _, Read as _, Write};

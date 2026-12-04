@@ -151,8 +151,7 @@ Code's plugins, not onehand's.
 
 - [CONTEXT.md](CONTEXT.md): the glossary.
 - [DESIGN.md](DESIGN.md): the UI's binding overview, with
-  [docs/screens.md](docs/screens.md) and [docs/ui-patterns.md](docs/ui-patterns.md)
-  under it.
+  [docs/ui-patterns.md](docs/ui-patterns.md) under it.
 - [docs/](docs/): each feature as built (workflows, tasks,
   agents, control, schedules, hosts), where behaviour lives
   ([drives.md](docs/drives.md)), the known gaps, and the reasons behind the

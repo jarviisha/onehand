@@ -28,15 +28,25 @@
 //!   Checked in through the manifest, whose sync script rewrites the stroke.
 //!
 //! A variant here is a name the window serves, so naming a glyph nobody picked
-//! fails to build rather than drawing nothing.
+//! fails to build rather than drawing nothing. A missing shape goes in the
+//! `icons!` macro's `picked` list and a bundled one not yet named in its
+//! `bundled` list; a mark or a fork goes in the manifest, is fetched by
+//! `scripts/sync-icons.sh` (which refetches every checked-in SVG, so a hand
+//! edit is lost) and is registered in `checked_in`. A test loads every icon
+//! through the window's assets, and another fails when manifest and registry
+//! disagree.
 //!
 //! The cost of leaning on the library's names is real and worth naming, since
 //! it is paid silently: the library **renames icons when it packages them**
 //! (its `close.svg` is Lucide's `x`, its `dash` is `minus`, and its `delete` is
 //! the backspace key rather than a waste bin), those names carry no guarantee
 //! across the pinned revision being bumped, and an icon that fails to resolve
-//! draws nothing at all rather than failing to build. Bumping the pin means
-//! looking at the app's chrome afterwards.
+//! draws nothing at all rather than failing to build. A shipped SVG can also
+//! carry a hard-coded stroke (`dash.svg` is `minus` with `stroke="black"`
+//! written in, so it vanishes on a dark panel); grepping the bundle for
+//! `stroke="black"` and `stroke="#` finds them, today `dash.svg` and
+//! `resize-corner.svg`, neither drawn here. Bumping the pin means looking at
+//! the app's chrome afterwards and running that grep again.
 //!
 //! Checked-in assets are served under an `onehand/` prefix so they can never
 //! shadow the bundled set at bare `icons/…`, which the library's own components

@@ -1,4 +1,11 @@
 //! A run's timeout, counted only while it works.
+//!
+//! It runs from a prompt handed to the session until that turn, and the work
+//! it left running, are done; a card waiting on a person inside the turn
+//! stands it still, and so does everything onehand does between turns (a mark
+//! pinned, the work measured, a command run, the forge called) and every wait
+//! on a person or for room. Its timer looks again when it fires, rather than
+//! being armed again at every pause.
 
 use std::time::{Duration, Instant};
 

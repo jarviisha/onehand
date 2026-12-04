@@ -98,6 +98,9 @@ impl IntoElement for Zoomed {
     }
 }
 
+// The rem base is overridden in all three phases: layout turns rems into
+// numbers, but prepaint and paint resolve some of them again, and a subtree
+// overridden in one phase alone is measured at one size and painted at another.
 impl Element for Zoomed {
     type RequestLayoutState = ();
     type PrepaintState = ();

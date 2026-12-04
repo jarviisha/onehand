@@ -2,6 +2,22 @@
 //! routed program, in a folder put first on the agent's PATH, so the
 //! agent's `cargo` reaches the running onehand, which builds it on the
 //! project's build host or answers that it runs here.
+//!
+//! **A shim names its own instance's binary and socket**, so a `make dev`
+//! build and the installed one never route through each other. The binary
+//! is named as its file is, never with the ` (deleted)` Linux adds once a
+//! newer build replaced it. A shim whose binary is gone takes its folder off
+//! PATH and runs the real program here, asking nothing, after saying so on
+//! stderr. The shims are written at every agent start from the project files
+//! on disk, and again at every change to any project's routed commands, so an
+//! agent already running reaches a new program at once; a program no longer
+//! named loses its shim, and only a plain program name gets one. With no
+//! routed command anywhere an agent's PATH is left alone.
+//!
+//! **Told to run here**, `--route` replaces itself with the real program: the
+//! first executable of that name on PATH outside the shim folder, same
+//! arguments, folder and environment. Found nowhere, or only as a shim
+//! reached through a link, it is `command not found`, exit 127.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::PermissionsExt as _;

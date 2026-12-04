@@ -4,6 +4,25 @@
 //! Everything a task or a run decides is `onehand_core`'s
 //! ([`TasksDrive`], `RunDrive`); what is here is what needs a session, a
 //! timer, a window or the disk.
+//!
+//! The one [`Tasks`] global carries the tasks' drive (every task, the queue,
+//! the window each queued task was asked from) and holds the runs under way
+//! by task id, each with its session's uid when it has one. Every start asks
+//! the drive for its place, given a window handle to speak in so nothing that
+//! starts a task need be inside a window: a new task is kept and then asks
+//! (the launcher, *Run check*), one a schedule or a tool starts off screen
+//! asks once kept, and Retry and Resume ask for an existing one. Every Stop
+//! goes through one door, whatever the task does: a queued start is called
+//! off, a live run stopped, a running check's command called off. The
+//! history cap runs once the tasks are read at boot and whenever a task lets
+//! go of its place, is dismissed or is called off; its files go through the
+//! one writer and its marks are dropped off the UI thread.
+//!
+//! A check is a run of a template named *Check*, made on the spot and never
+//! saved or validated, with one command step and no `on_fail`, driven like
+//! every run but with no session: it arms no timeout, and says *Check passed
+//! in <project>* or *Check failed in <project>* where it was asked (nothing
+//! when stopped).
 
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Global, SharedString, Window};
 use onehand_core::task::tasks::link::Seen;

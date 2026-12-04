@@ -1,5 +1,21 @@
 //! Whether an agent's command goes to its project's build host: a pure
 //! decision over the project found for the folder and what the machine is.
+//!
+//! **Anything short of a clear route runs here, saying nothing.** In order:
+//! builds on hosts off settles the command here before anything else is
+//! looked at; the folder, made absolute by the shim, must belong to a project
+//! onehand keeps (its own folder or a worktree, found as `--build` finds
+//! one); the project's pick must still be one of its routable hosts; the
+//! command must match one of its routed commands. Only then is the host asked
+//! whether it answers at all, before any snapshot, and only ssh's own failure
+//! (exit 255) is a host that did not answer, a fall-back that settles the
+//! command here and is not asked again for a short while. With the switch
+//! on, a folder in no project, no pick, no match and a machine that is not
+//! Linux settle nothing: a nested command under them is routed as any other.
+//!
+//! **Only from Linux to Linux:** another system compiles other `cfg` code, so
+//! its errors and tests would not be this machine's. A host nobody declared
+//! is taken for Linux.
 
 pub mod bypass;
 pub mod call;

@@ -732,6 +732,18 @@ pub struct TurnChanges {
 /// `None` where nothing was written. A turn that only read files has nothing
 /// to summarise, and a line saying so is a line that appears after every
 /// question and reports nothing.
+///
+/// What it cannot say, and why. No renames: ACP's diff is `{path, old, new}`
+/// with no second path, so an adapter reports one as a delete and an add. No
+/// test or lint results: a run is a tool call whose output is prose, and
+/// counting passes would parse `cargo`/`jest`/`pytest` wording that changes;
+/// the place for it is a structured result on the tool call. No undo: nothing
+/// writes files back; the first `old` of each path is the snapshot it would
+/// start from, and the write path belongs in core beside the editor's save. No
+/// suggested commit message: a real one means asking the model. And a deleted
+/// file is a guess: an emptied file and a removed one both arrive as a diff
+/// whose new text is empty, so the row reads the commoner while the counts stay
+/// right either way.
 pub fn turn_changes(items: &[&ChatItem]) -> Option<TurnChanges> {
     use crate::acp::ToolContent;
 

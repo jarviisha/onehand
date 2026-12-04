@@ -8,8 +8,8 @@ paths:
 
 # Terminal grid pitfalls
 
-What goes wrong in the terminal grid and the code around it. Full reasons:
-`docs/rules-and-gotchas.md` (Gotchas).
+What goes wrong in the terminal grid and the code around it. Full reasons: the
+`onehand patch` comments in `vendor/gpui-terminal/src/view.rs`, `render.rs` and `box_drawing.rs`.
 
 - `vendor/gpui-terminal` is upstream `zortax/gpui-terminal@51f0292` plus our patches, each marked
   `onehand patch`. Never run `cargo fmt` / `clippy --fix` over it — use `make fmt` / `make lint`.

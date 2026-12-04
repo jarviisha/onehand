@@ -20,6 +20,15 @@ const MAX_ATTACHMENT_ROWS: usize = 8;
 
 // ── user prompt — filled, shrink-to-fit, against the right edge ─────────────
 
+// A prompt is drawn as typed, not through the Markdown renderer that makes an
+// answer selectable: rendering it would turn `**/*.rs` into bold, misquoting
+// the person. So it cannot be drag-selected and carries a Copy instead. Two
+// ways out were weighed and declined for now: a read-only library editor per
+// prompt (an entity cached per prompt, a click taking focus off the composer,
+// selection still stopping at the block's edge), or a custom element on the
+// library's window-wide selection handle (`gpui_base::SelectableText` for
+// plain text), which a diff's columns would also need.
+
 /// What the user asked, on its own side of the column.
 ///
 /// **The side is the label.** Every other block in the transcript is the
