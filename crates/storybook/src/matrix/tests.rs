@@ -93,3 +93,61 @@ fn the_wide_band_scrolls_sideways(cx: &mut TestAppContext) {
         "the grid did not scroll sideways: {before:?} then {after:?}"
     );
 }
+
+/// Every sample in a band starts at the same height, whatever its column's
+/// label wraps to, so rows can be compared across columns.
+#[gpui::test]
+fn samples_in_a_band_start_level(cx: &mut TestAppContext) {
+    cx.update(setup);
+    let mut built = None;
+    let window = onehand_ui::add_root_window(cx, |_, cx| {
+        let storybook = cx.new(Storybook::new);
+        built = Some(storybook.clone());
+        storybook
+    });
+    let storybook = built.expect("the window was built without the storybook");
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.simulate_resize(size(px(1600.), px(1000.)));
+    storybook.update(cx, |storybook, cx| {
+        storybook.show(View::Matrix, Part::NamedRow, cx)
+    });
+    cx.run_until_parked();
+    let top = |cx: &mut VisualTestContext, column: Column| {
+        let selector = format!("cell-named_row-{column:?}-narrow-100-sample");
+        let selector: &'static str = Box::leak(selector.into_boxed_str());
+        cx.debug_bounds(selector)
+            .unwrap_or_else(|| panic!("no sample {selector}"))
+            .origin
+            .y
+    };
+    let first = top(cx, Column::Short);
+    for column in [
+        Column::Words,
+        Column::Unbroken,
+        Column::Refusing,
+        Column::AtWork,
+    ] {
+        let y = top(cx, column);
+        assert!(
+            (y - first).abs() <= SLACK,
+            "{column:?} starts at {y:?}, not {first:?}"
+        );
+    }
+}
+
+#[test]
+fn each_part_is_strained_at_the_widths_its_place_in_the_app_takes() {
+    use crate::sample::{DOCK_NARROWEST, DOCK_WIDE, PAGE_NARROWEST};
+    use onehand_ui::tokens::PAGE_WIDE;
+    for part in [
+        Part::NamedRow,
+        Part::LeadRow,
+        Part::FoldRow,
+        Part::PickRow,
+        Part::TreeRow,
+    ] {
+        assert_eq!(super::widths(part), (WIDE, NARROW), "{part:?}");
+    }
+    assert_eq!(super::widths(Part::PageHead), (PAGE_WIDE, PAGE_NARROWEST));
+    assert_eq!(super::widths(Part::TabChip), (DOCK_WIDE, DOCK_NARROWEST));
+}

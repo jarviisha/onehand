@@ -24,3 +24,15 @@ pub(crate) const NARROW: Rems = rems(8.75);
 
 /// The widest the app's list panes may be dragged to.
 pub(crate) const WIDE: Rems = rems(26.25);
+
+/// The narrowest the agent pane gets beside a dock, where a page and its head
+/// are drawn: the conversation's least in `crates/app/src/shell/presentation.rs`.
+pub(crate) const PAGE_NARROWEST: Rems = rems(30.);
+
+/// The narrowest useful Workbench, where the tab bar sits: the dock's least in
+/// `crates/app/src/shell/presentation.rs`.
+pub(crate) const DOCK_NARROWEST: Rems = rems(24.);
+
+/// A Workbench dragged to about half a wide screen. The app sets no most for
+/// the dock, so this is a roomy width of the storybook's own.
+pub(crate) const DOCK_WIDE: Rems = rems(48.);

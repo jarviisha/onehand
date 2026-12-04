@@ -10,13 +10,16 @@
 
 use crate::frame::{Handles, Part};
 use crate::rows::{Case, row};
-use crate::sample::{NARROW, SHORT, WIDE, unbroken, words};
+use crate::sample::{
+    DOCK_NARROWEST, DOCK_WIDE, NARROW, PAGE_NARROWEST, SHORT, WIDE, unbroken, words,
+};
 use crate::strips::{head, tabs};
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, Rems,
     ScrollHandle, StatefulInteractiveElement as _, Styled as _, div,
 };
-use onehand_ui::{Layout as _, meta_line, scrollbar, tokens::SCROLLBAR_W, zoom::Zoom};
+use onehand_ui::tokens::{PAGE_WIDE, SCROLLBAR_W};
+use onehand_ui::{Layout as _, meta_line, page_top, scrollbar, zoom::Zoom};
 
 /// The hard cases, one column each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,9 +81,32 @@ fn content(
         Column::AtWork => (SHORT.to_string(), Case::AtWork),
     };
     match part {
-        Part::PageHead => head(key, &title, case, cx),
+        Part::PageHead => {
+            head(key, &title, case, cx).map(|head| page_top(None, [head]).into_any_element())
+        }
         Part::TabChip => Some(tabs(key, &title, cx)),
         _ => row(part, key, &title, case, handles, cx),
+    }
+}
+
+/// The wide and the narrow width `part` is strained at: the most and the
+/// least of the place the app draws it in.
+pub(crate) fn widths(part: Part) -> (Rems, Rems) {
+    match part {
+        Part::PageHead => (PAGE_WIDE, PAGE_NARROWEST),
+        Part::TabChip => (DOCK_WIDE, DOCK_NARROWEST),
+        Part::NamedRow | Part::LeadRow | Part::FoldRow | Part::PickRow | Part::TreeRow => {
+            (WIDE, NARROW)
+        }
+    }
+}
+
+/// Where the app draws `part`, which its widths are taken from.
+fn place(part: Part) -> &'static str {
+    match part {
+        Part::PageHead => "agent pane",
+        Part::TabChip => "Workbench",
+        _ => "list pane",
     }
 }
 
@@ -100,14 +126,13 @@ fn cell(
             .into_any_element(),
         None => meta_line("This part has no such state", cx),
     };
+    let sample = format!("{key}-sample");
+    let drawn = div().debug_selector(move || sample.clone()).child(drawn);
     div()
         .debug_selector(move || key.clone())
-        .v_flex()
-        .gap_1()
         .flex_none()
         .w(width)
         .overflow_hidden()
-        .child(meta_line(column.label(), cx))
         .child(drawn)
         .into_any_element()
 }
@@ -115,26 +140,37 @@ fn cell(
 /// `part` in every column, at a wide and a narrow width, each at 100% and
 /// 150%.
 pub(crate) fn matrix(part: Part, handles: &Handles, scroll: &ScrollHandle, cx: &App) -> AnyElement {
-    let bands = [("wide", WIDE), ("narrow", NARROW)]
+    let (wide, narrow) = widths(part);
+    let bands = [("wide", wide), ("narrow", narrow)]
         .into_iter()
         .flat_map(|band| [100, 150].into_iter().map(move |percent| (band, percent)));
     let bands = bands.map(|(band, percent)| {
         let cells = Column::ALL
             .iter()
             .map(|&column| cell(part, column, band, percent, handles, cx));
+        // The columns' names in a row of their own, each as wide as its
+        // cells: a name that wraps lowers the whole row, never one sample.
+        let names = Column::ALL.iter().map(|&column| {
+            div()
+                .flex_none()
+                .w(band.1)
+                .child(meta_line(column.label(), cx))
+        });
         div()
             .v_flex()
             .gap_2()
             .child(meta_line(
                 format!(
-                    "{} pane, zoom {percent}%",
+                    "{} {}, zoom {percent}%",
                     match band.0 {
-                        "wide" => "Wide",
+                        "wide" => "Widest",
                         _ => "Narrowest",
-                    }
+                    },
+                    place(part)
                 ),
                 cx,
             ))
+            .child(div().h_flex().items_start().gap_6().children(names))
             .child(div().h_flex().items_start().gap_6().children(cells))
     });
     // A row, not a column, and the grid not stretched: a stretched child is
