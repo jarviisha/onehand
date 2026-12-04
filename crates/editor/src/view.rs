@@ -469,13 +469,21 @@ impl Render for EditorView {
             &self.tree,
             cx,
         );
-        let body = match buffer {
-            // The read's wait stands where the file will be, and only where
-            // nothing is drawn yet: a buffer already open stays readable while
-            // the next one is read.
-            None if self.drive.opening().is_some() => hint("Opening the file…", cx),
-            None => hint("Open a file from the tree, or from a tool card", cx),
-            Some(state) => div()
+        // The read's wait stands where the file will be, and only where
+        // nothing is drawn yet: a buffer already open stays readable while the
+        // next one is read. A read that ends at once never shows it.
+        let wait = onehand_ui::wait::line(
+            gpui::SharedString::from(format!("{}-editor-opening", cx.entity_id())),
+            buffer.is_none() && self.drive.opening().is_some(),
+            cx,
+        );
+        let body = match (wait, buffer) {
+            (onehand_ui::wait::Line::Shows, _) => hint("Opening the file…", cx),
+            (onehand_ui::wait::Line::Due, _) => hint("", cx),
+            (onehand_ui::wait::Line::Done, None) => {
+                hint("Open a file from the tree, or from a tool card", cx)
+            }
+            (onehand_ui::wait::Line::Done, Some(state)) => div()
                 .flex_1()
                 .min_h_0()
                 .child(body(&state, locked.is_some()))

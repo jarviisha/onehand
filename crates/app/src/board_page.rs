@@ -7,6 +7,7 @@
 use crate::controls::Short as _;
 use crate::page_parts::{page_head, page_top};
 use crate::state::Shared;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, div,
@@ -301,11 +302,27 @@ impl BoardPage {
                 (None, None) => Some((
                     "Reading the issues…".to_string(),
                     cx.palette().muted_foreground,
-                    "board-issues-reading",
+                    READING,
                 )),
                 (None, Some(_)) => None,
             }
         });
+        // A read that ends at once never says it is reading: the line keeps
+        // its place unseen until it is due, and once shown stands its least.
+        const READING: &str = "board-issues-reading";
+        let shows = onehand_ui::wait::waiting(
+            gpui::SharedString::from(format!("{}-{READING}", cx.entity_id())),
+            matches!(read, Some((_, _, READING))),
+            cx,
+        );
+        let read = match read {
+            None if shows => Some((
+                "Reading the issues…".to_string(),
+                cx.palette().muted_foreground,
+                READING,
+            )),
+            read => read,
+        };
         let body = div()
             .flex_1()
             .min_h_0()
@@ -314,6 +331,7 @@ impl BoardPage {
             .children(read.map(|(said, ink, selector)| {
                 // Inset with the line's own, to the page's edge.
                 div()
+                    .when(selector == READING && !shows, |line| line.invisible())
                     .debug_selector(|| selector.into())
                     .px_5()
                     .pb_2()

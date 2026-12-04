@@ -272,11 +272,27 @@ impl TerminalPanel {
     }
 
     /// What stands where the tabs would be on a host project with none: the
-    /// line an attach waits on, or why it failed with *Try again*.
+    /// line an attach waits on, or why it failed with *Try again*. Asked every
+    /// frame, tabs or none, so the wait knows when it ended: an attach that
+    /// lands at once never says it is attaching, and one that said so stands
+    /// its least.
     pub(super) fn host_said(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        Some(match self.host.said.as_ref()? {
-            Said::Waiting(line) => onehand_ui::hint(line.clone(), cx),
-            Said::Failed(why) => div()
+        let waiting = match &self.host.said {
+            Some(Said::Waiting(line)) => Some(line.clone()),
+            _ => None,
+        };
+        let said = onehand_ui::wait::said(
+            gpui::SharedString::from(format!("{}-terminal-attach", cx.entity_id())),
+            waiting,
+            cx,
+        );
+        Some(match (self.host.said.as_ref(), said) {
+            (Some(Said::Waiting(_)) | None, onehand_ui::wait::Said::Shows(line)) => {
+                onehand_ui::hint(line, cx)
+            }
+            (Some(Said::Waiting(_)), _) => onehand_ui::hint("", cx),
+            (None, _) => return None,
+            (Some(Said::Failed(why)), _) => div()
                 .flex_1()
                 .min_h_0()
                 .v_flex()

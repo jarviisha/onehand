@@ -58,8 +58,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   mark take no tab stop.
 - **An icon button's spinner shows the moment its work starts**; a worded button draws none and
   refuses at once.
-- **Some waiting lines show at once** rather than after their delay: opening a file or a session,
-  connecting, attaching, and the Overview's, board's and offload box's reading lines.
 - **Of the waiting lines that do wait, only some keep their place.** The Issues page's and
   Overview's issues, status words beside rows, menu and box notes, the workflows' foot and a
   host's folders take no place until shown, so what stands under them moves.

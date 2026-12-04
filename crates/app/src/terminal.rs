@@ -722,10 +722,9 @@ impl TerminalPanel {
             // by using the ✕ beside it.
             // A host project with no tabs yet: what its attach waits on, or
             // why it failed, stands where *New terminal* would.
-            .when_some(
-                empty.then(|| self.host_said(cx)).flatten(),
-                |panel, said| panel.child(said),
-            )
+            .when_some(self.host_said(cx).filter(|_| empty), |panel, said| {
+                panel.child(said)
+            })
             .when(empty && self.host.is_quiet(), |panel| {
                 panel.child(
                     div()

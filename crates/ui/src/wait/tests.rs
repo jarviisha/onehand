@@ -102,3 +102,28 @@ fn one_place_idle_beside_another_waiting_leaves_its_wait_be() {
     let (shows, _, _) = step(wait, true, at(200_000));
     assert!(shows, "the waiting place shows on time");
 }
+
+#[test]
+fn a_line_kept_past_its_wait_says_its_last_words() {
+    let words = |w: &str| Some(SharedString::from(w.to_string()));
+    // Waiting, not yet shown: nothing said, the words kept.
+    assert_eq!(
+        said_step(None, words("Opening…"), Line::Due),
+        (Said::Due, words("Opening…"))
+    );
+    // Shown with new words: the new ones.
+    assert_eq!(
+        said_step(words("Opening…"), words("Connecting…"), Line::Shows),
+        (Said::Shows("Connecting…".into()), words("Connecting…"))
+    );
+    // The wait over but the line standing its least: the last words.
+    assert_eq!(
+        said_step(words("Connecting…"), None, Line::Shows),
+        (Said::Shows("Connecting…".into()), words("Connecting…"))
+    );
+    // Done: nothing said, nothing kept.
+    assert_eq!(
+        said_step(words("Connecting…"), None, Line::Done),
+        (Said::Done, None)
+    );
+}

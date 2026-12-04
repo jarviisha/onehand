@@ -578,10 +578,27 @@ impl Render for Workbench {
         // The mode strip is chrome and keeps its size; only the work below it
         // scales. A zoomed-in editor whose own tab bar grew with it wastes the
         // room the zoom was asking for.
-        let body = match self.refused.clone() {
-            Some(Refusal::Waiting(why)) => onehand_ui::hint(why, cx),
-            Some(Refusal::Failed(why)) => failed(why, cx),
-            None => self.modes[self.showing.active()].view().into_any_element(),
+        // A wait that ends at once never says so; one that said so stands
+        // its least before the mode takes its place. A failure says itself
+        // at once.
+        let waiting = match &self.refused {
+            Some(Refusal::Waiting(why)) => Some(why.clone()),
+            _ => None,
+        };
+        let said = onehand_ui::wait::said(
+            SharedString::from(format!("{}-workbench-wait", cx.entity_id())),
+            waiting,
+            cx,
+        );
+        let body = match (self.refused.clone(), said) {
+            (Some(Refusal::Failed(why)), _) => failed(why, cx),
+            (_, onehand_ui::wait::Said::Shows(why)) => onehand_ui::hint(why, cx),
+            (Some(Refusal::Waiting(_)), _) | (None, onehand_ui::wait::Said::Due) => {
+                onehand_ui::hint("", cx)
+            }
+            (None, onehand_ui::wait::Said::Done) => {
+                self.modes[self.showing.active()].view().into_any_element()
+            }
         };
         // A measured glyph grid is sized by the font it was configured with and
         // not by the rem base around it, so a mode that says so is left alone:

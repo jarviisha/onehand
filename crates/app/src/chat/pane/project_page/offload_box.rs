@@ -8,6 +8,7 @@ use super::super::{ChatPane, ChatPaneEvent};
 use crate::controls::{Refuses as _, Short as _};
 use crate::offload::{BranchState, Moving, Offload};
 use crate::page_parts::page_card;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Div, IntoElement as _, ParentElement as _, Styled as _, div};
 use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
@@ -162,12 +163,32 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
     let moved = o.state.as_ref().map(|s| s.moved).filter(|at| *at > 0);
     let now = onehand_core::chat::now_secs();
     let failed = o.failed.clone();
+    // A read of what was kept that ends at once never says so: the line keeps
+    // its place unseen until it is due, and once shown stands its least.
+    let reading = o.moving.is_none() && o.state.is_none();
+    let shows = onehand_ui::wait::waiting(
+        gpui::SharedString::from(format!(
+            "{}-offload-reading-{}",
+            cx.entity_id(),
+            path.display()
+        )),
+        reading,
+        cx,
+    );
+    let holder = match (reading, shows) {
+        (false, true) => "Reading what was kept…".to_string(),
+        _ => holder_line(o),
+    };
     let (host, moving) = (o.host.clone(), o.moving);
     let on = page_card(format!("On {host}"), None, None, cx).child(
         div()
             .v_flex()
             .gap_1()
-            .child(line(holder_line(o), cx).text_color(ink))
+            .child(
+                line(holder, cx)
+                    .text_color(ink)
+                    .when(reading && !shows, |line| line.invisible()),
+            )
             .children(moved.map(|at| {
                 div()
                     .text_xs()
