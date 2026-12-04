@@ -322,4 +322,3 @@ accepts; that does not excuse a move that can lose a file.
 - **A cap on concurrency across every task.** A task waits only for its place.
 - **Arbitrary commands as tasks.** Only the project's check command, until a real need shows.
 - **Plain sessions on the page.** A card a plain session parks is signalled on the rail.
-- **Warning when a task starts beside a person's own session** in the same checkout.
