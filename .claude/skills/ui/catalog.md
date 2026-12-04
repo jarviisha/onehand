@@ -120,7 +120,7 @@ A page part not listed: take the nearest; when a second page needs it, lift it i
 
 ## Keys and focus
 
-The rules are UI patterns `W-01` to `W-13`. The wiring:
+The rules are UI patterns [`W-01`](../../../docs/ui-patterns.md#w-01-every-key-that-does-something-is-a-command) to [`W-13`](../../../docs/ui-patterns.md#w-13-counts-units-and-separators-read-one-way). The wiring:
 
 - A command goes into `COMMANDS` in `crates/app/src/keymap.rs`, never an `on_key_down` arm.
 - A window command's context starts `Shell` and its key has a modifier. A region's starts with
