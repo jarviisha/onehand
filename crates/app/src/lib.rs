@@ -24,7 +24,6 @@ mod controls;
 mod dialogs;
 mod drag;
 mod features;
-mod fonts;
 #[cfg(test)]
 mod guards;
 mod holds;

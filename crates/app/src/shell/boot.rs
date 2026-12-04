@@ -629,7 +629,7 @@ pub fn boot(cx: &mut App) {
     crate::schedules::boot(cx);
     // Before the theme names the bundled families, and before the monospace
     // scan looks for them among what is installed.
-    crate::fonts::register(cx);
+    onehand_ui::fonts::register(cx);
     // Before a mode is chosen, because choosing one applies whichever of the
     // two configs this installs.
     crate::theme::install(cx);

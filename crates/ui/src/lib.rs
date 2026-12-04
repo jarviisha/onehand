@@ -21,6 +21,7 @@ mod control_size;
 mod dock;
 mod field;
 mod fold_row;
+pub mod fonts;
 mod icon;
 mod ink;
 mod layout;
@@ -49,6 +50,7 @@ pub mod tokens;
 mod tooltip;
 pub mod wait;
 mod whole;
+pub mod zoom;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use boxes::{
     ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,

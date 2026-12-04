@@ -13,5 +13,9 @@ pub(crate) use onehand_ui::{
 /// before a mode is chosen, because choosing one applies the config the mode
 /// names.
 pub(crate) fn install(cx: &mut App) {
-    onehand_ui::install(crate::fonts::UI_FAMILY, crate::fonts::MONO_FAMILY, cx);
+    onehand_ui::install(
+        onehand_ui::fonts::UI_FAMILY,
+        onehand_ui::fonts::MONO_FAMILY,
+        cx,
+    );
 }

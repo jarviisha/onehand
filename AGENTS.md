@@ -249,7 +249,7 @@ fields), are in [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md#gotchas).
   can silently steal a key a PTY needs. `!Ctx` means "nowhere in the stack".
 - **`with_rem_size` goes in all three element phases** (layout, prepaint, paint).
 - **Font families fail silently.** The app ships Be Vietnam Pro and JetBrains Mono
-  (`crate::fonts`); pick any other family from `all_font_names()`. Never assume a name resolves.
+  (`onehand_ui::fonts`); pick any other family from `all_font_names()`. Never assume a name resolves.
 - **A scrolling box is never a flex column**: its clipping rows shrink to nothing under a visible
   bar. Scroll a plain box; put the `v_flex` inside it.
 - **Text selection spans the window**: wrap a region of selectable text in `text_drag::region`.
