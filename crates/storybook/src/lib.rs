@@ -18,6 +18,7 @@
 mod frame;
 mod rows;
 mod sample;
+mod strips;
 
 use frame::Storybook;
 use gpui::{App, AppContext as _};

@@ -166,7 +166,8 @@ impl Storybook {
     fn shown(&self, cx: &App) -> AnyElement {
         match self.view {
             View::Rows => crate::rows::rows(&self.focus, cx),
-            View::Strips | View::Matrix => meta_line(self.view.label(), cx),
+            View::Strips => crate::strips::strips(cx),
+            View::Matrix => meta_line(self.view.label(), cx),
         }
     }
 }
