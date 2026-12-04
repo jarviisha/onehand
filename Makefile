@@ -7,6 +7,7 @@
 #   make smoke ACP_CMD="node crates/core/examples/mock_terminal_agent.js"
 #   make dev                 # a debug build beside the app in use, on ~/onehand-dev
 #   make showcase            # the app as it is, on scratch projects and the Mock UI agent
+#   make storybook           # onehand_ui's parts side by side and under strain
 
 CARGO ?= cargo
 ROOT  ?=
@@ -42,11 +43,11 @@ OURS := -p onehand -p onehand-core -p onehand-workbench -p onehand-ui \
 	-p onehand-terminal-ui -p onehand-github -p onehand-telegram \
 	-p onehand-editor \
 	-p onehand-files -p onehand-issues -p onehand-markdown -p onehand-neovim -p onehand-claude-plugins \
-	-p onehand-host -p onehand-io
+	-p onehand-host -p onehand-io -p onehand-storybook
 
 .DEFAULT_GOAL := help
 
-.PHONY: help run dev showcase release-run build release check test fmt fmt-check clippy lint smoke desktop clean
+.PHONY: help run dev showcase storybook release-run build release check test fmt fmt-check clippy lint smoke desktop clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -65,6 +66,9 @@ dev: ## Run a debug build beside the app in use, on a data root of its own (DEV_
 
 showcase: ## The app as it is, on scratch projects and the Mock UI agent (SHOWCASE_HOME)
 	./scripts/showcase.sh
+
+storybook: ## onehand_ui's parts side by side and under strain, in a window of their own
+	$(CARGO) run -p onehand-storybook --example storybook
 
 release-run: ## Run the release build
 	$(CARGO) run --release --bin onehand -- $(ROOT)

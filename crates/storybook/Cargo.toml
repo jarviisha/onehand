@@ -1,0 +1,25 @@
+[package]
+name = "onehand-storybook"
+version = "0.1.0"
+edition = "2024"
+description = "A window onto onehand_ui's parts, side by side and under strain"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "onehand_storybook"
+path = "src/lib.rs"
+
+# The window opens from an example, not a binary, so the workspace keeps one
+# binary and a bare `cargo run` still means the app.
+[[example]]
+name = "storybook"
+
+[dependencies]
+onehand-ui = { path = "../ui" }
+gpui.workspace = true
+gpui_platform.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+onehand-ui = { path = "../ui", features = ["test-support"] }

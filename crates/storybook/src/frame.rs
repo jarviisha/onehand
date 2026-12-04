@@ -1,0 +1,183 @@
+//! The storybook's one entity: which view is shown, which part the strain
+//! matrix draws, and which palette is in force. It holds nothing else.
+
+use crate::sample::VIEWS_W;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render,
+    SharedString, Styled as _, Window, div,
+};
+use onehand_ui::{ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, switch};
+use std::rc::Rc;
+
+/// What the window shows beside its list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum View {
+    Rows,
+    Strips,
+    Matrix,
+}
+
+impl View {
+    pub(crate) const ALL: [View; 3] = [View::Rows, View::Strips, View::Matrix];
+
+    fn label(self) -> &'static str {
+        match self {
+            View::Rows => "Rows",
+            View::Strips => "Heads and strips",
+            View::Matrix => "Strain matrix",
+        }
+    }
+}
+
+/// The parts the strain matrix offers, named as their builders are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part {
+    NamedRow,
+    LeadRow,
+    FoldRow,
+    PickRow,
+    TreeRow,
+    PageHead,
+    TabChip,
+}
+
+impl Part {
+    pub(crate) const ALL: [Part; 7] = [
+        Part::NamedRow,
+        Part::LeadRow,
+        Part::FoldRow,
+        Part::PickRow,
+        Part::TreeRow,
+        Part::PageHead,
+        Part::TabChip,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Part::NamedRow => "named_row",
+            Part::LeadRow => "lead_row",
+            Part::FoldRow => "fold_row",
+            Part::PickRow => "pick_row",
+            Part::TreeRow => "tree_row",
+            Part::PageHead => "page_head",
+            Part::TabChip => "tab_chip",
+        }
+    }
+}
+
+pub(crate) struct Storybook {
+    view: View,
+    part: Part,
+    mode: Mode,
+    focus: FocusHandle,
+}
+
+impl Storybook {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            view: View::Rows,
+            part: Part::NamedRow,
+            mode: Mode::Light,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    pub(crate) fn show(&mut self, view: View, part: Part, cx: &mut Context<Self>) {
+        self.view = view;
+        self.part = part;
+        cx.notify();
+    }
+
+    /// The pick row for one entry of the list, which shows `view` and `part`.
+    fn entry(
+        &self,
+        name: SharedString,
+        picked: bool,
+        title: &'static str,
+        (view, part): (View, Part),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let this = cx.entity().downgrade();
+        pick_row(name, picked, title)
+            .picks(Rc::new(move |_, _, cx: &mut App| {
+                this.update(cx, |this, cx| this.show(view, part, cx)).ok();
+            }))
+            .into_any_element()
+    }
+
+    fn list(&self, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity().downgrade();
+        let modes: [SharedString; 2] = ["Light".into(), "Dark".into()];
+        let mode = switch(
+            "mode",
+            &modes,
+            usize::from(self.mode == Mode::Dark),
+            ControlSize::Short,
+            move |chosen, window, cx| {
+                let mode = match chosen {
+                    0 => Mode::Light,
+                    _ => Mode::Dark,
+                };
+                onehand_ui::set_mode(mode, Some(window), cx);
+                this.update(cx, |this, cx| {
+                    this.mode = mode;
+                    cx.notify();
+                })
+                .ok();
+            },
+            cx,
+        );
+        let views: Vec<AnyElement> = View::ALL
+            .iter()
+            .map(|&view| {
+                let name = SharedString::from(format!("view-{}", view.label()));
+                self.entry(name, view == self.view, view.label(), (view, self.part), cx)
+            })
+            .collect();
+        let parts: Vec<AnyElement> = match self.view {
+            View::Matrix => Part::ALL
+                .iter()
+                .map(|&part| {
+                    let name = SharedString::from(format!("part-{}", part.label()));
+                    self.entry(name, part == self.part, part.label(), (View::Matrix, part), cx)
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        div()
+            .v_flex()
+            .flex_none()
+            .w(VIEWS_W)
+            .h_full()
+            .gap_1()
+            .p_2()
+            .border_r_1()
+            .border_color(cx.palette().border)
+            .child(mode)
+            .children(views)
+            .when(!parts.is_empty(), |list| {
+                list.child(div().pt_2().child(meta_line("Parts", cx)))
+                    .children(parts)
+            })
+            .into_any_element()
+    }
+
+    fn shown(&self, cx: &App) -> AnyElement {
+        let _ = &self.focus;
+        meta_line(self.view.label(), cx)
+    }
+}
+
+impl Render for Storybook {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .h_flex()
+            .items_start()
+            .size_full()
+            .bg(cx.palette().background)
+            .text_color(cx.palette().foreground)
+            .child(self.list(cx))
+            .child(div().flex_1().min_w_0().h_full().child(self.shown(cx)))
+    }
+}
