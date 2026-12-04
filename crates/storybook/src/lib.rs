@@ -15,8 +15,12 @@
 
 #![warn(unreachable_pub)]
 
+mod containers;
+mod controls;
 mod frame;
+mod layers;
 mod layout;
+mod marks;
 mod matrix;
 mod rows;
 mod sample;
