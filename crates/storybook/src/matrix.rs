@@ -40,10 +40,10 @@ impl Column {
     fn label(self) -> &'static str {
         match self {
             Column::Short => "Short name",
-            Column::Words => "200 characters of words",
-            Column::Unbroken => "200 characters, no break",
-            Column::Refusing => "An act that refuses",
-            Column::AtWork => "An act at work",
+            Column::Words => "Long name, with spaces",
+            Column::Unbroken => "Long name, no spaces",
+            Column::Refusing => "Button can't be pressed",
+            Column::AtWork => "Button busy",
         }
     }
 }
@@ -98,7 +98,7 @@ fn cell(
         Some(drawn) => Zoom::at(percent as f32 / 100.)
             .scale(drawn)
             .into_any_element(),
-        None => meta_line("Not applicable", cx),
+        None => meta_line("This part has no such state", cx),
     };
     div()
         .debug_selector(move || key.clone())
@@ -125,7 +125,16 @@ pub(crate) fn matrix(part: Part, handles: &Handles, scroll: &ScrollHandle, cx: &
         div()
             .v_flex()
             .gap_2()
-            .child(meta_line(format!("{}, {percent}%", band.0), cx))
+            .child(meta_line(
+                format!(
+                    "{} pane, zoom {percent}%",
+                    match band.0 {
+                        "wide" => "Wide",
+                        _ => "Narrowest",
+                    }
+                ),
+                cx,
+            ))
             .child(div().h_flex().items_start().gap_6().children(cells))
     });
     // A row, not a column, and the grid not stretched: a stretched child is

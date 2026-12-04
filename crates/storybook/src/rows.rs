@@ -38,11 +38,11 @@ impl Case {
 
     fn label(self) -> &'static str {
         match self {
-            Case::Plain => "Same name",
-            Case::Picked => "Picked",
-            Case::Acts => "With acts",
-            Case::Refusing => "With an act that refuses",
-            Case::AtWork => "With an act at work",
+            Case::Plain => "Default",
+            Case::Picked => "Selected",
+            Case::Acts => "With a ⋯ menu",
+            Case::Refusing => "With a button that can't be pressed",
+            Case::AtWork => "With a busy button",
         }
     }
 }
@@ -133,7 +133,7 @@ pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
             let key = format!("rows-{case:?}");
             match row(part, &key, SHORT, case, handles, cx) {
                 Some(row) => row,
-                None => meta_line(format!("{}: not applicable", part.label()), cx),
+                None => meta_line(format!("{}: has no such state", part.label()), cx),
             }
         });
         div()
