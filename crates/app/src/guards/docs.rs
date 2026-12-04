@@ -30,7 +30,7 @@ const WORKSPACE_PATHS: [&str; 5] = ["crates/", "docs/", "vendor/", ".claude/", "
 
 /// Places a document names that may hold nothing yet, and so are not in a
 /// checkout: git keeps no empty folder.
-const MAY_BE_EMPTY: [&str; 1] = ["docs/proposals/"];
+const MAY_BE_EMPTY: [&str; 2] = ["docs/proposals/", "docs/superpowers/"];
 
 /// Whether the document at `path` is held to its routes.
 fn is_route(path: &str) -> bool {
