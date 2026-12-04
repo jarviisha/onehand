@@ -420,7 +420,7 @@ at what it reaches.
 
 - When: anything is given a colour.
 - Then: `cx.palette()`'s slot named for the role (T-21). A step no slot holds is derived in
-  `crate::theme` or `onehand_ui::ink` from the slots, with its contrast asserted there, and a
+  `onehand_ui`'s palette (`crates/ui/src/palette/setup.rs`) or `onehand_ui::ink` from the slots, with its contrast asserted there, and a
   step between two tokens is mixed perceptually (`mix_oklab`), so both modes derive it by one
   rule. Never a value in a view: a hex literal is a bug even when it looks right, as no theme
   switch reaches it.
@@ -430,7 +430,8 @@ at what it reaches.
 #### T-18 The palette is written once
 
 - When: a palette value is added or changed.
-- Then: in `crate::theme`'s `palette`, which `crate::theme::install` lays over the component
+- Then: in `onehand_ui`'s `palette` (`crates/ui/src/palette/setup.rs`), which
+  `onehand_ui::install` lays over the component
   library's two theme configs, so a library part and the app's own read one palette. A slot
   the palette leaves alone (a status hue, the ring, a chart's series) stays the library's.
 - Unless: a program's colours are its own: the terminal's sixteen stay VS Code's
