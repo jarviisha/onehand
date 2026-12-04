@@ -13,6 +13,8 @@ Read the relevant one **before** changing the area it covers. These routes are n
 - [CONTEXT.md](CONTEXT.md): the glossary; use its terms, never the words it says to avoid.
 - [DESIGN.md](DESIGN.md): the **binding** UI overview (principles, layout of every region,
   transcript, visual system). It is the contract; implementation may lag it.
+- [docs/screens.md](docs/screens.md): what each region holds, in what order, and where it leads;
+  binding as DESIGN.md is.
 - [docs/ui-patterns.md](docs/ui-patterns.md): the patterns every screen repeats and how they behave.
 - **Every UI change** follows the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/) when your
   host does not load skills): checks, a code review, a handover for the owner's look.

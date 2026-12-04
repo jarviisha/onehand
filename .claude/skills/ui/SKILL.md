@@ -10,7 +10,7 @@ reads*); this skill is how to apply them. Read the rules the change touches, not
 
 | Changing | Read |
 |---|---|
-| What a region holds, or its order | [DESIGN.md](../../../DESIGN.md) *Layout*, and the feature's own document (`docs/tasks.md`, `docs/workflows.md`, …) |
+| What a region holds, its order, where it leads | [screens.md](../../../docs/screens.md), or the feature's own document (`docs/tasks.md`, `docs/workflows.md`, …) |
 | A principle, the window's frame, the transcript | DESIGN.md *Principles*, *Layout*, *Transcript* |
 | A colour, an ink, type, space, a corner, a line | DESIGN.md `T-01` to `T-27`; the tokens: `crates/ui/src/tokens.rs` (sizes), `crates/ui/src/ink.rs` and `crates/ui/src/palette/setup.rs` (inks, fills, the palette) |
 | A control, its variant, its size, an icon | DESIGN.md `C-01` to `C-15`; [UI patterns](../../../docs/ui-patterns.md) `C-16` to `C-21`; the builder in [catalog.md](catalog.md) |
@@ -152,13 +152,13 @@ Take the path the diff needs; neither path's evidence proves the other complete.
 
 **Contract and skill changes only.**
 
-1. Keep each rule with its owner: DESIGN.md the visual rules and the frame, the feature's own
-   document what its region holds, UI patterns layouts and behaviour, the builders' doc comments
+1. Keep each rule with its owner: DESIGN.md the visual rules and the frame, screens.md what each region
+   holds (a feature's own document its pages), UI patterns layouts and behaviour, the builders' doc comments
    and catalog.md what is built. This skill applies them and is never a second system. No rule
    rests on another product.
 2. A rule added or changed keeps the form of *How a rule reads*: a new id in its family, never a
    reused one; a *When* naming a situation, not a screen; one *Unless*; a *Checked by* naming a
-   checker that exists. What only one screen can meet goes to the feature's own document.
+   checker that exists. What only one screen can meet goes to screens.md or the feature's own document.
 3. Follow the change through this skill, catalog.md and `AGENTS.md`, fixing contradictions and
    broken links; keep target rules apart from claims about the code. Walk realistic cases (a
    new settings section, a hovered selected item, a narrow dock, a shared token change): each
@@ -174,8 +174,9 @@ Take the path the diff needs; neither path's evidence proves the other complete.
    any failure. A site that needs a banned call takes
    `#[expect(clippy::disallowed_methods, reason = "…")]` on the narrowest item.
 2. **Have the code reviewed** as *Who checks what* says, or say why not.
-3. **Carry the documents** in the same change: what a region holds to the feature's own
-   document, or DESIGN.md *Layout* for a new region (one line at most); a principle, the frame
+3. **Carry the documents** in the same change: what a region holds, its order or where it
+   leads to `docs/screens.md` (a feature's page to its own document), and a new region's one line
+   to DESIGN.md *Layout*; a principle, the frame
    or the transcript to DESIGN.md; a rule to DESIGN.md or `docs/ui-patterns.md`, in the form
    above; a builder to its doc comment and catalog.md; a token's purpose to the comment beside
    it. A departure left standing goes to `docs/known-gaps.md` with its reason.

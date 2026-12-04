@@ -572,7 +572,6 @@ mod tests {
             "CHANGELOG",
             "roadmap.md",
             "settings-ui-ux-proposal.md",
-            "screens.md",
             "workspace-issues-unattended-proposal.md",
             "terminal-performance.md",
             "terminal-profiling.md",

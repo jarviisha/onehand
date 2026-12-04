@@ -20,7 +20,7 @@ containers and composition, `L` layout under strain, `S` states and feedback, `W
 sizes, stand there beside the layouts they size.
 
 - **When** names the situation, never a screen. What only one screen can meet is written in the
-  feature's own document where it has one, otherwise held by that view's code and tests.
+  feature's own document where it has one, otherwise in `docs/screens.md`.
 - **Then** is what to do. A table under a rule's title is part of its *Then*.
 - **Unless** is the rule's own exception. There are no others.
 - **Checked by** names what holds the rule, the strongest that can:
@@ -100,7 +100,8 @@ box-drawing, so it stays aligned in any mono font.
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The regions, and nothing else:
+The regions, and nothing else; what each holds, in what order, and where it leads is
+`docs/screens.md`'s, or a feature's own document's for its page:
 
 - **Title bar**: the rail's toggle, the workspace's name and its menu, the palette over sessions,
   projects and commands (centred, standing still whatever the name), the terminal's, the
@@ -121,7 +122,12 @@ The regions, and nothing else:
   on its bar. The terminal never takes the conversation's readable height; maximizing the
   Workbench takes the conversation's room alone. Hiding a dock keeps its buffers and processes.
 - **Pages without a session**: a project's page, the overview, Tasks, Issues, Workflows,
-  Schedules and a project's board; Issues is the one list page, the rest column pages.
+  Schedules and a project's board. Issues is the one list page. Column pages: the overview,
+  Tasks, Workflows' cards and Schedules at `PAGE_WIDE`; a project's page, a task and an issue
+  read in full at `PAGE_PROSE`. Two pages are neither and keep a layout of their own: a
+  project's board, its columns side by side, scrolling sideways, each column scrolling its own
+  rows (`docs/board.md`); and a workflow opened from its card, three columns of its own that
+  stack where they do not fit (`docs/workflows.md`).
 - **Settings**: a page of its own, a nav column beside the sub-page it shows while there is room,
   else one at a time. It holds no primary.
 - **Persistence**: the layout saves `PanelLayout`'s five fields alone (the Workbench's width and
@@ -465,8 +471,10 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: parts that belong together have to read as a group.
 - Then: one device: a box on a page a border, a region's box a fill in a hairline, a well or a
-  bubble a fill, an ordinary section nothing (K-01). Never border, contrasting fill and shadow
-  combined.
+  bubble a fill, an ordinary section nothing (K-01). A border, a contrasting fill and a shadow
+  are never combined just to make a group visible.
+- Unless: the part is a layer that floats over what it covers (the composer and the cards pinned
+  above it, a menu, a popover, a dialog); its lift says it stands above, not that it is a group.
 - Checked by: review.
 
 #### T-27 One control carries a lift

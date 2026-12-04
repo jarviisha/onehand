@@ -2,8 +2,8 @@
 
 The patterns every screen repeats, in the app and its feature crates: how a screen is built,
 how it holds under strain, and how it behaves while it waits, fails, refuses or removes.
-`DESIGN.md` owns the window's frame, the rules `T` and `C` and how a rule reads; a feature's
-own document owns its screens' detail. Code never cites this file.
+`DESIGN.md` owns the window's frame, the rules `T` and `C` and how a rule reads;
+`docs/screens.md` what each region holds, and a feature's own document its pages. Code never cites this file.
 
 ## Layout
 
@@ -25,8 +25,8 @@ own document owns its screens' detail. Code never cites this file.
 - When: content is given a container, in the app or a feature crate.
 - Then: choose by role, in the least decorated container that says each relationship. Never
   add a card, a badge, an icon or a fill to look finished.
-- Unless: the transcript and the input surface keep their own treatments (`DESIGN.md`, or the
-  feature's own document, or the view's code and tests).
+- Unless: the transcript and the input surface keep their own treatments (`DESIGN.md`,
+  `docs/screens.md`, or the feature's own document).
 - Checked by: review.
 
 #### K-02 On a page each group stands in a box, and nothing inside it is boxed again
