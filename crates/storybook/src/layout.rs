@@ -3,9 +3,10 @@
 //! line on its role, then its samples), each sample bare on the page.
 //!
 //! No edge is drawn around a sample: a part looks as it does in the app only
-//! standing on the page's own fill with nothing around it. The storybook's
-//! own head is told from a page head on show by having no hairline under it,
-//! the section by the gap.
+//! standing on the page's own fill with nothing around it. The edge goes
+//! around each section instead, parting one builder from the next. The
+//! storybook's own head is told from a page head on show by having no
+//! hairline under it.
 
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -53,11 +54,19 @@ pub(crate) fn page(
 }
 
 /// A builder's section: its name as the API spells it, a line on its role,
-/// then `body`.
+/// then `body`, all inside one light edge, so where one builder ends and the
+/// next begins is seen at a glance. The edge is the section's, never a
+/// sample's, and its inside keeps the page's fill, so the samples stand on
+/// what they stand on in the app. The edge takes the ink a page's box takes:
+/// the plain border is too near the page's fill in dark to show.
 pub(crate) fn section(name: &str, role: &str, body: impl IntoElement, cx: &App) -> AnyElement {
     div()
         .v_flex()
         .gap_3()
+        .p_4()
+        .border_1()
+        .border_color(cx.palette().input)
+        .rounded(cx.palette().radius_lg)
         .child(
             div()
                 .v_flex()

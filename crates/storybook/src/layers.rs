@@ -255,7 +255,7 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
         "layers",
         "Dialogs, toasts and tips",
         "Each layer opens from its button; hover the samples for their tooltips",
-        div().v_flex().gap_10().children(sections),
+        div().v_flex().gap_6().children(sections),
         cx,
     )
 }

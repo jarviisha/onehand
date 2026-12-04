@@ -365,7 +365,7 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         "controls",
         "Controls",
         "Each control by its role and in each state it has; menus open on a press",
-        div().v_flex().gap_10().children(sections),
+        div().v_flex().gap_6().children(sections),
         cx,
     )
 }

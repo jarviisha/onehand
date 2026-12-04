@@ -194,7 +194,7 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         "containers",
         "Boxes and surfaces",
         "Each box and surface at the page's width, a list box in every state",
-        div().v_flex().gap_10().children(sections),
+        div().v_flex().gap_6().children(sections),
         cx,
     )
 }

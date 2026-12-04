@@ -225,7 +225,7 @@ pub(crate) fn marks(cx: &App) -> AnyElement {
         "The lines a view says its state in, and the marks set into rows and lines",
         div()
             .v_flex()
-            .gap_10()
+            .gap_6()
             .children(lines(cx))
             .children(small(cx)),
         cx,
