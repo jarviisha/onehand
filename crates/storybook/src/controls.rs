@@ -94,15 +94,23 @@ fn buttons(cx: &App) -> AnyElement {
                     .loading(true)
                     .into_any_element(),
             ),
-            (
-                "Unbroken words",
-                action("controls-long")
-                    .short()
-                    .secondary()
-                    .label(unbroken())
-                    .into_any_element(),
-            ),
         ],
+        cx,
+    )
+}
+
+/// A button whose words never break, framed at the page's width so where it
+/// runs past is seen rather than the page widening.
+fn unbroken_button(cx: &App) -> AnyElement {
+    state(
+        "Unbroken words, framed at the page's width",
+        framed(
+            action("controls-long")
+                .short()
+                .secondary()
+                .label(unbroken()),
+            cx,
+        ),
         cx,
     )
 }
@@ -321,7 +329,11 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         section(
             "action",
             "A button: its variant names its role, and it refuses or waits on itself",
-            buttons(cx),
+            div()
+                .v_flex()
+                .gap_4()
+                .child(buttons(cx))
+                .child(unbroken_button(cx)),
             cx,
         ),
         section(

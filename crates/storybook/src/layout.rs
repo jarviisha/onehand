@@ -109,7 +109,10 @@ pub(crate) fn state(label: &str, sample: impl IntoElement, cx: &App) -> AnyEleme
         .into_any_element()
 }
 
-/// Samples side by side, each framed under the name of its state.
+/// Small samples side by side, each under the name of its state and
+/// unframed: a control's own edge and fill are what is looked at, and a frame
+/// around each only crowds them. A sample as wide as the page takes
+/// [`framed`], where its edges are what tell.
 pub(crate) fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
     div()
         .h_flex()
@@ -119,7 +122,7 @@ pub(crate) fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
         .children(
             samples
                 .into_iter()
-                .map(|(label, sample)| state(label, frame(sample, cx), cx)),
+                .map(|(label, sample)| state(label, sample, cx)),
         )
         .into_any_element()
 }
