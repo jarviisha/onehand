@@ -1,17 +1,17 @@
 //! What a person presses, flips, picks and types into: the buttons by role
 //! and state, the toggles and choices, the fields, and the menus they open.
 
-use crate::layout::{frame, page, section, state};
+use crate::layout::{framed, page, section, state, states};
 use crate::sample::{SHORT, unbroken};
 use gpui::{
     Anchor, AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
 use onehand_ui::{
     ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _, Refuses as _,
-    RowAct, Short as _, TextArea, TextBox, action, choice, choice_mark, choice_track, field,
-    fold_toggle, glyph, labelled_toggle, menu_below, menu_item, menu_label, menu_refused,
-    page_search, picker, popup, row_more, search_input, segment, split_action, switch, text_area,
-    text_input, toggle, warned_picker,
+    RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice, choice_mark,
+    choice_track, field, fold_toggle, glyph, labelled_toggle, menu_below, menu_item, menu_label,
+    menu_refused, page_search, picker, popup, row_more, search_input, segment, split_action,
+    switch, text_area, text_input, toggle, warned_picker,
 };
 use std::rc::Rc;
 
@@ -20,6 +20,9 @@ use std::rc::Rc;
 pub(crate) struct Fields {
     input: TextBox,
     search: TextBox,
+    /// Apart from `search`: one box drawn twice in a frame would take the
+    /// size of whichever drew last.
+    page_search: TextBox,
     empty: TextBox,
     area: TextArea,
 }
@@ -29,6 +32,7 @@ impl Fields {
         Self {
             input: TextBox::new(window, cx, |spec| spec.default_value(SHORT)),
             search: TextBox::new(window, cx, |spec| spec.placeholder("Search issues")),
+            page_search: TextBox::new(window, cx, |spec| spec.placeholder("Search tasks")),
             empty: TextBox::new(window, cx, |spec| {
                 spec.placeholder("A name for the project")
             }),
@@ -37,28 +41,6 @@ impl Fields {
             }),
         }
     }
-}
-
-/// Samples side by side, each under the name of its state.
-fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
-    div()
-        .h_flex()
-        .flex_wrap()
-        .items_start()
-        .gap_4()
-        .children(
-            samples
-                .into_iter()
-                .map(|(label, sample)| state(label, frame(sample, cx), cx)),
-        )
-        .into_any_element()
-}
-
-/// A sample in its frame, as wide as the page.
-fn framed(sample: impl gpui::IntoElement, cx: &App) -> AnyElement {
-    frame(div().w_full().child(sample), cx)
-        .w_full()
-        .into_any_element()
 }
 
 fn buttons(cx: &App) -> AnyElement {
@@ -92,7 +74,7 @@ fn buttons(cx: &App) -> AnyElement {
             (
                 "Icon only",
                 action("controls-icon")
-                    .short()
+                    .short_icon()
                     .quiet_icon(false, cx)
                     .icon(glyph(Icon::Plus))
                     .named("Add")
@@ -178,11 +160,11 @@ fn choices(cx: &App) -> AnyElement {
     let days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
         .into_iter()
         .enumerate()
-        .map(|(i, day)| choice(("controls-day", i), day, i % 2 == 0, size, cx));
-    let segments = ["Open", "Closed", "All"]
+        .map(|(i, day)| segment(("controls-day", i), day, i == 2, size, cx));
+    let chips = ["Open", "Closed", "All"]
         .into_iter()
         .enumerate()
-        .map(|(i, word)| segment(("controls-segment", i), word, i == 0, size, cx));
+        .map(|(i, word)| choice(("controls-chip", i), word, i == 0, size, cx));
     states(
         vec![
             (
@@ -190,10 +172,13 @@ fn choices(cx: &App) -> AnyElement {
                 switch("controls-switch", &modes, 1, size, |_, _, _| {}, cx),
             ),
             (
-                "segment",
-                div().h_flex().children(segments).into_any_element(),
+                "choice_track of segments",
+                choice_track(days, cx).into_any_element(),
             ),
-            ("choice_track", choice_track(days, cx).into_any_element()),
+            (
+                "choice, as filter chips",
+                div().h_flex().gap_1().children(chips).into_any_element(),
+            ),
             (
                 "picker",
                 picker("controls-picker", "Claude Code", true, size, cx).into_any_element(),
@@ -257,7 +242,7 @@ fn fields(fields: &Fields, cx: &App) -> AnyElement {
         ))
         .child(state(
             "page_search",
-            framed(page_search(&fields.search, cx), cx),
+            framed(page_search(&fields.page_search, cx), cx),
             cx,
         ))
         .into_any_element()
@@ -297,7 +282,7 @@ fn menus(cx: &App) -> AnyElement {
             .primary()
             .label("Merge"),
         action("controls-split-caret")
-            .short()
+            .short_icon()
             .primary()
             .icon(glyph(Icon::ChevronDown))
             .named("Other ways to merge"),
@@ -347,7 +332,7 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         ),
         section(
             "switch",
-            "Picking one of a few: a switch, segments, a track of choices, a picker",
+            "Picking one of a few: a switch, a track of segments, filter chips, a picker",
             choices(cx),
             cx,
         ),

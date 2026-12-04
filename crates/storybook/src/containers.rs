@@ -2,7 +2,7 @@
 //! surfaces under them, and the way back from a detail to its list.
 
 use crate::frame::Handles;
-use crate::layout::{frame, page, section, state};
+use crate::layout::{framed, page, section, state};
 use crate::sample::{SHORT, unbroken};
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, div};
 use onehand_ui::{
@@ -10,13 +10,6 @@ use onehand_ui::{
     named_row, note_bar, page_card, problems, problems_bar, region, ruled, strip_control,
     waiting_line, well,
 };
-
-/// A sample in its frame, as wide as the page.
-fn framed(sample: impl gpui::IntoElement, cx: &App) -> AnyElement {
-    frame(div().w_full().child(sample), cx)
-        .w_full()
-        .into_any_element()
-}
 
 /// Three plain rows, as a list box holds them.
 fn rows(key: &str, handles: &Handles, cx: &App) -> Vec<AnyElement> {

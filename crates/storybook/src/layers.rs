@@ -3,149 +3,186 @@
 //! it does in the app; nothing here opens on its own.
 
 use crate::frame::Storybook;
-use crate::layout::{frame, page, section, state};
+use crate::layout::{page, section, states};
 use crate::sample::{SHORT, unbroken, words};
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 use onehand_ui::{
-    Confirm, DialogSize, Layout as _, Overlays as _, Quiet as _, Short as _, action, confirm_on,
-    dialog_actions, lines_tip, meta_line, toast, wrapping_tip,
+    Confirm, DialogSize, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
+    confirm_on, dialog_actions, lines_tip, markdown, meta_line, toast, wrapping_tip,
 };
 
-/// Samples side by side, each under the name of its state.
-fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
-    div()
-        .h_flex()
-        .flex_wrap()
-        .items_start()
-        .gap_4()
-        .children(
-            samples
-                .into_iter()
-                .map(|(label, sample)| state(label, frame(sample, cx), cx)),
-        )
-        .into_any_element()
+/// What a button of this view opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Layer {
+    Question,
+    Refused,
+    Form,
+    TallForm,
+    Viewer,
+    Table,
 }
 
-/// A button that opens a dialog of `size`, its body `lines` long.
-fn opens_dialog(
-    key: &'static str,
-    label: &'static str,
+impl Layer {
+    pub(crate) const ALL: [Layer; 6] = [
+        Layer::Question,
+        Layer::Refused,
+        Layer::Form,
+        Layer::TallForm,
+        Layer::Viewer,
+        Layer::Table,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Layer::Question => "Question",
+            Layer::Refused => "Question, refused",
+            Layer::Form => "Form",
+            Layer::TallForm => "Form, taller than the window",
+            Layer::Viewer => "Viewer",
+            Layer::Table => "Table",
+        }
+    }
+}
+
+/// What makes one toast.
+type MakeToast = fn() -> Toast;
+
+/// The toasts, one per kind, by the name each is shown under.
+pub(crate) const TOASTS: [(&str, MakeToast); 5] = [
+    ("Info", || toast::info("The branch is up to date")),
+    ("Success", || toast::success("Merged")),
+    ("Warning", || toast::warning("The host answered slowly")),
+    ("Error", || {
+        toast::error("The agent stopped: connection refused")
+    }),
+    ("Failed", || {
+        toast::failed("save the note", "permission denied")
+    }),
+];
+
+/// The question a removal asks, refused when something found stops it.
+fn ask(this: &Entity<Storybook>, refused: bool, window: &mut Window, cx: &mut App) {
+    let ask = Confirm {
+        id: "storybook-confirm",
+        title: "Remove the worktree?".into(),
+        description: "Its branch and the files in it go; this cannot be undone".into(),
+        act: "Remove",
+        lines: match refused {
+            true => vec!["2 files are not committed".into()],
+            false => Vec::new(),
+        },
+        refused,
+        alt: None,
+    };
+    confirm_on(this.clone(), ask, window, cx, |_, _, _| {});
+}
+
+/// A form of `lines` fields' worth of lines: its body scrolls when the window
+/// is too short, its title and its foot kept in view.
+fn form(id: &'static str, lines: usize, window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, move |dialog, window, cx| {
+        dialog
+            .size(DialogSize::Form, window)
+            .close_button(false)
+            .content(move |content, window, cx| {
+                let body = div().v_flex().gap_2().children(
+                    (0..lines).map(|i| meta_line(format!("Line {} of the form", i + 1), cx)),
+                );
+                content.form(id, SHORT, body, window, cx)
+            })
+            .actions(
+                dialog_actions(close("storybook-form-cancel", "Cancel", cx)).primary(
+                    action("storybook-form-save")
+                        .short()
+                        .primary()
+                        .label("Save")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                ),
+            )
+    });
+}
+
+/// Something read whole in a dialog of `size`: a title, what is read, Close.
+fn reader(
     size: DialogSize,
-    lines: usize,
-) -> AnyElement {
-    action(key)
+    title: &'static str,
+    text: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window.open_dialog(cx, move |dialog, window, cx| {
+        dialog
+            .size(size, window)
+            .close_button(false)
+            .titled(title, cx)
+            .child(markdown("storybook-reader-body", text).selectable(true))
+            .actions(dialog_actions(close("storybook-reader-close", "Close", cx)))
+    });
+}
+
+/// The quiet button that closes a dialog.
+fn close(id: &'static str, label: &'static str, cx: &App) -> onehand_ui::Action {
+    action(id)
         .short()
-        .secondary()
+        .quiet(cx)
         .label(label)
-        .on_click(move |_, window, cx| {
-            window.open_dialog(cx, move |dialog, window, cx| {
-                dialog
-                    .size(size, window)
-                    .close_button(false)
-                    .content(move |content, window, cx| {
-                        let body =
-                            div().v_flex().gap_2().children((0..lines).map(|i| {
-                                meta_line(format!("Line {} of what it holds", i + 1), cx)
-                            }));
-                        content.form("storybook-dialog-form", SHORT, body, window, cx)
-                    })
-                    .actions(
-                        dialog_actions(
-                            action("storybook-dialog-cancel")
-                                .short()
-                                .quiet(cx)
-                                .label("Cancel")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        )
-                        .primary(
-                            action("storybook-dialog-save")
-                                .short()
-                                .primary()
-                                .label("Save")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        ),
-                    )
-            });
-        })
-        .into_any_element()
+        .on_click(|_, window, cx| window.close_dialog(cx))
+}
+
+/// Open `layer` over the window.
+pub(crate) fn open(layer: Layer, this: &Entity<Storybook>, window: &mut Window, cx: &mut App) {
+    match layer {
+        Layer::Question => ask(this, false, window, cx),
+        Layer::Refused => ask(this, true, window, cx),
+        Layer::Form => form("storybook-form", 3, window, cx),
+        Layer::TallForm => form("storybook-tall-form", 60, window, cx),
+        Layer::Viewer => reader(
+            DialogSize::Viewer,
+            "rust",
+            "```rust\nfn main() {\n    println!(\"read whole\");\n}\n```",
+            window,
+            cx,
+        ),
+        Layer::Table => reader(
+            DialogSize::Table,
+            "Table",
+            "| Name | Runs | Last |\n|---|---|---|\n| Build | 12 | 2 hours ago |\n| Review | 3 | yesterday |",
+            window,
+            cx,
+        ),
+    }
 }
 
 fn dialogs(this: &Entity<Storybook>) -> AnyElement {
-    let asks = |key: &'static str, label: &'static str, refused: bool| {
-        let this = this.clone();
-        action(key)
-            .short()
-            .secondary()
-            .label(label)
-            .on_click(move |_, window, cx| {
-                let ask = Confirm {
-                    id: "storybook-confirm",
-                    title: "Remove the worktree?".into(),
-                    description: "Its branch and the files in it go; this cannot be undone".into(),
-                    act: "Remove",
-                    lines: match refused {
-                        true => vec!["2 files are not committed".into()],
-                        false => Vec::new(),
-                    },
-                    refused,
-                    alt: None,
-                };
-                confirm_on(this.clone(), ask, window, cx, |_, _, _| {});
-            })
-            .into_any_element()
-    };
     div()
         .h_flex()
         .flex_wrap()
         .gap_2()
-        .child(asks("layers-confirm", "Question", false))
-        .child(asks("layers-confirm-refused", "Question, refused", true))
-        .child(opens_dialog("layers-form", "Form", DialogSize::Form, 3))
-        .child(opens_dialog(
-            "layers-form-long",
-            "Form, too tall",
-            DialogSize::Form,
-            60,
-        ))
-        .child(opens_dialog(
-            "layers-viewer",
-            "Viewer",
-            DialogSize::Viewer,
-            8,
-        ))
-        .child(opens_dialog("layers-table", "Table", DialogSize::Table, 8))
+        .children(Layer::ALL.into_iter().map(|layer| {
+            let this = this.clone();
+            action(("layers-dialog", layer as usize))
+                .short()
+                .secondary()
+                .label(layer.label())
+                .on_click(move |_, window, cx| open(layer, &this, window, cx))
+        }))
         .into_any_element()
 }
 
 fn toasts() -> AnyElement {
-    let shows = |key: &'static str, label: &'static str, make: fn() -> onehand_ui::Toast| {
-        action(key)
-            .short()
-            .secondary()
-            .label(label)
-            .on_click(move |_, window, cx| window.toast(make(), cx))
-    };
     div()
         .h_flex()
         .flex_wrap()
         .gap_2()
-        .child(shows("layers-toast-info", "Info", || {
-            toast::info("The branch is up to date")
-        }))
-        .child(shows("layers-toast-success", "Success", || {
-            toast::success("Merged")
-        }))
-        .child(shows("layers-toast-warning", "Warning", || {
-            toast::warning("The host answered slowly")
-        }))
-        .child(shows("layers-toast-error", "Error", || {
-            toast::error("The agent stopped: connection refused")
-        }))
-        .child(shows("layers-toast-failed", "Failed", || {
-            toast::failed("save the note", "permission denied")
+        .children(TOASTS.into_iter().enumerate().map(|(i, (label, make))| {
+            action(("layers-toast", i))
+                .short()
+                .secondary()
+                .label(label)
+                .on_click(move |_, window, cx| window.toast(make(), cx))
         }))
         .into_any_element()
 }

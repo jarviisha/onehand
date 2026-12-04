@@ -109,5 +109,27 @@ pub(crate) fn state(label: &str, sample: impl IntoElement, cx: &App) -> AnyEleme
         .into_any_element()
 }
 
+/// Samples side by side, each framed under the name of its state.
+pub(crate) fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
+    div()
+        .h_flex()
+        .flex_wrap()
+        .items_start()
+        .gap_4()
+        .children(
+            samples
+                .into_iter()
+                .map(|(label, sample)| state(label, frame(sample, cx), cx)),
+        )
+        .into_any_element()
+}
+
+/// One sample in its frame, as wide as the page.
+pub(crate) fn framed(sample: impl IntoElement, cx: &App) -> AnyElement {
+    frame(div().w_full().child(sample), cx)
+        .w_full()
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests;

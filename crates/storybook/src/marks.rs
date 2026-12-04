@@ -1,8 +1,8 @@
 //! The lines a view says its state in, and the small marks set into rows and
 //! lines: badges, keys, the waiting marks, a run's steps, prose.
 
-use crate::layout::{frame, page, section, state};
-use crate::sample::{SHORT, WIDE};
+use crate::layout::{framed, page, section, states};
+use crate::sample::{BUBBLE_W, SHORT};
 use gpui::{
     AnyElement, App, IntoElement as _, Keystroke, ParentElement as _, SharedString, Styled as _,
     div,
@@ -14,28 +14,6 @@ use onehand_ui::{
     problem_line, progress_ring, prompt_bubble, spinner, status_ink, status_line, step_dot,
     step_line, tint, waiting_line,
 };
-
-/// A sample in its frame, as wide as the page.
-fn framed(sample: impl gpui::IntoElement, cx: &App) -> AnyElement {
-    frame(div().w_full().child(sample), cx)
-        .w_full()
-        .into_any_element()
-}
-
-/// Samples side by side, each under the name of its state.
-fn states(samples: Vec<(&str, AnyElement)>, cx: &App) -> AnyElement {
-    div()
-        .h_flex()
-        .flex_wrap()
-        .items_start()
-        .gap_4()
-        .children(
-            samples
-                .into_iter()
-                .map(|(label, sample)| state(label, frame(sample, cx), cx)),
-        )
-        .into_any_element()
-}
 
 fn lines(cx: &App) -> Vec<AnyElement> {
     let ink = status_ink(cx);
@@ -215,7 +193,7 @@ fn small(cx: &App) -> Vec<AnyElement> {
             "prompt_bubble",
             "A prompt a person sent, as the transcript draws it",
             framed(
-                prompt_bubble(WIDE, CHROME_TEXT).child(
+                prompt_bubble(BUBBLE_W, CHROME_TEXT).child(
                     "Rename the storybook's views so each says what it shows, then run the tests",
                 ),
                 cx,
