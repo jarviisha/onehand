@@ -191,7 +191,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **No Agent or Command columns.** A column is a person's or runs a saved workflow; no one-step
   column made on the spot, as the project's check is.
 - **One board per project**, none spanning projects or repositories; none on a host.
-- **Never several runs at once on one issue.** A task is at one step of one run; a move is refused while
+- **No two runs at once on one issue.** A task is at one step of one run; a move is refused while
   its run works.
 - **No move log.** When an issue entered its column is kept; time spent in earlier ones is not.
 - **No named outputs across workflows.** `{handover}` is the only word one column's run hands the

@@ -304,9 +304,9 @@ Where a setting lives is decided by whose it is; what it means stays in its feat
 | A project's board | Projects, the *Board* box | `board.toml` beside `project.toml` ([board.md](board.md#setting-it-up)) | `crates/core/src/board/file.rs` |
 | A credential, such as a bot token | its connection's | its own owner-only file, or an environment variable; never `onehand.toml`, which settings write into and people paste into reports | `crates/core/src/config/secret.rs` |
 
-- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting and
-  has no page.
+- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting: no
+  page sets it.
 - A file without the setting still loads, the setting at its default. `onehand.toml` is written
   back as a difference: a person's comments, and keys a newer build wrote, stay.
-- A change shows at once and is saved after, in order; a save that fails puts it back and says so
-  once (`S-04` to `S-06`, saves of one thing).
+- A change shows at once and is saved after, in order, unless a form that writes a file waits on
+  its *Save*; a save that fails puts it back and says so once (`S-04` to `S-06`, saves of one thing).

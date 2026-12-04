@@ -35,7 +35,8 @@ and each module's header says how it is built.
 |---|---|---|
 | Title bar, command palette | [screens.md#title-bar](docs/screens.md#title-bar) | `crates/app/src/shell/frame.rs` |
 | Rail | [screens.md#rail](docs/screens.md#rail) | `crates/app/src/rail.rs` |
-| Agent pane header, a prompt's controls | [screens.md#agent-pane-header](docs/screens.md#agent-pane-header) | `crates/app/src/chat/pane/` |
+| Agent pane header | [screens.md#agent-pane-header](docs/screens.md#agent-pane-header) | `crates/app/src/chat/pane/` |
+| A prompt's controls, a fork | [screens.md#a-prompts-controls](docs/screens.md#a-prompts-controls) | `crates/app/src/chat/transcript/user.rs`, `crates/app/src/shell/fork.rs` |
 | Transcript | [DESIGN.md#transcript](DESIGN.md#transcript) | `crates/app/src/chat/transcript.rs`, `crates/core/src/chat/model.rs` |
 | Composer, pinned cards | [screens.md#composer](docs/screens.md#composer) | `crates/app/src/chat/composer.rs`, `crates/core/src/chat/drive.rs` |
 | Workbench modes, terminal dock | [screens.md#docks](docs/screens.md#docks), [terminal rule](.claude/rules/terminal.md) | `crates/app/src/workbench/`, `crates/app/src/terminal.rs` |
@@ -43,15 +44,15 @@ and each module's header says how it is built.
 | A setting, new or changed | [screens.md#settings](docs/screens.md#settings) | `crates/app/src/settings.rs`, `crates/core/src/config.rs` |
 | Keys | [ui-patterns.md#keys-and-focus](docs/ui-patterns.md#keys-and-focus) | `crates/app/src/keymap.rs` |
 | Colour, type, sizes | [DESIGN.md#type-space-and-shape](DESIGN.md#type-space-and-shape), [#colour-and-state](DESIGN.md#colour-and-state) | `crates/ui/src/tokens.rs`, `crates/ui/src/palette/setup.rs` |
-| Tasks, Retry and Resume | [tasks.md#retry-and-resume](docs/tasks.md#retry-and-resume) | `crates/app/src/shell/retry.rs`, `crates/core/src/task.rs` |
+| Tasks; Retry and Resume | [tasks.md](docs/tasks.md#what-a-person-gets); [#retry-and-resume](docs/tasks.md#retry-and-resume) | `crates/app/src/shell/retry.rs`, `crates/core/src/task.rs` |
 | A run, the workflow engine | [workflows.md#the-engine](docs/workflows.md#the-engine) | `crates/core/src/workflow/run.rs`, `crates/core/src/task/drive.rs` |
 | Board | [board.md](docs/board.md) | `crates/core/src/board/drive.rs` |
 | Schedules | [schedules.md](docs/schedules.md) | `crates/core/src/schedule.rs` |
 | Hosts, routed builds | [hosts.md](docs/hosts.md) | `crates/core/src/host/`, `crates/host/src/` |
 | onehand's tools, the socket | [control.md#the-tools](docs/control.md#the-tools) | `crates/core/src/control/catalogue.rs` |
 | Agents' config | [agents.md#the-config](docs/agents.md#the-config) | `crates/core/src/config/agent.rs` |
-| Issues | [screens.md#docks](docs/screens.md#docks) | `crates/issues/src/`, `crates/core/src/issues/` |
-| Remote bridge, Telegram | [screens.md#settings](docs/screens.md#settings) (Connections) | `crates/core/src/remote/`, `crates/telegram/src/` |
+| Issues: the tab, the page | [screens.md#docks](docs/screens.md#docks), [#pages-without-a-session](docs/screens.md#pages-without-a-session) | `crates/issues/src/`, `crates/app/src/shell/issues_page.rs`, `crates/core/src/issues/` |
+| Remote bridge, Telegram | its settings: [screens.md#settings](docs/screens.md#settings) (Connections); its behaviour has no document yet | `crates/core/src/remote/`, `crates/telegram/src/` |
 
 Everything else keeps its reasons in comments beside its code, starting from each module's
 header; `crates/app/src/lib.rs` and `crates/core/src/lib.rs` list the modules.

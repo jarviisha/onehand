@@ -13,9 +13,11 @@
 use super::{documents, sources_under};
 use std::collections::{HashMap, HashSet};
 
-/// The parts of a document's path whose files are history or archives, or
-/// not this repository's prose.
-const NOT_ROUTES: [&str; 5] = [
+/// The parts of a document's path whose files are history or archives, not
+/// this repository's prose, or another checkout of it (an agent's worktree
+/// holds every document again, each rule id defined a second time).
+const NOT_ROUTES: [&str; 6] = [
+    "/.claude/worktrees/",
     "/CHANGELOG.md",
     "/.superpowers/",
     "/assets/",
@@ -30,12 +32,25 @@ const WORKSPACE_PATHS: [&str; 5] = ["crates/", "docs/", "vendor/", ".claude/", "
 /// checkout: git keeps no empty folder.
 const MAY_BE_EMPTY: [&str; 1] = ["docs/proposals/"];
 
+/// Whether the document at `path` is held to its routes.
+fn is_route(path: &str) -> bool {
+    !NOT_ROUTES.iter().any(|skip| path.contains(skip))
+}
+
+#[test]
+fn only_this_checkouts_own_documents_are_held() {
+    assert!(is_route("/repo/docs/tasks.md"));
+    assert!(is_route("/repo/.claude/skills/ui/SKILL.md"));
+    assert!(!is_route("/repo/CHANGELOG.md"));
+    assert!(!is_route("/repo/.claude/worktrees/agent-1/docs/tasks.md"));
+}
+
 /// The documents read here, as (path relative to the workspace, text).
 fn scanned() -> Vec<(String, String)> {
     let root = super::workspace_root().display().to_string();
     documents()
         .into_iter()
-        .filter(|(path, _)| !NOT_ROUTES.iter().any(|skip| path.contains(skip)))
+        .filter(|(path, _)| is_route(path))
         .map(|(path, text)| {
             let rel = path
                 .strip_prefix(&root)
@@ -240,7 +255,6 @@ fn every_relative_link_and_anchor_resolves() {
                     dead.push(format!("{path}:{n}: {target} (no file)"));
                 } else if !anchor.is_empty()
                     && file.ends_with(".md")
-                    && !anchor.starts_with('L')
                     && offered
                         .get(file.as_str())
                         .is_some_and(|found| !found.contains(anchor))
