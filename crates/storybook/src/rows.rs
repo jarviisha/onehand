@@ -2,14 +2,14 @@
 //! states each one has.
 
 use crate::frame::{Handles, Part};
+use crate::layout::{frame, page, section, state};
 use crate::sample::{SHORT, WIDE};
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    Styled as _, div,
 };
 use onehand_ui::{
-    Layout as _, Press, RowAct, cut_name, fold_row, lead_row, meta_line, named_row, pick_row,
-    tree_row,
+    Layout as _, Press, RowAct, cut_name, fold_row, lead_row, named_row, pick_row, tree_row,
 };
 use std::rc::Rc;
 
@@ -125,27 +125,32 @@ const ROWS: [Part; 5] = [
     Part::TreeRow,
 ];
 
-/// Every row builder in every case, one group per case, in a column `WIDE`
-/// wide.
+/// Each row builder in a section of its own: its default first, then each
+/// state it has, every sample `WIDE` wide so they compare down one edge.
 pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
-    let groups = Case::ALL.iter().map(|&case| {
-        let drawn = ROWS.iter().map(|&part| {
+    let sections = ROWS.iter().map(|&part| {
+        let states = Case::ALL.iter().filter_map(|&case| {
             let key = format!("rows-{case:?}");
-            match row(part, &key, SHORT, case, handles, cx) {
-                Some(row) => row,
-                None => meta_line(format!("{}: has no such state", part.label()), cx),
-            }
+            let sample = row(part, &key, SHORT, case, handles, cx)?;
+            let marked = format!("{key}-{}-sample", part.label());
+            let sample = div()
+                .debug_selector(move || marked.clone())
+                .w(WIDE)
+                .child(sample);
+            Some(state(case.label(), frame(sample, cx), cx))
         });
-        div()
-            .v_flex()
-            .gap_1()
-            .child(meta_line(case.label(), cx))
-            .children(drawn)
+        section(
+            part.label(),
+            part.role(),
+            div().v_flex().gap_3().children(states),
+            cx,
+        )
     });
-    div()
-        .id("rows")
-        .size_full()
-        .overflow_y_scroll()
-        .child(div().v_flex().w(WIDE).gap_6().p_4().children(groups))
-        .into_any_element()
+    page(
+        "rows",
+        "Rows",
+        "Each row builder with the same name: its default first, then each state it has",
+        div().v_flex().gap_10().children(sections),
+        cx,
+    )
 }

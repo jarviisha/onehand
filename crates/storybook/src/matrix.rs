@@ -9,11 +9,12 @@
 //! in a plain box.
 
 use crate::frame::{Handles, Part};
+use crate::layout::{frame, heading, section, unframed};
 use crate::rows::{Case, row};
 use crate::sample::{
     DOCK_NARROWEST, DOCK_WIDE, NARROW, PAGE_NARROWEST, SHORT, WIDE, unbroken, words,
 };
-use crate::strips::{head, tabs};
+use crate::strips::{head, issue_tabs};
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, Rems,
     ScrollHandle, StatefulInteractiveElement as _, Styled as _, div,
@@ -84,7 +85,7 @@ fn content(
         Part::PageHead => {
             head(key, &title, case, cx).map(|head| page_top(None, [head]).into_any_element())
         }
-        Part::TabChip => Some(tabs(key, &title, cx)),
+        Part::TabChip => Some(issue_tabs(key, &title, cx)),
         _ => row(part, key, &title, case, handles, cx),
     }
 }
@@ -110,7 +111,8 @@ fn place(part: Part) -> &'static str {
     }
 }
 
-/// One cell: `part` in `column`, `width` wide whatever its zoom.
+/// One cell: `part` in `column`, `width` wide whatever its zoom, or `None`
+/// where the part has no such case.
 fn cell(
     part: Part,
     column: Column,
@@ -118,14 +120,9 @@ fn cell(
     percent: u32,
     handles: &Handles,
     cx: &App,
-) -> AnyElement {
+) -> Option<AnyElement> {
     let key = format!("cell-{}-{column:?}-{band}-{percent}", part.label());
-    let drawn = match content(part, column, &key, handles, cx) {
-        Some(drawn) => Zoom::at(percent as f32 / 100.)
-            .scale(drawn)
-            .into_any_element(),
-        None => meta_line("This part has no such state", cx),
-    };
+    let drawn = Zoom::at(percent as f32 / 100.).scale(content(part, column, &key, handles, cx)?);
     let sample = format!("{key}-sample");
     let drawn = div().debug_selector(move || sample.clone()).child(drawn);
     div()
@@ -135,44 +132,80 @@ fn cell(
         .overflow_hidden()
         .child(drawn)
         .into_any_element()
+        .into()
 }
 
 /// `part` in every column, at a wide and a narrow width, each at 100% and
-/// 150%.
+/// 150%: one section per band, its width and zoom in its name, the columns'
+/// names in a row of their own over framed cells.
 pub(crate) fn matrix(part: Part, handles: &Handles, scroll: &ScrollHandle, cx: &App) -> AnyElement {
     let (wide, narrow) = widths(part);
     let bands = [("wide", wide), ("narrow", narrow)]
         .into_iter()
         .flat_map(|band| [100, 150].into_iter().map(move |percent| (band, percent)));
     let bands = bands.map(|(band, percent)| {
-        let cells = Column::ALL
-            .iter()
-            .map(|&column| cell(part, column, band, percent, handles, cx));
-        // The columns' names in a row of their own, each as wide as its
-        // cells: a name that wraps lowers the whole row, never one sample.
-        let names = Column::ALL.iter().map(|&column| {
-            div()
-                .flex_none()
-                .w(band.1)
-                .child(meta_line(column.label(), cx))
+        let cells = Column::ALL.iter().map(|&column| {
+            match cell(part, column, band, percent, handles, cx) {
+                Some(cell) => frame(cell, cx),
+                // Words of the storybook's own, never framed as a sample.
+                None => unframed(
+                    div()
+                        .w(band.1)
+                        .child(meta_line("This part has no such state", cx)),
+                    cx,
+                ),
+            }
         });
+        // The columns' names in a row of their own, each as wide as its cell
+        // and edged as it is, unseen, so each name stands over its cell: a
+        // name that wraps lowers the whole row, never one sample.
+        let names = Column::ALL.iter().map(|&column| {
+            let marked = format!("name-{column:?}-{}-{percent}", band.0);
+            unframed(
+                div()
+                    .debug_selector(move || marked.clone())
+                    .w(band.1)
+                    .child(meta_line(column.label(), cx)),
+                cx,
+            )
+        });
+        let title = format!(
+            "{} {} · {} rem · zoom {percent}%",
+            match band.0 {
+                "wide" => "Widest",
+                _ => "Narrowest",
+            },
+            place(part),
+            band.1.0,
+        );
         div()
             .v_flex()
             .gap_2()
-            .child(meta_line(
-                format!(
-                    "{} {}, zoom {percent}%",
-                    match band.0 {
-                        "wide" => "Widest",
-                        _ => "Narrowest",
-                    },
-                    place(part)
-                ),
-                cx,
-            ))
-            .child(div().h_flex().items_start().gap_6().children(names))
-            .child(div().h_flex().items_start().gap_6().children(cells))
+            .child(div().font_medium().child(title))
+            .child(div().h_flex().items_start().gap_4().children(names))
+            .child(div().h_flex().items_start().gap_4().children(cells))
     });
+    let grid = div()
+        .flex_none()
+        // Centred while the grid is narrower than the room; wider, the
+        // margins give out and it starts at its first column, where a centred
+        // grid would push its first columns out of the scroll's reach.
+        .mx_auto()
+        .v_flex()
+        .gap_10()
+        .px_8()
+        .py_6()
+        .child(heading(
+            "Strain matrix",
+            "Each column a hard case, each band a width and a zoom; a cell keeps its width and cuts what runs past it",
+            cx,
+        ))
+        .child(section(
+            part.label(),
+            part.role(),
+            div().v_flex().gap_10().children(bands),
+            cx,
+        ));
     // A row, not a column, and the grid not stretched: a stretched child is
     // exactly the box's width, which leaves nothing to scroll to sideways.
     // The gutters keep the last cells clear of the bars.
@@ -185,7 +218,7 @@ pub(crate) fn matrix(part: Part, handles: &Handles, scroll: &ScrollHandle, cx: &
         .pb(SCROLLBAR_W)
         .overflow_scroll()
         .track_scroll(scroll)
-        .child(div().flex_none().v_flex().gap_8().p_4().children(bands));
+        .child(grid);
     div()
         .id("matrix-frame")
         .relative()

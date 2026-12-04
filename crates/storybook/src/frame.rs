@@ -68,6 +68,27 @@ impl Part {
     }
 }
 
+impl Part {
+    /// What the part is for, in the words its builder's own comment uses.
+    pub(crate) fn role(self) -> &'static str {
+        match self {
+            Part::NamedRow => {
+                "A row naming one thing a page lists: its title over its lines, its acts behind a ⋯ or drawn as buttons"
+            }
+            Part::LeadRow => "A row pressed whole, led by a mark or words",
+            Part::FoldRow => "A row that opens what is under it",
+            Part::PickRow => "A row a list's keys pick, beside the list's detail",
+            Part::TreeRow => "A tree's row, as Files and Markdown draw theirs",
+            Part::PageHead => {
+                "A page's head: its name, a line on what it is for, its actions, a hairline under all"
+            }
+            Part::TabChip => {
+                "One tab of an issue's row of tabs: the chosen one on the selected fill, the rest muted"
+            }
+        }
+    }
+}
+
 pub(crate) struct Storybook {
     view: View,
     part: Part,

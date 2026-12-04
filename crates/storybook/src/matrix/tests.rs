@@ -151,3 +151,35 @@ fn each_part_is_strained_at_the_widths_its_place_in_the_app_takes() {
     assert_eq!(super::widths(Part::PageHead), (PAGE_WIDE, PAGE_NARROWEST));
     assert_eq!(super::widths(Part::TabChip), (DOCK_WIDE, DOCK_NARROWEST));
 }
+
+/// Each column's name stands over its cell, to the last column: the frame's
+/// edge around a cell must not push the cells away from their names.
+#[gpui::test]
+fn names_stand_over_their_cells(cx: &mut TestAppContext) {
+    cx.update(setup);
+    let mut built = None;
+    let window = onehand_ui::add_root_window(cx, |_, cx| {
+        let storybook = cx.new(Storybook::new);
+        built = Some(storybook.clone());
+        storybook
+    });
+    let storybook = built.expect("the window was built without the storybook");
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.simulate_resize(size(px(1600.), px(1000.)));
+    storybook.update(cx, |storybook, cx| {
+        storybook.show(View::Matrix, Part::NamedRow, cx)
+    });
+    cx.run_until_parked();
+    for column in [Column::Short, Column::AtWork] {
+        let name = format!("name-{column:?}-narrow-100");
+        let cell = format!("cell-named_row-{column:?}-narrow-100");
+        let name: &'static str = Box::leak(name.into_boxed_str());
+        let cell: &'static str = Box::leak(cell.into_boxed_str());
+        let name = cx.debug_bounds(name).expect("no name").origin.x;
+        let cell = cx.debug_bounds(cell).expect("no cell").origin.x;
+        assert!(
+            (name - cell).abs() <= SLACK,
+            "{column:?}: name at {name:?}, cell at {cell:?}"
+        );
+    }
+}
