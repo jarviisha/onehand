@@ -6,12 +6,9 @@ agent judge earlier work, a command step runs a command in the work, an approval
 person, and the forge steps (push, pull request, status checks) take a worktree's branch to the
 forge. The words are defined in [CONTEXT.md](../CONTEXT.md).
 
-The code is under `crates/core/src/workflow/` (the file, validation, prompts, the engine) and
-`crates/core/src/task/` (tasks, the queue, marks, the run's drive in `task/drive`); the app's
-carrier is `crates/app/src/task/carrier.rs`, the launcher `crates/app/src/shell/workflows.rs`, the
-page `crates/app/src/workflows_page.rs`. Each module's header says how it is built.
-
 ## Workflows
+
+Code: `crates/core/src/workflow/template.rs`, `crates/core/src/workflow/store.rs`, `crates/core/src/workflow/builtin/`, `crates/app/src/workflow.rs`
 
 A workflow is a TOML file:
 
@@ -118,6 +115,8 @@ workflow `<name>` no longer validates*) rather than run it without what it needs
 
 ### A step's agent
 
+Code: `crates/core/src/task/drive/lanes.rs`, `crates/core/src/preflight/settings.rs`, `crates/app/src/workflows_page/step/settings.rs`
+
 An agent step may name `agent = "<name>"` from the agent list; that step then works in a **lane**
 of its own, a session of that agent keyed by the step, not the agent, so two steps naming the same
 agent do not share one and a reviewer never judges work in the context that wrote it. It opens
@@ -148,6 +147,8 @@ The editor's *Agent* picker offers *The run's agent*, which writes no key, then 
 list; one the list no longer holds is shown marked *(not in the agent list)* and kept.
 
 ### Agent settings
+
+Code: `crates/app/src/workflows_page/step/settings.rs`, `crates/core/src/workflow/settings.rs`, `crates/app/src/agent_check.rs`
 
 An agent step may name a `mode` and `options` (config option ids to values), by the agent's own
 ids as it sends them, never the names the composer shows. Nothing is judged at save, since a
@@ -192,6 +193,8 @@ and of two sharing one the first is taken.
 
 ### Import and export
 
+Code: `crates/app/src/workflows_page/actions.rs`, `crates/app/src/workflows_page/grid.rs`, `crates/core/src/control.rs`
+
 *Export…* is in the ⋯ of every readable card and of the editor, shipped ones included, through a
 native save dialog. *Import…* beside *New workflow* picks a `.toml`; one that does not read is
 refused in a notification, one that does opens in the form as a new workflow. Nothing is written
@@ -203,6 +206,8 @@ check, over the person's own file with that id, else into a new one.
 
 ### Step limit
 
+Code: `crates/core/src/workflow/run/room.rs`, `crates/app/src/workflows_page/step.rs`
+
 `limit` on any step, at least 1, caps how many tasks of one project run that step at once; without
 it there is no cap. 0 is refused (*limit is 0: give at least 1, or leave the key out*). The
 editor's *Limit* field beside the label takes the number; one that is not a whole number is a
@@ -210,6 +215,8 @@ problem of the draft, said and not read as no limit. Waiting for room is in
 [The engine](#the-engine).
 
 ### Validation
+
+Code: `crates/core/src/workflow/validate.rs`
 
 Validation runs on every keystroke of the form, before *Save* and before a run starts. It refuses:
 
@@ -234,6 +241,8 @@ Validation runs on every keystroke of the form, before *Save* and before a run s
 
 ### Prompts
 
+Code: `crates/core/src/workflow/prompt.rs`
+
 A variable is `{name}`:
 
 - `{brief}`: the title and details; `{instructions}`;
@@ -254,6 +263,8 @@ there is one; then a horizontal rule, where the work is, the repository-conventi
 one line per gate saying what onehand will check.
 
 ## The engine
+
+Code: `crates/core/src/workflow/run.rs`, `crates/core/src/workflow/run/`, `crates/core/src/workflow/facts.rs`, `crates/core/src/workflow/status_checks.rs`
 
 The engine (`workflow::Run`) is the only place a transition is decided: the run's drive reports
 what happened and gets back the next action. Each report appends a transition to the run's
@@ -334,6 +345,8 @@ history, capped at 200.
   not pass as finished work. **A resume keeps the step's mark**, so work before a restart counts.
 
 ## The run's drive
+
+Code: `crates/app/src/task/carrier.rs`, `crates/core/src/task/drive.rs`, `crates/core/src/task/drive/`, `crates/core/src/task/marks.rs`
 
 The run's drive (`task::drive::RunDrive`) decides in core, with no timer or I/O of its own; the
 app's carrier only carries out its effects and reports back, and every command to a run goes
@@ -416,6 +429,8 @@ through the link that joins it with its session. The rules a contributor meets:
   opened it.*, and *Revise…* refuses in place, keeping the note.
 
 ## Starting, queueing and resuming
+
+Code: `crates/app/src/shell/workflows.rs`, `crates/app/src/workflows_page.rs`, `crates/core/src/preflight.rs`, `crates/app/src/agent_check.rs`, `crates/core/src/task/queue.rs`
 
 The composer's `+` menu and the keymap's `run_workflow` (no default key) open the launcher on the
 project on screen. A checkout workflow starts a session there; a worktree workflow first cuts

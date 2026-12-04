@@ -4,11 +4,11 @@ A project's board lays the issues of its own tracker out as work, across columns
 A column is a person's or runs a workflow on each issue in it. One issue crosses the columns left
 to right with one task, so its worktree, runs and history go with it. A board is set up in the
 project's settings, and only for a project on this machine: a project on a host has none.
-
-Its rules are core's (`board::model`, `board::flow`, `board::line`, `board::offers`), decided by
-`BoardDrive`.
+Its rules are core's, decided by `BoardDrive`.
 
 ## Columns and entries
+
+Code: `crates/core/src/board/model.rs`, `crates/core/src/board/drive/columns.rs`
 
 A board is its columns, in order, between the **Backlog** and **Done**, which are lists of their
 own, not columns.
@@ -31,6 +31,8 @@ own, not columns.
   change that would break this is refused.
 
 ## Starting and moving on
+
+Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`, `crates/core/src/board/flow.rs`, `crates/core/src/board/drive/look.rs`
 
 **A look** decides it all at once over the issues as just read:
 
@@ -94,6 +96,8 @@ it holds a worktree and a place. Step limits only narrow a look, never raise the
 
 ## When a run ends
 
+Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
+
 - **A run's end is the board's** when a workflow column's entry names its task with a run asked
   there; a Retry or Resume from the Tasks page counts too. Any other task's end moves and closes
   nothing.
@@ -114,6 +118,8 @@ it holds a worktree and a place. Step limits only narrow a look, never raise the
 
 ## When it looks
 
+Code: `crates/app/src/board.rs`, `crates/core/src/board/drive/look.rs`, `crates/core/src/board/drive/seen.rs`
+
 When a column, an entry or the team changes or a board is made; a start lands, a board run ends
 done, or a person stops or takes one over; room frees at a step, whoever held it; a task out of
 time comes to rest, or Extend is pressed on one; the tasks are read at boot; and whenever the
@@ -124,6 +130,8 @@ Moves into a person's column or Done need no window; a start goes only while a w
 project. Opening a window does not look ([known-gaps.md](known-gaps.md)).
 
 ## The page
+
+Code: `crates/app/src/board_page.rs`, `crates/app/src/board_page/`, `crates/core/src/board/line.rs`, `crates/core/src/board/offers.rs`
 
 *Board* in a project's dots menu, or the link on the project's page, opens it. Its head says the
 project and team, with *Edit columns* (the project's settings). Columns stand side by side:
@@ -179,6 +187,8 @@ writes nothing; a refused drop says why in a notification.
 
 ## Setting it up
 
+Code: `crates/app/src/settings/projects/board.rs`, `crates/app/src/shell/board_settings.rs`, `crates/app/src/shell/board_columns.rs`, `crates/app/src/workflows_page/board.rs`, `crates/core/src/board/drive/columns.rs`
+
 *Settings ▸ Projects ▸ Board*:
 
 - **Making a board**: with none, a *Workflow* menu of the library (*Board team* is the built-in
@@ -212,6 +222,8 @@ writes nothing; a refused drop says why in a notification.
 
 ## Across the columns
 
+Code: `crates/core/src/board.rs`, `crates/core/src/task/history.rs`, `crates/app/src/task/listing.rs`, `crates/app/src/chat/pane/project_page.rs`
+
 - **A task the board holds** is one a column's entry names: the history cap passes over it and it
   cannot be dismissed. One in Done is history like any other ([tasks.md](tasks.md)).
 - **Handing over**: code goes by the task's worktree; words by one prompt variable, `{handover}`,
@@ -228,6 +240,8 @@ writes nothing; a refused drop says why in a notification.
   Entering Done or leaving the board removes nothing.
 
 ## What is kept
+
+Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates/core/src/board/drive/seen.rs`
 
 - **`board.toml`**, beside the project's `project.toml`, holds the board whole: `schema_version`
   (4), `team`, columns with their entries in order, the Backlog, and Done. *Remove the board…*

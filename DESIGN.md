@@ -70,6 +70,8 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
 
 ## Layout
 
+Code: `crates/app/src/shell.rs`, `crates/app/src/shell/render.rs`, `crates/app/src/shell/frame.rs`, `crates/app/src/shell/workbench_slot.rs`, `crates/core/src/config/workspace.rs`
+
 One window hosts one workspace. The title bar and the rail stand on the window's fill, unboxed.
 Every other region is a box of its own on that fill (T-15): the agent pane and the Workbench side
 by side, the Workbench the right half of a split in the `DockArea`'s centre, and under both,
@@ -137,6 +139,8 @@ The regions, and nothing else; what each holds, in what order, and where it lead
   Transient status goes in a toast; modals are `Dialog`s.
 
 ## Transcript
+
+Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `crates/app/src/chat/viewport.rs`, `crates/core/src/chat/model.rs`, `crates/core/src/chat/steps.rs`
 
 - **Two sides.** The user's prompt is the library's `Muted` bubble at the right edge, cut at ten
   lines under a fade with *Show all N lines*. Everything the agent produces starts on one shared
@@ -486,6 +490,8 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - Checked by: test `a_segment_pick_is_raised_off_its_track`.
 
 ## Components
+
+Code: `crates/ui/`
 
 #### C-01 Draw with `onehand_ui` before building
 

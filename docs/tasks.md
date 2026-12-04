@@ -1,10 +1,11 @@
 # Tasks
 
 The Tasks page and the task model behind it, as built. [workflows.md](workflows.md) holds the
-engine and the run's drive. The code is `crates/core/src/task/` and `crates/app/src/task/`; each
-module's header says how it is built.
+engine and the run's drive.
 
 ## What a person gets
+
+Code: `crates/app/src/tasks_page.rs`, `crates/app/src/task/listing.rs`, `crates/core/src/task.rs`, `crates/core/src/task/history.rs`
 
 One page answering what is running, what needs me, and what has finished.
 
@@ -45,6 +46,8 @@ One page answering what is running, what needs me, and what has finished.
   ones were removed since onehand started. A task past the cap loses its file and its marks.
 
 ### A task and its issue
+
+Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crates/app/src/shell/start_task.rs`, `crates/app/src/shell/issue_work.rs`, `crates/app/src/task/place.rs`
 
 - **A task keeps the issue it was started on**, by project and the project's issue number: a
   board's start, the `start_issue` tool and *Start task…* name it (an older board task names it
@@ -92,6 +95,8 @@ One page answering what is running, what needs me, and what has finished.
 
 ### The task detail
 
+Code: `crates/app/src/tasks_page/detail.rs`, `crates/app/src/tasks_page/detail/visits.rs`, `crates/app/src/task/approval.rs`, `crates/core/src/task/work.rs`
+
 It opens in place of the boxes when a row's text is pressed, read as a page at the prose width:
 
 - **a trail**: *Tasks* to go back (Esc too) › the project › the row's name, as a breadcrumb, then
@@ -131,6 +136,8 @@ worktree, or its project once the worktree is gone; meanwhile the detail says so
 
 ### Removing a worktree
 
+Code: `crates/app/src/shell/cleanup.rs`, `crates/core/src/task/tasks/cleanup.rs`, `crates/core/src/worktree/removal.rs`
+
 **Worktrees are never removed unasked**: one may hold unpushed commits. Once its pull request reads
 merged, *Remove worktree…* opens a modal naming the folder and branch in the danger tint, judged
 when it opens and again on *Remove*. It refuses, listing every reason, while the forge cannot be
@@ -145,6 +152,8 @@ on the task, so nothing offers it again; the marks stay until the history cap dr
 waits wherever it is drawn while its action is under way.
 
 ## The model
+
+Code: `crates/core/src/task.rs`, `crates/core/src/workflow/run/visits.rs`, `crates/core/src/task/files.rs`
 
 ```
 Task ──< Run ──< Step visit
@@ -190,6 +199,8 @@ Task ──< Run ──< Step visit
 
 ### The life of a task
 
+Code: `crates/app/src/task/place.rs`, `crates/core/src/task/tasks.rs`, `crates/core/src/task/tasks/place.rs`, `crates/core/src/task/queue.rs`
+
 ```mermaid
 stateDiagram-v2
     [*] --> Queued: started
@@ -230,6 +241,8 @@ when room frees ([workflows.md](workflows.md#the-engine)).
 under *Needs attention*, waiting for Resume.
 
 ### Retry and Resume
+
+Code: `crates/app/src/shell/retry.rs`, `crates/core/src/workflow/run/retry.rs`, `crates/core/src/workflow/run/handover.rs`, `crates/core/src/task/tasks.rs`, `crates/core/src/preflight.rs`
 
 **A next run** is a board's: a task whose issue enters another of its board's workflow columns gets
 a new run of that column's workflow, on the same place, at the first step, carrying only what the
@@ -298,6 +311,8 @@ defaulting to that start, or to the first step when the last run got to the end.
 says where the pick starts, why, and how many answers it carries; only steps before it carry.
 
 ## On disk
+
+Code: `crates/core/src/instance.rs`, `crates/core/src/task/files.rs`, `crates/core/src/workflow/store.rs`
 
 ```
 <config_dir>/onehand/

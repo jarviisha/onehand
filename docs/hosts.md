@@ -11,6 +11,8 @@ the check command) runs on it. See *What a host project does not do*.
 
 ## A host
 
+Code: `crates/core/src/host/ssh.rs`, `crates/core/src/host/client/install.rs`
+
 - **Named as `ssh` names it:** an alias from `~/.ssh/config`, or `user@machine`, as typed. `ssh`
   runs with `BatchMode` (a password prompt fails at once rather than wait on nobody) and
   keepalives that notice a host gone.
@@ -20,6 +22,8 @@ the check command) runs on it. See *What a host project does not do*.
   else: *<host> is not a machine this build runs on: …*.
 
 ## Declared hosts
+
+Code: `crates/core/src/config/host.rs`, `crates/core/src/host/probe.rs`, `crates/app/src/settings/hosts.rs`
 
 A person declares a host once, for every workspace; a project then names it.
 
@@ -49,6 +53,8 @@ A person declares a host once, for every workspace; a project then names it.
   connection made before the host was declared so is not handed out again.
 
 ## Builds on a host
+
+Code: `crates/core/src/host/build.rs`, `crates/core/src/host/build/`, `crates/core/src/project/drive.rs`, `crates/app/src/shell/build_hosts.rs`, `crates/app/src/settings/projects.rs`
 
 A project whose sessions run here can run a command on a host and bring back what it built. It
 needs no host service, only the person's ssh, `git` and `tar`, so a build-only host does it too.
@@ -124,6 +130,8 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
 
 ## Routed builds
 
+Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/drive.rs`, `crates/core/src/project/drive/routes.rs`, `crates/app/src/shell/routes.rs`, `crates/app/src/settings/projects/routes.rs`
+
 An agent onehand started runs a project's build command on the project's build host without being
 told: its `cargo build` goes through a shim to the running onehand, which builds it on the host the
 project picked and hands back its lines and exit code. The agent sees its command and one line
@@ -147,6 +155,8 @@ saying where it ran. A workflow's command step, the check command included, runs
   undeclared host is taken for Linux. A project on a host, or offloaded, routes nothing.
 
 ### The shim
+
+Code: `crates/core/src/host/route/shim.rs`, `crates/core/src/host/route/bypass.rs`, `crates/core/src/acp/client/bypass.rs`, `crates/io/src/acp.rs`
 
 - **One script per routed program** under `route-shims/` in the config directory, naming this
   instance's own binary and socket, so a `make dev` build and the installed one never cross. A shim
@@ -174,6 +184,8 @@ saying where it ran. A workflow's command step, the check command included, runs
   real program; found nowhere, *onehand: <program>: command not found*, exit 127.
 
 ### When a command goes to the host
+
+Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/call.rs`, `crates/io/src/socket.rs`
 
 Anything short of a clear route runs here, saying nothing (order in `crates/core/src/host/route.rs`):
 the folder belongs to a project onehand keeps, builds on hosts is on, the pick is still routable,
@@ -210,6 +222,8 @@ and the command matches a route. Then:
 
 ## The host service
 
+Code: `crates/host/src/main.rs`, `crates/host/src/serve.rs`, `crates/host/src/attach.rs`, `crates/core/src/host/client/install.rs`
+
 - **The binary is `onehand-host` beside onehand's own.** The release tarball ships both; `make
   dev` and `make showcase` build it first. Missing: *onehand-host is not beside onehand; build it
   with `cargo build -p onehand-host`*.
@@ -220,6 +234,8 @@ and the command matches a route. Then:
   `onehand-host attach` over ssh, which starts the service when none runs.
 
 ## Attach and detach
+
+Code: `crates/app/src/hosts.rs`, `crates/core/src/host/drive.rs`, `crates/core/src/host/client/attach.rs`, `crates/io/src/host.rs`, `crates/app/src/shell/host_end.rs`
 
 - **One attach per host for the whole process**, shared by every window, project and session on
   it (`crates/core/src/host/drive.rs`). Made on first use (a host project's page, a host session or
@@ -265,6 +281,8 @@ and the command matches a route. Then:
 
 ## Service builds and the restart offer
 
+Code: `crates/core/src/host/client/attach.rs`, `crates/core/src/host/drive/waits.rs`, `crates/core/src/host/waits.rs`, `crates/app/src/shell/host_project.rs`, `crates/app/src/dialogs/host_project.rs`
+
 A service build is which copy of the host service a host runs (not *Builds on a host*). Every
 attach compares them:
 
@@ -295,6 +313,8 @@ attach compares them:
   on *The host service stopped while this session was running*.
 
 ## Adding a host project
+
+Code: `crates/app/src/dialogs/host_project.rs`, `crates/app/src/shell/host_project.rs`, `crates/app/src/shell/host_project/browse.rs`, `crates/core/src/host/sshconf.rs`, `crates/app/src/hosts.rs`
 
 - **From the rail:** *Add a project on a host…*, under *Add project…*: *Host* (*An alias from your
   SSH config, or user@machine*) and *Folder* (*The project's folder on that host, from /*). *Add*
@@ -334,6 +354,8 @@ attach compares them:
 
 ## Sessions
 
+Code: `crates/core/src/host/session.rs`, `crates/core/src/host/client.rs`, `crates/app/src/chat/pane/project_page/host.rs`, `crates/host/src/hub.rs`
+
 - **A new session on a host project opens on the host.** The agent's spec goes with its `env`
   cleared (a laptop variable names a laptop path or a secret); the host resolves the agent on its
   own PATH and account. Whatever an open runs into is prefixed *On <host>:*. No warm adapter.
@@ -365,6 +387,8 @@ attach compares them:
 
 ## The permission bypass
 
+Code: `crates/host/src/hub.rs`, `crates/core/src/host/wire.rs`, `crates/app/src/chat/pane/project_page/host.rs`
+
 A session left alone on a host does not stand still on a card: while a folder's switch is on, the
 host service answers every card its sessions park.
 
@@ -390,6 +414,8 @@ host service answers every card its sessions park.
 
 ## The journal and replay
 
+Code: `crates/core/src/host/journal.rs`, `crates/host/src/hub.rs`, `crates/core/src/host/client.rs`
+
 - **One JSON line per entry**, `{"at":<unix seconds>,"entry":…}`, append-only: everything shaping
   the transcript, in the host's order. An old line without a time reads `at` 0.
 - **A watch replays, then goes live**, with no gap or duplicate, from where the laptop's copy ends.
@@ -397,6 +423,8 @@ host service answers every card its sessions park.
 - **Times come with the replay**, and live; a prompt typed here is stamped with this clock.
 
 ## The laptop's copy
+
+Code: `crates/core/src/host/copy.rs`
 
 The laptop keeps each host session's journal, so a host away can be read and a watch fetches only
 what the copy lacks (`crates/core/src/host/copy.rs`).
@@ -410,6 +438,8 @@ what the copy lacks (`crates/core/src/host/copy.rs`).
 - **Never pruned;** see [known-gaps.md](known-gaps.md).
 
 ## Files and git status
+
+Code: `crates/core/src/disk.rs`, `crates/core/src/host/client/files.rs`, `crates/host/src/files.rs`, `crates/app/src/shell/roots.rs`, `crates/app/src/shell/git_sweep.rs`
 
 - **One seam, `Disk`:** the Files view, editor and git sweep read this machine's disk or a host's
   through it, unaware which. The host answers file calls off its stream loop, so a slow one holds
@@ -432,6 +462,8 @@ what the copy lacks (`crates/core/src/host/copy.rs`).
   rail's, opening the host's terminals.
 
 ## Terminals
+
+Code: `crates/app/src/terminal/host.rs`, `crates/core/src/host/client/terms.rs`, `crates/host/src/terms.rs`, `crates/app/src/terminal.rs`
 
 - **The host runs the shell:** `$SHELL -l` (or `/bin/sh -l`) in the project's folder, with
   `TERM=xterm-256color`, `COLORTERM=truecolor` and the service's login `PATH`; the dock draws it.
@@ -463,6 +495,8 @@ what the copy lacks (`crates/core/src/host/copy.rs`).
 - **The Telegram bridge** reaches only sessions whose project runs here.
 
 ## Offloaded projects
+
+Code: `crates/core/src/host/offload.rs`, `crates/core/src/host/offload/`, `crates/app/src/offload.rs`, `crates/app/src/shell/offload.rs`, `crates/host/src/hub/`
 
 A folder on this machine whose sessions run on a host, against a copy the host keeps, its
 **mirror**. Its tree, editor, terminal and git stay this machine's.

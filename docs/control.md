@@ -10,6 +10,8 @@ The one exception is `review_verdict`, which answers only the review asked of th
 
 ## The socket
 
+Code: `crates/core/src/instance.rs`, `crates/app/src/instance.rs`, `crates/io/src/socket.rs`, `crates/core/src/control/drive.rs`
+
 - **Bound by the holder of `instance.lock`** (one per config directory), as it takes the lock and
   before GPUI starts; served once GPUI is up, a launch in between waiting in the backlog. Holding
   the lock proves no other process owns it, so a stale file is removed first. A process without
@@ -27,6 +29,8 @@ The one exception is `review_verdict`, which answers only the review asked of th
 
 ## A second launch
 
+Code: `crates/app/src/main.rs`, `crates/app/src/instance.rs`, `crates/core/src/instance.rs`
+
 `main` takes the lock right after `--version`. When another process holds it, the launch sends
 `{"jsonrpc":"2.0","id":1,"method":"onehand/open","params":{"path":"/abs/path"}}` (its first
 argument made absolute; none, no `path`), waits up to five seconds, and exits.
@@ -40,6 +44,8 @@ argument made absolute; none, no `path`), waits up to five seconds, and exits.
 | nobody on the socket | (an older build, or one that could not bind) | `onehand is already running on <dir>`, exit 1 |
 
 ## A routed command
+
+Code: `crates/core/src/host/route/call.rs`, `crates/io/src/socket.rs`
 
 A shim on an agent's `PATH` ([hosts.md](hosts.md#routed-builds)) sends one `onehand/route` line
 (`program`, `args`, `cwd`) and nothing after. The process streams `onehand/line` notifications
@@ -55,6 +61,8 @@ shim runs itself. The wire's details are in `crates/core/src/host/route/call.rs`
   reads the host's standing during a long build.
 
 ## The MCP conversation
+
+Code: `crates/core/src/control.rs`, `crates/core/src/control/calls.rs`, `crates/io/src/socket.rs`, `crates/app/src/control.rs`
 
 - **Tools only:** `initialize`, `ping`, `tools/list`, `tools/call`; anything else `-32601`; a
   notification is not answered.
@@ -74,6 +82,8 @@ shim runs itself. The wire's details are in `crates/core/src/host/route/call.rs`
   until it registers.
 
 ## The tools
+
+Code: `crates/core/src/control/catalogue.rs`, `crates/core/src/control/calls.rs`, `crates/app/src/control.rs`, `crates/app/src/control/start.rs`, `crates/app/src/control/workers.rs`
 
 | Tool | Input | Does, and answers |
 |---|---|---|
@@ -115,11 +125,15 @@ answered in words, "or why not".
 
 ## Outside control
 
+Code: `crates/core/src/control/link.rs`, `crates/app/src/settings/pages.rs`
+
 Settings ▸ Connections, *Outside control*: off by default, `control.outside` in `onehand.toml`. The
 section names the socket's path and what a program may and may never do. A change holds at once,
 for connected clients too; a write that fails puts it back and says so.
 
 ## A session's agent
+
+Code: `crates/core/src/control.rs`, `crates/core/src/control/drive.rs`, `crates/app/src/main.rs`, `crates/app/src/chat/composer/presentation.rs`
 
 - **Every session's agent is given onehand as one stdio MCP server**, in `session/new` and
   `session/load`: `onehand --mcp-proxy <socket> <token>`, run before the instance lock, which
@@ -147,6 +161,8 @@ for connected clients too; a write that fails puts it back and says so.
   fifth `open_session` or `open_worker` is refused, naming the four.
 
 ## A worker
+
+Code: `crates/core/src/control/drive.rs`, `crates/core/src/control/`, `crates/app/src/control/workers.rs`, `crates/app/src/control/keeping.rs`, `crates/app/src/shell/workers.rs`
 
 What a session's agent (its *lead*) opens with `open_worker`: a session working a job for it,
 followed and given turns. A session the person should hold is opened with `open_session`, and
