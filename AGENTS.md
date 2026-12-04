@@ -90,6 +90,7 @@ Availability does not authorize a skill's side effects.
 cargo run --bin onehand [-- /path]  # the app; the arg seeds the workspace's first project
 make dev [ROOT=/path]            # a debug build beside the app in use, data root ~/onehand-dev
 make showcase                    # the app on scratch projects + the Mock UI agent, data root ~/onehand-showcase
+make storybook                   # onehand_ui's parts side by side and under strain, in a window of their own
 cargo check                      # fast type-check
 cargo test                       # everything; `cargo test <substring>` for one test
 cargo test -p onehand-core       # core only (fast, no GUI)
@@ -133,6 +134,7 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
 | `crates/core` | `onehand-core` | GUI-free logic: config, workspace tree, ACP client, chat model, remote bridge, connectors, issues, the Editor's files, Claude Code's plugin command line, git status, worktrees, the workflow engine, tasks, the Workbench mode contract's GUI-free half (`workbench`) |
 | `crates/ui` | `onehand-ui` | what every crate draws with, and the one crate that depends on gpui-component: onehand's own types for every part (`Action`, `TextBox`, `Menu`, `Icon`, `Palette`, `Dock`, `Markdown`, …), the role builders (`named_row`, `lead_row`, `page_head`, …), the overlays, the shared sizes |
 | `crates/workbench` | `onehand-workbench` | how a Workbench mode is mounted in GPUI: `WorkbenchMode`, `Asker`, re-exporting core's `WorkbenchModeSpec`, `ModeId`, `Request` (what the panel tells its modes) and `Ask` (what a mode asks of the panel) |
+| `crates/storybook` | `onehand-storybook` | the owner's window onto `onehand_ui`: rows, heads and strips side by side, and one part at a time as a strain matrix (long names, narrow, 150%); plain samples, no app, model or drive; opened by `make storybook` |
 | `crates/terminal-ui` | `onehand-terminal-ui` | PTY/grid ownership shared by the terminal dock and Neovim |
 | `crates/editor`, `files`, `markdown`, `neovim`, `issues`, `claude-plugins` | `onehand-<name>` | the Workbench modes, one crate each (Files lives inside Editor; `claude-plugins` is the Plugins mode, which manages Claude Code's plugins); composed in `crates/app/src/features.rs` |
 | `crates/host` | `onehand-host` | the service that runs sessions on a host reached over SSH; built from core alone, never links GPUI |
@@ -215,7 +217,8 @@ ACP_CMD="node crates/core/examples/mock_ask_agent.js" cargo run -p onehand-core 
   `foo/bar.rs`). Tests move to `foo/tests.rs` first. Split in the PR that would cross the line;
   never mid-thought.
 - **The agent does not run the app; the owner looks.** The agent never opens the owner's app or
-  desktop, and starts no GUI, headless session, screenshot or picture review of its own. It runs
+  desktop, and starts no GUI, headless session, screenshot or picture review of its own; the
+  storybook is a GUI like the app, so this holds for it too: only its tests run. It runs
   the build, lints and tests, and hands the owner what to open and look at, as the `ui` skill says.
   `/drive` runs only when the owner explicitly asks.
 

@@ -161,12 +161,14 @@ not wait for the answer to finish; when the owner reports a problem, the author 
 
 - **Changed**: what the change does, in a few lines, and the rules it touches, by id.
 - **Checked**: the checks run with their results, and what no test here holds.
-- **To open**: `make dev` or `make showcase` (with `ROOT=` where a project is needed), and the
-  branch or worktree.
+- **To open**: `make dev` or `make showcase` (with `ROOT=` where a project is needed), or
+  `make storybook` for a part of `crates/ui`, and the branch or worktree.
 - **To look at**: the view and a few concrete cases tied to the change: both palettes, the
   narrowest and a wide container, a zoom other than 100%, the longest names, an empty list and
   one past its cap, a hover, the keyboard on a row, each state it touches, and each rule checked
-  by *look* it touches.
+  by *look* it touches. A change to a `crates/ui` builder names the exact path in the
+  storybook, down to the cell and what to see in it, e.g. *`make storybook` → Strain matrix →
+  `named_row` → narrow, 150%, unbroken name: the text axis, the clipping and the trailing act*.
 - **Not yet looked at by the owner.** Said as such until the owner answers.
 
 The pull request carries the same, without paths under `/tmp`.
