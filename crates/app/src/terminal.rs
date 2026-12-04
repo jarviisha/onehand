@@ -657,6 +657,9 @@ impl TerminalPanel {
         // shell map, and it is the one case with nothing for a strip to sit
         // over: no project means no shell to start and nowhere to start it.
         if self.root.is_none() {
+            // Asked all the same, so an attach line that showed is known to
+            // have ended.
+            let _ = self.host_said(cx);
             return onehand_ui::hint("No project selected", cx);
         }
 
@@ -676,6 +679,10 @@ impl TerminalPanel {
             .and_then(|set| set.tabs.get(active))
             .map(|tab| tab.shell.view().clone());
         let empty = body.is_none();
+        let host_line = self.host_said(cx).filter(|_| empty);
+        // An attach line standing its least holds the place *New terminal*
+        // takes once it goes.
+        let lingers = host_line.is_some() && self.host.is_quiet();
         let tabs = set.map_or(&[][..], |set| set.tabs.as_slice());
         let facts: Vec<_> = tabs
             .iter()
@@ -722,11 +729,8 @@ impl TerminalPanel {
             // by using the ✕ beside it.
             // A host project with no tabs yet: what its attach waits on, or
             // why it failed, stands where *New terminal* would.
-            .when_some(
-                empty.then(|| self.host_said(cx)).flatten(),
-                |panel, said| panel.child(said),
-            )
-            .when(empty && self.host.is_quiet(), |panel| {
+            .when_some(host_line, |panel, said| panel.child(said))
+            .when(empty && self.host.is_quiet() && !lingers, |panel| {
                 panel.child(
                     div()
                         .flex_1()

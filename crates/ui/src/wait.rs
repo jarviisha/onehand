@@ -8,7 +8,10 @@
 //! by, and a redraw is asked for at the moment the answer changes, since
 //! nothing else would draw the frame the line is due in.
 
-use gpui::{AnyElement, App, ElementId, IntoElement as _, ParentElement as _, Styled as _, div};
+use gpui::{
+    AnyElement, App, ElementId, IntoElement as _, ParentElement as _, SharedString, Styled as _,
+    div,
+};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -153,6 +156,57 @@ pub fn hold(
         Line::Due => Some(div().invisible().child(line()).into_any_element()),
         Line::Done => None,
     }
+}
+
+/// What a place whose waiting is a line of its own words draws this frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// Its content, or nothing: no waiting shows.
+    Done,
+    /// Its waiting held unseen in its place: the work runs, but not long
+    /// enough yet to say so.
+    Due,
+    /// Its waiting line, with these words: the ones the work says now, or,
+    /// once it is over and the line stands its least, the last it said.
+    Shows(SharedString),
+}
+
+/// What a place says and keeps, from the words it kept, the words its work
+/// says now (none once it is over) and how its line stands.
+fn said_step(
+    kept: Option<SharedString>,
+    words: Option<SharedString>,
+    line: Line,
+) -> (Said, Option<SharedString>) {
+    let words = words.or(kept);
+    match line {
+        Line::Done => (Said::Done, None),
+        Line::Due => (Said::Due, words),
+        Line::Shows => (Said::Shows(words.clone().unwrap_or_default()), words),
+    }
+}
+
+thread_local! {
+    /// The words each place last said it waits on, by its key, so a line
+    /// standing its least past its wait still says them.
+    static WORDS: RefCell<HashMap<ElementId, SharedString>> = RefCell::new(HashMap::new());
+}
+
+/// [`line`] for a place whose waiting line says what it waits on, in words
+/// that may change while it waits: `words` while the work runs, `None` once
+/// it is over. A line that showed stands its least with its last words, so
+/// the place need not keep them.
+pub fn said(key: impl Into<ElementId>, words: Option<SharedString>, cx: &App) -> Said {
+    let key = key.into();
+    let line = line(key.clone(), words.is_some(), cx);
+    WORDS.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        let (said, keep) = said_step(kept.remove(&key), words, line);
+        if let Some(words) = keep {
+            kept.insert(key, words);
+        }
+        said
+    })
 }
 
 /// Draws every window again at `at`, when a place's waiting changes with

@@ -349,9 +349,19 @@ pub(super) fn host_sessions(
         Some(Err(Unlisted::Waiting)) => waited == 0 && terms == 0,
         Some(Ok(_) | Err(Unlisted::Failed(_) | Unlisted::Away { .. })) => false,
     };
+    // An attach that lands at once never says it is attaching; one that
+    // said so stands its least time before the list replaces it.
+    let shows = onehand_ui::wait::waiting(
+        gpui::SharedString::from(format!("{}-attaching-{host}", cx.entity_id())),
+        attaching,
+        cx,
+    );
     let card = match listed {
-        _ if attaching => card.child(
+        // Only a list that came waits behind a line standing its least: a
+        // failure, an away host or a busy one says itself at once.
+        _ if attaching || (shows && matches!(listed, Some(Ok(_)))) => card.child(
             div()
+                .when(!shows, |line| line.invisible())
                 .text_xs()
                 .text_color(muted)
                 .h_flex()

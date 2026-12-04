@@ -52,7 +52,7 @@ a key cap spelled in text.
 | Esc a field lets pass | `.on_field_escape(…)` (`OnFieldEscape`) | `field.rs` |
 | A form field with its line | `field` | `field.rs` |
 | A tooltip on a non-library element | `.tooltip(tip(…))` with `Tip::new(words)`; long words `wrapping_tip`, several lines `lines_tip` | `tooltip.rs` |
-| A waiting line in place of content | `wait::hold`, `wait::line`, `wait::waiting` | `wait.rs` |
+| A waiting line in place of content | `wait::hold`, `wait::line`, `wait::waiting`; `wait::said` (`Said`) when its words change while it waits and must stand past it | `wait.rs` |
 | A badge | `badge(text, tint)`, `tint`, `neutral_tint`; an issue label `label_badge`, `label_tint` | `badge.rs` |
 | A name cut where its room ends | `cut_name(id, name)` | `row.rs` |
 | A mark down a column | `mark_slot(mark)` | `row.rs` |
