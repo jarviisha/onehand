@@ -66,8 +66,8 @@ _Avoid_: child, worker, sub-session
 ## Agents
 
 **Built-in agent**:
-Claude Code or Codex, named in the agent list by its preset: onehand chooses and tries its adapter,
-runs the agent on the person's machine, and promises it every feature.
+Claude Code, Codex or Copilot, named in the agent list by its preset: onehand chooses and tries its
+adapter, runs the agent on the person's machine, and promises it every feature.
 _Avoid_: official agent, supported agent
 
 **Declared agent**:
@@ -113,18 +113,18 @@ tasks; older ones are removed, with their marks.
 _Avoid_: job, ticket, workflow run
 
 **Retry**:
-A new run of a task, after its last run ended. It starts at the first step it cannot carry over
-from the last run, or at an earlier one a person picks, keeping what the steps before it answered,
-and counts its misses from zero. A finished or dismissed task can be retried from its detail, and
-is live again. Unlike Resume, which carries the same run on.
+A new run of a task, after its last run ended; unlike Resume, which carries the same run on. Where
+it starts, what it carries over and when it is offered:
+[Retry and Resume](docs/tasks.md#retry-and-resume).
 _Avoid_: rerun, restart
 
 **Needs attention**:
 A session whose last turn failed, until a prompt goes out again (a restart or a relaunch does not
-answer it), whose agent went away or waits on a person, as the rail counts it; or
-a task a person should act on, of two kinds: one **waiting** on a person (an approval, or a card its
-agent parked), and one **ended** on something nobody chose (cut off, exhausted, failed, timed out,
-or its agent or session gone). Done, stopped by a person and dismissed tasks are finished instead.
+answer it), whose agent went away or waits on a person, as the rail counts it; or a task a person
+should act on, of two kinds: one **waiting** on a person (an approval, an Extend once out of time,
+or a card its agent parked), and one **ended** on something nobody chose (cut off, exhausted,
+failed, timed out, or its agent or session gone). Done, stopped by a person, taken over and
+dismissed tasks are finished instead.
 _Avoid_: failed (one kind only), errors, inbox
 
 **Next action**:
@@ -145,8 +145,8 @@ do that instead; a forge step takes a worktree's branch to the forge.
 _Avoid_: stage, phase, task
 
 **Step limit**:
-How many tasks of one project may be at a step at once, set on the step as `limit`. Past it, a task
-waits for room before the step.
+How many tasks of one repository, running the same workflow, may be at a step at once, set on the
+step as `limit`. Past it, a task waits for room before the step.
 _Avoid_: WIP, WIP limit, slot, quota
 
 **Room**:
@@ -275,7 +275,8 @@ _Avoid_: precheck, validation (that is the workflow's own)
 **Schedule**:
 A project, what to start there (a session with a prompt, or a workflow on a brief), the agent and
 how it runs, the tools its agent may use, and when, as a cron expression; it starts a task at each
-due time while onehand is open, and once for the times it missed while it was not.
+due time while onehand is open, and, for the times it missed while it was not, once or not at all,
+as it says.
 _Avoid_: cron job, timer, job
 
 **Board**:
@@ -362,7 +363,8 @@ _Avoid_: remote branch (that is any `origin/…`), work branch
 **Key**:
 Which side may change an offloaded project's code: this machine, or the host. It goes to the host
 with the code before a prompt, and comes back with the code once nothing works on it there. While
-the host holds it, this machine's editor, terminals and git actions on the project are off.
+the host holds it, while code goes up to it, and until what was kept is read, this machine's editor,
+terminals and git actions on the project are off.
 _Avoid_: lock (that is what holding it does here), owner (that is the laptop a mirror belongs to)
 
 **Host service**:
@@ -440,7 +442,8 @@ _Avoid_: output, build product
 **Service build**:
 Which copy of the host service a host runs, named by a hash of the binary itself. The laptop puts
 its own service build on a host beside any other, and restarts the service onto it only when no
-session there is mid-turn. A *build*, alone, is a project built on a build host.
+session there is mid-turn and no terminal is open there, or when a person agrees to stop them. A
+*build*, alone, is a project built on a build host.
 _Avoid_: version, build (alone, for this)
 
 ## How onehand is built

@@ -12,6 +12,8 @@ Every session is an ACP agent, started from an entry in the agent list (`[[agent
 
 ## What built-in promises
 
+Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/examples/acp_smoke.rs`
+
 - **Each release's pinned adapter was tried against its agent** with the smoke test
   (`cargo run -p onehand-core --example acp_smoke`), by hand before a pin moves. No scheduled
   check: the agent updates without a release, so a break shows up as a report, fixed by moving the
@@ -28,6 +30,8 @@ Every session is an ACP agent, started from an entry in the agent list (`[[agent
 
 ## Presets
 
+Code: `crates/core/src/config/agent.rs`
+
 | | `claude-code` | `codex` | `copilot` |
 |---|---|---|---|
 | Shown name | Claude Code | Codex | Copilot |
@@ -43,6 +47,8 @@ copies its command, or the first save of the list would freeze the adapter versi
 only what it changed, so comments and a newer build's keys stay.
 
 ## The config
+
+Code: `crates/core/src/config.rs`, `crates/core/src/config/agent.rs`, `crates/core/src/config/agent_facts.rs`, `crates/core/src/config/drive.rs`, `crates/app/src/settings/agents.rs`
 
 ```toml
 [[agents]]
@@ -86,6 +92,8 @@ not parse is kept as `agents-seen.toml.bad`. An agent renamed in Settings starts
 
 ## First launch
 
+Code: `crates/core/src/config.rs`, `crates/core/src/config/agent.rs`, `crates/app/src/chat/pane/project_page/no_agent.rs`, `crates/app/src/settings/agents.rs`, `crates/app/src/shell/settings_page.rs`
+
 With no config file, or one naming no `agents`, the list is the built-in agents installed on the
 machine, Claude Code first, looked up while the config loads (so no save races it) and written at
 the first save. A list the person wrote, even `agents = []`, is never looked up again.
@@ -104,6 +112,8 @@ the first save. A list the person wrote, even `agents = []`, is never looked up 
   an edit of the line drops it. A second press while one runs starts nothing.
 
 ## Not logged in
+
+Code: `crates/core/src/acp/client/wire.rs`, `crates/core/src/acp/types.rs`, `crates/core/src/chat/model/apply.rs`, `crates/core/src/config/agent.rs`
 
 An agent answering with ACP's `auth_required` (`-32000`) is not logged in (Codex at `session/new`,
 Claude Code at its first prompt). The transcript says it once, in place of the failure that

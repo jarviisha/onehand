@@ -244,6 +244,9 @@ fn documents() -> Vec<(String, String)> {
 }
 
 #[cfg(test)]
+mod docs;
+
+#[cfg(test)]
 mod seam;
 
 #[cfg(test)]

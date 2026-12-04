@@ -6,6 +6,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 
 ## Title bar
 
+Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/src/rail/workspace.rs`, `crates/app/src/keymap.rs`
+
 - The workspace's name opens the workspace menu, on a press and on Enter: every workspace onehand
   keeps, most recently opened first and capped, then *New workspace…*. Its tile is not pressable.
 - The palette (`Ctrl+K` outside a terminal) lists the sessions whose title or project holds every
@@ -23,6 +25,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   state is a toast.
 
 ## Rail
+
+Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
 - Top to bottom: *New session*; *Overview*, *Tasks* (counting tasks that need attention, nothing at
   zero), *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention*, its search and its
@@ -74,6 +78,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 
 ## Agent pane header
 
+Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
+
 - Left to right: the name; the dots menu; a spacer; *N in background*; past conversations; *Close
   session* (only while a session shows). The rail's and the docks' toggles are the title bar's.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
@@ -92,12 +98,16 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 
 ## Empty session
 
+Code: `crates/app/src/chat/pane/greeting.rs`
+
 - The composer under the heading is itself, holding what it always does; the header stays. The
   heading names no one.
 - While the session connects or failed to, or a reconnect, the queue, staged files or a waiting
   card stands above the composer, the pane draws as with a transcript.
 
 ## A prompt's controls
+
+Code: `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
 
 - Under a cut prompt, always: *Show all N lines* (*Show all* for one long line), then *Show less*.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
@@ -106,6 +116,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   text and attachments in its composer. One that cannot open is a toast, and its session goes.
 
 ## Subagent
+
+Code: `crates/app/src/chat/transcript/subagent.rs`, `crates/app/src/chat/pane/float.rs`, `crates/core/src/chat/model/subagent.rs`
 
 - Its line never opens in place. *n of N* steps through the same turn's subagents (the same card's,
   for a nested one); a nested one shows in the float in place of its parent, with a way back.
@@ -117,6 +129,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 
 ## Step strip
 
+Code: `crates/app/src/chat/pane/step_strip.rs`, `crates/app/src/task/approval.rs`, `crates/core/src/task/drive.rs`
+
 - Only while a run drives the session on screen: the workflow's name, its steps (a schedule's
   prompt names none), then *Review…*, *Revise…* and *Continue* while it waits for approval,
   *Extend* while it is out of time, and *Stop* always. Only the step labels clip.
@@ -124,6 +138,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   than approving it unread.
 
 ## Composer
+
+Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crates/app/src/chat/pane/turns.rs`, `crates/core/src/completion.rs`, `crates/core/src/chat/drive.rs`
 
 - Its row: the field, `+`, *Fast*, model, effort, the workers' and subagents' chips, then *Send*,
   or *Stop* and *Queue* over a draft. Under it the branch and the mode, beside the mode the context
@@ -152,6 +168,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   none is an answer (an empty list); *Skip* sends no answer.
 
 ## Docks
+
+Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `crates/app/src/terminal.rs`, `crates/editor/src/`, `crates/issues/src/`, `crates/core/src/issues/`
 
 - The Workbench's bar: *← Conversation* while it has the area, the modes (Editor, Markdown, Issues,
   Plugins only where a Claude Code agent is set up when the window opens, Neovim), maximize, hide.
@@ -192,6 +210,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 
 ## Pages without a session
 
+Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page.rs`, `crates/app/src/schedules_page.rs`, `crates/app/src/shell/issues_page.rs`, `crates/core/src/workspace/page_starts.rs`, `crates/core/src/project/worktrees.rs`
+
 - No agent set up: `docs/agents.md`. Tasks: `docs/tasks.md`. A board: `docs/board.md`. Workflows:
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
 - A project's page, top down: its head; *What are we building?* over the page's composer; *Start
@@ -221,9 +241,10 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 - *Worktrees*, on this machine: a row per recorded worktree, *New session* picking it under *Start
   in*, and *Remove worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this
   project* for a checkout of the folder no project records. 20; no box outside git.
-- *Remove worktree…* asks, saying whether the branch goes, and refuses while anything uses the
-  checkout (uncommitted files, a session, a shell, an unsaved file, a process, another project, a
-  task), listing each; judged again when answered.
+- *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
+  [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
+  refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
+  a process, another project, a task), listing each; judged again when answered.
 - *Builds* shows only for a project here that builds on a Linux host, and only when this machine
   runs Linux: *Builds: This machine*, *Builds: <host>*, *(hosts off)*, *(<host> not answering)*.
   Its menu: *This machine*, each Linux build host, then *Build on hosts*, the machine's switch, also
@@ -238,6 +259,8 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   *Project*, *Updated*, labels and project dropped first. *Showing N of M open issues*.
 
 ## Settings
+
+Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/shell/settings_page.rs`, `crates/core/src/config/drive.rs`
 
 - The nav, in order: Appearance, Workspace, Agents, Hosts, Projects, Connections, Shortcuts.
 - One at a time where there is no room: a row, or a way in (*Project settings…*, *Open the agent
@@ -256,13 +279,35 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last
   *Delete workspace*, asking first; its projects and their issues stay kept.
-- Hosts: each declared host, its system, what its check found, *Builds only* on a host that runs no
-  sessions, what is wrong, *Used by <projects>*; *Check*, and *Remove…*, refused while a project
-  uses it. A host named but not declared is *Not declared*, with only *Check*. *Add a host* takes an
-  SSH alias or `user@machine` and checks it before it is kept.
+- Hosts, a row each; *Add a host* takes an SSH alias or `user@machine` and checks it before it is
+  kept:
+
+  | A host | Its row says | Its actions |
+  |---|---|---|
+  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, *Used by <projects>* | *Check*; *Remove…*, refused while a project of an open window runs or builds on it |
+  | Named but not declared | *Not declared* | *Check* only |
 - Connections: each connector with *Check again*; *Outside control* (`docs/control.md`); *Telegram*:
   its switch, the bridge's state, the token, *Allowed chats* (*No chat is allowed yet; the bot
   answers nobody*), the last five ignored chats with *Allow*. A token saved or deleted restarts the bridge, keeping what each chat pointed
   at and followed.
 - Shortcuts: the window's commands, then a group per place (the rail's list, a page, a card, the
   composer) in the keymap's order, then the terminal's fixed keys.
+
+### A new setting
+
+Where a setting lives is decided by whose it is; what it means stays in its feature's document.
+
+| Whose it is | Its page | Kept in | Code |
+|---|---|---|---|
+| The person's, in every window and workspace: the theme, the agents, the hosts, the connections, a key | Appearance, Agents, Hosts, Connections, Shortcuts | `onehand.toml` | `crates/core/src/config.rs`, `crates/core/src/config/drive.rs` |
+| One workspace's: its name | Workspace | the workspace's `onehand-workspace.toml` | `crates/core/src/config/workspace.rs`, `crates/core/src/workspace/drive.rs` |
+| One project's: the check command, build hosts, routed commands, the worktree folder | Projects | the project's `project.toml` | `crates/core/src/project/file.rs`, `crates/core/src/project/drive.rs` |
+| A project's board | Projects, the *Board* box | `board.toml` beside `project.toml` ([board.md](board.md#setting-it-up)) | `crates/core/src/board/file.rs` |
+| A credential, such as a bot token | its connection's | its own owner-only file, or an environment variable; never `onehand.toml`, which settings write into and people paste into reports | `crates/core/src/config/secret.rs` |
+
+- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting: no
+  page sets it.
+- A file without the setting still loads, the setting at its default. `onehand.toml` is written
+  back as a difference: a person's comments, and keys a newer build wrote, stay.
+- A change shows at once and is saved after, in order, unless a form that writes a file waits on
+  its *Save*; a save that fails puts it back and says so once (`S-04` to `S-06`, saves of one thing).

@@ -1,5 +1,5 @@
-//! Room at a limited step: how many tasks of a project may be at one step of
-//! one workflow at once, and the rest waiting before it in the order they
+//! Room at a limited step: how many tasks of one repository may be at one step
+//! of one workflow at once, and the rest waiting before it in the order they
 //! arrived. Kept in memory only: a run cut off by a restart asks again when
 //! it is resumed.
 

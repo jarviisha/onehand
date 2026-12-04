@@ -13,6 +13,8 @@ screen.
 
 ## The file
 
+Code: `crates/core/src/schedule.rs`, `crates/core/src/schedule/cron.rs`, `crates/app/src/schedules_page.rs`, `crates/app/src/schedules_page/`
+
 `<config dir>/schedules.toml`, one `[[schedule]]` each, read again at every look, so a hand edit
 holds from the next one. The *Schedules* page on the rail lists them (filtered by project) and
 switches each on or off; switched on, nothing due before then is caught up. *New schedule* and a
@@ -52,6 +54,8 @@ a daylight-saving change a time can come twice or not at all.
 
 ## The clock
 
+Code: `crates/app/src/schedules.rs`, `crates/core/src/schedule/drive.rs`
+
 One look five seconds after start, then every minute, over every schedule switched on whose project
 a window holds (the first such window). A look waits while the last is under way, and starts what
 is due one at a time, in file order.
@@ -68,6 +72,8 @@ clock writes only those two, onto the file as it then is, so a hand edit during 
 time held for a schedule then switched off is let go.
 
 ## A start
+
+Code: `crates/app/src/schedules.rs`, `crates/app/src/control/start.rs`, `crates/core/src/schedule/drive.rs`, `crates/core/src/task/tasks/off_screen.rs`
 
 - **A prompt** runs as a task of a one-agent-step workflow, *Prompt*, the schedule's prompt its
   brief (a skill is used by naming it there), on the project's checkout. It is said as a prompt:

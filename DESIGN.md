@@ -8,7 +8,7 @@ written here; below it, the code and its tests decide. Code never cites this fil
 
 It defines onehand's own visual language: quiet navigation, clear content hierarchy, compact
 controls and predictable alignment. Its values (each size, each colour) are the code's, written
-once and listed by the size census, which fails when one is added or changed (T-10, T-18); they
+once and listed by the size census, which fails when one is added or changed ([`T-10`](#t-10-a-size-is-in-rems-has-a-name-and-is-written-once), [`T-18`](#t-18-the-palette-is-written-once)); they
 change only when the owner asks. A departure from a rule is a bug, put right or recorded in
 `docs/known-gaps.md` with its reason within the change that makes it.
 
@@ -16,7 +16,7 @@ change only when the owner asks. A departure from a rule is a bug, put right or 
 
 Each rule has an id that is never reused: `T` tokens and type, `C` controls and icons, `K`
 containers and composition, `L` layout under strain, `S` states and feedback, `W` keys and words.
-`T` and `C` are here; the rest are in `docs/ui-patterns.md`, and `C-16` to `C-21`, on control
+`T` and `C` are here; the rest are in `docs/ui-patterns.md`, and [`C-16`](docs/ui-patterns.md#c-16-each-role-takes-its-component-and-its-size) to [`C-21`](docs/ui-patterns.md#c-21-under-zoom-parts-line-up-by-centring-never-by-matching-a-number), on control
 sizes, stand there beside the layouts they size.
 
 - **When** names the situation, never a screen. What only one screen can meet is written in the
@@ -46,7 +46,7 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
    narrow for both, the Workbench takes the area under *← Conversation*, which steps it aside.
    Pages take the agent pane and put the docks away; a page opens over a session only when picked.
 2. **Content leads; navigation recedes.** Neutral surfaces carry the layout; hue is for meaning
-   only (T-20), never a decorative section background. Attention is earned: the signals that call
+   only ([`T-20`](#t-20-a-hue-on-screen-means-something)), never a decorative section background. Attention is earned: the signals that call
    for the person (a state's hue, a count or badge of what waits, a dot, weight past what the role
    takes) mark only what needs them or has just changed, so a view at rest is calm. Hierarchy and
    identity are not attention: a heading keeps its weight, a list its muted count, a label its
@@ -65,13 +65,15 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
 7. **Calm and immediate.** What a person changes shows at once; the work behind it follows.
    Nothing moves for show: the motions are a `Spinner` on work still running and, in the
    transcript, the band crossing the words of what runs, beside what the library's own overlays
-   and controls do (C-10), and they stand still when the person asks for less motion.
+   and controls do ([`C-10`](#c-10-the-librarys-own-parts-are-the-librarys)), and they stand still when the person asks for less motion.
    `docs/ui-patterns.md` (*Immediate feedback*, *Motion*) holds how.
 
 ## Layout
 
+Code: `crates/app/src/shell.rs`, `crates/app/src/shell/render.rs`, `crates/app/src/shell/frame.rs`, `crates/app/src/shell/workbench_slot.rs`, `crates/core/src/config/workspace.rs`
+
 One window hosts one workspace. The title bar and the rail stand on the window's fill, unboxed.
-Every other region is a box of its own on that fill (T-15): the agent pane and the Workbench side
+Every other region is a box of its own on that fill ([`T-15`](#t-15-regions-part-by-the-gap)): the agent pane and the Workbench side
 by side, the Workbench the right half of a split in the `DockArea`'s centre, and under both,
 across their whole width, the terminal, the bottom dock. The diagram is plain ASCII and
 box-drawing, so it stays aligned in any mono font.
@@ -137,6 +139,8 @@ The regions, and nothing else; what each holds, in what order, and where it lead
   Transient status goes in a toast; modals are `Dialog`s.
 
 ## Transcript
+
+Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `crates/app/src/chat/viewport.rs`, `crates/core/src/chat/model.rs`, `crates/core/src/chat/steps.rs`
 
 - **Two sides.** The user's prompt is the library's `Muted` bubble at the right edge, cut at ten
   lines under a fade with *Show all N lines*. Everything the agent produces starts on one shared
@@ -204,7 +208,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 - **A table keeps its columns readable**: each as wide as its text down to a floor; past that the
   table scrolls sideways in its own track while the wheel stays the conversation's. Under every
   table, Copy (as Markdown) and *Open*, a dialog showing it whole.
-- **The pinned cards** (a permission, a question) share one neutral shell (T-12), the tone only in
+- **The pinned cards** (a permission, a question) share one neutral shell ([`T-12`](#t-12-what-wraps-a-block-of-information-takes-radius_lg)), the tone only in
   the mark and the title. Waiting, they stand on the composer's fill and lift, as wide as it,
   their foot tucked under it, without motion; at most two waiting behind peek over the top as
   slivers, the head saying *1 of N waiting*. The transcript's end clears them as it clears the
@@ -220,7 +224,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
     answer shows its key, which reaches the card from anywhere in the conversation.
   - The card holds the one primary while it shows, but for a permission for work that deletes
     (the protocol's `delete` kind): no answer is primary, its grants say their words in the danger
-    ink (C-09), and Enter grants nothing. A question card always ends on *Skip*; one asking a
+    ink ([`C-09`](#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm)), and Enter grants nothing. A question card always ends on *Skip*; one asking a
     single pick-one question answers on the pick, its primary only for a typed answer.
 
 ## Type, space and shape
@@ -263,7 +267,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 #### T-03 A row's weight is its kind's, never its being chosen
 
 - When: a navigation row or a tab is the chosen one.
-- Then: its fill alone says so (T-23); its weight stays its kind's.
+- Then: its fill alone says so ([`T-23`](#t-23-the-chosen-item-stands-on-the-selected-grey)); its weight stays its kind's.
 - Checked by: look.
 
 #### T-04 Neutral text takes one of three inks, by role
@@ -271,7 +275,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 - When: text stands on a neutral surface (reading surface, dock, rail, floating surface, well).
 - Then: `foreground` for content and the current location; `theme::meta_ink` for a detail beside
   a name on its line (folder, number, kind); `muted_foreground`, still readable, for labels,
-  counts, hints, placeholders and a row's second line. No fourth neutral ink (K-03 says which
+  counts, hints, placeholders and a row's second line. No fourth neutral ink ([`K-03`](docs/ui-patterns.md#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) says which
   part takes which).
 - Checked by: tests `the_inks_read_on_every_neutral_surface`,
   `the_middle_ink_reads_and_stays_between_the_two_it_divides`; review.
@@ -294,7 +298,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 - When: text or a mark has to read quieter than its neighbours.
 - Then: a step mixed from two tokens (`mix_oklab`), never alpha on it or its container:
   see-through text reads differently on every fill.
-- Unless: what a cut draws (L-02).
+- Unless: what a cut draws ([`L-02`](docs/ui-patterns.md#l-02-what-runs-past-its-room-is-cut-and-the-cut-says-so)).
 - Checked by: review.
 
 #### T-08 The interface and mono faces ship with the app
@@ -307,7 +311,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 #### T-09 Space takes one of gpui's steps
 
 - When: a gap, an inset or a padding is set.
-- Then: one of `0p5`, `1`, `1p5`, `2`, `3`, `4`, `6`, `8`, picked by the relationship (K-05), not
+- Then: one of `0p5`, `1`, `1p5`, `2`, `3`, `4`, `6`, `8`, picked by the relationship ([`K-05`](docs/ui-patterns.md#k-05-a-gap-follows-the-relationship)), not
   by one screenshot. A named spacing constant equals one; `0`, `auto` and `full` stay allowed.
 - Checked by: review.
 
@@ -326,7 +330,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
   and the open tab's fill, a chip, a choosable item's hover or chosen fill.
 - Then: `radius`.
 - Unless: a part joined to its container's edge takes its corner there; the library's small parts
-  inside a control keep its half corner (C-10).
+  inside a control keep its half corner ([`C-10`](#c-10-the-librarys-own-parts-are-the-librarys)).
 - Checked by: test `corners_are_four_for_controls_and_six_for_containers`; review.
 
 #### T-12 What wraps a block of information takes `radius_lg`
@@ -375,7 +379,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-17 A colour is a theme token, read at the call site
 
 - When: anything is given a colour.
-- Then: `cx.palette()`'s slot for the role (T-21). A step no slot holds is derived from the slots
+- Then: `cx.palette()`'s slot for the role ([`T-21`](#t-21-a-role-takes-its-token)). A step no slot holds is derived from the slots
   in `onehand_ui`'s palette or `onehand_ui::ink`, contrast asserted there, mixed with `mix_oklab`
   so both modes derive it by one rule. A hex literal in a view is a bug: no theme switch reaches it.
 - Checked by: lint (colour constructors banned outside the palette); guard
@@ -421,7 +425,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `theme::meta_ink` | the middle ink: a detail beside a name |
 | `border` | every hairline: a region's box, a settings group |
 | `input` | a field's edge, a box's on a page |
-| `ring` | keyboard focus (T-24); the input surface under a dragged file; where a dragged item lands |
+| `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
 | `chosen_fill`, `chosen_ink` | the one chosen item (row, rail entry): the selected grey and the ink on it |
 | `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
 | `link` | a link, in the prose ink, underlined |
@@ -441,7 +445,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - When: the pointer is over something pickable.
 - Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost the library's hover; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
-  changes a fill, never an ink or a layout (K-04).
+  changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.
 
 #### T-23 The chosen item stands on the selected grey
@@ -456,7 +460,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - When: a control holds keyboard focus.
 - Then: `ring`, only when the keyboard put the focus there.
 - Unless: a field and the input surface show focus by the caret alone, their `input` edge
-  unchanged; a list whose arrow keys move the selection draws no ring (K-17).
+  unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
 - Checked by: look.
 
 #### T-25 At most one primary in a view
@@ -471,7 +475,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: parts that belong together have to read as a group.
 - Then: one device: a box on a page a border, a region's box a fill in a hairline, a well or a
-  bubble a fill, an ordinary section nothing (K-01). A border, a contrasting fill and a shadow
+  bubble a fill, an ordinary section nothing ([`K-01`](docs/ui-patterns.md#k-01-the-container-follows-the-contents-role)). A border, a contrasting fill and a shadow
   are never combined just to make a group visible.
 - Unless: the part is a layer that floats over what it covers (the composer and the cards pinned
   above it, a menu, a popover, a dialog); its lift says it stands above, not that it is a group.
@@ -486,6 +490,8 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - Checked by: test `a_segment_pick_is_raised_off_its_track`.
 
 ## Components
+
+Code: `crates/ui/`
 
 #### C-01 Draw with `onehand_ui` before building
 
@@ -508,7 +514,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### C-03 A field is the library's, unchanged by focus
 
 - When: a field stands in a form, a dialog, a page's top or a search.
-- Then: edged in `input` on the page's fill, unchanged by focus (T-24); a search adds its mark and
+- Then: edged in `input` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
   a clear button.
 - Unless: a search standing on a bar is drawn as that bar's entry.
 - Checked by: look.
@@ -517,12 +523,12 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 | Variant | Role |
 |---|---|
-| `primary` | the one commitment in a decision area (T-25) |
+| `primary` | the one commitment in a decision area ([`T-25`](#t-25-at-most-one-primary-in-a-view)) |
 | `secondary` | an ordinary action beside it; a set picker's trigger; every button on a page that only sets values |
 | `outline` | an action needing a lighter boundary |
-| `segment` | a choice in a pick-one track (T-27) |
+| `segment` | a choice in a pick-one track ([`T-27`](#t-27-one-control-carries-a-lift)) |
 | `choice` | a filter chip: a ghost, selected when taken |
-| `danger` | C-09 |
+| `danger` | [`C-09`](#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm) |
 | ghost (`.quiet(cx)`) | familiar low-emphasis commands in a toolbar, strip or row; an unset picker's trigger |
 
 - Then: each is drawn as the library draws it.
@@ -532,7 +538,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: a button cannot act now.
 - Then: `.refuses(Some(why))`: no press, the arrow cursor, `why` as its tooltip, nothing else
-  (S-11).
+  ([`S-11`](docs/ui-patterns.md#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else)).
 - Unless: a switch is `.locked(…)`; a menu item and a field keep the library's `disabled`.
 - Checked by: lint (`Disableable::disabled` banned outside `Refuses` and `Locked`).
 
@@ -564,7 +570,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: an action destroys something.
 - Then: a word in the danger tint. The solid `danger` fill marks two buttons only: *Stop* in the
-  composer while a turn runs, and the button confirming a removal in its modal (S-13).
+  composer while a turn runs, and the button confirming a removal in its modal ([`S-13`](docs/ui-patterns.md#s-13-a-removal-that-cannot-be-undone-asks-first)).
 - Unless: nothing that destroys nothing takes the danger ink.
 - Checked by: review.
 
@@ -585,7 +591,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - Then: one of the library's two: `.tall()` where there is room and the person reads and types
   what it holds (a page's form, a dialog's form at `DIALOG_FORM`); `.short()` in dense chrome, so
   a control never outweighs what it acts on. An icon alone is square at its row's height.
-  `.tall()` is the ceiling; C-16 maps roles to components and sizes.
+  `.tall()` is the ceiling; [`C-16`](docs/ui-patterns.md#c-16-each-role-takes-its-component-and-its-size) maps roles to components and sizes.
 - Unless: inside a fixed object smaller than a row of controls (an attachment's plate, a
   thumbnail) an icon-only control takes `.xsmall()` and a caption `MICRO_TEXT`. Elsewhere
   `.short()`, `.short_icon()` and the meta size are the floor, and a worded control never takes
