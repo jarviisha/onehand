@@ -109,10 +109,10 @@ a key cap spelled in text.
 | Two boxes to a row; a page's project filter | `pair`; `project_filter`, `ALL_PROJECTS` | `crates/app/src/page_parts.rs` |
 | A chip's trailing words whole or not at all | no builder: a one-line wrapping box, words `flex_none` (`lead_row`'s facts do this) | `crates/app/src/chat/pane/page_draft.rs` |
 | Chat or Workbench in the area | `presentation` | `crates/app/src/shell/presentation.rs` |
-| Transcript parts | `plain_box`, `fold_box`, `floating_card`, `row_note`; `working_text`; `detail_box`, `command_head`, `box_count`; sizes in `metrics.rs` | `crates/app/src/chat/transcript/parts*` |
-| A prompt; an attached file's plate | the library's `Bubble` (`BubbleVariant::Muted`); `plate`, `opens`, `show_image` | `crates/app/src/chat/transcript/user.rs`, `image_view.rs` |
+| Transcript parts | `plain_box`, `fold_box`, `floating_card`, `row_note`; `working_text`; `detail_box`, `command_head`, `box_count`; sizes in `crates/app/src/chat/transcript/metrics.rs` | `crates/app/src/chat/transcript/parts*` |
+| A prompt; an attached file's plate | the library's `Bubble` (`BubbleVariant::Muted`); `plate`, `opens`, `show_image` | `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/transcript/image_view.rs` |
 | The composer card, its helper chips | `card`, `status_chip` | `crates/app/src/chat/composer/card.rs` |
-| The composer popup (also the title bar's palette) | `popup_surface`, `popup_row`, `popup_header`, `popup_title`, `candidate_row`, `choice_row` | `crates/app/src/chat/composer/popup.rs`, `rows.rs` |
+| The composer popup (also the title bar's palette) | `popup_surface`, `popup_row`, `popup_header`, `popup_title`, `candidate_row`, `choice_row` | `crates/app/src/chat/composer/popup.rs`, `crates/app/src/chat/composer/rows.rs` |
 | A rail row's parts; a page row | `row_surfaces`, `row_inks`, `hover_fill`, `chosen_fill`, `key_ring`, `row_control`, `meta_control`, `menu_button`; `page_fill` | `crates/app/src/rail/row.rs` |
 
 A page part not listed: take the nearest; when a second page needs it, lift it into

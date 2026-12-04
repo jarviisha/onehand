@@ -256,7 +256,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: the trailing slot keeps its width while the name truncates, and hover actions move
   nothing: they lie over the trailing facts, hiding them while shown, or fill a held slot.
 - Checked by: tests `every_history_row_keeps_its_height_and_its_trailing_slot`,
-  `a_rows_facts_stand_whole_or_not_at_all`.
+  `a_rows_facts_stand_whole_beside_its_cut_name`.
 
 #### L-07 A row of actions stays on one line
 
