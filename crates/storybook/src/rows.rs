@@ -1,11 +1,11 @@
 //! The five row builders in one column, the same name in each, then in the
 //! states each one has.
 
-use crate::frame::Part;
+use crate::frame::{Handles, Part};
 use crate::sample::{SHORT, WIDE};
 use gpui::{
-    AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 use onehand_ui::{
     Layout as _, Press, RowAct, cut_name, fold_row, lead_row, meta_line, named_row, pick_row,
@@ -72,10 +72,11 @@ pub(crate) fn row(
     key: &str,
     title: &str,
     case: Case,
-    focus: &FocusHandle,
+    handles: &Handles,
     cx: &App,
 ) -> Option<AnyElement> {
     let key = SharedString::from(format!("{key}-{}", part.label()));
+    let focus = &handles.of(&key, cx);
     let title = SharedString::from(title.to_string());
     let picked = case == Case::Picked;
     let drawn = match part {
@@ -126,11 +127,11 @@ const ROWS: [Part; 5] = [
 
 /// Every row builder in every case, one group per case, in a column `WIDE`
 /// wide.
-pub(crate) fn rows(focus: &FocusHandle, cx: &App) -> AnyElement {
+pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
     let groups = Case::ALL.iter().map(|&case| {
         let drawn = ROWS.iter().map(|&part| {
             let key = format!("rows-{case:?}");
-            match row(part, &key, SHORT, case, focus, cx) {
+            match row(part, &key, SHORT, case, handles, cx) {
                 Some(row) => row,
                 None => meta_line(format!("{}: not applicable", part.label()), cx),
             }

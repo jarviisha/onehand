@@ -4,10 +4,12 @@
 use crate::sample::VIEWS_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Window, div,
+    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render, ScrollHandle,
+    SharedString, Styled as _, Window, div,
 };
 use onehand_ui::{ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, switch};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// What the window shows beside its list.
@@ -70,16 +72,19 @@ pub(crate) struct Storybook {
     view: View,
     part: Part,
     mode: Mode,
-    focus: FocusHandle,
+    handles: Handles,
+    /// Where the strain matrix is scrolled to, which its scrollbar reads.
+    scroll: ScrollHandle,
 }
 
 impl Storybook {
-    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(_: &mut Context<Self>) -> Self {
         Self {
             view: View::Rows,
             part: Part::NamedRow,
             mode: Mode::Light,
-            focus: cx.focus_handle(),
+            handles: Handles::default(),
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -171,9 +176,9 @@ impl Storybook {
 
     fn shown(&self, cx: &App) -> AnyElement {
         match self.view {
-            View::Rows => crate::rows::rows(&self.focus, cx),
+            View::Rows => crate::rows::rows(&self.handles, cx),
             View::Strips => crate::strips::strips(cx),
-            View::Matrix => crate::matrix::matrix(self.part, &self.focus, cx),
+            View::Matrix => crate::matrix::matrix(self.part, &self.handles, &self.scroll, cx),
         }
     }
 }
@@ -188,5 +193,21 @@ impl Render for Storybook {
             .text_color(cx.palette().foreground)
             .child(self.list(cx))
             .child(div().flex_1().min_w_0().h_full().child(self.shown(cx)))
+    }
+}
+
+/// A tab stop for each row, kept by the row's key so it lives from frame to
+/// frame: one handle shared by every row would mark them all as focused at
+/// once, which the app never shows.
+#[derive(Default)]
+pub(crate) struct Handles(RefCell<HashMap<SharedString, FocusHandle>>);
+
+impl Handles {
+    pub(crate) fn of(&self, key: &str, cx: &App) -> FocusHandle {
+        self.0
+            .borrow_mut()
+            .entry(SharedString::from(key.to_string()))
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
     }
 }

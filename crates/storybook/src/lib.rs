@@ -53,6 +53,9 @@ pub(crate) fn setup(cx: &mut App) {
         onehand_ui::fonts::MONO_FAMILY,
         cx,
     );
+    // Installing only stores the two palettes; choosing a mode is what puts
+    // one in force, so without this the first frame is the library's default.
+    onehand_ui::set_mode(onehand_ui::Mode::Light, None, cx);
 }
 
 /// An ordinary window with the desktop's own title bar: the storybook draws

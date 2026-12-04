@@ -31,3 +31,31 @@ fn every_view_draws_in_both_palettes(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// The window opens in onehand's own palette, not the library's default: the
+/// palette after setup is the one choosing Light puts in force.
+#[gpui::test]
+fn the_palette_is_in_force_from_the_start(cx: &mut TestAppContext) {
+    use onehand_ui::Paint as _;
+    cx.update(setup);
+    let opened = cx.update(|cx| format!("{:?}", cx.palette()));
+    cx.update(|cx| onehand_ui::set_mode(Mode::Light, None, cx));
+    let light = cx.update(|cx| format!("{:?}", cx.palette()));
+    assert_eq!(opened, light);
+}
+
+/// Every row keeps a tab stop of its own: one handle shared by all would ring
+/// them all when one is focused, which the app never shows.
+#[gpui::test]
+fn each_row_has_a_focus_of_its_own(cx: &mut TestAppContext) {
+    let handles = crate::frame::Handles::default();
+    let (a, b, again) = cx.update(|cx| {
+        (
+            handles.of("rows-Plain-named_row", cx),
+            handles.of("rows-Plain-lead_row", cx),
+            handles.of("rows-Plain-named_row", cx),
+        )
+    });
+    assert_ne!(a, b);
+    assert_eq!(a, again);
+}

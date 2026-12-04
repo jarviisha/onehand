@@ -8,15 +8,15 @@
 //! than being absorbed. The grid outgrows the window, so it scrolls both ways
 //! in a plain box.
 
-use crate::frame::Part;
+use crate::frame::{Handles, Part};
 use crate::rows::{Case, row};
 use crate::sample::{NARROW, SHORT, WIDE, unbroken, words};
 use crate::strips::{head, tabs};
 use gpui::{
-    AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Rems, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, Rems,
+    ScrollHandle, StatefulInteractiveElement as _, Styled as _, div,
 };
-use onehand_ui::{Layout as _, meta_line, zoom::Zoom};
+use onehand_ui::{Layout as _, meta_line, scrollbar, tokens::SCROLLBAR_W, zoom::Zoom};
 
 /// The hard cases, one column each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,7 +64,7 @@ fn content(
     part: Part,
     column: Column,
     key: &str,
-    focus: &FocusHandle,
+    handles: &Handles,
     cx: &App,
 ) -> Option<AnyElement> {
     if !applies(part, column) {
@@ -80,7 +80,7 @@ fn content(
     match part {
         Part::PageHead => head(key, &title, case, cx),
         Part::TabChip => Some(tabs(key, &title, cx)),
-        _ => row(part, key, &title, case, focus, cx),
+        _ => row(part, key, &title, case, handles, cx),
     }
 }
 
@@ -90,11 +90,11 @@ fn cell(
     column: Column,
     (band, width): (&'static str, Rems),
     percent: u32,
-    focus: &FocusHandle,
+    handles: &Handles,
     cx: &App,
 ) -> AnyElement {
     let key = format!("cell-{}-{column:?}-{band}-{percent}", part.label());
-    let drawn = match content(part, column, &key, focus, cx) {
+    let drawn = match content(part, column, &key, handles, cx) {
         Some(drawn) => Zoom::at(percent as f32 / 100.)
             .scale(drawn)
             .into_any_element(),
@@ -114,25 +114,39 @@ fn cell(
 
 /// `part` in every column, at a wide and a narrow width, each at 100% and
 /// 150%.
-pub(crate) fn matrix(part: Part, focus: &FocusHandle, cx: &App) -> AnyElement {
+pub(crate) fn matrix(part: Part, handles: &Handles, scroll: &ScrollHandle, cx: &App) -> AnyElement {
     let bands = [("wide", WIDE), ("narrow", NARROW)]
         .into_iter()
         .flat_map(|band| [100, 150].into_iter().map(move |percent| (band, percent)));
     let bands = bands.map(|(band, percent)| {
         let cells = Column::ALL
             .iter()
-            .map(|&column| cell(part, column, band, percent, focus, cx));
+            .map(|&column| cell(part, column, band, percent, handles, cx));
         div()
             .v_flex()
             .gap_2()
             .child(meta_line(format!("{}, {percent}%", band.0), cx))
             .child(div().h_flex().items_start().gap_6().children(cells))
     });
-    div()
+    // A row, not a column, and the grid not stretched: a stretched child is
+    // exactly the box's width, which leaves nothing to scroll to sideways.
+    // The gutters keep the last cells clear of the bars.
+    let scrolled = div()
         .id("matrix")
         .size_full()
+        .h_flex()
+        .items_start()
+        .pr(SCROLLBAR_W)
+        .pb(SCROLLBAR_W)
         .overflow_scroll()
-        .child(div().v_flex().gap_8().p_4().children(bands))
+        .track_scroll(scroll)
+        .child(div().flex_none().v_flex().gap_8().p_4().children(bands));
+    div()
+        .id("matrix-frame")
+        .relative()
+        .size_full()
+        .child(scrolled)
+        .child(scrollbar(scroll).both_ways().always_shown())
         .into_any_element()
 }
 

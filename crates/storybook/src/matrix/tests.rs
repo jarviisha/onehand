@@ -58,3 +58,38 @@ fn a_cell_keeps_its_width_under_zoom(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// The wide band is wider than the window: the grid scrolls sideways, so its
+/// last column can be reached.
+#[gpui::test]
+fn the_wide_band_scrolls_sideways(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    cx.update(setup);
+    let mut built = None;
+    let window = onehand_ui::add_root_window(cx, |_, cx| {
+        let storybook = cx.new(Storybook::new);
+        built = Some(storybook.clone());
+        storybook
+    });
+    let storybook = built.expect("the window was built without the storybook");
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    storybook.update(cx, |storybook, cx| {
+        storybook.show(View::Matrix, Part::NamedRow, cx)
+    });
+    cx.run_until_parked();
+    let last = "cell-named_row-AtWork-wide-100";
+    let before = cx.debug_bounds(last).expect("no last cell").origin.x;
+    cx.simulate_event(ScrollWheelEvent {
+        position: point(px(640.), px(400.)),
+        delta: ScrollDelta::Pixels(point(px(-800.), px(0.))),
+        modifiers: Modifiers::default(),
+        touch_phase: TouchPhase::Moved,
+    });
+    cx.run_until_parked();
+    let after = cx.debug_bounds(last).expect("no last cell").origin.x;
+    assert!(
+        before - after >= px(400.),
+        "the grid did not scroll sideways: {before:?} then {after:?}"
+    );
+}
