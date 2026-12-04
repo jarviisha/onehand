@@ -20,10 +20,10 @@ use gpui::App;
 use std::borrow::Cow;
 
 /// The interface family: the theme's `font_family`.
-pub(crate) const UI_FAMILY: &str = "Be Vietnam Pro";
+pub const UI_FAMILY: &str = "Be Vietnam Pro";
 /// The family for code, paths, diffs and the terminal: the theme's
 /// `mono_font_family`, unless `[font].monospace` names another installed one.
-pub(crate) const MONO_FAMILY: &str = "JetBrains Mono";
+pub const MONO_FAMILY: &str = "JetBrains Mono";
 
 const FACES: &[&[u8]] = &[
     include_bytes!("../../../assets/fonts/BeVietnamPro-Regular.ttf"),
@@ -40,7 +40,7 @@ const FACES: &[&[u8]] = &[
 /// the monospace scan, so both find the families already there. A failure is
 /// reported and survived: the theme still names the families, and the text
 /// falls back to the system's face as it did before they were shipped.
-pub(crate) fn register(cx: &mut App) {
+pub fn register(cx: &mut App) {
     let faces = FACES.iter().map(|bytes| Cow::Borrowed(*bytes)).collect();
     if let Err(err) = cx.text_system().add_fonts(faces) {
         eprintln!("onehand: the bundled fonts did not load: {err}");

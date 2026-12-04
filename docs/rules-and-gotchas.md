@@ -83,7 +83,7 @@ The terminal's own are in `.claude/rules/terminal.md`, with the reasons beside t
   focused element sees the key, so a binding can silently take a key a PTY needs. `!Ctx` means
   "nowhere in the stack".
 - **`with_rem_size` goes in all three element phases**, or a subtree is measured at one size and
-  painted at another (`zoom.rs`).
+  painted at another (`crates/ui/src/zoom.rs`).
 - **Font families fail silently.** A family that does not resolve draws in another face with no
   error; pick from `all_font_names()` (`use_installed_mono`, `config::resolve_monospace`), and
   write the family through `Theme::update` so rendered Markdown sees it.

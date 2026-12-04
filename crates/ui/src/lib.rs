@@ -47,6 +47,7 @@ pub mod toast;
 mod toggle;
 pub mod tokens;
 mod tooltip;
+pub mod fonts;
 pub mod wait;
 pub mod zoom;
 mod whole;

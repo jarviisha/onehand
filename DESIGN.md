@@ -304,7 +304,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 #### T-08 The interface and mono faces ship with the app
 
 - When: text is drawn in either face (*Principles*, 3).
-- Then: both ship with the app (`crate::fonts`), so text looks and centres the same everywhere;
+- Then: both ship with the app (`onehand_ui::fonts`), so text looks and centres the same everywhere;
   `[font].monospace` may name another installed mono family.
 - Checked by: review.
 
