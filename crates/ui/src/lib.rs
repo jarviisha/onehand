@@ -48,6 +48,7 @@ mod toggle;
 pub mod tokens;
 mod tooltip;
 pub mod wait;
+pub mod zoom;
 mod whole;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use boxes::{
