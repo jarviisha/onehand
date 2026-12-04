@@ -247,10 +247,11 @@ look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own d
 - Projects: one project whose sessions run here, a worker's row aside, picked by *Project*, the last
   picked while the window has it, else the first. A project's dots menu offers *Project settings…*
   after *Copy project path*.
-- Its boxes: *Check command*; *Build hosts*; *Worktree folder* (*Beside the repository* or a
-  folder); *Routed commands*, its dialog suggesting the commands the folder offers and it does not
-  route yet (`Cargo.toml`: *cargo build*, *cargo test*, *cargo clippy*; `*.sln`, `*.csproj`:
-  *dotnet build*, *dotnet test*); *Board* (`docs/board.md`).
+- Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
+  suggesting the commands the folder offers and it does not route yet (`Cargo.toml`: *cargo
+  build*, *cargo test*, *cargo clippy*; `*.sln`, `*.csproj`: *dotnet build*, *dotnet test*);
+  *Worktree folder* (*Beside the repository* or a folder). After it, the *Board* box
+  (`docs/board.md`).
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last
