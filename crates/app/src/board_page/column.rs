@@ -116,14 +116,27 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         })
         .child(ruled(rows, cx));
     // The count stands in the head's count slot, muted, as a box's count
-    // does; the slot takes a number, and a limit's "n of m" is words.
-    let head = div().h_flex().items_center().gap_2().child(title).child(
-        div()
-            .text_xs()
-            .font_weight(gpui::FontWeight::NORMAL)
-            .text_color(muted)
-            .child(said),
-    );
+    // does; the slot takes a number, and a limit's "n of m" is words. The
+    // name is a person's own, of any length, so it gives way first and is
+    // said whole on a hover; the count stays whole beside it.
+    let id = key.scroll_id();
+    let head = div()
+        .h_flex()
+        .items_center()
+        .gap_2()
+        .child(
+            onehand_ui::cut_name(SharedString::from(format!("{id}-title")), title)
+                .debug_selector(move || format!("{id}-title")),
+        )
+        .child(
+            div()
+                .debug_selector(|| format!("{}-said", key.scroll_id()))
+                .flex_none()
+                .text_xs()
+                .font_weight(gpui::FontWeight::NORMAL)
+                .text_color(muted)
+                .child(said),
+        );
     page_card(head, None, control, cx)
         .relative()
         .debug_selector(|| format!("{}-box", key.scroll_id()))
