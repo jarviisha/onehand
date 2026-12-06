@@ -10,6 +10,7 @@ use gpui::{
     Styled as _, div,
 };
 use onehand_ui::tokens::CHROME_TEXT;
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Icon, Layout as _, Paint as _, Refuses as _, Short as _, TAB_MAX_W, action, chosen_ink,
     meta_line, mode_strip, page_head, page_top, panel_tab_frame, strip, strip_control, tab_bar,
@@ -150,6 +151,7 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
         "strips",
         "Heads and strips",
         "Each head and bar at one width, framed, so their heights, text axes and ends compare",
+        PAGE_NARROW,
         div().v_flex().gap_6().children(sections),
         cx,
     )

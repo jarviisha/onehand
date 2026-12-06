@@ -1,15 +1,21 @@
 //! The storybook's one entity: which view is shown, which part the strain
-//! matrix draws, and which palette is in force. It holds nothing else.
+//! matrix draws and what it narrows to, and which palette is in force. It
+//! holds nothing else.
 
 use crate::controls::Fields;
+use crate::layouts::Layouts;
+use crate::matrix::Focus;
 use crate::sample::VIEWS_W;
 use crate::splits::Splits;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render, ScrollHandle,
-    SharedString, Styled as _, Window, div,
+    AnyElement, App, Context, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div,
 };
-use onehand_ui::{ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, switch};
+use onehand_ui::{
+    ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, scrollbar, switch,
+};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -24,11 +30,12 @@ pub(crate) enum View {
     Layers,
     Marks,
     Splits,
+    Layouts,
     Matrix,
 }
 
 impl View {
-    pub(crate) const ALL: [View; 8] = [
+    pub(crate) const ALL: [View; 9] = [
         View::Rows,
         View::Strips,
         View::Controls,
@@ -36,6 +43,7 @@ impl View {
         View::Layers,
         View::Marks,
         View::Splits,
+        View::Layouts,
         View::Matrix,
     ];
 
@@ -48,6 +56,7 @@ impl View {
             View::Layers => "Dialogs, toasts and tips",
             View::Marks => "Lines and marks",
             View::Splits => "Splits",
+            View::Layouts => "Layouts",
             View::Matrix => "Strain matrix",
         }
     }
@@ -113,14 +122,21 @@ impl Part {
 pub(crate) struct Storybook {
     view: View,
     part: Part,
+    /// The widths, zooms and cases the strain matrix shows, kept as the
+    /// part changes, so one case can be read across the parts.
+    focus: Focus,
     mode: Mode,
     handles: Handles,
     /// Where the strain matrix is scrolled to, which its scrollbar reads.
     scroll: ScrollHandle,
+    /// Where the list of views is scrolled to, in a window too low for it.
+    list_scroll: ScrollHandle,
     /// The fields' boxes, made at the first frame, where the window is.
     fields: Option<Fields>,
     /// Where each split's dividers stand.
     splits: Option<Splits>,
+    /// What the layouts keep: their splits and their boxes.
+    layouts: Option<Layouts>,
 }
 
 impl Storybook {
@@ -128,17 +144,29 @@ impl Storybook {
         Self {
             view: View::Rows,
             part: Part::NamedRow,
+            focus: Focus::default(),
             mode: Mode::Light,
             handles: Handles::default(),
             scroll: ScrollHandle::new(),
+            list_scroll: ScrollHandle::new(),
             fields: None,
             splits: None,
+            layouts: None,
         }
     }
 
     pub(crate) fn show(&mut self, view: View, part: Part, cx: &mut Context<Self>) {
         self.view = view;
         self.part = part;
+        cx.notify();
+    }
+
+    pub(crate) fn focus(&self) -> Focus {
+        self.focus
+    }
+
+    pub(crate) fn set_focus(&mut self, focus: Focus, cx: &mut Context<Self>) {
+        self.focus = focus;
         cx.notify();
     }
 
@@ -152,10 +180,14 @@ impl Storybook {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let this = cx.entity().downgrade();
-        pick_row(name, picked, title)
-            .picks(Rc::new(move |_, _, cx: &mut App| {
-                this.update(cx, |this, cx| this.show(view, part, cx)).ok();
-            }))
+        let marked = name.clone();
+        div()
+            .debug_selector(move || marked.to_string())
+            .child(
+                pick_row(name, picked, title).picks(Rc::new(move |_, _, cx: &mut App| {
+                    this.update(cx, |this, cx| this.show(view, part, cx)).ok();
+                })),
+            )
             .into_any_element()
     }
 
@@ -204,21 +236,35 @@ impl Storybook {
                 .collect(),
             _ => Vec::new(),
         };
-        div()
+        // A plain box scrolls and the column stands inside it: a scrolling
+        // flex column would squeeze its rows to fit a low window instead.
+        let column = div()
             .v_flex()
-            .flex_none()
-            .w(VIEWS_W)
-            .h_full()
             .gap_1()
             .p_2()
-            .border_r_1()
-            .border_color(cx.palette().border)
             .child(mode)
             .children(views)
             .when(!parts.is_empty(), |list| {
                 list.child(div().pt_2().child(meta_line("Parts", cx)))
                     .children(parts)
-            })
+            });
+        div()
+            .relative()
+            .flex_none()
+            .w(VIEWS_W)
+            .h_full()
+            .bg(cx.palette().sidebar)
+            .border_r_1()
+            .border_color(cx.palette().border)
+            .child(
+                div()
+                    .id("views")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.list_scroll)
+                    .child(column),
+            )
+            .child(scrollbar(&self.list_scroll))
             .into_any_element()
     }
 
@@ -237,7 +283,18 @@ impl Storybook {
                 let splits = self.splits.get_or_insert_with(|| Splits::new(cx));
                 crate::splits::splits(splits, window, cx)
             }
-            View::Matrix => crate::matrix::matrix(self.part, &self.handles, &self.scroll, cx),
+            View::Layouts => {
+                let layouts = self.layouts.get_or_insert_with(|| Layouts::new(window, cx));
+                crate::layouts::layouts(layouts, &self.handles, window, cx)
+            }
+            View::Matrix => crate::matrix::matrix(
+                self.part,
+                self.focus,
+                &cx.entity(),
+                &self.handles,
+                &self.scroll,
+                cx,
+            ),
         }
     }
 }

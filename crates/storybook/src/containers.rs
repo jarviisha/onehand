@@ -5,6 +5,7 @@ use crate::frame::Handles;
 use crate::layout::{framed, page, section, state};
 use crate::sample::{SHORT, unbroken, words};
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, div};
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, end_fade,
     meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
@@ -227,6 +228,7 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         "containers",
         "Boxes and surfaces",
         "Each box and surface at the page's width, a list box in every state",
+        PAGE_NARROW,
         div().v_flex().gap_6().children(sections),
         cx,
     )

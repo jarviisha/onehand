@@ -8,6 +8,7 @@ use gpui::{
     Window, div,
 };
 use onehand_ui::tokens::CHROME_TEXT;
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, Paint as _, StepMark, badge, cut_line, glyph, hint, key_cap,
     key_cap_for, key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line, neutral_tint,
@@ -234,6 +235,7 @@ pub(crate) fn marks(window: &Window, cx: &App) -> AnyElement {
         "marks",
         "Lines and marks",
         "The lines a view says its state in, and the marks set into rows and lines",
+        PAGE_NARROW,
         div()
             .v_flex()
             .gap_6()
