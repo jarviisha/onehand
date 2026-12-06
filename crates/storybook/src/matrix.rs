@@ -16,7 +16,7 @@
 //! plain box.
 
 use crate::frame::{Handles, Part, Storybook};
-use crate::layout::{heading, label, section};
+use crate::layout::{heading, label, titled};
 use crate::rows::{Case, row};
 use crate::sample::{
     DOCK_NARROWEST, DOCK_WIDE, LABEL_W, NARROW, PAGE_NARROWEST, SHORT, WIDE, unbroken, words,
@@ -229,13 +229,17 @@ fn cell(
     let key = format!("cell-{}-{column:?}-{}-{percent}", part.label(), band.key());
     let width = width(part, band);
     let Some(drawn) = content(part, column, &key, handles, cx) else {
-        // Words of the storybook's own, never framed as a sample.
+        // Words of the storybook's own, on its own fill, so they are never
+        // read as a sample's line.
         let marked = format!("none-{}-{column:?}-{}-{percent}", part.label(), band.key());
         return slot(
             div()
                 .debug_selector(move || marked.clone())
                 .w(width)
                 .px_2()
+                .py_1()
+                .rounded(cx.palette().radius)
+                .bg(cx.palette().sidebar)
                 .child(meta_line("This part has no such state", cx)),
             false,
             cx,
@@ -448,8 +452,10 @@ pub(crate) fn matrix(
             "A group per hard case, a column per width, a line per zoom; a cell keeps its width and cuts what runs past it, a faint line at each side",
             cx,
         ))
-        .child(section(
-            part.label(),
+        // Named once, in the bar that stays; the section says what the
+        // part is for.
+        .child(titled(
+            "Its hard cases",
             part.role(),
             div().v_flex().gap_8().children(groups),
             cx,

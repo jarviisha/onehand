@@ -13,6 +13,7 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, div,
 };
+use onehand_ui::tokens::SCROLLBAR_W;
 use onehand_ui::{
     ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, scrollbar, switch,
 };
@@ -131,6 +132,9 @@ pub(crate) struct Storybook {
     scroll: ScrollHandle,
     /// Where the list of views is scrolled to, in a window too low for it.
     list_scroll: ScrollHandle,
+    /// Where the page shown is scrolled to, both ways; a page of its own
+    /// starts at its top.
+    page_scroll: ScrollHandle,
     /// The fields' boxes, made at the first frame, where the window is.
     fields: Option<Fields>,
     /// Where each split's dividers stand.
@@ -149,6 +153,7 @@ impl Storybook {
             handles: Handles::default(),
             scroll: ScrollHandle::new(),
             list_scroll: ScrollHandle::new(),
+            page_scroll: ScrollHandle::new(),
             fields: None,
             splits: None,
             layouts: None,
@@ -156,6 +161,9 @@ impl Storybook {
     }
 
     pub(crate) fn show(&mut self, view: View, part: Part, cx: &mut Context<Self>) {
+        if view != self.view {
+            self.page_scroll = ScrollHandle::new();
+        }
         self.view = view;
         self.part = part;
         cx.notify();
@@ -238,10 +246,13 @@ impl Storybook {
         };
         // A plain box scrolls and the column stands inside it: a scrolling
         // flex column would squeeze its rows to fit a low window instead.
+        // The bar stands over the list's end while it shows, so the rows
+        // stop short of it and keep their whole width to press.
         let column = div()
             .v_flex()
             .gap_1()
             .p_2()
+            .pr(SCROLLBAR_W)
             .child(mode)
             .children(views)
             .when(!parts.is_empty(), |list| {
@@ -303,6 +314,27 @@ impl Render for Storybook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let list = self.list(cx);
         let shown = self.shown(window, cx);
+        // The matrix scrolls its own grid under a bar that stays; every
+        // other page scrolls here, both ways, in a plain box, the page a row
+        // in it so a page wider than the box has room to scroll to.
+        let shown = match self.view {
+            View::Matrix => shown,
+            _ => div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .id("page")
+                        .size_full()
+                        .h_flex()
+                        .items_start()
+                        .overflow_scroll()
+                        .track_scroll(&self.page_scroll)
+                        .child(shown),
+                )
+                .child(scrollbar(&self.page_scroll).both_ways())
+                .into_any_element(),
+        };
         div()
             .h_flex()
             .items_start()

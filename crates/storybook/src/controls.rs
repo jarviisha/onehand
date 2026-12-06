@@ -406,7 +406,6 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "controls",
         "Controls",
         "Each control by its role and in each state it has; menus open on a press",
         PAGE_NARROW,

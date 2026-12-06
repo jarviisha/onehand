@@ -154,10 +154,14 @@ fn overview(handles: &Handles, cx: &App) -> AnyElement {
             .w(WIDE)
             .child(sample);
         Some(
+            // The label before its sample while the page has room, above it
+            // in a narrow window, so the sample keeps its width either way.
             div()
                 .h_flex()
+                .flex_wrap()
                 .items_center()
-                .gap_4()
+                .gap_x_4()
+                .gap_y_1()
                 .child(div().flex_none().w(LABEL_W).child(label(part.label(), cx)))
                 .child(frame(sample, cx)),
         )
@@ -199,7 +203,6 @@ pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
         )
     });
     page(
-        "rows",
         "Rows",
         "The five row builders side by side, then each in the states it has",
         PAGE_WIDE,

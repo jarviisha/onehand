@@ -2,18 +2,23 @@
 //! beside the list, a section per builder (its name as the API spells it, a
 //! line on its role, then its samples), each sample bare on the page.
 //!
-//! What is the storybook's and what is on show are told apart by the fill
-//! they stand on: the storybook's own words (the list of views, a section's
-//! name and role, the matrix's bar) stand on the rail's fill, and every
-//! sample on the page's own, with nothing drawn around it, since a part looks
-//! as it does in the app only on that fill. The edge goes around each
-//! section, parting one builder from the next. The storybook's own head is
-//! told from a page head on show by having no hairline under it.
+//! What is the storybook's and what is on show are told apart by where they
+//! stand. Its heads (the list of views, a section's name and role, the
+//! matrix's bar, the words standing in for a case a part lacks) stand on the
+//! rail's fill. Its labels beside a sample (a state's name, a case's, a
+//! width's, a builder's) are meta lines above or before the sample, never
+//! inside its bounds. Every sample stands on the page's own fill with nothing
+//! drawn around it, since a part looks as it does in the app only there;
+//! where a container's bounds are what is looked at, a faint edge marks
+//! them. The edge goes around each section, parting one builder from the
+//! next. The storybook's own head is told from a page head on show by having
+//! no hairline under it.
 
 use gpui::Rems;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    Styled as _, div,
 };
 use onehand_ui::tokens::PAGE_PROSE;
 use onehand_ui::{Layout as _, Paint as _, meta_line, surface_title};
@@ -34,9 +39,11 @@ pub(crate) fn heading(title: &str, about: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// A page of the storybook, keyed `id`: its head, then `body`, in a column
-/// `width` at most, centred in the room beside the list and inset at its
-/// sides. It scrolls down; its samples fit the narrowest window.
+/// A page of the storybook: its head, then `body`, in a column `width` at
+/// most, centred in the room beside the list and inset at its sides. The
+/// window scrolls it both ways: where a sample is wider than the room, as
+/// one of a fixed width is in the narrowest window, the page grows to hold
+/// it rather than cutting it off out of reach.
 ///
 /// The width follows what the page holds, as a column page's does in the
 /// app: `PAGE_NARROW` where each sample is as wide as the page (a field, a
@@ -44,10 +51,28 @@ pub(crate) fn heading(title: &str, about: &str, cx: &App) -> AnyElement {
 /// `PAGE_WIDE` where samples of a set width stand side by side to be
 /// compared, so more of them meet the eye at once.
 pub(crate) fn page(
-    id: &'static str,
     title: &str,
     about: &str,
     width: Rems,
+    body: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
+    page_at_least(title, about, width, None, body, cx)
+}
+
+/// What a section's edge and inset and a page's inset add around a sample,
+/// so a page holding a sample of a set width can be told how wide to stay.
+pub(crate) const AROUND: f32 = 6.25;
+
+/// A [`page`] that stays at least `least` wide, for a page holding a sample
+/// of a set width wider than the narrowest window's room: the page widens
+/// to hold it and the scroll around it reaches it, where a sample that only
+/// ran past a narrower page would be cut off out of reach.
+pub(crate) fn page_at_least(
+    title: &str,
+    about: &str,
+    width: Rems,
+    least: Option<Rems>,
     body: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
@@ -59,12 +84,18 @@ pub(crate) fn page(
         .gap_10()
         .child(heading(title, about, cx))
         .child(body);
-    // A plain box scrolls; the column centred inside it.
+    // Grown to the room, and no narrower than `least`, so the scroll around
+    // the page, which reaches the page's own bounds, reaches its widest
+    // sample.
     div()
-        .id(id)
-        .size_full()
-        .overflow_y_scroll()
-        .child(div().h_flex().justify_center().px_8().py_6().child(column))
+        .flex_1()
+        .min_w_0()
+        .when_some(least, |page, least| page.min_w(least))
+        .h_flex()
+        .justify_center()
+        .px_8()
+        .py_6()
+        .child(column)
         .into_any_element()
 }
 

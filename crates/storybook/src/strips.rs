@@ -148,7 +148,6 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "strips",
         "Heads and strips",
         "Each head and bar at one width, framed, so their heights, text axes and ends compare",
         PAGE_NARROW,

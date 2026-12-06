@@ -3,7 +3,7 @@
 //! pane holds what such a pane holds in the app (a list, an issue read in
 //! full, a command's output), so a drag shows how the content takes the room.
 
-use crate::layout::{framed, page, section, state};
+use crate::layout::{AROUND, framed, page_at_least, section, state};
 use crate::layouts::{issue_detail, issue_list};
 use crate::sample::DOCK_NARROWEST;
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Rems, Styled as _, Window, div};
@@ -44,6 +44,7 @@ impl Splits {
 fn output(cx: &App) -> AnyElement {
     div()
         .size_full()
+        .overflow_hidden()
         .p_2()
         .child(
             well(cx)
@@ -146,11 +147,11 @@ pub(crate) fn splits(splits: &Splits, window: &Window, cx: &App) -> AnyElement {
             cx,
         ),
     ];
-    page(
-        "splits",
+    page_at_least(
         "Splits",
         "Each split a person drags, and a list beside its detail at two widths",
         PAGE_WIDE,
+        Some(gpui::rems(BESIDE.0 + AROUND)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

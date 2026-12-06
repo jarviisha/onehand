@@ -285,7 +285,6 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "layers",
         "Dialogs, toasts and tips",
         "Each layer opens from its button; hover the samples for their tooltips",
         PAGE_NARROW,

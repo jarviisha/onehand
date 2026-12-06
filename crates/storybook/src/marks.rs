@@ -232,7 +232,6 @@ fn bound(action: &dyn gpui::Action, window: &Window, cx: &App) -> AnyElement {
 /// The lines, then the small marks, each in a section of its own.
 pub(crate) fn marks(window: &Window, cx: &App) -> AnyElement {
     page(
-        "marks",
         "Lines and marks",
         "The lines a view says its state in, and the marks set into rows and lines",
         PAGE_NARROW,

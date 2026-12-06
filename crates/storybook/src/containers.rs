@@ -225,7 +225,6 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "containers",
         "Boxes and surfaces",
         "Each box and surface at the page's width, a list box in every state",
         PAGE_NARROW,

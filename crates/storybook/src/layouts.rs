@@ -8,7 +8,7 @@
 //! shapes of screens, not screens.
 
 use crate::frame::Handles;
-use crate::layout::{page, state, titled};
+use crate::layout::{AROUND, page_at_least, state, titled};
 use crate::sample::{DOCK_NARROWEST, DOCK_WIDE, PAGE_NARROWEST};
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, Rems,
@@ -22,8 +22,8 @@ use onehand_ui::{
     page_top, pick_row, picker, problems, split_panel, surface_title, text_input,
 };
 
-/// The list's widths beside its detail, as the Markdown mode's.
-const LIST: ListWidths = ListWidths::new(12., 9., 18.);
+/// The list's widths beside its detail: the Markdown mode's document list.
+const LIST: ListWidths = ListWidths::new(13.75, 8.75, 26.25);
 
 /// What the list in a list-and-detail sample holds: names of the lengths a
 /// real list has, one long enough to be cut.
@@ -118,7 +118,9 @@ pub(crate) fn issue_list(key: &str) -> AnyElement {
 /// in a column a reading measure at most.
 pub(crate) fn issue_detail(key: &str, cx: &App) -> AnyElement {
     let marked = format!("{key}-detail");
-    div()
+    // Clipped at its pane's edges: a pane dragged short cuts what it holds,
+    // as the app's do, rather than painting it over the pane beside it.
+    let words = div()
         .debug_selector(move || marked)
         .v_flex()
         .w_full()
@@ -132,7 +134,12 @@ pub(crate) fn issue_detail(key: &str, cx: &App) -> AnyElement {
             "After a restart the Workbench opens its tabs in the order they were made, \
              not the order they were left in.",
         )
-        .child("Expected: the tabs come back as they stood, the chosen one chosen.")
+        .child("Expected: the tabs come back as they stood, the chosen one chosen.");
+    div()
+        .size_full()
+        .min_w_0()
+        .overflow_hidden()
+        .child(words)
         .into_any_element()
 }
 
@@ -290,7 +297,7 @@ pub(crate) fn layouts(
             "A list pane beside the issue it picked: side by side while the container holds both, else the detail alone under the way back",
             pair(
                 list_and_detail("layouts-detail-wide", &layouts.wide, DOCK_WIDE, window, cx),
-                "A Workbench dragged wide · 48 rem",
+                &format!("A Workbench dragged wide · {} rem", DOCK_WIDE.0),
                 list_and_detail(
                     "layouts-detail-narrow",
                     &layouts.narrow,
@@ -298,7 +305,7 @@ pub(crate) fn layouts(
                     window,
                     cx,
                 ),
-                "The narrowest Workbench · 24 rem",
+                &format!("The narrowest Workbench · {} rem", DOCK_NARROWEST.0),
             ),
             cx,
         ),
@@ -315,7 +322,7 @@ pub(crate) fn layouts(
                     handles,
                     cx,
                 ),
-                "The narrowest agent pane · 30 rem",
+                &format!("The narrowest agent pane · {} rem", PAGE_NARROWEST.0),
             ),
             cx,
         ),
@@ -324,23 +331,23 @@ pub(crate) fn layouts(
             "Fields stacked on one axis, what blocks the form above its submit, the submit refusing with the reason; drawn as it stands once a change left the name empty",
             pair(
                 form("layouts-form-wide", &layouts.name_wide, PAGE_NARROW, cx),
-                "A column page's narrow column · 35 rem",
+                &format!("A column page's narrow column · {} rem", PAGE_NARROW.0),
                 form(
                     "layouts-form-narrow",
                     &layouts.name_narrow,
                     DOCK_NARROWEST,
                     cx,
                 ),
-                "The narrowest Workbench · 24 rem",
+                &format!("The narrowest Workbench · {} rem", DOCK_NARROWEST.0),
             ),
             cx,
         ),
     ];
-    page(
-        "layouts",
+    page_at_least(
         "Layouts",
         "Parts put together as screens put them, each at a roomy width and at the narrowest its place takes; the faint edge is the container's",
         PAGE_WIDE,
+        Some(gpui::rems(DOCK_WIDE.0 + AROUND)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

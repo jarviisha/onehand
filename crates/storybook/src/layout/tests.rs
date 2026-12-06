@@ -171,3 +171,20 @@ fn the_states_share_a_line_where_there_is_room(cx: &mut TestAppContext) {
         acts.origin
     );
 }
+
+/// In the narrowest window each overview row stands its label over its
+/// sample, so the sample keeps its width and the page its room.
+#[gpui::test]
+fn the_overview_fits_the_narrowest_window(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 720., 480., cx);
+    let column = bounds(cx, "page-column").expect("no page column");
+    for part in ["named_row", "tree_row"] {
+        let sample = bounds(cx, format!("overview-{part}-sample")).expect("no overview");
+        assert!(
+            sample.right() <= column.right(),
+            "{part} runs to {:?}, past the page at {:?}",
+            sample.right(),
+            column.right()
+        );
+    }
+}
