@@ -144,6 +144,18 @@ mod strain {
         title: &str,
         cx: &'a mut TestAppContext,
     ) -> (Entity<crate::shell::Shell>, &'a mut VisualTestContext) {
+        board_named(name, seed, title, None, cx)
+    }
+
+    /// [`board`], its first step's column named `column` where one is given,
+    /// with a limit, so its head says "n of m" in words.
+    fn board_named<'a>(
+        name: &str,
+        seed: u64,
+        title: &str,
+        column: Option<String>,
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<crate::shell::Shell>, &'a mut VisualTestContext) {
         let dir = folder(name);
         let home = dir.join("p");
         std::fs::create_dir_all(&home).unwrap();
@@ -165,6 +177,10 @@ mod strain {
         cx.update(|_, cx| {
             use gpui::BorrowAppContext as _;
             let mut board = wide(&team());
+            if let Some(column) = column {
+                board.columns[0].name = column;
+                board.columns[0].limit = Some(5);
+            }
             board.backlog.push(onehand_core::board::Entry {
                 issue: 1,
                 ..Default::default()
@@ -216,6 +232,37 @@ mod strain {
             !fits,
             "the board scrolls sideways exactly when its columns do not fit"
         );
+    }
+
+    #[gpui::test]
+    fn a_long_column_name_gives_way_to_its_count(cx: &mut TestAppContext) {
+        let id = wide(&team()).columns[0].id.clone();
+        let (shell, cx) = board_named(
+            "strain-board-column",
+            914_003,
+            "Notes",
+            Some(unbroken()),
+            cx,
+        );
+        let part = |what: &str| selector(format!("board-column-{id}-{what}"));
+        for steps in [0, TO_150] {
+            zoom_pane(&shell, steps, cx);
+            let at = format!("a long column name, zoomed {steps}");
+            let (frame, name, said) = (
+                bounds(cx, part("box")),
+                bounds(cx, part("title")),
+                bounds(cx, part("said")),
+            );
+            assert_inside(said, frame, &at);
+            assert!(
+                name.right() <= said.left(),
+                "{at}: the name runs into its count"
+            );
+            assert!(
+                said.size.height <= name.size.height,
+                "{at}: the count wrapped onto a second line"
+            );
+        }
     }
 
     #[gpui::test]
