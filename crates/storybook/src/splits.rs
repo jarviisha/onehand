@@ -151,7 +151,7 @@ pub(crate) fn splits(splits: &Splits, window: &Window, cx: &App) -> AnyElement {
         "Splits",
         "Each split a person drags, and a list beside its detail at two widths",
         PAGE_WIDE,
-        Some(gpui::rems(BESIDE.0 + AROUND)),
+        Some(gpui::rems(BESIDE.0 + AROUND.0)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

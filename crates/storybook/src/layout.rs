@@ -60,9 +60,10 @@ pub(crate) fn page(
     page_at_least(title, about, width, None, body, cx)
 }
 
-/// What a section's edge and inset and a page's inset add around a sample,
-/// so a page holding a sample of a set width can be told how wide to stay.
-pub(crate) const AROUND: f32 = 6.25;
+/// What a page's inset, a section's edge and inset and a sample's frame add
+/// around a sample, so a page holding a sample of a set width can be told how
+/// wide to stay.
+pub(crate) const AROUND: Rems = gpui::rems(6.75);
 
 /// A [`page`] that stays at least `least` wide, for a page holding a sample
 /// of a set width wider than the narrowest window's room: the page widens

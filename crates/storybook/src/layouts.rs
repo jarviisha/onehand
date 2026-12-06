@@ -22,7 +22,8 @@ use onehand_ui::{
     page_top, pick_row, picker, problems, split_panel, surface_title, text_input,
 };
 
-/// The list's widths beside its detail: the Markdown mode's document list.
+/// The list's widths beside its detail: the Markdown mode's document list,
+/// though that list stands after its detail and this one before it.
 const LIST: ListWidths = ListWidths::new(13.75, 8.75, 26.25);
 
 /// What the list in a list-and-detail sample holds: names of the lengths a
@@ -101,10 +102,9 @@ pub(crate) fn issue_list(key: &str) -> AnyElement {
         .iter()
         .enumerate()
         .map(|(i, title)| pick_row(format!("{key}-{i}"), i == 0, *title).into_any_element());
-    // As wide as its pane and no wider, so a long name is cut where the pane
-    // ends rather than running under the detail. A plain box clips and the
-    // column stands inside it: a clipping flex column would squeeze its rows
-    // to fit the pane's height instead.
+    // A plain box that clips what runs past the pane's foot, the column
+    // standing inside it: a clipping flex column would squeeze its rows to
+    // fit the pane's height instead.
     div()
         .debug_selector(move || marked)
         .size_full()
@@ -347,7 +347,7 @@ pub(crate) fn layouts(
         "Layouts",
         "Parts put together as screens put them, each at a roomy width and at the narrowest its place takes; the faint edge is the container's",
         PAGE_WIDE,
-        Some(gpui::rems(DOCK_WIDE.0 + AROUND)),
+        Some(gpui::rems(DOCK_WIDE.0 + AROUND.0)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

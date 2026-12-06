@@ -3,7 +3,7 @@ use crate::tests::{bounds, shown, wheel};
 use gpui::{TestAppContext, px};
 
 /// Where the container holds both, the list stands beside its detail and
-/// even its longest name ends where the detail starts; where it does not,
+/// even its longest name is cut where the detail starts; where it does not,
 /// the detail stands alone.
 #[gpui::test]
 fn a_list_stands_beside_its_detail_only_where_both_fit(cx: &mut TestAppContext) {
