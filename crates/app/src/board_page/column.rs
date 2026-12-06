@@ -131,7 +131,6 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         .child(
             div()
                 .debug_selector(|| format!("{}-said", key.scroll_id()))
-                .flex_none()
                 .text_xs()
                 .font_weight(gpui::FontWeight::NORMAL)
                 .text_color(muted)

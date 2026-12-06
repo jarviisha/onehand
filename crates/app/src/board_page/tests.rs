@@ -147,7 +147,8 @@ mod strain {
         board_named(name, seed, title, None, cx)
     }
 
-    /// [`board`], its first step's column named `column` where one is given.
+    /// [`board`], its first step's column named `column` where one is given,
+    /// with a limit, so its head says "n of m" in words.
     fn board_named<'a>(
         name: &str,
         seed: u64,
@@ -178,6 +179,7 @@ mod strain {
             let mut board = wide(&team());
             if let Some(column) = column {
                 board.columns[0].name = column;
+                board.columns[0].limit = Some(5);
             }
             board.backlog.push(onehand_core::board::Entry {
                 issue: 1,
@@ -255,6 +257,10 @@ mod strain {
             assert!(
                 name.right() <= said.left(),
                 "{at}: the name runs into its count"
+            );
+            assert!(
+                said.size.height <= name.size.height,
+                "{at}: the count wrapped onto a second line"
             );
         }
     }
