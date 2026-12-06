@@ -4,8 +4,9 @@
 use crate::{Cut, cut_line, meta_line};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Rems,
-    RenderOnce, SharedString, Styled as _, Window, div, rems,
+    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    Rems, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    rems,
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
@@ -15,7 +16,7 @@ const PAGE_TITLE_H: Rems = rems(1.75);
 /// A box on a page: its title in semibold with a muted count beside it, an
 /// optional control at the far end, and whatever it holds below.
 pub fn page_card(
-    title: impl IntoElement,
+    title: impl Into<CardTitle>,
     count: Option<usize>,
     control: Option<AnyElement>,
     cx: &App,
@@ -23,15 +24,61 @@ pub fn page_card(
     crate::card_box(cx).child(card_title(title, count, control, cx))
 }
 
+/// What a box's heading says: words, which it cuts where the box is narrow
+/// and says whole in a tooltip, or a heading drawn by its caller (a mark
+/// before its words, an ink of its own), which it clips.
+pub enum CardTitle {
+    Words(SharedString),
+    Drawn(AnyElement),
+}
+
+impl From<&'static str> for CardTitle {
+    fn from(words: &'static str) -> Self {
+        Self::Words(words.into())
+    }
+}
+
+impl From<String> for CardTitle {
+    fn from(words: String) -> Self {
+        Self::Words(words.into())
+    }
+}
+
+impl From<SharedString> for CardTitle {
+    fn from(words: SharedString) -> Self {
+        Self::Words(words)
+    }
+}
+
+impl From<Div> for CardTitle {
+    fn from(drawn: Div) -> Self {
+        Self::Drawn(drawn.into_any_element())
+    }
+}
+
 /// A box's heading: the title in semibold, a muted count beside it and an
-/// optional control at the far end.
+/// optional control at the far end. The title gives way first, so a long one
+/// never pushes the count or the control out of the box.
 pub fn card_title(
-    title: impl IntoElement,
+    title: impl Into<CardTitle>,
     count: Option<usize>,
     control: Option<AnyElement>,
     cx: &App,
 ) -> Div {
     let muted = cx.theme().muted_foreground;
+    let slot = div()
+        .debug_selector(|| "card-title".into())
+        .min_w_0()
+        .font_semibold();
+    let title = match title.into() {
+        CardTitle::Words(words) => slot
+            .id(ElementId::Name(format!("card-title-{words}").into()))
+            .truncate()
+            .child(words.clone())
+            .tooltip(crate::wrapping_tip(words))
+            .into_any_element(),
+        CardTitle::Drawn(drawn) => slot.overflow_hidden().child(drawn).into_any_element(),
+    };
     div()
         .h_flex()
         .items_center()
@@ -39,10 +86,16 @@ pub fn card_title(
         // The control's own height must not change the title row's, or a box
         // with a filter sits taller than the one beside it.
         .h(PAGE_TITLE_H)
-        .child(div().font_semibold().child(title))
-        .children(count.map(|n| div().text_xs().text_color(muted).child(n.to_string())))
+        .child(title)
+        .children(count.map(|n| {
+            div()
+                .flex_none()
+                .text_xs()
+                .text_color(muted)
+                .child(n.to_string())
+        }))
         .child(div().flex_1())
-        .children(control)
+        .children(control.map(|control| div().flex_none().child(control)))
 }
 
 /// Rows in a box, a hairline between each two: the line on a wrapper of the

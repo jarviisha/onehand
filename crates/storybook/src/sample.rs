@@ -2,6 +2,23 @@
 
 use gpui::{Rems, rems};
 
+gpui::actions!(
+    storybook,
+    [
+        /// The one command the storybook binds, which does nothing: it is
+        /// there for a part that shows a command's key.
+        Sample,
+        /// A command nothing binds.
+        Unbound
+    ]
+);
+
+/// The key [`Sample`] is bound to.
+pub(crate) const SAMPLE_KEY: &str = "ctrl-shift-o";
+
+/// The context [`Sample`] is bound in.
+pub(crate) const SAMPLE_CONTEXT: &str = "Storybook";
+
 /// A name of the length most names are.
 pub(crate) const SHORT: &str = "Notes";
 

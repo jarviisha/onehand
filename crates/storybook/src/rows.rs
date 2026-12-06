@@ -9,7 +9,8 @@ use gpui::{
     Styled as _, div,
 };
 use onehand_ui::{
-    Layout as _, Press, RowAct, cut_name, fold_row, lead_row, named_row, pick_row, tree_row,
+    Layout as _, Press, RowAct, cut_name, fold_row, lead_row, named_row, pick_row, tab_close,
+    tree_close, tree_row,
 };
 use std::rc::Rc;
 
@@ -25,15 +26,18 @@ pub(crate) enum Case {
     Refusing,
     /// With an act drawn as a button whose work is running.
     AtWork,
+    /// With a close at its end, shown on a hover or the keyboard.
+    Closes,
 }
 
 impl Case {
-    const ALL: [Case; 5] = [
+    const ALL: [Case; 6] = [
         Case::Plain,
         Case::Picked,
         Case::Acts,
         Case::Refusing,
         Case::AtWork,
+        Case::Closes,
     ];
 
     fn label(self) -> &'static str {
@@ -43,6 +47,7 @@ impl Case {
             Case::Acts => "With a ⋯ menu",
             Case::Refusing => "With a button that can't be pressed",
             Case::AtWork => "With a busy button",
+            Case::Closes => "With a close, on a hover",
         }
     }
 }
@@ -61,7 +66,7 @@ fn acts(case: Case) -> Option<Rc<[RowAct]>> {
             .refuses(Some("Not while it runs"))
             .answer(true)])),
         Case::AtWork => Some(Rc::from([act.loading(true).answer(true)])),
-        Case::Plain | Case::Picked => None,
+        Case::Plain | Case::Picked | Case::Closes => None,
     }
 }
 
@@ -110,6 +115,16 @@ pub(crate) fn row(
             Case::Plain | Case::Picked => tree_row(key.clone(), 0, picked, cx)
                 .child(cut_name(format!("{key}-name"), title))
                 .into_any_element(),
+            Case::Closes => {
+                let group = SharedString::from(format!("{key}-group"));
+                let close = tab_close(format!("{key}-close"), "Close this shell", cx);
+                tree_row(key.clone(), 0, false, cx)
+                    .group(group.clone())
+                    .track_focus(focus)
+                    .child(cut_name(format!("{key}-name"), title))
+                    .child(tree_close(group, focus, close))
+                    .into_any_element()
+            }
             _ => return None,
         },
         Part::PageHead | Part::TabChip => return None,

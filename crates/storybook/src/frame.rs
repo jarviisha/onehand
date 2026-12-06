@@ -3,6 +3,7 @@
 
 use crate::controls::Fields;
 use crate::sample::VIEWS_W;
+use crate::splits::Splits;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, FocusHandle, IntoElement, ParentElement as _, Render, ScrollHandle,
@@ -22,17 +23,19 @@ pub(crate) enum View {
     Containers,
     Layers,
     Marks,
+    Splits,
     Matrix,
 }
 
 impl View {
-    pub(crate) const ALL: [View; 7] = [
+    pub(crate) const ALL: [View; 8] = [
         View::Rows,
         View::Strips,
         View::Controls,
         View::Containers,
         View::Layers,
         View::Marks,
+        View::Splits,
         View::Matrix,
     ];
 
@@ -44,6 +47,7 @@ impl View {
             View::Containers => "Boxes and surfaces",
             View::Layers => "Dialogs, toasts and tips",
             View::Marks => "Lines and marks",
+            View::Splits => "Splits",
             View::Matrix => "Strain matrix",
         }
     }
@@ -115,6 +119,8 @@ pub(crate) struct Storybook {
     scroll: ScrollHandle,
     /// The fields' boxes, made at the first frame, where the window is.
     fields: Option<Fields>,
+    /// Where each split's dividers stand.
+    splits: Option<Splits>,
 }
 
 impl Storybook {
@@ -126,6 +132,7 @@ impl Storybook {
             handles: Handles::default(),
             scroll: ScrollHandle::new(),
             fields: None,
+            splits: None,
         }
     }
 
@@ -225,7 +232,11 @@ impl Storybook {
             }
             View::Containers => crate::containers::containers(&self.handles, cx),
             View::Layers => crate::layers::layers(&cx.entity(), cx),
-            View::Marks => crate::marks::marks(cx),
+            View::Marks => crate::marks::marks(window, cx),
+            View::Splits => {
+                let splits = self.splits.get_or_insert_with(|| Splits::new(cx));
+                crate::splits::splits(splits, window, cx)
+            }
             View::Matrix => crate::matrix::matrix(self.part, &self.handles, &self.scroll, cx),
         }
     }

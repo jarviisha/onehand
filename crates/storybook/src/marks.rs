@@ -2,17 +2,17 @@
 //! lines: badges, keys, the waiting marks, a run's steps, prose.
 
 use crate::layout::{framed, page, section, states};
-use crate::sample::{BUBBLE_W, SHORT};
+use crate::sample::{BUBBLE_W, SAMPLE_CONTEXT, SHORT, Sample, Unbound};
 use gpui::{
     AnyElement, App, IntoElement as _, Keystroke, ParentElement as _, SharedString, Styled as _,
-    div,
+    Window, div,
 };
 use onehand_ui::tokens::CHROME_TEXT;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, Paint as _, StepMark, badge, cut_line, glyph, hint, key_cap,
-    key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line, neutral_tint, outlined_tag,
-    problem_line, progress_ring, prompt_bubble, spinner, status_ink, status_line, step_dot,
-    step_line, tint, waiting_line,
+    key_cap_for, key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line, neutral_tint,
+    outlined_tag, problem_line, progress_ring, prompt_bubble, spinner, status_ink, status_line,
+    step_dot, step_line, tint, waiting_line,
 };
 
 fn lines(cx: &App) -> Vec<AnyElement> {
@@ -71,7 +71,7 @@ fn lines(cx: &App) -> Vec<AnyElement> {
     ]
 }
 
-fn small(cx: &App) -> Vec<AnyElement> {
+fn small(window: &Window, cx: &App) -> Vec<AnyElement> {
     let palette = cx.palette();
     let ink = status_ink(cx);
     let key = |stroke: &str| Keystroke::parse(stroke).expect("a sample key that parses");
@@ -122,6 +122,8 @@ fn small(cx: &App) -> Vec<AnyElement> {
                     ("Key", key_cap(key("ctrl-k")).into_any_element()),
                     ("Bare", key_cap(key("enter")).bare().into_any_element()),
                     ("Hint", key_hint(key_cap(key("escape"))).into_any_element()),
+                    ("key_cap_for, bound", bound(&Sample, window, cx)),
+                    ("key_cap_for, unbound", bound(&Unbound, window, cx)),
                 ],
                 cx,
             ),
@@ -217,8 +219,17 @@ fn small(cx: &App) -> Vec<AnyElement> {
     ]
 }
 
+/// The key `action` is bound to in the storybook's context, as a key cap,
+/// or the line said where nothing binds it.
+fn bound(action: &dyn gpui::Action, window: &Window, cx: &App) -> AnyElement {
+    match key_cap_for(action, Some(SAMPLE_CONTEXT), window) {
+        Some(key) => key.into_any_element(),
+        None => meta_line("Nothing binds it", cx),
+    }
+}
+
 /// The lines, then the small marks, each in a section of its own.
-pub(crate) fn marks(cx: &App) -> AnyElement {
+pub(crate) fn marks(window: &Window, cx: &App) -> AnyElement {
     page(
         "marks",
         "Lines and marks",
@@ -227,7 +238,7 @@ pub(crate) fn marks(cx: &App) -> AnyElement {
             .v_flex()
             .gap_6()
             .children(lines(cx))
-            .children(small(cx)),
+            .children(small(window, cx)),
         cx,
     )
 }

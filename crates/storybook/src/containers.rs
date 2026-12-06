@@ -3,12 +3,12 @@
 
 use crate::frame::Handles;
 use crate::layout::{framed, page, section, state};
-use crate::sample::{SHORT, unbroken};
+use crate::sample::{SHORT, unbroken, words};
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, div};
 use onehand_ui::{
-    Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, meta_line,
-    named_row, note_bar, page_card, problems, problems_bar, region, ruled, strip_control,
-    waiting_line, well,
+    Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, end_fade,
+    meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
+    strip_control, waiting_line, well,
 };
 
 /// Three plain rows, as a list box holds them.
@@ -91,6 +91,21 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
 pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
     let card = page_card(SHORT, Some(2), Some(more("boxes-card-more", cx)), cx)
         .child(ruled(rows("boxes-card", handles, cx), cx));
+    let long_card = page_card(
+        unbroken(),
+        Some(2),
+        Some(more("boxes-long-card-more", cx)),
+        cx,
+    )
+    .child(ruled(rows("boxes-long-card", handles, cx), cx));
+    // Text running past its box, melting into what follows rather than cut.
+    let faded = div()
+        .relative()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .p_2()
+        .child(words())
+        .child(end_fade(cx));
     let titled = card_box(cx).child(card_title(SHORT, None, None, cx)).child(
         div()
             .p_2()
@@ -107,7 +122,16 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         section(
             "page_card",
             "A box grouping one thing on a page; ruled parts its rows by hairlines",
-            framed(card, cx),
+            div()
+                .v_flex()
+                .gap_4()
+                .child(state("Short title", framed(card, cx), cx))
+                .child(state(
+                    "Unbroken title, said whole on a hover",
+                    framed(long_card, cx),
+                    cx,
+                ))
+                .into_any_element(),
             cx,
         ),
         section(
@@ -120,6 +144,12 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
             "well",
             "A sunken surface for what a part holds apart: output, a preview",
             framed(well(cx).p_2().child("cargo test: 412 passed"), cx),
+            cx,
+        ),
+        section(
+            "end_fade",
+            "The band over a field's end, where text running past melts into the box's fill",
+            framed(faded, cx),
             cx,
         ),
         section(
