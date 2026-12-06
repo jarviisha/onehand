@@ -42,20 +42,20 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
         ),
         (
             "Empty",
-            onehand_ui::list_box("Projects")
-                .empty("No projects yet")
+            onehand_ui::list_box("Sessions")
+                .empty("No sessions yet")
                 .into_any_element(),
         ),
         (
             "Waiting",
-            onehand_ui::list_box("Projects")
-                .waiting(waiting_line("Loading projects", cx))
+            onehand_ui::list_box("Hosts")
+                .waiting(waiting_line("Loading hosts", cx))
                 .into_any_element(),
         ),
         (
             "Failed",
-            onehand_ui::list_box("Projects")
-                .failed("Could not read the projects: permission denied")
+            onehand_ui::list_box("Worktrees")
+                .failed("Could not read the worktrees: permission denied")
                 .into_any_element(),
         ),
         (
@@ -87,12 +87,13 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Every box and surface in a section of its own.
+/// Every box and surface in a section of its own, no two boxes titled
+/// alike: a box keys its title's tooltip by its words.
 pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
     let card = page_card(SHORT, Some(2), Some(more("boxes-card-more", cx)), cx)
         .child(ruled(rows("boxes-card", handles, cx), cx));
     let long_card = page_card(
-        unbroken(),
+        "y".repeat(200),
         Some(2),
         Some(more("boxes-long-card-more", cx)),
         cx,
@@ -106,11 +107,13 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         .p_2()
         .child(words())
         .child(end_fade(cx));
-    let titled = card_box(cx).child(card_title(SHORT, None, None, cx)).child(
-        div()
-            .p_2()
-            .child(meta_line("What a card holds under its title", cx)),
-    );
+    let titled = card_box(cx)
+        .child(card_title("Drafts", None, None, cx))
+        .child(
+            div()
+                .p_2()
+                .child(meta_line("What a card holds under its title", cx)),
+        );
     let back = back_link("boxes-back", "Issues", cx);
     let sections = [
         section(

@@ -174,16 +174,26 @@ fn a_long_box_title_gives_way_before_its_control(cx: &mut TestAppContext) {
         });
         cx.run_until_parked();
         let mut part = |sel: &'static str| cx.debug_bounds(sel).expect(sel);
-        (part("box"), part("card-title"), part("control"))
+        (
+            part("box"),
+            part("card-title"),
+            part("card-count"),
+            part("control"),
+        )
     };
-    let (_, short, _) = at("Notes".into(), cx);
+    let (_, short, short_count, _) = at("Notes".into(), cx);
     for title in ["word ".repeat(40), "x".repeat(200)] {
-        let (frame, named, control) = at(title, cx);
+        let (frame, named, count, control) = at(title, cx);
         assert!(control.right() <= frame.right(), "the control left the box");
         assert!(
-            named.right() <= control.left(),
-            "the title runs into the control"
+            named.right() <= count.left(),
+            "the title runs into the count"
         );
+        assert!(
+            count.right() <= control.left(),
+            "the count runs into the control"
+        );
+        assert_eq!(count.size, short_count.size, "the count was squeezed");
         assert_eq!(
             named.size.height, short.size.height,
             "the title took a second line"

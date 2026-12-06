@@ -5,8 +5,7 @@ use crate::{Cut, cut_line, meta_line};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    Rems, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    rems,
+    Rems, RenderOnce, SharedString, Styled as _, Window, div, rems,
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
@@ -58,7 +57,8 @@ impl From<Div> for CardTitle {
 
 /// A box's heading: the title in semibold, a muted count beside it and an
 /// optional control at the far end. The title gives way first, so a long one
-/// never pushes the count or the control out of the box.
+/// never pushes the count or the control out of the box. Worded titles key
+/// their tooltip by their words, so no two boxes in one view share a title.
 pub fn card_title(
     title: impl Into<CardTitle>,
     count: Option<usize>,
@@ -66,19 +66,22 @@ pub fn card_title(
     cx: &App,
 ) -> Div {
     let muted = cx.theme().muted_foreground;
-    let slot = div()
+    let title = match title.into() {
+        CardTitle::Words(words) => {
+            crate::cut_name(ElementId::Name(format!("card-title-{words}").into()), words)
+                .into_any_element()
+        }
+        CardTitle::Drawn(drawn) => div()
+            .min_w_0()
+            .overflow_hidden()
+            .child(drawn)
+            .into_any_element(),
+    };
+    let title = div()
         .debug_selector(|| "card-title".into())
         .min_w_0()
-        .font_semibold();
-    let title = match title.into() {
-        CardTitle::Words(words) => slot
-            .id(ElementId::Name(format!("card-title-{words}").into()))
-            .truncate()
-            .child(words.clone())
-            .tooltip(crate::wrapping_tip(words))
-            .into_any_element(),
-        CardTitle::Drawn(drawn) => slot.overflow_hidden().child(drawn).into_any_element(),
-    };
+        .font_semibold()
+        .child(title);
     div()
         .h_flex()
         .items_center()
@@ -89,7 +92,7 @@ pub fn card_title(
         .child(title)
         .children(count.map(|n| {
             div()
-                .flex_none()
+                .debug_selector(|| "card-count".into())
                 .text_xs()
                 .text_color(muted)
                 .child(n.to_string())

@@ -36,6 +36,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs
   and `named_row` rows give it in a tooltip; an issue's, a workflow's, a plugin's and a file's
   name in their lists, a session's in the pane header and a page title do not yet.
+  A box's worded title is cut and said whole; a heading its caller draws (a board column's
+  name and its count) is clipped without an ellipsis or a tooltip.
 - **A tooltip comes back only once the pointer leaves the control after a press.** gpui's tooltip
   offers no way to ask again from outside.
 - **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
