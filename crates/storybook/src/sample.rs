@@ -36,3 +36,7 @@ pub(crate) const DOCK_NARROWEST: Rems = rems(24.);
 /// A Workbench dragged to about half a wide screen. The app sets no most for
 /// the dock, so this is a roomy width of the storybook's own.
 pub(crate) const DOCK_WIDE: Rems = rems(48.);
+
+/// The widest a prompt's bubble stands in the transcript: `BUBBLE_MAX` in
+/// `crates/app/src/chat/transcript/metrics.rs`.
+pub(crate) const BUBBLE_W: Rems = rems(28.);

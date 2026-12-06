@@ -1,0 +1,200 @@
+//! The boxes a page groups its parts in, every state a list box has, the
+//! surfaces under them, and the way back from a detail to its list.
+
+use crate::frame::Handles;
+use crate::layout::{framed, page, section, state};
+use crate::sample::{SHORT, unbroken};
+use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, div};
+use onehand_ui::{
+    Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, meta_line,
+    named_row, note_bar, page_card, problems, problems_bar, region, ruled, strip_control,
+    waiting_line, well,
+};
+
+/// Three plain rows, as a list box holds them.
+fn rows(key: &str, handles: &Handles, cx: &App) -> Vec<AnyElement> {
+    ["Notes", "Drafts", "Archive"]
+        .into_iter()
+        .map(|name| {
+            let key = format!("{key}-{name}");
+            named_row(key.clone(), &handles.of(&key, cx), name)
+                .line("3 files")
+                .into_any_element()
+        })
+        .collect()
+}
+
+/// The more control a box's title ends on.
+fn more(key: &'static str, cx: &App) -> AnyElement {
+    strip_control(key, Icon::Ellipsis, false, cx).into_any_element()
+}
+
+fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
+    let issues = Noun::new("issue", "issues");
+    let cases: Vec<(&str, AnyElement)> = vec![
+        (
+            "With rows",
+            onehand_ui::list_box("Projects")
+                .count(3)
+                .control(more("boxes-list-more", cx))
+                .rows(rows("boxes-list", handles, cx))
+                .into_any_element(),
+        ),
+        (
+            "Empty",
+            onehand_ui::list_box("Projects")
+                .empty("No projects yet")
+                .into_any_element(),
+        ),
+        (
+            "Waiting",
+            onehand_ui::list_box("Projects")
+                .waiting(waiting_line("Loading projects", cx))
+                .into_any_element(),
+        ),
+        (
+            "Failed",
+            onehand_ui::list_box("Projects")
+                .failed("Could not read the projects: permission denied")
+                .into_any_element(),
+        ),
+        (
+            "Past its cap, with a note",
+            onehand_ui::list_box("Issues")
+                .count(40)
+                .rows(rows("boxes-cut", handles, cx))
+                .cut(Cut::more(37).of(issues))
+                .note("Closed issues are on the Closed tab")
+                .into_any_element(),
+        ),
+        (
+            "Unbroken title",
+            onehand_ui::list_box(unbroken())
+                .count(3)
+                .control(more("boxes-long-more", cx))
+                .rows(rows("boxes-long", handles, cx))
+                .into_any_element(),
+        ),
+    ];
+    div()
+        .v_flex()
+        .gap_4()
+        .children(
+            cases
+                .into_iter()
+                .map(|(label, sample)| state(label, framed(sample, cx), cx)),
+        )
+        .into_any_element()
+}
+
+/// Every box and surface in a section of its own.
+pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
+    let card = page_card(SHORT, Some(2), Some(more("boxes-card-more", cx)), cx)
+        .child(ruled(rows("boxes-card", handles, cx), cx));
+    let titled = card_box(cx).child(card_title(SHORT, None, None, cx)).child(
+        div()
+            .p_2()
+            .child(meta_line("What a card holds under its title", cx)),
+    );
+    let back = back_link("boxes-back", "Issues", cx);
+    let sections = [
+        section(
+            "list_box",
+            "A page's group of rows, titled and counted, in every state a list has",
+            list_boxes(handles, cx),
+            cx,
+        ),
+        section(
+            "page_card",
+            "A box grouping one thing on a page; ruled parts its rows by hairlines",
+            framed(card, cx),
+            cx,
+        ),
+        section(
+            "card_box",
+            "A box's bare surface, under a card_title",
+            framed(titled, cx),
+            cx,
+        ),
+        section(
+            "well",
+            "A sunken surface for what a part holds apart: output, a preview",
+            framed(well(cx).p_2().child("cargo test: 412 passed"), cx),
+            cx,
+        ),
+        section(
+            "region",
+            "One of the window's regions, parted from the next by the gap",
+            framed(region(cx).p_2().h_20().child(SHORT), cx),
+            cx,
+        ),
+        section(
+            "note_bar",
+            "A note across the top of a view, a line each",
+            framed(
+                note_bar(
+                    ["This project is read-only", "Its agent is not installed"],
+                    cx,
+                ),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "problems",
+            "What blocks a form, beside its submit; problems_bar is the bar across a view",
+            div()
+                .v_flex()
+                .gap_4()
+                .child(state(
+                    "problems",
+                    framed(
+                        problems(["The name is taken", "Pick an agent"], cx)
+                            .unwrap_or_else(|| meta_line("Nothing blocks it", cx)),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(state(
+                    "problems_bar",
+                    framed(
+                        problems_bar(["The config could not be read"], cx)
+                            .unwrap_or_else(|| meta_line("Nothing blocks it", cx)),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .into_any_element(),
+            cx,
+        ),
+        section(
+            "crumbs",
+            "The way back from a detail: back_link alone, or crumbs after a crumb_link",
+            div()
+                .v_flex()
+                .gap_4()
+                .child(state("back_link", framed(back, cx), cx))
+                .child(state(
+                    "crumbs",
+                    framed(
+                        crumbs(
+                            crumb_link("boxes-crumb", "Tasks", cx),
+                            ["Release 0.4".into(), "Build".into()],
+                            cx,
+                        ),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .into_any_element(),
+            cx,
+        ),
+    ];
+    page(
+        "containers",
+        "Boxes and surfaces",
+        "Each box and surface at the page's width, a list box in every state",
+        div().v_flex().gap_6().children(sections),
+        cx,
+    )
+}
