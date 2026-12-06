@@ -1,30 +1,11 @@
-use crate::frame::{Part, Storybook, View};
-use crate::sample::VIEWS_W;
-use crate::setup;
-use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
+use crate::frame::{Part, View};
+use crate::sample::{VIEWS_W, WIDE};
+use crate::tests::{bounds, shown, wheel};
+use gpui::{TestAppContext, px, size};
 
-/// The storybook in a window `width` by `height`, showing `view`.
-fn shown(
-    view: View,
-    part: Part,
-    width: f32,
-    height: f32,
-    cx: &mut TestAppContext,
-) -> (Entity<Storybook>, &mut VisualTestContext) {
-    cx.update(setup);
-    let mut built = None;
-    let window = onehand_ui::add_root_window(cx, |_, cx| {
-        let storybook = cx.new(Storybook::new);
-        built = Some(storybook.clone());
-        storybook
-    });
-    let storybook = built.expect("the window was built without the storybook");
-    let cx = VisualTestContext::from_window(window, cx).into_mut();
-    cx.simulate_resize(size(px(width), px(height)));
-    storybook.update(cx, |storybook, cx| storybook.show(view, part, cx));
-    cx.run_until_parked();
-    (storybook, cx)
-}
+/// How far two edges may differ and still be the same: layout rounds to the
+/// pixel's fractions.
+const SLACK: gpui::Pixels = px(0.5);
 
 /// A builder's section draws the states it has and leaves out the rest,
 /// rather than saying over and over that it has none.
@@ -97,4 +78,113 @@ fn the_rows_page_is_centred_beside_the_list(cx: &mut TestAppContext) {
         (left - right).abs() <= px(1.),
         "{left:?} on the left, {right:?} on the right"
     );
+}
+
+/// In the lowest window the list of views scrolls rather than squeezing its
+/// rows: each keeps the height it has in a tall window, and the last part
+/// the matrix offers is reached by the wheel.
+#[gpui::test]
+fn the_list_of_views_scrolls_in_the_lowest_window(cx: &mut TestAppContext) {
+    // The matrix's list is the longest: its parts stand under the views.
+    let (_, cx) = shown(View::Matrix, Part::NamedRow, 720., 480., cx);
+    let low = bounds(cx, "view-Rows").expect("no first view");
+    let last = bounds(cx, "part-tab_chip").expect("no last part");
+    assert!(
+        last.bottom() > px(480.),
+        "the list fits the window, so it tests nothing"
+    );
+    assert!(
+        (last.size.height - low.size.height).abs() <= SLACK,
+        "the last row is {:?}, the first {:?}",
+        last.size.height,
+        low.size.height
+    );
+    wheel(cx, (80., 300.), (0., -2000.));
+    let last = bounds(cx, "part-tab_chip").expect("no last part");
+    assert!(
+        last.bottom() <= px(480.),
+        "the last part ends at {:?}, out of reach",
+        last.bottom()
+    );
+    cx.simulate_resize(size(px(1600.), px(1000.)));
+    cx.run_until_parked();
+    let tall = bounds(cx, "view-Rows").expect("no first view");
+    assert!(
+        (tall.size.height - low.size.height).abs() <= SLACK,
+        "a row is {:?} in a low window, {:?} in a tall one",
+        low.size.height,
+        tall.size.height
+    );
+}
+
+/// The overview stands the five row builders one under another at one
+/// width and on one edge, all of them in view in a wide window.
+#[gpui::test]
+fn the_five_rows_stand_on_one_edge(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 1600., 1000., cx);
+    let rem = cx.update(|window, _| window.rem_size());
+    let parts = ["named_row", "lead_row", "fold_row", "pick_row", "tree_row"];
+    let first = bounds(cx, "overview-named_row-sample").expect("no overview");
+    for part in parts {
+        let sample = bounds(cx, format!("overview-{part}-sample"))
+            .unwrap_or_else(|| panic!("no overview of {part}"));
+        assert!(
+            (sample.origin.x - first.origin.x).abs() <= SLACK,
+            "{part} starts at {:?}, not {:?}",
+            sample.origin.x,
+            first.origin.x
+        );
+        assert!(
+            (sample.size.width - rem * WIDE.0).abs() <= SLACK,
+            "{part} is {:?} wide",
+            sample.size.width
+        );
+        assert!(
+            sample.bottom() <= px(1000.),
+            "{part} ends at {:?}, below the window",
+            sample.bottom()
+        );
+    }
+}
+
+/// A builder's states stand side by side where the page has room, and one
+/// under another where it has not.
+#[gpui::test]
+fn the_states_share_a_line_where_there_is_room(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 1600., 3000., cx);
+    let plain = bounds(cx, "rows-Plain-named_row-sample").expect("no default");
+    let acts = bounds(cx, "rows-Acts-named_row-sample").expect("no menu state");
+    assert!(
+        (plain.origin.y - acts.origin.y).abs() <= SLACK && acts.origin.x > plain.right(),
+        "the default at {:?}, the next state at {:?}",
+        plain.origin,
+        acts.origin
+    );
+    cx.simulate_resize(size(px(720.), px(3000.)));
+    cx.run_until_parked();
+    let plain = bounds(cx, "rows-Plain-named_row-sample").expect("no default");
+    let acts = bounds(cx, "rows-Acts-named_row-sample").expect("no menu state");
+    assert!(
+        acts.origin.y >= plain.bottom() && (acts.origin.x - plain.origin.x).abs() <= SLACK,
+        "narrow, the default at {:?}, the next state at {:?}",
+        plain.origin,
+        acts.origin
+    );
+}
+
+/// In the narrowest window each overview row stands its label over its
+/// sample, so the sample keeps its width and the page its room.
+#[gpui::test]
+fn the_overview_fits_the_narrowest_window(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 720., 480., cx);
+    let column = bounds(cx, "page-column").expect("no page column");
+    for part in ["named_row", "tree_row"] {
+        let sample = bounds(cx, format!("overview-{part}-sample")).expect("no overview");
+        assert!(
+            sample.right() <= column.right(),
+            "{part} runs to {:?}, past the page at {:?}",
+            sample.right(),
+            column.right()
+        );
+    }
 }

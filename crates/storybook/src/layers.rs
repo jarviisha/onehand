@@ -9,6 +9,7 @@ use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Confirm, DialogSize, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
     confirm_on, dialog_actions, lines_tip, markdown, meta_line, surface_title, toast, wrapping_tip,
@@ -284,9 +285,9 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "layers",
         "Dialogs, toasts and tips",
         "Each layer opens from its button; hover the samples for their tooltips",
+        PAGE_NARROW,
         div().v_flex().gap_6().children(sections),
         cx,
     )

@@ -1,12 +1,16 @@
 //! The splits a person drags: side to side, top to bottom, and a list beside
-//! its detail, which stands one at a time where the room is too narrow.
+//! its detail, which stands one at a time where the room is too narrow. Each
+//! pane holds what such a pane holds in the app (a list, an issue read in
+//! full, a command's output), so a drag shows how the content takes the room.
 
-use crate::layout::{framed, page, section, state};
-use crate::sample::{DOCK_NARROWEST, SHORT};
+use crate::layout::{AROUND, framed, page_at_least, section, state};
+use crate::layouts::{issue_detail, issue_list};
+use crate::sample::DOCK_NARROWEST;
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Rems, Styled as _, Window, div};
+use onehand_ui::tokens::PAGE_WIDE;
 use onehand_ui::{
-    Layout as _, ListWidths, SplitState, back_link, h_resizable, list_detail, meta_line,
-    split_panel, v_resizable,
+    Layout as _, ListWidths, SplitState, back_link, h_resizable, list_detail, split_panel,
+    v_resizable, well,
 };
 
 /// The list's widths in the list-and-detail samples: narrow enough that it
@@ -36,12 +40,18 @@ impl Splits {
     }
 }
 
-/// A panel's plain content: its name, and the room it fills.
-fn pane(name: &'static str, cx: &App) -> AnyElement {
+/// A command's output, as a dock under the conversation shows it.
+fn output(cx: &App) -> AnyElement {
     div()
         .size_full()
+        .overflow_hidden()
         .p_2()
-        .child(meta_line(name, cx))
+        .child(
+            well(cx)
+                .p_2()
+                .child("cargo test -p onehand-core")
+                .child("test result: ok. 412 passed; 0 failed"),
+        )
         .into_any_element()
 }
 
@@ -65,46 +75,50 @@ fn list_and_detail(
                     .size(layout.start)
                     .size_range(layout.range)
                     .flex_none()
-                    .child(pane("The list", cx)),
+                    .child(issue_list(id)),
             )
             .child(
                 split_panel()
                     .size_range(layout.detail)
-                    .child(pane("The detail", cx)),
+                    .child(issue_detail(id, cx)),
             )
             .into_any_element(),
         false => div()
             .v_flex()
             .gap_2()
             .p_2()
-            .child(back_link("splits-back", "Documents", cx))
-            .child(meta_line("The detail, alone", cx))
+            .child(
+                div()
+                    .h_flex()
+                    .child(back_link("splits-back", "Documents", cx)),
+            )
+            .child(issue_detail(id, cx))
             .into_any_element(),
     };
-    div().w(width).h_40().child(drawn).into_any_element()
+    div().w(width).h_72().child(drawn).into_any_element()
 }
 
 /// Each split in a section of its own; drag a seam to see it held.
 pub(crate) fn splits(splits: &Splits, window: &Window, cx: &App) -> AnyElement {
     let across = h_resizable("splits-across")
         .with_state(&splits.across)
-        .child(split_panel().child(pane(SHORT, cx)))
-        .child(split_panel().child(pane("The rest", cx)));
+        .child(split_panel().child(issue_list("splits-across")))
+        .child(split_panel().child(issue_detail("splits-across", cx)));
     let down = v_resizable("splits-down")
         .with_state(&splits.down)
-        .child(split_panel().child(pane(SHORT, cx)))
-        .child(split_panel().child(pane("The rest", cx)));
+        .child(split_panel().child(issue_detail("splits-down", cx)))
+        .child(split_panel().child(output(cx)));
     let sections = [
         section(
             "h_resizable",
             "A split laid out side to side; its seam draws only while it is held",
-            framed(div().h_40().child(across), cx),
+            framed(div().h_72().child(across), cx),
             cx,
         ),
         section(
             "v_resizable",
             "A split laid out top to bottom, its seam drawn the same way",
-            framed(div().h_40().child(down), cx),
+            framed(div().h_72().child(down), cx),
             cx,
         ),
         section(
@@ -133,10 +147,11 @@ pub(crate) fn splits(splits: &Splits, window: &Window, cx: &App) -> AnyElement {
             cx,
         ),
     ];
-    page(
-        "splits",
+    page_at_least(
         "Splits",
         "Each split a person drags, and a list beside its detail at two widths",
+        PAGE_WIDE,
+        Some(gpui::rems(BESIDE.0 + AROUND.0)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

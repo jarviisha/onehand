@@ -35,6 +35,10 @@ pub(crate) fn unbroken() -> String {
 /// The list of views down the window's start.
 pub(crate) const VIEWS_W: Rems = rems(12.5);
 
+/// The storybook's column of labels beside the samples they name: room for
+/// a builder's name or a hard case's on a line or two.
+pub(crate) const LABEL_W: Rems = rems(9.);
+
 /// The narrowest pane the app gives a row: the least the Files tree and the
 /// Markdown list may be dragged to.
 pub(crate) const NARROW: Rems = rems(8.75);

@@ -168,7 +168,7 @@ not wait for the answer to finish; when the owner reports a problem, the author 
   one past its cap, a hover, the keyboard on a row, each state it touches, and each rule checked
   by *look* it touches. A change to a `crates/ui` builder names the exact path in the
   storybook, down to the cell and what to see in it, e.g. *`make storybook` → Strain matrix →
-  `named_row` → narrow, 150%, unbroken name: the text axis, the clipping and the trailing act*.
+  `named_row` → Narrowest, 150%, No spaces: the text axis, the clipping and the trailing act*.
 - **Not yet looked at by the owner.** Said as such until the owner answers.
 
 The pull request carries the same, without paths under `/tmp`.

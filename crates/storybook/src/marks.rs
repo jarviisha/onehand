@@ -1,13 +1,14 @@
 //! The lines a view says its state in, and the small marks set into rows and
 //! lines: badges, keys, the waiting marks, a run's steps, prose.
 
-use crate::layout::{framed, page, section, states};
+use crate::layout::{AROUND, framed, page_at_least, section, states};
 use crate::sample::{BUBBLE_W, SAMPLE_CONTEXT, SHORT, Sample, Unbound};
 use gpui::{
     AnyElement, App, IntoElement as _, Keystroke, ParentElement as _, SharedString, Styled as _,
     Window, div,
 };
 use onehand_ui::tokens::CHROME_TEXT;
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, Paint as _, StepMark, badge, cut_line, glyph, hint, key_cap,
     key_cap_for, key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line, neutral_tint,
@@ -230,10 +231,11 @@ fn bound(action: &dyn gpui::Action, window: &Window, cx: &App) -> AnyElement {
 
 /// The lines, then the small marks, each in a section of its own.
 pub(crate) fn marks(window: &Window, cx: &App) -> AnyElement {
-    page(
-        "marks",
+    page_at_least(
         "Lines and marks",
         "The lines a view says its state in, and the marks set into rows and lines",
+        PAGE_NARROW,
+        Some(gpui::rems(BUBBLE_W.0 + AROUND.0)),
         div()
             .v_flex()
             .gap_6()

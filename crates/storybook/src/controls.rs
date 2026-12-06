@@ -6,6 +6,7 @@ use crate::sample::{SAMPLE_CONTEXT, SHORT, Sample, unbroken};
 use gpui::{
     Anchor, AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
+use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     CodeBuffer, ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _,
     Refuses as _, RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice,
@@ -262,7 +263,7 @@ fn fields(fields: &Fields, cx: &App) -> AnyElement {
             framed(
                 field(
                     "Name",
-                    Some(onehand_ui::hint("Shown in the rail", cx)),
+                    Some(onehand_ui::meta_line("Shown in the rail", cx)),
                     text_input(&fields.empty, cx),
                     cx,
                 ),
@@ -405,9 +406,9 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         ),
     ];
     page(
-        "controls",
         "Controls",
         "Each control by its role and in each state it has; menus open on a press",
+        PAGE_NARROW,
         div().v_flex().gap_6().children(sections),
         cx,
     )

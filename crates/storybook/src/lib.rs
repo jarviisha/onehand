@@ -2,7 +2,8 @@
 //! at, in the app's own fonts, palette and zoom.
 //!
 //! It draws parts side by side (peers in one column, so one a few pixels off
-//! its peers shows at once) and one part at a time under strain (long names,
+//! its peers shows at once), parts put together as a screen puts them, at a
+//! roomy and a narrow width, and one part at a time under strain (long names,
 //! a narrow width, zoom), all at once rather than state by state.
 //!
 //! What it stays out of, on purpose: the app and its feature crates, and every
@@ -20,6 +21,7 @@ mod controls;
 mod frame;
 mod layers;
 mod layout;
+mod layouts;
 mod marks;
 mod matrix;
 mod rows;

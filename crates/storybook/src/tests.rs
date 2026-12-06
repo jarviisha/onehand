@@ -1,7 +1,32 @@
 use crate::frame::{Part, Storybook, View};
 use crate::setup;
-use gpui::{AppContext as _, IntoElement as _, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{
+    AppContext as _, Entity, IntoElement as _, TestAppContext, VisualTestContext, point, px, size,
+};
 use onehand_ui::Mode;
+
+/// The storybook in a window `width` by `height`, showing `view`.
+pub(crate) fn shown(
+    view: View,
+    part: Part,
+    width: f32,
+    height: f32,
+    cx: &mut TestAppContext,
+) -> (Entity<Storybook>, &mut VisualTestContext) {
+    cx.update(setup);
+    let mut built = None;
+    let window = onehand_ui::add_root_window(cx, |_, cx| {
+        let storybook = cx.new(Storybook::new);
+        built = Some(storybook.clone());
+        storybook
+    });
+    let storybook = built.expect("the window was built without the storybook");
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
+    cx.simulate_resize(size(px(width), px(height)));
+    storybook.update(cx, |storybook, cx| storybook.show(view, part, cx));
+    cx.run_until_parked();
+    (storybook, cx)
+}
 
 /// Every view, with every part the matrix offers, in both palettes, through
 /// layout, prepaint and paint: a mistake that only shows when an element is
@@ -98,4 +123,27 @@ fn every_layer_opens_and_draws(cx: &mut TestAppContext) {
     }
     cx.run_until_parked();
     assert_eq!(cx.update(onehand_ui::toasts_shown), TOASTS.len());
+}
+
+/// Where the part marked `selector` was drawn in the last frame, if it was.
+pub(crate) fn bounds(
+    cx: &mut VisualTestContext,
+    selector: impl Into<String>,
+) -> Option<gpui::Bounds<gpui::Pixels>> {
+    // The window keeps its selectors for the life of the test, so the leak
+    // lasts no longer than the test does.
+    let selector: &'static str = Box::leak(selector.into().into_boxed_str());
+    cx.debug_bounds(selector)
+}
+
+/// A wheel turned at `at` by `by` pixels: a positive `y` scrolls up.
+pub(crate) fn wheel(cx: &mut VisualTestContext, at: (f32, f32), by: (f32, f32)) {
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase};
+    cx.simulate_event(ScrollWheelEvent {
+        position: point(px(at.0), px(at.1)),
+        delta: ScrollDelta::Pixels(point(px(by.0), px(by.1))),
+        modifiers: Modifiers::default(),
+        touch_phase: TouchPhase::Moved,
+    });
+    cx.run_until_parked();
 }
