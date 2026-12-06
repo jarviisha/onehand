@@ -1,4 +1,5 @@
-//! A page box that lists: its empty line, its rows and its cut, in order.
+//! A page box that lists: its empty line, its rows and its cut, in order;
+//! and a box's title, which gives way before its control.
 
 use super::list_box;
 use crate::Cut;
@@ -135,4 +136,67 @@ fn problems_draw_nothing_when_there_are_none(cx: &mut TestAppContext) {
         assert!(super::problems(["Name it first"], cx).is_some());
         assert!(super::problems_bar(["Name it first"], cx).is_some());
     });
+}
+
+/// A box `width` rems wide, titled `title`, a count and a control beside it.
+struct Titled {
+    title: String,
+    width: f32,
+}
+
+impl Render for Titled {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let control = div()
+            .debug_selector(|| "control".into())
+            .w(rems(2.))
+            .h(rems(1.))
+            .into_any_element();
+        div()
+            .debug_selector(|| "box".into())
+            .w(rems(self.width))
+            .child(super::card_title(
+                self.title.clone(),
+                Some(3),
+                Some(control),
+                cx,
+            ))
+    }
+}
+
+#[gpui::test]
+fn a_long_box_title_gives_way_before_its_control(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let at = |title: String, cx: &mut TestAppContext| {
+        let (_, cx) = cx.add_window_view(move |_, _| Titled {
+            title: title.clone(),
+            width: 20.,
+        });
+        cx.run_until_parked();
+        let mut part = |sel: &'static str| cx.debug_bounds(sel).expect(sel);
+        (
+            part("box"),
+            part("card-title"),
+            part("card-count"),
+            part("control"),
+        )
+    };
+    let (_, short, short_count, _) = at("Notes".into(), cx);
+    for title in ["word ".repeat(40), "x".repeat(200)] {
+        let (frame, named, count, control) = at(title, cx);
+        assert!(control.right() <= frame.right(), "the control left the box");
+        assert!(
+            named.right() <= count.left(),
+            "the title runs into the count"
+        );
+        assert!(
+            count.right() <= control.left(),
+            "the count runs into the control"
+        );
+        assert_eq!(count.size, short_count.size, "the count was squeezed");
+        assert_eq!(
+            named.size.height, short.size.height,
+            "the title took a second line"
+        );
+    }
 }

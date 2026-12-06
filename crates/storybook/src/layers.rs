@@ -11,7 +11,7 @@ use gpui::{
 };
 use onehand_ui::{
     Confirm, DialogSize, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
-    confirm_on, dialog_actions, lines_tip, markdown, meta_line, toast, wrapping_tip,
+    confirm_on, dialog_actions, lines_tip, markdown, meta_line, surface_title, toast, wrapping_tip,
 };
 
 /// What a button of this view opens.
@@ -23,16 +23,18 @@ pub(crate) enum Layer {
     TallForm,
     Viewer,
     Table,
+    Alert,
 }
 
 impl Layer {
-    pub(crate) const ALL: [Layer; 6] = [
+    pub(crate) const ALL: [Layer; 7] = [
         Layer::Question,
         Layer::Refused,
         Layer::Form,
         Layer::TallForm,
         Layer::Viewer,
         Layer::Table,
+        Layer::Alert,
     ];
 
     fn label(self) -> &'static str {
@@ -43,6 +45,7 @@ impl Layer {
             Layer::TallForm => "Form, taller than the window",
             Layer::Viewer => "Viewer",
             Layer::Table => "Table",
+            Layer::Alert => "Alert",
         }
     }
 }
@@ -153,10 +156,38 @@ pub(crate) fn open(layer: Layer, this: &Entity<Storybook>, window: &mut Window, 
             window,
             cx,
         ),
+        Layer::Alert => window.open_alert(cx, |alert, _, _| {
+            alert
+                .title("The run stopped")
+                .description("The agent's session ended before the step did")
+                .on_ok(|_, _, _| true)
+        }),
     }
 }
 
+/// Open the sheet the layers view shows, in from the window's side.
+pub(crate) fn open_sheet(window: &mut Window, cx: &mut App) {
+    window.open_sheet(cx, |sheet, _, cx| {
+        sheet
+            .title(surface_title(SHORT))
+            .size(SHEET_W)
+            .child(meta_line(
+                "What a sheet holds: a thing's details, read beside the view",
+                cx,
+            ))
+    });
+}
+
+/// How far the sheet comes in: as far as the Plugins mode's drawer, in
+/// `crates/claude-plugins/src/view/details.rs`.
+const SHEET_W: gpui::Rems = gpui::rems(26.25);
+
 fn dialogs(this: &Entity<Storybook>) -> AnyElement {
+    let sheet = action("layers-sheet")
+        .short()
+        .secondary()
+        .label("Sheet")
+        .on_click(|_, window, cx| open_sheet(window, cx));
     div()
         .h_flex()
         .flex_wrap()
@@ -169,6 +200,7 @@ fn dialogs(this: &Entity<Storybook>) -> AnyElement {
                 .label(layer.label())
                 .on_click(move |_, window, cx| open(layer, &this, window, cx))
         }))
+        .child(sheet)
         .into_any_element()
 }
 
@@ -234,7 +266,7 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
     let sections = [
         section(
             "Dialog",
-            "A dialog sized by its role; a removal asks first through confirm_on",
+            "A dialog sized by its role, an alert, a sheet; a removal asks first through confirm_on",
             dialogs(this),
             cx,
         ),

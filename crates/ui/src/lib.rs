@@ -53,7 +53,7 @@ mod whole;
 pub mod zoom;
 pub use badge::{badge, badge_edge, label_badge, label_tint};
 pub use boxes::{
-    ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,
+    CardTitle, ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,
 };
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, warned_picker};

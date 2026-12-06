@@ -60,12 +60,12 @@ fn each_row_has_a_focus_of_its_own(cx: &mut TestAppContext) {
     assert_eq!(a, again);
 }
 
-/// Every dialog and toast the layers view opens, opened and drawn in turn: they
+/// Every dialog, the sheet and every toast the layers view opens, opened and drawn in turn: they
 /// open only on a press, which drawing the view never makes, so a panic in
 /// one would otherwise wait for the owner's click.
 #[gpui::test]
 fn every_layer_opens_and_draws(cx: &mut TestAppContext) {
-    use crate::layers::{Layer, TOASTS, open};
+    use crate::layers::{Layer, TOASTS, open, open_sheet};
     use onehand_ui::Overlays as _;
     cx.update(setup);
     let mut built = None;
@@ -87,6 +87,12 @@ fn every_layer_opens_and_draws(cx: &mut TestAppContext) {
         cx.update(|window, cx| window.close_dialog(cx));
         cx.run_until_parked();
     }
+    cx.update(open_sheet);
+    cx.run_until_parked();
+    assert!(
+        cx.update(|window, cx| window.has_sheet(cx)),
+        "the sheet did not open"
+    );
     for (_, make) in TOASTS {
         cx.update(|window, cx| window.toast(make(), cx));
     }

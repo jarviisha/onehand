@@ -2,16 +2,17 @@
 //! and state, the toggles and choices, the fields, and the menus they open.
 
 use crate::layout::{framed, page, section, state, states};
-use crate::sample::{SHORT, unbroken};
+use crate::sample::{SAMPLE_CONTEXT, SHORT, Sample, unbroken};
 use gpui::{
     Anchor, AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
 use onehand_ui::{
-    ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _, Refuses as _,
-    RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice, choice_mark,
-    choice_track, field, fold_toggle, glyph, labelled_toggle, menu_below, menu_item, menu_label,
-    menu_refused, page_search, picker, popup, row_more, search_input, segment, split_action,
-    switch, text_area, text_input, toggle, warned_picker,
+    CodeBuffer, ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _,
+    Refuses as _, RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice,
+    choice_mark, choice_track, code_buffer_view, field, fold_toggle, glyph, labelled_toggle,
+    menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
+    page_search, picker, popup, row_more, search_input, segment, split_action, switch, text_area,
+    text_input, toggle, warned_picker,
 };
 use std::rc::Rc;
 
@@ -25,6 +26,9 @@ pub(crate) struct Fields {
     page_search: TextBox,
     empty: TextBox,
     area: TextArea,
+    /// Apart, for the reason `page_search` is: one drawn open, one locked.
+    code: CodeBuffer,
+    code_locked: CodeBuffer,
 }
 
 impl Fields {
@@ -39,8 +43,26 @@ impl Fields {
             area: TextArea::new(window, cx, |spec| {
                 spec.auto_grow(3, 6).placeholder("What the task is for")
             }),
+            code: CodeBuffer::new(CODE, "rust", window, cx),
+            code_locked: CodeBuffer::new(CODE, "rust", window, cx),
         }
     }
+}
+
+/// What the code buffers hold.
+const CODE: &str = "fn main() {\n    let notes = std::fs::read_to_string(\"notes.md\");\n    println!(\"{notes:?}\");\n}\n";
+
+/// A code buffer open to typing, and one read only.
+fn code(fields: &Fields, cx: &App) -> AnyElement {
+    let drawn = |buffer: &CodeBuffer, locked: bool| {
+        framed(div().h_32().child(code_buffer_view(buffer, locked)), cx)
+    };
+    div()
+        .v_flex()
+        .gap_4()
+        .child(state("Open", drawn(&fields.code, false), cx))
+        .child(state("Locked", drawn(&fields.code_locked, true), cx))
+        .into_any_element()
 }
 
 fn buttons(cx: &App) -> AnyElement {
@@ -264,6 +286,21 @@ fn menus(cx: &App) -> AnyElement {
             .separator()
             .item(menu_item("Open folder").icon(glyph(Icon::Folder)))
             .item(menu_refused("Remove…", "Not while a session runs"))
+            .separator()
+            .item(menu_command(
+                "Open sample",
+                Box::new(Sample),
+                SAMPLE_CONTEXT,
+            ))
+            .item(menu_row(|_, _| {
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .child(glyph(Icon::Star))
+                    .child("Drawn by its caller")
+            }))
+            .item(menu_still(|_, _| "Synced 2 minutes ago"))
     };
     let trigger = action("controls-menu-trigger")
         .short()
@@ -355,8 +392,14 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
             cx,
         ),
         section(
+            "code_buffer_view",
+            "A file's code as the editor holds it, open or read only",
+            code(fields_of, cx),
+            cx,
+        ),
+        section(
             "menu_below",
-            "What opens from a control: a menu, a popup, a split action, a row's ⋯",
+            "What opens from a control: a menu (menu_item, menu_command, menu_row, menu_still), a popup, a split action, a row's ⋯",
             menus(cx),
             cx,
         ),

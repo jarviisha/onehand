@@ -24,6 +24,7 @@ mod marks;
 mod matrix;
 mod rows;
 mod sample;
+mod splits;
 mod strips;
 
 use frame::Storybook;
@@ -51,6 +52,13 @@ pub(crate) fn setup(cx: &mut App) {
     // A root copies the layers registered when it is built, so this runs
     // before the window; the storybook holds no keys to release.
     onehand_ui::hear_key_up(cx, |_, _, _| {});
+    // One key, so a part that shows the key a command is bound to has one
+    // to show.
+    cx.bind_keys([gpui::KeyBinding::new(
+        sample::SAMPLE_KEY,
+        sample::Sample,
+        Some(sample::SAMPLE_CONTEXT),
+    )]);
     // Before the palette names the bundled families.
     onehand_ui::fonts::register(cx);
     onehand_ui::install(

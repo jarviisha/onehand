@@ -25,7 +25,7 @@ below are under `crates/ui/src` unless they start `crates/`.
 | Markdown | `MarkdownState`, `MarkdownStyle`, `markdown`, `markdown_view` | `prose.rs` |
 | The dock | `Dock`, `Side`, `DockPanel`, `dock_panel!` | `dock.rs` |
 | Rows | `named_row`, `lead_row`, `fold_row`, `pick_row`, `tree_row`, `tree_close`, `RowAct`; `row_parts` for the rows the guard lists | `named_row.rs`, `lead_row.rs`, `fold_row.rs`, `pick_row.rs`, `row.rs`, `row_actions.rs` |
-| Boxes and lines | `list_box`, `page_card`, `card_title`, `ruled`; `meta_line`, `waiting_line`, `problem_line`, `cut_line` over `Cut`, `Noun`, `shown_of`; `problems`, `problems_bar`, `note_bar` | `boxes.rs`, `lines.rs`; cap words in `crates/core/src/cut.rs` |
+| Boxes and lines | `list_box`, `page_card`, `card_title` (titled by `CardTitle`: words it cuts and tips, or a heading drawn by its caller, which it clips), `ruled`; `meta_line`, `waiting_line`, `problem_line`, `cut_line` over `Cut`, `Noun`, `shown_of`; `problems`, `problems_bar`, `note_bar` | `boxes.rs`, `lines.rs`; cap words in `crates/core/src/cut.rs` |
 
 A test in another crate drives a box, a window root or a part's bounds through `onehand-ui`'s
 `test-support` feature. Draw none of these by hand: a `div` that looks like a button, a label,
