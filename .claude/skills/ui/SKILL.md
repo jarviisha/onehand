@@ -12,7 +12,7 @@ Rules are found by id: `T-*` and `C-01` to `C-15` in DESIGN.md, the rest (`C-16`
 
 | Changing | Read |
 |---|---|
-| What a region holds, its order, where it leads | docs/screens.md, or the feature's own document; AGENTS.md's index by area names the section and its code |
+| What a region holds, its order, where it leads | docs/screens.md, or the feature's own document, whose `Code:` line names its modules |
 | A principle, the frame, the transcript | DESIGN.md *Principles*, *Layout*, *Transcript* |
 | Text, colour, fill, a state's look | `T-01` to `T-08`, `T-17` to `T-24`, `T-27`; tokens in `crates/ui/src/ink.rs`, `crates/ui/src/palette/setup.rs` |
 | Space, size, corner, line | `T-09` to `T-16`, `T-26`; sizes in `crates/ui/src/tokens.rs` |

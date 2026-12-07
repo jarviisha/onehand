@@ -5,6 +5,9 @@ code, guard or lint that holds each one.
 
 ## Rules
 
+- **Icons are SVGs synced from the library or `assets/icons/manifest.toml`.** An unresolved icon
+  draws nothing, and `scripts/sync-icons.sh` refetches every checked-in SVG, so a hand edit is
+  lost; `crates/ui/src/icon.rs` says how one is added.
 - **Code describes; it never cites.** A citation decays when the document is reorganized, and it
   lets a comment gesture at a reason instead of giving one. The guard's name list keeps retired
   documents on purpose, since a stale comment points at exactly those.

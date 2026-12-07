@@ -140,8 +140,8 @@ What this build does not do yet, with the reason for each, is listed in
 
 ## Layout
 
-The crates are listed in [AGENTS.md](AGENTS.md#repo-layout). `crates/core`
-has no dependency on any UI framework, deliberately: it is the half that
+The crates are the workspace members in `Cargo.toml`, each `src/lib.rs` saying
+what it holds. `crates/core` has no dependency on any UI framework, deliberately: it is the half that
 survived one front-end rewrite. Every feature is a crate built into the same
 binary and composed at compile time; there is no plugin system: no plugin
 process, dynamic loading, IPC or marketplace. The Plugins mode manages Claude

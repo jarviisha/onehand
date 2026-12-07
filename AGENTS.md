@@ -6,83 +6,35 @@ Markdown, Neovim, Issues, Plugins) and a bottom **terminal** dock. A *workspace*
 *projects*; each project runs *sessions*, and every session is an ACP agent
 ([Agent Client Protocol](https://agentclientprotocol.com)).
 
-## Where the rest lives
+## Read by task
 
-Read the relevant one **before** changing the area it covers. These routes are not optional.
+Nothing here is read in full by default: open what the change touches.
 
-- [CONTEXT.md](CONTEXT.md): the glossary; use its terms, never the words it says to avoid.
-- [DESIGN.md](DESIGN.md): the **binding** UI overview (principles, layout of every region,
-  transcript, visual system). It is the contract; implementation may lag it.
-- [docs/screens.md](docs/screens.md): what each region holds, in what order, and where it leads;
-  binding as DESIGN.md is.
-- [docs/ui-patterns.md](docs/ui-patterns.md): the patterns every screen repeats and how they behave.
-- **Every UI change** follows the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/) when your
-  host does not load skills): checks, a code review (a small change takes none), a handover for
-  the owner's look. Contract-only work takes the skill's contract path.
-- [docs/drives.md](docs/drives.md): where behaviour lives; **every change that adds or moves
-  behaviour** follows it.
-- [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md): the reasons behind the rules and
-  gotchas below, and what the guards do not cover.
-- [docs/known-gaps.md](docs/known-gaps.md): what this build does not do, by choice or not yet.
-- Features spanning core and app, as built: [workflows](docs/workflows.md), [tasks](docs/tasks.md),
-  [agents](docs/agents.md), [control](docs/control.md) (the instance socket and onehand's tools),
-  [schedules](docs/schedules.md), [board](docs/board.md), [hosts](docs/hosts.md).
+| Changing | Read first |
+|---|---|
+| Anything visible: a region, page, row, control, colour, size, key, word on screen | the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/SKILL.md)); it names the rule ids the change touches in [DESIGN.md](DESIGN.md) and [docs/ui-patterns.md](docs/ui-patterns.md), and the checks and handover a UI change ends on |
+| What a region holds, its order, where it leads | [docs/screens.md](docs/screens.md), or the feature's own document |
+| Behaviour: a new state, command or effect, anything a drive decides | [docs/drives.md](docs/drives.md) |
+| A feature as built | its document in `docs/`: [workflows](docs/workflows.md), [tasks](docs/tasks.md), [agents](docs/agents.md), [control](docs/control.md), [schedules](docs/schedules.md), [board](docs/board.md), [hosts](docs/hosts.md); its `Code:` line names the modules |
+| A word in a name, a doc or on screen | [CONTEXT.md](CONTEXT.md): use its terms, never its _Avoid_ words |
+| The terminal grid, Neovim, `vendor/gpui-terminal` | [.claude/rules/terminal.md](.claude/rules/terminal.md) |
+| A rule's reason, or what a guard does not catch | [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md) |
+| Whether something is missing on purpose | [docs/known-gaps.md](docs/known-gaps.md) |
 
-**From an area to its rules and code.** Start at the section; its `Code:` line names the modules,
-and each module's header says how it is built.
-
-| Area | Section | Code to start from |
-|---|---|---|
-| Title bar, command palette | [screens.md#title-bar](docs/screens.md#title-bar) | `crates/app/src/shell/frame.rs` |
-| Rail | [screens.md#rail](docs/screens.md#rail) | `crates/app/src/rail.rs` |
-| Agent pane header | [screens.md#agent-pane-header](docs/screens.md#agent-pane-header) | `crates/app/src/chat/pane/` |
-| A prompt's controls, a fork | [screens.md#a-prompts-controls](docs/screens.md#a-prompts-controls) | `crates/app/src/chat/transcript/user.rs`, `crates/app/src/shell/fork.rs` |
-| Transcript | [DESIGN.md#transcript](DESIGN.md#transcript) | `crates/app/src/chat/transcript.rs`, `crates/core/src/chat/model.rs` |
-| Composer, pinned cards | [screens.md#composer](docs/screens.md#composer) | `crates/app/src/chat/composer.rs`, `crates/core/src/chat/drive.rs` |
-| Workbench modes, terminal dock | [screens.md#docks](docs/screens.md#docks), [terminal rule](.claude/rules/terminal.md) | `crates/app/src/workbench/`, `crates/app/src/terminal.rs` |
-| Pages without a session | [screens.md#pages-without-a-session](docs/screens.md#pages-without-a-session) | `crates/app/src/workspace_page.rs`, `crates/app/src/chat/pane/project_page.rs` |
-| A setting, new or changed | [screens.md#settings](docs/screens.md#settings) | `crates/app/src/settings.rs`, `crates/core/src/config.rs` |
-| Keys | [ui-patterns.md#keys-and-focus](docs/ui-patterns.md#keys-and-focus) | `crates/app/src/keymap.rs` |
-| Colour, type, sizes | [DESIGN.md#type-space-and-shape](DESIGN.md#type-space-and-shape), [#colour-and-state](DESIGN.md#colour-and-state) | `crates/ui/src/tokens.rs`, `crates/ui/src/palette/setup.rs` |
-| Tasks; Retry and Resume | [tasks.md](docs/tasks.md#what-a-person-gets); [#retry-and-resume](docs/tasks.md#retry-and-resume) | `crates/app/src/shell/retry.rs`, `crates/core/src/task.rs` |
-| A run, the workflow engine | [workflows.md#the-engine](docs/workflows.md#the-engine) | `crates/core/src/workflow/run.rs`, `crates/core/src/task/drive.rs` |
-| Board | [board.md](docs/board.md) | `crates/core/src/board/drive.rs` |
-| Schedules | [schedules.md](docs/schedules.md) | `crates/core/src/schedule.rs` |
-| Hosts, routed builds | [hosts.md](docs/hosts.md) | `crates/core/src/host/`, `crates/host/src/` |
-| onehand's tools, the socket | [control.md#the-tools](docs/control.md#the-tools) | `crates/core/src/control/catalogue.rs` |
-| Agents' config | [agents.md#the-config](docs/agents.md#the-config) | `crates/core/src/config/agent.rs` |
-| Issues: the tab, the page | [screens.md#docks](docs/screens.md#docks), [#pages-without-a-session](docs/screens.md#pages-without-a-session) | `crates/issues/src/`, `crates/app/src/shell/issues_page.rs`, `crates/core/src/issues/` |
-| Remote bridge, Telegram | its settings: [screens.md#settings](docs/screens.md#settings) (Connections); its behaviour has no document yet | `crates/core/src/remote/`, `crates/telegram/src/` |
-
-Everything else keeps its reasons in comments beside its code, starting from each module's
-header; `crates/app/src/lib.rs` and `crates/core/src/lib.rs` list the modules.
+Each module's header says how it is built; `crates/app/src/lib.rs` and `crates/core/src/lib.rs`
+list the modules.
 
 ## Authority and scope
 
-- The user's task decides the change; repository contracts constrain how.
-- `CONTEXT.md` owns vocabulary, `DESIGN.md` the UI overview, feature documents their behaviour.
-  Code shows what is built, not permission to rewrite a contract to fit it: surface a conflict,
-  keep the contract unless the task authorizes changing it, and update the owning document with
-  an authorized behaviour change.
-- A known gap is not a request to build it. `CHANGELOG.md` is history. `docs/proposals/` (shared)
-  and `localDocs/` (local) are not requirements: consult one only when the task calls for it, and
-  a proposal that is built moves into its owning documents and leaves `docs/proposals/` in the
-  same PR.
-- `docs/superpowers/` holds only the spec and plans of work under way; its last PR removes them.
-- Keep a rule in one owning document and link to it.
-
-## Skills and plugins
-
-Availability does not authorize a skill's side effects.
-
-| Tool or workflow | Fit for this repository |
-|---|---|
-| `ui` | Any visible change, and its checks, review and handover before it is finished. |
-| `drive` | Only when the owner explicitly asks to run, drive or picture the app; never as a step of other work. Unrelated to the glossary's *drive*. |
-| Matt Pocock review, debugging, domain modeling | For the requested concern, keeping the glossary and document ownership. Tracker workflows publish to this repo's GitHub issues; a spec gets `ready-for-agent`. |
-| Matt Pocock `setup-pre-commit`, TypeScript setup | Never: no npm/Husky/Prettier/TypeScript here. Use the Makefile and Cargo. |
-| `ponytail` | Simplify within the requested behaviour; keep module seams, guards, rendering bounds and deliberate exceptions. |
-| Commit/push/PR commands | Only for the Git operations requested, after the relevant checks. |
+- The user's task decides the change; the documents constrain how. `CONTEXT.md` owns words,
+  `DESIGN.md` the UI, a feature document its behaviour. Code shows what is built, not permission
+  to rewrite a contract to fit it: surface a conflict, and update the owning document with an
+  authorized behaviour change. A known gap is not a request to build it.
+- `CHANGELOG.md` is history; `docs/proposals/` and `localDocs/` are not requirements, and a built
+  proposal moves into its owning documents in the same PR. Keep a rule in one document and link
+  to it.
+- A skill's availability does not authorize its side effects. `drive` runs only when the owner
+  explicitly asks. No npm, Husky, Prettier or TypeScript setup here: the Makefile and Cargo.
 
 ## Commands
 
@@ -110,8 +62,18 @@ UI means Claude Code's plugins).
 
 ## Invariants
 
-These are held by CI's `cargo tree` steps, the guards and `clippy.toml`; a failing check names the
-rule. What the checks cannot hold:
+Held whole by a check: core, io and host link no GUI (CI's `cargo tree` steps); only `crates/ui`
+names the component library (manifest guards); the app exposes only `assets` and `shell`; every
+library warns on `unreachable_pub`; no file passes 800 code lines.
+
+Held in part. The guards are source scans that see only the spelling they look for, so the rule
+still binds where they do not look: colours and sizes (`clippy.toml`, `guards/visual.rs`), our
+events matched whole (a `matches!` on an event enum only: no `_` arm or partial `if let` either),
+words on screen, and a drive reading no clock or disk (files named `drive.rs` only). Each guard's
+blind spots are in [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md#guard-coverage); remove a
+guard only after a probe shows a lint covers it, or when its rule is dropped.
+
+Held by no check, so by the author and review:
 
 - **Core dictates no async runtime.** Blocking functions, thin async wrappers. GPUI runs on smol
   with no tokio reactor; tokio I/O on the UI executor panics. `onehand-io`'s runtimes drive tokio
@@ -124,8 +86,6 @@ rule. What the checks cannot hold:
   [docs/known-gaps.md](docs/known-gaps.md).
 - **A method on an `onehand_ui` type names the role it plays**, never a library knob (`.small()`).
   A builder lacking a role gets the method in `crates/ui`, never the library reached around it.
-- **Remove a guard only** after a probe shows a lint covers it, or when its rule is dropped. Their
-  blind spots are in [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md#guard-coverage).
 
 ## GPUI model
 
@@ -149,7 +109,7 @@ rule. What the checks cannot hold:
   `docs/known-gaps.md`.
 - **The agent does not run the app; the owner looks.** No GUI, headless session, screenshot or
   storybook window of the agent's own; it runs builds, lints and tests and hands the owner what to
-  look at, as the `ui` skill says. `/drive` runs only when the owner explicitly asks.
+  look at, as the `ui` skill says.
 
 ## Gotchas
 
@@ -168,9 +128,6 @@ Reasons, and the gotchas of single areas, are in
   the first window, which is built through `onehand_ui::window_root`.
 - **"expected gpui::App, found App"** means a second gpui: `gpui` moves only with the `gpui-pre`
   gpui-component pins, in `[workspace.dependencies]`.
-- **Terminal pitfalls:** before changing `vendor/gpui-terminal/**`, `crates/terminal-ui/**`,
-  `crates/app/src/terminal.rs` or `crates/neovim/**`, read
-  [.claude/rules/terminal.md](.claude/rules/terminal.md).
 - **Telegram token** is never in `onehand.toml`: `$ONEHAND_TELEGRAM_TOKEN` or
   `<config_dir>/onehand/telegram.token` (0600), never shown back.
 
