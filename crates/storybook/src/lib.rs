@@ -8,8 +8,10 @@
 //!
 //! What it stays out of, on purpose: the app and its feature crates, and every
 //! model, drive, session and I/O. A part gets plain sample values and handlers
-//! that do nothing; a state a part does not have is said to be not applicable
-//! rather than faked, and no part's API grows to make the samples look alike.
+//! that do nothing, but for a row builder's scene, where a press changes the
+//! samples the storybook keeps as it would change the app's and says what it
+//! did; a state a part does not have is said to be not applicable rather than
+//! faked, and no part's API grows to make the samples look alike.
 //! It draws only with `onehand_ui`, so it holds to the same rules as the app.
 //! It is a tool for looking: a test that draws it proves nothing panics, never
 //! that it looks right.
@@ -26,6 +28,7 @@ mod marks;
 mod matrix;
 mod rows;
 mod sample;
+mod scenes;
 mod splits;
 mod strips;
 

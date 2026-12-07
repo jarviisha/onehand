@@ -1,18 +1,20 @@
 //! The five row builders one under another, the same name, state and width
 //! in each, so their heights, text axes and insets compare down one edge;
-//! then each builder in the states it has.
+//! then each builder in the states it has, where the app uses it, and it at
+//! work in a scene of one such place.
 
-use crate::frame::{Handles, Part};
-use crate::layout::{frame, label, page, section, state, titled};
-use crate::sample::{LABEL_W, SHORT, WIDE};
+use crate::frame::{Handles, Part, Storybook};
+use crate::layout::{frame, page, section, state, titled};
+use crate::sample::{DOCK_WIDE, LABEL_W, ROW_LABEL_W, SHORT, WIDE};
+use crate::scenes::{Scenes, scene, used_in};
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, div,
+    AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, div,
 };
 use onehand_ui::tokens::PAGE_WIDE;
 use onehand_ui::{
-    Layout as _, Press, RowAct, cut_name, fold_row, lead_row, named_row, pick_row, tab_close,
-    tree_close, tree_row,
+    Layout as _, Paint as _, PartInk, Press, RowAct, cut_name, fold_row, lead_row, meta_line,
+    named_row, pick_row, tab_close, tree_close, tree_row,
 };
 use std::rc::Rc;
 
@@ -54,6 +56,10 @@ impl Case {
     }
 }
 
+/// When the sample thing last changed: one fact every row with a place for
+/// it says, each in its own way, so the ways compare.
+const AGO: &str = "2h ago";
+
 /// What a press runs here: nothing.
 fn noop() -> Press {
     Rc::new(|_, _, _| {})
@@ -88,7 +94,7 @@ pub(crate) fn row(
     let picked = case == Case::Picked;
     let drawn = match part {
         Part::NamedRow => {
-            let row = named_row(key, focus, title).line("2 hours ago");
+            let row = named_row(key, focus, title).line(AGO);
             match (case, acts(case)) {
                 (_, Some(acts)) => row.acts("Notes", acts).into_any_element(),
                 (Case::Plain, None) => row.into_any_element(),
@@ -96,7 +102,7 @@ pub(crate) fn row(
             }
         }
         Part::LeadRow => {
-            let row = lead_row(key, focus, title);
+            let row = lead_row(key, focus, title).facts(SharedString::from(AGO));
             match (case, acts(case)) {
                 (_, Some(acts)) => row.acts("Notes", acts).into_any_element(),
                 (Case::Plain, None) => row.into_any_element(),
@@ -104,13 +110,13 @@ pub(crate) fn row(
             }
         }
         Part::FoldRow => match case {
-            Case::Plain => fold_row(key, focus, title)
-                .detail("2 hours ago")
-                .into_any_element(),
+            Case::Plain => fold_row(key, focus, title).detail(AGO).into_any_element(),
             _ => return None,
         },
         Part::PickRow => match case {
-            Case::Plain | Case::Picked => pick_row(key, picked, title).into_any_element(),
+            Case::Plain | Case::Picked => pick_row(key, picked, title)
+                .part(AGO, PartInk::Facts)
+                .into_any_element(),
             _ => return None,
         },
         Part::TreeRow => match case {
@@ -142,10 +148,23 @@ const ROWS: [Part; 5] = [
     Part::TreeRow,
 ];
 
-/// The five builders one under another: each its name in the storybook's
-/// label column, then its default with the same name at the same width, so
-/// the starts of their words share one axis down the column.
+/// Why a builder's words start off its peers' edge, where they do by design.
+fn off_axis(part: Part) -> Option<&'static str> {
+    match part {
+        Part::FoldRow => Some(
+            "Starts past its chevron's column, kept even with nothing to open, so names down a list of fold rows share an edge",
+        ),
+        Part::TreeRow => Some("Starts at the tree's inset, the edge a Workbench bar's words take"),
+        _ => None,
+    }
+}
+
+/// The five builders one under another: each its name in a quiet label
+/// column, then its default with the same name and the same age at the same
+/// width, inside a faint edge marking that width, and a note where a
+/// builder's words start off its peers' edge on purpose.
 fn overview(handles: &Handles, cx: &App) -> AnyElement {
+    let palette = cx.palette();
     let lines = ROWS.iter().filter_map(|&part| {
         let sample = row(part, "overview", SHORT, Case::Plain, handles, cx)?;
         let marked = format!("overview-{}-sample", part.label());
@@ -153,22 +172,35 @@ fn overview(handles: &Handles, cx: &App) -> AnyElement {
             .debug_selector(move || marked.clone())
             .w(WIDE)
             .child(sample);
+        let edged = div().border_1().border_color(palette.border).child(sample);
+        let name = div()
+            .flex_none()
+            .w(ROW_LABEL_W)
+            .font_family(palette.mono_font_family.clone())
+            .text_xs()
+            .text_color(palette.muted_foreground)
+            .child(SharedString::from(part.label()));
         Some(
             // The label before its sample while the page has room, above it
-            // in a narrow window, so the sample keeps its width either way.
+            // in a narrow window, so the sample keeps its width either way;
+            // a note beside it while there is room for one, under it else.
             div()
                 .h_flex()
                 .flex_wrap()
                 .items_center()
                 .gap_x_4()
                 .gap_y_1()
-                .child(div().flex_none().w(LABEL_W).child(label(part.label(), cx)))
-                .child(frame(sample, cx)),
+                .child(name)
+                .child(frame(edged, cx))
+                .children(
+                    off_axis(part)
+                        .map(|note| div().flex_1().min_w(LABEL_W).child(meta_line(note, cx))),
+                ),
         )
     });
     titled(
         "All five side by side",
-        "Each row builder's default, with the same name, at the widest list pane",
+        "Each row builder's default, with the same name and age, at the widest list pane, inside a faint edge marking that width",
         div().v_flex().gap_2().children(lines),
         cx,
     )
@@ -176,8 +208,13 @@ fn overview(handles: &Handles, cx: &App) -> AnyElement {
 
 /// The overview first, then each row builder in a section of its own: its
 /// default first, then each state it has, every sample `WIDE` wide, as many
-/// to a line as the page holds.
-pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
+/// to a line as the page holds; then where the app uses it, and its scene.
+pub(crate) fn rows(
+    this: &Entity<Storybook>,
+    scenes: &Scenes,
+    handles: &Handles,
+    cx: &App,
+) -> AnyElement {
     let sections = ROWS.iter().map(|&part| {
         let states = Case::ALL.iter().filter_map(|&case| {
             let key = format!("rows-{case:?}");
@@ -189,16 +226,29 @@ pub(crate) fn rows(handles: &Handles, cx: &App) -> AnyElement {
                 .child(sample);
             Some(state(case.label(), frame(sample, cx), cx))
         });
+        let states = div()
+            .h_flex()
+            .flex_wrap()
+            .items_start()
+            .gap_x_6()
+            .gap_y_3()
+            .children(states);
+        // Then where the app uses it, and it at work in one such place.
+        let at_work = div()
+            .v_flex()
+            .gap_2()
+            .pt_4()
+            .border_t_1()
+            .border_color(cx.palette().border)
+            .children(used_in(part).map(|words| meta_line(words, cx)))
+            .children(
+                scene(part, this, scenes, handles, cx)
+                    .map(|scene| div().max_w(DOCK_WIDE).child(scene)),
+            );
         section(
             part.label(),
             part.role(),
-            div()
-                .h_flex()
-                .flex_wrap()
-                .items_start()
-                .gap_x_6()
-                .gap_y_3()
-                .children(states),
+            div().v_flex().gap_4().child(states).child(at_work),
             cx,
         )
     });
