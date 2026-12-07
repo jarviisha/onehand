@@ -626,7 +626,6 @@ fn referenced(
     if files.is_empty() {
         return None;
     }
-    let mono = cx.palette().mono_font_family.clone();
     let left_out = files.len().saturating_sub(FILES_SHOWN);
     Some(
         div()
@@ -647,15 +646,13 @@ fn referenced(
                             .enumerate()
                             .map(|(i, (path, focus))| {
                                 let open = path.clone();
-                                // A path, in the code face its row inherits.
-                                div().text_size(CODE_TEXT).font_family(mono.clone()).child(
-                                    onehand_ui::lead_row(format!("issue-file-{i}"), focus, path)
-                                        .opens(std::rc::Rc::new(cx.listener(
-                                            move |view, _: &ClickEvent, window, cx| {
-                                                view.open_path(&open, window, cx)
-                                            },
-                                        ))),
-                                )
+                                onehand_ui::lead_row(format!("issue-file-{i}"), focus, path)
+                                    .code_title()
+                                    .opens(std::rc::Rc::new(cx.listener(
+                                        move |view, _: &ClickEvent, window, cx| {
+                                            view.open_path(&open, window, cx)
+                                        },
+                                    )))
                             }),
                     ),
             )

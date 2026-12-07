@@ -57,6 +57,8 @@ impl ChatPane {
                     // the panel is centred into rows nothing can reach.
                     .max_h_full()
                     .min_h_0()
+                    // At the chrome size its rows take, as a page's column is.
+                    .text_size(onehand_ui::tokens::CHROME_TEXT)
                     .child(div().font_semibold().child("Resume a conversation"))
                     // The rows are what grows, so the rows are what scrolls. The
                     // heading above and the way out below stay where they are --

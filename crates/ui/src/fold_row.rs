@@ -117,7 +117,7 @@ impl RenderOnce for FoldRow {
             toggles,
             timeline: _,
         } = self;
-        let (muted, ring) = (cx.theme().muted_foreground, cx.theme().ring);
+        let muted = cx.theme().muted_foreground;
         let mono = cx.theme().mono_font_family.clone();
         let marked = |part: &'static str| {
             let name = name.clone();
@@ -164,19 +164,9 @@ impl RenderOnce for FoldRow {
                 .child(words)
         });
         let opens = toggles.is_some();
-        let id = name.clone();
-        crate::row(false, cx)
-            .id(id)
-            .debug_selector({
-                let name = name.clone();
-                move || name.to_string()
-            })
-            // A tab stop only while it has something to open: one with
-            // nothing would hold the keyboard and do nothing with it.
-            .when(opens, |row| row.track_focus(&focus))
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(move |row| row.border_color(ring))
+        // A tab stop only while it has something to open: one with nothing
+        // would hold the keyboard and do nothing with it.
+        crate::row::keyed_row(&name, opens.then_some(&focus), false, cx)
             .h_flex()
             .items_center()
             .gap_2()
