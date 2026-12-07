@@ -107,6 +107,9 @@ that refusal. Its author still names the rules it touches, runs the checks and h
 short look. A change that could cut or wrap words it did not before
 ([`L-03`](../../../docs/ui-patterns.md#l-03-a-controls-words-stay-on-one-line), [`L-13`](../../../docs/ui-patterns.md#l-13-a-name-that-is-cut-is-said-whole-in-its-tooltip)) is not small. In doubt, it is not small.
 
+**A storybook-only change takes no review** either: one whose diff stays inside `crates/storybook`
+(and `sizes.txt` for its own sizes) reaches no screen of the app. The owner's look is its review.
+
 **The code review.** Every other implementation change in this skill's reach ends with a review its
 author does not write: a fresh agent with no part in the change, started by whatever means the host
 has for one, or a second session where the host has none. Where none can be
@@ -128,8 +131,9 @@ risks, each to be checked in the source rather than taken on trust:
 
 It is told nothing of the author's own judgment, and ranks findings Critical, Important and
 Minor, each with file and line, the case that breaks, and whether it read or inferred it.
-Findings are fixed and checked again by the same reviewer or a fresh one given them; at most two
-rounds, then what is left is listed as open, never dropped silently.
+One round: the author fixes the findings and proves each fix with the checks (a test put back
+fails). A second round, by the same reviewer, only where the first found something Critical; then
+what is left is listed as open, never dropped silently.
 
 ## Handing over
 
@@ -172,8 +176,8 @@ Take the path the diff needs; neither path's evidence proves the other complete.
 1. **Run the checks**: `cargo test -p onehand --locked`, `cargo test -p <crate> --locked` for
    every other crate touched, `make clippy CLIPPY_EXTRA="-- -D warnings"` and `make fmt`. Quote
    any failure.
-2. **Have the code reviewed** as *Who checks what* says (a small change takes none), or say why
-   not.
+2. **Have the code reviewed** as *Who checks what* says (a small or storybook-only change takes
+   none), or say why not.
 3. **Carry the documents** in the same change: what a region holds to `docs/screens.md` (a
    feature's page to its own document), a new region's one line to DESIGN.md *Layout*, a rule to
    DESIGN.md or `docs/ui-patterns.md`, a builder to its doc comment, a token's purpose to the
