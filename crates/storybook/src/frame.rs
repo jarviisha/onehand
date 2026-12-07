@@ -6,6 +6,7 @@ use crate::controls::Fields;
 use crate::layouts::Layouts;
 use crate::matrix::Focus;
 use crate::sample::VIEWS_W;
+use crate::scenes::Scenes;
 use crate::splits::Splits;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -141,6 +142,8 @@ pub(crate) struct Storybook {
     splits: Option<Splits>,
     /// What the layouts keep: their splits and their boxes.
     layouts: Option<Layouts>,
+    /// The row builders' scenes as their presses left them.
+    scenes: Scenes,
 }
 
 impl Storybook {
@@ -157,7 +160,12 @@ impl Storybook {
             fields: None,
             splits: None,
             layouts: None,
+            scenes: Scenes::default(),
         }
+    }
+
+    pub(crate) fn scenes_mut(&mut self) -> &mut Scenes {
+        &mut self.scenes
     }
 
     pub(crate) fn show(&mut self, view: View, part: Part, cx: &mut Context<Self>) {
@@ -281,7 +289,7 @@ impl Storybook {
 
     fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.view {
-            View::Rows => crate::rows::rows(&self.handles, cx),
+            View::Rows => crate::rows::rows(&cx.entity(), &self.scenes, &self.handles, cx),
             View::Strips => crate::strips::strips(cx),
             View::Controls => {
                 let fields = self.fields.get_or_insert_with(|| Fields::new(window, cx));

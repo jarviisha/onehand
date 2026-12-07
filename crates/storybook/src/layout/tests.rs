@@ -188,3 +188,33 @@ fn the_overview_fits_the_narrowest_window(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// The overview's rows start their words on one axis, the row's inset and
+/// its ring's border in, whether the row takes the keyboard or not; the fold
+/// row past its chevron's column, as its note says.
+#[gpui::test]
+fn the_overview_titles_start_on_the_axis_or_say_why_not(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 1600., 1000., cx);
+    let rem = cx.update(|window, _| window.rem_size());
+    let sample = bounds(cx, "overview-named_row-sample").expect("no overview");
+    let axis = sample.origin.x + rem * 0.5 + px(1.);
+    let mut start = |part: &str| {
+        bounds(cx, format!("overview-{part}-title"))
+            .unwrap_or_else(|| panic!("no title of {part}"))
+            .origin
+            .x
+    };
+    let named = start("named_row");
+    for part in ["named_row", "lead_row", "pick_row"] {
+        let x = start(part);
+        assert!(
+            (x - axis).abs() <= SLACK,
+            "{part}'s words start at {x:?}, off the axis at {axis:?}"
+        );
+    }
+    let fold = start("fold_row");
+    assert!(
+        (fold - (named + rem * 1.25)).abs() <= SLACK,
+        "the fold row's words start at {fold:?}, the named row's at {named:?}"
+    );
+}

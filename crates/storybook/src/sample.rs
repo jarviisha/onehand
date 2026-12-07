@@ -39,6 +39,10 @@ pub(crate) const VIEWS_W: Rems = rems(12.5);
 /// a builder's name or a hard case's on a line or two.
 pub(crate) const LABEL_W: Rems = rems(9.);
 
+/// The overview's column of row builders' names, set small: room for the
+/// longest, `named_row`, and no more, so the samples stand near their names.
+pub(crate) const ROW_LABEL_W: Rems = rems(5.5);
+
 /// The narrowest pane the app gives a row: the least the Files tree and the
 /// Markdown list may be dragged to.
 pub(crate) const NARROW: Rems = rems(8.75);
