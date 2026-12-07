@@ -54,6 +54,7 @@ when changing the area:
 | Words the glossary avoids stay off screen | The glossary's common words (task, job, chat, status), left to review; core's words that reach the screen through the app |
 | A drive reads no clock and touches no disk | Files not named `drive.rs`; a clock or a file reached through a helper; `host/route/drive.rs`, listed with its reason |
 | No file passes 800 code lines | A block comment counts as code |
+| The documents are a closed set within their budgets | Whether the words are needed: a document under its budget can still restate code; prose in a doc comment, a skill outside `.claude/skills/` or a file not ending `.md` |
 | Theme, bounded rendering, module size and the UI contract | Corner, icons, motion and the rest of the contract, by review; nothing synchronizes documentation with code |
 
 The guards on colour and size read production code only; `crates/app/src/guards/visual.rs`'s

@@ -33,6 +33,10 @@ list the modules.
 - `CHANGELOG.md` is history; `docs/proposals/` and `localDocs/` are not requirements, and a built
   proposal moves into its owning documents in the same PR. Keep a rule in one document and link
   to it.
+- Hold a rule with a test, lint or type before writing it down; never restate code. The
+  documents are a closed set with a size each (`DOCUMENT_BUDGETS` in `guards/docs.rs`): a new
+  document, skill or rule, or a bigger budget, needs the owner's ask. A plan, spec or mock-up
+  goes in `localDocs/`, whatever a skill's default path says.
 - A skill's availability does not authorize its side effects. `drive` runs only when the owner
   explicitly asks. No npm, Husky, Prettier or TypeScript setup here: the Makefile and Cargo.
 

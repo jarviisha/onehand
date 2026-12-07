@@ -441,3 +441,73 @@ fn code_carries_no_rule_id() {
         .collect();
     assert!(offenders.is_empty(), "rule ids in code at {offenders:#?}");
 }
+
+/// Every document an agent may be sent to, with the most it may hold, in KiB.
+///
+/// Prose grows one helpful paragraph at a time, and each copy of what code or
+/// a check already says is read on every task. A new document, or one past its
+/// budget, fails here, so growing the set is an edit to this list that review
+/// sees and the owner agrees to. A plan, spec or mock-up goes in `localDocs/`,
+/// which is never tracked. The release history and vendored or asset
+/// prose are not read as instructions and are left out.
+const DOCUMENT_BUDGETS: [(&str, usize); 21] = [
+    ("AGENTS.md", 11),
+    ("CLAUDE.md", 2),
+    ("CONTEXT.md", 24),
+    ("DESIGN.md", 41),
+    ("README.md", 9),
+    (".claude/rules/terminal.md", 3),
+    (".claude/skills/drive/SKILL.md", 4),
+    (".claude/skills/ui/SKILL.md", 14),
+    (".claude/skills/ui/catalog.md", 6),
+    ("docs/agents.md", 10),
+    ("docs/board.md", 19),
+    ("docs/control.md", 21),
+    ("docs/drives.md", 13),
+    ("docs/hosts.md", 45),
+    ("docs/known-gaps.md", 23),
+    ("docs/rules-and-gotchas.md", 9),
+    ("docs/schedules.md", 7),
+    ("docs/screens.md", 24),
+    ("docs/tasks.md", 24),
+    ("docs/ui-patterns.md", 47),
+    ("docs/workflows.md", 43),
+];
+
+#[test]
+fn the_documents_are_a_closed_set_within_their_budgets() {
+    let budgets: HashMap<&str, usize> = DOCUMENT_BUDGETS.into_iter().collect();
+    let mut problems = Vec::new();
+    let root = super::workspace_root().display().to_string();
+    for (path, text) in documents() {
+        // Unlike the route checks, `docs/superpowers/` and `docs/proposals/`
+        // are held: they are where a skill's plan would otherwise land.
+        const NOT_READ: [&str; 5] = [
+            "/.claude/worktrees/",
+            "/CHANGELOG.md",
+            "/.superpowers/",
+            "/assets/",
+            "/vendor/",
+        ];
+        if NOT_READ.iter().any(|skip| path.contains(skip)) {
+            continue;
+        }
+        let path = path
+            .strip_prefix(&root)
+            .unwrap_or(&path)
+            .trim_start_matches('/');
+        match budgets.get(path) {
+            None => problems.push(format!(
+                "{path}: not a known document; hold the rule with a test, lint or type, \
+                 put a plan in localDocs/, or add it to DOCUMENT_BUDGETS with the owner's ask"
+            )),
+            Some(&kib) if text.len() > kib * 1024 => problems.push(format!(
+                "{path}: {} bytes, past its {kib} KiB budget; cut what code or a check \
+                 already says, or raise the budget with the owner's ask",
+                text.len()
+            )),
+            Some(_) => {}
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
