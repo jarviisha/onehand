@@ -1087,3 +1087,26 @@ fn list_issues_says_each_open_issue_with_its_state() {
         "No open issue in this project"
     );
 }
+
+/// The tool table people and agents read lists every tool, in the order the
+/// catalogue offers them, and marks exactly the ones kept from outside
+/// programs.
+#[test]
+fn the_documented_tool_table_is_the_catalogue() {
+    let doc = include_str!("../../../../docs/control.md");
+    let rows: Vec<(&str, bool)> = doc
+        .lines()
+        .filter_map(|l| {
+            let name = l.strip_prefix("| `")?.split('`').next()?;
+            Some((name, l.contains("a session's agent only")))
+        })
+        .collect();
+    let want: Vec<(&str, bool)> = tools()
+        .iter()
+        .map(|t| (t.name, t.for_sessions_only))
+        .collect();
+    assert_eq!(
+        rows, want,
+        "docs/control.md's tool table and the catalogue differ"
+    );
+}

@@ -251,6 +251,9 @@ mod docs;
 mod seam;
 
 #[cfg(test)]
+mod shape;
+
+#[cfg(test)]
 mod visual;
 
 #[cfg(test)]

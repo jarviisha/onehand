@@ -108,8 +108,8 @@ _Avoid_: workflow run, pipeline run, job, execution, instance
 The work onehand does on a person's behalf: a brief on a place, and every run of it. Kept as one
 file each, unfinished or as history; it reads as its last run's outcome. Dismissing an ended task
 keeps it as history and never offers it again. The project's check command run on its own is a
-task too, with one command step and no session. Each project keeps its newest 200 finished
-tasks; older ones are removed, with their marks.
+task too, with one command step and no session. Each project keeps its newest finished
+tasks (`task::history::KEPT`); older ones are removed, with their marks.
 _Avoid_: job, ticket, workflow run
 
 **Retry**:

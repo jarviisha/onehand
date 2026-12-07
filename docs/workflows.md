@@ -13,7 +13,6 @@ Code: `crates/core/src/workflow/template.rs`, `crates/core/src/workflow/store.rs
 A workflow is a TOML file:
 
 ```toml
-```toml
 schema_version = 1
 id = "builtin:checkout"   # set by onehand: a file's own name, `builtin:<name>` when shipped
 version = 1               # set by onehand: up by one at each save that changes something
@@ -80,7 +79,6 @@ kind = "status_checks"
 on_fail = "implement"     # a failing check or a conflict goes back here
 wait = "1h"               # how long the checks may take; the default
 ```
-```
 
 onehand ships four, read-only:
 
@@ -98,10 +96,7 @@ onehand ships four, read-only:
 
 The person's own are `<config_dir>/onehand/workflows/<slug>.toml`, made by duplicating a shipped
 one or from *New workflow*. A build from before the rename kept them in `pipelines/`; they move at
-start, behind the one-instance lock, safe to cut short and run again: each file is written whole
-and on disk before its old one goes; one that does not read, or that differs from a copy already in
-`workflows/` (an older build may have saved an edit there), stays and is reported; a `pipelines/`
-that cannot be listed is reported, not taken for empty; the folder goes once empty.
+boot ([tasks.md](tasks.md#on-disk) says how the move stays safe).
 
 **A file this build cannot read is never written over.** A `schema_version` above the build's was
 written by a newer onehand: it is listed as unreadable and a save aimed at it is refused. **A key
@@ -218,26 +213,11 @@ whole number is a problem of the draft, said and not read as no limit. Waiting f
 
 Code: `crates/core/src/workflow/validate.rs`
 
-Validation runs on every keystroke of the form, before *Save* and before a run starts. It refuses:
-
-- no name, no steps, an unsupported schema, a timeout that is neither a duration nor `none`;
-- a step id not of lowercase letters, digits, `-` and `_`, or used twice; an empty label or
-  prompt; a label an earlier step uses;
-- a prompt variable that is not one; `{output.<id>}` naming anything but an earlier agent step
-  that keeps its answer;
-- `on_fail` naming anything but an earlier agent step; an approval of anything but an earlier
-  agent step that keeps its answer; a review whose `of` or `on_reject` is not an earlier agent step;
-- a gate that cannot hold where the workflow works (`committed` in a checkout, `uncommitted` on a
-  worktree); `code_changed` beside `code_unchanged`; a worktree workflow with no agent step gated
-  `committed`, whose branch could end empty;
-- `{check_output}` in a step no later command or status checks step sends back to, or `{revise}`
-  in one no later approval or review sends back to, since either would always be empty;
-- a forge step in a checkout workflow; a push with no command step before it, a pull request with
-  no push before it, status checks with no pull request before them, or with an `on_fail` that is
-  no earlier agent step; a `wait` that is not a duration; a command step's `timeout` that is
-  neither a duration nor `none`;
-- on an agent step, an empty mode, an option with no id or no value, and an option `mode` (set as
-  the step's mode). `mode` or `options` on any other kind of step is a key onehand does not read.
+Validation runs on every keystroke of the form, before *Save* and before a run starts; what it
+refuses is `validate.rs`'s, each kind tested in `validate_names_each_kind_of_problem`. Two refusals
+have reasons a reader needs: `{check_output}` in a step no later command or status checks step
+sends back to, or `{revise}` in one no later approval or review sends back to, would always be
+empty; and a worktree workflow with no agent step gated `committed` could end on an empty branch.
 
 ### Prompts
 
@@ -268,7 +248,7 @@ Code: `crates/core/src/workflow/run.rs`, `crates/core/src/workflow/run/`, `crate
 
 The engine (`workflow::Run`) is the only place a transition is decided: the run's drive reports
 what happened and gets back the next action. Each report appends a transition to the run's
-history, capped at 200.
+history, capped (`HISTORY_MAX`).
 
 - **An agent step** is measured first, so its work is judged against where it started, then
   prompted. When its turn ends the gates are read in order against the step's mark; the first that
@@ -543,10 +523,7 @@ run before last answered as `{handover}`; a Retry of it keeps both. It is refuse
 works, once its worktree was removed, or while another branch is checked out than the one its last
 run worked on. [board.md](board.md) says when a board starts one.
 
-At boot, behind the instance lock and right after the templates move, every run a build from before
-tasks kept in `<config_dir>/onehand/pipeline-runs/` becomes a task of the same id in `tasks/`, with
-that one run, cut off, by the templates' rules; a task already in `tasks/` wins, since it may have
-moved on.
+Runs an older build kept in `pipeline-runs/` become tasks at boot ([tasks.md](tasks.md#on-disk)).
 
 
 ## Checking it by hand
@@ -562,15 +539,9 @@ command = "node"
 args = ["/absolute/path/to/onehand-gpui/crates/core/examples/mock_workflow_agent.js"]
 ```
 
-It reads what a step wants from the gate lines onehand appends, so an edited workflow still drives
-it. Words in the brief's title: `miss` does nothing every turn, `fail-check` makes the first change
-fail the check and later ones pass, `fast` answers at once instead of over about six seconds. With
-`--settings` after the script's path it offers modes `code` and `plan` and the options `model`
-(`strong`, `cheap`), `effort` (`low`, `high`, `max`) and `fast` (`off`, `on`), starting on `code`,
-`strong`, `low`, `off`; under `cheap` it offers no `high`, and it always refuses `max`. Each answer
-then begins with what is in force, `[mode code · model strong · effort low · fast off]`. It never
-edits during a plan or commits in a checkout, so the `code_unchanged` and `uncommitted` carry-ons
-need a person changing the work mid-step.
+The words in a brief's title that change its play, and what `--settings` offers, are in the
+script's header. It never edits during a plan or commits in a checkout, so the `code_unchanged` and
+`uncommitted` carry-ons need a person changing the work mid-step.
 
 Use a scratch repository with one commit, open as a project, its check command
 `sleep 5 && grep -q 'check: pass' mock-workflow.txt`, and *Work in checkout* unless said otherwise;

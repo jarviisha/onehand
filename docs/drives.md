@@ -17,31 +17,8 @@ exceptions. What a front end still keeps, and why, is in [known-gaps.md](known-g
 | Carrier | each front end (GPUI's are in `crates/app`) | drives, the front end | what happens next |
 | UI | `crates/app`, `crates/ui`, the Workbench modes' views | everything below, to read | the order of anything |
 
-The drives so far (each module's header says what it decides in full):
-
-| Drive (`onehand_core::…`) | What it decides | Its carrier, and who holds it |
-|---|---|---|
-| `chat::drive::SessionDrive` | one session, and its telling | `ChatSession` (`crates/app/src/chat/session.rs`) |
-| `task::drive::RunDrive` | one run, the lane each session speaks for, room at a limited step | `crates/app/src/task/carrier.rs` |
-| `task::tasks::TasksDrive` | every task, where each works, the room at each limited step | the `Tasks` global (`crates/app/src/task.rs`, `task/place.rs`) |
-| `schedule::drive::ScheduleDrive` | the clock schedules run by | `crates/app/src/schedules.rs` |
-| `host::drive::HostDrive` | one attach per host, what is known of each, the waits on it | `crates/app/src/hosts.rs`, on `Shared`; attach run by `onehand_io::host` |
-| `host::offload::drive::OffloadDrive` | every offloaded folder: who holds its code, its moves, the poll | `crates/app/src/offload.rs`, the `Offloads` global |
-| `remote::drive::RemoteDrive` | the remote bridge | `crates/app/src/remote.rs`, on `Shared`; channel run by `onehand_io::remote` |
-| `control::drive::ControlDrive` | onehand's tools: tokens, grants, the cap, leads and workers (where a call goes is `control::calls::aim`) | `crates/app/src/control.rs`, `control/workers.rs`, `control/keeping.rs`, the chat pane for refusals; in one process lock; socket by `onehand_io::socket` |
-| `config::drive::SettingsDrive` | agents, appearance, outside control's save, what each agent offers, *Test* | `crates/app/src/saves.rs`, on `Shared` |
-| `issues::drive::FileDrive` | one issues file: its read, each change before its write, its sync with its forge | `IssuesFile` (`crates/issues/src/view/store.rs`), one per file; outside the views by `onehand_issues::write` |
-| `workspace::WorkspaceDrive` | one window's workspace: projects, sessions, selection, its file, `git status` | `crates/app/src/shell/carry.rs`, per window on the `Shell` |
-| `project::ProjectsDrive` | every project onehand keeps, for every window, and its files' writes | `crates/app/src/projects.rs`, on `Shared`; each change told to its windows (`WorkspaceDrive::told`) |
-| `board::drive::BoardDrive` | every project's board: its columns, team, entries, starts, looks and file | `crates/app/src/board.rs`, on `Shared` |
-| `workspace::page_starts::PageStarts` | one window's sends from its project pages | `crates/app/src/shell/page_start.rs`, per window on the `Shell` |
-| `host::waits::WindowWaits` | one window's share of its hosts' waits (a model whose commands answer, no effects) | `crates/app/src/shell/host_project.rs`, per window |
-| `editor::drive::EditorDrive` | one Workbench's open files | `EditorView` (`crates/editor/src/view.rs`) |
-| `claude_plugins::drive::PluginsDrive` | one Plugins mode | `PluginsView` (`crates/claude-plugins/src/view.rs`) |
-| `connector::accounts::AccountsDrive` | who each connector acts as, and a check under way | `crates/app/src/accounts.rs`, the `Accounts` global |
-| `config::recents::RecentsDrive` | every workspace onehand keeps and their order | `crates/app/src/shell/storage.rs`, on `Shared` |
-| `instance::Arrivals` | what reaches the socket before the first window (a model, as `WindowWaits`) | `crates/app/src/instance.rs`, a global beside the socket |
-| `workbench::Showing` | which Workbench mode shows (a model, no effects) | `Workbench` (`crates/app/src/workbench/panel.rs`), one per panel |
+The drives are the `*Drive` types in `crates/core/src` (`grep -rn "pub struct .*Drive" crates/core/src`);
+each module's header says what it decides and names its carrier.
 
 ## Rules
 
@@ -103,7 +80,8 @@ fn end_batch(&mut self) -> Vec<Effect>;
 - **A stream is folded one event at a time.** Where a batch may end is behaviour (`Next`); how many
   events a batch takes is the carrier's cap.
 - **Effects are ordered.** "A, then B once A answers" is A now, B on A's input.
-- **A drive never reads the clock.** A wait is an `Arm` effect answered by `Elapsed`; the time is
+- **A drive never reads the clock** (`a_drive_reads_no_clock_and_touches_no_disk` holds a
+  `drive.rs`). A wait is an `Arm` effect answered by `Elapsed`; the time is
   handed in as `onehand_core::Now` (wall seconds and an instant), read by the carrier with
   `Now::read`. A new thing's name is handed in too, never minted inside (an Editor tab's id with
   the read's answer, a task's with its command).
@@ -159,8 +137,6 @@ to its model without `DerefMut`. A schedule is the file's data: what the clock o
 onto it is decided by core's functions the carrier runs in its writer (`schedule::merge_looked`,
 `schedule::switch`). A model a drive takes over makes its mutators `pub(crate)` in the same change.
 
-No guard backs this yet: a guard is added once the same mistake appears in several places.
-
 ### 9. A drive sits beside its model
 
 A drive is `drive.rs` beside its model in core (`core/src/chat/drive.rs`), or in the model's own
@@ -171,14 +147,7 @@ cut by feature; there is no `application/` folder.
 
 A drive never holds another. Where one's effects become another's commands, and its signals
 another's inputs, is behaviour: a GUI-free core module, tested with the real drives on both sides.
-The links: `task::drive::link` (a run and its session; `Joined` is the only way a front end gives a
-run a command), `task::tasks::link` (a run and its task, `keep` for a start off screen, `Seen` for
-a drive reading the tasks), `issues::link` (an issue's note and the holds the work takes and gives
-back, carried by `crates/app/src/holds.rs`), `control::link` (outside control's value and its save),
-`OffloadDrive::session_said` and `HostSeen`. What a board asks of drives with other owners its
-carrier carries as their commands (`task::give_place`, `onehand_issues::write`,
-`control::start_task_as`, `TasksDrive::next_run`, `TasksDrive::set_held`), the landing answered back
-as `Input::Landed`. A GPUI subscriber routing between drives is a rule in the wrong place.
+The links are core modules named `link` (`grep -rn "mod link" crates/core/src`). A GPUI subscriber routing between drives is a rule in the wrong place.
 
 Two drives with different owners (a window's and the process's) that cannot meet in one call are
 joined by the carrier holding one lending it (`Shell::with_workspace`), or one carrier carrying the
@@ -204,16 +173,7 @@ test context where the carrier is GPUI's. They check that:
 - after a session closes, nothing of it stays running and no effect runs for it;
 - deferred work runs after the update that asked for it, never inside it.
 
-Not built for every carrier or check. Still untested: `SaveTitle` (written on the ordered writer's
-own thread, which GPUI's test scheduler does not wait for); deferred work other than teardown; a
-command called off while it runs (the scheduler runs it to its end first); a host's real attach
-(on a runtime the scheduler does not drive), so also a host project page letting go of its wait as
-it is listed again. A window's waits let go of as a past conversation takes a session's place are
-tested by hand (the rig's host has no wait, so such a test passes either way). The issue work's
-note is not tested on a real shell (the rig's agents cannot name a conversation); its rule is, in
-core. The flows drive a task in the shell's order (`Flow::drive`), not through a shell, and do not
-reach a check, a command step, the forge steps, or a session's saves and telling, each held by its
-drive's tests.
+Not built for every carrier or check; what is still untested is in [known-gaps.md](known-gaps.md).
 
 ### 12. A model does no I/O and reads no clock
 

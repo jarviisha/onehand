@@ -40,7 +40,7 @@ fn declared_names(manifest: &toml::Value) -> Vec<String> {
 }
 
 /// The workspace members, as written in the root manifest.
-fn members() -> Vec<String> {
+pub(super) fn members() -> Vec<String> {
     let text = std::fs::read_to_string(workspace_root().join("Cargo.toml")).expect("root manifest");
     let root: toml::Value = text.parse().expect("root manifest parses");
     root["workspace"]["members"]

@@ -49,6 +49,10 @@ impl RenderOnce for CommandBlock {
         // one thing the share was put here to stop. The window is the fallback
         // for the frame before the list has measured itself, where it is the
         // only answer there is.
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the first frame, before the transcript's well is measured"
+        )]
         let ceiling = self.well.unwrap_or_else(|| window.viewport_size().height) * COMMAND_SHARE;
         // **Shown whole up to a bound, then *Show all*, never a scrollbar
         // the eye has to work**: a command somebody is asked to approve is

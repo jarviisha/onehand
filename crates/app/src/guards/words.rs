@@ -172,3 +172,128 @@ fn cap_words_are_made_in_one_place() {
         "say a cap with onehand_ui::Cut (cut_line, Menu::cut, shown_of): {offenders:?}"
     );
 }
+
+/// The glossary's words to avoid that mean nothing else, so a scan of the
+/// words on screen holds them without a false alarm. A common word on the
+/// glossary's lists (task, job, chat, status) is left to review.
+const AVOIDED: [&str; 14] = [
+    "kanban",
+    "swimlane",
+    "wip limit",
+    "hijack",
+    "orchestrator",
+    "sub-session",
+    "icebox",
+    "workflow run",
+    "pipeline run",
+    "precheck",
+    "cron job",
+    "official agent",
+    "custom agent",
+    "definition of done",
+];
+
+/// What is on screen speaks the glossary's words, never the ones it says to
+/// avoid.
+#[test]
+fn on_screen_words_avoid_what_the_glossary_avoids() {
+    let glossary = std::fs::read_to_string(super::workspace_root().join("CONTEXT.md"))
+        .expect("CONTEXT.md")
+        .to_lowercase();
+    let avoid_lines: Vec<&str> = glossary
+        .lines()
+        .filter(|l| l.starts_with("_avoid_"))
+        .collect();
+    for word in AVOIDED {
+        assert!(
+            avoid_lines.iter().any(|l| l.contains(word)),
+            "`{word}` is no longer on an _Avoid_ line of CONTEXT.md: take it off AVOIDED"
+        );
+    }
+    let offenders: Vec<String> = drawn()
+        .into_iter()
+        .filter(|(_, line)| {
+            quoted(line).iter().any(|text| {
+                let text = text.to_lowercase();
+                AVOIDED.iter().any(|w| text.contains(w))
+            })
+        })
+        .map(|(at, line)| format!("{at}: {}", line.trim()))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a word the glossary avoids is on screen at {offenders:#?}: use the glossary's term"
+    );
+}
+
+/// A line standing in content's place says it plainly: no full stop at its
+/// end, and a waiting line names its work on an ellipsis.
+#[test]
+fn a_line_in_contents_place_ends_as_its_kind_does() {
+    let lines = [
+        "meta_line(\"",
+        "waiting_line(\"",
+        "problem_line(\"",
+        "hint(\"",
+        "status_line(\"",
+    ];
+    let mut offenders = Vec::new();
+    for (at, line) in drawn() {
+        for opener in lines {
+            for (i, _) in line.match_indices(opener) {
+                let Some(text) = quoted(&line[i + opener.len() - 1..]).first().copied() else {
+                    continue;
+                };
+                if text.ends_with('.') {
+                    offenders.push(format!("{at}: ends on a full stop: {text}"));
+                }
+                if opener == "waiting_line(\"" && !text.ends_with('…') {
+                    offenders.push(format!("{at}: a waiting line ends on `…`: {text}"));
+                }
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "{offenders:#?}");
+}
+
+/// A label says what a control does; its key is the tooltip's to give.
+#[test]
+fn a_label_never_spells_a_key() {
+    let offenders: Vec<String> = drawn()
+        .into_iter()
+        .filter(|(_, line)| {
+            [".label(\"", ".tall_label(\""].iter().any(|opener| {
+                line.match_indices(opener).any(|(i, _)| {
+                    quoted(&line[i + opener.len() - 1..])
+                        .first()
+                        .is_some_and(|text| {
+                            ["Ctrl+", "Alt+", "Shift+", "Super+", "Cmd+"]
+                                .iter()
+                                .any(|k| text.contains(k))
+                        })
+                })
+            })
+        })
+        .map(|(at, line)| format!("{at}: {}", line.trim()))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a label spells a key at {offenders:#?}: give the key in the tooltip"
+    );
+}
+
+/// An icon is an SVG drawn with `onehand_ui::glyph`, never a pictograph in
+/// words: a font may lack it, and it takes no ink from the palette.
+#[test]
+fn no_pictograph_stands_in_for_an_icon() {
+    let pictograph = |c: char| matches!(c as u32, 0x2600..=0x27BF | 0x1F300..=0x1FAFF);
+    let offenders: Vec<String> = drawn()
+        .into_iter()
+        .filter(|(_, line)| quoted(line).iter().any(|text| text.chars().any(pictograph)))
+        .map(|(at, line)| format!("{at}: {}", line.trim()))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a pictograph on screen at {offenders:#?}: draw an `onehand_ui::Icon` with `glyph`"
+    );
+}

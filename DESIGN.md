@@ -1,16 +1,13 @@
 # DESIGN.md: onehand UI contract
 
-The whole-app UI contract for `onehand`: the principles every view follows, the window's frame
-and its regions, the transcript, and the visual rules every screen is drawn with. A feature's own
-document (`docs/tasks.md`, `docs/workflows.md`, …) holds its screens' detail, and
-`docs/ui-patterns.md` the patterns every screen repeats and how they behave. It binds at the level
-written here; below it, the code and its tests decide. Code never cites this file.
+The whole-app UI contract: the principles every view follows, the window's regions, the
+transcript, and the visual rules every screen is drawn with. `docs/ui-patterns.md` holds the
+patterns every screen repeats; a feature's own document its screens' detail. It binds at the level
+written here; below it, the code and its tests decide.
 
-It defines onehand's own visual language: quiet navigation, clear content hierarchy, compact
-controls and predictable alignment. Its values (each size, each colour) are the code's, written
-once and listed by the size census, which fails when one is added or changed ([`T-10`](#t-10-a-size-is-in-rems-has-a-name-and-is-written-once), [`T-18`](#t-18-the-palette-is-written-once)); they
-change only when the owner asks. A departure from a rule is a bug, put right or recorded in
-`docs/known-gaps.md` with its reason within the change that makes it.
+Its values (each size, each colour) are the code's, written once and listed by the size census;
+they change only when the owner asks. A departure from a rule is a bug, put right or recorded in
+`docs/known-gaps.md` with its reason in the change that makes it.
 
 ## How a rule reads
 
@@ -23,20 +20,15 @@ sizes, stand there beside the layouts they size.
   feature's own document where it has one, otherwise in `docs/screens.md`.
 - **Then** is what to do. A table under a rule's title is part of its *Then*.
 - **Unless** is the rule's own exception. There are no others.
-- **Checked by** names what holds the rule, the strongest that can:
+- **Checked by** names what holds the rule, the strongest that can: **api** (only an
+  `onehand_ui` builder can draw it; its tests hold it), **lint** (`clippy.toml`), **guard** (a
+  source scan in `crates/app/src/guards/`, which sees only the spelling it looks for), **test**,
+  **look** (the owner opens the changed view from the author's handover; until then the rule is
+  unchecked, not passed), **owner** (taste, settled in the running app first), **review** (a
+  reviewer who did not write the change, from the diff).
 
-| Checker | What it is |
-|---|---|
-| api | the only way to draw it is an `onehand_ui` builder or type, so a caller outside `crates/ui` cannot break it; the builder's doc comment says the rule and its tests hold it |
-| lint | a call banned outside a named place, in `clippy.toml` |
-| guard | a scan of the sources, in `crates/app/src/guards.rs`, `guards/visual.rs`, `guards/words.rs` and `guards/seam.rs` |
-| test | a test named here: a view drawn under strain, a contrast, a value |
-| look | the owner opens the changed view in the running app (`make dev` or `make showcase`) from the author's handover (the `ui` skill, *Handing over*); until they have, the rule is unchecked, not passed |
-| owner | taste: a value, a place for a thing; settled in the running app before the documents |
-| review | a judgment on the whole change, by a reviewer that did not write it, from the diff; it never runs the app |
-
-A rule's id stays out of the code: no comment, test name, lint reason or drawn word names one.
-The rules point at the tests, never the reverse. Where no rule decides, the same-role part
+A rule's id stays out of the code (guard `code_carries_no_rule_id`); the rules point at the
+tests, never the reverse. Where no rule decides, the same-role part
 already in the app does (*Principles*, 4); where there is none, ask the owner.
 
 ## Principles
@@ -132,9 +124,8 @@ The regions, and nothing else; what each holds, in what order, and where it lead
   stack where they do not fit (`docs/workflows.md`).
 - **Settings**: a page of its own, a nav column beside the sub-page it shows while there is room,
   else one at a time. It holds no primary.
-- **Persistence**: the layout saves `PanelLayout`'s five fields alone (the Workbench's width and
-  whether it is open, the terminal's height and whether it is open, the rail's width), never the
-  library's `DockAreaState`; the terminal's shell list saves nothing.
+- **Persistence**: the layout saves `PanelLayout` alone, never the library's `DockAreaState`; the
+  terminal's shell list saves nothing.
 - **Nothing else in the title bar, nothing along the window's foot, and no right toolbar.**
   Transient status goes in a toast; modals are `Dialog`s.
 
@@ -350,7 +341,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 #### T-14 A badge is the shared builder's
 
 - When: a tag stands on its own (a state, a count, *Default*).
-- Then: `badge` (a `Tag` at `radius`, edged by `badge_edge`, micro size, medium weight).
+- Then: `badge`.
 - Unless: in a line of meta text a label is its kind's ink, unframed.
 - Checked by: review.
 
@@ -420,13 +411,10 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 |---|---|
 | `background` / `foreground` | every region's box and its text |
 | `sidebar` | the window's fill: title bar, rail, gaps between boxes |
-| `theme::dock_surface` | the Workbench and the terminal, the reading surface as every box |
 | `muted` / `muted_foreground` | quiet fills (every well), meta text |
-| `theme::meta_ink` | the middle ink: a detail beside a name |
 | `border` | every hairline: a region's box, a settings group |
 | `input` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
-| `chosen_fill`, `chosen_ink` | the one chosen item (row, rail entry): the selected grey and the ink on it |
 | `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
 | `link` | a link, in the prose ink, underlined |
 | `info` | what runs |
@@ -434,9 +422,10 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `primary` | the single primary action in a view |
 | `status_ink()` | danger, warning and success text; `closed` for what is over and settled |
 | `popover` | floating surfaces |
-| `theme::raised` | the input surface's card |
 | `secondary` | a document's code on a dock, a tab bar's open tab |
 
+- `theme::dock_surface`, `theme::meta_ink`, `theme::raised`, `chosen_fill` and `chosen_ink` say
+  their roles in their doc comments.
 - Checked by: review. Several library slot names mislead (`accent` is the selected grey, `muted`
   the well, `link` the prose ink): the table says what each holds.
 
@@ -496,7 +485,7 @@ Code: `crates/ui/`
 #### C-01 Draw with `onehand_ui` before building
 
 - When: a control, an overlay or a container is needed.
-- Then: an `onehand_ui` builder or type (`.claude/skills/ui/catalog.md` maps them), else gpui's
+- Then: an `onehand_ui` builder or type (`crates/ui/src/lib.rs` lists them), else gpui's
   own elements, else a builder of your own. Only `crates/ui` reaches the component library, and
   there a library part comes before a new builder. A second place drawing the same thing inline
   lifts it into a shared builder in that change.
@@ -603,11 +592,11 @@ Code: `crates/ui/`
 #### C-12 Every icon is an SVG from the library's set
 
 - When: an icon is drawn.
-- Then: an `onehand_ui::Icon` drawn with `glyph`: the library's Lucide subset, else a shape
-  picked from the kit's full Lucide catalog, or a brand mark or fork synced from
-  `assets/icons/manifest.toml` by `scripts/sync-icons.sh`. Never a Unicode or emoji glyph; an
-  approximate shape is accepted.
-- Checked by: api (test `every_icon_names_a_served_path`); review for the shape.
+- Then: an `onehand_ui::Icon` drawn with `glyph` (`crates/ui/src/icon.rs` says where a shape
+  comes from and how one is added). Never a Unicode or emoji glyph; an approximate shape is
+  accepted.
+- Checked by: api (test `every_icon_names_a_served_path`); guard
+  `no_pictograph_stands_in_for_an_icon` for a glyph in quoted words; review for the shape.
 
 #### C-13 An icon takes its ink from what it says
 
@@ -631,6 +620,3 @@ Code: `crates/ui/`
   faster than an unlearned shape. No icon on a tile of its own: a fill behind one belongs to its
   control or row.
 - Checked by: review.
-
-Scope: the Workbench editor is a quick editor (tree-sitter, no LSP). Neovim is a mode with a PTY
-of its own per project. Files lives inside Editor, not as a mode. Every mode is built in.

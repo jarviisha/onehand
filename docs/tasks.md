@@ -155,25 +155,12 @@ waits wherever it is drawn while its action is under way.
 
 Code: `crates/core/src/task.rs`, `crates/core/src/workflow/run/visits.rs`, `crates/core/src/task/files.rs`
 
-```
-Task ──< Run ──< Step visit
- │        │        ├─ visit id, step id, started and ended at
- │        │        ├─ marks at its start and end ── refs/onehand/… in the repository
- │        │        ├─ what it answered or printed, and how it came out
- │        │        └─ its command's result, on a command step
- │        ├─ snapshot of the workflow (frozen when the run starts)
- │        ├─ session it used
- │        ├─ the pull request it opened, when it did
- │        └─ outcome, and what a failed one failed on
- ├─ source (the launcher, a project's check, an issue)
- ├─ brief (workflow tasks only)
- ├─ place (checkout or worktree + branch), shared by every run
- └─ outcome = the last run's outcome, or Dismissed
-```
+A task holds its runs, a run its step visits: `Task` in `crates/core/src/task.rs`, `Run` and
+`Visit` in `crates/core/src/workflow/run.rs` say what each keeps.
 
 - **A task is the work; a run is one execution of it.** Retry starts a new run; Resume carries on
   the same one, marks kept. **The engine decides transitions**; a task only wraps its runs.
-- **A task is anything with a lifecycle and an outcome**: a workflow run, or the project's check
+- **A task is anything with a lifecycle and an outcome**: a run of a workflow, or the project's check
   command run on its own (a one-step run that fails on a failed command, with no session; a folder
   outside git or with no commit passes too). A plain agent session is not a task.
 - **A task uses a workflow, it does not own one**: each run keeps a snapshot of the one it started

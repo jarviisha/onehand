@@ -364,3 +364,150 @@ fn every_rule_id_is_defined_once_and_cited_ids_exist() {
         wrong.join("\n")
     );
 }
+
+/// A code fence closes on a bare fence. An opener written inside a block (a
+/// fence line repeated by mistake) is content, so every heading after it
+/// renders as code and the document reads as one block.
+#[test]
+fn every_code_fence_closes() {
+    let mut problems = Vec::new();
+    for (path, text) in scanned() {
+        let mut open: Option<usize> = None;
+        for (n, line) in text.lines().enumerate() {
+            let t = line.trim_start();
+            if !t.starts_with("```") {
+                continue;
+            }
+            match open {
+                None => open = Some(n + 1),
+                Some(_) if t.trim_end() == "```" => open = None,
+                Some(at) => problems.push(format!(
+                    "{path}:{}: a fence with an info string inside the block opened at {at}",
+                    n + 1
+                )),
+            }
+        }
+        if let Some(at) = open {
+            problems.push(format!("{path}:{at}: a block never closes"));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A skill is found by its folder's name and chosen by its description.
+#[test]
+fn every_skill_names_its_folder_and_says_when_to_use_it() {
+    let mut problems = Vec::new();
+    for (path, text) in scanned() {
+        let Some(dir) = path
+            .strip_prefix(".claude/skills/")
+            .and_then(|rest| rest.strip_suffix("/SKILL.md"))
+        else {
+            continue;
+        };
+        let head: Vec<&str> = text.lines().take(3).collect();
+        let named =
+            head.first() == Some(&"---") && head.get(1) == Some(&format!("name: {dir}").as_str());
+        let described = head
+            .get(2)
+            .is_some_and(|l| l.len() > "description: ".len() && l.starts_with("description: "));
+        if !named || !described {
+            problems.push(format!(
+                "{path}: opens `---`, `name: {dir}`, `description: …`"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A rule's id is the contract's index, never something code carries: code
+/// says the rule in its own words, so renumbering the contract touches no code.
+#[test]
+fn code_carries_no_rule_id() {
+    let mut sources = sources_under(&["crates"]);
+    sources.push((
+        "clippy.toml".to_string(),
+        std::fs::read_to_string(super::workspace_root().join("clippy.toml")).expect("clippy.toml"),
+    ));
+    let offenders: Vec<String> = sources
+        .iter()
+        .filter(|(path, _)| !path.ends_with("guards/docs.rs"))
+        .flat_map(|(path, text)| {
+            text.lines().enumerate().filter_map(move |(n, line)| {
+                let ids = rule_ids(line);
+                (!ids.is_empty()).then(|| format!("{path}:{}: {ids:?}", n + 1))
+            })
+        })
+        .collect();
+    assert!(offenders.is_empty(), "rule ids in code at {offenders:#?}");
+}
+
+/// Every document an agent may be sent to, with the most it may hold, in KiB.
+///
+/// Prose grows one helpful paragraph at a time, and each copy of what code or
+/// a check already says is read on every task. A new document, or one past its
+/// budget, fails here, so growing the set is an edit to this list that review
+/// sees and the owner agrees to. A plan, spec or mock-up goes in `localDocs/`,
+/// which is never tracked. The release history and vendored or asset
+/// prose are not read as instructions and are left out.
+const DOCUMENT_BUDGETS: [(&str, usize); 21] = [
+    ("AGENTS.md", 11),
+    ("CLAUDE.md", 2),
+    ("CONTEXT.md", 24),
+    ("DESIGN.md", 41),
+    ("README.md", 9),
+    (".claude/rules/terminal.md", 3),
+    (".claude/skills/drive/SKILL.md", 4),
+    (".claude/skills/ui/SKILL.md", 14),
+    (".claude/skills/ui/catalog.md", 6),
+    ("docs/agents.md", 10),
+    ("docs/board.md", 19),
+    ("docs/control.md", 21),
+    ("docs/drives.md", 13),
+    ("docs/hosts.md", 45),
+    ("docs/known-gaps.md", 23),
+    ("docs/rules-and-gotchas.md", 9),
+    ("docs/schedules.md", 7),
+    ("docs/screens.md", 24),
+    ("docs/tasks.md", 24),
+    ("docs/ui-patterns.md", 47),
+    ("docs/workflows.md", 43),
+];
+
+#[test]
+fn the_documents_are_a_closed_set_within_their_budgets() {
+    let budgets: HashMap<&str, usize> = DOCUMENT_BUDGETS.into_iter().collect();
+    let mut problems = Vec::new();
+    let root = super::workspace_root().display().to_string();
+    for (path, text) in documents() {
+        // Unlike the route checks, `docs/superpowers/` and `docs/proposals/`
+        // are held: they are where a skill's plan would otherwise land.
+        const NOT_READ: [&str; 5] = [
+            "/.claude/worktrees/",
+            "/CHANGELOG.md",
+            "/.superpowers/",
+            "/assets/",
+            "/vendor/",
+        ];
+        if NOT_READ.iter().any(|skip| path.contains(skip)) {
+            continue;
+        }
+        let path = path
+            .strip_prefix(&root)
+            .unwrap_or(&path)
+            .trim_start_matches('/');
+        match budgets.get(path) {
+            None => problems.push(format!(
+                "{path}: not a known document; hold the rule with a test, lint or type, \
+                 put a plan in localDocs/, or add it to DOCUMENT_BUDGETS with the owner's ask"
+            )),
+            Some(&kib) if text.len() > kib * 1024 => problems.push(format!(
+                "{path}: {} bytes, past its {kib} KiB budget; cut what code or a check \
+                 already says, or raise the budget with the owner's ask",
+                text.len()
+            )),
+            Some(_) => {}
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

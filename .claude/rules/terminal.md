@@ -12,11 +12,9 @@ What goes wrong in the terminal grid and the code around it. Full reasons: the
 `onehand patch` comments in `vendor/gpui-terminal/src/view.rs`, `render.rs` and `box_drawing.rs`.
 
 - `vendor/gpui-terminal` is upstream `zortax/gpui-terminal@51f0292` plus our patches, each marked
-  `onehand patch`. Never run `cargo fmt` / `clippy --fix` over it — use `make fmt` / `make lint`.
-- Never `use super::*` in a test module there: gpui's glob import shadows `#[test]` and rustc dies
-  with "recursion limit reached while expanding `#[test]`". Import the needed items by name.
-- `gpui` comes from `[workspace.dependencies]` everywhere, vendor included (`gpui.workspace =
-  true`); any other source yields a second `gpui` and "expected gpui::App, found App".
+  `onehand patch`; `make fmt` / `make lint` leave it alone, bare cargo fmt/clippy --fix do not.
+- "recursion limit reached while expanding `#[test]`" in a test module there means gpui's glob
+  import reached it through `use super::*`: import the items by name (`view.rs`'s tests do).
 - Per-cell paint cost is multiplied by the screen on every redraw: paint per run
   (`render::split_row_runs`, forced cell width, ligatures off, double-width cells alone) and keep
   `render::RowCache`. Measure before assuming shaping is the cost.

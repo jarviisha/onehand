@@ -83,7 +83,7 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
 - Left to right: the name; the dots menu; a spacer; *N in background*; past conversations; *Close
   session* (only while a session shows). The rail's and the docks' toggles are the title bar's.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
-  conversation*, refused mid-turn and while a workflow run works in the session; *Restart the
+  conversation*, refused mid-turn and while a run works in the session; *Restart the
   agent*, refused while a run works there; *Delete conversation*, refused until the first turn ends;
   on a host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
