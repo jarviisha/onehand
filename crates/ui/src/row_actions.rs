@@ -124,6 +124,45 @@ pub fn row_more(
     )
 }
 
+/// A row's `⋯` offering `acts` (named `what`), in the slot at the row's end
+/// that keeps its width, marked for a test as `{name}-slot`: shown while the
+/// row in group `group` is hovered or the keyboard holds it on `focus`, or
+/// always while `shown`. A press on it stays its own, never the row's.
+pub(crate) fn more_slot(
+    name: &SharedString,
+    group: SharedString,
+    shown: bool,
+    focus: &FocusHandle,
+    (what, acts): (&'static str, Rc<[RowAct]>),
+    cx: &App,
+) -> gpui::Div {
+    let marked = format!("{name}-slot");
+    div()
+        .debug_selector(move || marked)
+        .flex_none()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            hover_slot(
+                group,
+                shown,
+                row_more(format!("{name}-more"), what, acts, cx),
+            )
+            .focus(focus),
+        )
+}
+
+/// `surface` with `acts` on its right-click, the list its `⋯` opens; with
+/// none, no menu at all, rather than one opening empty.
+pub(crate) fn with_menu(
+    surface: impl crate::ContextMenu,
+    acts: Option<Rc<[RowAct]>>,
+) -> AnyElement {
+    match acts {
+        Some(acts) => surface.context_menu(move |menu, _, _| row_menu_items(menu, &acts)),
+        None => surface.into_any_element(),
+    }
+}
+
 /// A row's actions, in a trailing slot that keeps its width: hidden until
 /// the pointer is on the row named `group`, unless `shown` (the selected row,
 /// one whose next action is earned, or one whose action is still running), so

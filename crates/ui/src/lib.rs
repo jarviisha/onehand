@@ -111,9 +111,7 @@ pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
 pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
-use row::row;
 pub use row::{cut_name, mark_slot, tree_close, tree_row};
-use row_actions::hover_slot;
 pub use row_actions::{HoverSlot, Press, RowAct, row_menu_items, row_more};
 
 /// A row's surface and the slot its hidden actions stand in, for a row no

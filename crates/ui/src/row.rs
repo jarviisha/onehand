@@ -4,8 +4,9 @@
 use crate::{chosen_fill, chosen_ink, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, App, Div, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Rems, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
+    div, rems,
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 
@@ -86,6 +87,40 @@ pub fn tree_close(
     crate::row_actions::hover_slot(group, false, close)
         .focus(focus)
         .into_any_element()
+}
+
+/// The least a row's name keeps before what stands beside it (its answers,
+/// its badges, its facts) gives way: about ten characters, enough of its
+/// start to tell it from its neighbours, and little enough that a board's
+/// narrow column keeps its one answer beside a long name.
+pub(crate) const NAME_LEAST: Rems = rems(5.);
+
+/// How much faster than the name what stands beside it shrinks. Flex shares
+/// a shortfall by each part's shrink factor times its width, so a factor
+/// this large makes a part give way all but whole before the name starts to.
+pub(crate) const GIVES_FIRST: f32 = 1e3;
+
+/// The surface a row builder draws, keyed and marked for a test as `name`:
+/// the [`row`] surface at the chrome size, holding the keyboard on `focus`
+/// where it takes it, its ring drawn on a border kept clear at rest. Every
+/// builder's row has that border, a tab stop or not, so the words of every
+/// kind of row start the same pixel in.
+pub(crate) fn keyed_row(
+    name: &SharedString,
+    focus: Option<&FocusHandle>,
+    picked: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let ring = cx.theme().ring;
+    let marked = name.clone();
+    row(picked, cx)
+        .id(name.clone())
+        .debug_selector(move || marked.to_string())
+        .when_some(focus, |row, focus| row.track_focus(focus))
+        .text_size(tokens::CHROME_TEXT)
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |row| row.border_color(ring))
 }
 
 /// A list row's surface: at least [`tokens::ROW_H`] tall, inset `px_2`, at

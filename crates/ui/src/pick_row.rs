@@ -7,7 +7,7 @@
 //! words giving way where it runs short; and every quieter ink
 //! taken once under the chosen fill, so it stays a step quieter there.
 
-use crate::{Press, tokens};
+use crate::Press;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
@@ -176,13 +176,8 @@ impl RenderOnce for PickRow {
                     .when(!parts.is_empty(), |slot| slot.child("·"))
                     .child(mark)
             }));
-        let id = name.clone();
-        crate::row(picked, cx)
-            .id(id)
-            .debug_selector({
-                let name = name.clone();
-                move || name.to_string()
-            })
+        // No tab stop: the list holds the keyboard.
+        crate::row::keyed_row(&name, None, picked, cx)
             .v_flex()
             .gap_0p5()
             .w_full()
@@ -190,7 +185,6 @@ impl RenderOnce for PickRow {
             .child(
                 div()
                     .debug_selector(marked("title"))
-                    .text_size(tokens::CHROME_TEXT)
                     .line_clamp(2)
                     .text_ellipsis()
                     .when(done, |title| title.text_color(muted).line_through())

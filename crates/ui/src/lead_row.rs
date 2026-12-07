@@ -9,7 +9,9 @@
 //! cut before its facts, which keep their whole width, and the slot holding
 //! its width so nothing moves when it shows.
 
-use crate::{OnDialogConfirm as _, Press, RowAct, hover_slot, row, row_menu_items, row_more};
+use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
+use crate::row_actions::{more_slot, with_menu};
+use crate::{OnDialogConfirm as _, Press, RowAct, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -17,17 +19,6 @@ use gpui::{
 };
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 use std::rc::Rc;
-
-/// The least the name keeps before the badges beside it give way: enough of
-/// its start to tell it from its neighbours.
-const TITLE_LEAST: gpui::Rems = gpui::rems(5.);
-
-/// How much faster than one another the badges and the facts shrink. The
-/// name stands on a basis of none, growing into the room, so it gives up its
-/// room first, down to its least; past that, flex shares the shortfall by
-/// each part's factor times its width, so the badges give way all but whole
-/// before the facts do.
-const GIVES_FIRST: f32 = 1e3;
 
 /// What a hover over the row says: the caller's words, or the name whole,
 /// since the row cuts its name where its room ends.
@@ -47,6 +38,7 @@ pub fn lead_row(
         name: name.into(),
         focus: focus.clone(),
         title: title.into(),
+        code: false,
         lead: None,
         lead_words: None,
         badges: Vec::new(),
@@ -63,6 +55,7 @@ pub struct LeadRow {
     name: SharedString,
     focus: FocusHandle,
     title: SharedString,
+    code: bool,
     lead: Option<AnyElement>,
     lead_words: Option<SharedString>,
     badges: Vec<crate::Badge>,
@@ -73,6 +66,12 @@ pub struct LeadRow {
 }
 
 impl LeadRow {
+    /// Its name is a path, set in the code face.
+    pub fn code_title(mut self) -> Self {
+        self.code = true;
+        self
+    }
+
     /// A mark before its name, in a column of its own.
     pub fn lead(mut self, lead: impl IntoElement) -> Self {
         self.lead = Some(lead.into_any_element());
@@ -133,6 +132,7 @@ impl RenderOnce for LeadRow {
             name,
             focus,
             title,
+            code,
             lead,
             lead_words,
             badges,
@@ -141,7 +141,6 @@ impl RenderOnce for LeadRow {
             opens,
             acts,
         } = self;
-        let ring = cx.theme().ring;
         let group: SharedString = format!("{name}-row").into();
         let marked = |part: &'static str| {
             let name = name.clone();
@@ -159,11 +158,18 @@ impl RenderOnce for LeadRow {
             })
         });
         let title_words = title.clone();
+        // On a basis of none, growing into the room, so the name gives up its
+        // room first, down to its least, before the badges and the facts do.
         let title = div()
             .debug_selector(marked("title"))
             .flex_1()
-            .min_w(TITLE_LEAST)
+            .min_w(NAME_LEAST)
             .truncate()
+            .when(code, |title| {
+                title
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .text_size(tokens::CODE_TEXT)
+            })
             .child(title);
         // Once the name is down to its least, the badges give way: they
         // shrink all but whole before the facts do, and each one the strip
@@ -209,33 +215,10 @@ impl RenderOnce for LeadRow {
                 ))
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
-        let slot = acts.map(|(what, acts)| {
-            // The press on ⋯ stays its own, or it also opens the row.
-            div()
-                .debug_selector(marked("slot"))
-                .flex_none()
-                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(
-                    hover_slot(
-                        group.clone(),
-                        false,
-                        row_more(format!("{name}-more"), what, acts, cx),
-                    )
-                    .focus(&focus),
-                )
-        });
-        let surface = row(false, cx)
-            .id(name.clone())
-            .debug_selector({
-                let name = name.clone();
-                move || name.to_string()
-            })
+        let slot = acts.map(|acts| more_slot(&name, group.clone(), false, &focus, acts, cx));
+        let surface = keyed_row(&name, Some(&focus), false, cx)
             .group(group)
-            .track_focus(&focus)
             .rounded_none()
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(move |row| row.border_color(ring))
             .h_flex()
             .items_center()
             .gap_2()
@@ -254,12 +237,7 @@ impl RenderOnce for LeadRow {
                         on_enter(&gpui::ClickEvent::default(), window, cx)
                     })
             });
-        match menu {
-            Some(acts) => crate::ContextMenu::context_menu(surface, move |menu, _, _| {
-                row_menu_items(menu, &acts)
-            }),
-            None => surface.into_any_element(),
-        }
+        with_menu(surface, menu)
     }
 }
 

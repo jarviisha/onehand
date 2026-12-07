@@ -8,18 +8,15 @@
 //! the trailing slot holding its width so nothing moves when it shows. The
 //! caller says what the row holds; it never lays the row out.
 
-use crate::ContextMenu as _;
-use crate::{
-    Press, Quiet as _, Refuses as _, RowAct, Short as _, hover_slot, row, row_menu_items, row_more,
-    tokens,
-};
+use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
+use crate::row_actions::{more_slot, with_menu};
+use crate::{Press, Quiet as _, Refuses as _, RowAct, Short as _, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Point, Render, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _,
     Styled as _, Window, div,
 };
-use gpui::{Rems, rems};
 use gpui_component::{ActiveTheme as _, StyledExt as _};
 use std::rc::Rc;
 
@@ -39,17 +36,6 @@ pub enum LineInk {
     /// What needs the person, or what went wrong: the warning ink.
     Warning,
 }
-
-/// The least the title keeps before the answers beside it give way: about
-/// ten characters, enough of its start to tell it from its neighbours, and
-/// little enough that a board's narrow column keeps its one answer beside a
-/// long title.
-const TITLE_BESIDE_ANSWERS: Rems = rems(5.);
-
-/// How much faster than the title the answers beside it shrink. Flex shares
-/// a shortfall by each part's shrink factor times its width, so a factor this
-/// large makes them give way all but whole before the title starts to.
-const GIVES_FIRST: f32 = 1e3;
 
 /// What the row does under a drag, or with what is dropped on it.
 type Drag = Box<dyn FnOnce(Stateful<gpui::Div>) -> Stateful<gpui::Div>>;
@@ -201,7 +187,6 @@ impl RenderOnce for NamedRow {
             lands,
         } = self;
         let theme = cx.theme();
-        let ring = theme.ring;
         let ink = |ink: LineInk| match ink {
             LineInk::Facts => theme.muted_foreground,
             LineInk::Detail => crate::meta_ink(cx),
@@ -229,12 +214,14 @@ impl RenderOnce for NamedRow {
             .gap_0p5()
             // Its least before the answers beside it give way, then all the
             // room they leave.
-            .flex_basis(TITLE_BESIDE_ANSWERS)
+            .flex_basis(NAME_LEAST)
             .flex_grow(1.)
             .min_w_0()
             .child(title)
-            .children(lines.into_iter().map(|(words, line_ink)| {
+            .children(lines.into_iter().enumerate().map(|(i, (words, line_ink))| {
+                let marked = format!("{name}-line-{i}");
                 div()
+                    .debug_selector(move || marked)
                     .text_xs()
                     .text_color(ink(line_ink))
                     .truncate()
@@ -308,26 +295,10 @@ impl RenderOnce for NamedRow {
                 .children(parts)
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
-        let more = acts.map(|(what, acts)| row_more(format!("{name}-more"), what, acts, cx));
-        let slot = more.map(|more| {
-            let name = name.clone();
-            div()
-                .flex_none()
-                .debug_selector(move || format!("{name}-slot"))
-                .child(hover_slot(group.clone(), held, more).focus(&focus))
-        });
-        let surface = row(false, cx)
-            .id(name.clone())
-            .debug_selector({
-                let name = name.clone();
-                move || name.to_string()
-            })
+        let slot = acts.map(|acts| more_slot(&name, group.clone(), held, &focus, acts, cx));
+        let surface = keyed_row(&name, Some(&focus), false, cx)
             .group(group)
-            .track_focus(&focus)
             .rounded_none()
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(move |row| row.border_color(ring))
             // The words open it on a click; this is the keys' way, the row
             // being what holds them.
             .when_some(opens, |row, open| {
@@ -347,14 +318,7 @@ impl RenderOnce for NamedRow {
             .children(slot)
             .children(control.map(|control| div().flex_none().cursor_pointer().child(control)));
         let surface = (lands.into_iter().chain(drag)).fold(surface, |row, drag| drag(row));
-        // The library opens no menu for an empty list, but a row with no
-        // acts takes none at all.
-        match menu {
-            Some(acts) => surface
-                .context_menu(move |menu, _, _| row_menu_items(menu, &acts))
-                .into_any_element(),
-            None => surface.into_any_element(),
-        }
+        with_menu(surface, menu)
     }
 }
 

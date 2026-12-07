@@ -84,6 +84,19 @@ fn parts(
     ]
 }
 
+/// How tall the first line under the title is drawn.
+fn line_height(width: f32, rem: f32, cx: &mut TestAppContext) -> Pixels {
+    let (_, cx) = cx.add_window_view(move |_, cx| Rows {
+        title: "Notes".to_string(),
+        lines: 1,
+        width: rems(width),
+        rem: px(rem),
+        focus: cx.focus_handle(),
+    });
+    cx.run_until_parked();
+    part(cx, "strained-line-0").size.height
+}
+
 /// The widths and rem sizes a row is drawn at.
 const DRAWN: [(f32, f32); 4] = [(16., 16.), (16., 24.), (60., 16.), (60., 24.)];
 
@@ -125,23 +138,28 @@ fn a_row_grows_for_each_line_and_never_wraps_one(cx: &mut TestAppContext) {
             .map(|lines| parts("Notes", lines, width, rem, cx))
             .collect();
         let heights: Vec<Pixels> = drawn.iter().map(|parts| parts[0].size.height).collect();
-        let title = drawn[0][1].size.height;
         let at = format!("at {width} rems, {rem} px");
         assert!(
             heights[0] >= px(rem * crate::tokens::ROW_H.0) - px(SLACK),
             "{at}: a row of one line is under its height"
         );
-        // Each line is cut on one line at the meta size, so each adds less
-        // than the title's own line: at the title's size, or wrapped, it
-        // would add as much or more.
+        // Each line is cut on one line at the meta size: shorter than the
+        // title's line, and the row grows by that one line and its gap,
+        // where wrapped it would grow by two.
+        let title = drawn[0][1].size.height;
         for lines in 1..3 {
             let grew = heights[lines] - heights[lines - 1];
             assert!(grew > px(0.), "{at}: line {lines} did not grow the row");
             assert!(
-                grew < title,
+                grew < px(rem * 1.5),
                 "{at}: line {lines} took more than one line's room"
             );
         }
+        let line = line_height(width, rem, cx);
+        assert!(
+            line < title,
+            "{at}: a line is {line:?} tall, not under the title's {title:?}"
+        );
     }
 }
 
@@ -222,7 +240,7 @@ fn waiting(
 #[gpui::test]
 fn answers_give_way_last_first_and_whole_before_the_title_does(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
-    let least = f32::from(px(16.)) * super::TITLE_BESIDE_ANSWERS.0;
+    let least = f32::from(px(16.)) * crate::row::NAME_LEAST.0;
     let mut before = 0;
     let mut partly = false;
     for width in [10., 14., 18., 22., 26., 30., 34., 60.] {
