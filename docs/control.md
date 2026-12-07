@@ -16,16 +16,14 @@ Code: `crates/core/src/instance.rs`, `crates/app/src/instance.rs`, `crates/io/sr
   before GPUI starts; served once GPUI is up, a launch in between waiting in the backlog. Holding
   the lock proves no other process owns it, so a stale file is removed first. A process without
   the lock binds nothing.
-- **At `<config dir>/onehand.sock`**, or, for a path past a Unix socket's 107 bytes,
-  `$XDG_RUNTIME_DIR/onehand-<hash>.sock` (the temp directory when unset), the hash over the config
-  directory, so every build on it finds the same name.
+- **At `<config dir>/onehand.sock`**, or a hashed name under `$XDG_RUNTIME_DIR` when that path is
+  too long for a Unix socket, so every build on the config directory finds the same name
+  (`crates/core/src/instance.rs`).
 - **Mode `0600`**, the user's own, as the config directory is.
 - **JSON-RPC 2.0, one message per line.** The first line says what the connection is:
   `onehand/open` a second launch, `onehand/route` a shim's routed command, anything else an MCP
-  conversation. No first line within five seconds, or any line past 64 KiB, drops the connection.
-- **Where it lives:** core's `instance` (second launch) and `control` (MCP, where a call goes), the
-  tools' drive `control::drive::ControlDrive` (standing, tokens, switches, grants, the cap, a
-  worker's open), served on `onehand_io::socket`'s runtime. The drive sits in one process-wide lock.
+  conversation. A slow first line or an overlong line drops the connection
+  (`crates/io/src/socket.rs`).
 
 ## A second launch
 
@@ -85,28 +83,31 @@ Code: `crates/core/src/control.rs`, `crates/core/src/control/calls.rs`, `crates/
 
 Code: `crates/core/src/control/catalogue.rs`, `crates/core/src/control/calls.rs`, `crates/app/src/control.rs`, `crates/app/src/control/start.rs`, `crates/app/src/control/workers.rs`
 
-| Tool | Input | Does, and answers |
-|---|---|---|
-| `list_projects` | none | the window's projects: `name — path — check: yes/no`, then ` — builds on: <hosts>`, ` — worktrees: <branch>, …` |
-| `list_agents` | none | the agents a session can open with, one per line |
-| `open_session` | `project`, `agent`, optional `prompt` | a session on the project, not shown, in the rail as the person's own; `prompt` sent once the agent is up. Counted under a session's cap |
-| `open_worker` | `project` (or a worktree's top), `agent`, `request`, optional `prompt` + `turn`, `model`, `dirs`, `name` | a session's agent only: opens a worker (*A worker*) |
-| `list_workflows` | none | `id — name`; an unreadable file says why |
-| `read_workflow` | `workflow` | the workflow's TOML, a shipped one's too |
-| `save_workflow` | `toml` | read and checked as the editor's *Save* is (an unknown key refuses), refused when another workflow has its name; over the person's own file with its `id`, else a new file (a shipped one is copied, never changed). `Saved <name> as <id>, version <n>`, or every problem in the editor's words |
-| `start_workflow` | `project`, `workflow`, `title`, optional `brief` | a task as the launcher makes it, blocked as its *Run* is, same words. `Task <id> started: <title>` / `queued` |
-| `start_issue` | `project`, `issue`, optional `workflow` (default `builtin:issue`, *Work an issue*) | the same, the brief being the project's own issue. Supervised: nothing said on the forge; the brief names the issue (by forge reference when synced) without saying the agent is alone. Takes the issue first: *#N is being worked by …* while held. Never marks it done on success; that is the person's tick in *Start task…* |
-| `list_tasks` | optional `project` | `id — title — state — step — next: …`, next actions as the Tasks page offers them |
-| `stop_task` | `task` | as the Tasks page's Stop: `Stopping <title>` |
-| `open_file` | `path` | opens the file in the Workbench and shows it, without taking focus |
-| `list_issues` | optional `project` | open issues, synced ones too: `#<n> — <title> — <state>` (*New*, *Ready*, *In progress*, *In review*); the caller's project by default |
-| `create_issue` | optional `project`, `title`, optional `body` | one issue through the shared copy, so every window's views show it; an open issue with the same title (case and spaces aside) is not written again. Labels are the calling session's schedule's. `Wrote issue #<n>: …` / `Issue #<n> is already open with that title` |
-| `build_on_host` | optional `project`, `host`, `command` | runs `command` in the project's own folder on a build host ([hosts.md](hosts.md#builds-on-a-host)); its description points a worktree's agent, or a long build, to `onehand --build`. Blocks the connection until done. `exit <n>` or `did not finish`, whose `PATH` lacked the program, `brought back: <paths>`, the last 200 lines |
-| `session_state` | `session` (a worker's handle) | a session's agent only: the worker's state, one fact per line |
-| `send_prompt` | `session`, `text`, `turn`, optional `model` | a session's agent only: the worker's next turn. `turn <n> accepted` / `already sent` |
-| `cancel_turn` | `session` | a session's agent only: as the person's Stop. `cancelling turn <n>` |
-| `close_worker` | `session` | a session's agent only: as *Close session*. `closed` |
-| `review_verdict` | `verdict` (`approve`/`send_back`), `note` (required to send back) | a session's agent only, never a schedule's: ends the review its run asked of this session, held until the turn ends, the last given counting ([workflows.md](workflows.md)). `Approved. The review ends when this turn does.`, `Sent back to <step>. The review ends when this turn does.`, or `No review is waiting on this session.` / `A send back needs a note saying what to change.` / `This review has no step to send the work back to.` / `` `verdict` must be approve or send_back `` |
+Each tool's input schema and description are `catalogue.rs`'s; its answers are `calls.rs`'s.
+What the table adds is who may call it and what a description cannot say:
+
+| Tool | Who, and what to know |
+|---|---|
+| `list_projects` | anyone |
+| `list_agents` | anyone |
+| `open_session` | anyone; a session not shown, in the rail as the person's own, counted under a session's cap |
+| `open_worker` | a session's agent only: opens a worker (*A worker*) |
+| `list_workflows` | anyone |
+| `read_workflow` | anyone; a shipped workflow's too |
+| `save_workflow` | anyone; checked as the editor's *Save* is. A shipped one is copied, never changed |
+| `start_workflow` | anyone; a task as the launcher makes it, blocked as its *Run* is |
+| `start_issue` | anyone; the brief is the project's own issue (default workflow `builtin:issue`). Supervised: nothing said on the forge, and the brief does not say the agent is alone. Takes the issue first; never marks it done on success, which is the person's tick in *Start task…* |
+| `list_tasks` | anyone; next actions as the Tasks page offers them |
+| `stop_task` | anyone; as the Tasks page's Stop |
+| `open_file` | anyone; shows the file in the Workbench without taking focus |
+| `list_issues` | anyone; the caller's project by default |
+| `create_issue` | anyone; an open issue with the same title is not written again. Labels are the calling session's schedule's |
+| `build_on_host` | anyone; blocks the connection until done ([hosts.md](hosts.md#builds-on-a-host)) |
+| `session_state` | a session's agent only: the worker's state |
+| `send_prompt` | a session's agent only: the worker's next turn |
+| `cancel_turn` | a session's agent only: as the person's Stop |
+| `close_worker` | a session's agent only: as *Close session* |
+| `review_verdict` | a session's agent only, never a schedule's: ends the review its run asked of this session, held until the turn ends, the last given counting ([workflows.md](workflows.md)) |
 
 Tools marked "a session's agent only" are never listed to an outside program. Every refusal is
 answered in words, "or why not".
@@ -213,17 +214,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
 
 **Following it.**
 
-- **`session_state`**, each from core's own facts:
-  - `link`: `connecting`, `connected` or `lost`; a closed worker answers only `link: closed`, with
-    `why:` for one that did not come back with its lead.
-  - `turn`: `none`, `running`, `failed: <its words>`, `cancelled`, `lost with the link` or `ended`.
-  - `waiting`: the permissions and questions parked, or `none`.
-  - `activity`: `running:` (the turn, background work, subagents), `none reported` (enough to send
-    the next turn, never proof it stopped), or `unknown` while not connected.
-  - `held by`: `person` once a prompt of theirs went to the agent, else `lead`; kept across a
-    restart of the agent and of the app.
-  - `turns`: the lead's last turn number, `ended` or `not yet ended`.
-  - `mode`, `model`, `dirs`, as in force.
+- **`session_state`** answers one fact per line from core's own facts (`crates/core/src/control/state.rs`
+  names them). `activity: none reported` is enough to send the next turn, never proof it stopped;
+  `held by` is kept across a restart of the agent and of the app.
 
   An earlier build's handle (`<run>-<uid>`) is refused as an earlier run's. Anything not the
   caller's own worker gets the same refusal, so a lead learns nothing of others' sessions.

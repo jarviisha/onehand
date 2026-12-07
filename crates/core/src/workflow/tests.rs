@@ -2891,3 +2891,39 @@ fn the_documented_example_workflow_is_read() {
         panic!("docs/workflows.md's example is refused: {why}");
     }
 }
+
+/// The documentation names every workflow onehand ships, by the name the
+/// person sees.
+#[test]
+fn the_documentation_names_every_shipped_workflow() {
+    let doc = include_str!("../../../../docs/workflows.md");
+    for template in super::builtin::all() {
+        assert!(
+            doc.contains(&format!("*{}*", template.name)),
+            "docs/workflows.md does not name the shipped workflow *{}*",
+            template.name
+        );
+    }
+}
+
+/// The prompt variables the documentation lists are the ones a prompt may use.
+#[test]
+fn the_documented_prompt_variables_are_the_prompts() {
+    let doc = include_str!("../../../../docs/workflows.md");
+    let start = doc.find("### Prompts").expect("a Prompts section");
+    let end = start + doc[start + 1..].find("\n#").expect("a section after it");
+    let mut listed: Vec<&str> = doc[start..end]
+        .split("`{")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("}`").map(|(name, _)| name))
+        .filter(|name| *name != "name" && *name != "output.<id>")
+        .collect();
+    listed.sort_unstable();
+    listed.dedup();
+    let mut want = super::prompt::NAMES.to_vec();
+    want.sort_unstable();
+    assert_eq!(
+        listed, want,
+        "docs/workflows.md's Prompts and prompt::NAMES differ"
+    );
+}

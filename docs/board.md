@@ -243,8 +243,8 @@ Code: `crates/core/src/board.rs`, `crates/core/src/task/history.rs`, `crates/app
 
 Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates/core/src/board/drive/seen.rs`
 
-- **`board.toml`**, beside the project's `project.toml`, holds the board whole: `schema_version`
-  (4), `team`, columns with their entries in order, the Backlog, and Done. *Remove the board…*
+- **`board.toml`**, beside the project's `project.toml`, holds the board whole: `schema_version`,
+  `team`, columns with their entries in order, the Backlog, and Done. *Remove the board…*
   removes it. Starts on their way and the drive's view of the tasks are memory only.
 - **A file of a newer version, or of an unknown shape**, is not read: the page and Settings say
   why, and nothing writes over it.
@@ -253,8 +253,5 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
 - **A restart** keeps every column and entry and looks again once tasks and library are read. A run
   under way comes back cut off, under *Needs attention*, for the person's Resume, not counted as
   running. Nothing resumes by itself.
-- **Earlier files are still read**: versions 2 and 3 at once as version 4 (version 3 with an empty
-  Backlog, the file staying version 3 until the first change); version 1 starts nothing until the
-  tasks are read, then takes them up and is written as version 4. A board an earlier build kept in
-  `project.toml` moves to `board.toml` at first start, the key dropped only once the file is
-  written; a board file already there wins. What older builds then see is in `board::file`.
+- **Earlier files are still read**, and a board an earlier build kept in `project.toml` moves to
+  `board.toml`, a board file already there winning; `crates/core/src/board/file.rs` reads each version.

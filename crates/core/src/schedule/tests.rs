@@ -550,3 +550,23 @@ fn no_expression_yet_is_said_as_such() {
     s.when = "  ".into();
     assert!(problems(&s).contains(&"Say when it runs".to_string()));
 }
+
+/// The example schedule the documentation shows is one this build reads,
+/// its time parses and its tools are tools onehand offers.
+#[test]
+fn the_documented_example_schedule_is_read() {
+    let doc = include_str!("../../../../docs/schedules.md");
+    let start = doc.find("```toml\n").expect("an example") + "```toml\n".len();
+    let end = start + doc[start..].find("\n```").expect("the example closes");
+    let file = scratch("documented").join("schedules.toml");
+    std::fs::write(&file, &doc[start..end]).unwrap();
+    let all = load_blocking(&file).expect("docs/schedules.md's example is read");
+    assert_eq!(all.len(), 1);
+    cron::parse(&all[0].when).expect("its time parses");
+    for tool in &all[0].tools {
+        assert!(
+            crate::control::tool_names().contains(&tool.as_str()),
+            "docs/schedules.md's example gives `{tool}`, which is no tool"
+        );
+    }
+}

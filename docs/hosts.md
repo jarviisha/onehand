@@ -65,23 +65,12 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
   refused, in the form and again at build time (the file can be hand-written). Changes go through
   the projects' drive, shown at once and put back if the write fails. One host is named once. A
   project whose sessions run on a host has none, though what it had is kept for when it runs here.
-- **One build is five steps** (`crates/core/src/host/build.rs`):
-  1. **A snapshot** of the folder as it stands, uncommitted and untracked work included, ignored
-     files left out, committed aside: branch, index and files here do not move. A folder that is
-     not a working tree's top, or holds another repository, is refused. A worktree builds as its
-     project does.
-  2. **A host lacking `git` or `tar` is refused first**, before any code goes: *<host> has no tar;
-     a build needs git and tar*. Then the snapshot is **pushed** to the host's repository for this
-     folder, `~/.onehand-build/<laptop>/<name>-<hash of the folder's path>`; each worktree has its
-     own, and its own incremental state.
-  3. **Checked out** there, forced: what the snapshot dropped goes, what git ignores (`target/`,
-     `obj/`) stays, which makes the next build incremental.
-  4. **The command runs** in the same relative folder it was asked from, through the host's login
-     shell (a profile's toolchain is found), each line handed over as it comes, stderr with
-     stdout, for at most two hours.
-  5. **The artifacts come back** only on exit 0, all or none: one not made fails the build, *<path>
-     was not built on <host>*, before anything is written. Only the paths named are unpacked,
-     whatever the host sends.
+- **One build** (`crates/core/src/host/build.rs`'s header has the five steps): a snapshot of the
+  folder as it stands, uncommitted and untracked work included, so branch, index and files here do
+  not move; pushed to a repository of the host's for this folder and worktree; checked out forced,
+  what git ignores staying so the next build is incremental; the command run in the same relative
+  folder through the host's login shell, with a time limit; the artifacts back only on exit 0, all
+  or none, only the paths named. A host lacking `git` or `tar` is refused before any code goes.
 - **What comes back lands whole or not at all.** A disk here with less room than the host says it
   sends fails first, *No room here for what <host> built: it needs <size>, and <mount> has <free>
   free* (an unreadable `df` lets it through). It is unpacked into a staging folder on the disk it
@@ -89,20 +78,19 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
   fails. A tar that cannot be written fails, *What <host> built could not be written here: <why>*,
   leaving every copy here as it was; a move failing part way says *<paths> came back, the rest are
   as they were*.
-- **A full disk is named as one:** a host step failing with under 64 MiB free there says *<host>'s
+- **A full disk is named as one:** a host step failing with little room left there says *<host>'s
   disk is full: <free> free on <mount>* instead of git's or tar's words.
 - **What comes back is a file here**, and goes up with the next snapshot unless git ignores it.
 - **Every word onehand writes into a host's shell line is quoted for that shell**, or refused
   where it cannot be held; the command reaches the shell as the person wrote it. A POSIX host's
   line goes to `sh` whole, so a non-POSIX login shell builds too.
 - **An artifact is written with `/`** on every system: *<path> is written with \; write it with /*.
-- **The command's output waits for its reader** (256 lines held, then ssh's pipe backs up); a stop
+- **The command's output waits for its reader** (a bounded buffer, then ssh's pipe backs up); a stop
   still ends the run at once.
 - **One build per folder and host at a time**, by a lock file under `builds/` in the config
   directory: *A build of <project> is already running on <host>*. A lock that cannot be made fails
   the build, naming it, rather than reading as a build running.
-- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL after
-  five seconds) before the lock goes, so the next checkout never runs under a writing command. A
+- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL) before the lock goes, so the next checkout never runs under a writing command. A
   host without `setsid` loses only the command, not what it started; a Windows host's command is
   left as ssh going leaves it.
 - **A command the host could not find** (exit 127) is *<program> is not on <host>'s PATH for

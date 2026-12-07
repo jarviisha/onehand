@@ -47,10 +47,8 @@ The clock keeps beside them `on_since` (when it was switched on; one switched on
 counts from when onehand opened), `last_fired`, and `said` (a skip or a failed start, from the last
 look).
 
-**When:** minute, hour, day of month, month, day of week (0 and 7 Sunday); `*`, numbers, `a-b`,
-`a,b`, `*/n`, `a-b/n`, `a/n` (to the field's end). With day of month and day of week both
-restricted, either matches; a field written from `*` counts as `*`. The machine's time zone; across
-a daylight-saving change a time can come twice or not at all.
+**When:** a five-field cron line, as `crates/core/src/schedule/cron.rs` reads it. The machine's
+time zone; across a daylight-saving change a time can come twice or not at all.
 
 ## The clock
 

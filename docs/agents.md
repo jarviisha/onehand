@@ -32,15 +32,9 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 
 Code: `crates/core/src/config/agent.rs`
 
-| | `claude-code` | `codex` | `copilot` |
-|---|---|---|---|
-| Shown name | Claude Code | Codex | Copilot |
-| Runs | through an npm adapter | through an npm adapter | itself (`copilot --acp`) |
-| Adapter | `@agentclientprotocol/claude-agent-acp`, pinned at 0.81.2 | `@agentclientprotocol/codex-acp`, pinned at 2.2.2 | none; tried with Copilot 1.0.102, which updates itself |
-| Binary | `claude` | `codex` | `copilot` |
-| Variable pointing the adapter at it | `CLAUDE_CODE_EXECUTABLE` | `CODEX_PATH` | none |
-| A lead's worker's mode (`worker_mode`) | `acceptEdits` | its own default (*Auto review*) | its own default (*Agent*), which asks before every step |
-| Effort and fast groups | `effort`, `fast` | `reasoning_effort`, `fast-mode` | none |
+Each preset's shown name, adapter and its pin (or the version an agent that speaks ACP itself was
+tried with), binary, the variable pointing the adapter at it, `worker_mode`, effort and fast
+groups, install and login commands are `PRESETS` in `crates/core/src/config/agent.rs`.
 
 Presets live in code (`crates/core/src/config/agent.rs`); the config names one by id and never
 copies its command, or the first save of the list would freeze the adapter version. A save writes
@@ -99,8 +93,7 @@ machine, Claude Code first, looked up while the config loads (so no save races i
 the first save. A list the person wrote, even `agents = []`, is never looked up again.
 
 - **No agent in the list:** the agent pane says *No agent is set up*, offers each installed
-  built-in with *Add*, shows each missing one's install command (`npm install -g
-  @anthropic-ai/claude-code`, `npm install -g @openai/codex`, `npm install -g @github/copilot`), and
+  built-in with *Add*, shows each missing one's install command, and
   links to Settings ▸ Agents, so a restart after installing is enough even when the empty list was
   already saved.
 - **Installed later:** built-ins on the machine are looked up once at start; Settings ▸ Agents
@@ -119,11 +112,9 @@ An agent answering with ACP's `auth_required` (`-32000`) is not logged in (Codex
 Claude Code at its first prompt). The transcript says it once, in place of the failure that
 follows:
 
-- a built-in: *Codex is not logged in. Run codex login in a terminal, then restart the agent*
-  (Claude Code's `claude auth login`, Copilot's `copilot login`). When `env` sets the account
-  variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`) the command carries it
-  (`CLAUDE_CONFIG_DIR=/home/me/.claude-work claude auth login`, single-quoted when a shell would
-  split it). Drawn as text, so no backticks;
+- a built-in: *Codex is not logged in. Run codex login in a terminal, then restart the agent*,
+  with its preset's login command; when `env` sets the preset's account variable the command
+  carries it, single-quoted when a shell would split it. Drawn as text, so no backticks;
 - a declared agent: its own words when it describes a login at the handshake (`authMethods`,
   backticks dropped): *OpenCode is not logged in. Run opencode auth login in the terminal*; else
   *Gemini needs you to log in*.
