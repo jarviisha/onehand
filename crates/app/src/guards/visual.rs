@@ -15,7 +15,7 @@ use super::{ui_sources, workspace_root};
 /// A test rig is a module of its own, not named `tests.rs`, and only its
 /// parent's attribute says it never ships. A module declared through a
 /// `#[path]`, or under a cfg that is not plain `test`, is not seen.
-fn test_only_files(sources: &[(String, String)]) -> Vec<String> {
+pub(super) fn test_only_files(sources: &[(String, String)]) -> Vec<String> {
     let mut out = Vec::new();
     for (path, source) in sources {
         let dir = match path.rsplit('/').next() {
@@ -86,7 +86,11 @@ fn declared_module(item: &str) -> Option<&str> {
 /// there. A bracket in a string or a char that is not matched inside the same
 /// item or attribute throws the count off; a test-only field written over
 /// several lines, or a last field with no trailing comma, hides what follows.
-fn without_tests(path: &str, source: &str, test_only: &[String]) -> Option<Vec<(usize, String)>> {
+pub(super) fn without_tests(
+    path: &str,
+    source: &str,
+    test_only: &[String],
+) -> Option<Vec<(usize, String)>> {
     if path.ends_with("/tests.rs")
         || path.contains("/tests/")
         || test_only

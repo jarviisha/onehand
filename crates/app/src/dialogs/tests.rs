@@ -227,6 +227,10 @@ fn a_form_taller_than_the_window_scrolls_to_its_end(cx: &mut gpui::TestAppContex
         })
     });
     cx.run_until_parked();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test measures the dialog against the window"
+    )]
     let window =
         cx.update(|window, _| gpui::Bounds::new(point(px(0.), px(0.)), window.viewport_size()));
     let dialog = bounds(cx, "dialog-0");

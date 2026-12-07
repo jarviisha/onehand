@@ -378,7 +378,7 @@ pub(super) fn resume_refused(why: ResumeRefused) -> String {
             "This session leads workers; close them or the session first"
         }
         ResumeRefused::AlreadyOpen => "This conversation is already open in a session",
-        ResumeRefused::RunWorks => "A workflow run works in this session: stop it first",
+        ResumeRefused::RunWorks => "A run works in this session: stop it first",
         ResumeRefused::TurnRunning => "Wait for the turn to end first",
     }
     .to_string()

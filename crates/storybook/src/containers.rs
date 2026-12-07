@@ -50,7 +50,7 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
         (
             "Waiting",
             onehand_ui::list_box("Hosts")
-                .waiting(waiting_line("Loading hosts", cx))
+                .waiting(waiting_line("Reading the hosts…", cx))
                 .into_any_element(),
         ),
         (

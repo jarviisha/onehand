@@ -289,6 +289,7 @@ impl Composer {
                                 // is worked out from the point it hangs from.
                                 move |bounds, window, _| {
                                     let size = bounds.size;
+                                    #[expect(clippy::disallowed_methods, reason = "a popup floats over the window and fits the room the window leaves it")]
                                     let room = window.viewport_size();
                                     let left = match from_right {
                                         true => at.x - size.width,

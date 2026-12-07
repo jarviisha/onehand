@@ -33,9 +33,10 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A long menu's scrollbar lies over the ends of its rows**, for the same reason.
 - **A refused menu row built from the library's rows cannot say why** (*Move up* on a workflow's
   first step). Rows built with `row_menu_items` and the Issues menus say theirs on hover.
-- **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs
-  and `named_row` rows give it in a tooltip; an issue's, a workflow's, a plugin's and a file's
-  name in their lists, a session's in the pane header and a page title do not yet.
+- **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
+  `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
+  tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a
+  session's in the pane header and a page title do not yet.
 - **A tooltip comes back only once the pointer leaves the control after a press.** gpui's tooltip
   offers no way to ask again from outside.
 - **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
@@ -284,6 +285,16 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **The branch count waits for the next check**; showing the page does not fetch.
 - **A host another machine attached is not re-attached by the offload check** this run.
 - **Offloaded projects are checked one after another**, so one that hangs holds the rest.
+
+## Carriers not yet tested
+
+- `SaveTitle` (written on the ordered writer's own thread, which GPUI's test scheduler does not
+  wait for); deferred work other than teardown; a command called off while it runs; a host's real
+  attach, so also a host project page letting go of its wait as it is listed again.
+- A window's waits let go of as a past conversation takes a session's place: tested by hand (the
+  rig's host has no wait). The issue work's note on a real shell (its rule is tested in core).
+- The flows drive a task in the shell's order (`Flow::drive`), not through a shell, and do not
+  reach a check, a command step, the forge steps, or a session's saves and telling.
 
 ## What the app still keeps
 

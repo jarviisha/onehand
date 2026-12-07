@@ -29,7 +29,7 @@ fn lines(cx: &App) -> Vec<AnyElement> {
         section(
             "waiting_line",
             "Content on its way: one meta line with the waiting mark",
-            framed(waiting_line("Loading issues", cx), cx),
+            framed(waiting_line("Reading the issues…", cx), cx),
             cx,
         ),
         section(

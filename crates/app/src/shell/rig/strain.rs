@@ -36,6 +36,10 @@ pub(crate) const SLACK: Pixels = px(0.5);
 
 /// Draw the window at `width`, as tall as it is, and let it settle.
 pub(crate) fn width(cx: &mut VisualTestContext, width: Pixels) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test rig resizes the window itself"
+    )]
     let height = cx.update(|window, _| window.viewport_size().height);
     cx.simulate_resize(size(width, height));
     cx.run_until_parked();

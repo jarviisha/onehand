@@ -364,3 +364,80 @@ fn every_rule_id_is_defined_once_and_cited_ids_exist() {
         wrong.join("\n")
     );
 }
+
+/// A code fence closes on a bare fence. An opener written inside a block (a
+/// fence line repeated by mistake) is content, so every heading after it
+/// renders as code and the document reads as one block.
+#[test]
+fn every_code_fence_closes() {
+    let mut problems = Vec::new();
+    for (path, text) in scanned() {
+        let mut open: Option<usize> = None;
+        for (n, line) in text.lines().enumerate() {
+            let t = line.trim_start();
+            if !t.starts_with("```") {
+                continue;
+            }
+            match open {
+                None => open = Some(n + 1),
+                Some(_) if t.trim_end() == "```" => open = None,
+                Some(at) => problems.push(format!(
+                    "{path}:{}: a fence with an info string inside the block opened at {at}",
+                    n + 1
+                )),
+            }
+        }
+        if let Some(at) = open {
+            problems.push(format!("{path}:{at}: a block never closes"));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A skill is found by its folder's name and chosen by its description.
+#[test]
+fn every_skill_names_its_folder_and_says_when_to_use_it() {
+    let mut problems = Vec::new();
+    for (path, text) in scanned() {
+        let Some(dir) = path
+            .strip_prefix(".claude/skills/")
+            .and_then(|rest| rest.strip_suffix("/SKILL.md"))
+        else {
+            continue;
+        };
+        let head: Vec<&str> = text.lines().take(3).collect();
+        let named =
+            head.first() == Some(&"---") && head.get(1) == Some(&format!("name: {dir}").as_str());
+        let described = head
+            .get(2)
+            .is_some_and(|l| l.len() > "description: ".len() && l.starts_with("description: "));
+        if !named || !described {
+            problems.push(format!(
+                "{path}: opens `---`, `name: {dir}`, `description: …`"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// A rule's id is the contract's index, never something code carries: code
+/// says the rule in its own words, so renumbering the contract touches no code.
+#[test]
+fn code_carries_no_rule_id() {
+    let mut sources = sources_under(&["crates"]);
+    sources.push((
+        "clippy.toml".to_string(),
+        std::fs::read_to_string(super::workspace_root().join("clippy.toml")).expect("clippy.toml"),
+    ));
+    let offenders: Vec<String> = sources
+        .iter()
+        .filter(|(path, _)| !path.ends_with("guards/docs.rs"))
+        .flat_map(|(path, text)| {
+            text.lines().enumerate().filter_map(move |(n, line)| {
+                let ids = rule_ids(line);
+                (!ids.is_empty()).then(|| format!("{path}:{}: {ids:?}", n + 1))
+            })
+        })
+        .collect();
+    assert!(offenders.is_empty(), "rule ids in code at {offenders:#?}");
+}

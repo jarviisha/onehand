@@ -5,94 +5,6 @@ how it holds under strain, and how it behaves while it waits, fails, refuses or 
 `DESIGN.md` owns the window's frame, the rules `T` and `C` and how a rule reads;
 `docs/screens.md` what each region holds, and a feature's own document its pages. Code never cites this file.
 
-## Rules by id
-
-Each id leads to its rule; the rules stand below by topic, so an id's number says nothing of
-where it stands.
-
-| Id | Rule | Under |
-|---|---|---|
-| [`C-16`](#c-16-each-role-takes-its-component-and-its-size) | Each role takes its component and its size | Control sizes |
-| [`C-17`](#c-17-one-size-one-measure-corrected-in-its-wrapper) | One size, one measure, corrected in its wrapper | Control sizes |
-| [`C-18`](#c-18-one-row-of-actions-one-height) | One row of actions, one height | Control sizes |
-| [`C-19`](#c-19-the-hit-area-is-not-the-icon) | The hit area is not the icon | Control sizes |
-| [`C-20`](#c-20-some-components-keep-their-own-geometry) | Some components keep their own geometry | Control sizes |
-| [`C-21`](#c-21-under-zoom-parts-line-up-by-centring-never-by-matching-a-number) | Under zoom, parts line up by centring, never by matching a number | Control sizes |
-| [`K-01`](#k-01-the-container-follows-the-contents-role) | The container follows the content's role | Choose the container |
-| [`K-02`](#k-02-on-a-page-each-group-stands-in-a-box-and-nothing-inside-it-is-boxed-again) | On a page each group stands in a box, and nothing inside it is boxed again | Choose the container |
-| [`K-03`](#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) | Each part of a row, a box or a strip takes its ink | Hierarchy |
-| [`K-04`](#k-04-hover-changes-a-fill-never-an-ink-or-a-layout) | Hover changes a fill, never an ink or a layout | Hierarchy |
-| [`K-05`](#k-05-a-gap-follows-the-relationship) | A gap follows the relationship | Spacing and density |
-| [`K-06`](#k-06-equal-relationships-keep-equal-gaps-and-parts-share-their-axes) | Equal relationships keep equal gaps, and parts share their axes | Spacing and density |
-| [`K-07`](#k-07-density-follows-the-task) | Density follows the task | Spacing and density |
-| [`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line) | A row is `ROW_H`, and grows for a second line | Spacing and density |
-| [`K-09`](#k-09-a-strip-names-at-its-start-and-acts-at-its-end) | A strip names at its start and acts at its end | Strips |
-| [`K-10`](#k-10-every-page-names-itself-in-its-head) | Every page names itself in its head | Pages |
-| [`K-11`](#k-11-a-page-is-a-column-page-or-a-list-page-by-what-it-holds) | A page is a column page or a list page, by what it holds | Pages |
-| [`K-12`](#k-12-a-pages-top-stays-while-the-rest-scrolls-under-it) | A page's top stays while the rest scrolls under it | The top of a page |
-| [`K-13`](#k-13-a-pages-head-holds-its-actions-in-one-order) | A page's head holds its actions in one order | The top of a page |
-| [`K-14`](#k-14-the-row-under-a-pages-head-is-its-search-then-its-filters) | The row under a page's head is its search, then its filters | The top of a page |
-| [`K-15`](#k-15-a-column-page-takes-one-of-three-widths) | A column page takes one of three widths | Column pages |
-| [`K-16`](#k-16-a-list-page-takes-the-panes-whole-width) | A list page takes the pane's whole width | List pages |
-| [`K-17`](#k-17-a-list-pages-keys-move-the-selection-itself) | A list page's keys move the selection itself | List pages |
-| [`K-18`](#k-18-filters-stand-in-one-order) | Filters stand in one order | Filter bars |
-| [`K-19`](#k-19-a-box-groups-one-thing-on-a-page) | A box groups one thing on a page | Boxes |
-| [`K-20`](#k-20-a-box-that-opens-what-it-shows-is-pressed-on-its-body) | A box that opens what it shows is pressed on its body | Boxes |
-| [`K-21`](#k-21-a-row-is-drawn-by-its-builder-and-its-fills-stand-off-the-edges) | A row is drawn by its builder, and its fills stand off the edges | Lists |
-| [`K-22`](#k-22-two-fills-never-touch) | Two fills never touch | Lists |
-| [`K-23`](#k-23-a-row-inside-reading-content-is-a-line-not-a-list-row) | A row inside reading content is a line, not a list row | Lists |
-| [`K-24`](#k-24-a-rows-actions-show-when-the-row-is-the-one-in-hand) | A row's actions show when the row is the one in hand | Lists |
-| [`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines) | Rows in a box are parted by hairlines | Lists |
-| [`K-26`](#k-26-every-list-has-a-named-cap-and-says-why-it-is-short) | Every list has a named cap, and says why it is short | Lists |
-| [`K-27`](#k-27-a-list-stands-beside-its-detail-only-while-the-container-holds-both) | A list stands beside its detail only while the container holds both | List and detail |
-| [`K-28`](#k-28-a-forms-input-is-a-field) | A form's input is a `field` | Forms |
-| [`K-29`](#k-29-a-form-says-what-blocks-it-beside-its-submit) | A form says what blocks it, beside its submit | Forms |
-| [`K-30`](#k-30-a-dialog-is-sized-by-its-role-titled-and-footed-by-its-own-builders) | A dialog is sized by its role, titled and footed by its own builders | Dialogs |
-| [`K-31`](#k-31-a-dialog-that-starts-a-run-says-what-the-run-is-before-its-fields) | A dialog that starts a run says what the run is before its fields | Dialogs |
-| [`K-32`](#k-32-a-detail-shows-one-thing-in-full) | A detail shows one thing in full | Details |
-| [`L-01`](#l-01-the-window-is-never-smaller-than-720-by-480) | The window is never smaller than 720 by 480 | Window |
-| [`L-02`](#l-02-what-runs-past-its-room-is-cut-and-the-cut-says-so) | What runs past its room is cut, and the cut says so | Cuts |
-| [`L-03`](#l-03-a-controls-words-stay-on-one-line) | A control's words stay on one line | Under strain |
-| [`L-04`](#l-04-a-long-name-never-moves-its-neighbours) | A long name never moves its neighbours | Under strain |
-| [`L-05`](#l-05-a-control-with-a-fixed-place-keeps-it) | A control with a fixed place keeps it | Under strain |
-| [`L-06`](#l-06-a-rows-trailing-slot-keeps-its-width) | A row's trailing slot keeps its width | Under strain |
-| [`L-07`](#l-07-a-row-of-actions-stays-on-one-line) | A row of actions stays on one line | Under strain |
-| [`L-08`](#l-08-the-last-item-stands-off-its-containers-end) | The last item stands off its container's end | Under strain |
-| [`L-09`](#l-09-what-scrolls-keeps-a-lane-beside-its-scrollbar-and-its-rows-their-height) | What scrolls keeps a lane beside its scrollbar, and its rows their height | Under strain |
-| [`L-10`](#l-10-content-wider-than-its-container-scrolls-or-reflows-never-clips-silently) | Content wider than its container scrolls or reflows, never clips silently | Under strain |
-| [`L-11`](#l-11-a-popup-never-covers-the-field-it-serves) | A popup never covers the field it serves | Under strain |
-| [`L-12`](#l-12-a-split-or-a-stack-reads-its-container-never-the-window) | A split or a stack reads its container, never the window | Under strain |
-| [`L-13`](#l-13-a-name-that-is-cut-is-said-whole-in-its-tooltip) | A name that is cut is said whole in its tooltip | Under strain |
-| [`L-14`](#l-14-a-dialog-never-runs-past-the-window) | A dialog never runs past the window | Under strain |
-| [`S-01`](#s-01-a-state-change-keeps-the-layout-around-it) | A state change keeps the layout around it | Waiting |
-| [`S-02`](#s-02-content-on-its-way-is-one-meta-line) | Content on its way is one meta line | Waiting |
-| [`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it) | An action in flight shows on the button that started it | Waiting |
-| [`S-04`](#s-04-a-change-a-person-can-take-back-shows-in-the-frame-it-is-made) | A change a person can take back shows in the frame it is made | Immediate feedback |
-| [`S-05`](#s-05-saves-of-one-thing-run-one-at-a-time-in-the-order-made) | Saves of one thing run one at a time, in the order made | Immediate feedback |
-| [`S-06`](#s-06-a-save-that-fails-puts-back-the-one-change-and-says-so-once) | A save that fails puts back the one change, and says so once | Immediate feedback |
-| [`S-07`](#s-07-work-that-leaves-the-machine-is-never-drawn-as-done-before-it-is) | Work that leaves the machine is never drawn as done before it is | Immediate feedback |
-| [`S-08`](#s-08-nothing-moves-for-show) | Nothing moves for show | Motion |
-| [`S-09`](#s-09-an-empty-view-says-so-in-one-meta-line) | An empty view says so in one meta line | Nothing to show |
-| [`S-10`](#s-10-a-failure-of-something-a-person-started-reaches-the-screen-once) | A failure of something a person started reaches the screen, once | Failing and refusing |
-| [`S-11`](#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else) | A press that cannot act yet refuses, and says nothing else | Failing and refusing |
-| [`S-12`](#s-12-a-toasts-kind-is-what-it-means) | A toast's kind is what it means | Toasts |
-| [`S-13`](#s-13-a-removal-that-cannot-be-undone-asks-first) | A removal that cannot be undone asks first | Confirming a removal |
-| [`S-14`](#s-14-waiting-that-ends-at-once-never-shows) | Waiting that ends at once never shows | Waiting |
-| [`S-15`](#s-15-what-moves-on-its-own-stands-still-when-the-person-asks) | What moves on its own stands still when the person asks | Motion |
-| [`W-01`](#w-01-every-key-that-does-something-is-a-command) | Every key that does something is a command | Keys and focus |
-| [`W-02`](#w-02-a-control-bound-to-a-command-shows-its-key) | A control bound to a command shows its key | Keys and focus |
-| [`W-03`](#w-03-a-tooltip-stands-for-what-is-under-the-pointer-one-at-a-time) | A tooltip stands for what is under the pointer, one at a time | Keys and focus |
-| [`W-04`](#w-04-a-layer-opens-with-focus-inside-it-and-gives-it-back) | A layer opens with focus inside it, and gives it back | Keys and focus |
-| [`W-05`](#w-05-enter-in-a-dialogs-one-line-field-presses-its-primary-action) | Enter in a dialog's one-line field presses its primary action | Keys and focus |
-| [`W-06`](#w-06-a-plain-key-never-fires-while-a-field-holds-the-caret) | A plain key never fires while a field holds the caret | Keys and focus |
-| [`W-07`](#w-07-sentence-case-and-no-period-on-a-short-line) | Sentence case, and no period on a short line | Words |
-| [`W-08`](#w-08-a-label-ends-on-an-ellipsis-when-its-action-asks-first) | A label ends on an ellipsis when its action asks first | Words |
-| [`W-09`](#w-09-each-verb-says-what-goes) | Each verb says what goes | Words |
-| [`W-10`](#w-10-on-screen-words-are-the-glossarys) | On-screen words are the glossary's | Words |
-| [`W-11`](#w-11-what-the-pointer-reaches-the-keys-reach) | What the pointer reaches, the keys reach | Keys and focus |
-| [`W-12`](#w-12-a-button-says-what-it-does) | A button says what it does | Words |
-| [`W-13`](#w-13-counts-units-and-separators-read-one-way) | Counts, units and separators read one way | Words |
-
 ## Layout
 
 ### Choose the container
@@ -237,10 +149,8 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 #### C-17 One size, one measure, corrected in its wrapper
 
 - When: a component's size comes out wrong.
-- Then: correct it in its shared wrapper (`Short`, `Tall`), never at the call site. A button's
-  `.short()` is the library's extra small held at `CONTROL_H`, `.tall()` its small held at
-  `FIELD_H`, words at `CHROME_TEXT`; a field is the library's small at both heights;
-  `.short_icon()` the library's small icon held square at `CONTROL_H`.
+- Then: correct it in its shared wrapper (`Short`, `Tall`), never at the call site;
+  `crates/ui/src/control_size.rs` says what each wrapper holds.
 - Checked by: review.
 
 #### C-18 One row of actions, one height
@@ -288,8 +198,8 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 #### K-09 A strip names at its start and acts at its end
 
 - When: a strip stands along the top of a region.
-- Then: `strip`: `BAR_H`, `px_3`, parts `gap_2` apart, at the chrome size; what it names at the
-  start in full ink, its controls at the end as ghosts at their control sizes (`strip_control`
+- Then: `strip` (its measures in `crates/ui/src/strip.rs`); what it names at the start in full
+  ink, its controls at the end as ghosts at their control sizes (`strip_control`
   for a lone icon, named through `.named(..)` for tooltip and accessible name). Filters stand
   below the header, with the content they filter. Every bar inside a region's box draws a line
   where it ends.
@@ -390,7 +300,8 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a view chooses side by side or one at a time, or how many boxes a row holds.
 - Then: it measures its own container: a narrow dock in a wide window still stacks.
-- Checked by: test `a_list_and_its_detail_share_a_container_only_when_both_fit`.
+- Checked by: test `a_list_and_its_detail_share_a_container_only_when_both_fit`; lint
+  `gpui::Window::viewport_size` in `clippy.toml`.
 
 #### L-13 A name that is cut is said whole in its tooltip
 
@@ -434,8 +345,8 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a workspace-wide page (one the rail's navigation rows open) or the settings page is
   drawn.
-- Then: `page_top`: the head, then any row of search and filters, inset `px_8` `pt_4`, parts
-  `gap_3` apart, in the body's column (the whole pane on a list page; from the nav column's
+- Then: `page_top` (its insets in `crates/ui/src/page.rs`): the head, then any row of search and
+  filters, in the body's column (the whole pane on a list page; from the nav column's
   edge on the settings page). The head's hairline parts it from the content, the body's top
   inset holding what scrolls clear of it. A table's column names scroll with its rows.
 - Unless: a page reached from one of these (one thing's page, a form, a project's page)
@@ -553,8 +464,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - When: a list's row can be selected, or choices stand in a pick-one track.
 - Then: a hovered row beside the selected one stays parted: a tree's fills by
   `tokens::ROW_GUTTER` inside the pitch, another list by a gap; a track's choices likewise
-  (`switch`: filled, edgeless, at the role's height, choices 3px in from its rim, `gap_0p5`
-  apart).
+  (`switch`, its geometry in `crates/ui/src/choice.rs`).
 - Unless: a list where nothing is ever selected may run its hover fills together.
 - Checked by: test `tree_row_fill_is_odd_and_rows_stack_at_the_pitch`; look.
 
@@ -684,7 +594,8 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: `waiting_line` where it will appear, naming the work on an ellipsis (*Reading the
   workflows…*); `ListBox::waiting` in a box that lists. A panel never sits blank once its line
   is due ([`S-14`](#s-14-waiting-that-ends-at-once-never-shows)).
-- Checked by: api for the line; review for its words.
+- Checked by: api for the line; guard `a_line_in_contents_place_ends_as_its_kind_does` for its
+  ellipsis; review for its words.
 
 #### S-03 An action in flight shows on the button that started it
 
@@ -696,8 +607,8 @@ large or its list overfull. Each came from a fault seen in the app.
 #### S-14 Waiting that ends at once never shows
 
 - When: a read or an action may finish before a person could read that it started.
-- Then: its line ([`S-02`](#s-02-content-on-its-way-is-one-meta-line)) or spinner ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)) shows only after a fifth of a second, and then stays
-  two fifths at least; until then the place stays empty at its content's geometry ([`S-01`](#s-01-a-state-change-keeps-the-layout-around-it)). The
+- Then: its line ([`S-02`](#s-02-content-on-its-way-is-one-meta-line)) or spinner ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)) shows only after a short delay, and then stays a
+  minimum time (`crates/ui/src/wait.rs`); until then the place stays empty at its content's geometry ([`S-01`](#s-01-a-state-change-keeps-the-layout-around-it)). The
   button refuses a second press at once.
 - Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
 
@@ -773,7 +684,8 @@ large or its list overfull. Each came from a fault seen in the app.
   place.
 - Unless: an empty state blocking every action in the window may add under its line what
   fixes it: commands in the code face and one secondary button to where it is fixed, centred.
-- Checked by: api for the line; guard `no_local_meta_line_helpers`; test
+- Checked by: api for the line; guards `no_local_meta_line_helpers`,
+  `a_line_in_contents_place_ends_as_its_kind_does`; test
   `a_flat_list_names_no_projects_and_says_when_nothing_matches`; review for the words.
 
 ### Failing and refusing
@@ -832,7 +744,8 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 - When: a key acts.
 - Then: it is a rebindable command in the keymap (`crates/app/src/keymap.rs`); `on_key_down`
   is for typing only.
-- Checked by: test `every_menu_item_is_a_command` for a menu's items; review for a key.
+- Checked by: test `every_menu_item_is_a_command` for a menu's items; lint
+  `gpui::InteractiveElement::on_key_down` in `clippy.toml`.
 
 #### W-02 A control bound to a command shows its key
 
@@ -841,7 +754,7 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
   spells a key.
 - Unless: answers whose keys reach them from elsewhere carry theirs beside their words, in the
   button's ink.
-- Checked by: look, with a hover.
+- Checked by: guard `a_label_never_spells_a_key`; look, with a hover.
 
 #### W-03 A tooltip stands for what is under the pointer, one at a time
 
@@ -875,7 +788,7 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 - When: a region handles a key with no modifier.
 - Then: it never fires while a field in the region holds the caret; Esc hands the keys back to
   the region.
-- Checked by: review.
+- Checked by: test `a_plain_region_key_must_stay_out_of_fields`.
 
 #### W-11 What the pointer reaches, the keys reach
 
@@ -898,7 +811,8 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 - Then: sentence case everywhere. Hints, empty lines and toasts end without a period; a
   dialog's description is whole sentences. A command reads as a plain sentence, article kept:
   *Restart the agent*, *Hide the Workbench*.
-- Checked by: test `a_toast_is_one_sentence_without_its_period` for a toast; review.
+- Checked by: test `a_toast_is_one_sentence_without_its_period` for a toast; guard
+  `a_line_in_contents_place_ends_as_its_kind_does` for hints and empty lines; review.
 
 #### W-08 A label ends on an ellipsis when its action asks first
 
@@ -918,7 +832,8 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 
 - When: a thing is named on screen.
 - Then: by its `CONTEXT.md` term, never an _Avoid_ word.
-- Checked by: review.
+- Checked by: guard `on_screen_words_avoid_what_the_glossary_avoids` for the words that mean
+  nothing else; review.
 
 #### W-12 A button says what it does
 

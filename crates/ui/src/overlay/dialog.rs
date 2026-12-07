@@ -43,6 +43,10 @@ pub enum DialogSize {
 fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
     let frame = super::window_frame(window);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a dialog floats over the whole window and is sized against it"
+    )]
     let room = window.viewport_size().width - frame.left - frame.right - rem * SIDE_MARGIN * 2.;
     (rem * width.0).min(room).max(gpui::px(0.))
 }

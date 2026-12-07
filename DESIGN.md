@@ -496,7 +496,7 @@ Code: `crates/ui/`
 #### C-01 Draw with `onehand_ui` before building
 
 - When: a control, an overlay or a container is needed.
-- Then: an `onehand_ui` builder or type (`.claude/skills/ui/catalog.md` maps them), else gpui's
+- Then: an `onehand_ui` builder or type (`crates/ui/src/lib.rs` lists them), else gpui's
   own elements, else a builder of your own. Only `crates/ui` reaches the component library, and
   there a library part comes before a new builder. A second place drawing the same thing inline
   lifts it into a shared builder in that change.

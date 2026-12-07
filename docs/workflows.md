@@ -13,7 +13,6 @@ Code: `crates/core/src/workflow/template.rs`, `crates/core/src/workflow/store.rs
 A workflow is a TOML file:
 
 ```toml
-```toml
 schema_version = 1
 id = "builtin:checkout"   # set by onehand: a file's own name, `builtin:<name>` when shipped
 version = 1               # set by onehand: up by one at each save that changes something
@@ -79,7 +78,6 @@ label = "Status checks"
 kind = "status_checks"
 on_fail = "implement"     # a failing check or a conflict goes back here
 wait = "1h"               # how long the checks may take; the default
-```
 ```
 
 onehand ships four, read-only:

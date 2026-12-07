@@ -2880,3 +2880,14 @@ fn a_run_labels_itself_by_its_column() {
     run.column = Some("Review".into());
     assert_eq!(run.label(2), "Run 2 · Review");
 }
+
+/// The example workflow the documentation opens on is one this build reads.
+#[test]
+fn the_documented_example_workflow_is_read() {
+    let doc = include_str!("../../../../docs/workflows.md");
+    let start = doc.find("```toml\n").expect("an example") + "```toml\n".len();
+    let end = start + doc[start..].find("\n```").expect("the example closes");
+    if let Err(why) = super::store::parse(&doc[start..end]) {
+        panic!("docs/workflows.md's example is refused: {why}");
+    }
+}
