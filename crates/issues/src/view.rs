@@ -718,6 +718,7 @@ impl IssuesView {
         let doing = Doing {
             work,
             work_focus,
+            file_focus: self.file_rows.clone(),
             pr,
             publishing,
             page: self.page.is_some(),

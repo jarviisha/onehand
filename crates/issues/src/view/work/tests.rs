@@ -132,6 +132,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
         Doing {
             work,
             work_focus: Vec::new(),
+            file_focus: Vec::new(),
             pr,
             session: issue.and_then(|issue| view.session_on(&issue)),
             held: view.held(&rig.project, number, cx),
@@ -742,4 +743,39 @@ fn mark_done_on_a_free_issue_in_review_closes_it(cx: &mut TestAppContext) {
     let issue = kept_issue(&rig, 1, cx);
     assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
     assert_eq!(issue.notes().last().unwrap().text, "Closed");
+}
+
+/// The files a body names are drawn under it without the view reading
+/// itself mid-draw, which panics.
+#[gpui::test]
+fn an_issue_naming_a_file_draws_its_files(cx: &mut TestAppContext) {
+    let names = r#"{"next": 2, "issues": [
+        {"number": 1, "title": "one", "body": "Look at src/main.rs please."}]}"#;
+    cx.update(onehand_ui::init);
+    let rig = rig("names-file", names, ByNumber::default(), &[], cx);
+    std::fs::create_dir_all(rig.project.join("src")).unwrap();
+    std::fs::write(rig.project.join("src/main.rs"), "").unwrap();
+    rig.view.update(cx, |view, cx| view.show_issue(1, cx));
+    let window = cx.add_empty_window();
+    let draw = |window: &mut VisualTestContext| {
+        window.update(|window, app| {
+            rig.view.update(app, |view, cx| {
+                use gpui::{IntoElement as _, Render as _};
+                view.render(window, cx).into_any_element();
+            })
+        });
+        window.run_until_parked();
+    };
+    // The first draw finds the files off the UI loop; the second draws them.
+    draw(window);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| {
+            view.roots[&rig.project]
+                .body
+                .as_ref()
+                .is_some_and(|body| !body.files.is_empty())
+        })
+    });
+    let window = cx.add_empty_window();
+    draw(window);
 }
