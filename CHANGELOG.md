@@ -240,12 +240,15 @@ minor bump may break any of them.
   composer under *What are we building?*: the agent, its model, effort, fast switch and mode as a
   session of it last offered them (kept across launches in `agents-seen.toml`), files to attach,
   `@` and `/`, and under it *Start in* (the project's folder, a worktree, or a new worktree cut on
-  send) and *Cards*. A session starts off screen and shows once its agent is up; one that never
+  send) and *Permissions*. A session starts off screen and shows once its agent is up; one that never
   comes up leaves nothing on the rail, and the page says why, its words kept.
-- *Cards*: a session answers its agent's cards at its level, *Manual*, *Allow edits* (a read or an
-  edit inside its folder, its git and agent settings aside) or *Bypass*. A project keeps a default
-  for the sessions sent from its page; every other session starts on *Manual*. On a host's page the
-  chip is the host's own switch, in place of its *Settings* box.
+- *Permissions*: a session answers its agent's cards at its level, *Manual*, *Allow edits* (a read
+  or an edit inside its folder, its git and agent settings aside) or *Bypass*. A project keeps a
+  default for the sessions sent from its page; every other session starts on *Manual*. On a host's
+  page the chip is the host's own switch, in place of its *Settings* box. Each level's line in its
+  menu says what it does; nothing is said under the strip. It answers only the cards the agent
+  sends: the agent's own mode may run work without asking. A level a development build kept as
+  *Cards* is read as it was.
 - A past conversation continues in a new session, with its agent or another: *Continue in a new
   session…* on its row; the conversation is handed over as a Markdown file in
   `.onehand/continued/`, which git ignores, optionally asking for a summary first.
@@ -478,7 +481,7 @@ minor bump may break any of them.
   another tooltip had been drawn, or nothing had.
 - On a project's page, the composer card's `+`, agent and model, effort and mode pickers open
   their menus above their chips, as a session's composer does, instead of over the *Start in*
-  and *Cards* chips under the card.
+  and *Permissions* chips under the card.
 - A long workspace name no longer moves the title bar: in a window narrower than about 1000 px it
   is cut sooner, instead of pushing the search off the bar's centre and the toggles out of the
   window. Its tooltip now always says the name whole, a short one too.
@@ -491,7 +494,7 @@ minor bump may break any of them.
   shown.
 - A project's page holds together at a large zoom in a narrow pane: its path and branch stay on one
   line, the path cut from its start (a host's from its middle) and said whole in its tooltip, and
-  the composer's agent, *Start in* and *Cards* pickers are cut inside the card and the pane instead
+  the composer's agent, *Start in* and *Permissions* pickers are cut inside the card and the pane instead
   of running past them, each saying its words whole in its tooltip; a new worktree's branch field
   goes onto a line of its own when the strip is short of room.
 - A list that outgrows its box scrolls instead of squeezing its rows: the Issues list in the

@@ -8,8 +8,8 @@ use gpui::{
     Styled, div,
 };
 use onehand_core::acp::Role;
-use onehand_core::chat::Cards;
 use onehand_core::chat::MODE_SELECTOR;
+use onehand_core::chat::Permissions;
 use onehand_core::config::AgentFacts;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
@@ -199,64 +199,58 @@ impl ChatPane {
     /// The level a session sent from `root`'s page answers its cards at: the
     /// project's default; *Manual* on a host's page, whose host answers the
     /// folder's cards itself (its chip is the host's switch).
-    pub(super) fn page_cards(&self, root: &Path, cx: &App) -> onehand_core::chat::Cards {
+    pub(super) fn page_permissions(
+        &self,
+        root: &Path,
+        cx: &App,
+    ) -> onehand_core::chat::Permissions {
         let here = self
             .empty
             .as_ref()
             .is_some_and(|project| project.host.is_none());
         match here {
             true => crate::projects::of(root, cx)
-                .map(|project| project.cards)
+                .map(|project| project.permissions)
                 .unwrap_or_default(),
-            false => onehand_core::chat::Cards::Manual,
+            false => onehand_core::chat::Permissions::Manual,
         }
     }
 
-    /// The page's *Cards* chip and what the level costs: on this machine,
-    /// the project's default; on a host, the host's own answering of the
-    /// folder's cards, once the host has said how it stands.
-    pub(super) fn page_cards_chip(
+    /// The page's *Permissions* chip: on this machine, the project's default;
+    /// on a host, the host's own answering of the folder's cards, once the
+    /// host has said how it stands.
+    pub(super) fn page_permissions_chip(
         &self,
         root: &Path,
         cx: &mut Context<Self>,
-    ) -> Option<(AnyElement, Option<String>)> {
+    ) -> Option<AnyElement> {
         let project = self.empty.as_ref()?;
-        let (level, choices, heading, cost) = match &project.host {
-            None => {
-                let level = self.page_cards(root, cx);
-                let cost = level.cost().map(str::to_string);
-                (
-                    level,
-                    &Cards::ALL[..],
-                    "Cards, this project's default".to_string(),
-                    cost,
-                )
-            }
-            Some(host) => {
-                let level = host_cards(project.bypass)?;
-                let cost = (level == Cards::Bypass).then(|| host_cost(host));
-                (
-                    level,
-                    &Cards::ON_A_HOST[..],
-                    format!("Cards, this folder on {host}"),
-                    cost,
-                )
-            }
+        let (level, choices, heading) = match &project.host {
+            None => (
+                self.page_permissions(root, cx),
+                &Permissions::ALL[..],
+                "Permissions, this project's default".to_string(),
+            ),
+            Some(host) => (
+                host_permissions(project.bypass)?,
+                &Permissions::ON_A_HOST[..],
+                format!("Permissions, this folder on {host}"),
+            ),
         };
         let on_host = project.host.is_some();
         let at = root.to_path_buf();
         let pane = cx.entity().downgrade();
         let choices = choices.to_vec();
         let chip = super::page_draft::page_menu(
-            "page-cards",
+            "page-permissions",
             onehand_ui::picker(
-                "page-cards-trigger",
-                format!("Cards: {}", level.label()),
+                "page-permissions-trigger",
+                format!("Permissions: {}", level.label()),
                 false,
                 onehand_ui::ControlSize::Short,
                 cx,
             ),
-            format!("Cards: {}", level.label()),
+            format!("Permissions: {}", level.label()),
             false,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label(heading.clone()));
@@ -273,10 +267,10 @@ impl ChatPane {
                             // The host keeps the folder's switch.
                             true => {
                                 let _ = pane.update(cx, |pane: &mut Self, cx| {
-                                    pane.set_host_bypass(choice == Cards::Bypass, window, cx)
+                                    pane.set_host_bypass(choice == Permissions::Bypass, window, cx)
                                 });
                             }
-                            false => crate::projects::set_cards(&at, choice, cx),
+                            false => crate::projects::set_permissions(&at, choice, cx),
                         }),
                     );
                 }
@@ -284,24 +278,18 @@ impl ChatPane {
             },
         )
         // At the strip's end, on whichever line it stands when the strip
-        // wraps.
+        // wraps; its menu opens from its right edge, so it stays over the
+        // page rather than running past the pane.
+        .anchor(gpui::Anchor::TopRight)
         .trigger_style(gpui::StyleRefinement::default().min_w_0().ml_auto())
         .into_any_element();
-        Some((chip, cost))
+        Some(chip)
     }
 }
 
 /// The host's switch for a folder as a level; none until the host has said.
-pub(super) fn host_cards(bypass: Option<bool>) -> Option<Cards> {
-    bypass.map(Cards::of_host_switch)
-}
-
-/// What the host answering a folder's cards costs.
-pub(super) fn host_cost(host: &onehand_core::workspace::HostName) -> String {
-    format!(
-        "The host answers every card itself: an agent can do anything the host's user can on \
-         {host}, git push and deleting files included"
-    )
+pub(super) fn host_permissions(bypass: Option<bool>) -> Option<Permissions> {
+    bypass.map(Permissions::of_host_switch)
 }
 
 /// The mode as a group, the one picked or else the one in force.

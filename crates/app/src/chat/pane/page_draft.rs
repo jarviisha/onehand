@@ -249,7 +249,7 @@ impl ChatPane {
         }
         let text = self.composer.read(cx).text(cx);
         let staged = self.composer.read(cx).attachments.clone();
-        let cards = self.page_cards(&root, cx);
+        let permissions = self.page_permissions(&root, cx);
         let continuing = self
             .page_drafts
             .get(&root)
@@ -270,7 +270,7 @@ impl ChatPane {
             branch,
             picks,
             staged,
-            cards,
+            permissions,
             continuing,
         }));
     }
@@ -518,8 +518,7 @@ impl ChatPane {
                         .child(text_input(&self.page_branch, cx).locked(locked)),
                 )
             });
-        let (cards, cost) = self.page_cards_chip(root, cx).unzip();
-        let strip = strip.children(cards);
+        let strip = strip.children(self.page_permissions_chip(root, cx));
         div()
             .v_flex()
             .gap_2()
@@ -540,10 +539,6 @@ impl ChatPane {
             )
             .child(card)
             .child(strip)
-            .children(
-                cost.flatten()
-                    .map(|cost| div().text_xs().text_color(ink.warning).child(cost)),
-            )
             .children(invalid.map(|why| div().text_xs().text_color(ink.danger).child(why)))
             .children(busy.map(|busy| div().text_xs().text_color(muted).child(busy)))
             .children(failure.map(|why| div().text_xs().text_color(ink.danger).child(why)))

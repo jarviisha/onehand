@@ -25,8 +25,8 @@ impl SessionDrive {
 
     /// Answer this session's cards at `level` from now on, and what waits
     /// that it answers.
-    pub fn set_cards(&mut self, level: crate::chat::Cards) -> Vec<Effect> {
-        self.chat.set_cards(level);
+    pub fn set_permissions(&mut self, level: crate::chat::Permissions) -> Vec<Effect> {
+        self.chat.set_permissions(level);
         // Written at once: a resume must not bring back the level replaced.
         let saved = self.save_meta();
         self.sent(saved)

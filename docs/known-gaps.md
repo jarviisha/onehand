@@ -72,6 +72,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 ## Rail, transcript and composer
 
 - **The Workbench's file tree has no search.**
+- ***Permissions* answers only the cards an agent sends.** An agent's own mode (Claude Code's
+  *Bypass permissions*) can run work without asking, so a session on *Manual* may still ask for
+  nothing, and the page says so nowhere: agents name their modes each their own way.
 - **Dragging a rail row has no edge autoscroll**, and the keyboard's row is not scrolled into view.
 - **A session's age on the rail restarts at every launch.** When a session took its state is kept
   in memory only.
@@ -250,7 +253,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   conversation**: each needs files this machine has and the host does not.
 - **onehand's own work does not reach a host or offloaded project** (`ProjectRoot::runs_here`): no
   tool, workflow, task, issue, schedule, worktree, check command or Telegram.
-- **The permission bypass changes only while the host is attached**; the *Cards* chip is missing
+- **The permission bypass changes only while the host is attached**; the *Permissions* chip is missing
   without saying why.
 - **A workspace file holding a local and a host project on one path shares the window's per-path
   state between them** (fold, order, terminal, Workbench buffers, git status). New ones are

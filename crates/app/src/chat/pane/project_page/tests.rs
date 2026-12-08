@@ -369,14 +369,14 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
                 "{part} runs under Send at {zoom}%: {at:?} {send:?}"
             );
         }
-        for part in ["page-start-in", "page-cards"] {
+        for part in ["page-start-in", "page-permissions"] {
             assert_inside(bounds(cx, part), column, &format!("{part} at {zoom}%"));
         }
         // With no branch field the strip keeps one line.
         assert!(
             same(
                 bounds(cx, "page-start-in").top(),
-                bounds(cx, "page-cards").top()
+                bounds(cx, "page-permissions").top()
             ),
             "the strip breaks onto a second line at {zoom}%"
         );
@@ -391,7 +391,8 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
         });
         cx.run_until_parked();
         width(cx, WIDE);
-        let wide = ["page-branch", "page-start-in", "page-cards"].map(|part| bounds(cx, part));
+        let wide =
+            ["page-branch", "page-start-in", "page-permissions"].map(|part| bounds(cx, part));
         width(cx, NARROWEST);
         let column = bounds(cx, "project-page-column");
         let field = bounds(cx, "page-branch");
@@ -400,12 +401,15 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
             field.size.width + SLACK >= wide[0].size.width.min(column.size.width),
             "the branch field is down to {field:?} at {zoom}%"
         );
-        let cards = bounds(cx, "page-cards");
+        let chip = bounds(cx, "page-permissions");
         assert!(
-            same(cards.right(), column.right()),
-            "the Cards chip leaves the strip's end at {zoom}%: {cards:?} in {column:?}"
+            same(chip.right(), column.right()),
+            "the Permissions chip leaves the strip's end at {zoom}%: {chip:?} in {column:?}"
         );
-        for (part, wide) in ["page-start-in", "page-cards"].into_iter().zip(&wide[1..]) {
+        for (part, wide) in ["page-start-in", "page-permissions"]
+            .into_iter()
+            .zip(&wide[1..])
+        {
             let at = bounds(cx, part);
             assert_inside(
                 at,

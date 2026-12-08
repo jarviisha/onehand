@@ -61,7 +61,7 @@ fn granted(chat: &mut Chat) -> Option<String> {
 #[test]
 fn allow_edits_allows_an_edit_and_leaves_a_command() {
     let (mut chat, _rx) = up();
-    chat.set_cards(Cards::AllowEdits);
+    chat.set_permissions(Permissions::AllowEdits);
     let outcome = chat.apply(asks(ToolKind::Edit));
     assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
     assert!(
@@ -83,7 +83,7 @@ fn manual_answers_nothing() {
 #[test]
 fn bypass_answers_a_question() {
     let (mut chat, _rx) = up();
-    chat.set_cards(Cards::Bypass);
+    chat.set_permissions(Permissions::Bypass);
     chat.apply(AcpEvent::Elicitation(Elicitation {
         rpc_id: serde_json::json!(1),
         tool_call_id: None,
@@ -109,19 +109,26 @@ fn raising_the_level_answers_what_waits() {
     let (mut chat, _rx) = up();
     chat.apply(asks(ToolKind::Execute));
     assert_eq!(granted(&mut chat), None);
-    chat.set_cards(Cards::Bypass);
+    chat.set_permissions(Permissions::Bypass);
     assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
 }
 
 #[test]
 fn the_level_is_kept_with_the_conversation() {
     let (mut chat, _rx) = up();
-    chat.set_cards(Cards::AllowEdits);
+    chat.set_permissions(Permissions::AllowEdits);
     let prefs = chat.prefs();
-    assert_eq!(prefs.cards, Cards::AllowEdits);
+    assert_eq!(prefs.permissions, Permissions::AllowEdits);
     let mut back = Chat::default();
-    back.take_prefs_cards(&prefs);
-    assert_eq!(back.cards(), Cards::AllowEdits);
+    back.take_prefs_permissions(&prefs);
+    assert_eq!(back.permissions(), Permissions::AllowEdits);
+}
+
+/// A conversation an earlier build kept reads its level under the old name.
+#[test]
+fn a_level_kept_as_cards_is_read() {
+    let prefs: crate::chat::store::Prefs = serde_json::from_str(r#"{"cards":"bypass"}"#).unwrap();
+    assert_eq!(prefs.permissions, Permissions::Bypass);
 }
 
 /// Allow edits allows only work inside the session's folder that it can
@@ -139,12 +146,12 @@ fn allow_edits_stays_inside_the_folder() {
         &["/work/app/src/a.rs", "/etc/passwd"][..],
     ] {
         let (mut chat, _rx) = up();
-        chat.set_cards(Cards::AllowEdits);
+        chat.set_permissions(Permissions::AllowEdits);
         chat.apply(asks_at(ToolKind::Edit, paths));
         assert_eq!(granted(&mut chat), None, "{paths:?}");
     }
     let (mut chat, _rx) = up();
-    chat.set_cards(Cards::AllowEdits);
+    chat.set_permissions(Permissions::AllowEdits);
     chat.apply(asks_at(
         ToolKind::Read,
         &["/work/app/README.md", "/work/app/src"],
@@ -166,7 +173,7 @@ fn allow_edits_follows_links_out_of_the_folder() {
     let ask = |path: std::path::PathBuf| {
         let (mut chat, _rx) = up();
         chat.root = root.clone();
-        chat.set_cards(Cards::AllowEdits);
+        chat.set_permissions(Permissions::AllowEdits);
         chat.apply(asks_at(ToolKind::Edit, &[path.to_str().unwrap()]));
         granted(&mut chat)
     };
@@ -195,7 +202,7 @@ fn allow_edits_refuses_a_link_to_nothing_yet() {
     std::os::unix::fs::symlink(base.join("not-yet/new.sh"), root.join("out")).unwrap();
     let (mut chat, _rx) = up();
     chat.root = root.clone();
-    chat.set_cards(Cards::AllowEdits);
+    chat.set_permissions(Permissions::AllowEdits);
     chat.apply(asks_at(
         ToolKind::Edit,
         &[root.join("out").to_str().unwrap()],

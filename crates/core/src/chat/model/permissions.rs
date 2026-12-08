@@ -1,4 +1,4 @@
-//! How much of what a session's agent asks it answers by itself: *Cards*.
+//! How much of what a session's agent asks it answers by itself: *Permissions*.
 //!
 //! **A level, never a guess about the agent's own modes.** Each agent names
 //! its modes its own way, so whether one already approves cannot be told;
@@ -14,7 +14,7 @@ use std::path::{Component, Path};
 /// What a session answers by itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Cards {
+pub enum Permissions {
     /// Every card waits for the person.
     #[default]
     Manual,
@@ -24,7 +24,7 @@ pub enum Cards {
     Bypass,
 }
 
-impl Cards {
+impl Permissions {
     pub const ALL: [Self; 3] = [Self::Manual, Self::AllowEdits, Self::Bypass];
 
     /// What a host offers: its switch is on or off for a folder, so the
@@ -51,21 +51,8 @@ impl Cards {
     pub fn about(self) -> &'static str {
         match self {
             Self::Manual => "Every card waits for you",
-            Self::AllowEdits => "Reading and editing files is allowed; the rest waits for you",
+            Self::AllowEdits => "Edits in this folder, not git or agent settings",
             Self::Bypass => "Every card is answered without you",
-        }
-    }
-
-    /// What the level costs, said wherever it is in force.
-    pub fn cost(self) -> Option<&'static str> {
-        match self {
-            Self::Manual => None,
-            Self::AllowEdits => Some(
-                "The agent can read and change files in this folder without asking, its git and agent settings aside",
-            ),
-            Self::Bypass => Some(
-                "The agent can do anything your user can on this machine, git push and deleting files included",
-            ),
         }
     }
 
@@ -149,13 +136,13 @@ fn landing(path: &Path) -> Option<std::path::PathBuf> {
 
 impl Chat {
     /// The level this session answers its cards at.
-    pub fn cards(&self) -> Cards {
-        self.cards
+    pub fn permissions(&self) -> Permissions {
+        self.permissions
     }
 
     /// Set the level, and answer what already waits that it answers.
-    pub(crate) fn set_cards(&mut self, level: Cards) {
-        self.cards = level;
+    pub(crate) fn set_permissions(&mut self, level: Permissions) {
+        self.permissions = level;
         for idx in 0..self.items.len() {
             self.answer_alone(idx);
         }
@@ -169,13 +156,13 @@ impl Chat {
         }
         match self.items.get(idx) {
             Some(ChatItem::Permission(p)) if p.resolved.is_none() => {
-                let Some(option) = self.cards.grants(&p.req, &self.root) else {
+                let Some(option) = self.permissions.grants(&p.req, &self.root) else {
                     return false;
                 };
                 self.answer_permission(idx, &option);
                 true
             }
-            Some(ChatItem::Ask(_)) if self.cards == Cards::Bypass => {
+            Some(ChatItem::Ask(_)) if self.permissions == Permissions::Bypass => {
                 // Written into every box that takes words, as a host writes
                 // it; a choice is never picked for the agent.
                 let Some(ask) = self.ask_at_mut(idx) else {

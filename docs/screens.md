@@ -144,8 +144,8 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
 - Its row: the field, `+`, *Fast*, model, effort, the workers' and subagents' chips, then *Send*,
   or *Stop* and *Queue* over a draft. Under it the branch and the mode, beside the mode the context
   and limit meters, absent for an agent that reports neither.
-- *Cards*, on a session of this machine: *Manual*, *Allow edits*, *Bypass*, for this session alone.
-  A level other than *Manual* says its cost under the strip. *Allow edits* never reaches outside the
+- *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Bypass*, for this session
+  alone, each level's line in its menu saying what it does. *Allow edits* never reaches outside the
   session's folder, nor into its `.git` or an agent's settings folder.
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
   cards waiting behind; one pinned card, the oldest. A permission's command shows whole to about
@@ -215,7 +215,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
 - No agent set up: `docs/agents.md`. Tasks: `docs/tasks.md`. A board: `docs/board.md`. Workflows:
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
 - A project's page, top down: its head; *What are we building?* over the page's composer; *Start
-  in* and *Cards*; *Past conversations*; *Worktrees*. It scrolls as one.
+  in* and *Permissions*; *Past conversations*; *Worktrees*. It scrolls as one.
 - The head: name, path and git line (the path cut before the git line, a host's from its middle),
   then *Builds*, the board link (*Board · N running · M to do · K waiting for you*, zero parts left
   out) and *Run check*.
@@ -227,7 +227,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
 - *Send* refuses while nothing is written or staged (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
-  sessions run here *New worktree…*, which adds a *Branch name* field. *Cards: <level>* sets the
+  sessions run here *New worktree…*, which adds a *Branch name* field. *Permissions: <level>* sets the
   level a session sent from the page starts on.
 - *Continue in a new session…* puts *Continues “<title>”* over the card, with *Summarise first*
   (off) and *Start fresh instead*. The new conversation keeps the title.

@@ -133,7 +133,8 @@ pub struct Project {
     /// What a session the person sends from the project's page answers of
     /// its cards by itself, until it is changed there.
     #[serde(default, skip_serializing_if = "is_manual")]
-    pub cards: crate::chat::Cards,
+    #[serde(alias = "cards")]
+    pub permissions: crate::chat::Permissions,
     /// The board an earlier build kept here, read only to move it into a
     /// file of its own at start. Kept on every write while it is here, so a
     /// move that failed is tried again.
@@ -176,8 +177,8 @@ pub enum Folder {
     Worktree(usize),
 }
 
-fn is_manual(cards: &crate::chat::Cards) -> bool {
-    *cards == crate::chat::Cards::Manual
+fn is_manual(level: &crate::chat::Permissions) -> bool {
+    *level == crate::chat::Permissions::Manual
 }
 
 impl Project {
@@ -195,7 +196,7 @@ impl Project {
             builds_on: None,
             worktree_parent: None,
             worktrees: Vec::new(),
-            cards: crate::chat::Cards::Manual,
+            permissions: crate::chat::Permissions::Manual,
             old_board: None,
         }
     }

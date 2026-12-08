@@ -40,6 +40,22 @@ fn defaults_are_left_out_of_the_file() {
     assert!(!text.contains("offload"), "{text}");
 }
 
+/// A file an earlier build wrote keeps its level under the old name.
+#[test]
+fn a_level_written_as_cards_is_read() {
+    let dir = scratch("cards");
+    let mut p = Project::new(ProjectId::mint(3), None, "/a".into());
+    save_to(&p, &dir).unwrap();
+    let path = dir.join(FILE);
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, format!("cards = \"allow-edits\"\n{text}")).unwrap();
+    p.permissions = crate::chat::Permissions::AllowEdits;
+    assert!(matches!(load_from(&dir), ProjectLoad::Found(back) if *back == p));
+    save_to(&p, &dir).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("permissions = \"allow-edits\""), "{text}");
+}
+
 #[test]
 fn a_minted_id_is_eight_lowercase_hex() {
     let id = ProjectId::mint(42);

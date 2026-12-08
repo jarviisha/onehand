@@ -1866,7 +1866,7 @@ fn a_session_a_run_works_in_is_not_restarted() {
 /// A level set on a conversation already kept is written at once, so a
 /// resume never brings back the one it replaced.
 #[test]
-fn a_cards_level_is_written_when_it_changes() {
+fn a_permissions_level_is_written_when_it_changes() {
     let (mut drive, _rx) = connected();
     drive.prompt("go", &[], Origin::Person, Code::Here);
     let write = take_save(feed(&mut drive, turn_ends()));
@@ -1874,7 +1874,9 @@ fn a_cards_level_is_written_when_it_changes() {
         write,
         result: Ok(()),
     });
-    let fx = drive.drive.set_cards(crate::chat::Cards::Bypass);
+    let fx = drive
+        .drive
+        .set_permissions(crate::chat::Permissions::Bypass);
     assert!(names(&fx).contains(&"Save".to_string()), "{:?}", names(&fx));
 }
 

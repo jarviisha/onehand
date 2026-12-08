@@ -5,7 +5,7 @@ second launch does with it, and onehand's own tools, which a program outside one
 when Settings allows, or the agent of a session a person has switched on.
 
 **No tool answers a card, a permission or an approval.** Those wait for a person, or for the
-session's own *Cards* level, which only a person sets; a session a tool opens starts on *Manual*.
+session's own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*.
 The one exception is `review_verdict`, which answers only the review asked of the calling session.
 
 ## The socket
