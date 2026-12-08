@@ -450,7 +450,7 @@ fn code_carries_no_rule_id() {
 /// sees and the owner agrees to. A plan, spec or mock-up goes in `localDocs/`,
 /// which is never tracked. The release history and vendored or asset
 /// prose are not read as instructions and are left out.
-const DOCUMENT_BUDGETS: [(&str, usize); 21] = [
+const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     ("AGENTS.md", 11),
     ("CLAUDE.md", 2),
     ("CONTEXT.md", 24),
@@ -460,6 +460,8 @@ const DOCUMENT_BUDGETS: [(&str, usize); 21] = [
     (".claude/skills/drive/SKILL.md", 4),
     (".claude/skills/ui/SKILL.md", 14),
     (".claude/skills/ui/catalog.md", 6),
+    (".claude/skills/ui-ship/SKILL.md", 2),
+    (".claude/skills/ui-try/SKILL.md", 3),
     ("docs/agents.md", 10),
     ("docs/board.md", 19),
     ("docs/control.md", 21),

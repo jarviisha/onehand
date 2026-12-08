@@ -11,6 +11,7 @@
 //! | `.xsmall()`: an icon-only button inside a small object only | 20 / 12 / 12 / 4 / 4 | 20 / 12 / 4 **px** | 12 |
 //! | `.short()`: a button the library's extra small, a field its small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
 //! | `.short_icon()`: an icon-only button beside `.short()`, the library's small held square | 24 / – / 14 / – / 0 | – | 14 |
+//! | `.short_icon()` in a tree row, held there by `tree_close` | 16 / – / 14 / – / 0 | – | 14 |
 //! | `.tall()`: the library's small, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
 //!
 //! Their words, icons and insets are the library's, but for a tall button's

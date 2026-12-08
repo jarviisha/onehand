@@ -76,15 +76,21 @@ pub fn tree_row(
         .pr(gpui::rems(tokens::ROW_INSET.0 - tokens::ROW_GUTTER.0))
 }
 
-/// A tree row's close (a shell's): `close`, at the row's end in the slot
-/// that keeps its width, shown while the row in group `group` is hovered or
-/// holds the keyboard on `focus`.
+/// A control standing in a tree row: well under [`tokens::TREE_ROW_FILL`],
+/// so its own hover fill stands clear of the row's edges, with the row's
+/// fill showing round it.
+const TREE_CONTROL_H: Rems = rems(1.);
+
+/// A tree row's close (a shell's): `close`, held square at the tree's control
+/// size whatever it was built at, at the row's end in the slot that keeps its
+/// width, shown while the row in group `group` is hovered or holds the
+/// keyboard on `focus`.
 pub fn tree_close(
     group: impl Into<SharedString>,
     focus: &gpui::FocusHandle,
-    close: impl IntoElement,
+    close: crate::Action,
 ) -> AnyElement {
-    crate::row_actions::hover_slot(group, false, close)
+    crate::row_actions::hover_slot(group, false, close.size(TREE_CONTROL_H))
         .focus(focus)
         .into_any_element()
 }
@@ -146,3 +152,6 @@ pub fn row(picked: bool, cx: &App) -> Div {
             false => row.hover(move |row| row.bg(hover)),
         })
 }
+
+#[cfg(test)]
+mod tests;

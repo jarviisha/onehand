@@ -156,7 +156,8 @@ The pull request carries the same, without paths under `/tmp`.
 
 ## Finishing
 
-Take the path the diff needs; neither path's evidence proves the other complete.
+Take the path the diff needs; neither path's evidence proves the other complete. When the owner
+asked to try it first, the `ui-try` skill runs the rounds and this waits for `ui-ship`.
 
 **Contract and skill changes only.**
 
