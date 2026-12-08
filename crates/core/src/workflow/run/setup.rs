@@ -69,8 +69,15 @@ pub struct Setup {
     pub agent: Option<String>,
     /// The project's check command, for a command step that names none.
     pub check: Option<String>,
-    /// The session mode the agent is put in before the first prompt, by the
-    /// adapter's own id; left as the agent starts when unset.
+    /// What the agent may do without asking; *Manual* when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<crate::chat::Permissions>,
+    /// Whether the agent plans before it changes anything; off when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<bool>,
+    /// An agent mode id no level maps, the agent is put in before the first
+    /// prompt as written. An earlier build kept every mode here: one a level
+    /// maps is read as that level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
     /// The connector the branch goes to, by name; `None` where no forge
@@ -78,6 +85,26 @@ pub struct Setup {
     /// branch being the result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forge: Option<String>,
+}
+
+impl Setup {
+    /// The level and plan the run's agent works at: the ones named, else
+    /// what an earlier build's `mode` means, else *Manual* without a plan.
+    pub fn level(&self) -> (crate::chat::Permissions, bool) {
+        let (mut mode, mut level, mut plan) = (self.mode.clone(), self.permissions, self.plan);
+        crate::config::take_mode_id(&mut mode, &mut level, &mut plan);
+        (level.unwrap_or_default(), plan.unwrap_or(false))
+    }
+
+    /// The agent mode id no level maps, put in force as written.
+    pub fn raw_mode(&self) -> Option<&str> {
+        let mode = self.mode.as_deref()?;
+        matches!(
+            crate::config::read_mode_id(mode),
+            crate::config::ModeId::Raw(_)
+        )
+        .then_some(mode)
+    }
 }
 
 /// The points in the work a run measures from.

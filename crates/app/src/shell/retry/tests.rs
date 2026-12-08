@@ -45,6 +45,8 @@ fn a_checks_retry_runs_it_again_at_once(cx: &mut TestAppContext) {
         branch: None,
         agent: None,
         check: Some("true".into()),
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     };
@@ -124,6 +126,8 @@ mod hold {
             branch: None,
             agent: None,
             check: resumable.then(|| "true".to_string()),
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         };

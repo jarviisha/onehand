@@ -221,6 +221,10 @@ impl Shell {
                 .or(named.map(str::to_string)),
             agent_configured: agent.is_some(),
             mode: mode.map(str::to_string),
+            permissions: None,
+            native: agent.and_then(|spec| {
+                onehand_core::config::native_of(&shared.settings.agents, &spec.name)
+            }),
             offered: agent.and_then(|spec| crate::task::facts::offered(spec, cx)),
             has_check: self.check_of(root).is_some(),
             in_git,
@@ -461,6 +465,8 @@ impl Shell {
             branch: None,
             agent: None,
             check: Some(check.clone()),
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         };

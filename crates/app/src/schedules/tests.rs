@@ -40,6 +40,8 @@ fn every_minute(id: &str) -> Schedule {
         on: true,
         when: "* * * * *".into(),
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         tools: Vec::new(),
         labels: Vec::new(),

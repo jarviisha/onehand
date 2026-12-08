@@ -21,6 +21,8 @@ impl WorkflowsPage {
                 prompt: "{brief}".to_string(),
                 gates: vec![core::GateKind::Answered],
                 keep_answer: true,
+                permissions: None,
+                plan: None,
                 mode: None,
                 options: std::collections::BTreeMap::new(),
                 agent: None,

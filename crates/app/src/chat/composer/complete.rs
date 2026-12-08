@@ -1,7 +1,7 @@
 use super::popup::Runs;
 use super::presentation::{
     Act, Pick, Row, add_rows, branch_rows, effort_action, effort_rows, fast_action, fast_rows,
-    fast_toggle, mode_action, mode_rows, options_action, options_rows,
+    fast_toggle, options_action, options_rows, permissions_offered, permissions_rows,
 };
 use super::{Composer, Overlay, highlight};
 use crate::chat::session::ChatSession;
@@ -37,7 +37,7 @@ const MAX_COMPLETION_ROWS: usize = 50;
 /// — an agent is free to advertise `model` too — and that is answered by the
 /// heading over each rather than by hiding one, because which of them somebody
 /// means is a thing only they know.
-fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
+pub(super) fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
     // **The question the chips ask, and not the one that looks like it.** This
     // asked `picker_rows(..).is_some()`, which is `Some` for all three pickers
     // unconditionally — the `None` arms are the completion list and the
@@ -52,7 +52,8 @@ fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
     let offered = |act: Act| match act {
         Act::Options => options_action(session, cx).is_some(),
         Act::Effort => effort_action(session, cx).is_some(),
-        Act::Mode => mode_action(session, cx).is_some(),
+        Act::Permissions => permissions_offered(session, cx),
+        Act::Plan => session.read(cx).chat().has_plan(),
         Act::Fast => fast_action(session, cx).is_some(),
         // Not where leaving the conversation is refused, mid-turn, while a
         // run works there or while the session leads workers, nor where the
@@ -77,7 +78,12 @@ fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
             Act::Options,
         ),
         ("effort", "Choose how hard the model thinks", Act::Effort),
-        ("mode", "Switch the session mode", Act::Mode),
+        (
+            "permissions",
+            "Choose what the agent may do without asking",
+            Act::Permissions,
+        ),
+        ("plan", "Turn planning before changes on or off", Act::Plan),
         ("fast", "Turn fast mode on or off", Act::Fast),
         ("attach", "Pick files to send with the prompt", Act::Attach),
         (
@@ -118,7 +124,7 @@ pub(super) fn picker_rows(
     cx: &App,
 ) -> Option<Vec<Row>> {
     match overlay {
-        Overlay::Mode => Some(mode_rows(session, cx)),
+        Overlay::Permissions => Some(permissions_rows(session, cx)),
         Overlay::Options => Some(options_rows(session, cx)),
         Overlay::Effort => Some(effort_rows(session, cx)),
         Overlay::Fast => Some(fast_rows(session, cx)),
@@ -208,7 +214,7 @@ impl Composer {
         match pick {
             Pick::Complete(_) => self.accept(lists, window, cx),
             // A page has no session to act on: its lists hold no such rows.
-            Pick::Act(_) | Pick::Mode(_) | Pick::Config { .. } if lists.session().is_none() => {
+            Pick::Act(_) | Pick::Level(_) | Pick::Config { .. } if lists.session().is_none() => {
                 false
             }
             Pick::Act(act) => {
@@ -258,13 +264,21 @@ impl Composer {
                     }),
                     (None, Act::Mention) => self.insert_trigger('@', window, cx),
                     (None, Act::NewConversation) => cx.emit(super::ComposerEvent::NewConversation),
+                    (None, Act::Plan) => {
+                        session.update(cx, |session, cx| {
+                            session.drive(cx, |chat, _| {
+                                let on = !chat.plan();
+                                ((), chat.set_plan(on))
+                            })
+                        });
+                    }
                     (None, Act::Control) => {
                         let uid = session.read(cx).chat().uid;
                         crate::control::switch(uid, !crate::control::switched_on(uid), cx);
                         cx.notify();
                     }
                     // Every picker opens an overlay, so these never land here.
-                    (None, Act::Options | Act::Effort | Act::Mode | Act::Fast) => {}
+                    (None, Act::Options | Act::Effort | Act::Permissions | Act::Fast) => {}
                 }
                 true
             }
@@ -273,13 +287,13 @@ impl Composer {
                 self.close_overlay(cx);
                 true
             }
-            Pick::Mode(id) => {
-                let id = id.clone();
+            Pick::Level(level) => {
+                let level = *level;
                 let Some(session) = lists.session() else {
                     return false;
                 };
                 session.update(cx, |session, cx| {
-                    session.drive(cx, |chat, _| ((), chat.set_mode(&id)))
+                    session.drive(cx, |chat, _| ((), chat.set_permissions(level)))
                 });
                 self.close_overlay(cx);
                 true

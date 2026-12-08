@@ -159,7 +159,9 @@ struct Meta {
 /// re-applied.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 pub struct Prefs {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The agent's own mode an earlier build kept: read as the level and
+    /// plan it means, never written.
+    #[serde(default, skip_serializing)]
     pub(crate) mode: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) config: Vec<ConfigPick>,
@@ -167,6 +169,9 @@ pub struct Prefs {
     #[serde(default, skip_serializing_if = "is_manual")]
     #[serde(alias = "cards")]
     pub(crate) permissions: crate::chat::Permissions,
+    /// Whether the agent was planning.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) plan: bool,
     /// The conversation this one continued, by its title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) continued: Option<String>,

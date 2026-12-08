@@ -140,7 +140,7 @@ fn every_tool_parses_its_input() {
             model: None,
             name: None,
             isolation: Isolation::Folder,
-            mode: None,
+            permissions: None,
         }
     );
     assert_eq!(
@@ -159,7 +159,7 @@ fn every_tool_parses_its_input() {
             model: Some("strong".into()),
             name: None,
             isolation: Isolation::Folder,
-            mode: None,
+            permissions: None,
         }
     );
     assert_eq!(
@@ -178,7 +178,7 @@ fn every_tool_parses_its_input() {
             model: None,
             name: Some("a · review #265".into()),
             isolation: Isolation::Folder,
-            mode: None,
+            permissions: None,
         }
     );
 }
@@ -195,14 +195,14 @@ fn open_worker_parses_its_isolation() {
 }
 
 #[test]
-fn open_worker_parses_its_mode() {
-    let Call::OpenWorker { mode, .. } = session_performs(
+fn open_worker_parses_its_permissions() {
+    let Call::OpenWorker { permissions, .. } = session_performs(
         "open_worker",
-        json!({"project": "app", "agent": "Claude", "request": "a-1", "mode": "plan"}),
+        json!({"project": "app", "agent": "Claude", "request": "a-1", "permissions": "manual"}),
     ) else {
         panic!("not open_worker");
     };
-    assert_eq!(mode.as_deref(), Some("plan"));
+    assert_eq!(permissions, Some(crate::chat::Permissions::Manual));
 }
 
 #[test]
@@ -333,6 +333,10 @@ fn every_tool_refuses_malformed_input() {
             "`name` must be at most 40 characters",
         ),
         (
+            json!({"permissions": "full"}),
+            "`permissions` is \"manual\", \"allow-edits\", \"auto\" or \"bypass\"",
+        ),
+        (
             json!({"isolation": "branch"}),
             "`isolation` is \"folder\" or \"worktree\"",
         ),
@@ -401,7 +405,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 13_514;
+const TOOLS_LIST_BYTES: usize = 13_455;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -1293,8 +1297,8 @@ fn the_documented_tool_table_is_the_catalogue() {
 }
 
 #[test]
-fn list_agents_names_models_and_modes() {
-    use crate::acp::{ConfigChoice, ConfigOption, Mode, Reach};
+fn list_agents_names_models() {
+    use crate::acp::{ConfigChoice, ConfigOption};
     use crate::config::AgentFacts;
     let choice = |value: &str| ConfigChoice {
         value: value.into(),
@@ -1302,19 +1306,6 @@ fn list_agents_names_models_and_modes() {
         description: None,
     };
     let facts = AgentFacts {
-        modes: vec![
-            Mode {
-                id: "default".into(),
-                name: "Default".into(),
-                reach: Some(Reach::Standard),
-            },
-            Mode {
-                id: "custom".into(),
-                name: "Custom".into(),
-                reach: None,
-            },
-        ],
-        current_mode: Some("default".into()),
         options: vec![ConfigOption {
             id: "model".into(),
             name: "Model".into(),
@@ -1322,11 +1313,11 @@ fn list_agents_names_models_and_modes() {
             current: Some("sonnet".into()),
             choices: vec![choice("opus"), choice("sonnet")],
         }],
-        commands: Vec::new(),
+        ..AgentFacts::default()
     };
     assert_eq!(
         agents_said(&[("Claude".to_string(), Some(&facts))]),
-        "name: Claude\nmodels: opus, sonnet\nmodes: default (standard), custom"
+        "name: Claude\nmodels: opus, sonnet"
     );
 }
 
@@ -1335,8 +1326,7 @@ fn an_agent_never_run_says_not_seen_yet() {
     let none = crate::config::AgentFacts::default();
     assert_eq!(
         agents_said(&[("A".to_string(), None), ("B".to_string(), Some(&none))]),
-        "name: A\nmodels: not seen yet\nmodes: not seen yet\n\n\
-         name: B\nmodels: it offers none\nmodes: it offers none"
+        "name: A\nmodels: not seen yet\n\nname: B\nmodels: it offers none"
     );
     assert_eq!(
         agents_said(&[]),

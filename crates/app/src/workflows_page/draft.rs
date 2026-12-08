@@ -80,6 +80,10 @@ pub struct StepDraft {
     pub prompt: onehand_ui::TextArea,
     pub gates: Vec<GateKind>,
     pub keep_answer: bool,
+    /// The level an agent step's visits run at; `None`, the run's own.
+    pub permissions: Option<onehand_core::chat::Permissions>,
+    /// Whether an agent step's visits plan first; `None`, the run's own.
+    pub plan: Option<bool>,
     /// The mode an agent step's visits run in; empty, the run's own. Typed,
     /// or set by picking one the agent offers.
     pub mode: onehand_ui::TextBox,
@@ -123,6 +127,8 @@ impl StepDraft {
                 mode,
                 options,
                 agent: _,
+                permissions: _,
+                plan: _,
             } => (
                 Kind::Agent,
                 prompt.as_str(),
@@ -140,6 +146,8 @@ impl StepDraft {
                 prompt,
                 mode,
                 options,
+                permissions: _,
+                plan: _,
             } => {
                 reject = on_reject.clone().unwrap_or_default();
                 (
@@ -225,7 +233,18 @@ impl StepDraft {
             .map(|offer| offer.options.into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default();
         let (mode, picked, options) = settings_texts(&mode, &options, &offered);
+        let (permissions, plan) = match &spec.kind {
+            StepKind::Agent {
+                permissions, plan, ..
+            }
+            | StepKind::Review {
+                permissions, plan, ..
+            } => (*permissions, *plan),
+            _ => (None, None),
+        };
         Self {
+            permissions,
+            plan,
             id: input(&spec.id, window, cx),
             label: input(&spec.label, window, cx),
             kind,
@@ -297,6 +316,8 @@ impl StepDraft {
                         .then(|| self.reject.clone()),
                     agent: self.agent.clone(),
                     prompt: self.prompt.value(cx).to_string(),
+                    permissions: self.permissions,
+                    plan: self.plan,
                     mode,
                     options,
                 },
@@ -304,6 +325,8 @@ impl StepDraft {
                     prompt: self.prompt.value(cx).to_string(),
                     gates: self.gates.clone(),
                     keep_answer: self.keep_answer,
+                    permissions: self.permissions,
+                    plan: self.plan,
                     mode,
                     options,
                     agent: self.agent.clone(),
@@ -493,6 +516,8 @@ impl WorkflowDraft {
                     prompt: String::new(),
                     gates: Vec::new(),
                     keep_answer: false,
+                    permissions: None,
+                    plan: None,
                     mode: None,
                     options: BTreeMap::new(),
                     agent: None,
@@ -502,6 +527,8 @@ impl WorkflowDraft {
                     on_reject: None,
                     agent: None,
                     prompt: String::new(),
+                    permissions: None,
+                    plan: None,
                     mode: None,
                     options: BTreeMap::new(),
                 },

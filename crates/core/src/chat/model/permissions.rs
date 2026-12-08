@@ -1,13 +1,18 @@
 //! How much of what a session's agent asks it answers by itself: *Permissions*.
 //!
-//! **A level, never a guess about the agent's own modes.** Each agent names
-//! its modes its own way, so whether one already approves cannot be told;
-//! this decides only the cards the agent does send, whatever its mode.
+//! **One level drives both layers.** On an agent a preset describes, the
+//! level puts the agent in its own mode for it ([`crate::config::Native`])
+//! and onehand answers the cards that mode still sends at the level, so a
+//! guard the mode lacks (git's folder, an agent's settings) still waits for
+//! the person. A level the agent has no mode for puts it in its asking mode,
+//! never a looser one. An agent no preset describes is left in its own mode,
+//! and the level decides only the cards it sends.
 
 use super::items::ChatItem;
 use super::Chat;
 use crate::acp::types::BYPASS_ANSWER;
 use crate::acp::{AcpRequest, PermissionRequest, ToolKind};
+use crate::config::{Native, PlanSwitch};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 
@@ -20,12 +25,15 @@ pub enum Permissions {
     Manual,
     /// A permission to read or edit files is allowed; the rest waits.
     AllowEdits,
+    /// The agent's own reviewer decides what it may do, asking when unsure;
+    /// onehand answers no card by itself.
+    Auto,
     /// Every card is answered, as a host answers them while nobody watches.
     Bypass,
 }
 
 impl Permissions {
-    pub const ALL: [Self; 3] = [Self::Manual, Self::AllowEdits, Self::Bypass];
+    pub const ALL: [Self; 4] = [Self::Manual, Self::AllowEdits, Self::Auto, Self::Bypass];
 
     /// What a host offers: its switch is on or off for a folder, so the
     /// folder's cards all wait or are all answered.
@@ -39,10 +47,32 @@ impl Permissions {
         }
     }
 
+    /// The level's id, as a file and a picker's choice spell it.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::AllowEdits => "allow-edits",
+            Self::Auto => "auto",
+            Self::Bypass => "bypass",
+        }
+    }
+
+    /// The level spelled `id`.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|level| level.id() == id)
+    }
+
+    /// The level after this one, wrapping at the end.
+    pub fn next(self) -> Self {
+        let at = Self::ALL.iter().position(|l| *l == self).unwrap_or(0);
+        Self::ALL[(at + 1) % Self::ALL.len()]
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Manual => "Manual",
             Self::AllowEdits => "Allow edits",
+            Self::Auto => "Auto",
             Self::Bypass => "Bypass",
         }
     }
@@ -52,6 +82,7 @@ impl Permissions {
         match self {
             Self::Manual => "Every card waits for you",
             Self::AllowEdits => "Edits in this folder, not git or agent settings",
+            Self::Auto => "The agent's own reviewer decides",
             Self::Bypass => "Every card is answered without you",
         }
     }
@@ -61,7 +92,7 @@ impl Permissions {
     /// level leaves it to the person.
     fn grants(self, req: &PermissionRequest, root: &Path) -> Option<String> {
         let answers = match self {
-            Self::Manual => false,
+            Self::Manual | Self::Auto => false,
             Self::AllowEdits => {
                 matches!(req.kind, ToolKind::Read | ToolKind::Edit) && inside(&req.locations, root)
             }
@@ -140,18 +171,220 @@ impl Chat {
         self.permissions
     }
 
-    /// Set the level, and answer what already waits that it answers.
+    /// Whether the agent plans before it changes anything.
+    pub fn plan(&self) -> bool {
+        self.plan
+    }
+
+    /// Whether the agent has a plan to switch: a preset that says how.
+    pub fn has_plan(&self) -> bool {
+        self.native.is_some()
+    }
+
+    /// The agent's own modes the levels map to, once known.
+    pub fn set_native(&mut self, native: Option<&'static Native>) {
+        self.native = native;
+    }
+
+    /// Whether onehand answers this session's cards; a host's session has its
+    /// host answer them.
+    pub fn set_answers_cards(&mut self, answers: bool) {
+        self.host_answers = !answers;
+    }
+
+    /// Set the level, put the agent in its mode, and answer what already
+    /// waits that it answers.
     pub(crate) fn set_permissions(&mut self, level: Permissions) {
         self.permissions = level;
+        self.send_native();
         for idx in 0..self.items.len() {
             self.answer_alone(idx);
+        }
+    }
+
+    /// Switch the agent's plan on or off; off puts back the level's mode.
+    pub(crate) fn set_plan(&mut self, on: bool) {
+        self.plan = on;
+        self.send_native();
+    }
+
+    /// Step to the next level, wrapping: the level now set.
+    pub(crate) fn cycle_permissions(&mut self) -> Permissions {
+        self.set_permissions(self.permissions.next());
+        self.permissions
+    }
+
+    /// What the level's chip says beside it, when the agent is not in the
+    /// level's own mode: a level it has no mode for, or an agent left in its
+    /// own.
+    pub fn level_note(&self) -> Option<String> {
+        let name_of = |id: &str| {
+            self.modes
+                .iter()
+                .find(|m| m.id == id)
+                .map_or_else(|| id.to_string(), |m| m.name.clone())
+        };
+        let Some(native) = self.native else {
+            let current = self.current_mode.as_deref()?;
+            return Some(format!(
+                "{} runs in its own mode: {}",
+                self.agent,
+                name_of(current)
+            ));
+        };
+        if self.permissions == Permissions::Auto && !native.auto.is_some_and(|id| self.offered(id))
+        {
+            return Some(format!("Auto is not offered by {}: Manual", self.agent));
+        }
+        let current = self.current_mode.as_deref()?;
+        let known = native.level_of(current).is_some()
+            || matches!(native.plan, PlanSwitch::Mode(plan) if plan == current);
+        (!known && !self.pick_waiting(super::MODE_SELECTOR))
+            .then(|| format!("Agent's own mode: {}", name_of(current)))
+    }
+
+    /// Whether the agent offers mode `id`, and has not refused it.
+    fn offered(&self, id: &str) -> bool {
+        self.modes.iter().any(|m| m.id == id) && !self.refused_modes.iter().any(|r| r == id)
+    }
+
+    /// The agent's own mode the level and the plan want: the plan's, the
+    /// level's, else the asking one; none for an agent no preset describes
+    /// or one offering none of them.
+    fn native_mode_wanted(&self) -> Option<&'static str> {
+        self.native_mode_for(self.permissions, self.plan)
+    }
+
+    /// The mode `level` and `plan` want, as [`Self::native_mode_wanted`].
+    fn native_mode_for(&self, level: Permissions, plan: bool) -> Option<&'static str> {
+        let native = self.native?;
+        if let (true, PlanSwitch::Mode(plan)) = (plan, &native.plan) {
+            if self.offered(plan) {
+                return Some(plan);
+            }
+        }
+        native
+            .mode(level)
+            .filter(|id| self.offered(id))
+            .or_else(|| Some(native.manual).filter(|id| self.offered(id)))
+    }
+
+    /// The plan option's value `plan` wants, where the agent's plan is an
+    /// option it offers that value of and holds another.
+    fn plan_option_for(&self, plan: bool) -> Option<(&'static str, &'static str)> {
+        let Some(PlanSwitch::Option { id, on, off }) = self.native.map(|n| &n.plan) else {
+            return None;
+        };
+        let value = if plan { *on } else { *off };
+        self.config_options
+            .iter()
+            .find(|o| o.id == *id)
+            .is_some_and(|o| {
+                o.current.as_deref() != Some(value) && o.choices.iter().any(|c| c.value == value)
+            })
+            .then_some((*id, value))
+    }
+
+    /// The id of the config option that is the agent's plan switch, where
+    /// its plan is one: shown as *Plan*, never as an option of its own.
+    pub fn plan_option(&self) -> Option<&'static str> {
+        match self.native.map(|n| &n.plan) {
+            Some(PlanSwitch::Option { id, .. }) => Some(id),
+            Some(PlanSwitch::Mode(_)) | None => None,
+        }
+    }
+
+    /// The agent said where its plan option stands: once the session is up
+    /// and no pick of it is out, *Plan* follows it.
+    pub(super) fn plan_option_seen(&mut self) {
+        let Some(PlanSwitch::Option { id, on, .. }) = self.native.map(|n| &n.plan) else {
+            return;
+        };
+        if self.tx.is_none() || self.pick_waiting(id) {
+            return;
+        }
+        if let Some(current) = self
+            .config_options
+            .iter()
+            .find(|o| o.id == *id)
+            .and_then(|o| o.current.as_deref())
+        {
+            self.plan = current == *on;
+        }
+    }
+
+    /// Whether putting `level` and `plan` in force sends the agent anything,
+    /// which it then answers.
+    pub fn level_sends(&self, level: Permissions, plan: bool) -> bool {
+        if self.tx.is_none() || self.modes.is_empty() {
+            return false;
+        }
+        let mode = self.native_mode_for(level, plan);
+        (mode.is_some() && self.current_mode.as_deref() != mode)
+            || self.plan_option_for(plan).is_some()
+    }
+
+    /// Put the agent in the mode, and its plan option, the level and the
+    /// plan want, where it is not there already. Nothing before the agent is
+    /// up and has said its modes.
+    pub(super) fn send_native(&mut self) {
+        if self.tx.is_none() || self.modes.is_empty() {
+            return;
+        }
+        if let Some(id) = self.native_mode_wanted() {
+            if self.current_mode.as_deref() != Some(id) {
+                self.set_mode(id);
+                self.native_sent = Some(id.to_string());
+            }
+        }
+        if let Some((id, value)) = self.plan_option_for(self.plan) {
+            self.set_config_option(id, value);
+        }
+    }
+
+    /// The agent refused the mode last sent for the level: never ask for it
+    /// again, say so, and put it in the asking mode.
+    pub(super) fn native_refused(&mut self) {
+        let Some(id) = self.native_sent.take() else {
+            return;
+        };
+        self.items.push(ChatItem::notice(format!(
+            "The agent refused its mode {id}; it runs in the mode that asks"
+        )));
+        self.refused_modes.push(id);
+        self.send_native();
+    }
+
+    /// The agent changed its own mode to `id`: plan follows it, and a level's
+    /// mode is shown as the level in force. Leaving its plan by itself puts
+    /// the level's mode back.
+    pub(super) fn native_changed(&mut self, id: &str) {
+        let Some(native) = self.native else {
+            return;
+        };
+        if self.pick_waiting(super::MODE_SELECTOR) {
+            return;
+        }
+        if let PlanSwitch::Mode(plan) = native.plan {
+            if plan == id {
+                self.plan = true;
+                return;
+            }
+            if self.plan {
+                self.plan = false;
+                self.send_native();
+                return;
+            }
+        }
+        if let Some(level) = native.level_of(id) {
+            self.permissions = level;
         }
     }
 
     /// Answer the card at `idx` if the level answers it and the agent is up
     /// to hear it: whether it did.
     pub(crate) fn answer_alone(&mut self, idx: usize) -> bool {
-        if self.tx.is_none() {
+        if self.tx.is_none() || self.host_answers {
             return false;
         }
         match self.items.get(idx) {

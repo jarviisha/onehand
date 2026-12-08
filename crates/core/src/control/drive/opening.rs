@@ -7,31 +7,29 @@ use super::super::open::{self, Step};
 use super::super::state as said;
 use super::super::workers::{sessions_in, Isolation, Relation, Resolved, Seen, Target};
 use super::{Begun, ControlDrive, Effect, Facts, Key, Open, Pending, Phase, World, OPEN_DEADLINE};
-use crate::acp::Reach;
 use crate::chat::drive::Intake;
-use crate::chat::model::Link;
-use crate::chat::Chat;
+use crate::chat::{Chat, Permissions};
 use crate::worktree::occupants::Occupants;
 use std::path::{Path, PathBuf};
 
 impl ControlDrive {
     // A worker's open.
 
-    /// Begin `open`, the window's projects being `projects`, `preset` the
-    /// mode its agent is put in when the lead names none, and `ceiling` how
-    /// far the lead's own mode reaches, when it says.
+    /// Begin `open`, the window's projects being `projects` and `lead` the
+    /// level its lead runs at; its agent opens at the level the lead names,
+    /// else *Allow edits*, never above the lead's own.
     pub fn open_worker(
         &mut self,
         open: Open,
         projects: &[crate::control::Named],
-        preset: Option<String>,
-        ceiling: Option<(Reach, String)>,
+        lead: Permissions,
     ) -> Result<Begun, String> {
         match (&open.prompt, open.turn) {
             (Some(_), None) => return Err("`turn` is required with a prompt".to_string()),
             (None, Some(_)) => return Err("`turn` goes with a prompt; there is none".to_string()),
             _ => {}
         }
+        let permissions = open::worker_level(open.permissions, lead)?;
         if self.depth_of(open.lead) >= super::DEPTH_CAP {
             return Err("you are a worker's worker: you open no workers of your own".to_string());
         }
@@ -79,16 +77,12 @@ impl ControlDrive {
         };
         self.minted += 1;
         let token = self.minted;
-        let named = open.mode.is_some();
-        let mode = open.mode.clone().or(preset);
         self.pending.insert(
             key.clone(),
             Pending {
                 open,
                 project,
-                mode,
-                named,
-                ceiling,
+                permissions,
                 phase: Phase::Resolving,
                 token,
                 cut: None,
@@ -292,18 +286,12 @@ impl ControlDrive {
             Phase::Up { picked, .. } => picked,
             Phase::Resolving | Phase::Starting { .. } => return Vec::new(),
         };
-        // Read once the agent is up: it says its modes before it connects.
-        let mode = match chat.link {
-            Link::Connected => {
-                let ceiling = pending.ceiling.as_ref();
-                match open::ceiled(chat, pending.mode.as_deref(), pending.named, ceiling) {
-                    Ok(mode) => mode,
-                    Err(why) => return self.fail(&key, why),
-                }
-            }
-            Link::Connecting | Link::Lost => pending.mode.clone(),
-        };
-        let next = open::step(chat, mode.as_deref(), pending.open.model.as_deref(), picked);
+        let next = open::step(
+            chat,
+            Some(pending.permissions),
+            pending.open.model.as_deref(),
+            picked,
+        );
         match next {
             Step::Wait => Vec::new(),
             Step::Refused(why) => self.fail(&key, why),
@@ -355,7 +343,7 @@ impl ControlDrive {
         lines.extend([format!("folder: {}", root.display())]);
         lines.extend(cut.as_ref().map(|cut| format!("branch: {}", cut.branch)));
         lines.extend([
-            format!("mode: {}", facts.mode),
+            format!("permissions: {}", facts.permissions),
             format!("model: {}", facts.model),
             format!("dirs: {}", said::dirs_said(&dirs)),
         ]);

@@ -45,6 +45,8 @@ fn run_in(mode: Option<&str>) -> (String, Run, Action) {
         branch: None,
         agent: None,
         check: Some("make check".into()),
+        permissions: None,
+        plan: None,
         mode: mode.map(str::to_string),
         forge: None,
     };
@@ -406,24 +408,23 @@ fn a_runs_mode_reaches_the_agent_through_the_sessions_drive() {
     session.apply(
         AcpEvent::Modes {
             current: Some("default".into()),
-            available: ["default", "plan"]
+            available: ["default", "architect"]
                 .map(|id| crate::acp::Mode {
                     id: id.into(),
                     name: id.into(),
-                    reach: None,
                 })
                 .to_vec(),
         },
         now(),
     );
     session.end_batch();
-    let (mut pair, _) = Pair::start_on((session, rx), run_in(Some("plan")));
+    let (mut pair, _) = Pair::start_on((session, rx), run_in(Some("architect")));
     pair.on(Input::Pinned(Ok("c0".into())));
     pair.on(Input::Measured(Ok(mark("a"))));
     let sent: Vec<AcpRequest> = std::iter::from_fn(|| pair.rx.try_recv().ok()).collect();
     assert_eq!(sent.len(), 1, "{sent:?}");
     match &sent[0] {
-        AcpRequest::SetMode(mode) => assert_eq!(mode, "plan", "{sent:?}"),
+        AcpRequest::SetMode(mode) => assert_eq!(mode, "architect", "{sent:?}"),
         other @ (AcpRequest::Prompt { .. }
         | AcpRequest::Cancel
         | AcpRequest::PermissionResponse { .. }
@@ -458,6 +459,8 @@ fn run_of(steps: &[(&str, &str, Option<&str>)]) -> (String, Run, Action) {
                 prompt: format!("{label} it."),
                 gates: Vec::new(),
                 keep_answer: false,
+                permissions: None,
+                plan: None,
                 mode: None,
                 options: Default::default(),
                 agent: agent.map(str::to_string),

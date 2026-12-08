@@ -1,67 +1,107 @@
-//! The session's *Permissions* chip, in the strip under its composer: what this
-//! session answers of its cards by itself, and the menu that changes it for
-//! this session alone. Not on a host's session, whose host answers per folder.
+//! The session's *Permissions* and *Plan* chips, in the strip under its
+//! composer. *Permissions* says what this session's agent may do without
+//! asking and opens the composer's list of levels, the one `/permissions`
+//! opens; not on a host's session, whose host answers per folder. *Plan*
+//! says whether the agent plans before it changes anything, a press
+//! flipping it; only on an agent that has a plan switch.
 
-use super::Composer;
 use super::attachments::chip;
+use super::{Composer, Overlay};
 use crate::chat::session::ChatSession;
-use gpui::{App, Context, Entity, IntoElement, ParentElement, SharedString, Styled};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{Context, Entity, ParentElement, SharedString, Styled};
 use onehand_core::chat::Permissions;
-use onehand_ui::Paint;
+use onehand_ui::{Action, Paint};
 
-/// The chip for `session`, or none on a host's.
+/// The level's chip for `session`, `open` while its list is, or none on a
+/// host's.
 pub(super) fn permissions_chip(
     session: &Entity<ChatSession>,
+    open: bool,
     cx: &mut Context<Composer>,
-) -> Option<gpui::AnyElement> {
-    let read = session.read(cx);
-    if read.on_host {
+) -> Option<Action> {
+    if !super::presentation::permissions_offered(session, cx) {
         return None;
     }
-    let level = read.chat().permissions();
+    let chat = session.read(cx).chat();
+    let level = chat.permissions();
+    let said = chat
+        .level_note()
+        .unwrap_or_else(|| level.about().to_string());
     let ink = match level {
         Permissions::Manual => cx.palette().muted_foreground,
-        Permissions::AllowEdits | Permissions::Bypass => crate::theme::status_ink(cx).warning,
+        Permissions::AllowEdits | Permissions::Auto | Permissions::Bypass => {
+            crate::theme::status_ink(cx).warning
+        }
     };
-    let tip = SharedString::from(format!("Permissions: {}. {}", level.label(), level.about()));
+    let tip = SharedString::from(format!("Permissions: {}. {said}", level.label()));
     let session = session.clone();
     Some(
-        onehand_ui::menu_below(
-            "session-permissions",
-            chip("session-permissions-trigger", false, cx)
-                .child(
-                    onehand_ui::glyph(onehand_ui::Icon::Shield)
+        chip("session-permissions", open, cx)
+            .max_w(super::rows::OPTION_MAX_W)
+            .flex_shrink_1()
+            .min_w_0()
+            .accessibility_label(format!("Permissions: {}", level.label()))
+            .child(
+                onehand_ui::glyph(onehand_ui::Icon::Shield)
+                    .beside_chrome()
+                    .text_color(ink),
+            )
+            .child(super::card::chip_text(level.label()))
+            .dropdown_caret(true)
+            // The level has a key that steps through it, which its tooltip
+            // says.
+            .when(!open, |chip| {
+                chip.tooltip_with_action(tip, &crate::shell::CyclePermissions, None)
+            })
+            .on_click(cx.listener(move |composer: &mut Composer, _, window, cx| {
+                composer.toggle_picker(Overlay::Permissions, &session, window, cx);
+            })),
+    )
+}
+
+/// The plan switch for `session`: *Plan*, a check before it and the full ink
+/// while on, the muted ink while off. None where the agent has no plan
+/// switch.
+pub(super) fn plan_chip(
+    session: &Entity<ChatSession>,
+    cx: &mut Context<Composer>,
+) -> Option<Action> {
+    let chat = session.read(cx).chat();
+    if !chat.has_plan() {
+        return None;
+    }
+    let on = chat.plan();
+    let ink = match on {
+        true => cx.palette().foreground,
+        false => cx.palette().muted_foreground,
+    };
+    let tip = match on {
+        true => "Plan is on: the agent plans before it changes anything. Press to turn it off",
+        false => "Plan is off. Press to have the agent plan before it changes anything",
+    };
+    let session = session.clone();
+    Some(
+        // Its one short word never shrinks: the level beside it gives way.
+        chip("session-plan", false, cx)
+            .accessibility_label(match on {
+                true => "Plan: on",
+                false => "Plan: off",
+            })
+            .when(on, |chip| {
+                chip.child(
+                    onehand_ui::glyph(onehand_ui::Icon::Check)
                         .beside_chrome()
                         .text_color(ink),
                 )
-                .child(super::card::chip_text(level.label()))
-                .tooltip(tip),
-            move |mut menu, _, _| {
-                menu = menu.item(crate::controls::menu_label(
-                    "Permissions, this session only",
-                ));
-                for choice in Permissions::ALL {
-                    let session = session.clone();
-                    menu = menu.item(
-                        crate::controls::menu_item(format!(
-                            "{} · {}",
-                            choice.label(),
-                            choice.about()
-                        ))
-                        .checked(choice == level)
-                        .on_click(move |_, _, cx: &mut App| {
-                            session.update(cx, |session, cx| {
-                                session.drive(cx, |chat, _| ((), chat.set_permissions(choice)));
-                            });
-                        }),
-                    );
-                }
-                menu
-            },
-        )
-        // Above the chip, its right edge on the chip's, as every menu of the
-        // strip at the bottom of the pane opens.
-        .anchor(gpui::Anchor::BottomRight)
-        .into_any_element(),
+            })
+            .child(super::card::chip_text("Plan").text_color(ink))
+            .tooltip(tip)
+            .on_click(cx.listener(move |_: &mut Composer, _, _, cx| {
+                session.update(cx, |session, cx| {
+                    session.drive(cx, |chat, _| ((), chat.set_plan(!on)))
+                });
+                cx.notify();
+            })),
     )
 }

@@ -313,8 +313,16 @@ pub enum StepKind {
         gates: Vec<GateKind>,
         #[serde(default)]
         keep_answer: bool,
-        /// The adapter's mode id to set before the step's first prompt, or
-        /// `None` to leave the run's starting mode as it is.
+        /// What the step's agent may do without asking, or `None` for the
+        /// run's level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permissions: Option<crate::chat::Permissions>,
+        /// Whether the step's agent plans before it changes anything, or
+        /// `None` for the run's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<bool>,
+        /// An agent mode id no permission level maps, set before the step's
+        /// first prompt as written; `None` for the level's mode.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<String>,
         /// Config option id to the choice value to set before the step's
@@ -350,6 +358,12 @@ pub enum StepKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
         prompt: String,
+        /// As an agent step's permissions.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        permissions: Option<crate::chat::Permissions>,
+        /// As an agent step's plan.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<bool>,
         /// As an agent step's mode.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<String>,

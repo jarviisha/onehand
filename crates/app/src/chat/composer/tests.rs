@@ -150,10 +150,81 @@ fn the_composers_own_write_leaves_the_picker_it_opens(cx: &mut gpui::TestAppCont
     window.update(|window, cx| {
         composer.update(cx, |composer, cx| {
             composer.clear(window, cx);
-            composer.set_overlay(Some(super::Overlay::Mode));
+            composer.set_overlay(Some(super::Overlay::Permissions));
         })
     });
     window.run_until_parked();
     let overlay = window.update(|_, cx| composer.read(cx).overlay.clone());
-    assert_eq!(overlay, Some(super::Overlay::Mode));
+    assert_eq!(overlay, Some(super::Overlay::Permissions));
+}
+
+/// A Claude Code session, not yet up: what its lists hold does not wait on
+/// the agent.
+fn claude_session(
+    cx: &mut gpui::TestAppContext,
+) -> gpui::Entity<crate::chat::session::ChatSession> {
+    use onehand_core::config::Preset;
+    cx.update(onehand_ui::init);
+    let mut chat = onehand_core::chat::Chat::default();
+    chat.set_native(Some(&Preset::ClaudeCode.info().native));
+    let (session, tx, _seen) = crate::chat::session::tests::carrier::driven(cx, chat);
+    std::mem::forget(tx);
+    session
+}
+
+/// The session's list is onehand's four levels, the one in force checked;
+/// the agent's own modes are not listed.
+#[gpui::test]
+fn the_permissions_list_holds_the_four_levels(cx: &mut gpui::TestAppContext) {
+    let session = claude_session(cx);
+    let rows = cx.update(|cx| {
+        super::complete::picker_rows(&super::Overlay::Permissions, &session, cx).unwrap()
+    });
+    let labels: Vec<String> = rows.iter().map(|row| row.label.to_string()).collect();
+    assert_eq!(labels, ["Manual", "Allow edits", "Auto", "Bypass"]);
+    assert!(rows[0].checked && rows[1..].iter().all(|row| !row.checked));
+}
+
+/// The agent's plan option is the *Plan* chip, not a row of the options list.
+#[gpui::test]
+fn the_options_list_leaves_out_the_plan_option(cx: &mut gpui::TestAppContext) {
+    use onehand_core::acp::{ConfigChoice, ConfigOption};
+    use onehand_core::config::Preset;
+    cx.update(onehand_ui::init);
+    let mut chat = onehand_core::chat::Chat::default();
+    chat.set_native(Some(&Preset::Codex.info().native));
+    chat.config_options = vec![ConfigOption {
+        id: "collaboration_mode".into(),
+        name: "Collaboration mode".into(),
+        category: None,
+        current: Some("default".into()),
+        choices: ["default", "plan"]
+            .map(|v| ConfigChoice {
+                value: v.into(),
+                name: v.into(),
+                description: None,
+            })
+            .to_vec(),
+    }];
+    let (session, tx, _seen) = crate::chat::session::tests::carrier::driven(cx, chat);
+    std::mem::forget(tx);
+    let rows = cx.update(|cx| super::presentation::options_rows(&session, cx));
+    assert!(
+        rows.is_empty(),
+        "{:?}",
+        rows.iter().map(|r| r.label.clone()).collect::<Vec<_>>()
+    );
+}
+
+/// `/permissions` and `/plan` are offered by name; `/mode` is gone.
+#[gpui::test]
+fn the_slash_list_offers_permissions_and_plan_not_mode(cx: &mut gpui::TestAppContext) {
+    let session = claude_session(cx);
+    let rows = cx.update(|cx| super::complete::act_rows("", &session, cx));
+    let names: Vec<String> = rows.iter().map(|row| row.label.to_string()).collect();
+    assert!(
+        names.iter().any(|n| n == "permissions") && names.iter().any(|n| n == "plan"),
+        "{names:?}"
+    );
+    assert!(!names.iter().any(|n| n == "mode"), "{names:?}");
 }

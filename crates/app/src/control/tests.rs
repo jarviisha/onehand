@@ -7,6 +7,7 @@ use super::grant as grant_tools;
 use super::*;
 use futures::StreamExt as _;
 use gpui::TestAppContext;
+use onehand_core::chat::Permissions;
 use onehand_core::control::drive::{Begun, Open};
 use std::time::Duration;
 
@@ -69,18 +70,19 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
         model: None,
         name: None,
         isolation: onehand_core::control::workers::Isolation::Folder,
-        mode: None,
+        permissions: None,
         back: None,
     };
     let projects = vec![onehand_core::control::Named::new("repo", "/repo")];
-    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects, None, None) else {
+    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects, Permissions::Bypass)
+    else {
         panic!("a new request");
     };
     let [Effect::Arm { token, .. }] = fx[..] else {
         panic!("the deadline is armed at the call");
     };
     assert!(matches!(
-        drive().open_worker(open(), &projects, None, None),
+        drive().open_worker(open(), &projects, Permissions::Bypass),
         Ok(Begun::Said(_))
     ));
     let wait = Duration::from_secs(1);
@@ -88,7 +90,7 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
     cx.executor().advance_clock(wait);
     cx.run_until_parked();
     assert!(matches!(
-        drive().open_worker(open(), &projects, None, None),
+        drive().open_worker(open(), &projects, Permissions::Bypass),
         Ok(Begun::Resolve { .. })
     ));
     let fx = drive().forget(lead);
@@ -198,7 +200,7 @@ fn an_outside_call_lands_in_the_window_in_front(cx: &mut TestAppContext) {
         model: None,
         name: None,
         isolation: onehand_core::control::workers::Isolation::Folder,
-        mode: None,
+        permissions: None,
     };
     assert_eq!(
         ask(Peer::Outside, worker, cx),

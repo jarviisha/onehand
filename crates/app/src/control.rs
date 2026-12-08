@@ -608,7 +608,7 @@ fn perform_now(
             model,
             name,
             isolation,
-            mode,
+            permissions,
         } => {
             let Some((lead, _)) = caller else {
                 unreachable!("aim refuses open_worker to an outside program");
@@ -625,7 +625,7 @@ fn perform_now(
                     model,
                     name,
                     isolation,
-                    mode,
+                    permissions,
                     back: None,
                 },
                 handle,

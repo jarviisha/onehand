@@ -27,6 +27,8 @@ fn daily_at_nine() -> Schedule {
             prompt: "review".into(),
         },
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         options: BTreeMap::new(),
         tools: Vec::new(),
@@ -380,6 +382,8 @@ fn fill_keeps_a_steps_own_settings() {
             prompt: "{brief}".into(),
             gates: Vec::new(),
             keep_answer: false,
+            permissions: None,
+            plan: None,
             mode: Some("plan".into()),
             options: BTreeMap::from([("model".to_string(), "cheap".to_string())]),
             agent: None,
@@ -389,7 +393,7 @@ fn fill_keeps_a_steps_own_settings() {
         ("model".to_string(), "strong".to_string()),
         ("effort".to_string(), "high".to_string()),
     ]);
-    let filled = fill(template, Some("acceptEdits"), &options);
+    let filled = fill(template, None, None, Some("acceptEdits"), &options);
     let settings: Vec<_> = filled
         .steps
         .iter()
@@ -418,12 +422,14 @@ fn fill_reaches_a_review_step() {
             on_reject: None,
             agent: None,
             prompt: "Look.".into(),
+            permissions: None,
+            plan: None,
             mode: None,
             options: BTreeMap::new(),
         },
     });
     let options = BTreeMap::from([("model".to_string(), "strong".to_string())]);
-    let filled = fill(template, Some("plan"), &options);
+    let filled = fill(template, None, None, Some("plan"), &options);
     let StepKind::Review {
         mode, options: own, ..
     } = &filled.steps[1].kind
@@ -447,6 +453,8 @@ fn fill_leaves_a_step_naming_its_own_agent() {
             prompt: "{brief}".into(),
             gates: Vec::new(),
             keep_answer: false,
+            permissions: None,
+            plan: None,
             mode: None,
             options: BTreeMap::new(),
             agent: Some("Codex".into()),
@@ -461,12 +469,14 @@ fn fill_leaves_a_step_naming_its_own_agent() {
             on_reject: None,
             agent: Some("Codex".into()),
             prompt: "Look.".into(),
+            permissions: None,
+            plan: None,
             mode: None,
             options: BTreeMap::new(),
         },
     });
     let options = BTreeMap::from([("model".to_string(), "strong".to_string())]);
-    let filled = fill(template, Some("plan"), &options);
+    let filled = fill(template, None, None, Some("plan"), &options);
     for step in &filled.steps[1..] {
         let (StepKind::Agent { mode, options, .. } | StepKind::Review { mode, options, .. }) =
             &step.kind
@@ -569,4 +579,54 @@ fn the_documented_example_schedule_is_read() {
             "docs/schedules.md's example gives `{tool}`, which is no tool"
         );
     }
+}
+
+#[test]
+fn a_schedule_mode_reads_as_its_level() {
+    let dir = scratch("old-mode");
+    let file = dir.join("schedules.toml");
+    save_blocking(&file, &[daily_at_nine()]).unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    let text = text.replacen("when = ", "mode = \"bypassPermissions\"\nwhen = ", 1);
+    std::fs::write(&file, text).unwrap();
+    let back = load_blocking(&file).unwrap();
+    assert_eq!(back[0].permissions, Some(crate::chat::Permissions::Bypass));
+    assert_eq!(back[0].mode, None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fill_gives_a_step_without_a_level_the_schedules() {
+    use crate::chat::Permissions;
+    use crate::workflow::StepKind;
+    let mut template = crate::workflow::builtin::all().remove(0);
+    let level_of = |t: &crate::workflow::Template, at: usize| match &t.steps[at].kind {
+        StepKind::Agent { permissions, .. } | StepKind::Review { permissions, .. } => *permissions,
+        _ => None,
+    };
+    let first_agent = template
+        .steps
+        .iter()
+        .position(|s| matches!(s.kind, StepKind::Agent { .. }))
+        .unwrap();
+    let second_agent = template
+        .steps
+        .iter()
+        .enumerate()
+        .skip(first_agent + 1)
+        .find(|(_, s)| matches!(s.kind, StepKind::Agent { .. }))
+        .map(|(at, _)| at)
+        .unwrap();
+    if let StepKind::Agent { permissions, .. } = &mut template.steps[second_agent].kind {
+        *permissions = Some(Permissions::Manual);
+    }
+    let filled = fill(
+        template,
+        Some(Permissions::Auto),
+        None,
+        None,
+        &BTreeMap::new(),
+    );
+    assert_eq!(level_of(&filled, first_agent), Some(Permissions::Auto));
+    assert_eq!(level_of(&filled, second_agent), Some(Permissions::Manual));
 }

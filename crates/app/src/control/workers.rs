@@ -11,6 +11,7 @@ use super::{Answer, carry, drive};
 use crate::chat::session::ChatSession;
 use crate::shell::Shell;
 use gpui::{AnyWindowHandle, App, Entity, Global, Subscription, WeakEntity};
+use onehand_core::chat::Permissions;
 use onehand_core::chat::drive::{Code, Origin};
 use onehand_core::config::AgentSpec;
 use onehand_core::control::drive::{Begun, Effect, Facts, Input, Key, Open, World};
@@ -95,11 +96,12 @@ pub(super) fn open(
     cx: &mut App,
 ) -> Result<String, String> {
     let spec = agent_named(&open.agent, cx)?;
-    let preset = crate::task::facts::worker_mode(&spec.name, cx);
-    let ceiling =
-        session_of(open.lead, cx).and_then(|lead| control::open::ceiling(lead.read(cx).chat()));
     let dirs = open.dirs.clone();
-    let begun = drive().open_worker(open, projects, preset, ceiling)?;
+    // A lead whose session is gone gets nothing past *Manual*.
+    let lead = session_of(open.lead, cx).map_or(Permissions::Manual, |lead| {
+        lead.read(cx).chat().permissions()
+    });
+    let begun = drive().open_worker(open, projects, lead)?;
     let (key, target, fx) = match begun {
         Begun::Said(said) => return Ok(said),
         Begun::Resolve { key, target, fx } => (key, target, fx),
@@ -432,7 +434,7 @@ fn begin(uid: u64, session: &Entity<ChatSession>, prompt: Option<String>, cx: &m
     Facts {
         intake,
         sent: chat.prompts_sent,
-        mode: control::state::mode_said(chat),
+        permissions: control::state::permissions_said(chat),
         model: control::state::model_said(chat),
         name,
     }

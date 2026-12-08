@@ -72,9 +72,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 ## Rail, transcript and composer
 
 - **The Workbench's file tree has no search.**
-- ***Permissions* answers only the cards an agent sends.** An agent's own mode (Claude Code's
-  *Bypass permissions*) can run work without asking, so a session on *Manual* may still ask for
-  nothing, and the page says so nowhere: agents name their modes each their own way.
+- **A level is the agent's closest mode, and a declared agent keeps its own.** Copilot has no
+  *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
+  session's list names the mode it runs in, the project page nothing.
 - **Dragging a rail row has no edge autoscroll**, and the keyboard's row is not scrolled into view.
 - **A session's age on the rail restarts at every launch.** When a session took its state is kept
   in memory only.

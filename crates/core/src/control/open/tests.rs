@@ -1,6 +1,7 @@
 use super::*;
 use crate::acp::{AcpEvent, ConfigChoice, ConfigOption, Mode, ReqTx};
-use crate::chat::{Chat, MODE_SELECTOR};
+use crate::chat::{Chat, Permissions, MODE_SELECTOR, PERMISSIONS_SELECTOR};
+use crate::config::Preset;
 
 type Rx = tokio::sync::mpsc::UnboundedReceiver<crate::acp::AcpRequest>;
 
@@ -26,7 +27,6 @@ fn offering() -> (Chat, Rx) {
             .map(|id| Mode {
                 id: id.to_string(),
                 name: id.to_string(),
-                reach: None,
             })
             .collect(),
     });
@@ -61,19 +61,27 @@ fn a_lost_link_is_refused_with_its_words() {
     assert!(why.contains("adapter exited"), "{why}");
 }
 
+const ALLOW_EDITS: Pick = Pick::Level {
+    permissions: Permissions::AllowEdits,
+    plan: false,
+};
+
 #[test]
-fn picks_the_mode_then_the_model() {
+fn a_worker_opens_at_allow_edits_then_its_model() {
     let (mut chat, _rx) = offering();
-    let first = step(&chat, Some("acceptEdits"), Some("strong"), &[]);
-    assert_eq!(first, Step::Pick(Pick::Mode("acceptEdits".into())));
-    chat.pick(&Pick::Mode("acceptEdits".into()));
+    chat.set_native(Some(&Preset::ClaudeCode.info().native));
+    let level = Some(Permissions::AllowEdits);
+    let first = step(&chat, level, Some("strong"), &[]);
+    assert_eq!(first, Step::Pick(ALLOW_EDITS));
+    chat.pick(&ALLOW_EDITS);
+    let sent = chat.take_requests();
+    assert!(
+        matches!(&sent[..], [crate::acp::AcpRequest::SetMode(id)] if id == "acceptEdits"),
+        "{sent:?}"
+    );
+    let picked = [PERMISSIONS_SELECTOR.to_string()];
     assert_eq!(
-        step(
-            &chat,
-            Some("acceptEdits"),
-            Some("strong"),
-            &[MODE_SELECTOR.into()]
-        ),
+        step(&chat, level, Some("strong"), &picked),
         Step::Wait,
         "a pick out is waited for"
     );
@@ -81,12 +89,7 @@ fn picks_the_mode_then_the_model() {
         group: MODE_SELECTOR.into(),
         value: "acceptEdits".into(),
     });
-    let second = step(
-        &chat,
-        Some("acceptEdits"),
-        Some("strong"),
-        &[MODE_SELECTOR.into()],
-    );
+    let second = step(&chat, level, Some("strong"), &picked);
     assert_eq!(
         second,
         Step::Pick(Pick::Option {
@@ -102,9 +105,35 @@ fn picks_the_mode_then_the_model() {
         group: "model".into(),
         value: "strong".into(),
     });
-    let picked = [MODE_SELECTOR.to_string(), "model".to_string()];
+    let picked = [PERMISSIONS_SELECTOR.to_string(), "model".to_string()];
+    assert_eq!(step(&chat, level, Some("strong"), &picked), Step::Ready);
+}
+
+#[test]
+fn a_worker_on_copilot_opens_at_allow_edits_by_fallback() {
+    let (mut chat, _rx) = connected();
+    let url = |name: &str| format!("https://agentclientprotocol.com/protocol/session-modes#{name}");
+    chat.apply(AcpEvent::Modes {
+        current: Some(url("agent")),
+        available: ["agent", "autopilot", "plan"]
+            .iter()
+            .map(|name| Mode {
+                id: url(name),
+                name: name.to_string(),
+            })
+            .collect(),
+    });
+    chat.set_native(Some(&Preset::Copilot.info().native));
+    let level = Some(Permissions::AllowEdits);
+    assert_eq!(step(&chat, level, None, &[]), Step::Pick(ALLOW_EDITS));
+    chat.pick(&ALLOW_EDITS);
+    assert!(
+        chat.take_requests().is_empty(),
+        "Copilot stays in its Manual mode"
+    );
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
     assert_eq!(
-        step(&chat, Some("acceptEdits"), Some("strong"), &picked),
+        step(&chat, level, None, &[PERMISSIONS_SELECTOR.to_string()]),
         Step::Ready
     );
 }
@@ -116,15 +145,6 @@ fn a_model_not_offered_is_refused_naming_the_offer() {
         panic!("a model not offered must refuse");
     };
     assert!(why.contains("weak, strong"), "{why}");
-}
-
-#[test]
-fn a_mode_not_offered_is_refused() {
-    let (chat, _rx) = offering();
-    assert!(matches!(
-        step(&chat, Some("plan"), None, &[]),
-        Step::Refused(_)
-    ));
 }
 
 #[test]
@@ -164,7 +184,10 @@ fn nothing_wanted_is_ready_at_once() {
 #[test]
 fn what_is_in_force_already_is_not_picked_again() {
     let (chat, _rx) = offering();
-    assert_eq!(step(&chat, Some("default"), Some("weak"), &[]), Step::Ready);
+    assert_eq!(
+        step(&chat, Some(Permissions::Manual), Some("weak"), &[]),
+        Step::Ready
+    );
 }
 
 #[test]
@@ -217,138 +240,19 @@ fn parse_handle_trims_spaces() {
     );
 }
 
-/// A connected chat offering Claude Code's modes, each with the reach its
-/// kind says, `current` in force.
-fn ranked(current: &str) -> (Chat, Rx) {
-    use crate::acp::Reach;
-    let (mut chat, rx) = connected();
-    chat.apply(AcpEvent::Modes {
-        current: Some(current.into()),
-        available: [
-            ("default", Reach::Standard),
-            ("acceptEdits", Reach::Standard),
-            ("plan", Reach::Plan),
-            ("auto", Reach::AutoReview),
-            ("bypassPermissions", Reach::FullAccess),
-        ]
-        .iter()
-        .map(|(id, reach)| Mode {
-            id: id.to_string(),
-            name: id.to_string(),
-            reach: Some(*reach),
-        })
-        .collect(),
-    });
-    (chat, rx)
-}
-
 #[test]
-fn the_ceiling_is_the_leads_mode_in_force() {
-    let (lead, _rx) = ranked("plan");
+fn a_workers_level_never_passes_its_leads() {
+    use Permissions::{AllowEdits, Auto, Bypass, Manual};
+    assert_eq!(worker_level(None, Bypass), Ok(AllowEdits));
     assert_eq!(
-        ceiling(&lead),
-        Some((crate::acp::Reach::Plan, "plan".to_string()))
+        worker_level(None, Manual),
+        Ok(Manual),
+        "lowered to the lead's"
     );
-    let (lead, _rx) = offering();
-    assert_eq!(ceiling(&lead), None, "a mode of no kind ranks nothing");
-}
-
-#[test]
-fn a_worker_mode_at_the_leads_reach_is_allowed() {
-    let (lead, _rx) = ranked("acceptEdits");
-    let (worker, _rx) = ranked("default");
+    assert_eq!(worker_level(Some(Auto), Auto), Ok(Auto));
+    assert_eq!(worker_level(Some(Manual), AllowEdits), Ok(Manual));
     assert_eq!(
-        ceiled(&worker, Some("default"), true, ceiling(&lead).as_ref()),
-        Ok(Some("default".to_string()))
+        worker_level(Some(Auto), AllowEdits),
+        Err("permissions auto reach past your own: allow-edits".to_string())
     );
-}
-
-#[test]
-fn a_worker_mode_past_the_leads_is_refused() {
-    let (lead, _rx) = ranked("default");
-    let (worker, _rx) = ranked("default");
-    assert_eq!(
-        ceiled(
-            &worker,
-            Some("bypassPermissions"),
-            true,
-            ceiling(&lead).as_ref()
-        ),
-        Err("mode bypassPermissions reaches past your own mode default".to_string())
-    );
-}
-
-#[test]
-fn a_mode_the_worker_lacks_is_refused_naming_its_modes() {
-    let (lead, _rx) = ranked("auto");
-    let (worker, _rx) = ranked("default");
-    let Err(why) = ceiled(&worker, Some("yolo"), true, ceiling(&lead).as_ref()) else {
-        panic!("a mode the agent lacks must refuse");
-    };
-    assert!(
-        why.starts_with("the agent has no mode yolo: default, acceptEdits"),
-        "{why}"
-    );
-}
-
-#[test]
-fn a_lead_in_plan_gets_a_plan_worker_by_default() {
-    let (lead, _rx) = ranked("plan");
-    let (worker, _rx) = ranked("default");
-    assert_eq!(
-        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
-        Ok(Some("plan".to_string()))
-    );
-}
-
-#[test]
-fn a_default_past_the_lead_falls_to_the_last_at_its_reach() {
-    let (lead, _rx) = ranked("acceptEdits");
-    let (worker, _rx) = ranked("bypassPermissions");
-    assert_eq!(
-        ceiled(&worker, None, false, ceiling(&lead).as_ref()),
-        Ok(Some("acceptEdits".to_string()))
-    );
-}
-
-#[test]
-fn a_default_within_the_lead_stands() {
-    let (lead, _rx) = ranked("bypassPermissions");
-    let (worker, _rx) = ranked("default");
-    assert_eq!(
-        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
-        Ok(Some("acceptEdits".to_string()))
-    );
-    assert_eq!(
-        ceiled(&worker, None, false, ceiling(&lead).as_ref()),
-        Ok(None)
-    );
-}
-
-#[test]
-fn a_declared_lead_names_no_mode() {
-    let (worker, _rx) = ranked("default");
-    assert_eq!(
-        ceiled(&worker, Some("plan"), true, None),
-        Err("your agent's modes are not ranked: name no mode".to_string())
-    );
-    assert_eq!(
-        ceiled(&worker, Some("acceptEdits"), false, None),
-        Ok(Some("acceptEdits".to_string())),
-        "without a ceiling the default stands, as before"
-    );
-}
-
-#[test]
-fn a_worker_of_unranked_modes_keeps_its_default() {
-    let (lead, _rx) = ranked("plan");
-    let (worker, _rx) = offering();
-    assert_eq!(
-        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
-        Ok(Some("acceptEdits".to_string()))
-    );
-    let Err(why) = ceiled(&worker, Some("acceptEdits"), true, ceiling(&lead).as_ref()) else {
-        panic!("a named mode of no rank must refuse under a ceiling");
-    };
-    assert_eq!(why, "mode acceptEdits does not say how far it reaches");
 }

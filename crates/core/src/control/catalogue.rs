@@ -85,9 +85,8 @@ fn catalogue() -> Vec<Tool> {
         (
             "list_agents",
             false,
-            "The agents a session can be opened with, each with the models and the modes \
-             (and how far each reaches) it offered when it last ran, the names open_worker's \
-             `model` and `mode` take",
+            "The agents a session can be opened with, each with the models it offered when it \
+             last ran, the values open_worker's `model` takes",
             none(),
         ),
         (
@@ -150,11 +149,12 @@ fn catalogue() -> Vec<Tool> {
                                         the project's HEAD for this worker alone; folder (the \
                                         default): it works on the folder named",
                     },
-                    "mode": text(
-                        "The mode the worker runs in, by the agent's own id; never one that \
-                         reaches past your own. Without it the worker takes onehand's default, \
-                         lowered to your own mode's reach"
-                    ),
+                    "permissions": {
+                        "type": "string",
+                        "enum": ["manual", "allow-edits", "auto", "bypass"],
+                        "description": "The level the worker answers its cards at, never above \
+                                        your own; without it allow-edits, lowered to yours",
+                    },
                 }),
                 &["project", "agent", "request"],
             ),

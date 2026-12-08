@@ -23,6 +23,8 @@ pub struct Starting {
     pub issue: Option<IssueRef>,
     pub grant: Grant,
     pub agent: Option<String>,
+    pub permissions: Option<crate::chat::Permissions>,
+    pub plan: Option<bool>,
     pub mode: Option<String>,
     /// The board's column it starts in, when a board starts it.
     pub column: Option<String>,
@@ -71,6 +73,8 @@ impl Launch {
             branch: None,
             agent,
             check,
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         };
@@ -110,6 +114,8 @@ impl Launch {
             branch: None,
             agent: starting.agent,
             check,
+            permissions: starting.permissions,
+            plan: starting.plan,
             mode: starting.mode,
             forge: None,
         };
@@ -311,6 +317,8 @@ mod tests {
             issue: None,
             grant: Grant::default(),
             agent: None,
+            permissions: None,
+            plan: None,
             mode: Some("plan".into()),
             column: None,
             finishes: false,

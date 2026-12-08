@@ -123,10 +123,10 @@ pub(super) fn agent_field(
 /// What a step that names no agent runs on.
 const RUNS_AGENT: &str = "The run's agent";
 
-/// The section on step `i`: what the agent runs take offers as rows of
-/// choices, *Mode* first, then the rows typed by id and *Add option*. While
-/// the agent's offer is not known, *Mode* and the rows are typed, with
-/// *Check the agent*. A shipped workflow's are read only, with nothing to
+/// The section on step `i`: its *Permissions* and *Plan*, a raw *Mode* a
+/// file kept, then what the agent runs take offers as rows of choices, the
+/// rows typed by id and *Add option*. While the agent's offer is not known,
+/// the rows are typed, with *Check the agent*. A shipped workflow's are read only, with nothing to
 /// add or remove.
 pub(super) fn agent_settings(
     handle: &Entity<WorkflowsPage>,
@@ -157,16 +157,46 @@ pub(super) fn agent_settings(
         .and_then(|((spec, _), cwd)| crate::agent_check::Ask::new(Some(&spec.name), &cwd, None, cx))
         .map(|ask| crate::agent_check::button(i, &ask, cx));
 
+    let refused = shipped.then_some(SHIPPED);
     let mut body = section(Some("Agent settings"), Some(said), cx)
-        .children(check.map(|check| div().h_flex().child(check)));
-    let typed = typed_options(handle, i, step, shipped, cx);
-    let Some(offer) = offer else {
+        .children(check.map(|check| div().h_flex().child(check)))
+        .child(field(
+            "Permissions",
+            about("What the agent may do without asking"),
+            crate::controls::level_row(
+                format!("step-permissions-{i}"),
+                Some("Run's own"),
+                step.permissions,
+                refused,
+                level_pick(handle, i),
+                cx,
+            ),
+            cx,
+        ))
+        .child(field(
+            "Plan",
+            about("Whether the agent plans before it changes anything"),
+            crate::controls::plan_row(
+                format!("step-plan-{i}"),
+                Some("Run's own"),
+                step.plan,
+                refused,
+                plan_pick(handle, i),
+                cx,
+            ),
+            cx,
+        ));
+    // An agent mode no level maps, as a file named it: kept as written.
+    if !step.mode.value(cx).trim().is_empty() {
         body = body.child(field(
             "Mode",
-            None,
+            about("The agent's own mode, kept as written; empty to drop it"),
             text_input(&step.mode, cx).tall().locked(shipped),
             cx,
         ));
+    }
+    let typed = typed_options(handle, i, step, shipped, cx);
+    let Some(offer) = offer else {
         // Picked while the agent's offer was known: each stays on screen,
         // to keep or leave to the run, with nothing judged of it.
         for (n, (id, value)) in step.picked.iter().enumerate() {
@@ -191,33 +221,6 @@ pub(super) fn agent_settings(
             ))
             .into_any_element();
     };
-
-    let mode = step.mode.value(cx).trim().to_string();
-    let mode = (!mode.is_empty()).then_some(mode);
-    if !offer.modes.is_empty() || mode.is_some() {
-        let pick: Pick = {
-            let (handle, input) = (handle.clone(), step.mode.clone());
-            Rc::new(move |to, window, cx| {
-                let input = input.clone();
-                handle.update(cx, |page, cx| {
-                    page.edit_workflow_draft(window, cx, |_, window, cx| {
-                        input.set_value(to.unwrap_or_default(), window, cx)
-                    })
-                })
-            })
-        };
-        let row = crate::controls::setting_row(
-            format!("step-mode-{i}"),
-            "Run's mode",
-            Some(&offer.modes),
-            mode.as_deref(),
-            true,
-            shipped.then_some(SHIPPED),
-            pick,
-            cx,
-        );
-        body = body.child(field("Mode", None, row, cx));
-    }
 
     // The options offered, in the agent's order, then any picked that it
     // does not offer, so no value is hidden.
@@ -286,6 +289,29 @@ pub(super) fn agent_settings(
 /// What picking a value of option `id` on step `i` does: the step's pick
 /// set, or cleared for `None`, and a typed row setting the id dropped, as a
 /// pick is the option's one value.
+/// Step `i`'s level, `None` leaving it to the run.
+fn level_pick(
+    handle: &Entity<WorkflowsPage>,
+    i: usize,
+) -> crate::controls::Picked<onehand_core::chat::Permissions> {
+    let handle = handle.clone();
+    Rc::new(move |to, window, cx| {
+        handle.update(cx, |page, cx| {
+            page.edit_workflow_draft(window, cx, |d, _, _| d.steps[i].permissions = to);
+        })
+    })
+}
+
+/// Whether step `i` plans first, `None` leaving it to the run.
+fn plan_pick(handle: &Entity<WorkflowsPage>, i: usize) -> crate::controls::Picked<bool> {
+    let handle = handle.clone();
+    Rc::new(move |to, window, cx| {
+        handle.update(cx, |page, cx| {
+            page.edit_workflow_draft(window, cx, |d, _, _| d.steps[i].plan = to);
+        })
+    })
+}
+
 fn option_pick(handle: &Entity<WorkflowsPage>, i: usize, id: &str) -> Pick {
     let (handle, id) = (handle.clone(), id.to_string());
     Rc::new(move |to, window, cx| {

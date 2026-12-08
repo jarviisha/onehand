@@ -171,8 +171,8 @@ Held until the review's turn ends; the last one given counts.
 _Avoid_: result, decision
 
 **Agent settings**:
-An agent step's mode and config options (model, effort, whatever else the agent names), by the
-agent's own ids and values. Each visit to the step runs with them; a setting the step does not
+An agent step's level, plan and config options (model, effort, whatever else the agent names), the
+options by the agent's own ids and values. Each visit to the step runs with them; a setting the step does not
 name goes back to what the run started with.
 _Avoid_: agent config, step config
 
@@ -392,12 +392,19 @@ again.
 _Avoid_: cache, backup, mirror (that is an offloaded project's folder)
 
 **Permissions**:
-What a session answers of its agent's cards by itself: *Manual* (every card waits for the person),
-*Allow edits* (a permission to read or edit files is allowed with its narrowest grant; the rest
-waits), *Bypass* (every card answered as a permission bypass answers it). A project keeps a
-default, which only a session the person sends from its page starts on; every other session starts
-on *Manual*, and each session's own level is kept with its conversation.
-_Avoid_: Cards, approval (a workflow step's), auto-approve
+What an agent may do without asking, one list for every agent: *Manual* (every card waits for the
+person), *Allow edits* (a permission to read or edit files is allowed with its narrowest grant; the
+rest waits), *Auto* (the agent's own reviewer decides), *Bypass* (every card answered as a
+permission bypass answers it). The level puts a preset's agent in its closest own mode and is what
+onehand answers cards at. A project keeps a default, which only a session the person sends from its
+page starts on; every other session starts on *Manual*, and each session's own level is kept with
+its conversation.
+_Avoid_: Cards, mode (the agent's own, which a level sets), approval (a workflow step's), auto-approve
+
+**Plan**:
+A switch beside the level: the agent plans before it changes anything, in its own plan mode. Off,
+the level's mode comes back. Offered for a preset's agent only.
+_Avoid_: plan mode (as a permission)
 
 **Continue in a new session**:
 Carrying a past conversation into a new session, with its agent or another: the conversation is

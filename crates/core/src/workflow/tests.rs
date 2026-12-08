@@ -19,6 +19,8 @@ fn setup(check: Option<&str>) -> Setup {
         branch: None,
         agent: None,
         check: check.map(str::to_string),
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     }
@@ -311,7 +313,7 @@ fn an_agent_step_reads_and_writes_its_settings() {
     let StepKind::Agent { mode, options, .. } = &mut t.steps[0].kind else {
         panic!("the first step of checkout() is an agent step")
     };
-    *mode = Some("plan".to_string());
+    *mode = Some("code".to_string());
     options.insert("model".to_string(), "strong".to_string());
     options.insert("fast".to_string(), "on".to_string());
     let text = toml::to_string_pretty(&t).unwrap();
@@ -319,7 +321,7 @@ fn an_agent_step_reads_and_writes_its_settings() {
     let StepKind::Agent { mode, options, .. } = &t.steps[0].kind else {
         panic!("the first step of checkout() is an agent step")
     };
-    assert_eq!(mode.as_deref(), Some("plan"));
+    assert_eq!(mode.as_deref(), Some("code"));
     assert_eq!(options.get("model").map(String::as_str), Some("strong"));
     assert_eq!(store::parse(&toml::to_string(&t).unwrap()).unwrap(), t);
 }
@@ -929,12 +931,16 @@ fn the_outcome_is_kept_and_an_old_run_without_it_still_loads() {
 fn the_start_is_kept_once() {
     let mut run = at_approval();
     let first = Settings {
+        permissions: None,
+        plan: None,
         mode: Some("plan".into()),
         options: BTreeMap::from([("model".to_string(), "opus".to_string())]),
     };
     run.start_settings(first.clone());
     assert_eq!(run.started_with, Some(first.clone()));
     run.start_settings(Settings {
+        permissions: None,
+        plan: None,
         mode: Some("code".into()),
         options: BTreeMap::new(),
     });
@@ -951,6 +957,8 @@ fn the_start_is_kept_once() {
 fn a_visit_keeps_what_it_ran_with() {
     let mut run = at_approval();
     let settings = Settings {
+        permissions: None,
+        plan: None,
         mode: Some("plan".into()),
         options: BTreeMap::from([("effort".to_string(), "high".to_string())]),
     };
@@ -971,10 +979,14 @@ fn a_visit_keeps_what_it_ran_with() {
 fn a_run_from_before_settings_reads() {
     let mut run = at_approval();
     run.start_settings(Settings {
+        permissions: None,
+        plan: None,
         mode: Some("plan".into()),
         options: BTreeMap::new(),
     });
     run.ran_with(Settings {
+        permissions: None,
+        plan: None,
         mode: Some("plan".into()),
         options: BTreeMap::new(),
     });
@@ -1324,6 +1336,8 @@ fn a_retry_on_the_same_template_starts_where_the_last_run_stopped() {
 fn a_retry_starts_with_no_settings() {
     let mut prev = exhausted_at_implement();
     prev.start_settings(Settings {
+        permissions: None,
+        plan: None,
         mode: Some("plan".into()),
         options: BTreeMap::new(),
     });
@@ -1796,6 +1810,8 @@ fn packaged() -> Template {
                 prompt: "{brief}".into(),
                 gates: vec![GateKind::CodeChanged, GateKind::Committed],
                 keep_answer: false,
+                permissions: None,
+                plan: None,
                 mode: None,
                 options: BTreeMap::new(),
                 agent: None,
@@ -2153,6 +2169,7 @@ fn a_review_step_round_trips() {
         of,
         on_reject,
         prompt,
+        plan,
         mode,
         options,
         ..
@@ -2163,7 +2180,7 @@ fn a_review_step_round_trips() {
     assert_eq!(of, "implement");
     assert_eq!(on_reject.as_deref(), Some("implement"));
     assert_eq!(prompt, "Review the change.");
-    assert_eq!(mode.as_deref(), Some("plan"));
+    assert_eq!((*plan, mode.as_deref()), (Some(true), None));
     assert_eq!(options.get("model").map(String::as_str), Some("strong"));
     assert_eq!(
         store::parse(&toml::to_string_pretty(&t).unwrap()).unwrap(),
@@ -2277,6 +2294,8 @@ fn a_review_is_checked() {
             prompt: "Read {output.review}.".into(),
             gates: Vec::new(),
             keep_answer: false,
+            permissions: None,
+            plan: None,
             mode: None,
             options: BTreeMap::new(),
             agent: None,
@@ -2926,4 +2945,55 @@ fn the_documented_prompt_variables_are_the_prompts() {
         listed, want,
         "docs/workflows.md's Prompts and prompt::NAMES differ"
     );
+}
+
+fn agent_step(mode: &str) -> String {
+    format!(
+        "[[steps]]\nid = \"extra\"\nlabel = \"Extra\"\nkind = \"agent\"\nprompt = \"Do it.\"\nmode = \"{mode}\"\n\n"
+    )
+}
+
+fn levels_of(
+    template: &Template,
+) -> (
+    Option<crate::chat::Permissions>,
+    Option<bool>,
+    Option<String>,
+) {
+    let step = template.steps.iter().find(|s| s.id == "extra").unwrap();
+    match &step.kind {
+        StepKind::Agent {
+            permissions,
+            plan,
+            mode,
+            ..
+        } => (*permissions, *plan, mode.clone()),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn an_old_step_mode_reads_as_its_level_on_any_agent() {
+    use crate::chat::Permissions;
+    let t = with_step(&agent_step("acceptEdits")).unwrap();
+    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
+    let t = with_step(&agent_step("workspace-write")).unwrap();
+    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
+    let t = with_step(&agent_step("plan")).unwrap();
+    assert_eq!(levels_of(&t), (None, Some(true), None));
+}
+
+#[test]
+fn an_unknown_step_mode_is_kept_raw() {
+    let t = with_step(&agent_step("code")).unwrap();
+    assert_eq!(levels_of(&t), (None, None, Some("code".into())));
+}
+
+#[test]
+fn a_saved_step_writes_its_level_not_a_mode() {
+    let t = with_step(&agent_step("bypassPermissions")).unwrap();
+    let text = toml::to_string_pretty(&t).unwrap();
+    assert!(text.contains("permissions = \"bypass\""), "{text}");
+    assert!(!text.contains("mode = "), "{text}");
+    assert_eq!(store::parse(&text).unwrap(), t);
 }

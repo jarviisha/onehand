@@ -31,6 +31,8 @@ fn task_on(project: ProjectId, number: u64, id: &str, at: u64) -> Task {
             branch: None,
             agent: None,
             check: None,
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         },

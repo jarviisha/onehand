@@ -11,6 +11,14 @@ minor bump may break any of them.
 
 ### Breaking
 
+- The agent's mode chip is gone: *Permissions* and *Plan* replace it, in a session, on a project's
+  page, in a workflow step and in a schedule. A step or schedule names `permissions` and `plan`;
+  an older file's `mode` is read as the level and plan it means, and one no level means is kept
+  as the agent's own mode. A run naming no level runs at *Manual*; a lead's worker opens at *Allow
+  edits* and its answer says `permissions:`. On Codex, *Manual* is `read-only` and *Allow edits*
+  `workspace-write`, where an earlier build left Codex in the mode it started in: a Codex workflow
+  or schedule that edits by itself names *Allow edits* or above, or it stops at its first edit.
+  The `cycle_mode` key binding is now `cycle_permissions`, an old binding still read.
 - A project's board is kept in a file of its own, `projects/<id>/board.toml`, beside its
   `project.toml`. At the first start of this build each board is moved there, and the `board` key
   leaves `project.toml` once the file is written; an older build then sees no board.
@@ -237,18 +245,19 @@ minor bump may break any of them.
 - A project's page is where its sessions start. A project's row on the rail, and its tile on the
   overview, show its page even while it has sessions open, and every *New session* lands there
   with its place and agent picked; no session is made until a prompt is sent. The page carries a
-  composer under *What are we building?*: the agent, its model, effort, fast switch and mode as a
+  composer under *What are we building?*: the agent, its model, effort and fast switch as a
   session of it last offered them (kept across launches in `agents-seen.toml`), files to attach,
   `@` and `/`, and under it *Start in* (the project's folder, a worktree, or a new worktree cut on
-  send) and *Permissions*. A session starts off screen and shows once its agent is up; one that never
+  send), *Plan* and *Permissions*. A session starts off screen and shows once its agent is up; one that never
   comes up leaves nothing on the rail, and the page says why, its words kept.
-- *Permissions*: a session answers its agent's cards at its level, *Manual*, *Allow edits* (a read
-  or an edit inside its folder, its git and agent settings aside) or *Bypass*. A project keeps a
-  default for the sessions sent from its page; every other session starts on *Manual*. On a host's
-  page the chip is the host's own switch, in place of its *Settings* box. Each level's line in its
-  menu says what it does; nothing is said under the strip. It answers only the cards the agent
-  sends: the agent's own mode may run work without asking. A level a development build kept as
-  *Cards* is read as it was.
+- *Permissions*, one list for every agent: *Manual*, *Allow edits* (a read or an edit inside its
+  folder, its git and agent settings aside), *Auto* (the agent's own review, where it has one) or
+  *Bypass*. Each level puts Claude Code, Codex and Copilot in their closest mode, never a looser
+  one, and onehand answers the cards that level allows; a declared agent keeps its own mode, named
+  in the list. *Plan* is a switch of its own beside it. A project keeps a default for the sessions
+  sent from its page; every other session starts on *Manual*, and Shift-Tab steps through the
+  levels. On a host's page the chip is the host's own switch, which sets the host's sessions'
+  mode too. A level a development build kept as *Cards* is read as it was.
 - A past conversation continues in a new session, with its agent or another: *Continue in a new
   session…* on its row; the conversation is handed over as a Markdown file in
   `.onehand/continued/`, which git ignores, optionally asking for a summary first.
@@ -282,13 +291,14 @@ minor bump may break any of them.
   `"steer"` stops that turn first. The lead is told in a note when a queued turn cannot go.
 - A lead answers its worker's question with `answer_question`, by the card number its note gives,
   which now says what the question asks and its choices. A permission stays the person's.
-- `open_worker` takes a `mode`, never one reaching past the lead's own; a worker opened without
-  one is lowered to the lead's reach, so a lead in plan mode opens its workers in plan mode.
+- `open_worker` takes `permissions`, never above the lead's own level; a worker opened without
+  one runs at *Allow edits*, lowered to the lead's level, so a lead at *Manual* opens its workers
+  at *Manual*.
 - Stopping a lead's turn stops the turns it handed its workers, except one waiting on you.
 - A worker whose tools you switch on may open workers of its own, two levels deep at most; it
   closes only after them.
 - `wait_worker` waits up to 45 seconds for a worker's turn to end and answers with its reply.
-- `list_agents` says each agent's models and modes as it offered them when it last ran.
+- `list_agents` says each agent's models as it offered them when it last ran.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.
@@ -498,7 +508,7 @@ minor bump may break any of them.
   fill-the-window and hide buttons and a session's close button show their key again, and so do the
   *Restart the agent* menu rows and the lost-link line in the transcript. They had lost it whenever
   another tooltip had been drawn, or nothing had.
-- On a project's page, the composer card's `+`, agent and model, effort and mode pickers open
+- On a project's page, the composer card's `+`, agent and model and effort pickers open
   their menus above their chips, as a session's composer does, instead of over the *Start in*
   and *Permissions* chips under the card.
 - A long workspace name no longer moves the title bar: in a window narrower than about 1000 px it

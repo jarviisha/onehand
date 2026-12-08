@@ -39,6 +39,8 @@ pub(super) async fn start(
         issue,
         grant: onehand_core::task::Grant::default(),
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         column: None,
         finishes,

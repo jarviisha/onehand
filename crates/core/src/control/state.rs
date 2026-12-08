@@ -43,7 +43,7 @@ pub fn state(chat: &Chat, held: &Held) -> String {
         format!("activity: {}", activity(chat)),
         format!("held by: {}", if person { "person" } else { "lead" }),
         format!("turns: {}", turns(chat, held, person, lost)),
-        format!("mode: {}", mode_said(chat)),
+        format!("permissions: {}", permissions_said(chat)),
         format!("model: {}", model_said(chat)),
         format!("dirs: {}", dirs_said(&held.dirs)),
     ];
@@ -182,9 +182,13 @@ pub fn turn_over(chat: &Chat) -> bool {
     chat.link == Link::Connected && !chat.busy && !chat.turn_cut_off()
 }
 
-/// The mode in force, as a worker's answers say it.
-pub fn mode_said(chat: &Chat) -> String {
-    chat.in_force().mode.unwrap_or_else(|| OWN.to_string())
+/// The level in force, and plan when it is on, as a worker's answers say
+/// them: `Allow edits`, `Manual · plan`.
+pub fn permissions_said(chat: &Chat) -> String {
+    match chat.plan() {
+        true => format!("{} · plan", chat.permissions().label()),
+        false => chat.permissions().label().to_string(),
+    }
 }
 
 /// The model in force, as a worker's answers say it.

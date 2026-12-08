@@ -98,9 +98,8 @@ pub enum Call {
         name: Option<String>,
         /// Whether onehand cuts a worktree for it from `project`.
         isolation: workers::Isolation,
-        /// The mode it runs in, by the agent's own id; never past the
-        /// caller's own.
-        mode: Option<String>,
+        /// The level it opens at, never above the caller's own.
+        permissions: Option<crate::chat::Permissions>,
     },
     SessionState {
         session: String,
@@ -451,7 +450,13 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                 })
                 .transpose()?,
             isolation: workers::Isolation::parse(optional("isolation")?.as_deref())?,
-            mode: optional("mode")?,
+            permissions: optional("permissions")?
+                .map(|id| {
+                    crate::chat::Permissions::from_id(&id).ok_or(
+                        "`permissions` is \"manual\", \"allow-edits\", \"auto\" or \"bypass\"",
+                    )
+                })
+                .transpose()?,
         },
         "session_state" => Call::SessionState {
             session: required("session")?,
@@ -700,30 +705,26 @@ pub fn listed(lines: Vec<String>, empty: &str) -> String {
     said.join("\n")
 }
 
-/// What `list_agents` answers: each agent by name, with the models and the
-/// modes it offered when a session of it last came up (each mode's reach
-/// when it said one), as `agents-seen.toml` keeps them; nothing is started
-/// to find out.
+/// What `list_agents` answers: each agent by name, with the models it
+/// offered when a session of it last came up, as `agents-seen.toml` keeps
+/// them; nothing is started to find out.
 pub fn agents_said(agents: &[(String, Option<&crate::config::AgentFacts>)]) -> String {
     let mut blocks: Vec<String> = (agents.iter().take(LISTED))
         .map(|(name, facts)| {
-            let (models, modes) = match facts {
-                None => ("not seen yet".to_string(), "not seen yet".to_string()),
-                Some(facts) => {
-                    let models: Vec<&str> = (facts.options.iter())
+            let models = match facts {
+                None => "not seen yet".to_string(),
+                Some(facts) => offered(
+                    (facts.options.iter())
                         .find(|option| option.role() == Some(crate::acp::Role::Model))
-                        .map(|option| option.choices.iter().map(|c| c.value.as_str()).collect())
-                        .unwrap_or_default();
-                    let modes: Vec<String> = (facts.modes.iter())
-                        .map(|mode| match mode.reach {
-                            Some(reach) => format!("{} ({})", mode.id, reach.kind()),
-                            None => mode.id.clone(),
+                        .map(|option| {
+                            let values: Vec<&str> =
+                                option.choices.iter().map(|c| c.value.as_str()).collect();
+                            values.join(", ")
                         })
-                        .collect();
-                    (offered(models.join(", ")), offered(modes.join(", ")))
-                }
+                        .unwrap_or_default(),
+                ),
             };
-            format!("name: {name}\nmodels: {models}\nmodes: {modes}")
+            format!("name: {name}\nmodels: {models}")
         })
         .collect();
     let left_out = agents.len().saturating_sub(LISTED);

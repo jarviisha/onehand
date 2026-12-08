@@ -733,7 +733,6 @@ fn a_page_pick_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             .map(|id| onehand_core::acp::Mode {
                 id: id.into(),
                 name: id.into(),
-                reach: None,
             })
             .to_vec(),
         current_mode: Some("default".into()),
@@ -772,12 +771,10 @@ fn a_page_pick_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             pane.press_send(window, cx);
         })
     });
+    // The agent's own mode is no page's to send: the level and Plan are.
     assert_eq!(
         heard.borrow().as_slice(),
-        [vec![
-            ("model".to_string(), "sonnet".to_string()),
-            ("mode".to_string(), "plan".to_string())
-        ]]
+        [vec![("model".to_string(), "sonnet".to_string())]]
     );
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -796,7 +793,6 @@ fn what_a_chip_shows_goes_with_the_send(cx: &mut gpui::TestAppContext) {
         modes: vec![onehand_core::acp::Mode {
             id: "plan".into(),
             name: "Plan".into(),
-            reach: None,
         }],
         current_mode: Some("plan".into()),
         options: vec![onehand_core::acp::ConfigOption {
@@ -835,11 +831,9 @@ fn what_a_chip_shows_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             pane.press_send(window, cx);
         })
     });
-    // The alias the agent had in force is no choice of its own: not sent.
-    assert_eq!(
-        heard.borrow().as_slice(),
-        [vec![("mode".to_string(), "plan".to_string())]]
-    );
+    // The alias the agent had in force is no choice of its own, and its own
+    // mode no page's to send: nothing is.
+    assert_eq!(heard.borrow().as_slice(), [Picks::new()]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -1034,6 +1028,51 @@ fn the_page_sends_its_projects_permissions(cx: &mut gpui::TestAppContext) {
         })
     });
     assert_eq!(heard.get(), Some(Permissions::AllowEdits));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Plan switched on on the page goes with its send, beside its level.
+#[gpui::test]
+fn a_page_send_carries_its_level_and_plan(cx: &mut gpui::TestAppContext) {
+    use crate::chat::pane::ChatPaneEvent;
+    use onehand_core::chat::Permissions;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let spec = crate::shell::rig::nowhere();
+    let dir = crate::shell::rig::folder("page-plan");
+    let (handle, shell, cx) = crate::shell::rig::shell(cx, dir.join("tasks"), vec![spec]);
+    let home = dir.join("p");
+    std::fs::create_dir_all(&home).unwrap();
+    let home = std::fs::canonicalize(home).unwrap();
+    let project = onehand_core::project::Project::new(
+        onehand_core::project::ProjectId::mint(912_778),
+        None,
+        home.clone(),
+    );
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let at = home.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    cx.update(|_, cx| crate::projects::set_permissions(&home, Permissions::Bypass, cx));
+    show_page_of(&shell, &home, cx);
+    let pane = cx.update(|_, cx| shell.read(cx).chat.clone());
+    let heard = Rc::new(Cell::new(None));
+    let into = heard.clone();
+    let _keep = cx.update(|_, cx| {
+        cx.subscribe(&pane, move |_, event: &ChatPaneEvent, _| {
+            if let ChatPaneEvent::StartFromPage(send) = event {
+                into.set(Some((send.permissions, send.plan)));
+            }
+        })
+    });
+    cx.update(|window, cx| {
+        pane.update(cx, |pane, cx| {
+            pane.set_page_plan(true, cx);
+            pane.type_in_composer("go", window, cx);
+            pane.press_send(window, cx);
+        })
+    });
+    assert_eq!(heard.get(), Some((Permissions::Bypass, true)));
     let _ = std::fs::remove_dir_all(dir);
 }
 

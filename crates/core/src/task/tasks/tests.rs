@@ -17,6 +17,8 @@ fn setup(dir: &str) -> Setup {
         branch: None,
         agent: None,
         check: None,
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     }
@@ -982,6 +984,8 @@ fn starting(place: crate::workflow::Place) -> crate::task::Starting {
         issue: None,
         grant: Default::default(),
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         column: None,
         finishes: false,

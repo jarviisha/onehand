@@ -1,7 +1,8 @@
 //! A setting's row of choices: what an agent offers for one of its
-//! settings (a mode, a model, an effort), the one taken filled, with a first
-//! choice for leaving it to whatever runs. A workflow's agent step and a
-//! schedule pick from it alike.
+//! settings (a model, an effort), the one taken filled, with a first choice
+//! for leaving it to whatever runs; and the rows of onehand's own permission
+//! levels and plan switch. A workflow's agent step and a schedule pick from
+//! them alike.
 
 use crate::controls::Refuses as _;
 use gpui::prelude::FluentBuilder as _;
@@ -88,6 +89,77 @@ pub(crate) fn setting_row(
         ))
         .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .into_any_element()
+}
+
+/// What picking a level or a plan choice does: `None` for the first choice.
+pub(crate) type Picked<T> = Rc<dyn Fn(Option<T>, &mut Window, &mut App)>;
+
+/// The permission level a step or a schedule names: `run` first where it
+/// may name none, then the four levels, the one taken filled.
+pub(crate) fn level_row(
+    id: String,
+    run: Option<&'static str>,
+    current: Option<onehand_core::chat::Permissions>,
+    refused: Option<&'static str>,
+    pick: Picked<onehand_core::chat::Permissions>,
+    cx: &App,
+) -> AnyElement {
+    let levels = onehand_core::chat::Permissions::ALL
+        .into_iter()
+        .map(|level| (SharedString::from(level.label()), level));
+    labelled_row(id, run, levels.collect(), current, refused, pick, cx)
+}
+
+/// Whether a step or a schedule plans first: `run` first where it may say
+/// nothing, then *On* and *Off*.
+pub(crate) fn plan_row(
+    id: String,
+    run: Option<&'static str>,
+    current: Option<bool>,
+    refused: Option<&'static str>,
+    pick: Picked<bool>,
+    cx: &App,
+) -> AnyElement {
+    let choices = vec![("On".into(), true), ("Off".into(), false)];
+    labelled_row(id, run, choices, current, refused, pick, cx)
+}
+
+/// `run` where there is one, then `choices` by their labels, in one filled
+/// track.
+fn labelled_row<T: Copy + PartialEq + 'static>(
+    id: String,
+    run: Option<&'static str>,
+    choices: Vec<(SharedString, T)>,
+    current: Option<T>,
+    refused: Option<&'static str>,
+    pick: Picked<T>,
+    cx: &App,
+) -> AnyElement {
+    let chip = |n: usize, label: SharedString, to: Option<T>| {
+        let pick = pick.clone();
+        onehand_ui::segment(
+            SharedString::from(format!("{id}-{n}")),
+            label,
+            current == to,
+            onehand_ui::ControlSize::Tall,
+            cx,
+        )
+        .refuses(refused)
+        .on_click(move |_, window: &mut Window, cx: &mut App| pick(to, window, cx))
+    };
+    let all = run
+        .map(|run| (SharedString::from(run), None))
+        .into_iter()
+        .chain(
+            choices
+                .into_iter()
+                .map(|(label, value)| (label, Some(value))),
+        );
+    onehand_ui::choice_track(
+        all.enumerate().map(|(n, (label, to))| chip(n, label, to)),
+        cx,
+    )
+    .into_any_element()
 }
 
 /// The values a row draws after its first choice, each with whether the

@@ -90,7 +90,7 @@ What the table adds is who may call it and what a description cannot say:
 | Tool | Who, and what to know |
 |---|---|
 | `list_projects` | anyone |
-| `list_agents` | anyone: each agent's models and modes, with each mode's reach, as last seen |
+| `list_agents` | anyone: each agent's models, as last seen |
 | `open_session` | anyone; a session not shown, in the rail as the person's own, counted under a session's cap |
 | `open_worker` | a session's agent only: opens a worker (*A worker*) |
 | `list_workflows` | anyone |
@@ -198,17 +198,17 @@ none of this holds for it. An outside program is never offered `open_worker`.
   from onehand, what it started and its terminal's shells, refuses the open, naming pid and
   command (an earlier run's crashed worker is the case). An unreadable process (other than gone, or
   refused by the system to its own user) or process table refuses it as unknown.
-- **Ready within 120 seconds:** agent connected, mode then model picked one at a time, each
-  answered, then the prompt accepted. The mode is the `mode` named, else the preset's `worker_mode`,
-  else the agent's own, never past the lead's: each mode's reach is its `kind` (*Reading an
-  agent*). A named mode is refused past the lead's reach, of no kind, or under a lead of no kind; a
-  default past it falls to the worker's furthest mode within it. A worker whose modes have no kind
-  keeps its default under any lead: nothing ranks them. A `model` not offered, or a pick refused, refuses the open naming what
-  is offered; a worker never runs on another model. A `prompt` needs a `turn`, and the reverse.
+- **Ready within 120 seconds:** agent connected, its level then the model picked one at a
+  time, each answered, then the prompt accepted. The level is the `permissions` named, refused
+  above the lead's own, else *Allow edits* lowered to the lead's; a lead whose session is gone
+  counts as *Manual*. A `model`
+  not offered, or a pick refused, refuses the open naming what is offered; a worker never runs on
+  another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
-  across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it, `mode:` and `model:` (or
-  *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt (handed to the
-  agent, nothing more).
+  across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it,
+  `permissions:` and
+  `model:` (or *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt
+  (handed to the agent, nothing more).
 - **`request`** is the caller's id for the open, per lead and run: same id and arguments while
   running answers it is still opening; once answered, the same answer; once failed, opens afresh.
   The same id with other arguments is refused. Nothing is opened, sent or counted twice.

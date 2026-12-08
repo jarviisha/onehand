@@ -8,9 +8,9 @@
 //! in force is what was wanted, and refused otherwise. A worker never runs
 //! silently on another model.
 
-use crate::acp::{Reach, Role};
+use crate::acp::Role;
 use crate::chat::model::Link;
-use crate::chat::{Chat, ChatItem};
+use crate::chat::{Chat, ChatItem, Permissions};
 use crate::workflow::{next, Next, Pick, Settings};
 
 /// What an open does next.
@@ -26,9 +26,15 @@ pub enum Step {
     Ready,
 }
 
-/// The next step of an open wanting `mode` and `model` on `chat`, the groups
-/// in `picked` already sent.
-pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[String]) -> Step {
+/// The next step of an open wanting `level` (without plan) and `model` on
+/// `chat`, the groups in `picked` already sent. A level is never refused:
+/// the chat falls back where the agent lacks its mode.
+pub fn step(
+    chat: &Chat,
+    level: Option<Permissions>,
+    model: Option<&str>,
+    picked: &[String],
+) -> Step {
     match chat.link {
         Link::Connecting => return Step::Wait,
         Link::Lost => return Step::Refused(format!("the agent did not start: {}", lost(chat))),
@@ -38,8 +44,9 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
         return Step::Wait;
     }
     let mut want = Settings {
-        mode: mode.map(str::to_string),
-        options: Default::default(),
+        permissions: level,
+        plan: level.map(|_| false),
+        ..Settings::default()
     };
     if let Some(model) = model {
         let Some(option) = chat
@@ -51,10 +58,9 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
         };
         want.options.insert(option.id.clone(), model.to_string());
     }
-    let named: Vec<String> = want
-        .mode
+    let named: Vec<String> = level
         .iter()
-        .map(|_| crate::chat::MODE_SELECTOR.to_string())
+        .map(|_| crate::chat::PERMISSIONS_SELECTOR.to_string())
         .chain(want.options.keys().cloned())
         .collect();
     match next(&want, &named, &chat.offer(), &chat.in_force(), picked) {
@@ -67,61 +73,21 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
     }
 }
 
-/// How far a lead's own mode reaches, and its name: the mode in force on
-/// `lead`, when its agent says how far it reaches.
-pub fn ceiling(lead: &Chat) -> Option<(Reach, String)> {
-    let mode = lead.current_mode.as_ref()?;
-    let reach = lead.modes.iter().find(|m| &m.id == mode)?.reach?;
-    Some((reach, mode.clone()))
-}
-
-/// The mode a worker on `chat` is opened in, `wanted` being the one asked
-/// for (named by the lead when `named`, else the preset's), under the lead's
-/// `ceiling`: never one that reaches past the lead's own.
-///
-/// A named mode is refused when the lead's modes are not ranked, when the
-/// worker lacks it, or when it reaches further or says nothing of how far.
-/// A default that reaches too far falls to the worker's furthest mode within
-/// the ceiling, the last of equals; a worker whose modes say nothing of
-/// their reach keeps its default, as nothing ranks them.
-pub fn ceiled(
-    chat: &Chat,
-    wanted: Option<&str>,
-    named: bool,
-    ceiling: Option<&(Reach, String)>,
-) -> Result<Option<String>, String> {
-    let kept = || Ok(wanted.map(str::to_string));
-    let Some((top, own)) = ceiling else {
-        return match named {
-            true => Err("your agent's modes are not ranked: name no mode".to_string()),
-            false => kept(),
-        };
-    };
-    let target = wanted.or(chat.current_mode.as_deref());
-    let found = target.and_then(|id| chat.modes.iter().find(|m| m.id == id));
-    if named {
-        let id = wanted.unwrap_or_default();
-        let Some(mode) = found else {
-            let ids: Vec<&str> = chat.modes.iter().map(|m| m.id.as_str()).collect();
-            return Err(format!("the agent has no mode {id}: {}", ids.join(", ")));
-        };
-        return match mode.reach {
-            None => Err(format!("mode {id} does not say how far it reaches")),
-            Some(reach) if reach > *top => {
-                Err(format!("mode {id} reaches past your own mode {own}"))
-            }
-            Some(_) => kept(),
-        };
+/// The level a lead's worker opens at: the one the lead `named`, refused
+/// above the `lead`'s own, else *Allow edits*, lowered to the lead's own.
+pub fn worker_level(named: Option<Permissions>, lead: Permissions) -> Result<Permissions, String> {
+    let rank = |level: Permissions| Permissions::ALL.iter().position(|at| *at == level);
+    match named {
+        Some(level) if rank(level) > rank(lead) => Err(format!(
+            "permissions {} reach past your own: {}",
+            level.id(),
+            lead.id()
+        )),
+        Some(level) => Ok(level),
+        None => Ok(std::cmp::min_by_key(Permissions::AllowEdits, lead, |l| {
+            rank(*l)
+        })),
     }
-    let within = matches!(found.and_then(|m| m.reach), Some(reach) if reach <= *top);
-    if within || chat.modes.iter().all(|m| m.reach.is_none()) {
-        return kept();
-    }
-    (chat.modes.iter())
-        .filter(|m| m.reach.is_some_and(|reach| reach <= *top))
-        .max_by_key(|m| m.reach)
-        .map(|m| Some(m.id.clone()))
-        .ok_or_else(|| format!("the agent has no mode within your own mode {own}"))
 }
 
 /// What of `want` is not in force, as a refusal names it.

@@ -95,6 +95,8 @@ fn task(id: &str, project: &str, step: usize, outcome: Option<Outcome>) -> Task 
         branch: None,
         agent: None,
         check: None,
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     };

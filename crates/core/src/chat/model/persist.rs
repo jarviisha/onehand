@@ -334,7 +334,6 @@ impl Chat {
         self.last_activity = Some(snapshot.updated);
         self.take_prefs_permissions(&snapshot.prefs);
         self.arm_prefs(
-            snapshot.prefs.mode,
             snapshot
                 .prefs
                 .config

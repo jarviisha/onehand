@@ -25,7 +25,7 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 - **A missing binary is said before anything starts**: `` `codex` is not on this machine:
   install it again, or remove Codex in Settings ▸ Agents ``, since one adapter would hang at the
   first prompt and another die with its reason on stderr only.
-- **Transcript, diffs, permission and question cards, modes, the model/effort/fast chips, resume,
+- **Transcript, diffs, permission and question cards, Permissions and Plan, the model/effort/fast chips, resume,
   workflow steps and lead workers work alike for both**, but for the known differences below.
 
 ## Presets
@@ -33,7 +33,7 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 Code: `crates/core/src/config/agent.rs`
 
 Each preset's shown name, adapter and its pin (or the version an agent that speaks ACP itself was
-tried with), binary, the variable pointing the adapter at it, `worker_mode`, effort and fast
+tried with), binary, the variable pointing the adapter at it, its native modes (`Native`), effort and fast
 groups, install and login commands are `PRESETS` in `crates/core/src/config/agent.rs`.
 
 Presets live in code (`crates/core/src/config/agent.rs`); the config names one by id and never
@@ -81,7 +81,7 @@ env = { SOME_VAR = "x" }
 
 **What each agent offered** (its modes, config groups with their values in force, `/` commands) is
 kept by agent name in `agents-seen.toml` in the config directory, updated whenever it changes, so
-a project's page offers model, effort, fast and mode before any session of it runs. One that does
+a project's page offers model, effort and fast before any session of it runs. One that does
 not parse is kept as `agents-seen.toml.bad`. An agent renamed in Settings starts with nothing kept.
 
 ## First launch
@@ -128,8 +128,6 @@ Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
 - **By what it sends, never by its name.** The client reads a field or a `_meta` key wherever it
   comes from; no branch asks which agent is speaking. A difference below is one agent sending
   something the others do not.
-- **A mode's reach is its `kind`** (`plan`, `standard`, `auto_review`, `full_access`), under
-  `_meta` or JetBrains' `_meta.jetbrains.air`; a mode of no kind has no reach.
 - **Honest about what is missing.** What an agent does not report is not drawn: no empty meter,
   no exit code read back from text, no state guessed from a timer or a silence, no permission
   answered for it.
@@ -155,6 +153,11 @@ Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
   Claude Code's plugins for the default account only (onehand's own `CLAUDE_CONFIG_DIR`, else
   `~/.claude`), whichever entry a session uses. Codex's plugins and skills are Codex's, not managed
   here.
-- **Copilot's mode ids are URLs** (`https://agentclientprotocol.com/protocol/session-modes#agent`,
-  `#plan`, `#autopilot`): the chip shows names; a workflow step naming one writes the whole id.
+- **Each level is the agent's closest mode, never a looser one.** Manual, Allow edits, Auto, Bypass:
+  Claude Code `default`, `acceptEdits`, `auto`, `bypassPermissions`, *Plan* its `plan` mode; Codex
+  `read-only`, `workspace-write`, `agent`, `agent-full-access`, *Plan* its `collaboration_mode`;
+  Copilot `#agent` up to Auto (onehand answering its cards at Allow edits), `#autopilot` at Bypass,
+  *Plan* `#plan` (ids under `https://agentclientprotocol.com/protocol/session-modes`). Auto where the agent has
+  none runs at Manual, and says so. A declared agent keeps its own mode; onehand answers its cards
+  at the level.
 - **Copilot offers an *Allow All* switch** (`allow_all`), and no effort or fast group.

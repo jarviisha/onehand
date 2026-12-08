@@ -61,7 +61,7 @@ fn a_connected_idle_worker_reads_none_reported() {
     assert_eq!(line(&state, "activity"), "none reported");
     assert_eq!(line(&state, "held by"), "lead");
     assert_eq!(line(&state, "turns"), "none sent");
-    assert_eq!(line(&state, "mode"), "the agent's own");
+    assert_eq!(line(&state, "permissions"), "Manual");
     assert_eq!(line(&state, "model"), "the agent's own");
     assert_eq!(line(&state, "dirs"), "none");
 }
@@ -221,7 +221,7 @@ fn a_restarted_chat_keeps_the_prompts_sent() {
 #[test]
 fn what_it_runs_with_reads_as_the_open_says_it() {
     let (chat, _rx) = connected();
-    assert_eq!(mode_said(&chat), "the agent's own");
+    assert_eq!(permissions_said(&chat), "Manual");
     assert_eq!(model_said(&chat), "the agent's own");
     assert_eq!(dirs_said(&[]), "none");
 }

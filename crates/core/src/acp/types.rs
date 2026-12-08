@@ -58,46 +58,6 @@ pub struct SlashCommand {
 pub struct Mode {
     pub id: String,
     pub name: String,
-    /// How far it lets the agent go without asking, as the agent says of
-    /// it; `None` when it says nothing onehand reads.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reach: Option<Reach>,
-}
-
-/// How far a mode lets an agent go without asking, least first: what the
-/// agent's `kind` for it says (`plan`, `standard`, `auto_review`,
-/// `full_access`). Two modes of one kind reach as far as each other.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Reach {
-    Plan,
-    Standard,
-    AutoReview,
-    FullAccess,
-}
-
-impl Reach {
-    /// The agent's `kind` for this reach.
-    pub fn kind(self) -> &'static str {
-        match self {
-            Reach::Plan => "plan",
-            Reach::Standard => "standard",
-            Reach::AutoReview => "auto_review",
-            Reach::FullAccess => "full_access",
-        }
-    }
-
-    /// The reach an agent's `kind` names, `None` for one onehand does not
-    /// know.
-    pub fn of_kind(kind: &str) -> Option<Self> {
-        [
-            Reach::Plan,
-            Reach::Standard,
-            Reach::AutoReview,
-            Reach::FullAccess,
-        ]
-        .into_iter()
-        .find(|reach| reach.kind() == kind)
-    }
 }
 
 impl std::fmt::Display for Mode {

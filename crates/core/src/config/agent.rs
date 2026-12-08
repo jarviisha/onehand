@@ -1,6 +1,7 @@
 //! The agent definitions: what a session is started from, and how its
 //! argument line is edited.
 
+use crate::chat::Permissions;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -59,10 +60,102 @@ pub struct PresetInfo {
     /// The variable that points this agent at one account's directory, which
     /// a login must be run under to log that account in.
     pub account_var: &'static str,
-    /// The mode a lead's worker starts in, to edit without a person granting
-    /// each change.
-    pub(crate) worker_mode: Option<&'static str>,
+    /// The agent's own modes each permission level puts it in, and how its
+    /// plan is switched.
+    pub native: Native,
     pub runs: Runs,
+}
+
+/// The agent's own modes a permission level puts it in: `manual` always, the
+/// others where the agent has one that means the level. A level it has none
+/// for puts it in `manual`, and onehand answers its cards at the level.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Native {
+    pub manual: &'static str,
+    pub allow_edits: Option<&'static str>,
+    pub auto: Option<&'static str>,
+    pub bypass: Option<&'static str>,
+    pub plan: PlanSwitch,
+}
+
+/// How an agent's plan is switched on and off.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PlanSwitch {
+    /// A mode of its own, left for the level's mode when it goes off.
+    Mode(&'static str),
+    /// A config option, `on` and `off` by value.
+    Option {
+        id: &'static str,
+        on: &'static str,
+        off: &'static str,
+    },
+}
+
+impl Native {
+    /// The mode `level` maps to; none where the agent has none for it.
+    pub fn mode(&self, level: Permissions) -> Option<&'static str> {
+        match level {
+            Permissions::Manual => Some(self.manual),
+            Permissions::AllowEdits => self.allow_edits,
+            Permissions::Auto => self.auto,
+            Permissions::Bypass => self.bypass,
+        }
+    }
+
+    /// The level `mode_id` is the mode of; none for the plan mode and for a
+    /// mode no level maps to.
+    pub fn level_of(&self, mode_id: &str) -> Option<Permissions> {
+        Permissions::ALL
+            .into_iter()
+            .find(|level| self.mode(*level) == Some(mode_id))
+    }
+}
+
+/// What a mode id an earlier build kept means now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModeId {
+    /// A level's mode on some preset.
+    Level(Permissions),
+    /// A preset's plan mode.
+    Plan,
+    /// An id no preset maps: kept as written and sent as it is.
+    Raw(String),
+}
+
+/// Read `id` through every preset's modes.
+pub fn read_mode_id(id: &str) -> ModeId {
+    let natives = Preset::ALL.map(|p| &p.info().native);
+    if natives
+        .iter()
+        .any(|n| matches!(n.plan, PlanSwitch::Mode(plan) if plan == id))
+    {
+        return ModeId::Plan;
+    }
+    natives
+        .iter()
+        .find_map(|n| n.level_of(id))
+        .map_or_else(|| ModeId::Raw(id.to_string()), ModeId::Level)
+}
+
+/// Move a mode id an earlier build kept in `mode` into the level and plan
+/// it means, leaving `mode` only for an id no preset maps. A level or plan
+/// already named wins.
+pub fn take_mode_id(
+    mode: &mut Option<String>,
+    permissions: &mut Option<Permissions>,
+    plan: &mut Option<bool>,
+) {
+    match mode.as_deref().map(read_mode_id) {
+        Some(ModeId::Level(level)) => {
+            permissions.get_or_insert(level);
+            *mode = None;
+        }
+        Some(ModeId::Plan) => {
+            plan.get_or_insert(true);
+            *mode = None;
+        }
+        Some(ModeId::Raw(_)) | None => {}
+    }
 }
 
 /// How a built-in agent speaks the protocol.
@@ -90,9 +183,13 @@ static CLAUDE_CODE: PresetInfo = PresetInfo {
     install: "npm install -g @anthropic-ai/claude-code",
     login: "claude auth login",
     account_var: "CLAUDE_CONFIG_DIR",
-    // Claude's default mode asks before every edit, so a run left in it parks
-    // on the first card nobody answers.
-    worker_mode: Some("acceptEdits"),
+    native: Native {
+        manual: "default",
+        allow_edits: Some("acceptEdits"),
+        auto: Some("auto"),
+        bypass: Some("bypassPermissions"),
+        plan: PlanSwitch::Mode("plan"),
+    },
     runs: Runs::Adapter {
         package: "@agentclientprotocol/claude-agent-acp",
         pin: "0.81.2",
@@ -106,9 +203,17 @@ static CODEX: PresetInfo = PresetInfo {
     install: "npm install -g @openai/codex",
     login: "codex login",
     account_var: "CODEX_HOME",
-    // Codex's default reviews its own escalations and finished a run that
-    // edited, fetched and pushed without asking once, so it needs none.
-    worker_mode: None,
+    native: Native {
+        manual: "read-only",
+        allow_edits: Some("workspace-write"),
+        auto: Some("agent"),
+        bypass: Some("agent-full-access"),
+        plan: PlanSwitch::Option {
+            id: "collaboration_mode",
+            on: "plan",
+            off: "default",
+        },
+    },
     runs: Runs::Adapter {
         package: "@agentclientprotocol/codex-acp",
         pin: "2.2.2",
@@ -141,10 +246,15 @@ static COPILOT: PresetInfo = PresetInfo {
     install: "npm install -g @github/copilot",
     login: "copilot login",
     account_var: "COPILOT_HOME",
-    // None, on purpose. Its default mode asks before every step, and the one
-    // that does not, autopilot, allows every tool: a run never answers a card
-    // for a person, so a grant that wide is the config's to write, not ours.
-    worker_mode: None,
+    // No mode of its own allows edits alone or reviews by itself: those
+    // levels put it in its asking mode and onehand answers its cards.
+    native: Native {
+        manual: "https://agentclientprotocol.com/protocol/session-modes#agent",
+        allow_edits: None,
+        auto: None,
+        bypass: Some("https://agentclientprotocol.com/protocol/session-modes#autopilot"),
+        plan: PlanSwitch::Mode("https://agentclientprotocol.com/protocol/session-modes#plan"),
+    },
     runs: Runs::Native {
         args: &["--acp"],
         tried: "1.0.102",
