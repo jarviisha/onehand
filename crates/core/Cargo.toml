@@ -48,4 +48,5 @@ test-support = []
 # `start_paused` for the tests that wait on the ACP handshake deadline. Ninety
 # seconds is the right timeout and the wrong test duration; paused time spends
 # none of it. Features are additive, so this only adds to the dependency above.
-tokio = { version = "1", features = ["test-util"] }
+# `io-std` for the `acp_record` example, a proxy on its own stdin and stdout.
+tokio = { version = "1", features = ["test-util", "io-std"] }

@@ -1,0 +1,16 @@
+# onehand conversation
+
+## You
+
+Run the shell command `echo hello-from-onehand` and report its output in one line.
+
+**Tool: echo hello-from-onehand** (completed)
+
+```
+hello-from-onehand
+```
+
+## Agent
+
+The command printed: `hello-from-onehand`
+

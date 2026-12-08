@@ -287,6 +287,34 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
     }
 }
 
+/// The bytes of `tools/list` as a session's agent gets it: the most it is
+/// offered, the review's tool and the workers' included.
+///
+/// **Every byte is in each session's context, on every turn.** The list rides
+/// in with the agent's instructions whenever onehand's tools are on, so one
+/// more sentence in a description is a cost paid by every session, and nothing
+/// else shows it: each addition reads as small on its own.
+///
+/// **Pinned exactly, not capped.** A cap passes silently until the change that
+/// crosses it, which then carries the blame for everything before it. Pinned,
+/// every change to a name, a description or a schema moves this number in the
+/// same diff, where a review sees what it costs, shrinking included.
+const TOOLS_LIST_BYTES: usize = 10_567;
+
+#[test]
+fn the_tools_list_costs_what_it_is_pinned_to() {
+    let reply = reply(handle(
+        &mut session_ready(),
+        &line("tools/list", json!({})),
+        on,
+    ));
+    let bytes = reply["result"]["tools"].to_string().len();
+    assert_eq!(
+        bytes, TOOLS_LIST_BYTES,
+        "tools/list is {bytes} bytes; set TOOLS_LIST_BYTES to it if the change is meant"
+    );
+}
+
 #[test]
 fn tools_list_is_empty_for_a_session_switched_off() {
     let reply = reply(handle(&mut ready(), &line("tools/list", json!({})), |_| {
