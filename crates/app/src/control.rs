@@ -553,6 +553,7 @@ fn perform_now(
             Ok(format!("Opened {} in the Workbench", path.display()))
         }
         Call::SessionState { session } => workers::turns::answer(caller, &session, cx),
+        Call::ReadWorker { session } => workers::turns::read(caller, &session, cx),
         Call::SendPrompt {
             session,
             text,

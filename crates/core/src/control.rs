@@ -99,6 +99,9 @@ pub enum Call {
     SessionState {
         session: String,
     },
+    ReadWorker {
+        session: String,
+    },
     SendPrompt {
         session: String,
         text: String,
@@ -139,6 +142,7 @@ impl Call {
             | Call::StopTask { .. }
             | Call::OpenFile { .. }
             | Call::SessionState { .. }
+            | Call::ReadWorker { .. }
             | Call::SendPrompt { .. }
             | Call::CancelTurn { .. }
             | Call::CloseWorker { .. }
@@ -417,6 +421,9 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                 .transpose()?,
         },
         "session_state" => Call::SessionState {
+            session: required("session")?,
+        },
+        "read_worker" => Call::ReadWorker {
             session: required("session")?,
         },
         "send_prompt" => Call::SendPrompt {

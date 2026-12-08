@@ -1,4 +1,4 @@
-//! `session_state`, `send_prompt`, `cancel_turn` and `close_worker`, carried
+//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn` and `close_worker`, carried
 //! out on a lead's worker. Whose worker a handle names, what the lead last
 //! sent it and the whole of a turn's send are the tools' drive's, whether
 //! a turn may be cancelled or the worker closed `control::turns`'; this
@@ -20,7 +20,7 @@ use gpui::{App, Entity, Global};
 use onehand_core::chat::Chat;
 use onehand_core::chat::drive::{Code, Origin};
 use onehand_core::control::drive::{Found, Input, Sending};
-use onehand_core::control::state::state;
+use onehand_core::control::state::{Held, READ_CAP, reply, state};
 use onehand_core::control::turns;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -72,6 +72,27 @@ pub(in crate::control) fn answer(
     session: &str,
     cx: &mut App,
 ) -> Result<String, String> {
+    about(caller, session, cx, state)
+}
+
+/// Answer `read_worker(session)` for `caller`.
+pub(in crate::control) fn read(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    cx: &mut App,
+) -> Result<String, String> {
+    about(caller, session, cx, |chat, held| {
+        reply(chat, held, READ_CAP)
+    })
+}
+
+/// What `say` reads of the worker `session` names, or `link: closed`.
+fn about(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    cx: &mut App,
+    say: impl FnOnce(&Chat, &Held) -> String,
+) -> Result<String, String> {
     let Some((uid, worker)) = find(caller, session, true, cx)? else {
         return Ok(match drive().why_closed(session) {
             Some(why) => format!("link: closed\nwhy: {why}"),
@@ -79,7 +100,7 @@ pub(in crate::control) fn answer(
         });
     };
     let held = drive().held(uid).ok_or("link: closed")?;
-    Ok(read_chat(&worker, cx, |chat| state(chat, &held)))
+    Ok(read_chat(&worker, cx, |chat| say(chat, &held)))
 }
 
 /// Give the worker `session` names turn `turn`, `text`, on `model` when one

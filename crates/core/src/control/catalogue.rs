@@ -285,6 +285,16 @@ fn catalogue() -> Vec<Tool> {
             ),
         ),
         (
+            "read_worker",
+            true,
+            "What a worker you opened said last in its turn, the last 8000 characters at most, \
+             under a line naming the turn and how it stands. Read it once told its turn ended",
+            schema(
+                json!({"session": text("The worker's handle, as open_worker answered it")}),
+                &["session"],
+            ),
+        ),
+        (
             "send_prompt",
             true,
             "Give a worker you opened its next turn. Never queued: refused while a turn runs, \

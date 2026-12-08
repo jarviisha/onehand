@@ -1876,6 +1876,7 @@ fn the_lead_is_told_once_its_workers_turn_ends() {
     assert_eq!(told[0].0, 1);
     assert!(told[0].1.starts_with("onehand: worker "), "{told:?}");
     assert!(told[0].1.contains("ended turn"), "{told:?}");
+    assert!(told[0].1.ends_with("Read it with read_worker."), "{told:?}");
     assert!(notes(&said_over(&mut drive, 7, "c7", 1, true)).is_empty());
 }
 

@@ -348,6 +348,12 @@ fn a_lead_gives_its_idle_worker_its_next_turn(cx: &mut TestAppContext) {
         .unwrap()
         .to_string();
     worker_events
+        .try_send(AcpEvent::AgentChunk {
+            text: "done".into(),
+            message: None,
+        })
+        .unwrap();
+    worker_events
         .try_send(AcpEvent::TurnEnded {
             stop_reason: "end_turn".into(),
         })
@@ -358,6 +364,22 @@ fn a_lead_gives_its_idle_worker_its_next_turn(cx: &mut TestAppContext) {
         })
     });
     let peer = || Peer::Session(token.0.clone());
+    let read = |session: &str| Call::ReadWorker {
+        session: session.into(),
+    };
+    assert_eq!(
+        asked(peer(), read(&handle), cx),
+        Ok("turn: 1 ended\n\ndone".into())
+    );
+    let stranger = "w-00000000000000000000000000000000";
+    let state = Call::SessionState {
+        session: stranger.into(),
+    };
+    assert_eq!(
+        asked(peer(), read(stranger), cx),
+        asked(peer(), state, cx),
+        "a handle not the lead's is refused as session_state refuses it"
+    );
     let send = || Call::SendPrompt {
         session: handle.clone(),
         text: "next".into(),

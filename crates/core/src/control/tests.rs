@@ -275,6 +275,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
             "create_issue",
             "build_on_host",
             "session_state",
+            "read_worker",
             "send_prompt",
             "cancel_turn",
             "close_worker",
@@ -299,7 +300,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 10_694;
+const TOOLS_LIST_BYTES: usize = 11_087;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -806,6 +807,34 @@ fn session_state_parses_its_handle() {
             session: "3f2a9c01-7".into()
         }
     );
+}
+
+#[test]
+fn read_worker_parses_its_handle() {
+    let mut conn = session_ready();
+    let call = match handle(
+        &mut conn,
+        &line(
+            "tools/call",
+            json!({"name": "read_worker", "arguments": {"session": "w-1"}}),
+        ),
+        on,
+    ) {
+        Handled::Perform { call, .. } => *call,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        call,
+        Call::ReadWorker {
+            session: "w-1".into()
+        }
+    );
+}
+
+#[test]
+fn an_outside_program_calling_read_worker_is_refused() {
+    let why = refusal(call("read_worker", json!({"session": "w-1"})));
+    assert!(why.contains("session's agent"), "{why}");
 }
 
 /// An outside program owns no worker, so it is never offered one's tools.

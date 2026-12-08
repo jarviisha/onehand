@@ -338,7 +338,7 @@ impl ControlDrive {
                 let notes = [
                     ended.then(|| {
                         let turn = relation.turn.map_or(String::new(), |t| format!(" {t}"));
-                        format!("{who} ended turn{turn}. Read it with session_state.")
+                        format!("{who} ended turn{turn}. Read it with read_worker.")
                     }),
                     (waiting && !was_waiting)
                         .then(|| format!("{who} waits on a person: a card only they answer.")),
