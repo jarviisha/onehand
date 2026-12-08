@@ -16,7 +16,7 @@ Nothing here is read in full by default: open what the change touches.
 | What a region holds, its order, where it leads | [docs/screens.md](docs/screens.md), or the feature's own document |
 | Behaviour: a new state, command or effect, anything a drive decides | [docs/drives.md](docs/drives.md) |
 | A feature as built | its document in `docs/`: [workflows](docs/workflows.md), [tasks](docs/tasks.md), [agents](docs/agents.md), [control](docs/control.md), [schedules](docs/schedules.md), [board](docs/board.md), [hosts](docs/hosts.md); its `Code:` line names the modules |
-| A word in a name, a doc or on screen | [CONTEXT.md](CONTEXT.md): use its terms, never its _Avoid_ words |
+| A word in a name, a doc or on screen | [GLOSSARY.md](GLOSSARY.md): use its terms, never its _Avoid_ words |
 | The terminal grid, Neovim, `vendor/gpui-terminal` | [.claude/rules/terminal.md](.claude/rules/terminal.md) |
 | A rule's reason, or what a guard does not catch | [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md) |
 | Whether something is missing on purpose | [docs/known-gaps.md](docs/known-gaps.md) |
@@ -26,7 +26,7 @@ list the modules.
 
 ## Authority and scope
 
-- The user's task decides the change; the documents constrain how. `CONTEXT.md` owns words,
+- The user's task decides the change; the documents constrain how. `GLOSSARY.md` owns words,
   `DESIGN.md` the UI, a feature document its behaviour. Code shows what is built, not permission
   to rewrite a contract to fit it: surface a conflict, and update the owning document with an
   authorized behaviour change. A known gap is not a request to build it.

@@ -197,8 +197,8 @@ const AVOIDED: [&str; 14] = [
 /// avoid.
 #[test]
 fn on_screen_words_avoid_what_the_glossary_avoids() {
-    let glossary = std::fs::read_to_string(super::workspace_root().join("CONTEXT.md"))
-        .expect("CONTEXT.md")
+    let glossary = std::fs::read_to_string(super::workspace_root().join("GLOSSARY.md"))
+        .expect("GLOSSARY.md")
         .to_lowercase();
     let avoid_lines: Vec<&str> = glossary
         .lines()
@@ -207,7 +207,7 @@ fn on_screen_words_avoid_what_the_glossary_avoids() {
     for word in AVOIDED {
         assert!(
             avoid_lines.iter().any(|l| l.contains(word)),
-            "`{word}` is no longer on an _Avoid_ line of CONTEXT.md: take it off AVOIDED"
+            "`{word}` is no longer on an _Avoid_ line of GLOSSARY.md: take it off AVOIDED"
         );
     }
     let offenders: Vec<String> = drawn()

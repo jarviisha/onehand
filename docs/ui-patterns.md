@@ -832,7 +832,7 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 #### W-10 On-screen words are the glossary's
 
 - When: a thing is named on screen.
-- Then: by its `CONTEXT.md` term, never an _Avoid_ word.
+- Then: by its `GLOSSARY.md` term, never an _Avoid_ word.
 - Checked by: guard `on_screen_words_avoid_what_the_glossary_avoids` for the words that mean
   nothing else; review.
 
