@@ -257,3 +257,137 @@ fn close_refuses_while_a_turn_runs() {
         Err("a turn is running; cancel it first".into())
     );
 }
+
+fn a_cut() -> crate::control::workers::Cut {
+    crate::control::workers::Cut {
+        repo: "/repo".into(),
+        folder: "/repo-w".into(),
+        branch: "onehand/worker-0123abcd".into(),
+    }
+}
+
+#[test]
+fn closing_with_remove_takes_the_cut() {
+    assert_eq!(removal(true, Some(a_cut())), Ok(Some(a_cut())));
+    assert_eq!(removal(false, Some(a_cut())), Ok(None), "kept unless asked");
+}
+
+#[test]
+fn removing_a_folder_worker_is_refused() {
+    assert_eq!(
+        removal(true, None),
+        Err("this worker's folder was not cut for it: close it without remove_worktree".into())
+    );
+}
+
+#[test]
+fn a_removal_says_what_went() {
+    use crate::worktree::removal::Removed;
+    let gone = Ok(Removed { branch_kept: None });
+    assert_eq!(removal_said(&gone), "worktree: removed\nbranch: removed");
+    let kept = Ok(Removed {
+        branch_kept: Some("not fully merged".into()),
+    });
+    assert_eq!(
+        removal_said(&kept),
+        "worktree: removed\nbranch: kept: not fully merged"
+    );
+    let refused = Err("contains modified or untracked files".to_string());
+    assert_eq!(
+        removal_said(&refused),
+        "worktree: kept: contains modified or untracked files"
+    );
+}
+
+/// A worker whose lead's turn 1 still runs.
+fn running() -> (Chat, Rx, Last) {
+    let (mut chat, rx) = connected();
+    assert!(chat.submit("go", &[]));
+    let last = Last {
+        turn: Some(1),
+        text: Some("go".into()),
+        sent: chat.prompts_sent,
+        person: false,
+    };
+    (chat, rx, last)
+}
+
+#[test]
+fn a_queued_send_while_a_turn_runs_queues() {
+    let (chat, _rx, last) = running();
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Queue),
+        Ok(Send::Queue)
+    );
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Steer),
+        Ok(Send::Queue)
+    );
+    assert!(
+        send_when(&chat, &last, 2, "next", When::Now).is_err(),
+        "now is refused"
+    );
+}
+
+#[test]
+fn a_queue_on_an_idle_worker_sends_at_once() {
+    let (chat, _rx, last) = after_turn_one();
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Queue),
+        Ok(Send::Go)
+    );
+}
+
+#[test]
+fn a_steer_is_refused_while_a_card_waits() {
+    let (mut chat, _rx, last) = running();
+    card(&mut chat);
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Steer),
+        Err("a card waits on a person; only they answer it".into())
+    );
+}
+
+#[test]
+fn when_parses_its_three_words() {
+    assert_eq!(When::parse(None), Ok(When::Now));
+    assert_eq!(When::parse(Some("queue")), Ok(When::Queue));
+    assert_eq!(When::parse(Some("steer")), Ok(When::Steer));
+    assert_eq!(
+        When::parse(Some("later")),
+        Err("`when` is \"now\", \"queue\" or \"steer\"".into())
+    );
+}
+
+#[test]
+fn wait_worker_refused_while_the_person_holds_it() {
+    let (chat, _rx, mut last) = after_turn_one();
+    last.person = true;
+    let why = wait(&chat, &last).unwrap_err();
+    assert!(why.contains("the person holds this worker"), "{why}");
+}
+
+#[test]
+fn a_wait_on_a_turn_over_answers_at_once() {
+    let (mut chat, _rx) = connected();
+    assert!(chat.submit("go", &[]));
+    let last = Last {
+        turn: Some(1),
+        text: Some("go".into()),
+        sent: chat.prompts_sent,
+        person: false,
+    };
+    assert_eq!(wait(&chat, &last), Ok(false), "turn 1 runs");
+    ended(&mut chat);
+    assert_eq!(wait(&chat, &last), Ok(true));
+}
+
+#[test]
+fn a_wait_with_no_turn_sent_is_refused() {
+    let (chat, _rx, mut last) = after_turn_one();
+    last.turn = None;
+    assert_eq!(
+        wait(&chat, &last),
+        Err("you have sent it no turn to wait for".into())
+    );
+}

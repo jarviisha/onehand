@@ -117,7 +117,7 @@ pub(crate) fn window_up(cx: &mut App) {
 fn carry(incoming: Incoming, cx: &mut App) {
     match incoming {
         Incoming::Open(forwarded) => open_forwarded(forwarded, cx),
-        Incoming::Call(peer, call, answer) => crate::control::perform(peer, call, answer, cx),
+        Incoming::Call(peer, call, answer) => crate::control::perform(peer, *call, answer, cx),
         Incoming::Routed => cx.refresh_windows(),
     }
 }
@@ -184,7 +184,10 @@ mod tests {
         // carries from no window's.
         cx.update(|_, cx| {
             cx.defer(move |cx| {
-                arrived(Incoming::Call(Peer::Outside, Call::ListAgents, tx), cx);
+                arrived(
+                    Incoming::Call(Peer::Outside, Box::new(Call::ListAgents), tx),
+                    cx,
+                );
                 arrived(Incoming::Open(Forwarded { path }), cx);
             })
         });
@@ -203,7 +206,12 @@ mod tests {
         assert!(held(cx), "the folder opened once it is up");
         let (tx, mut late) = futures::channel::oneshot::channel();
         cx.update(|_, cx| {
-            cx.defer(move |cx| arrived(Incoming::Call(Peer::Outside, Call::ListAgents, tx), cx))
+            cx.defer(move |cx| {
+                arrived(
+                    Incoming::Call(Peer::Outside, Box::new(Call::ListAgents), tx),
+                    cx,
+                )
+            })
         });
         cx.run_until_parked();
         assert!(late.try_recv().unwrap().is_some(), "carried at once");
@@ -274,18 +282,25 @@ mod tests {
             .iter()
             .map(|tool| tool["name"].as_str().unwrap().to_string())
             .collect();
-        for name in [
+        let sessions_only = [
             "open_worker",
             "session_state",
+            "read_worker",
+            "wait_worker",
             "send_prompt",
             "cancel_turn",
             "close_worker",
+            "answer_question",
             "review_verdict",
-        ] {
+        ];
+        for name in sessions_only {
             assert!(!listed.contains(&name.to_string()), "{listed:?}");
         }
         // `review_verdict` is not among the names a schedule may give.
-        assert_eq!(listed.len(), onehand_core::control::tool_names().len() - 5);
+        assert_eq!(
+            listed.len(),
+            onehand_core::control::tool_names().len() - (sessions_only.len() - 1)
+        );
         let call = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
             "params": {"name": "list_agents", "arguments": {}}});
         let reply = ask(&mut stream, call);

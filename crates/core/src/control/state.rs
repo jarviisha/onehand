@@ -50,6 +50,26 @@ pub fn state(chat: &Chat, held: &Held) -> String {
     lines.join("\n")
 }
 
+/// How much of a worker's reply `read_worker` hands back, in characters.
+pub const READ_CAP: usize = 8_000;
+
+/// What the worker said last in its turn, at most `max` characters of it,
+/// under a line saying which turn and how it stands, in `state`'s words.
+pub fn reply(chat: &Chat, held: &Held, max: usize) -> String {
+    let lost = held.unended && chat.prompts_sent == 0;
+    let turn = match held.turn {
+        Some(n) => format!("turn: {n} {}", turn(chat, lost)),
+        None => "turn: none".to_string(),
+    };
+    match chat.answer_tail(max) {
+        None => format!("{turn}\n\nno reply yet"),
+        Some(text) if text.starts_with('…') => {
+            format!("{turn}\ncut: the last {max} characters at most\n\n{text}")
+        }
+        Some(text) => format!("{turn}\n\n{text}"),
+    }
+}
+
 const OWN: &str = "the agent's own";
 
 fn link(chat: &Chat) -> &'static str {

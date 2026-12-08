@@ -11,7 +11,7 @@
 //! taken the worker, or a turn begun, while the model was picked.
 
 use super::super::open::{self, Step};
-use super::super::turns;
+use super::super::turns::{self, When};
 use super::{ControlDrive, Effect, Sending, OPEN_DEADLINE};
 use crate::chat::Chat;
 
@@ -28,15 +28,15 @@ pub(super) struct Turning {
 
 impl ControlDrive {
     /// The lead's `send_prompt` of turn `turn`, `text`, to worker `uid`,
-    /// which the lead names `session`, on `model` when one is named, the
-    /// worker's chat being `chat` (`None` while it has none yet, still
-    /// connecting).
+    /// which the lead names `session`, as `when` asks, on `model` when one
+    /// is named, the worker's chat being `chat` (`None` while it has none
+    /// yet, still connecting).
     #[must_use = "its effects are to be carried"]
     pub fn send_prompt(
         &mut self,
         uid: u64,
         session: &str,
-        turn: u64,
+        (turn, when): (u64, When),
         text: &str,
         model: Option<String>,
         chat: Option<&Chat>,
@@ -51,7 +51,7 @@ impl ControlDrive {
         };
         // A chat still connecting refuses the turn in the composer's words.
         let connecting = Chat::default();
-        let send = match turns::send(chat.unwrap_or(&connecting), &last, turn, text) {
+        let send = match turns::send_when(chat.unwrap_or(&connecting), &last, turn, text, when) {
             Ok(send) => send,
             Err(why) => return said(Err(why)),
         };
@@ -60,6 +60,7 @@ impl ControlDrive {
         }
         match (send, model) {
             (turns::Send::AlreadySent(turn), _) => said(Ok(format!("turn {turn} already sent"))),
+            (turns::Send::Queue, model) => self.queue(uid, turn, text, model, when, last.turn),
             (turns::Send::Go, None) => (
                 Sending::Later,
                 vec![Effect::Send {
@@ -159,8 +160,13 @@ impl ControlDrive {
     }
 
     /// Every turn waiting on a model for `lead`'s workers is refused with
-    /// `why`: its lead went, or its tools did.
+    /// `why`, and every turn queued for them dropped: its lead went, or its
+    /// tools did.
     pub(super) fn turns_of_lead_ended(&mut self, lead: u64, why: &str) -> Vec<Effect> {
+        // A turn it queued goes nowhere either, unsaid: nobody listens.
+        let workers = &self.workers;
+        self.queued
+            .retain(|uid, _| workers.get(uid).is_none_or(|r| r.lead != lead));
         let uids: Vec<u64> = self
             .turning
             .keys()
@@ -194,6 +200,8 @@ impl ControlDrive {
         match turns::send(chat, &last, turn, &text) {
             Ok(turns::Send::Go) => Effect::Send { uid, turn, text },
             Ok(turns::Send::AlreadySent(turn)) => answer(Ok(format!("turn {turn} already sent"))),
+            // Sent now, as it was asked, never queued: a turn runs.
+            Ok(turns::Send::Queue) => answer(Err("a turn is running".to_string())),
             Err(why) => answer(Err(why)),
         }
     }

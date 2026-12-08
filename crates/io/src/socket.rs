@@ -38,8 +38,9 @@ const CLOSING: &str = "onehand is closing";
 pub enum Incoming {
     /// A second launch's folder, or only a window to raise.
     Open(Forwarded),
-    /// A tool's call, who made it, and where its answer goes.
-    Call(Peer, Call, oneshot::Sender<Result<String, String>>),
+    /// A tool's call, who made it, and where its answer goes; the call
+    /// boxed, as it is many times the other variants' size.
+    Call(Peer, Box<Call>, oneshot::Sender<Result<String, String>>),
     /// A routed run ended, or a host's standing changed during one.
     Routed,
 }
@@ -240,7 +241,7 @@ async fn converse(
             Handled::Perform { id, call } => {
                 let peer = conn.peer().cloned().unwrap_or(Peer::Outside);
                 let (answer, answered) = oneshot::channel();
-                let outcome = match tx.unbounded_send(Incoming::Call(peer, *call, answer)) {
+                let outcome = match tx.unbounded_send(Incoming::Call(peer, call, answer)) {
                     Ok(()) => answered.await.unwrap_or_else(|_| Err(CLOSING.to_string())),
                     Err(_) => Err(CLOSING.to_string()),
                 };

@@ -1,6 +1,9 @@
 use super::*;
 use crate::chat::model::Link;
+use crate::chat::Permissions;
 use crate::control::kept::{KeptClosed, KeptWorker};
+use crate::control::turns::When;
+use crate::control::workers::{Cut, Isolation, Target};
 use crate::worktree::occupants::Occupants;
 
 fn asked(prompt: &str) -> Open {
@@ -14,6 +17,8 @@ fn asked(prompt: &str) -> Open {
         turn: Some(1),
         model: None,
         name: None,
+        isolation: Isolation::Folder,
+        permissions: None,
         back: None,
     }
 }
@@ -30,6 +35,7 @@ fn resolved() -> Resolved {
         dirs: Vec::new(),
         occupants: Occupants::None,
         canonical: vec![(PathBuf::from("/repo"), PathBuf::from("/repo"))],
+        cut: None,
     }
 }
 
@@ -82,6 +88,9 @@ fn shown(fx: &[Effect]) -> Vec<String> {
             Effect::Send { uid, turn, text } => format!("Send {uid} {turn} {text}"),
             Effect::TurnAnswer { uid, outcome } => format!("TurnAnswer {uid} {outcome:?}"),
             Effect::Note { lead, text } => format!("Note {lead} {text}"),
+            Effect::RemoveCut { cut } => format!("RemoveCut {}", cut.branch),
+            Effect::Cancel { uid } => format!("Cancel {uid}"),
+            Effect::WaitAnswer { uid, timed_out } => format!("WaitAnswer {uid} {timed_out:?}"),
             Effect::Keep { lead, kept, .. } => {
                 format!("Keep {lead} {} {}", kept.workers.len(), kept.closed.len())
             }
@@ -100,7 +109,7 @@ fn standing(standing: Standing) -> String {
 
 /// A drive whose lead 1's open of `r1` started worker 7: its key.
 fn up(drive: &mut ControlDrive) -> Key {
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let fx = drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
@@ -143,7 +152,10 @@ fn answer(fx: &[Effect]) -> Option<&Result<String, String>> {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -209,7 +221,7 @@ fn a_worker_up_is_given_its_prompt_then_answered() {
         }]
     );
     // The same request again answers the same, opening nothing.
-    let again = match drive.open_worker(asked("go"), &projects()) {
+    let again = match drive.open_worker(asked("go"), &projects(), Permissions::Bypass) {
         Ok(Begun::Said(again)) => again,
         Ok(Begun::Resolve { key, .. }) => panic!("opened again: {key:?}"),
         Err(why) => panic!("refused: {why}"),
@@ -233,7 +245,7 @@ fn a_prompt_not_taken_leaves_nothing_behind() {
         Some(&Err("the prompt was not accepted".into()))
     );
     assert!(drive.workers_of(1).is_empty());
-    resolves(drive.open_worker(asked("go"), &projects()));
+    resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
 }
 
 /// A lead switched off or closed abandons its opens at once.
@@ -276,7 +288,7 @@ fn a_wake_without_its_lead_fails() {
 #[test]
 fn an_open_past_its_deadline_fails_once() {
     let mut drive = lead_on();
-    let (key, fx) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, fx) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let token = match fx[..] {
         [Effect::Arm { token, wait }] => {
             assert_eq!(wait, OPEN_DEADLINE);
@@ -296,7 +308,10 @@ fn an_open_past_its_deadline_fails_once() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
     };
     drive.handle(Input::Resolved {
         key: key.clone(),
@@ -320,7 +335,7 @@ fn an_open_past_its_deadline_fails_once() {
 #[test]
 fn a_folder_in_use_or_a_full_cap_refuses() {
     let mut drive = lead_on();
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let busy = World {
         counts: vec![(PathBuf::from("/repo"), 1)],
         ..world()
@@ -333,7 +348,7 @@ fn a_folder_in_use_or_a_full_cap_refuses() {
     assert!(answer(&fx).is_some_and(|o| o.as_ref().unwrap_err().contains("already has a session")));
 
     // A failed request opens afresh.
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let full = World {
         opened: (2..6).map(|uid| (uid, PathBuf::from("/x"))).collect(),
         ..world()
@@ -345,7 +360,7 @@ fn a_folder_in_use_or_a_full_cap_refuses() {
     });
     assert!(answer(&fx).is_some_and(|o| o.as_ref().unwrap_err().contains("4 sessions open")));
     // The folder was given back.
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let fx = drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
@@ -360,7 +375,9 @@ fn a_prompt_and_its_turn_go_together() {
     let mut drive = lead_on();
     let mut open = asked("go");
     open.turn = None;
-    assert!(drive.open_worker(open, &projects()).is_err());
+    assert!(drive
+        .open_worker(open, &projects(), Permissions::Bypass)
+        .is_err());
 }
 
 /// Standing, read on every message.
@@ -525,7 +542,10 @@ fn kept(fx: &[Effect], lead: u64) -> Option<&Kept> {
         | Effect::Changed
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -560,6 +580,8 @@ fn said_as(
         busy,
         waiting: false,
         lost: false,
+        asking: None,
+        tail: None,
         dir: Some(PathBuf::from(format!("/store/{id}"))),
     })
 }
@@ -859,7 +881,10 @@ fn a_model_pick_that_never_answers_runs_out() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => panic!("{fx:?}"),
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => panic!("{fx:?}"),
     };
     woke_on(&mut drive, &on_model("weak"));
     assert_eq!(
@@ -887,6 +912,7 @@ fn kept_one(person: bool) -> Kept {
             text: Some("go on".into()),
             person,
             unended: false,
+            cut: None,
         }],
         closed: vec![KeptClosed {
             handle: "w-00000000000000000000000000000002".into(),
@@ -935,7 +961,10 @@ fn came_back(drive: &mut ControlDrive, kept: Kept) -> Vec<Effect> {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     });
     assert_eq!(
         resume,
@@ -964,7 +993,7 @@ fn a_kept_worker_comes_back_under_its_lead() {
     assert_eq!(drive.held(9).unwrap().dirs, [PathBuf::from("/x")]);
     // It counts under its lead and holds its folder again.
     assert_eq!(drive.opened_by(1), [9]);
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     drive.switch(1, true);
     let live = World {
         live: vec![1, 9],
@@ -1072,7 +1101,7 @@ fn closed_records_read_closed_after_back() {
 fn a_lead_with_workers_leads_workers() {
     let mut drive = lead_on();
     assert!(!drive.leads_workers(1));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     assert!(drive.leads_workers(1), "opening one");
     drive.handle(Input::Resolved {
         key,
@@ -1082,7 +1111,7 @@ fn a_lead_with_workers_leads_workers() {
     let mut drive = lead_on();
     begun(&mut drive);
     assert!(drive.leads_workers(1));
-    assert!(!drive.leads_workers(7), "a worker leads nothing");
+    assert!(!drive.leads_workers(7), "a worker with none leads none");
     let _ = drive.forget(7);
     assert!(!drive.leads_workers(1), "its one worker closed");
 }
@@ -1175,7 +1204,10 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
             | Effect::Changed
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
-            | Effect::Note { .. } => None,
+            | Effect::Note { .. }
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => None,
         })
         .collect();
     assert_eq!(keeps.len(), 1, "{fx:?}");
@@ -1239,7 +1271,7 @@ fn a_turn_waiting_on_its_model_refuses_another() {
 fn a_worker_coming_back_counts_under_its_leads_cap() {
     let mut drive = lead_on();
     let _back = coming_back(&mut drive, kept_one(false));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     let three = World {
         opened: (2..5).map(|uid| (uid, PathBuf::from("/x"))).collect(),
         ..world()
@@ -1290,7 +1322,10 @@ fn a_late_start_of_a_coming_back_that_failed_drops_its_project() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     });
     assert_eq!(root, Some(PathBuf::from("/repo")));
 }
@@ -1430,7 +1465,7 @@ fn an_opening_worker_lists_after_the_older_ones() {
     let mut second = asked("more");
     second.request = "r2".into();
     second.project = "repo".into();
-    let (key, _) = resolves(drive.open_worker(second, &projects()));
+    let (key, _) = resolves(drive.open_worker(second, &projects(), Permissions::Bypass));
     let other = Resolved {
         folder: PathBuf::from("/other"),
         ..resolved()
@@ -1452,7 +1487,7 @@ fn an_opening_worker_lists_after_the_older_ones() {
 fn a_lead_may_not_leave_its_conversation() {
     let mut drive = lead_on();
     assert_eq!(drive.may_leave_conversation(1, false, false), Ok(()));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), Permissions::Bypass));
     assert_eq!(
         drive.may_leave_conversation(1, false, false),
         Err(ResumeRefused::LeadsWorkers),
@@ -1529,7 +1564,14 @@ fn a_conversation_open_anywhere_is_not_resumed_again() {
 fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")));
+    let (sending, fx) = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Now),
+        "next",
+        None,
+        Some(&on_model("weak")),
+    );
     assert_eq!(sending, Sending::Later);
     assert_eq!(shown(&fx), ["Send 7 2 next"]);
     let fx = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
@@ -1543,11 +1585,18 @@ fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
 fn a_turn_sent_again_is_said_and_sends_nothing() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")));
+    let _ = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Now),
+        "next",
+        None,
+        Some(&on_model("weak")),
+    );
     let _ = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
     let mut chat = connected();
     chat.prompts_sent = 2;
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&chat));
+    let (sending, fx) = drive.send_prompt(7, "w", (2, When::Now), "next", None, Some(&chat));
     assert_eq!(sending, Sending::Said(Ok("turn 2 already sent".into())));
     assert!(fx.is_empty());
 }
@@ -1556,10 +1605,10 @@ fn a_turn_sent_again_is_said_and_sends_nothing() {
 fn a_turn_to_a_worker_still_connecting_is_refused() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, None);
+    let (sending, fx) = drive.send_prompt(7, "w", (2, When::Now), "next", None, None);
     assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
     assert!(fx.is_empty());
-    let (sending, fx) = drive.send_prompt(7, "w", 1, "go", None, None);
+    let (sending, fx) = drive.send_prompt(7, "w", (1, When::Now), "go", None, None);
     assert_eq!(sending, Sending::Said(Err("w is still connecting".into())));
     assert!(fx.is_empty());
 }
@@ -1571,7 +1620,7 @@ fn a_turn_with_a_model_waits_on_it() {
     let (sending, fx) = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Now),
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
@@ -1580,7 +1629,14 @@ fn a_turn_with_a_model_waits_on_it() {
     let shown = shown(&fx);
     assert_eq!(shown[0], "Watch 7");
     assert!(shown[1].starts_with("Arm "), "{shown:?}");
-    let (sending, _) = drive.send_prompt(7, "w", 3, "other", None, Some(&on_model("weak")));
+    let (sending, _) = drive.send_prompt(
+        7,
+        "w",
+        (3, When::Now),
+        "other",
+        None,
+        Some(&on_model("weak")),
+    );
     assert_eq!(
         sending,
         Sending::Said(Err("turn 2 is waiting on its model pick".into()))
@@ -1594,7 +1650,7 @@ fn a_turn_waiting_on_its_model_is_checked_again_before_it_goes() {
     let _ = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Now),
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
@@ -1650,7 +1706,10 @@ fn keep_at(fx: &[Effect], lead: u64) -> Option<(PathBuf, Option<PathBuf>, bool)>
         | Effect::Changed
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -1814,7 +1873,7 @@ fn a_worker_on_an_unrecorded_worktree_names_the_project_it_was_placed_in() {
         project: "/repo".into(),
         ..asked("go")
     };
-    let (key, _) = resolves(drive.open_worker(open, &[]));
+    let (key, _) = resolves(drive.open_worker(open, &[], Permissions::Bypass));
     drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
@@ -1858,7 +1917,10 @@ fn notes(fx: &[Effect]) -> Vec<(u64, String)> {
             | Effect::Changed
             | Effect::Keep { .. }
             | Effect::Send { .. }
-            | Effect::TurnAnswer { .. } => None,
+            | Effect::TurnAnswer { .. }
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => None,
         })
         .collect()
 }
@@ -1873,6 +1935,8 @@ fn said_card(drive: &mut ControlDrive, waiting: bool, lost: bool) -> Vec<Effect>
         busy: false,
         waiting,
         lost,
+        asking: None,
+        tail: None,
         dir: Some(PathBuf::from("/store/c7")),
     })
 }
@@ -1889,6 +1953,7 @@ fn the_lead_is_told_once_its_workers_turn_ends() {
     assert_eq!(told[0].0, 1);
     assert!(told[0].1.starts_with("onehand: worker "), "{told:?}");
     assert!(told[0].1.contains("ended turn"), "{told:?}");
+    assert!(told[0].1.ends_with("with no reply."), "{told:?}");
     assert!(notes(&said_over(&mut drive, 7, "c7", 1, true)).is_empty());
 }
 
@@ -1923,4 +1988,779 @@ fn a_lead_switched_off_or_a_worker_the_person_holds_is_not_told() {
     said_busy(&mut drive, 7, "c7", 2);
     assert!(notes(&said_over(&mut drive, 7, "c7", 2, true)).is_empty());
     assert!(notes(&said_card(&mut drive, true, false)).is_empty());
+}
+
+/// Worker 7 said its turn over, its last message ending as `tail` says.
+fn said_tail(drive: &mut ControlDrive, tail: Option<&str>) -> Vec<(u64, String)> {
+    assert!(notes(&said_busy(drive, 7, "c7", 1)).is_empty());
+    notes(&drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: true,
+        busy: false,
+        waiting: false,
+        lost: false,
+        asking: None,
+        tail: tail.map(str::to_string),
+        dir: Some(PathBuf::from("/store/c7")),
+    }))
+}
+
+/// **The turn-end note says what the worker answered**, its last lines
+/// quoted, so a lead often needs no `read_worker` at all.
+#[test]
+fn a_turn_end_note_carries_the_replys_tail() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, Some("done: 3 files\nall tests pass"));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].1.ends_with(
+            "ended turn 1:\n> done: 3 files\n> all tests pass\nRead all of it with read_worker."
+        ),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_turn_end_with_no_reply_says_so() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, None);
+    assert!(
+        told[0].1.ends_with("ended turn 1 with no reply."),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_tail_cut_says_where() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, Some("…the end"));
+    assert!(told[0].1.contains(":\n> …the end\n"), "{told:?}");
+}
+
+const BRANCH: &str = "onehand/worker-0123abcd";
+
+fn asked_cut() -> Open {
+    Open {
+        isolation: Isolation::Worktree,
+        ..asked("go")
+    }
+}
+
+/// What reading a cut open's folder found: the worktree cut for it.
+fn resolved_cut() -> Resolved {
+    Resolved {
+        folder: PathBuf::from("/repo-w"),
+        root: PathBuf::from("/repo-w"),
+        same: Vec::new(),
+        cut: Some(Box::new(Cut {
+            repo: PathBuf::from("/repo"),
+            folder: PathBuf::from("/repo-w"),
+            branch: BRANCH.into(),
+        })),
+        ..resolved()
+    }
+}
+
+/// A drive whose lead 1's cut open of `r1` started worker 7: its key.
+fn up_cut(drive: &mut ControlDrive) -> Key {
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), Permissions::Bypass));
+    let fx = drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    assert_eq!(shown(&fx), ["Start repo-w"]);
+    drive.handle(Input::Started {
+        key: key.clone(),
+        started: Ok(7),
+    });
+    key
+}
+
+/// **A worktree open cuts from a project of the window**, on a branch of
+/// onehand's naming, minted fresh for each open.
+#[test]
+fn a_worktree_open_cuts_from_its_project() {
+    let mut drive = lead_on();
+    let target = match drive.open_worker(asked_cut(), &projects(), Permissions::Bypass) {
+        Ok(Begun::Resolve { target, .. }) => target,
+        Ok(Begun::Said(said)) => panic!("said: {said}"),
+        Err(why) => panic!("refused: {why}"),
+    };
+    let Target::Cut { project, branch } = target else {
+        panic!("not cut");
+    };
+    assert_eq!(project, PathBuf::from("/repo"));
+    assert!(branch.starts_with("onehand/worker-"), "{branch}");
+    assert_eq!(branch.len(), "onehand/worker-".len() + 8, "{branch}");
+}
+
+#[test]
+fn a_worktree_open_names_a_project_of_the_window() {
+    let mut drive = lead_on();
+    let open = Open {
+        project: "/elsewhere".into(),
+        ..asked_cut()
+    };
+    let Err(why) = drive.open_worker(open, &projects(), Permissions::Bypass) else {
+        panic!("opened");
+    };
+    assert_eq!(why, "a worktree is cut from a project of the window");
+}
+
+#[test]
+fn a_worktree_open_answers_its_branch() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Sent)),
+    });
+    let said = answer(&fx).unwrap().as_ref().unwrap();
+    assert!(said.contains(&format!("\nbranch: {BRANCH}\n")), "{said}");
+    assert_eq!(drive.cut_of(7).map(|cut| cut.branch.as_str()), Some(BRANCH));
+}
+
+/// **A failed open leaves no worktree behind**: what it cut goes after its
+/// session, whatever step it failed at.
+#[test]
+fn a_failed_worktree_open_removes_its_cut() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Queued)),
+    });
+    let shown = shown(&fx);
+    let drop = shown.iter().position(|e| e == "Drop 7 true");
+    let removed = shown
+        .iter()
+        .position(|e| *e == format!("RemoveCut {BRANCH}"));
+    assert!(drop.is_some() && removed > drop, "{shown:?}");
+    assert_eq!(drive.cut_of(7), None);
+}
+
+#[test]
+fn a_worktree_open_refused_once_cut_removes_it() {
+    let mut drive = lead_on();
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), Permissions::Bypass));
+    let full = World {
+        lead_here: false,
+        ..world()
+    };
+    let fx = drive.handle(Input::Resolved {
+        key,
+        resolved: Ok(resolved_cut()),
+        world: full,
+    });
+    assert!(
+        shown(&fx).contains(&format!("RemoveCut {BRANCH}")),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn a_cut_landing_after_its_open_failed_is_removed() {
+    let mut drive = lead_on();
+    let (key, fx) = resolves(drive.open_worker(asked_cut(), &projects(), Permissions::Bypass));
+    let Some(Effect::Arm { token, .. }) = fx.first() else {
+        panic!("{fx:?}");
+    };
+    drive.handle(Input::Elapsed { token: *token });
+    let fx = drive.handle(Input::Resolved {
+        key,
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    assert_eq!(shown(&fx), [format!("RemoveCut {BRANCH}")]);
+}
+
+#[test]
+fn a_cut_whose_start_lands_late_is_removed_after_its_session() {
+    let mut drive = lead_on();
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), Permissions::Bypass));
+    drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    drive.switch(1, false);
+    let fx = drive.handle(Input::Started {
+        key,
+        started: Ok(7),
+    });
+    assert_eq!(
+        shown(&fx),
+        ["Drop 7 true".to_string(), format!("RemoveCut {BRANCH}")]
+    );
+}
+
+#[test]
+fn a_folder_open_cuts_nothing() {
+    let mut drive = lead_on();
+    up(&mut drive);
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Queued)),
+    });
+    assert!(
+        !shown(&fx).iter().any(|e| e.starts_with("RemoveCut")),
+        "{fx:?}"
+    );
+    assert_eq!(drive.cut_of(7), None);
+}
+
+/// **What was cut outlives a restart**: kept with its worker, it comes back
+/// with it, so `close_worker` can still remove it.
+#[test]
+fn a_cut_survives_a_restart() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Sent)),
+    });
+    let fx = said_conversation(&mut drive, 7, "c7", 1);
+    let kept = kept(&fx, 1).expect("kept").clone();
+    assert_eq!(
+        kept.workers[0].cut.as_ref().map(|cut| cut.branch.as_str()),
+        Some(BRANCH)
+    );
+    let mut later = lead_kept();
+    let key = match later.back(1, kept, &projects()).into_iter().next() {
+        Some(Begun::Resolve { key, .. }) => key,
+        Some(Begun::Said(said)) => panic!("said: {said}"),
+        None => panic!("nothing comes back"),
+    };
+    // Read again as the worktree it is: nothing is cut for a worker coming
+    // back.
+    later.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(Resolved {
+            cut: None,
+            ..resolved_cut()
+        }),
+        world: world(),
+    });
+    later.handle(Input::Started {
+        key,
+        started: Ok(9),
+    });
+    assert_eq!(later.cut_of(9).map(|cut| cut.branch.as_str()), Some(BRANCH));
+}
+
+/// Lead 1's worker 7, its turn 1 running: the chat it runs on.
+fn busy_worker(drive: &mut ControlDrive) -> Chat {
+    begun(drive);
+    said_busy(drive, 7, "c7", 1);
+    let mut chat = connected();
+    chat.busy = true;
+    chat.prompts_sent = 1;
+    chat
+}
+
+fn queue(drive: &mut ControlDrive, chat: &Chat, turn: u64, when: When) -> (Sending, Vec<String>) {
+    let (sending, fx) = drive.send_prompt(7, "w", (turn, when), "next", None, Some(chat));
+    (sending, shown(&fx))
+}
+
+/// **A turn queued goes once the running one ends**, answered at once.
+#[test]
+fn a_queued_turn_goes_when_the_turn_ends() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, fx) = queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(sending, Sending::Said(Ok("turn 2 queued".into())));
+    assert!(fx.is_empty(), "{fx:?}");
+    let (again, _) = queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(again, Sending::Said(Ok("turn 2 queued".into())), "a retry");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"Send 7 2 next".to_string()), "{fx:?}");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(
+        !fx.iter().any(|e| e.starts_with("Send")),
+        "sent once: {fx:?}"
+    );
+}
+
+#[test]
+fn a_queue_on_an_idle_worker_sends_at_once() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let (sending, fx) = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Queue),
+        "next",
+        None,
+        Some(&on_model("weak")),
+    );
+    assert_eq!(sending, Sending::Later);
+    assert_eq!(shown(&fx), ["Send 7 2 next"]);
+}
+
+#[test]
+fn a_second_queued_turn_is_refused() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let (sending, _) = queue(&mut drive, &chat, 3, When::Queue);
+    assert_eq!(
+        sending,
+        Sending::Said(Err("turn 2 is queued already".into()))
+    );
+}
+
+/// **A steer stops the running turn**, and its turn goes once it has.
+#[test]
+fn a_steer_cancels_then_sends() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, fx) = queue(&mut drive, &chat, 2, When::Steer);
+    assert_eq!(
+        sending,
+        Sending::Said(Ok("turn 2 queued; turn 1 is being stopped".into()))
+    );
+    assert_eq!(fx, ["Cancel 7"]);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"Send 7 2 next".to_string()), "{fx:?}");
+}
+
+#[test]
+fn a_queued_turn_with_a_model_is_refused() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, _) = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Queue),
+        "next",
+        Some("strong".into()),
+        Some(&chat),
+    );
+    assert_eq!(
+        sending,
+        Sending::Said(Err(
+            "a queued turn names no model: send it once the turn ends".into()
+        ))
+    );
+}
+
+/// **A queued turn that cannot go is told once**: the person took the
+/// worker, and the turn is dropped.
+#[test]
+fn a_queued_turn_dropped_is_told_once() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    // The person prompted it: theirs now.
+    let told = notes(&said_busy(&mut drive, 7, "c7", 2));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0]
+            .1
+            .ends_with("queued turn 2 was not sent: the person holds it now."),
+        "{told:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 2, true));
+    assert!(
+        !fx.iter()
+            .any(|e| e.starts_with("Send") || e.starts_with("Note")),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn a_queued_turn_refused_as_it_goes_is_told() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    said_over(&mut drive, 7, "c7", 1, true);
+    let fx = turn_sent(&mut drive, 7, 2, Some((Intake::Queued, 1)));
+    let told = notes(&fx);
+    assert!(
+        told[0]
+            .1
+            .ends_with("queued turn 2 was not sent: the prompt was not accepted."),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn send_prompt_queue_refused_while_the_person_holds_it() {
+    let mut drive = lead_on();
+    let mut chat = busy_worker(&mut drive);
+    chat.prompts_sent = 2;
+    let (sending, _) = queue(&mut drive, &chat, 2, When::Queue);
+    assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
+}
+
+#[test]
+fn a_queued_turn_of_a_lost_agent_is_dropped_and_told() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let told = notes(&said_card(&mut drive, false, true));
+    assert!(
+        told.iter()
+            .any(|(_, text)| text.ends_with("queued turn 2 was not sent: its agent was lost.")),
+        "{told:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
+}
+
+/// **A question is told as a question**: what it asks and how to answer it,
+/// rather than the card only a person answers.
+#[test]
+fn a_question_note_names_its_options() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let asks = "asks, card 5: Which? Db: A | B. Answer it with answer_question, or leave it to the person.";
+    let told = notes(&drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: true,
+        waiting: true,
+        lost: false,
+        asking: Some(asks.into()),
+        tail: None,
+        dir: Some(PathBuf::from("/store/c7")),
+    }));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.ends_with(&format!(" {asks}")), "{told:?}");
+}
+
+/// Lead 1, at `lead`, opening `open` as `r1`: its worker 7 up, or the
+/// refusal at the call.
+fn up_under(drive: &mut ControlDrive, open: Open, lead: Permissions) -> Result<(), String> {
+    let (key, _) = resolves(Ok(drive.open_worker(open, &projects(), lead)?));
+    drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(resolved()),
+        world: world(),
+    });
+    drive.handle(Input::Started {
+        key,
+        started: Ok(7),
+    });
+    Ok(())
+}
+
+#[test]
+fn a_named_level_past_the_leads_is_refused() {
+    let mut drive = lead_on();
+    let open = Open {
+        permissions: Some(Permissions::Bypass),
+        ..asked("go")
+    };
+    assert_eq!(
+        up_under(&mut drive, open, Permissions::AllowEdits),
+        Err("permissions bypass reach past your own: allow-edits".to_string())
+    );
+}
+
+#[test]
+fn a_lead_at_manual_opens_its_worker_at_manual() {
+    let mut drive = lead_on();
+    up_under(&mut drive, asked("go"), Permissions::Manual).unwrap();
+    let fx = shown(&drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&at_manual()),
+        lead_here: true,
+    }));
+    assert!(
+        fx.iter().any(|e| e.starts_with("Begin 7")),
+        "ready at manual: {fx:?}"
+    );
+}
+
+#[test]
+fn a_lead_names_a_level_within_its_own() {
+    let mut drive = lead_on();
+    let open = Open {
+        permissions: Some(Permissions::Manual),
+        ..asked("go")
+    };
+    up_under(&mut drive, open, Permissions::Bypass).unwrap();
+    let fx = shown(&drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&connected()),
+        lead_here: true,
+    }));
+    assert_eq!(fx, ["Pick 7"], "allow edits lowered to manual");
+}
+
+/// **The person stopping a lead stops the turns it handed out**, and the
+/// turn it queued goes nowhere.
+#[test]
+fn a_lead_stopped_stops_its_workers() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(
+        shown(&drive.handle(Input::LeadStopped { lead: 1 })),
+        ["Cancel 7"]
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "dropped: {fx:?}");
+    assert!(
+        !fx.iter().any(|e| e.contains("queued turn")),
+        "unsaid: {fx:?}"
+    );
+}
+
+#[test]
+fn a_lead_stopped_stops_no_idle_worker_nor_anothers() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    said_over(&mut drive, 7, "c7", 1, true);
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+    said_busy(&mut drive, 7, "c7", 1);
+    assert!(drive.handle(Input::LeadStopped { lead: 2 }).is_empty());
+}
+
+#[test]
+fn a_worker_the_person_holds_is_not_stopped() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    said_busy(&mut drive, 7, "c7", 2);
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+}
+
+#[test]
+fn a_worker_waiting_on_a_card_is_not_stopped() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: true,
+        waiting: true,
+        lost: false,
+        asking: None,
+        tail: None,
+        dir: None,
+    });
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+}
+
+/// Lead 1's worker 7, switched on by the person, with worker 9 of its own
+/// on `/other`, up and running its first turn.
+fn nested(drive: &mut ControlDrive) {
+    begun(drive);
+    said_over(drive, 7, "c7", 1, true);
+    drive.switch(7, true);
+    let open = Open {
+        lead: 7,
+        project: "other".into(),
+        request: "r9".into(),
+        ..asked("go")
+    };
+    let projects = [
+        crate::control::Named::new("repo", "/repo"),
+        crate::control::Named::new("other", "/other"),
+    ];
+    let (key, _) = resolves(drive.open_worker(open, &projects, Permissions::Bypass));
+    let other = PathBuf::from("/other");
+    drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(Resolved {
+            folder: other.clone(),
+            root: other.clone(),
+            same: vec![other.clone()],
+            canonical: vec![(other.clone(), other.clone())],
+            ..resolved()
+        }),
+        world: World {
+            counts: vec![(other, 0)],
+            live: vec![1, 7],
+            ..world()
+        },
+    });
+    drive.handle(Input::Started {
+        key,
+        started: Ok(9),
+    });
+    drive.handle(Input::Woke {
+        uid: 9,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    drive.handle(Input::Begun {
+        uid: 9,
+        facts: facts(Some(Intake::Sent)),
+    });
+    said_busy(drive, 9, "c9", 1);
+}
+
+#[test]
+fn a_worker_leads_one_level_down() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(drive.lead_of(9), Some(7));
+    assert!(drive.leads_workers(7));
+}
+
+#[test]
+fn a_second_level_worker_leads_nothing() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    drive.switch(9, true);
+    let open = Open {
+        lead: 9,
+        request: "r11".into(),
+        ..asked("go")
+    };
+    let Err(why) = drive.open_worker(open, &projects(), Permissions::Bypass) else {
+        panic!("a worker two deep must not lead");
+    };
+    assert_eq!(
+        why,
+        "you are a worker's worker: you open no workers of your own"
+    );
+}
+
+#[test]
+fn a_worker_leading_others_closes_after_them() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(
+        drive.closes_alone(7),
+        Err("it leads workers still open; close them first".to_string())
+    );
+    assert_eq!(drive.closes_alone(9), Ok(()));
+    assert_eq!(drive.close_all(1), [9, 7, 1], "the deepest first");
+}
+
+#[test]
+fn a_stop_reaches_two_levels() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(
+        shown(&drive.handle(Input::LeadStopped { lead: 1 })),
+        ["Cancel 9"]
+    );
+}
+
+/// **A wait answers once the worker's turn ends**, and only once.
+#[test]
+fn a_wait_answers_when_the_turn_ends() {
+    let mut drive = lead_on();
+    busy_worker(&mut drive);
+    let fx = shown(&drive.wait(7, 30).unwrap());
+    assert!(
+        fx[0].starts_with("Arm ") && fx[0].ends_with(" 30s"),
+        "{fx:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"WaitAnswer 7 None".to_string()), "{fx:?}");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("WaitAnswer")), "{fx:?}");
+}
+
+/// Lead 1's worker 7 running, waited on for 30 seconds: the wait's token.
+fn waited(drive: &mut ControlDrive) -> u64 {
+    busy_worker(drive);
+    match drive.wait(7, 30).unwrap()[..] {
+        [Effect::Arm { token, .. }] => token,
+        ref fx => panic!("{:?}", shown(fx)),
+    }
+}
+
+#[test]
+fn a_wait_answers_still_running_at_its_time() {
+    let mut drive = lead_on();
+    let token = waited(&mut drive);
+    assert_eq!(
+        shown(&drive.handle(Input::Elapsed { token })),
+        ["WaitAnswer 7 Some(30)"]
+    );
+    assert!(drive.handle(Input::Elapsed { token }).is_empty(), "once");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("WaitAnswer")), "{fx:?}");
+}
+
+#[test]
+fn a_second_wait_is_refused() {
+    let mut drive = lead_on();
+    waited(&mut drive);
+    assert_eq!(
+        drive.wait(7, 10).unwrap_err(),
+        "a wait for it is running already"
+    );
+}
+
+#[test]
+fn a_wait_answers_when_its_agent_is_lost() {
+    let mut drive = lead_on();
+    waited(&mut drive);
+    let fx = drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: false,
+        waiting: false,
+        lost: true,
+        asking: None,
+        tail: None,
+        dir: None,
+    });
+    assert!(
+        shown(&fx).contains(&"WaitAnswer 7 None".to_string()),
+        "{:?}",
+        shown(&fx)
+    );
+}
+
+/// **A wait on a worker that closes is answered then**, not at its time.
+#[test]
+fn a_wait_answers_when_its_worker_closes() {
+    let mut drive = lead_on();
+    let token = waited(&mut drive);
+    let fx = shown(&drive.forget(7));
+    assert!(fx.contains(&"WaitAnswer 7 None".to_string()), "{fx:?}");
+    assert!(drive.handle(Input::Elapsed { token }).is_empty(), "once");
+}
+
+/// **A turn queued goes nowhere once its lead stops listening**: its tools
+/// switched off, or the lead closed alone.
+#[test]
+fn a_queued_turn_is_dropped_when_its_lead_is_switched_off() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    drive.switch(1, false);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
+}
+
+#[test]
+fn a_queued_turn_is_dropped_when_its_lead_is_closed_alone() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let _ = drive.forget(1);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
 }

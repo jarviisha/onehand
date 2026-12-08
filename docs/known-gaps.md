@@ -139,8 +139,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **News a lead was not listening for is not told later.** A card that started waiting, or a turn
   that ended, while the lead's tools were off or the person held the worker is not told once the
   lead takes it back; `session_state` still says it.
-- **No tool answers a card, permission or approval, and none cuts a worktree**, on purpose, except
-  `review_verdict` ([control.md](control.md)). The cap of four sessions an agent may open holds
+- **No tool answers a permission or approval**, on purpose; a card only by `review_verdict` and a
+  lead's `answer_question` ([control.md](control.md)). Only `open_worker` cuts a worktree, for its worker alone. The cap of four sessions an agent may open holds
   for leads too.
 - **An agent cannot mark an issue's state or leave a note through onehand's tools.**
   `list_issues` only reads.

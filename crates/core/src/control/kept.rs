@@ -47,6 +47,9 @@ pub struct KeptWorker {
     /// before it was kept, which reads it as ended.
     #[serde(default)]
     pub unended: bool,
+    /// The worktree onehand cut for it, when it did: still its to remove.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<super::workers::Cut>,
 }
 
 /// A worker that ended, by its handle.

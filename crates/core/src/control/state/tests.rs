@@ -264,3 +264,55 @@ fn a_turn_ended_before_quit_reads_ended_after_coming_back() {
     assert_eq!(line(&state, "turns"), "sent 3, ended 3");
     assert_eq!(line(&state, "turn"), "none");
 }
+
+fn says(chat: &mut Chat, text: &str) {
+    chat.apply(AcpEvent::AgentChunk {
+        text: text.into(),
+        message: None,
+    });
+}
+
+#[test]
+fn read_worker_answers_the_last_turns_reply() {
+    let (mut chat, _rx, held) = prompted();
+    says(&mut chat, "done: 3 files");
+    ended(&mut chat);
+    assert_eq!(
+        reply(&chat, &held, READ_CAP),
+        "turn: 1 ended\n\ndone: 3 files"
+    );
+}
+
+#[test]
+fn read_worker_says_when_it_cut() {
+    let (mut chat, _rx, held) = prompted();
+    says(&mut chat, &"word ".repeat(READ_CAP / 5 + 10));
+    ended(&mut chat);
+    let said = reply(&chat, &held, READ_CAP);
+    assert!(
+        said.starts_with("turn: 1 ended\ncut: the last 8000 characters at most\n\n…"),
+        "{said}"
+    );
+}
+
+#[test]
+fn read_worker_says_running_and_no_reply_yet() {
+    let (chat, _rx, held) = prompted();
+    assert_eq!(
+        reply(&chat, &held, READ_CAP),
+        "turn: 1 running\n\nno reply yet"
+    );
+}
+
+#[test]
+fn read_worker_before_any_turn_says_none_sent() {
+    let (chat, _rx) = connected();
+    let held = Held {
+        turn: None,
+        sent: 0,
+        dirs: Vec::new(),
+        person: false,
+        unended: false,
+    };
+    assert_eq!(reply(&chat, &held, READ_CAP), "turn: none\n\nno reply yet");
+}

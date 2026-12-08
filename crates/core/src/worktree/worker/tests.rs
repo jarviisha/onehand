@@ -164,3 +164,32 @@ fn a_missing_folder_is_an_error() {
     let _ = std::fs::remove_dir_all(&missing);
     assert!(repo_of_blocking(&missing).is_err());
 }
+
+#[test]
+fn a_cut_branches_off_the_projects_head() {
+    let (main, _) = repo_with_worktree("cut");
+    let made = cut_blocking(&main, "onehand/worker-0123abcd").unwrap();
+    assert_eq!(
+        crate::worktree::head_blocking(&made).unwrap(),
+        crate::worktree::head_blocking(&main).unwrap()
+    );
+    assert_eq!(
+        crate::worktree::current_branch_blocking(&made).unwrap(),
+        "onehand/worker-0123abcd"
+    );
+    assert_eq!(made, std::fs::canonicalize(&made).unwrap());
+}
+
+#[test]
+fn a_cut_refuses_a_branch_that_exists() {
+    let (main, _) = repo_with_worktree("cut-taken");
+    let why = cut_blocking(&main, "w").unwrap_err();
+    assert!(why.contains("w"), "{why}");
+}
+
+#[test]
+fn a_cut_from_no_checkout_is_refused() {
+    let plain = std::env::temp_dir().join(format!("onehand-cut-plain-{}", std::process::id()));
+    std::fs::create_dir_all(&plain).unwrap();
+    assert!(cut_blocking(&plain, "onehand/worker-0123abcd").is_err());
+}

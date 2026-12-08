@@ -151,6 +151,13 @@ pub(crate) fn window_closed(uids: Vec<u64>, cx: &mut App) {
     carry_later(fx, cx);
 }
 
+/// The person stopped session `uid`'s turn: so are the turns it handed its
+/// workers, once the pane that stopped it has let go.
+pub(crate) fn lead_stopped(uid: u64, cx: &mut App) {
+    let fx = drive().handle(onehand_core::control::drive::Input::LeadStopped { lead: uid });
+    carry_later(fx, cx);
+}
+
 /// Carry `fx` once whatever asked has let go of its entities: an open's
 /// failure closes a session and may drop a project.
 fn carry_later(fx: Vec<Effect>, cx: &mut App) {
@@ -446,12 +453,11 @@ fn perform_now(
             Ok(control::listed(lines, "This window has no project"))
         }
         Call::ListAgents => {
-            let agents = &Shared::global(cx).settings.agents;
-            let lines = agents.iter().map(|spec| spec.name.clone()).collect();
-            Ok(control::listed(
-                lines,
-                "No agent is set up; add one in Settings ▸ Agents",
-            ))
+            let settings = &Shared::global(cx).settings;
+            let agents: Vec<_> = (settings.agents.iter())
+                .map(|spec| (spec.name.clone(), settings.facts_of(&spec.name)))
+                .collect();
+            Ok(control::agents_said(&agents))
         }
         Call::ListWorkflows => {
             let lines = crate::workflow::templates(cx)
@@ -553,14 +559,27 @@ fn perform_now(
             Ok(format!("Opened {} in the Workbench", path.display()))
         }
         Call::SessionState { session } => workers::turns::answer(caller, &session, cx),
+        Call::ReadWorker { session } => workers::turns::read(caller, &session, cx),
+        Call::WaitWorker { session, seconds } => {
+            workers::turns::wait(caller, &session, seconds, answer, cx)
+        }
         Call::SendPrompt {
             session,
             text,
             turn,
             model,
-        } => workers::turns::send(caller, &session, &text, turn, model, answer, cx),
+            when,
+        } => workers::turns::send(caller, &session, &text, (turn, when), model, answer, cx),
         Call::CancelTurn { session } => workers::turns::cancel(caller, &session, cx),
-        Call::CloseWorker { session } => workers::turns::close(caller, &session, cx),
+        Call::AnswerQuestion {
+            session,
+            card,
+            answers,
+        } => workers::turns::answer_question(caller, &session, card, &answers, cx),
+        Call::CloseWorker {
+            session,
+            remove_worktree,
+        } => workers::turns::close(caller, &session, remove_worktree, answer, cx),
         // Only the review asked of the calling session itself.
         Call::ReviewVerdict { verdict } => {
             let (uid, _) = caller.ok_or("No review is waiting on this session.")?;
@@ -588,6 +607,8 @@ fn perform_now(
             turn,
             model,
             name,
+            isolation,
+            permissions,
         } => {
             let Some((lead, _)) = caller else {
                 unreachable!("aim refuses open_worker to an outside program");
@@ -603,6 +624,8 @@ fn perform_now(
                     turn,
                     model,
                     name,
+                    isolation,
+                    permissions,
                     back: None,
                 },
                 handle,

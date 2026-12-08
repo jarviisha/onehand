@@ -159,6 +159,7 @@ fn relation(lead: u64) -> Relation {
         unended: false,
         running: false,
         seq: 1,
+        cut: None,
     }
 }
 

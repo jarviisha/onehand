@@ -464,7 +464,7 @@ const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     (".claude/skills/ui-try/SKILL.md", 3),
     ("docs/agents.md", 10),
     ("docs/board.md", 19),
-    ("docs/control.md", 21),
+    ("docs/control.md", 24),
     ("docs/drives.md", 13),
     ("docs/hosts.md", 45),
     ("docs/known-gaps.md", 23),
