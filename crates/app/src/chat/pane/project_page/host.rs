@@ -265,7 +265,25 @@ impl ChatPane {
                 else {
                     return;
                 };
-                project.bypass = Some(set.as_ref().copied().unwrap_or(was));
+                let now = set.as_ref().copied().unwrap_or(was);
+                project.bypass = Some(now);
+                // The folder's open sessions take the switch's level, so
+                // their agents run in its mode.
+                let level = host_level(now);
+                let sessions: Vec<_> = pane
+                    .conversations
+                    .values()
+                    .filter_map(|conversation| conversation.session().cloned())
+                    .filter(|session| {
+                        let session = session.read(cx);
+                        session.on_host && session.chat().root == path
+                    })
+                    .collect();
+                for session in sessions {
+                    session.update(cx, |session, cx| {
+                        session.drive(cx, |chat, _| ((), chat.set_permissions(level)))
+                    });
+                }
                 if let Err(why) = set {
                     onehand_ui::Overlays::toast(
                         window,
@@ -278,6 +296,15 @@ impl ChatPane {
             .map_err(|e| e.to_string())
         })
         .detach();
+    }
+}
+
+/// The level a host's sessions run at under its switch: the host answers
+/// their cards, and their agents run in the level's mode.
+pub(in crate::chat::pane) fn host_level(bypass: bool) -> onehand_core::chat::Permissions {
+    match bypass {
+        true => onehand_core::chat::Permissions::Bypass,
+        false => onehand_core::chat::Permissions::Manual,
     }
 }
 

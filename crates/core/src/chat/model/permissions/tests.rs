@@ -293,6 +293,27 @@ fn a_fresh_session_takes_its_levels_mode_over_the_agents_own() {
     assert_eq!(chat.permissions(), Permissions::AllowEdits);
 }
 
+/// Modes the agent advertises only after it connected still get the level's
+/// mode.
+#[test]
+fn modes_advertised_after_connecting_take_the_levels_mode() {
+    let mut chat = Chat::default();
+    chat.set_native(Some(claude()));
+    chat.set_permissions(Permissions::Bypass);
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    std::mem::forget(rx);
+    chat.apply(AcpEvent::Connected {
+        tx,
+        resumed: false,
+        forkable: false,
+    });
+    chat.apply(modes(&CLAUDE_MODES, "default"));
+    assert_eq!(set_modes(&mut chat), vec!["bypassPermissions".to_string()]);
+    // Advertised again while that pick waits: not sent twice.
+    chat.apply(modes(&CLAUDE_MODES, "default"));
+    assert_eq!(set_modes(&mut chat), Vec::<String>::new());
+}
+
 #[test]
 fn a_level_sets_its_mode_and_still_answers_cards() {
     let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);

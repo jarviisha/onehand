@@ -91,6 +91,8 @@ pub struct PageSend {
     pub staged: Vec<onehand_core::attachment::StagedAttachment>,
     /// What the session answers of its cards by itself.
     pub permissions: onehand_core::chat::Permissions,
+    /// Whether the session plans before it changes anything.
+    pub plan: bool,
     /// The past conversation it continues, when it continues one.
     pub continuing: Option<Continuing>,
 }

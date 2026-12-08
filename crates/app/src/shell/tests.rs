@@ -1035,6 +1035,51 @@ fn the_page_sends_its_projects_permissions(cx: &mut gpui::TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Plan switched on on the page goes with its send, beside its level.
+#[gpui::test]
+fn a_page_send_carries_its_level_and_plan(cx: &mut gpui::TestAppContext) {
+    use crate::chat::pane::ChatPaneEvent;
+    use onehand_core::chat::Permissions;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let spec = crate::shell::rig::nowhere();
+    let dir = crate::shell::rig::folder("page-plan");
+    let (handle, shell, cx) = crate::shell::rig::shell(cx, dir.join("tasks"), vec![spec]);
+    let home = dir.join("p");
+    std::fs::create_dir_all(&home).unwrap();
+    let home = std::fs::canonicalize(home).unwrap();
+    let project = onehand_core::project::Project::new(
+        onehand_core::project::ProjectId::mint(912_778),
+        None,
+        home.clone(),
+    );
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let at = home.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    cx.update(|_, cx| crate::projects::set_permissions(&home, Permissions::Bypass, cx));
+    show_page_of(&shell, &home, cx);
+    let pane = cx.update(|_, cx| shell.read(cx).chat.clone());
+    let heard = Rc::new(Cell::new(None));
+    let into = heard.clone();
+    let _keep = cx.update(|_, cx| {
+        cx.subscribe(&pane, move |_, event: &ChatPaneEvent, _| {
+            if let ChatPaneEvent::StartFromPage(send) = event {
+                into.set(Some((send.permissions, send.plan)));
+            }
+        })
+    });
+    cx.update(|window, cx| {
+        pane.update(cx, |pane, cx| {
+            pane.set_page_plan(true, cx);
+            pane.type_in_composer("go", window, cx);
+            pane.press_send(window, cx);
+        })
+    });
+    assert_eq!(heard.get(), Some((Permissions::Bypass, true)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A past conversation carried onto the page goes with its send, on its own
 /// agent unless another is picked.
 #[gpui::test]

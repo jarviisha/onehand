@@ -204,15 +204,11 @@ impl ChatPane {
         root: &Path,
         cx: &App,
     ) -> onehand_core::chat::Permissions {
-        let here = self
-            .empty
-            .as_ref()
-            .is_some_and(|project| project.host.is_none());
-        match here {
-            true => crate::projects::of(root, cx)
+        match self.empty.as_ref().filter(|project| project.host.is_some()) {
+            None => crate::projects::of(root, cx)
                 .map(|project| project.permissions)
                 .unwrap_or_default(),
-            false => onehand_core::chat::Permissions::Manual,
+            Some(project) => super::project_page::host_level(project.bypass == Some(true)),
         }
     }
 

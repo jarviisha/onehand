@@ -77,6 +77,8 @@ pub(super) struct PageDraft {
     failure: Option<String>,
     /// The past conversation the session is to continue.
     continuing: Option<super::Continuing>,
+    /// Whether the session plans before it changes anything.
+    plan: bool,
 }
 
 impl ChatPane {
@@ -85,6 +87,22 @@ impl ChatPane {
         (self.active.is_none() && self.page.is_none())
             .then(|| self.empty.as_ref().map(|project| project.path.clone()))
             .flatten()
+    }
+
+    /// Whether the page on screen starts its session planning first.
+    pub(crate) fn page_plan(&self) -> bool {
+        self.page_root()
+            .and_then(|root| self.page_drafts.get(&root))
+            .is_some_and(|kept| kept.plan)
+    }
+
+    /// Switch planning first on or off for the page on screen.
+    pub(crate) fn set_page_plan(&mut self, on: bool, cx: &mut Context<Self>) {
+        let Some(root) = self.page_root() else {
+            return;
+        };
+        self.page_drafts.entry(root).or_default().plan = on;
+        cx.notify();
     }
 
     /// Set aside what the composer holds, `draft`, for the page on screen.
@@ -259,6 +277,7 @@ impl ChatPane {
         let kept = self.page_drafts.entry(root.clone()).or_default();
         kept.failure = None;
         let start = kept.start.clone();
+        let plan = kept.plan;
         // What the chips show is what the session gets.
         let picks = self.page_shown_picks(&root, agent.as_deref().unwrap_or_default(), cx);
         let branch = (start == StartIn::NewWorktree).then_some(branch);
@@ -271,6 +290,7 @@ impl ChatPane {
             picks,
             staged,
             permissions,
+            plan,
             continuing,
         }));
     }

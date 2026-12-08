@@ -395,6 +395,11 @@ impl Chat {
                 self.confirm_mode(current.clone());
                 self.current_mode = current;
                 self.modes = available;
+                // Advertised after connecting: the level's mode goes now,
+                // unless one already sent is still to be answered.
+                if !self.pick_waiting(super::MODE_SELECTOR) {
+                    self.send_native();
+                }
             }
             AcpEvent::ModeChanged(id) => {
                 self.confirm_mode(Some(id.clone()));

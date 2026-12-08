@@ -188,7 +188,7 @@ impl Chat {
 
     /// Whether onehand answers this session's cards; a host's session has its
     /// host answer them.
-    pub(crate) fn set_answers_cards(&mut self, answers: bool) {
+    pub fn set_answers_cards(&mut self, answers: bool) {
         self.host_answers = !answers;
     }
 
