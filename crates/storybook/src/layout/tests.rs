@@ -218,3 +218,20 @@ fn the_overview_titles_start_on_the_axis_or_say_why_not(cx: &mut TestAppContext)
         "the fold row's words start at {fold:?}, the named row's at {named:?}"
     );
 }
+
+/// A tree row's close stands at the row's end, past its name's room, as the
+/// shells list draws it, not against the name.
+#[gpui::test]
+fn a_tree_rows_close_stands_at_its_end(cx: &mut TestAppContext) {
+    let (_, cx) = shown(View::Rows, Part::NamedRow, 1600., 3000., cx);
+    let rem = cx.update(|window, _| window.rem_size());
+    let sample = bounds(cx, "rows-Closes-tree_row-sample").expect("no close state");
+    let close = bounds(cx, "rows-Closes-tree_row-close-slot").expect("no close");
+    // The row's fill stands off the sample's end by its gutter and inset.
+    assert!(
+        sample.right() - close.right() <= rem * 1.,
+        "the close ends at {:?}, the row at {:?}",
+        close.right(),
+        sample.right()
+    );
+}

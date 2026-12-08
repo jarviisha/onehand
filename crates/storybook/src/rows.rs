@@ -121,7 +121,7 @@ pub(crate) fn row(
         },
         Part::TreeRow => match case {
             Case::Plain | Case::Picked => tree_row(key.clone(), 0, picked, cx)
-                .child(cut_name(format!("{key}-name"), title))
+                .child(cut_name(format!("{key}-name"), title).flex_1())
                 .into_any_element(),
             Case::Closes => {
                 let group = SharedString::from(format!("{key}-group"));
@@ -129,8 +129,13 @@ pub(crate) fn row(
                 tree_row(key.clone(), 0, false, cx)
                     .group(group.clone())
                     .track_focus(focus)
-                    .child(cut_name(format!("{key}-name"), title))
-                    .child(tree_close(group, focus, close))
+                    .child(cut_name(format!("{key}-name"), title).flex_1())
+                    .child({
+                        let marked = format!("{key}-close-slot");
+                        div()
+                            .debug_selector(move || marked)
+                            .child(tree_close(group, focus, close))
+                    })
                     .into_any_element()
             }
             _ => return None,
