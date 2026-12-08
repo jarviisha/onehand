@@ -26,6 +26,7 @@ mod layout;
 mod layouts;
 mod marks;
 mod matrix;
+mod menus;
 mod rows;
 mod sample;
 mod scenes;

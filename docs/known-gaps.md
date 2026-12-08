@@ -30,7 +30,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   off whatever the desktop asks.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
   row.** The library draws both itself; fixing it means menus of the app's own.
-- **A long menu's scrollbar lies over the ends of its rows**, for the same reason.
+- **A long menu's scrollbar lies over the end of a row's fill**, for the same reason. A row's
+  words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
+  fill under the pointer or the keyboard is the library's and runs on under the scrollbar.
 - **A refused menu row built from the library's rows cannot say why** (*Move up* on a workflow's
   first step). Rows built with `row_menu_items` and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,

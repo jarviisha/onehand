@@ -55,39 +55,23 @@ pub(super) fn workspace_menu(
     recents: Vec<onehand_core::config::recents::Listed>,
     shell: WeakEntity<Shell>,
 ) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
-    move |menu, _, cx| {
-        let detail = crate::theme::meta_ink(cx);
+    move |menu, _, _| {
         let mut menu = menu.item(crate::controls::menu_label("Workspaces"));
-        for listed in recents.iter().take(MENU_CAP) {
+        for (i, listed) in recents.iter().take(MENU_CAP).enumerate() {
             let is_current = current == listed.dir;
-            let label = ellipsize(&listed.name, MAX_LABEL);
-            let unreadable = listed.unreadable.is_some();
             let target = shell.clone();
             let dir = listed.dir.clone();
+            let entry = onehand_ui::menu_entry(("recent-workspace", i), listed.name.clone())
+                .when(listed.unreadable.is_some(), |entry| {
+                    entry.aside("Cannot be read")
+                });
             // The workspace already on screen keeps the library's own row, and so
             // its cursor: it is checked and unpickable, and a pointer over it
             // would promise a press that is refused.
-            let row = move |_: &mut Window, _: &mut App| {
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .min_w_0()
-                    .child(div().flex_none().child(label.clone()))
-                    .when(unreadable, |row| {
-                        row.child(
-                            div()
-                                .flex_none()
-                                .text_xs()
-                                .text_color(detail)
-                                .child("Cannot be read"),
-                        )
-                    })
-            };
             menu = menu.item(
                 match is_current {
-                    true => crate::controls::menu_still(row),
-                    false => crate::controls::menu_row(row),
+                    true => entry.still(),
+                    false => entry.acts(),
                 }
                 .checked(is_current)
                 .still(is_current)

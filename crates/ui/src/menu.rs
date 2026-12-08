@@ -1,10 +1,11 @@
 //! Popup menus a feature crate can draw as the app does: rows that answer the
 //! pointer, and a menu that opens below its trigger.
 
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Action, Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _,
-    InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    Action, Anchor, AnyElement, App, Context, DismissEvent, ElementId, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
 use gpui_component::StyledExt as _;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
@@ -36,10 +37,24 @@ impl std::ops::DerefMut for MenuCx<'_, '_> {
 pub(crate) type Build = Rc<dyn Fn(Menu, &mut Window, &mut MenuCx) -> Menu>;
 
 /// A menu's builder: the rows a menu holds, built when it opens.
+///
+/// **The rows bound a menu's width, and the menu's own bound stays out of
+/// their way.** The library's bound is in pixels, short of the rows at a
+/// larger rem, and a row cannot shrink below what it asks for, so a menu
+/// narrower than its rows has them run past its edge. A right-click menu is
+/// built where no panel's zoom reaches, at the window's rem, while its rows
+/// are drawn at the panel's; so the bound here is the rows' and the library's
+/// slots around them at the largest zoom a panel takes. The library also
+/// reads it to decide which side a submenu opens on, so a submenu opens
+/// towards the window's middle a little early rather than off its edge.
 pub(crate) fn built(
     build: Build,
 ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
-    move |menu, window, cx| build(Menu(menu), window, &mut MenuCx(cx)).0
+    move |menu, window, cx| {
+        let rem = window.rem_size() * crate::zoom::MAX;
+        let menu = menu.max_w(MENU_ROW_MAX.to_pixels(rem) + MENU_CHROME.to_pixels(rem));
+        build(Menu(menu), window, &mut MenuCx(cx)).0
+    }
 }
 
 impl Menu {
@@ -70,16 +85,6 @@ impl Menu {
         Self(self.0.scrollable(scrollable))
     }
 
-    /// At least `width` wide.
-    pub fn min_w(self, width: impl Into<gpui::Pixels>) -> Self {
-        Self(self.0.min_w(width))
-    }
-
-    /// At most `width` wide.
-    pub fn max_w(self, width: impl Into<gpui::Pixels>) -> Self {
-        Self(self.0.max_w(width))
-    }
-
     /// At most `height` tall.
     pub fn max_h(self, height: impl Into<gpui::Pixels>) -> Self {
         Self(self.0.max_h(height))
@@ -96,8 +101,7 @@ impl Menu {
         label: impl Into<SharedString>,
         press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        let label: SharedString = label.into();
-        self.item(menu_row(move |_, cx| removal_words(label.clone(), cx)).on_click(press))
+        self.item(menu_removal(label).on_click(press))
     }
 
     /// A heading in the library's own lettering, a step over the rows.
@@ -251,6 +255,20 @@ impl<T: gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElem
 /// come apart at every size but one.
 const MENU_INSET: gpui::Pixels = px(8.);
 
+/// The widest a menu's row grows, its inset counted: past it, its name is cut.
+///
+/// Wide enough for an issue's number and a title of a few words, or a
+/// session's name, how long ago and its act, uncut; a menu that needs more is
+/// a list that wants a page or a dialog.
+const MENU_ROW_MAX: Rems = rems(28.);
+
+/// What the library draws around a row inside the menu: the menu's own inset
+/// (a quarter rem a side), an icon's or a check's slot before the row (three
+/// quarters and its gap) and a check after it (three quarters and its
+/// margin), with room to spare. The menu's bound is a row's and this, so the
+/// menu never stops short of a row that fits.
+const MENU_CHROME: Rems = rems(3.5);
+
 /// One row of a popup menu that does something, drawn with the pointer.
 ///
 /// The same problem [`crate::action`] solves for buttons, in the one other place the
@@ -275,23 +293,80 @@ const MENU_INSET: gpui::Pixels = px(8.);
 )]
 pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
     MenuRow(PopupMenuItem::element(move |window, cx| {
-        div()
-            .h_flex()
-            .items_center()
-            .w_full()
-            .mx(-MENU_INSET)
-            .px(MENU_INSET)
-            .cursor_pointer()
-            // At the chrome size, as the rows and controls around the menu
-            // are: the library letters every row a step larger.
-            .text_size(crate::tokens::CHROME_TEXT)
-            .child(render(window, cx))
+        row_box().cursor_pointer().child(render(window, cx))
     }))
+}
+
+/// The box a row's content stands in: one line at the chrome size, as the
+/// rows and controls around the menu are (the library letters every row a
+/// step larger), never wider than [`MENU_ROW_MAX`], and free to shrink below
+/// its content, which it clips.
+///
+/// **The bound is on the row, not only on the menu.** The library wraps each
+/// row in boxes that grow to whatever their content asks, and a line of words
+/// asks for its whole length, so a menu bounded alone stops at its edge while
+/// its rows run on past it. Bounded here, a row asks for no more than the
+/// menu gives; inside it, the words that give way ([`worded`], [`menu_entry`]'s
+/// name) are cut on an ellipsis, and anything a caller draws that does not
+/// give way is clipped at the row's end rather than drawn over the menu's
+/// edge.
+///
+/// **It stretches back over the library's inset at both ends**, grown rather
+/// than given the full width: a full width with a negative margin only moves
+/// the box, and left a strip at the row's end outside it, drawing the arrow.
+/// Inside, its content stands off the start by the inset again, and off the
+/// end by the scrollbar's lane ([`crate::tokens::SCROLLBAR_W`]) rather than
+/// the inset: the library lays a scrolling menu's scrollbar over the end of
+/// its rows, so the end of every row's content is kept clear of it. Every menu
+/// keeps the lane, scrolling or not, so a menu that grows long enough to
+/// scroll does not move its rows' ends.
+fn row_box() -> gpui::Div {
+    div()
+        .debug_selector(|| "menu-row".into())
+        .h_flex()
+        .items_center()
+        .flex_1()
+        .min_w_0()
+        .max_w(MENU_ROW_MAX)
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .mx(-MENU_INSET)
+        .pl(MENU_INSET)
+        .pr(crate::tokens::SCROLLBAR_W)
+        .text_size(crate::tokens::CHROME_TEXT)
+}
+
+/// A row's words, named for assistive technology, on one line, giving way
+/// first and cut on an ellipsis where the row's room ends.
+///
+/// No tooltip: these are what a press does, not the name of a thing, and a
+/// row whose words are cut is a row too long for a menu.
+fn worded(label: &SharedString) -> gpui::Stateful<gpui::Div> {
+    said(label)
+        .debug_selector(|| "menu-words".into())
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .child(label.clone())
+}
+
+/// A row that removes or deletes, `label` in the danger ink and cut where
+/// the row's room ends, for a menu built row by row rather than through
+/// [`Menu::removal`]. A removal stands last in its menu.
+pub fn menu_removal(label: impl Into<SharedString>) -> MenuRow {
+    let label = label.into();
+    menu_row(move |_, cx| removal_words(label.clone(), cx))
 }
 
 /// A removal's words, in the danger ink.
 pub(crate) fn removal_words(label: SharedString, cx: &App) -> gpui::Div {
-    div().text_color(crate::status_ink(cx).danger).child(label)
+    div()
+        .debug_selector(|| "menu-words".into())
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .text_color(crate::status_ink(cx).danger)
+        .child(label)
 }
 
 /// A menu row that does not act now: a refusal, or a line that is only
@@ -301,12 +376,8 @@ pub fn menu_still<E: IntoElement>(
     render: impl Fn(&mut Window, &mut App) -> E + 'static,
 ) -> MenuRow {
     MenuRow(
-        PopupMenuItem::element(move |window, cx| {
-            div()
-                .text_size(crate::tokens::CHROME_TEXT)
-                .child(render(window, cx))
-        })
-        .disabled(true),
+        PopupMenuItem::element(move |window, cx| row_box().child(render(window, cx)))
+            .disabled(true),
     )
 }
 
@@ -316,14 +387,9 @@ pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>
     let (label, why) = (label.into(), why.into());
     MenuRow(
         PopupMenuItem::element(move |_, _| {
-            // Grown rather than sized: the menu is as wide as its rows, so a share
-            // of its width resolves to nothing while it is measured.
-            said(&label)
-                .flex_1()
-                .mx(-MENU_INSET)
-                .px(MENU_INSET)
-                .text_size(crate::tokens::CHROME_TEXT)
-                .child(label.clone())
+            row_box()
+                .id(ElementId::Name(format!("refused-{label}").into()))
+                .child(worded(&label))
                 .tooltip(crate::wrapping_tip(why.clone()))
         })
         .disabled(true),
@@ -336,7 +402,7 @@ pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>
 /// [`menu_row`] is for the rows that draw something other than a line of text.
 pub fn menu_item(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
-    menu_row(move |_, _| said(&label).child(label.clone()))
+    menu_row(move |_, _| worded(&label))
 }
 
 /// The box a worded row's words stand in, named for assistive technology.
@@ -356,7 +422,7 @@ fn said(label: &SharedString) -> gpui::Stateful<gpui::Div> {
 /// a row, which the library sets for every row drawn as an element.
 pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
-    menu_still(move |_, _| said(&label).child(label.clone()))
+    menu_still(move |_, _| worded(&label))
 }
 
 /// A worded menu row that runs what a keymap command runs, showing that
@@ -380,7 +446,8 @@ pub fn menu_command(
             .items_center()
             .w_full()
             .gap_3()
-            .child(said(&label).flex_1().child(label.clone()))
+            .min_w_0()
+            .child(worded(&label))
             .children(crate::key_cap_for(action.as_ref(), Some(context), window).map(key_hint))
     })
 }
@@ -393,6 +460,139 @@ pub fn key_hint(key: crate::KeyCap) -> crate::KeyCap {
         .flex_nowrap()
         .border_0()
         .bg(gpui::transparent_white())
+}
+
+/// What leads a [`menu_entry`]: a mark or a number, drawn on each frame.
+type Lead = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// A menu row naming one thing a person picks or acts on: what
+/// [`menu_entry`] makes, turned into a row by [`MenuEntry::acts`] or
+/// [`MenuEntry::still`].
+pub struct MenuEntry {
+    id: ElementId,
+    name: SharedString,
+    lead: Option<Lead>,
+    aside: Option<SharedString>,
+    act: Option<SharedString>,
+    heard: Option<SharedString>,
+}
+
+/// A menu row naming one thing a person picks or acts on, keyed `id`: an
+/// optional lead (a mark, an issue's number), its name, an optional aside in
+/// the meta ink (how long ago, *already open*) and an optional word at its
+/// end for what a press does (*Stop*).
+///
+/// **Only the name gives way.** It is cut where the row's room ends and said
+/// whole in its tooltip, as a cut name always is; the lead, the aside and the
+/// act keep their widths, so a long name never pushes them past the menu's
+/// edge. A row of these is what a menu of sessions, tasks or issues is built
+/// from, rather than a [`menu_row`] that has to get each of those right
+/// itself.
+///
+/// Assistive technology hears its act and its name (*Stop sleep 30*), or
+/// what [`MenuEntry::heard`] gives.
+pub fn menu_entry(id: impl Into<ElementId>, name: impl Into<SharedString>) -> MenuEntry {
+    MenuEntry {
+        id: id.into(),
+        name: name.into(),
+        lead: None,
+        aside: None,
+        act: None,
+        heard: None,
+    }
+}
+
+impl gpui::prelude::FluentBuilder for MenuEntry {}
+
+impl MenuEntry {
+    /// Led by `lead`: a mark in a [`crate::mark_slot`], or an issue's number.
+    pub fn lead<E: IntoElement>(
+        mut self,
+        lead: impl Fn(&mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.lead = Some(Rc::new(move |window, cx| {
+            lead(window, cx).into_any_element()
+        }));
+        self
+    }
+
+    /// With `words` after its name, in the meta ink, or the muted ink of a
+    /// row that does not act.
+    pub fn aside(mut self, words: impl Into<SharedString>) -> Self {
+        self.aside = Some(words.into());
+        self
+    }
+
+    /// Ending on `word`, what a press does.
+    pub fn act(mut self, word: impl Into<SharedString>) -> Self {
+        self.act = Some(word.into());
+        self
+    }
+
+    /// Heard by assistive technology as `words`, where its lead is part of
+    /// what names it (an issue's number before its title).
+    pub fn heard(mut self, words: impl Into<SharedString>) -> Self {
+        self.heard = Some(words.into());
+        self
+    }
+
+    /// A row that acts, as [`menu_row`] draws one.
+    pub fn acts(self) -> MenuRow {
+        menu_row(self.drawn(true))
+    }
+
+    /// A row that does not act now, as [`menu_still`] draws one.
+    pub fn still(self) -> MenuRow {
+        menu_still(self.drawn(false))
+    }
+
+    /// The row's parts. Its aside takes the meta ink only on a row that acts:
+    /// the library sets a still row's words in the muted ink, and the aside in
+    /// the meta ink there would stand out over the name it is beside.
+    fn drawn(self, acting: bool) -> impl Fn(&mut Window, &mut App) -> gpui::Div + 'static {
+        let Self {
+            id,
+            name,
+            lead,
+            aside,
+            act,
+            heard,
+        } = self;
+        let heard = heard.unwrap_or_else(|| match &act {
+            Some(act) => format!("{act} {name}").into(),
+            None => name.clone(),
+        });
+        move |window, cx| {
+            let lead = lead.as_ref().map(|lead| lead(window, cx));
+            let meta = acting.then(|| crate::meta_ink(cx));
+            div()
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .w_full()
+                .min_w_0()
+                .children(lead.map(|lead| div().flex_none().child(lead)))
+                .child(
+                    crate::cut_name(id.clone(), name.clone())
+                        .debug_selector(|| "menu-words".into())
+                        .aria_label(heard.clone())
+                        .flex_1(),
+                )
+                .children(aside.clone().map(|aside| {
+                    div()
+                        .flex_none()
+                        .text_xs()
+                        .when_some(meta, |aside, meta| aside.text_color(meta))
+                        .child(aside)
+                }))
+                .children(act.clone().map(|act| {
+                    div()
+                        .debug_selector(|| "menu-entry-act".into())
+                        .flex_none()
+                        .child(act)
+                }))
+        }
+    }
 }
 
 /// A menu that opens *below* its trigger, left-aligned to it.

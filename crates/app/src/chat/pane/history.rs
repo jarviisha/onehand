@@ -4,10 +4,9 @@
 use super::{ChatPane, ChatPaneEvent, rel_time};
 use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
-use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
+use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
-use onehand_ui::Layout;
 use onehand_ui::Paint;
 use std::path::Path;
 
@@ -259,33 +258,20 @@ impl ChatPane {
                     })),
                     None => menu,
                 };
-                let menu = rows.iter().fold(menu, |menu, row| {
-                    let (title, aside, open) = (row.title.clone(), row.aside.clone(), row.open);
-                    let draw =
-                        move |_: &mut Window, _: &mut App| {
-                            div()
-                                .h_flex()
-                                .items_center()
-                                .gap_3()
-                                .w_full()
-                                .child(div().flex_1().min_w_0().truncate().child(title.clone()))
-                                .child(div().flex_none().text_xs().text_color(muted).child(
-                                    if open {
-                                        SharedString::from("already open")
-                                    } else {
-                                        aside.clone()
-                                    },
-                                ))
-                        };
-                    match open {
+                let menu = rows.iter().enumerate().fold(menu, |menu, (i, row)| {
+                    let entry = onehand_ui::menu_entry(("past-conversation", i), row.title.clone())
+                        .aside(match row.open {
+                            true => SharedString::from("already open"),
+                            false => row.aside.clone(),
+                        });
+                    match row.open {
                         // Already open keeps the library's own cursor with its
                         // refusal, so the pointer stays a promise a row can
                         // keep.
-                        true => menu.item(crate::controls::menu_still(draw)),
+                        true => menu.item(entry.still()),
                         false => {
-                            let item = crate::controls::menu_row(draw);
                             let (start, resume) = (this.clone(), row.resume.clone());
-                            menu.item(item.on_click(move |_, _, cx: &mut App| {
+                            menu.item(entry.acts().on_click(move |_, _, cx: &mut App| {
                                 start.update(cx, |_: &mut Self, cx| {
                                     cx.emit(resume.event());
                                 });
