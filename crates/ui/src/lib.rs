@@ -81,8 +81,9 @@ pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
 pub use menu::{
-    ContextMenu, Menu, MenuBelow, MenuCx, MenuRow, Popup, key_hint, menu_below, menu_command,
-    menu_item, menu_label, menu_refused, menu_row, menu_still, popup, split_action,
+    ContextMenu, Menu, MenuBelow, MenuCx, MenuEntry, MenuRow, Popup, key_hint, menu_below,
+    menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_removal, menu_row,
+    menu_still, popup, split_action,
 };
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};

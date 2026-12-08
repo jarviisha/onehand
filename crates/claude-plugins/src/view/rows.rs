@@ -21,7 +21,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::{Refuses as _, action, menu_below, menu_item, menu_row, status_ink};
+use onehand_ui::{Refuses as _, action, menu_below, menu_item};
 use onehand_workbench::Ask;
 
 impl PluginsView {
@@ -264,7 +264,6 @@ impl PluginsView {
         let ask = self.ask.clone();
         let build = Rc::new(
             move |menu: onehand_ui::Menu, window: &mut Window, cx: &mut onehand_ui::MenuCx| {
-                let danger = status_ink(cx).danger;
                 let mut groups: Vec<Vec<onehand_ui::MenuRow>> = Vec::new();
 
                 // Where it lives.
@@ -337,10 +336,11 @@ impl PluginsView {
                             "Uninstall…".to_string()
                         };
                         let (view, plugin, scope) = (view.clone(), plugin.clone(), *scope);
-                        menu_row(move |_, _| div().text_color(danger).child(label.clone()))
-                            .on_click(move |_, window: &mut Window, cx: &mut App| {
+                        onehand_ui::menu_removal(label).on_click(
+                            move |_, window: &mut Window, cx: &mut App| {
                                 confirm_uninstall(&view, &plugin, scope, window, cx)
-                            })
+                            },
+                        )
                     })
                     .collect();
 

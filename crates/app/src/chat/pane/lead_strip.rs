@@ -5,8 +5,7 @@
 
 use super::{ChatPane, ChatPaneEvent, SessionSignal};
 use crate::control::Worker;
-use gpui::{App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, div};
-use onehand_ui::Layout as _;
+use gpui::{App, Context, IntoElement, SharedString};
 use std::cmp::Ordering;
 
 /// Which of two states is the more urgent, by the signal's own order; no
@@ -118,20 +117,16 @@ impl ChatPane {
                 rows.iter().fold(menu, |menu, (uid, signal, name)| {
                     let (uid, signal, name, pane) = (*uid, *signal, name.clone(), pane.clone());
                     menu.item(
-                        crate::controls::menu_row(move |_, cx| {
-                            div()
-                                .h_flex()
-                                .items_center()
-                                .gap_2()
-                                .w_full()
-                                .child(onehand_ui::mark_slot(crate::rail::status_icon(signal, cx)))
-                                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                        })
-                        .on_click(move |_, _, cx: &mut App| {
-                            _ = pane.update(cx, |_: &mut Self, cx| {
-                                cx.emit(ChatPaneEvent::ShowSession(uid));
-                            });
-                        }),
+                        onehand_ui::menu_entry(("lead-worker", uid as usize), name)
+                            .lead(move |_, cx| {
+                                onehand_ui::mark_slot(crate::rail::status_icon(signal, cx))
+                            })
+                            .acts()
+                            .on_click(move |_, _, cx: &mut App| {
+                                _ = pane.update(cx, |_: &mut Self, cx| {
+                                    cx.emit(ChatPaneEvent::ShowSession(uid));
+                                });
+                            }),
                     )
                 })
             })

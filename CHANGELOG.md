@@ -474,6 +474,12 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A menu's words no longer run past its edge. Each row stays on one line and a long name ends on
+  `…`, said whole in its tooltip; a menu is as wide as its rows need, up to a bound that follows
+  the zoom, so a right-click menu in a zoomed panel holds its rows too. The words at a row's end
+  (a key, *Stop*, how long ago) stand clear of a long menu's scrollbar, and the pointer covers a
+  row to its very end. Recent workspaces' names are cut where the menu ends rather than at 24
+  characters.
 - A Codex session's shell command shows its output and exit code in its card; the card was empty.
 - A shell row's close in the terminal dock no longer stands past the row's fill on a hover:
   it is held at a tree row's control size, clear of the row's edges.

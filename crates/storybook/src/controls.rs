@@ -404,6 +404,12 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
             menus(cx),
             cx,
         ),
+        section(
+            "menu_entry",
+            "Menus under strain, as the app builds them: each row is cut inside its menu, and a menu is as wide as its rows up to its bound",
+            crate::menus::menu_cases(cx),
+            cx,
+        ),
     ];
     page(
         "Controls",

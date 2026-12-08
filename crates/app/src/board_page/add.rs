@@ -3,26 +3,18 @@
 //! picking one adds it to the Backlog through the boards' carrier.
 
 use gpui::{
-    App, InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, rems,
+    App, IntoElement, ParentElement as _, Rems, SharedString, Styled as _, Window, div, rems,
 };
 use onehand_core::board::{Board, addable};
 use onehand_core::connector::Connector;
 use onehand_core::issues::Issues;
 use onehand_core::project::ProjectId;
-use onehand_ui::Layout as _;
 use onehand_ui::{Quiet as _, Refuses as _, Short as _};
 
 /// How many issues the menu lists before it says how many more there are:
 /// a menu is scanned, not searched, and an issue past these is added from
 /// the issue itself.
 pub(super) const ADD_SHOWN: usize = 50;
-
-/// The menu's width at its least: room for a number and a title of a
-/// line's worth. A title takes no room of its own (it is cut to what the row
-/// leaves it), so without it the menu would be only as wide as its longest
-/// line of words.
-const ADD_MENU_W: Rems = rems(24.);
 
 /// The slot an issue's number stands in, so every title starts on one axis:
 /// a `#` and four digits. A longer number widens its own row's slot.
@@ -89,42 +81,26 @@ pub(super) fn add_issue(
     let id = id.clone();
     // Keyed by the project, so a menu left open never adds to another board.
     let key = format!("board-add-issue-{}-menu", id.as_str());
-    crate::controls::menu_below(key, trigger, move |menu, window, cx| {
+    crate::controls::menu_below(key, trigger, move |menu, _, cx| {
         let meta = crate::theme::meta_ink(cx);
         // Longer than a menu's height: its rows past the bottom are reached
         // by scrolling.
-        let menu = (menu.scrollable(true)).min_w(ADD_MENU_W.to_pixels(window.rem_size()));
+        let menu = menu.scrollable(true);
         picks.iter().fold(menu, |menu, pick| match pick {
             Pick::Issue(number, title) => {
                 let (number, title, id) = (*number, title.clone(), id.clone());
-                let row = crate::controls::menu_row(move |_: &mut Window, _: &mut App| {
+                let row = onehand_ui::menu_entry(
+                    SharedString::from(format!("board-add-{number}")),
+                    title.clone(),
+                )
+                .lead(move |_, _| {
                     div()
-                        .id(SharedString::from(format!("board-add-{number}")))
-                        .aria_label(format!("#{number} {title}"))
-                        .h_flex()
-                        .w_full()
-                        .min_w_0()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex_none()
-                                .min_w(ADD_NUMBER_W)
-                                .text_color(meta)
-                                .child(format!("#{number}")),
-                        )
-                        // No width of its own, so a long title never widens
-                        // the row past the menu: it is cut to what the row
-                        // leaves it, and said whole on a hover.
-                        .child(
-                            div()
-                                .w_0()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(title.clone()),
-                        )
-                        .tooltip(onehand_ui::wrapping_tip(title.clone()))
-                });
+                        .min_w(ADD_NUMBER_W)
+                        .text_color(meta)
+                        .child(format!("#{number}"))
+                })
+                .heard(format!("#{number} {title}"))
+                .acts();
                 menu.item(row.on_click(move |_, window: &mut Window, cx: &mut App| {
                     crate::board::add(&id, number, window, cx)
                 }))
