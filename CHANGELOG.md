@@ -459,6 +459,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A shell row's close in the terminal dock no longer stands past the row's fill on a hover:
+  it is held at a tree row's control size, clear of the row's edges.
 - A conversation no longer goes blank while a question is held at the top of the panel: the
   room kept under the turn, with any cards pinned over the composer, could fill the whole list,
   which then drew no row at all, a frame at a time as a turn's steps folded or for good.
