@@ -81,6 +81,7 @@ fn shown(fx: &[Effect]) -> Vec<String> {
             Effect::Changed => "Changed".into(),
             Effect::Send { uid, turn, text } => format!("Send {uid} {turn} {text}"),
             Effect::TurnAnswer { uid, outcome } => format!("TurnAnswer {uid} {outcome:?}"),
+            Effect::Note { lead, text } => format!("Note {lead} {text}"),
             Effect::Keep { lead, kept, .. } => {
                 format!("Keep {lead} {} {}", kept.workers.len(), kept.closed.len())
             }
@@ -134,7 +135,8 @@ fn answer(fx: &[Effect]) -> Option<&Result<String, String>> {
         | Effect::Changed
         | Effect::Keep { .. }
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => None,
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => None,
     })
 }
 
@@ -280,7 +282,8 @@ fn an_open_past_its_deadline_fails_once() {
         | Effect::Changed
         | Effect::Keep { .. }
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
     };
     drive.handle(Input::Resolved {
         key: key.clone(),
@@ -508,7 +511,8 @@ fn kept(fx: &[Effect], lead: u64) -> Option<&Kept> {
         | Effect::Answer { .. }
         | Effect::Changed
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => None,
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => None,
     })
 }
 
@@ -541,6 +545,8 @@ fn said_as(
         prompts_sent: sent,
         turn_over: over,
         busy,
+        waiting: false,
+        lost: false,
         dir: Some(PathBuf::from(format!("/store/{id}"))),
     })
 }
@@ -839,7 +845,8 @@ fn a_model_pick_that_never_answers_runs_out() {
         | Effect::Changed
         | Effect::Keep { .. }
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => panic!("{fx:?}"),
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => panic!("{fx:?}"),
     };
     woke_on(&mut drive, &on_model("weak"));
     assert_eq!(
@@ -914,7 +921,8 @@ fn came_back(drive: &mut ControlDrive, kept: Kept) -> Vec<Effect> {
         | Effect::Changed
         | Effect::Keep { .. }
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => None,
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => None,
     });
     assert_eq!(
         resume,
@@ -1153,7 +1161,8 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
             | Effect::Answer { .. }
             | Effect::Changed
             | Effect::Send { .. }
-            | Effect::TurnAnswer { .. } => None,
+            | Effect::TurnAnswer { .. }
+            | Effect::Note { .. } => None,
         })
         .collect();
     assert_eq!(keeps.len(), 1, "{fx:?}");
@@ -1267,7 +1276,8 @@ fn a_late_start_of_a_coming_back_that_failed_drops_its_project() {
         | Effect::Changed
         | Effect::Keep { .. }
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => None,
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => None,
     });
     assert_eq!(root, Some(PathBuf::from("/repo")));
 }
@@ -1626,7 +1636,8 @@ fn keep_at(fx: &[Effect], lead: u64) -> Option<(PathBuf, Option<PathBuf>, bool)>
         | Effect::Answer { .. }
         | Effect::Changed
         | Effect::Send { .. }
-        | Effect::TurnAnswer { .. } => None,
+        | Effect::TurnAnswer { .. }
+        | Effect::Note { .. } => None,
     })
 }
 
@@ -1815,4 +1826,88 @@ fn a_worker_on_an_unrecorded_worktree_names_the_project_it_was_placed_in() {
     });
     let said = answer(&fx).unwrap().as_ref().unwrap();
     assert!(said.contains("project: Repo\nfolder: /repo\n"), "{said}");
+}
+
+/// The notes in `fx`, each with the lead it is for.
+fn notes(fx: &[Effect]) -> Vec<(u64, String)> {
+    fx.iter()
+        .filter_map(|effect| match effect {
+            Effect::Note { lead, text } => Some((*lead, text.clone())),
+            Effect::ToolsChanged(_)
+            | Effect::Start { .. }
+            | Effect::Watch(_)
+            | Effect::Unwatch(_)
+            | Effect::Pick { .. }
+            | Effect::Begin { .. }
+            | Effect::Arm { .. }
+            | Effect::Drop { .. }
+            | Effect::Answer { .. }
+            | Effect::Changed
+            | Effect::Keep { .. }
+            | Effect::Send { .. }
+            | Effect::TurnAnswer { .. } => None,
+        })
+        .collect()
+}
+
+/// Worker 7 said its turn over, with `waiting` and `lost` as given.
+fn said_card(drive: &mut ControlDrive, waiting: bool, lost: bool) -> Vec<Effect> {
+    drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: !lost,
+        busy: false,
+        waiting,
+        lost,
+        dir: Some(PathBuf::from("/store/c7")),
+    })
+}
+
+/// **A lead is told when its worker's turn ends**, once, so it can end its
+/// own turn after a send rather than ask again and again.
+#[test]
+fn the_lead_is_told_once_its_workers_turn_ends() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    assert!(notes(&said_busy(&mut drive, 7, "c7", 1)).is_empty());
+    let told = notes(&said_over(&mut drive, 7, "c7", 1, true));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].0, 1);
+    assert!(told[0].1.starts_with("onehand: worker "), "{told:?}");
+    assert!(told[0].1.contains("ended turn"), "{told:?}");
+    assert!(notes(&said_over(&mut drive, 7, "c7", 1, true)).is_empty());
+}
+
+/// A card starting to wait, and the link lost, are each told once, when
+/// they start.
+#[test]
+fn a_card_waiting_and_a_lost_agent_are_told_as_they_start() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = notes(&said_card(&mut drive, true, false));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.contains("waits on a person"), "{told:?}");
+    assert!(notes(&said_card(&mut drive, true, false)).is_empty());
+    let told = notes(&said_card(&mut drive, false, true));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.contains("lost its agent"), "{told:?}");
+    assert!(notes(&said_card(&mut drive, false, true)).is_empty());
+}
+
+/// Nothing is told to a lead whose tools are off, nor of a worker the
+/// person holds: it is theirs to follow.
+#[test]
+fn a_lead_switched_off_or_a_worker_the_person_holds_is_not_told() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    drive.switch(1, false);
+    assert!(notes(&said_card(&mut drive, true, false)).is_empty());
+
+    let mut drive = lead_on();
+    begun(&mut drive);
+    // A second prompt the lead did not send: the person's.
+    said_busy(&mut drive, 7, "c7", 2);
+    assert!(notes(&said_over(&mut drive, 7, "c7", 2, true)).is_empty());
+    assert!(notes(&said_card(&mut drive, true, false)).is_empty());
 }

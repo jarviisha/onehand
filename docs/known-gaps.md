@@ -127,8 +127,14 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   a crash before that loses them.
 - **Only a session's agent leads.** An outside program may open sessions but not workers, having
   no session to own them by.
-- **A worker is seen in the rail, the lead's chip and the pane**, never inside the lead's
-  conversation.
+- **A worker is seen in the rail, the lead's chip and the pane**; inside the lead's conversation
+  only as the notes onehand sends its lead.
+- **A note to a lead starts a turn like a prompt does.** It is spaced and held at the top as one,
+  its turn's end is told (badge, desktop, remote bridge) again, and the remote bridge's excerpt of
+  the turn before can come up empty when a note goes the moment that turn ends.
+- **News a lead was not listening for is not told later.** A card that started waiting, or a turn
+  that ended, while the lead's tools were off or the person held the worker is not told once the
+  lead takes it back; `session_state` still says it.
 - **No tool answers a card, permission or approval, and none cuts a worktree**, on purpose, except
   `review_verdict` ([control.md](control.md)). The cap of four sessions an agent may open holds
   for leads too.

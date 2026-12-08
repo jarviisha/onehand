@@ -12,6 +12,7 @@
 use super::{carry, drive};
 use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global, Subscription};
+use onehand_core::chat::model::Link;
 use onehand_core::control::drive::Input;
 use onehand_core::control::kept::{self, Kept};
 use onehand_core::control::state::turn_over;
@@ -28,8 +29,9 @@ struct Keeping {
 impl Global for Keeping {}
 
 /// What a session last said: its conversation, its prompts sent, whether
-/// its turn is over, and whether one runs.
-type Said = (String, usize, bool, bool);
+/// its turn is over, whether one runs, whether a card waits on a person and
+/// whether its link is lost.
+type Said = (String, usize, bool, bool, bool, bool);
 
 /// The newest write asked for, by the folder it goes to, held across the
 /// write itself: by folder rather than by lead, since a lead closed alone
@@ -54,7 +56,7 @@ pub(crate) fn watch(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
 }
 
 fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
-    let (session_id, prompts_sent, turn_over, busy, dir) = {
+    let (session_id, prompts_sent, turn_over, busy, waiting, lost, dir) = {
         let chat = session.read(cx).chat();
         let Some(id) = chat.session_id.clone() else {
             return;
@@ -64,10 +66,19 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
             chat.prompts_sent,
             turn_over(chat),
             chat.busy,
+            chat.awaiting_permission(),
+            chat.link == Link::Lost,
             chat.conversation_dir(),
         )
     };
-    let now = (session_id.clone(), prompts_sent, turn_over, busy);
+    let now = (
+        session_id.clone(),
+        prompts_sent,
+        turn_over,
+        busy,
+        waiting,
+        lost,
+    );
     match cx.default_global::<Keeping>().watches.get_mut(&uid) {
         Some((_, last)) if last.as_ref() != Some(&now) => *last = Some(now),
         Some(_) | None => return,
@@ -78,6 +89,8 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
         prompts_sent,
         turn_over,
         busy,
+        waiting,
+        lost,
         dir,
     });
     carry(fx, cx);

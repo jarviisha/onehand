@@ -109,7 +109,8 @@ fn catalogue() -> Vec<Tool> {
             true,
             "Open a worker: a session that works a job for you on a folder of its own, shown \
              under you rather than in the rail, which you follow with session_state and give \
-             turns with send_prompt. It answers once the worker is up, on its model, its first \
+             turns with send_prompt. You are told in a note when its turn ends, a card waits on a \
+             person or its agent is lost: end your turn rather than ask again. It answers once the worker is up, on its model, its first \
              prompt accepted, with the handle it is named by. A folder another session is open \
              on is refused",
             schema(

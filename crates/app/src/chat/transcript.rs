@@ -167,6 +167,9 @@ pub fn item(
         .then(|| chat.turn_answer(target))
         .flatten();
     let body = match it {
+        // onehand's own note to the agent (a worker's news to its lead) is a
+        // remark, not the person's words: no prompt's controls, no fork.
+        ChatItem::User(u) if u.note => notice_divider(&u.text, None, |_| None, cx),
         ChatItem::User(u) => {
             let fork = chat.fork_point(target).is_some();
             user(u, session, target, room, fork, cx).into_any_element()

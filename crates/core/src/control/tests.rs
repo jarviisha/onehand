@@ -299,7 +299,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 10_567;
+const TOOLS_LIST_BYTES: usize = 10_694;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {

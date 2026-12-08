@@ -43,6 +43,9 @@ pub(super) enum Line {
         sent_at: Option<u64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         completed_at: Option<u64>,
+        /// onehand's own note to the agent, not a person's prompt.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        note: bool,
     },
     Agent {
         text: String,
@@ -151,11 +154,13 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             attachments,
             sent_at,
             completed_at,
+            note,
         } => ChatItem::User(UserMsg {
             text: text.clone(),
             attachments: attachments.iter().map(restore_attachment).collect(),
             sent_at: *sent_at,
             completed_at: *completed_at,
+            note: *note,
         }),
         Line::Agent { text, message_id } => {
             let mut md = Md::parse(text);
@@ -335,6 +340,7 @@ fn to_line(chat: &Chat, item: &ChatItem, blobs: &mut Vec<Blob>) -> Option<Line> 
                 .collect(),
             sent_at: u.sent_at,
             completed_at: u.completed_at,
+            note: u.note,
         },
         ChatItem::Agent(md) => Line::Agent {
             text: md.source.clone(),

@@ -285,9 +285,15 @@ impl ControlDrive {
         uid: u64,
         session_id: String,
         prompts_sent: usize,
-        (turn_over, busy): (bool, bool),
+        said: super::Said,
         dir: Option<PathBuf>,
     ) -> Vec<Effect> {
+        let super::Said {
+            turn_over,
+            busy,
+            waiting,
+            lost,
+        } = said;
         match dir {
             Some(dir) => self.kept_in.insert(uid, dir),
             None => self.kept_in.remove(&uid),
@@ -312,13 +318,38 @@ impl ControlDrive {
                 relation.person = true;
                 changed = true;
             }
-            if relation.unended && turn_over && relation.running {
+            let ended = relation.unended && turn_over && relation.running;
+            if ended {
                 relation.unended = false;
                 changed = true;
             }
             relation.running = busy;
+            let lead = relation.lead;
+            let (was_waiting, was_lost) =
+                self.told.insert(uid, (waiting, lost)).unwrap_or_default();
+            // The lead is told only of a worker it holds, while its tools are
+            // on: one the person holds is theirs to follow.
+            let relation = &self.workers[&uid];
+            if !relation.person && self.on.contains(&lead) {
+                let who = match &relation.name {
+                    Some(name) => format!("worker {name} ({})", relation.handle),
+                    None => format!("worker {}", relation.handle),
+                };
+                let notes = [
+                    ended.then(|| {
+                        let turn = relation.turn.map_or(String::new(), |t| format!(" {t}"));
+                        format!("{who} ended turn{turn}. Read it with session_state.")
+                    }),
+                    (waiting && !was_waiting)
+                        .then(|| format!("{who} waits on a person: a card only they answer.")),
+                    (lost && !was_lost).then(|| format!("{who} lost its agent.")),
+                ];
+                fx.extend(notes.into_iter().flatten().map(|text| Effect::Note {
+                    lead,
+                    text: format!("onehand: {text}"),
+                }));
+            }
             if changed {
-                let lead = relation.lead;
                 fx.extend(self.keep(lead));
             }
         }

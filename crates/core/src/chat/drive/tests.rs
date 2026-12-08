@@ -100,6 +100,12 @@ impl Front {
         out
     }
 
+    fn tell_agent(&mut self, text: &str) -> Vec<Effect> {
+        let out = self.drive.tell_agent(text, now());
+        self.take(&out);
+        out
+    }
+
     fn resend(&mut self) -> (Intake, Vec<Effect>) {
         let out = self.drive.resend(now());
         self.take(&out.1);
@@ -1870,4 +1876,120 @@ fn a_cards_level_is_written_when_it_changes() {
     });
     let fx = drive.drive.set_cards(crate::chat::Cards::Bypass);
     assert!(names(&fx).contains(&"Save".to_string()), "{:?}", names(&fx));
+}
+
+// onehand's notes to the agent.
+
+/// The last item, as a prompt: its text and whether it is a note.
+fn last_prompt(drive: &Front) -> (String, bool) {
+    use crate::chat::model::ChatItem;
+    let last = drive
+        .items
+        .iter()
+        .rev()
+        .find(|item| matches!(item, ChatItem::User(_)));
+    let Some(ChatItem::User(user)) = last else {
+        panic!("a prompt")
+    };
+    (user.text.clone(), user.note)
+}
+
+/// **A note goes at once to an agent that is free**, drawn as a note.
+#[test]
+fn a_note_goes_at_once_to_a_free_agent() {
+    let (mut drive, mut rx) = connected();
+    drive.tell_agent("onehand: worker a ended turn 1.");
+    assert_eq!(
+        sent(&mut rx).as_deref(),
+        Some("onehand: worker a ended turn 1.")
+    );
+    assert_eq!(
+        last_prompt(&drive),
+        ("onehand: worker a ended turn 1.".into(), true)
+    );
+}
+
+/// **Never into a turn.** Notes that come while a turn runs go together,
+/// once it ends, after a person's prompt that waited.
+#[test]
+fn notes_wait_for_the_turn_and_go_after_a_persons_queued_prompt() {
+    let (mut drive, mut rx) = connected();
+    drive.prompt("lead's own work", &[], Origin::Person, Code::Here);
+    sent(&mut rx);
+    drive.tell_agent("onehand: one");
+    drive.tell_agent("onehand: two");
+    drive.prompt("the person's next", &[], Origin::Person, Code::Here);
+    assert!(sent(&mut rx).is_none(), "nothing goes into the turn");
+
+    feed(&mut drive, turn_ends());
+    assert_eq!(sent(&mut rx).as_deref(), Some("the person's next"));
+    assert!(sent(&mut rx).is_none(), "the notes wait for that turn too");
+
+    feed(&mut drive, turn_ends());
+    assert_eq!(sent(&mut rx).as_deref(), Some("onehand: one\nonehand: two"));
+    assert!(last_prompt(&drive).1);
+}
+
+/// A note is no one's prompt: it does not count as one sent, so a lead
+/// that is itself a worker never reads as taken over by the person.
+#[test]
+fn a_note_is_not_counted_as_a_prompt_sent() {
+    let (mut drive, mut rx) = connected();
+    let before = drive.prompts_sent;
+    drive.tell_agent("onehand: worker a ended turn 1.");
+    assert!(sent(&mut rx).is_some());
+    assert_eq!(drive.prompts_sent, before);
+}
+
+/// A note kept while the link is down is not lost: it goes once the agent
+/// is up, and a restart carries what was kept to the session after it.
+#[test]
+fn a_note_kept_while_down_goes_once_up_and_a_restart_carries_it() {
+    let (mut drive, mut rx) = connected();
+    drive.prompt("work", &[], Origin::Person, Code::Here);
+    sent(&mut rx);
+    drive.tell_agent("onehand: worker a lost its agent.");
+    assert_eq!(drive.notes_kept(), ["onehand: worker a lost its agent."]);
+
+    let (mut next, mut rx) = connected();
+    next.carry_notes(drive.notes_kept().to_vec());
+    next.tell_agent("onehand: worker b ended turn 2.");
+    assert_eq!(
+        sent(&mut rx).as_deref(),
+        Some("onehand: worker a lost its agent.\nonehand: worker b ended turn 2.")
+    );
+    assert!(next.notes_kept().is_empty());
+}
+
+/// **A person's prompt queued goes before the notes**, and the notes wait
+/// while it does.
+#[test]
+fn notes_wait_while_a_persons_prompt_is_queued() {
+    let (mut drive, mut rx) = connected();
+    drive.prompt("one", &[], Origin::Person, Code::Here);
+    sent(&mut rx);
+    drive.prompt("two", &[], Origin::Person, Code::Here);
+    drive.tell_agent("onehand: note");
+    assert_eq!(drive.notes_kept().len(), 1);
+    feed(&mut drive, turn_ends());
+    assert_eq!(sent(&mut rx).as_deref(), Some("two"));
+    assert_eq!(drive.notes_kept().len(), 1, "kept behind the person's");
+}
+
+/// A note's turn that failed is not offered again as the person's prompt.
+#[test]
+fn a_failed_notes_turn_offers_no_resend() {
+    let (mut drive, mut rx) = connected();
+    drive.tell_agent("onehand: worker a ended turn 1.");
+    sent(&mut rx);
+    feed(
+        &mut drive,
+        AcpEvent::Error {
+            text: "overloaded".into(),
+            detail: None,
+        },
+    );
+    feed(&mut drive, turn_ends());
+    assert!(drive.failed());
+    assert_eq!(drive.resend_text(), None);
 }

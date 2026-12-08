@@ -839,6 +839,9 @@ pub struct UserMsg {
     /// Epoch seconds captured when the corresponding response settles. Kept
     /// on the user item because that item is the stable boundary of a turn.
     pub(crate) completed_at: Option<u64>,
+    /// onehand's own note to the agent (a worker's news to its lead), sent as
+    /// a prompt and drawn as a line of its own, never as a person's words.
+    pub note: bool,
 }
 
 impl UserMsg {
@@ -848,6 +851,7 @@ impl UserMsg {
             attachments: Vec::new(),
             sent_at: None,
             completed_at: None,
+            note: false,
         }
     }
 }
