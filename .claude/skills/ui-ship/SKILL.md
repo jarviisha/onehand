@@ -17,7 +17,7 @@ says, whole. Its exemptions still hold: a small or a storybook-only change takes
    that fails outside the diff is run alone again before it is called flaky, and named.
 4. Have the code reviewed as the `ui` skill's *The code review* says; fix its findings. A trial
    is uncommitted, so the reviewer gets the working tree: `git add -N` each new file, then
-   `git diff main -- crates .claude docs DESIGN.md AGENTS.md CONTEXT.md`.
+   `git diff main -- crates .claude docs DESIGN.md AGENTS.md GLOSSARY.md`.
 5. Carry the documents, as *Finishing* step 3 says.
 6. Report and hand over as the `ui` skill says, naming what the owner already approved by eye.
 7. Branch, commit and open a pull request only when the owner asks; the `house-style` skill

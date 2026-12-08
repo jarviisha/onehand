@@ -4,7 +4,7 @@ How a workflow is written, checked and run. A run takes a brief through a workfl
 agent step prompts the session and is judged by gates onehand checks itself, a review step has an
 agent judge earlier work, a command step runs a command in the work, an approval step waits for a
 person, and the forge steps (push, pull request, status checks) take a worktree's branch to the
-forge. The words are defined in [CONTEXT.md](../CONTEXT.md).
+forge. The words are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Workflows
 

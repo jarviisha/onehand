@@ -115,7 +115,7 @@ author does not write: a fresh agent with no part in the change, started by what
 has for one, or a second session where the host has none. Where none can be
 started, the report says *Not reviewed: no second agent*. It reads the code and never runs the
 app. It gets the diff (`git diff BASE...HEAD -- crates .claude docs DESIGN.md AGENTS.md
-CONTEXT.md`, BASE usually main), what the change is for, the rules it touches by id, and these
+GLOSSARY.md`, BASE usually main), what the change is for, the rules it touches by id, and these
 risks, each to be checked in the source rather than taken on trust:
 
 - a layout under strain: how the library divides a shortfall, rounds a width or truncates text

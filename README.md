@@ -149,7 +149,7 @@ Code's plugins, not onehand's.
 
 ## Documentation
 
-- [CONTEXT.md](CONTEXT.md): the glossary.
+- [GLOSSARY.md](GLOSSARY.md): the glossary.
 - [DESIGN.md](DESIGN.md): the UI's binding overview, with
   [docs/screens.md](docs/screens.md) and [docs/ui-patterns.md](docs/ui-patterns.md)
   under it.
