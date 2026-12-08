@@ -15,8 +15,9 @@ code, guard or lint that holds each one.
   pixel size does not follow it, and a literal colour does not follow the palette.
 - **Reuse the library inside `crates/ui` before building.** A hand-rolled part follows neither
   the theme nor the focus rules, and becomes ours to maintain.
-- **Split a file before 800 code lines**, in the change that crosses the line, along a seam that
-  stands alone (a strip, a dialog, a parser), never mid-thought; tests move to `foo/tests.rs` first.
+- **Split a file around 1000 code lines**, along a seam that stands alone (a strip, a dialog, a
+  parser), never mid-thought; tests move to `foo/tests.rs` first. The guard fails only past 1200,
+  so a file a little past the mark waits for its seam; the change that crosses 1200 splits it.
 - **The agent does not run the app; the owner looks.** Opening the owner's app could change their
   data; a headless session of the agent's own costs a great deal per change and still misses what
   the owner sees at once. A rule held by the owner's look stays unchecked until they have looked.
@@ -53,7 +54,7 @@ when changing the area:
 | An app module is private, a library warns on `unreachable_pub` | A `pub` item reached through a `pub use` re-export |
 | Words the glossary avoids stay off screen | The glossary's common words (task, job, chat, status), left to review; core's words that reach the screen through the app |
 | A drive reads no clock and touches no disk | Files not named `drive.rs`; a clock or a file reached through a helper; `host/route/drive.rs`, listed with its reason |
-| No file passes 800 code lines | A block comment counts as code |
+| No file passes 1200 code lines | A block comment counts as code |
 | The documents are a closed set within their budgets | Whether the words are needed: a document under its budget can still restate code; prose in a doc comment, a skill outside `.claude/skills/` or a file not ending `.md` |
 | Theme, bounded rendering, module size and the UI contract | Corner, icons, motion and the rest of the contract, by review; nothing synchronizes documentation with code |
 

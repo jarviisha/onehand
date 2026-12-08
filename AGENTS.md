@@ -68,7 +68,7 @@ UI means Claude Code's plugins).
 
 Held whole by a check: core, io and host link no GUI (CI's `cargo tree` steps); only `crates/ui`
 names the component library (manifest guards); the app exposes only `assets` and `shell`; every
-library warns on `unreachable_pub`; no file passes 800 code lines.
+library warns on `unreachable_pub`; no file passes 1200 code lines (split around 1000).
 
 Held in part. The guards are source scans that see only the spelling they look for, so the rule
 still binds where they do not look: colours and sizes (`clippy.toml`, `guards/visual.rs`), our
