@@ -1367,10 +1367,12 @@ fn selectors_flatten_the_mode_and_the_config_groups() {
         Mode {
             id: "default".into(),
             name: "Default".into(),
+            reach: None,
         },
         Mode {
             id: "plan".into(),
             name: "Plan".into(),
+            reach: None,
         },
     ];
     chat.current_mode = Some("plan".into());
@@ -1406,6 +1408,7 @@ fn cycle_mode_wraps_and_recovers() {
     let mode = |id: &str| Mode {
         id: id.into(),
         name: id.into(),
+        reach: None,
     };
     let mut chat = Chat::default();
     chat.modes = vec![mode("default"), mode("plan"), mode("auto")];
@@ -1431,6 +1434,7 @@ fn choosing_sends_the_request_the_picker_belongs_to() {
     chat.modes = vec![Mode {
         id: "plan".into(),
         name: "Plan".into(),
+        reach: None,
     }];
     chat.config_options = vec![ConfigOption {
         id: "effort".into(),
@@ -1474,6 +1478,7 @@ fn choosing_something_that_is_not_there_changes_nothing() {
     chat.modes = vec![Mode {
         id: "plan".into(),
         name: "Plan".into(),
+        reach: None,
     }];
 
     assert_eq!(chat.choose(MODE_SELECTOR, 9), None, "no such choice");
@@ -1790,10 +1795,12 @@ fn chat_with_tx() -> (Chat, tokio::sync::mpsc::UnboundedReceiver<AcpRequest>) {
         Mode {
             id: "default".into(),
             name: "Default".into(),
+            reach: None,
         },
         Mode {
             id: "plan".into(),
             name: "Plan".into(),
+            reach: None,
         },
     ];
     chat.current_mode = Some("default".into());
@@ -2252,6 +2259,7 @@ fn the_modes_an_agent_offers_are_reported_when_it_says_them() {
         available: vec![crate::acp::Mode {
             id: "default".into(),
             name: "Default".into(),
+            reach: None,
         }],
     });
     assert!(offered.offer_changed);
@@ -3194,10 +3202,12 @@ fn a_host_replay_sends_the_armed_mode_once_on_the_live_channel() {
             Mode {
                 id: "default".into(),
                 name: "Default".into(),
+                reach: None,
             },
             Mode {
                 id: "plan".into(),
                 name: "Plan".into(),
+                reach: None,
             },
         ],
     });

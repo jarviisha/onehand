@@ -7,7 +7,9 @@ use super::super::open::{self, Step};
 use super::super::state as said;
 use super::super::workers::{sessions_in, Isolation, Relation, Resolved, Seen, Target};
 use super::{Begun, ControlDrive, Effect, Facts, Key, Open, Pending, Phase, World, OPEN_DEADLINE};
+use crate::acp::Reach;
 use crate::chat::drive::Intake;
+use crate::chat::model::Link;
 use crate::chat::Chat;
 use crate::worktree::occupants::Occupants;
 use std::path::{Path, PathBuf};
@@ -15,13 +17,15 @@ use std::path::{Path, PathBuf};
 impl ControlDrive {
     // A worker's open.
 
-    /// Begin `open`, the window's projects being `projects` and `mode` the
-    /// one its agent is put in.
+    /// Begin `open`, the window's projects being `projects`, `preset` the
+    /// mode its agent is put in when the lead names none, and `ceiling` how
+    /// far the lead's own mode reaches, when it says.
     pub fn open_worker(
         &mut self,
         open: Open,
         projects: &[crate::control::Named],
-        mode: Option<String>,
+        preset: Option<String>,
+        ceiling: Option<(Reach, String)>,
     ) -> Result<Begun, String> {
         match (&open.prompt, open.turn) {
             (Some(_), None) => return Err("`turn` is required with a prompt".to_string()),
@@ -72,12 +76,16 @@ impl ControlDrive {
         };
         self.minted += 1;
         let token = self.minted;
+        let named = open.mode.is_some();
+        let mode = open.mode.clone().or(preset);
         self.pending.insert(
             key.clone(),
             Pending {
                 open,
                 project,
                 mode,
+                named,
+                ceiling,
                 phase: Phase::Resolving,
                 token,
                 cut: None,
@@ -281,12 +289,18 @@ impl ControlDrive {
             Phase::Up { picked, .. } => picked,
             Phase::Resolving | Phase::Starting { .. } => return Vec::new(),
         };
-        let next = open::step(
-            chat,
-            pending.mode.as_deref(),
-            pending.open.model.as_deref(),
-            picked,
-        );
+        // Read once the agent is up: it says its modes before it connects.
+        let mode = match chat.link {
+            Link::Connected => {
+                let ceiling = pending.ceiling.as_ref();
+                match open::ceiled(chat, pending.mode.as_deref(), pending.named, ceiling) {
+                    Ok(mode) => mode,
+                    Err(why) => return self.fail(&key, why),
+                }
+            }
+            Link::Connecting | Link::Lost => pending.mode.clone(),
+        };
+        let next = open::step(chat, mode.as_deref(), pending.open.model.as_deref(), picked);
         match next {
             Step::Wait => Vec::new(),
             Step::Refused(why) => self.fail(&key, why),

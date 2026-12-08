@@ -8,7 +8,7 @@
 //! in force is what was wanted, and refused otherwise. A worker never runs
 //! silently on another model.
 
-use crate::acp::Role;
+use crate::acp::{Reach, Role};
 use crate::chat::model::Link;
 use crate::chat::{Chat, ChatItem};
 use crate::workflow::{next, Next, Pick, Settings};
@@ -65,6 +65,63 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
             None => Step::Ready,
         },
     }
+}
+
+/// How far a lead's own mode reaches, and its name: the mode in force on
+/// `lead`, when its agent says how far it reaches.
+pub fn ceiling(lead: &Chat) -> Option<(Reach, String)> {
+    let mode = lead.current_mode.as_ref()?;
+    let reach = lead.modes.iter().find(|m| &m.id == mode)?.reach?;
+    Some((reach, mode.clone()))
+}
+
+/// The mode a worker on `chat` is opened in, `wanted` being the one asked
+/// for (named by the lead when `named`, else the preset's), under the lead's
+/// `ceiling`: never one that reaches past the lead's own.
+///
+/// A named mode is refused when the lead's modes are not ranked, when the
+/// worker lacks it, or when it reaches further or says nothing of how far.
+/// A default that reaches too far falls to the worker's furthest mode within
+/// the ceiling, the last of equals; a worker whose modes say nothing of
+/// their reach keeps its default, as nothing ranks them.
+pub fn ceiled(
+    chat: &Chat,
+    wanted: Option<&str>,
+    named: bool,
+    ceiling: Option<&(Reach, String)>,
+) -> Result<Option<String>, String> {
+    let kept = || Ok(wanted.map(str::to_string));
+    let Some((top, own)) = ceiling else {
+        return match named {
+            true => Err("your agent's modes are not ranked: name no mode".to_string()),
+            false => kept(),
+        };
+    };
+    let target = wanted.or(chat.current_mode.as_deref());
+    let found = target.and_then(|id| chat.modes.iter().find(|m| m.id == id));
+    if named {
+        let id = wanted.unwrap_or_default();
+        let Some(mode) = found else {
+            let ids: Vec<&str> = chat.modes.iter().map(|m| m.id.as_str()).collect();
+            return Err(format!("the agent has no mode {id}: {}", ids.join(", ")));
+        };
+        return match mode.reach {
+            None => Err(format!("mode {id} does not say how far it reaches")),
+            Some(reach) if reach > *top => {
+                Err(format!("mode {id} reaches past your own mode {own}"))
+            }
+            Some(_) => kept(),
+        };
+    }
+    let within = matches!(found.and_then(|m| m.reach), Some(reach) if reach <= *top);
+    if within || chat.modes.iter().all(|m| m.reach.is_none()) {
+        return kept();
+    }
+    (chat.modes.iter())
+        .filter(|m| m.reach.is_some_and(|reach| reach <= *top))
+        .max_by_key(|m| m.reach)
+        .map(|m| Some(m.id.clone()))
+        .ok_or_else(|| format!("the agent has no mode within your own mode {own}"))
 }
 
 /// What of `want` is not in force, as a refusal names it.

@@ -69,17 +69,18 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
         model: None,
         name: None,
         isolation: onehand_core::control::workers::Isolation::Folder,
+        mode: None,
         back: None,
     };
     let projects = vec![onehand_core::control::Named::new("repo", "/repo")];
-    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects, None) else {
+    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects, None, None) else {
         panic!("a new request");
     };
     let [Effect::Arm { token, .. }] = fx[..] else {
         panic!("the deadline is armed at the call");
     };
     assert!(matches!(
-        drive().open_worker(open(), &projects, None),
+        drive().open_worker(open(), &projects, None, None),
         Ok(Begun::Said(_))
     ));
     let wait = Duration::from_secs(1);
@@ -87,7 +88,7 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
     cx.executor().advance_clock(wait);
     cx.run_until_parked();
     assert!(matches!(
-        drive().open_worker(open(), &projects, None),
+        drive().open_worker(open(), &projects, None, None),
         Ok(Begun::Resolve { .. })
     ));
     let fx = drive().forget(lead);
@@ -197,6 +198,7 @@ fn an_outside_call_lands_in_the_window_in_front(cx: &mut TestAppContext) {
         model: None,
         name: None,
         isolation: onehand_core::control::workers::Isolation::Folder,
+        mode: None,
     };
     assert_eq!(
         ask(Peer::Outside, worker, cx),

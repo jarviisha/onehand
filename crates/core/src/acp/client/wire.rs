@@ -1,7 +1,7 @@
 //! JSON-RPC as this client writes it, and the prompt blocks a turn sends.
 
 use super::{Outgoing, PROTOCOL_VERSION};
-use crate::acp::types::{AcpEvent, Attachment, Mode};
+use crate::acp::types::{AcpEvent, Attachment, Mode, Reach};
 use crate::attachment::{inline_image_mime, MAX_INLINE_IMAGE_BYTES};
 use serde_json::{json, Value};
 use tokio::io::AsyncWriteExt;
@@ -123,7 +123,14 @@ pub(super) fn parse_modes(modes: &Value) -> AcpEvent {
                         .and_then(Value::as_str)
                         .unwrap_or(&id)
                         .to_string();
-                    Some(Mode { id, name })
+                    // Read by what it sends: the kind, plainly or under
+                    // JetBrains' key, whichever agent sends it.
+                    let meta = m.get("_meta");
+                    let reach = (meta.and_then(|meta| meta.get("kind")))
+                        .or_else(|| meta.and_then(|meta| meta.pointer("/jetbrains/air/kind")))
+                        .and_then(Value::as_str)
+                        .and_then(Reach::of_kind);
+                    Some(Mode { id, name, reach })
                 })
                 .collect()
         })

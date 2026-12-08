@@ -1853,3 +1853,36 @@ async fn an_agent_without_the_capability_is_not_told() {
     let new = agent.heard().await;
     assert!(new["params"].get("systemPrompt").is_none(), "{new}");
 }
+
+/// **How far a mode reaches is read from what the agent says of it**: a
+/// `kind` in its `_meta`, plainly or under JetBrains' own key; a mode
+/// saying none reaches nobody knows how far.
+#[test]
+fn a_modes_reach_is_read_from_its_kind() {
+    use crate::acp::Reach;
+    let AcpEvent::Modes { available, .. } = super::wire::parse_modes(&json!({
+        "currentModeId": "default",
+        "availableModes": [
+            {"id": "plan", "name": "Plan", "_meta": {"kind": "plan"}},
+            {"id": "default", "name": "Manual", "_meta": {"kind": "standard"}},
+            {"id": "agent", "name": "Auto", "_meta": {"jetbrains": {"air": {"kind": "auto_review"}}}},
+            {"id": "full", "name": "Full", "_meta": {"kind": "full_access"}},
+            {"id": "odd", "name": "Odd", "_meta": {"kind": "something_new"}},
+            {"id": "bare", "name": "Bare"},
+        ],
+    })) else {
+        panic!("not modes");
+    };
+    let reach: Vec<Option<Reach>> = available.iter().map(|mode| mode.reach).collect();
+    assert_eq!(
+        reach,
+        [
+            Some(Reach::Plan),
+            Some(Reach::Standard),
+            Some(Reach::AutoReview),
+            Some(Reach::FullAccess),
+            None,
+            None
+        ]
+    );
+}

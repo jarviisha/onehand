@@ -162,6 +162,7 @@ fn a_probes_answer_lands_once(cx: &mut TestAppContext) {
     let mode = Mode {
         id: "code".into(),
         name: "Code".into(),
+        reach: None,
     };
     tx.try_send(AcpEvent::Modes {
         current: None,

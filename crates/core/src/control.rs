@@ -98,6 +98,9 @@ pub enum Call {
         name: Option<String>,
         /// Whether onehand cuts a worktree for it from `project`.
         isolation: workers::Isolation,
+        /// The mode it runs in, by the agent's own id; never past the
+        /// caller's own.
+        mode: Option<String>,
     },
     SessionState {
         session: String,
@@ -442,6 +445,7 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                 })
                 .transpose()?,
             isolation: workers::Isolation::parse(optional("isolation")?.as_deref())?,
+            mode: optional("mode")?,
         },
         "session_state" => Call::SessionState {
             session: required("session")?,

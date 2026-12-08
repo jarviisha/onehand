@@ -198,8 +198,10 @@ none of this holds for it. An outside program is never offered `open_worker`.
   command (an earlier run's crashed worker is the case). An unreadable process (other than gone, or
   refused by the system to its own user) or process table refuses it as unknown.
 - **Ready within 120 seconds:** agent connected, mode then model picked one at a time, each
-  answered, then the prompt accepted. The mode is the agent's preset `worker_mode`, else its own;
-  never the lead's to name. A `model` not offered, or a pick refused, refuses the open naming what
+  answered, then the prompt accepted. The mode is the `mode` named, else the preset's `worker_mode`,
+  else the agent's own, never past the lead's: each mode's reach is its `kind` (*Reading an
+  agent*). A named mode is refused past the lead's reach, of no kind, or under a lead of no kind; a
+  default past it falls to the worker's furthest mode within it. A `model` not offered, or a pick refused, refuses the open naming what
   is offered; a worker never runs on another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
   across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it, `mode:` and `model:` (or

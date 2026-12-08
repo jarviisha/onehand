@@ -95,9 +95,11 @@ pub(super) fn open(
     cx: &mut App,
 ) -> Result<String, String> {
     let spec = agent_named(&open.agent, cx)?;
-    let mode = crate::task::facts::worker_mode(&spec.name, cx);
+    let preset = crate::task::facts::worker_mode(&spec.name, cx);
+    let ceiling =
+        session_of(open.lead, cx).and_then(|lead| control::open::ceiling(lead.read(cx).chat()));
     let dirs = open.dirs.clone();
-    let begun = drive().open_worker(open, projects, mode)?;
+    let begun = drive().open_worker(open, projects, preset, ceiling)?;
     let (key, target, fx) = match begun {
         Begun::Said(said) => return Ok(said),
         Begun::Resolve { key, target, fx } => (key, target, fx),

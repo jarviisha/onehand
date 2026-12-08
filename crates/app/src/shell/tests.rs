@@ -733,6 +733,7 @@ fn a_page_pick_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             .map(|id| onehand_core::acp::Mode {
                 id: id.into(),
                 name: id.into(),
+                reach: None,
             })
             .to_vec(),
         current_mode: Some("default".into()),
@@ -795,6 +796,7 @@ fn what_a_chip_shows_goes_with_the_send(cx: &mut gpui::TestAppContext) {
         modes: vec![onehand_core::acp::Mode {
             id: "plan".into(),
             name: "Plan".into(),
+            reach: None,
         }],
         current_mode: Some("plan".into()),
         options: vec![onehand_core::acp::ConfigOption {

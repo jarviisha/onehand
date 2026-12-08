@@ -148,6 +148,11 @@ fn catalogue() -> Vec<Tool> {
                                         the project's HEAD for this worker alone; folder (the \
                                         default): it works on the folder named",
                     },
+                    "mode": text(
+                        "The mode the worker runs in, by the agent's own id; never one that \
+                         reaches past your own. Without it the worker takes onehand's default, \
+                         lowered to your own mode's reach"
+                    ),
                 }),
                 &["project", "agent", "request"],
             ),

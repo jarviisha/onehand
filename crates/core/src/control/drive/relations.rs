@@ -532,13 +532,17 @@ impl ControlDrive {
                     model: None,
                     name: back.name.clone(),
                     isolation: super::super::workers::Isolation::Folder,
+                    mode: None,
                     back: Some(back),
                 };
                 // Coming back answers no call: no project is named.
                 let pending = Pending {
                     open,
                     project: None,
+                    // It resumes its conversation in the mode it kept.
                     mode: None,
+                    named: false,
+                    ceiling: None,
                     phase: Phase::Resolving,
                     token,
                     cut: None,

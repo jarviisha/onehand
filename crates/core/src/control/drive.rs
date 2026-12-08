@@ -34,6 +34,7 @@ use super::workers::{
     Asked, Cut, Isolation, Relation, Requests, Reservations, Resolved, Target, Worker,
 };
 use super::{Peer, Standing};
+use crate::acp::Reach;
 use crate::chat::drive::Intake;
 use crate::chat::Chat;
 use crate::task::Grant;
@@ -70,6 +71,9 @@ pub struct Open {
     pub name: Option<String>,
     /// Whether onehand cuts a worktree for it from `project`.
     pub isolation: Isolation,
+    /// The mode the lead names for it; else the preset's, under the lead's
+    /// own.
+    pub mode: Option<String>,
     /// A worker coming back with its lead's conversation, as it was kept.
     pub back: Option<KeptWorker>,
 }
@@ -325,7 +329,12 @@ struct Pending {
     /// The name of the project the folder named is of, when the window
     /// holds it; for the answer.
     project: Option<String>,
+    /// The mode wanted: the one named, else the preset's.
     mode: Option<String>,
+    /// Whether the lead named `mode`.
+    named: bool,
+    /// How far the lead's own mode reaches, when it says.
+    ceiling: Option<(Reach, String)>,
     phase: Phase,
     /// The deadline's wait, armed at the call.
     token: u64,

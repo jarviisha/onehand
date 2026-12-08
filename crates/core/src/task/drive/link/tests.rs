@@ -410,6 +410,7 @@ fn a_runs_mode_reaches_the_agent_through_the_sessions_drive() {
                 .map(|id| crate::acp::Mode {
                     id: id.into(),
                     name: id.into(),
+                    reach: None,
                 })
                 .to_vec(),
         },

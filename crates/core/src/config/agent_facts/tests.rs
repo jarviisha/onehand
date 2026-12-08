@@ -6,6 +6,7 @@ fn facts() -> AgentFacts {
         modes: vec![Mode {
             id: "plan".into(),
             name: "Plan".into(),
+            reach: None,
         }],
         current_mode: Some("plan".into()),
         options: vec![ConfigOption {

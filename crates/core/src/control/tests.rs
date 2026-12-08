@@ -140,6 +140,7 @@ fn every_tool_parses_its_input() {
             model: None,
             name: None,
             isolation: Isolation::Folder,
+            mode: None,
         }
     );
     assert_eq!(
@@ -158,6 +159,7 @@ fn every_tool_parses_its_input() {
             model: Some("strong".into()),
             name: None,
             isolation: Isolation::Folder,
+            mode: None,
         }
     );
     assert_eq!(
@@ -176,6 +178,7 @@ fn every_tool_parses_its_input() {
             model: None,
             name: Some("a · review #265".into()),
             isolation: Isolation::Folder,
+            mode: None,
         }
     );
 }
@@ -189,6 +192,17 @@ fn open_worker_parses_its_isolation() {
         panic!("not open_worker");
     };
     assert_eq!(isolation, Isolation::Worktree);
+}
+
+#[test]
+fn open_worker_parses_its_mode() {
+    let Call::OpenWorker { mode, .. } = session_performs(
+        "open_worker",
+        json!({"project": "app", "agent": "Claude", "request": "a-1", "mode": "plan"}),
+    ) else {
+        panic!("not open_worker");
+    };
+    assert_eq!(mode.as_deref(), Some("plan"));
 }
 
 #[test]
@@ -366,7 +380,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 12_668;
+const TOOLS_LIST_BYTES: usize = 12_879;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {

@@ -1,9 +1,9 @@
-//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn`, `answer_question` and
-//! `close_worker`, carried out on a lead's worker. Whose worker a handle
-//! names, what the lead last
-//! sent it and the whole of a turn's send are the tools' drive's, whether
-//! a turn may be cancelled or the worker closed `control::turns`'; this
-//! finds the session and does what they answer.
+//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn`,
+//! `answer_question` and `close_worker`, carried out on a lead's worker.
+//! Whose worker a handle names, what the lead last sent it and the whole of
+//! a turn's send are the tools' drive's, whether a turn may be cancelled or
+//! the worker closed `control::turns`'; this finds the session and does what
+//! they answer.
 //!
 //! **A worker of the caller's whose session is gone reads `link: closed`**,
 //! the one answer that proves it stopped: closing a session ends its agent.

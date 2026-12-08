@@ -59,6 +59,7 @@ fn open(project: &str, token: &Token) -> (Peer, Call) {
         model: None,
         name: None,
         isolation: Isolation::Folder,
+        mode: None,
     };
     (Peer::Session(token.0.clone()), call)
 }
@@ -207,6 +208,7 @@ fn an_open_whose_window_closed_before_its_start_says_so(cx: &mut TestAppContext)
             model: None,
             name: None,
             isolation: Isolation::Folder,
+            mode: None,
             back: None,
         };
         let begun = super::open(
@@ -624,6 +626,7 @@ fn an_open_that_cannot_start_records_no_worktree(cx: &mut TestAppContext) {
             model: None,
             name: None,
             isolation: onehand_core::control::workers::Isolation::Folder,
+            mode: None,
             back: None,
         };
         let begun = super::open(
@@ -862,6 +865,7 @@ fn a_failed_open_leaves_no_cut_worktree(cx: &mut TestAppContext) {
             model: None,
             name: None,
             isolation: Isolation::Worktree,
+            mode: None,
             back: None,
         };
         let begun = super::open(

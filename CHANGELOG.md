@@ -282,6 +282,8 @@ minor bump may break any of them.
   `"steer"` stops that turn first. The lead is told in a note when a queued turn cannot go.
 - A lead answers its worker's question with `answer_question`, by the card number its note gives,
   which now says what the question asks and its choices. A permission stays the person's.
+- `open_worker` takes a `mode`, never one reaching past the lead's own; a worker opened without
+  one is lowered to the lead's reach, so a lead in plan mode opens its workers in plan mode.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

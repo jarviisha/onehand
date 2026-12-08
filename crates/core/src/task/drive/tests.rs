@@ -665,6 +665,7 @@ fn with_modes(ids: &[&str]) -> (Chat, RxOf) {
             .map(|id| Mode {
                 id: id.to_string(),
                 name: id.to_string(),
+                reach: None,
             })
             .collect(),
     });
@@ -771,6 +772,7 @@ fn a_run_resumed_before_its_modes_are_known_sets_its_mode_once_they_are() {
             .map(|id| Mode {
                 id: id.to_string(),
                 name: id.to_string(),
+                reach: None,
             })
             .collect(),
     });

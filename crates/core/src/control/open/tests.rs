@@ -26,6 +26,7 @@ fn offering() -> (Chat, Rx) {
             .map(|id| Mode {
                 id: id.to_string(),
                 name: id.to_string(),
+                reach: None,
             })
             .collect(),
     });
@@ -214,4 +215,140 @@ fn parse_handle_trims_spaces() {
         parse_handle(&format!(" {minted} "), "3f2a9c01"),
         Ok(Handle::Stable(minted))
     );
+}
+
+/// A connected chat offering Claude Code's modes, each with the reach its
+/// kind says, `current` in force.
+fn ranked(current: &str) -> (Chat, Rx) {
+    use crate::acp::Reach;
+    let (mut chat, rx) = connected();
+    chat.apply(AcpEvent::Modes {
+        current: Some(current.into()),
+        available: [
+            ("default", Reach::Standard),
+            ("acceptEdits", Reach::Standard),
+            ("plan", Reach::Plan),
+            ("auto", Reach::AutoReview),
+            ("bypassPermissions", Reach::FullAccess),
+        ]
+        .iter()
+        .map(|(id, reach)| Mode {
+            id: id.to_string(),
+            name: id.to_string(),
+            reach: Some(*reach),
+        })
+        .collect(),
+    });
+    (chat, rx)
+}
+
+#[test]
+fn the_ceiling_is_the_leads_mode_in_force() {
+    let (lead, _rx) = ranked("plan");
+    assert_eq!(
+        ceiling(&lead),
+        Some((crate::acp::Reach::Plan, "plan".to_string()))
+    );
+    let (lead, _rx) = offering();
+    assert_eq!(ceiling(&lead), None, "a mode of no kind ranks nothing");
+}
+
+#[test]
+fn a_worker_mode_at_the_leads_reach_is_allowed() {
+    let (lead, _rx) = ranked("acceptEdits");
+    let (worker, _rx) = ranked("default");
+    assert_eq!(
+        ceiled(&worker, Some("default"), true, ceiling(&lead).as_ref()),
+        Ok(Some("default".to_string()))
+    );
+}
+
+#[test]
+fn a_worker_mode_past_the_leads_is_refused() {
+    let (lead, _rx) = ranked("default");
+    let (worker, _rx) = ranked("default");
+    assert_eq!(
+        ceiled(
+            &worker,
+            Some("bypassPermissions"),
+            true,
+            ceiling(&lead).as_ref()
+        ),
+        Err("mode bypassPermissions reaches past your own mode default".to_string())
+    );
+}
+
+#[test]
+fn a_mode_the_worker_lacks_is_refused_naming_its_modes() {
+    let (lead, _rx) = ranked("auto");
+    let (worker, _rx) = ranked("default");
+    let Err(why) = ceiled(&worker, Some("yolo"), true, ceiling(&lead).as_ref()) else {
+        panic!("a mode the agent lacks must refuse");
+    };
+    assert!(
+        why.starts_with("the agent has no mode yolo: default, acceptEdits"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_lead_in_plan_gets_a_plan_worker_by_default() {
+    let (lead, _rx) = ranked("plan");
+    let (worker, _rx) = ranked("default");
+    assert_eq!(
+        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
+        Ok(Some("plan".to_string()))
+    );
+}
+
+#[test]
+fn a_default_past_the_lead_falls_to_the_last_at_its_reach() {
+    let (lead, _rx) = ranked("acceptEdits");
+    let (worker, _rx) = ranked("bypassPermissions");
+    assert_eq!(
+        ceiled(&worker, None, false, ceiling(&lead).as_ref()),
+        Ok(Some("acceptEdits".to_string()))
+    );
+}
+
+#[test]
+fn a_default_within_the_lead_stands() {
+    let (lead, _rx) = ranked("bypassPermissions");
+    let (worker, _rx) = ranked("default");
+    assert_eq!(
+        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
+        Ok(Some("acceptEdits".to_string()))
+    );
+    assert_eq!(
+        ceiled(&worker, None, false, ceiling(&lead).as_ref()),
+        Ok(None)
+    );
+}
+
+#[test]
+fn a_declared_lead_names_no_mode() {
+    let (worker, _rx) = ranked("default");
+    assert_eq!(
+        ceiled(&worker, Some("plan"), true, None),
+        Err("your agent's modes are not ranked: name no mode".to_string())
+    );
+    assert_eq!(
+        ceiled(&worker, Some("acceptEdits"), false, None),
+        Ok(Some("acceptEdits".to_string())),
+        "without a ceiling the default stands, as before"
+    );
+}
+
+#[test]
+fn a_worker_of_unranked_modes_keeps_its_default() {
+    let (lead, _rx) = ranked("plan");
+    let (worker, _rx) = offering();
+    assert_eq!(
+        ceiled(&worker, Some("acceptEdits"), false, ceiling(&lead).as_ref()),
+        Ok(Some("acceptEdits".to_string()))
+    );
+    let Err(why) = ceiled(&worker, Some("acceptEdits"), true, ceiling(&lead).as_ref()) else {
+        panic!("a named mode of no rank must refuse under a ceiling");
+    };
+    assert_eq!(why, "mode acceptEdits does not say how far it reaches");
 }

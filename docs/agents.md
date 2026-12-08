@@ -128,6 +128,8 @@ Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
 - **By what it sends, never by its name.** The client reads a field or a `_meta` key wherever it
   comes from; no branch asks which agent is speaking. A difference below is one agent sending
   something the others do not.
+- **A mode's reach is its `kind`** (`plan`, `standard`, `auto_review`, `full_access`), under
+  `_meta` or JetBrains' `_meta.jetbrains.air`; a mode of no kind has no reach.
 - **Honest about what is missing.** What an agent does not report is not drawn: no empty meter,
   no exit code read back from text, no state guessed from a timer or a silence, no permission
   answered for it.
