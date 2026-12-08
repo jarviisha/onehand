@@ -52,8 +52,7 @@ impl Permissions {
         match self {
             Self::Manual => "Every card waits for you",
             Self::AllowEdits => {
-                "Reading and editing this folder's files is allowed, git and agent settings aside; \
-                 the rest waits for you"
+                "Allows reads and edits in this folder, git and agent settings aside"
             }
             Self::Bypass => "Every card is answered without you",
         }
