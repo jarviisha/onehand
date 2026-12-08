@@ -23,8 +23,8 @@ pub mod drive;
 pub mod recents;
 pub use agent::{
     agent_or_first, default_adapter_args, find_command, join_args, look_blocking, on_machine,
-    split_args, AgentEdit, AgentSpec, Launch, Preset, PresetId, PresetInfo, Runs,
-    DEFAULT_ACP_ADAPTER,
+    read_mode_id, split_args, AgentEdit, AgentSpec, Launch, ModeId, Native, PlanSwitch, Preset,
+    PresetId, PresetInfo, Runs, DEFAULT_ACP_ADAPTER,
 };
 pub(crate) use agent::{default_agents, found_agents, look_key};
 
@@ -54,15 +54,21 @@ pub fn mode_set(mode: &str) -> Option<String> {
     (!mode.trim().is_empty()).then(|| mode.to_string())
 }
 
-/// The mode a lead's worker on agent `worker_agent` starts in: the one that
-/// agent is known to need to work without a person granting each edit, else
-/// none, which leaves the agent in the mode it starts in. The lead names no
-/// mode.
+/// The mode a lead's worker on agent `worker_agent` starts in: its preset's
+/// *Allow edits* mode, else none, which leaves the agent in the mode it
+/// starts in. The lead names no mode.
 pub fn worker_mode(agents: &[AgentSpec], worker_agent: &str) -> Option<String> {
-    agent_or_first(agents, Some(worker_agent))
-        .and_then(AgentSpec::claude_or_preset)
-        .and_then(|preset| preset.info().worker_mode)
+    native_of(agents, worker_agent)
+        .and_then(|native| native.mode(crate::chat::Permissions::AllowEdits))
         .map(str::to_string)
+}
+
+/// The modes agent `agent` (the first configured, for none) maps the
+/// permission levels to; none for an agent no preset describes.
+pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {
+    agent_or_first(agents, Some(agent))
+        .and_then(AgentSpec::claude_or_preset)
+        .map(|preset| &preset.info().native)
 }
 
 /// Which of the theme's two modes the window is drawn in.

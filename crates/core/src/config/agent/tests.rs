@@ -425,7 +425,13 @@ fn a_native_preset_runs_its_own_binary_with_its_args() {
         install: "",
         login: "",
         account_var: "",
-        worker_mode: None,
+        native: Native {
+            manual: "default",
+            allow_edits: None,
+            auto: None,
+            bypass: None,
+            plan: PlanSwitch::Mode("plan"),
+        },
         runs: Runs::Native {
             args: &["--acp"],
             tried: "1",
@@ -585,5 +591,59 @@ fn worker_mode_falls_back_to_the_preset() {
         worker_mode(&both, "Claude Code").as_deref(),
         Some("acceptEdits")
     );
-    assert_eq!(worker_mode(&both, "Codex"), None);
+    assert_eq!(
+        worker_mode(&both, "Codex").as_deref(),
+        Some("workspace-write")
+    );
+}
+
+#[test]
+fn every_preset_maps_manual_and_its_known_levels() {
+    use crate::chat::Permissions;
+    let claude = &Preset::ClaudeCode.info().native;
+    assert_eq!(claude.mode(Permissions::AllowEdits), Some("acceptEdits"));
+    assert_eq!(
+        claude.level_of("bypassPermissions"),
+        Some(Permissions::Bypass)
+    );
+    assert_eq!(
+        claude.level_of("plan"),
+        None,
+        "plan is a switch, not a level"
+    );
+    let codex = &Preset::Codex.info().native;
+    assert_eq!(codex.mode(Permissions::Auto), Some("agent"));
+    assert!(matches!(
+        codex.plan,
+        PlanSwitch::Option {
+            id: "collaboration_mode",
+            on: "plan",
+            off: "default"
+        }
+    ));
+    let copilot = &Preset::Copilot.info().native;
+    assert_eq!(copilot.mode(Permissions::AllowEdits), None);
+    assert_eq!(
+        copilot.mode(Permissions::Manual),
+        Some("https://agentclientprotocol.com/protocol/session-modes#agent")
+    );
+}
+
+#[test]
+fn an_old_mode_id_reads_as_a_level_plan_or_raw() {
+    use crate::chat::Permissions;
+    assert_eq!(
+        read_mode_id("workspace-write"),
+        ModeId::Level(Permissions::AllowEdits)
+    );
+    assert_eq!(
+        read_mode_id("acceptEdits"),
+        ModeId::Level(Permissions::AllowEdits)
+    );
+    assert_eq!(read_mode_id("plan"), ModeId::Plan);
+    assert_eq!(
+        read_mode_id("https://agentclientprotocol.com/protocol/session-modes#plan"),
+        ModeId::Plan
+    );
+    assert_eq!(read_mode_id("code"), ModeId::Raw("code".into()));
 }

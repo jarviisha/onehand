@@ -210,3 +210,11 @@ fn allow_edits_refuses_a_link_to_nothing_yet() {
     assert_eq!(granted(&mut chat), None);
     let _ = std::fs::remove_dir_all(base);
 }
+
+#[test]
+fn auto_answers_no_card_by_itself() {
+    let (mut chat, _rx) = up();
+    chat.set_permissions(Permissions::Auto);
+    chat.apply(asks(ToolKind::Edit));
+    assert_eq!(granted(&mut chat), None);
+}

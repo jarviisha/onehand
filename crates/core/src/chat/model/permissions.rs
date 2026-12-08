@@ -20,12 +20,15 @@ pub enum Permissions {
     Manual,
     /// A permission to read or edit files is allowed; the rest waits.
     AllowEdits,
+    /// The agent's own reviewer decides what it may do, asking when unsure;
+    /// onehand answers no card by itself.
+    Auto,
     /// Every card is answered, as a host answers them while nobody watches.
     Bypass,
 }
 
 impl Permissions {
-    pub const ALL: [Self; 3] = [Self::Manual, Self::AllowEdits, Self::Bypass];
+    pub const ALL: [Self; 4] = [Self::Manual, Self::AllowEdits, Self::Auto, Self::Bypass];
 
     /// What a host offers: its switch is on or off for a folder, so the
     /// folder's cards all wait or are all answered.
@@ -43,6 +46,7 @@ impl Permissions {
         match self {
             Self::Manual => "Manual",
             Self::AllowEdits => "Allow edits",
+            Self::Auto => "Auto",
             Self::Bypass => "Bypass",
         }
     }
@@ -52,6 +56,7 @@ impl Permissions {
         match self {
             Self::Manual => "Every card waits for you",
             Self::AllowEdits => "Edits in this folder, not git or agent settings",
+            Self::Auto => "The agent's own reviewer decides",
             Self::Bypass => "Every card is answered without you",
         }
     }
@@ -61,7 +66,7 @@ impl Permissions {
     /// level leaves it to the person.
     fn grants(self, req: &PermissionRequest, root: &Path) -> Option<String> {
         let answers = match self {
-            Self::Manual => false,
+            Self::Manual | Self::Auto => false,
             Self::AllowEdits => {
                 matches!(req.kind, ToolKind::Read | ToolKind::Edit) && inside(&req.locations, root)
             }

@@ -21,7 +21,9 @@ pub(super) fn permissions_chip(
     let level = read.chat().permissions();
     let ink = match level {
         Permissions::Manual => cx.palette().muted_foreground,
-        Permissions::AllowEdits | Permissions::Bypass => crate::theme::status_ink(cx).warning,
+        Permissions::AllowEdits | Permissions::Auto | Permissions::Bypass => {
+            crate::theme::status_ink(cx).warning
+        }
     };
     let tip = SharedString::from(format!("Permissions: {}. {}", level.label(), level.about()));
     let session = session.clone();
