@@ -2743,3 +2743,35 @@ fn a_wait_answers_when_its_agent_is_lost() {
         shown(&fx)
     );
 }
+
+/// **A wait on a worker that closes is answered then**, not at its time.
+#[test]
+fn a_wait_answers_when_its_worker_closes() {
+    let mut drive = lead_on();
+    let token = waited(&mut drive);
+    let fx = shown(&drive.forget(7));
+    assert!(fx.contains(&"WaitAnswer 7 None".to_string()), "{fx:?}");
+    assert!(drive.handle(Input::Elapsed { token }).is_empty(), "once");
+}
+
+/// **A turn queued goes nowhere once its lead stops listening**: its tools
+/// switched off, or the lead closed alone.
+#[test]
+fn a_queued_turn_is_dropped_when_its_lead_is_switched_off() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    drive.switch(1, false);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
+}
+
+#[test]
+fn a_queued_turn_is_dropped_when_its_lead_is_closed_alone() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let _ = drive.forget(1);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
+}

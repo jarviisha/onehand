@@ -97,9 +97,23 @@ impl SessionDrive {
     /// card already answered.
     pub fn answer_question(&mut self, idx: usize, answers: &[AskAnswer]) -> Vec<Effect> {
         if let Some(ask) = self.chat.ask_at_mut(idx) {
+            // The lead's answer is the whole of each field it answers: what
+            // the person ticked there and did not send goes first, and a
+            // choice named twice is still picked once.
+            for answer in answers {
+                let (AskAnswer::Pick { field, .. } | AskAnswer::Type { field, .. }) = answer;
+                if let Some(picked) = ask.picked.get_mut(*field) {
+                    picked.clear();
+                }
+            }
             for answer in answers {
                 match answer {
-                    AskAnswer::Pick { field, option } => ask.toggle(*field, *option),
+                    AskAnswer::Pick { field, option } => {
+                        let picked = ask.picked.get(*field).is_some_and(|p| p.contains(option));
+                        if !picked {
+                            ask.toggle(*field, *option);
+                        }
+                    }
                     AskAnswer::Type { field, text } => ask.set_custom(*field, text.clone()),
                 }
             }

@@ -160,8 +160,13 @@ impl ControlDrive {
     }
 
     /// Every turn waiting on a model for `lead`'s workers is refused with
-    /// `why`: its lead went, or its tools did.
+    /// `why`, and every turn queued for them dropped: its lead went, or its
+    /// tools did.
     pub(super) fn turns_of_lead_ended(&mut self, lead: u64, why: &str) -> Vec<Effect> {
+        // A turn it queued goes nowhere either, unsaid: nobody listens.
+        let workers = &self.workers;
+        self.queued
+            .retain(|uid, _| workers.get(uid).is_none_or(|r| r.lead != lead));
         let uids: Vec<u64> = self
             .turning
             .keys()

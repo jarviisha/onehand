@@ -582,6 +582,7 @@ impl ControlDrive {
         }
         let mut fx = self.abandon_of(uid, true);
         fx.extend(self.turn_forgotten(uid));
+        fx.extend(self.wait_over(uid));
         self.queued_forgotten(uid);
         fx.extend(self.turns_of_lead_ended(uid, "the lead was closed"));
         if let Some(key) = self.key_of(uid) {
