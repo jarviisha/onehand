@@ -192,6 +192,8 @@ pub(in crate::control) fn cancel(
 pub(in crate::control) fn close(
     caller: Option<(u64, PathBuf)>,
     session: &str,
+    remove: bool,
+    answer: &mut Option<Answer>,
     cx: &mut App,
 ) -> Result<String, String> {
     let closed = || Ok("closed".to_string());
@@ -204,12 +206,25 @@ pub(in crate::control) fn close(
     // One not connected yet runs no turn and has no card: it closes as it
     // is, its agent never started.
     read_chat(&worker, cx, |chat| turns::close(chat, &last))?;
+    let cut = turns::removal(remove, drive().cut_of(uid).cloned())?;
     let (window, _) = crate::windows::holding_session(uid, cx).ok_or("the window closed")?;
-    // Not from inside whatever window update the call came through.
+    let answer = cut.as_ref().and_then(|_| answer.take());
+    let later = answer.is_some();
+    // Not from inside whatever window update the call came through; the
+    // worktree goes once its session has.
     cx.defer(move |cx| {
         crate::windows::with_shell(window, cx, |shell, window, cx| {
             shell.end_session(uid, window, cx)
         });
+        if let Some(cut) = cut {
+            super::remove_cut(cut, cx, move |removed| {
+                let said = format!("closed\n{}", turns::removal_said(removed));
+                answer.map(|answer| answer.send(Ok(said)));
+            });
+        }
     });
-    closed()
+    match later {
+        true => Ok(String::new()),
+        false => closed(),
+    }
 }

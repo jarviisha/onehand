@@ -522,7 +522,7 @@ impl ControlDrive {
                 unended: back.unended,
                 running: false,
                 seq: pending.token,
-                cut: None,
+                cut: back.cut,
             },
         );
         let lead = pending.open.lead;

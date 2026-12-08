@@ -16,6 +16,7 @@ use onehand_core::config::AgentSpec;
 use onehand_core::control::drive::{Begun, Effect, Facts, Input, Key, Open, World};
 use onehand_core::control::{self, workers::resolve_blocking};
 use onehand_core::project::MadeBy;
+use onehand_core::worktree::removal::Removed;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -350,17 +351,22 @@ pub(super) fn carry_one(effect: Effect, cx: &mut App) {
                 });
             }
         }
-        Effect::RemoveCut { cut } => remove_cut(cut, cx),
+        Effect::RemoveCut { cut } => remove_cut(cut, cx, |_| {}),
     }
 }
 
 /// Remove the worktree `cut` for a worker, off the UI thread, and forget it
 /// in its project, as a person's removal does; git refuses one with changes.
-/// What became of it is said nowhere: no call waits on it.
-fn remove_cut(cut: onehand_core::control::workers::Cut, cx: &mut App) {
+/// `then` is told how it went.
+pub(super) fn remove_cut(
+    cut: onehand_core::control::workers::Cut,
+    cx: &mut App,
+    then: impl FnOnce(&Result<Removed, String>) + 'static,
+) {
     use onehand_core::project::drive::Removal;
     use onehand_core::worktree::removal::remove_own_blocking;
     if !crate::projects::begin_removal(&cut.folder, cx) {
+        then(&Err("a removal of it is under way already".to_string()));
         return;
     }
     cx.spawn(async move |cx| {
@@ -372,6 +378,7 @@ fn remove_cut(cut: onehand_core::control::workers::Cut, cx: &mut App) {
             })
             .await;
         cx.update(|cx| {
+            then(&result);
             let done = Removal::Done {
                 top: cut.folder.clone(),
                 branch: Some(cut.branch.clone()),

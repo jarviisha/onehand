@@ -319,7 +319,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 11_309;
+const TOOLS_LIST_BYTES: usize = 11_529;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -977,9 +977,30 @@ fn close_worker_parses() {
     assert_eq!(
         *call,
         Call::CloseWorker {
-            session: "w-1".into()
+            session: "w-1".into(),
+            remove_worktree: false,
         }
     );
+    assert_eq!(
+        session_performs(
+            "close_worker",
+            json!({"session": "w-1", "remove_worktree": true})
+        ),
+        Call::CloseWorker {
+            session: "w-1".into(),
+            remove_worktree: true,
+        }
+    );
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "close_worker",
+                   "arguments": {"session": "w-1", "remove_worktree": "yes"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`remove_worktree` must be true or false");
     let why = refusal(handle(
         &mut session_ready(),
         &line(

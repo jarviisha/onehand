@@ -286,6 +286,7 @@ fn a_lead_closes_its_idle_worker(cx: &mut TestAppContext) {
     let peer = || Peer::Session(token.0.clone());
     let close = || Call::CloseWorker {
         session: handle.clone(),
+        remove_worktree: false,
     };
     assert_eq!(
         asked(peer(), close(), cx),
@@ -488,7 +489,10 @@ fn a_worker_on_a_worktree_records_it_and_runs_in_its_project(cx: &mut TestAppCon
         .find_map(|line| line.strip_prefix("session: "))
         .unwrap()
         .to_string();
-    let close = Call::CloseWorker { session: handle };
+    let close = Call::CloseWorker {
+        session: handle,
+        remove_worktree: false,
+    };
     assert_eq!(
         asked(Peer::Session(token.0.clone()), close, cx),
         Ok("closed".into())
@@ -564,7 +568,10 @@ fn a_worker_on_a_project_not_in_the_window_brings_it_in_and_takes_it_out(cx: &mu
         .find_map(|line| line.strip_prefix("session: "))
         .unwrap()
         .to_string();
-    let close = Call::CloseWorker { session: handle };
+    let close = Call::CloseWorker {
+        session: handle,
+        remove_worktree: false,
+    };
     assert_eq!(
         asked(Peer::Session(token.0.clone()), close, cx),
         Ok("closed".into())
@@ -723,6 +730,102 @@ fn a_worker_on_a_cut_worktree_works_there(cx: &mut TestAppContext) {
             Some((MadeBy::Worker, branch.as_str())),
             "{recorded:?}"
         );
+    });
+    // Closed with its worktree: a clean one goes, branch and all.
+    let session = said
+        .lines()
+        .find_map(|line| line.strip_prefix("session: "))
+        .unwrap()
+        .to_string();
+    worker_events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    until(cx, |cx| {
+        cx.update(|_, cx| {
+            super::session_of(worker, cx).is_some_and(|session| !session.read(cx).chat().busy)
+        })
+    });
+    let close = Call::CloseWorker {
+        session,
+        remove_worktree: true,
+    };
+    assert_eq!(
+        asked(Peer::Session(token.0.clone()), close, cx),
+        Ok("closed\nworktree: removed\nbranch: removed".into())
+    );
+    assert!(!folder_of.exists(), "{}", folder_of.display());
+    assert!(worker_branches(&main).is_empty());
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// **A worktree with work in it stays**: git refuses to remove it, and the
+/// close says so; the worker is closed all the same.
+#[gpui::test]
+fn closing_a_worker_keeps_a_cut_worktree_with_changes(cx: &mut TestAppContext) {
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("worker-cut-dirty");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 910_960, cx);
+    let (main, _) = repo_with_worktree(&dir);
+    let project = Project::new(ProjectId::mint(910_961), None, main.clone());
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    let at = main.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, mut call) = open(main.to_str().unwrap(), &token);
+    if let Call::OpenWorker { isolation, .. } = &mut call {
+        *isolation = Isolation::Worktree;
+    }
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    let _requests = up(&mut worker_events);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    let said = said.unwrap().expect("opened");
+    let session = said
+        .lines()
+        .find_map(|line| line.strip_prefix("session: "))
+        .unwrap()
+        .to_string();
+    let folder_of = cx.update(|_, cx| {
+        let workspace = &shell.read(cx).workspace_window().workspace;
+        workspace.folder_of(worker).expect("on its folder")
+    });
+    std::fs::write(folder_of.join("work.txt"), "not committed").unwrap();
+    worker_events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    until(cx, |cx| {
+        cx.update(|_, cx| {
+            super::session_of(worker, cx).is_some_and(|session| !session.read(cx).chat().busy)
+        })
+    });
+    let close = Call::CloseWorker {
+        session,
+        remove_worktree: true,
+    };
+    let said = asked(Peer::Session(token.0.clone()), close, cx).unwrap();
+    assert!(said.starts_with("closed\nworktree: kept: "), "{said}");
+    assert!(folder_of.join("work.txt").exists());
+    until(cx, |cx| {
+        cx.update(|_, cx| shell.read(cx).session_project(worker))
+            .is_none()
     });
     let _ = drive().forget(lead);
     drop(token);

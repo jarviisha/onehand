@@ -342,11 +342,20 @@ fn catalogue() -> Vec<Tool> {
             "close_worker",
             true,
             "Close a worker you opened: its session ends and its agent with it; its \
-             conversation and its folder stay. Refused while the person holds it, while a \
+             conversation and its folder stay, unless remove_worktree removes the worktree \
+             cut for it. Refused while the person holds it, while a \
              permission or a question waits on a person, and while a turn runs: cancel it \
              first, and close once session_state says the turn is over",
             schema(
-                json!({"session": text("The worker's handle, as open_worker answered it")}),
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "remove_worktree": {
+                        "type": "boolean",
+                        "description": "Also remove the worktree open_worker cut for it, and \
+                                        its branch once merged; git keeps a worktree with \
+                                        changes",
+                    },
+                }),
                 &["session"],
             ),
         ),

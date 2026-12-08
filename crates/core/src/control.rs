@@ -117,6 +117,8 @@ pub enum Call {
     },
     CloseWorker {
         session: String,
+        /// Remove the worktree onehand cut for it, and its branch.
+        remove_worktree: bool,
     },
     /// The calling session's agent ends the review asked of it.
     ReviewVerdict {
@@ -347,6 +349,13 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
         }
     };
     let required = |key: &str| optional(key)?.ok_or_else(|| format!("`{key}` is required"));
+    let flag = |key: &str| -> Result<bool, String> {
+        match args.get(key) {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(on)) => Ok(*on),
+            Some(_) => Err(format!("`{key}` must be true or false")),
+        }
+    };
     Ok(match name {
         "list_projects" => Call::ListProjects,
         "list_agents" => Call::ListAgents,
@@ -444,6 +453,7 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
         },
         "close_worker" => Call::CloseWorker {
             session: required("session")?,
+            remove_worktree: flag("remove_worktree")?,
         },
         "review_verdict" => Call::ReviewVerdict {
             verdict: match args.get("verdict").and_then(Value::as_str) {

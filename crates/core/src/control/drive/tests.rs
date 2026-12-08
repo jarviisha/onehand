@@ -883,6 +883,7 @@ fn kept_one(person: bool) -> Kept {
             text: Some("go on".into()),
             person,
             unended: false,
+            cut: None,
         }],
         closed: vec![KeptClosed {
             handle: "w-00000000000000000000000000000002".into(),
@@ -2155,4 +2156,48 @@ fn a_folder_open_cuts_nothing() {
         "{fx:?}"
     );
     assert_eq!(drive.cut_of(7), None);
+}
+
+/// **What was cut outlives a restart**: kept with its worker, it comes back
+/// with it, so `close_worker` can still remove it.
+#[test]
+fn a_cut_survives_a_restart() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Sent)),
+    });
+    let fx = said_conversation(&mut drive, 7, "c7", 1);
+    let kept = kept(&fx, 1).expect("kept").clone();
+    assert_eq!(
+        kept.workers[0].cut.as_ref().map(|cut| cut.branch.as_str()),
+        Some(BRANCH)
+    );
+    let mut later = lead_kept();
+    let key = match later.back(1, kept, &projects()).into_iter().next() {
+        Some(Begun::Resolve { key, .. }) => key,
+        Some(Begun::Said(said)) => panic!("said: {said}"),
+        None => panic!("nothing comes back"),
+    };
+    // Read again as the worktree it is: nothing is cut for a worker coming
+    // back.
+    later.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(Resolved {
+            cut: None,
+            ..resolved_cut()
+        }),
+        world: world(),
+    });
+    later.handle(Input::Started {
+        key,
+        started: Ok(9),
+    });
+    assert_eq!(later.cut_of(9).map(|cut| cut.branch.as_str()), Some(BRANCH));
 }

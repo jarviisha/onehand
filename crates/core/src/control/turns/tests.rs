@@ -257,3 +257,44 @@ fn close_refuses_while_a_turn_runs() {
         Err("a turn is running; cancel it first".into())
     );
 }
+
+fn a_cut() -> crate::control::workers::Cut {
+    crate::control::workers::Cut {
+        repo: "/repo".into(),
+        folder: "/repo-w".into(),
+        branch: "onehand/worker-0123abcd".into(),
+    }
+}
+
+#[test]
+fn closing_with_remove_takes_the_cut() {
+    assert_eq!(removal(true, Some(a_cut())), Ok(Some(a_cut())));
+    assert_eq!(removal(false, Some(a_cut())), Ok(None), "kept unless asked");
+}
+
+#[test]
+fn removing_a_folder_worker_is_refused() {
+    assert_eq!(
+        removal(true, None),
+        Err("this worker's folder was not cut for it: close it without remove_worktree".into())
+    );
+}
+
+#[test]
+fn a_removal_says_what_went() {
+    use crate::worktree::removal::Removed;
+    let gone = Ok(Removed { branch_kept: None });
+    assert_eq!(removal_said(&gone), "worktree: removed\nbranch: removed");
+    let kept = Ok(Removed {
+        branch_kept: Some("not fully merged".into()),
+    });
+    assert_eq!(
+        removal_said(&kept),
+        "worktree: removed\nbranch: kept: not fully merged"
+    );
+    let refused = Err("contains modified or untracked files".to_string());
+    assert_eq!(
+        removal_said(&refused),
+        "worktree: kept: contains modified or untracked files"
+    );
+}

@@ -12,6 +12,8 @@
 //! about to answer.
 
 use crate::chat::Chat;
+use crate::control::workers::Cut;
+use crate::worktree::removal::Removed;
 
 /// What the lead last sent its worker, as the relation keeps it.
 pub struct Last {
@@ -67,6 +69,31 @@ pub fn cancel(chat: &Chat, last: &Last) -> Result<u64, String> {
         return Err("no turn is running".to_string());
     }
     Ok(last.turn.unwrap_or(0))
+}
+
+/// The worktree a close removes: the one cut for the worker, when `remove`
+/// asks for it; asking of a worker nothing was cut for is refused before
+/// anything closes.
+pub fn removal(remove: bool, cut: Option<Cut>) -> Result<Option<Cut>, String> {
+    match (remove, cut) {
+        (false, _) => Ok(None),
+        (true, Some(cut)) => Ok(Some(cut)),
+        (true, None) => Err(
+            "this worker's folder was not cut for it: close it without remove_worktree".to_string(),
+        ),
+    }
+}
+
+/// What removing a worker's worktree came to, one fact per line, as
+/// `close_worker` answers it after `closed`.
+pub fn removal_said(removed: &Result<Removed, String>) -> String {
+    match removed {
+        Ok(Removed { branch_kept: None }) => "worktree: removed\nbranch: removed".to_string(),
+        Ok(Removed {
+            branch_kept: Some(why),
+        }) => format!("worktree: removed\nbranch: kept: {why}"),
+        Err(why) => format!("worktree: kept: {why}"),
+    }
 }
 
 /// Whether the lead may close the worker on `chat`: never one the person

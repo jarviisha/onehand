@@ -561,7 +561,10 @@ fn perform_now(
             model,
         } => workers::turns::send(caller, &session, &text, turn, model, answer, cx),
         Call::CancelTurn { session } => workers::turns::cancel(caller, &session, cx),
-        Call::CloseWorker { session } => workers::turns::close(caller, &session, cx),
+        Call::CloseWorker {
+            session,
+            remove_worktree,
+        } => workers::turns::close(caller, &session, remove_worktree, answer, cx),
         // Only the review asked of the calling session itself.
         Call::ReviewVerdict { verdict } => {
             let (uid, _) = caller.ok_or("No review is waiting on this session.")?;

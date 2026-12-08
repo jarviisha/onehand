@@ -248,6 +248,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
 - **`close_worker`** ends the session and its agent; the conversation and worktree stay; its project
   goes when added for it and empty; folder and cap place freed. Refused while the person holds it,
   a card waits, or a turn runs (`cancel_turn` first). A worker already closed answers `closed` too.
+  `remove_worktree` (refused for a worker nothing was cut for) then removes its cut worktree, kept
+  across restarts, and its branch with `git branch -d`; git keeps either when it would lose work,
+  and the answer says what went.
 - ***Give back to the lead***, in the worker's header while the person holds it and its lead is
   open and switched on, counts the person's prompts as the lead's. Nothing is sent or said in the
   transcript. With no such lead the worker stays the person's.

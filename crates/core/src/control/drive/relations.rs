@@ -559,5 +559,6 @@ pub(super) fn kept_worker(relation: &Relation) -> Option<KeptWorker> {
         text: relation.text.clone(),
         person: relation.person,
         unended: relation.unended,
+        cut: relation.cut.clone(),
     })
 }
