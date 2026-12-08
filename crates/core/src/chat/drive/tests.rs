@@ -1995,3 +1995,50 @@ fn a_failed_notes_turn_offers_no_resend() {
     assert!(drive.failed());
     assert_eq!(drive.resend_text(), None);
 }
+
+/// **A lead's answer sets the choices it names**: what the person ticked
+/// and did not send goes, and naming a choice twice keeps it.
+#[test]
+fn a_leads_answer_sets_a_multi_select_rather_than_toggling_it() {
+    use crate::acp::{ElicitOutcome, ElicitValue};
+    let (mut drive, mut rx) = connected();
+    let two = ask(&mut drive, true);
+    drive.ask_pick(two, 1, 1);
+    let answers = [
+        AskAnswer::Pick {
+            field: 0,
+            option: 0,
+        },
+        AskAnswer::Pick {
+            field: 1,
+            option: 0,
+        },
+        AskAnswer::Pick {
+            field: 1,
+            option: 0,
+        },
+    ];
+    let fx = drive.drive.answer_question(two, &answers);
+    drive.take(&fx);
+    let sent = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|request| match request {
+        AcpRequest::ElicitationResponse {
+            outcome: ElicitOutcome::Accept(values),
+            ..
+        } => Some(values),
+        AcpRequest::ElicitationResponse { .. }
+        | AcpRequest::Prompt { .. }
+        | AcpRequest::Cancel
+        | AcpRequest::PermissionResponse { .. }
+        | AcpRequest::SetMode(_)
+        | AcpRequest::SetConfigOption { .. }
+        | AcpRequest::StopBackground { .. } => None,
+    });
+    let q1 = sent
+        .expect("answered")
+        .into_iter()
+        .find_map(|(key, value)| (key == "q1").then_some(value));
+    assert!(
+        matches!(q1, Some(ElicitValue::List(ref picked)) if picked == &["x"]),
+        "{q1:?}"
+    );
+}

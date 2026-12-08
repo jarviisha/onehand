@@ -85,7 +85,8 @@ fn catalogue() -> Vec<Tool> {
         (
             "list_agents",
             false,
-            "The agents a session can be opened with",
+            "The agents a session can be opened with, each with the models it offered when it \
+             last ran, the values open_worker's `model` takes",
             none(),
         ),
         (
@@ -141,6 +142,19 @@ fn catalogue() -> Vec<Tool> {
                         "A short name saying what the worker works on, shown wherever it is \
                          listed, at most 40 characters"
                     ),
+                    "isolation": {
+                        "type": "string",
+                        "enum": ["folder", "worktree"],
+                        "description": "worktree: onehand cuts a new worktree and branch from \
+                                        the project's HEAD for this worker alone; folder (the \
+                                        default): it works on the folder named",
+                    },
+                    "permissions": {
+                        "type": "string",
+                        "enum": ["manual", "allow-edits", "auto", "bypass"],
+                        "description": "The level the worker answers its cards at, never above \
+                                        your own; without it allow-edits, lowered to yours",
+                    },
                 }),
                 &["project", "agent", "request"],
             ),
@@ -285,10 +299,40 @@ fn catalogue() -> Vec<Tool> {
             ),
         ),
         (
+            "read_worker",
+            true,
+            "What a worker you opened said last in its turn, the last 8000 characters at most, \
+             under a line naming the turn and how it stands. Read it once told its turn ended",
+            schema(
+                json!({"session": text("The worker's handle, as open_worker answered it")}),
+                &["session"],
+            ),
+        ),
+        (
+            "wait_worker",
+            true,
+            "Wait up to `seconds` for a worker's turn to end, then answer as read_worker does, \
+             or that it still runs. Prefer ending your turn: you are told when it ends",
+            schema(
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "seconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 45,
+                        "description": "How long to wait, 45 at most",
+                    },
+                }),
+                &["session", "seconds"],
+            ),
+        ),
+        (
             "send_prompt",
             true,
-            "Give a worker you opened its next turn. Never queued: refused while a turn runs, \
-             while it connects or once its link is lost, and while a person holds it. Each turn \
+            "Give a worker you opened its next turn. While a turn runs it is refused, unless \
+             `when` queues it (sent once that turn ends, answered `queued` now) or steers \
+             (that turn stopped first); one turn queued at a time. Refused while it connects \
+             or once its link is lost, and while a person holds it. Each turn \
              number goes once: the same turn and text again answers that it was already sent, \
              so a lost answer can be retried; the same turn with other text is refused. With \
              a model, that model is picked first; an agent that does not offer it refuses the \
@@ -306,6 +350,13 @@ fn catalogue() -> Vec<Tool> {
                         "A value of the worker's model option; picked before the prompt and \
                          kept for its next turns"
                     ),
+                    "when": {
+                        "type": "string",
+                        "enum": ["now", "queue", "steer"],
+                        "description": "While a turn runs: now (the default) refuses, queue \
+                                        sends once it ends, steer stops it first; a queued \
+                                        turn names no model",
+                    },
                 }),
                 &["session", "text", "turn"],
             ),
@@ -325,12 +376,46 @@ fn catalogue() -> Vec<Tool> {
             "close_worker",
             true,
             "Close a worker you opened: its session ends and its agent with it; its \
-             conversation and its folder stay. Refused while the person holds it, while a \
+             conversation and its folder stay, unless remove_worktree removes the worktree \
+             cut for it. Refused while the person holds it, while a \
              permission or a question waits on a person, and while a turn runs: cancel it \
              first, and close once session_state says the turn is over",
             schema(
-                json!({"session": text("The worker's handle, as open_worker answered it")}),
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "remove_worktree": {
+                        "type": "boolean",
+                        "description": "Also remove the worktree open_worker cut for it, and \
+                                        its branch once merged; git keeps a worktree with \
+                                        changes",
+                    },
+                }),
                 &["session"],
+            ),
+        ),
+        (
+            "answer_question",
+            true,
+            "Answer a question a worker you opened asks, by the card number your note gave: \
+             one answer per question, in order, each a choice's label or, where the question \
+             takes it, your own words (several choices of a multi-select separated by commas). \
+             Never a permission, which stays the person's; refused while a person holds the \
+             worker, and once the card is answered",
+            schema(
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "card": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The card's number, as your note gave it",
+                    },
+                    "answers": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "One answer per question, in order",
+                    },
+                }),
+                &["session", "card", "answers"],
             ),
         ),
         (

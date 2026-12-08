@@ -94,7 +94,7 @@ pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct]) -> crate::Menu {
             continue;
         }
         let item = match act.danger {
-            true => crate::menu_row(move |_, cx| crate::menu::removal_words(label.clone(), cx)),
+            true => crate::menu_removal(label),
             false => crate::menu_item(label),
         };
         menu = menu.item(item.on_click(move |event, window, cx| press(event, window, cx)));

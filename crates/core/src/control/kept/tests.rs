@@ -21,6 +21,7 @@ fn kept() -> Kept {
             text: Some("go".into()),
             person: true,
             unended: true,
+            cut: None,
         }],
         closed: vec![KeptClosed {
             handle: "w-2".into(),

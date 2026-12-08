@@ -1,8 +1,10 @@
-//! `session_state`, `send_prompt`, `cancel_turn` and `close_worker`, carried
-//! out on a lead's worker. Whose worker a handle names, what the lead last
-//! sent it and the whole of a turn's send are the tools' drive's, whether
-//! a turn may be cancelled or the worker closed `control::turns`'; this
-//! finds the session and does what they answer.
+//! `session_state`, `read_worker`, `wait_worker`, `send_prompt`,
+//! `cancel_turn`, `answer_question` and `close_worker`, carried out on a
+//! lead's worker.
+//! Whose worker a handle names, what the lead last sent it and the whole of
+//! a turn's send are the tools' drive's, whether a turn may be cancelled or
+//! the worker closed `control::turns`'; this finds the session and does what
+//! they answer.
 //!
 //! **A worker of the caller's whose session is gone reads `link: closed`**,
 //! the one answer that proves it stopped: closing a session ends its agent.
@@ -19,8 +21,9 @@ use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global};
 use onehand_core::chat::Chat;
 use onehand_core::chat::drive::{Code, Origin};
+use onehand_core::control::answer::answer_plan;
 use onehand_core::control::drive::{Found, Input, Sending};
-use onehand_core::control::state::state;
+use onehand_core::control::state::{Held, READ_CAP, reply, state};
 use onehand_core::control::turns;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -72,6 +75,78 @@ pub(in crate::control) fn answer(
     session: &str,
     cx: &mut App,
 ) -> Result<String, String> {
+    about(caller, session, cx, state)
+}
+
+/// Answer `read_worker(session)` for `caller`.
+pub(in crate::control) fn read(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    cx: &mut App,
+) -> Result<String, String> {
+    about(caller, session, cx, |chat, held| {
+        reply(chat, held, READ_CAP)
+    })
+}
+
+/// Answer `wait_worker(session, seconds)` for `caller`: at once when its
+/// turn is over, else once it ends or the time runs out, through `answer`.
+pub(in crate::control) fn wait(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    seconds: u64,
+    answer: &mut Option<Answer>,
+    cx: &mut App,
+) -> Result<String, String> {
+    let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
+    let last = drive().last(uid).ok_or(format!("{session} is closed"))?;
+    if read_chat(&worker, cx, |chat| turns::wait(chat, &last))? {
+        return Ok(reply_of(uid, cx));
+    }
+    let fx = drive().wait(uid, seconds)?;
+    if let Some(answer) = answer.take() {
+        cx.default_global::<Waiting>().answers.insert(uid, answer);
+    }
+    carry(fx, cx);
+    Ok(String::new())
+}
+
+/// Answer the wait on worker `uid`: with what it said, or, `timed_out`
+/// after that many seconds, that its turn still runs.
+pub(in crate::control) fn waited(uid: u64, timed_out: Option<u64>, cx: &mut App) {
+    let Some(answer) = cx.default_global::<Waiting>().answers.remove(&uid) else {
+        return;
+    };
+    let said = match timed_out {
+        Some(seconds) => format!("still running after {seconds}s"),
+        None => reply_of(uid, cx),
+    };
+    let _ = answer.send(Ok(said));
+}
+
+/// What worker `uid` said last, as `read_worker` answers it.
+fn reply_of(uid: u64, cx: &App) -> String {
+    match (drive().held(uid), session_of(uid, cx)) {
+        (Some(held), Some(worker)) => reply(worker.read(cx).chat(), &held, READ_CAP),
+        (None, _) | (_, None) => "link: closed".to_string(),
+    }
+}
+
+/// Where each worker's wait is answered, by the worker.
+#[derive(Default)]
+struct Waiting {
+    answers: HashMap<u64, Answer>,
+}
+
+impl Global for Waiting {}
+
+/// What `say` reads of the worker `session` names, or `link: closed`.
+fn about(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    cx: &mut App,
+    say: impl FnOnce(&Chat, &Held) -> String,
+) -> Result<String, String> {
     let Some((uid, worker)) = find(caller, session, true, cx)? else {
         return Ok(match drive().why_closed(session) {
             Some(why) => format!("link: closed\nwhy: {why}"),
@@ -79,7 +154,7 @@ pub(in crate::control) fn answer(
         });
     };
     let held = drive().held(uid).ok_or("link: closed")?;
-    Ok(read_chat(&worker, cx, |chat| state(chat, &held)))
+    Ok(read_chat(&worker, cx, |chat| say(chat, &held)))
 }
 
 /// Give the worker `session` names turn `turn`, `text`, on `model` when one
@@ -89,7 +164,7 @@ pub(in crate::control) fn send(
     caller: Option<(u64, PathBuf)>,
     session: &str,
     text: &str,
-    turn: u64,
+    (turn, when): (u64, turns::When),
     model: Option<String>,
     answer: &mut Option<Answer>,
     cx: &mut App,
@@ -97,7 +172,14 @@ pub(in crate::control) fn send(
     let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
     let (sending, fx) = {
         let chat = worker.as_ref().map(|worker| worker.read(cx).chat());
-        drive().send_prompt(uid, session, turn, text, model, chat.map(|chat| &**chat))
+        drive().send_prompt(
+            uid,
+            session,
+            (turn, when),
+            text,
+            model,
+            chat.map(|chat| &**chat),
+        )
     };
     match sending {
         Sending::Said(said) => {
@@ -165,12 +247,34 @@ pub(in crate::control) fn cancel(
     Ok(format!("cancelling turn {turn}"))
 }
 
+/// Answer question card `card` of the worker `session` names with
+/// `answers`, as the person's picks would, once core's rule allows it.
+pub(in crate::control) fn answer_question(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    card: usize,
+    answers: &[String],
+    cx: &mut App,
+) -> Result<String, String> {
+    let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
+    let last = drive().last(uid).ok_or(format!("{session} is closed"))?;
+    let plan = read_chat(&worker, cx, |chat| answer_plan(chat, &last, card, answers))?;
+    // A chat still connecting holds no card: refused above.
+    let worker = worker.ok_or(format!("{session} is still connecting"))?;
+    worker.update(cx, |worker, cx| {
+        worker.drive(cx, |chat, _| ((), chat.answer_question(card, &plan)))
+    });
+    Ok(format!("card {card} answered"))
+}
+
 /// Close the worker `session` names, as the person's *Close session* does:
 /// its session and agent end, its conversation and folder stay. A worker
 /// already closed answers so again, so a retry is harmless.
 pub(in crate::control) fn close(
     caller: Option<(u64, PathBuf)>,
     session: &str,
+    remove: bool,
+    answer: &mut Option<Answer>,
     cx: &mut App,
 ) -> Result<String, String> {
     let closed = || Ok("closed".to_string());
@@ -183,12 +287,26 @@ pub(in crate::control) fn close(
     // One not connected yet runs no turn and has no card: it closes as it
     // is, its agent never started.
     read_chat(&worker, cx, |chat| turns::close(chat, &last))?;
+    drive().closes_alone(uid)?;
+    let cut = turns::removal(remove, drive().cut_of(uid).cloned())?;
     let (window, _) = crate::windows::holding_session(uid, cx).ok_or("the window closed")?;
-    // Not from inside whatever window update the call came through.
+    let answer = cut.as_ref().and_then(|_| answer.take());
+    let later = answer.is_some();
+    // Not from inside whatever window update the call came through; the
+    // worktree goes once its session has.
     cx.defer(move |cx| {
         crate::windows::with_shell(window, cx, |shell, window, cx| {
             shell.end_session(uid, window, cx)
         });
+        if let Some(cut) = cut {
+            super::remove_cut(cut, cx, move |removed| {
+                let said = format!("closed\n{}", turns::removal_said(removed));
+                answer.map(|answer| answer.send(Ok(said)));
+            });
+        }
     });
-    closed()
+    match later {
+        true => Ok(String::new()),
+        false => closed(),
+    }
 }

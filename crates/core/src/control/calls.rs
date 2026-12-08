@@ -214,6 +214,8 @@ mod tests {
             turn: None,
             model: None,
             name: None,
+            isolation: crate::control::workers::Isolation::Folder,
+            permissions: None,
         };
         assert!(aim(&Peer::Outside, None, &worker).is_err());
         assert!(aim(&session, Some(7), &worker).is_ok());

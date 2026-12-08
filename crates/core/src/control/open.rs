@@ -73,6 +73,23 @@ pub fn step(
     }
 }
 
+/// The level a lead's worker opens at: the one the lead `named`, refused
+/// above the `lead`'s own, else *Allow edits*, lowered to the lead's own.
+pub fn worker_level(named: Option<Permissions>, lead: Permissions) -> Result<Permissions, String> {
+    let rank = |level: Permissions| Permissions::ALL.iter().position(|at| *at == level);
+    match named {
+        Some(level) if rank(level) > rank(lead) => Err(format!(
+            "permissions {} reach past your own: {}",
+            level.id(),
+            lead.id()
+        )),
+        Some(level) => Ok(level),
+        None => Ok(std::cmp::min_by_key(Permissions::AllowEdits, lead, |l| {
+            rank(*l)
+        })),
+    }
+}
+
 /// What of `want` is not in force, as a refusal names it.
 fn missed(want: &Settings, in_force: &Settings) -> Option<String> {
     if let Some(mode) = want
@@ -116,6 +133,13 @@ pub(crate) enum Handle {
 /// worker in a later run, whatever uid its session has then.
 pub(crate) fn mint_handle() -> String {
     format!("{STABLE}{}", super::new_token())
+}
+
+/// A branch for a worktree cut for a worker: onehand's, and fresh for each
+/// open, so a retried open never meets the branch of the one that failed.
+pub(crate) fn worker_branch() -> String {
+    let minted = mint_handle();
+    format!("onehand/worker-{}", &minted[STABLE.len()..STABLE.len() + 8])
 }
 
 /// What `text` names, `run` being this run of the app. A handle in the

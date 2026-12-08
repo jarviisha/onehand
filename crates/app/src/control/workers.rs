@@ -11,11 +11,13 @@ use super::{Answer, carry, drive};
 use crate::chat::session::ChatSession;
 use crate::shell::Shell;
 use gpui::{AnyWindowHandle, App, Entity, Global, Subscription, WeakEntity};
+use onehand_core::chat::Permissions;
 use onehand_core::chat::drive::{Code, Origin};
 use onehand_core::config::AgentSpec;
 use onehand_core::control::drive::{Begun, Effect, Facts, Input, Key, Open, World};
 use onehand_core::control::{self, workers::resolve_blocking};
 use onehand_core::project::MadeBy;
+use onehand_core::worktree::removal::Removed;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -95,7 +97,11 @@ pub(super) fn open(
 ) -> Result<String, String> {
     let spec = agent_named(&open.agent, cx)?;
     let dirs = open.dirs.clone();
-    let begun = drive().open_worker(open, projects)?;
+    // A lead whose session is gone gets nothing past *Manual*.
+    let lead = session_of(open.lead, cx).map_or(Permissions::Manual, |lead| {
+        lead.read(cx).chat().permissions()
+    });
+    let begun = drive().open_worker(open, projects, lead)?;
     let (key, target, fx) = match begun {
         Begun::Said(said) => return Ok(said),
         Begun::Resolve { key, target, fx } => (key, target, fx),
@@ -349,7 +355,49 @@ pub(super) fn carry_one(effect: Effect, cx: &mut App) {
                 });
             }
         }
+        Effect::RemoveCut { cut } => remove_cut(cut, cx, |_| {}),
+        Effect::WaitAnswer { uid, timed_out } => turns::waited(uid, timed_out, cx),
+        Effect::Cancel { uid } => {
+            if let Some(worker) = session_of(uid, cx) {
+                worker.update(cx, |worker, cx| worker.stop(cx));
+            }
+        }
     }
+}
+
+/// Remove the worktree `cut` for a worker, off the UI thread, and forget it
+/// in its project, as a person's removal does; git refuses one with changes.
+/// `then` is told how it went.
+pub(super) fn remove_cut(
+    cut: onehand_core::control::workers::Cut,
+    cx: &mut App,
+    then: impl FnOnce(&Result<Removed, String>) + 'static,
+) {
+    use onehand_core::project::drive::Removal;
+    use onehand_core::worktree::removal::remove_own_blocking;
+    if !crate::projects::begin_removal(&cut.folder, cx) {
+        then(&Err("a removal of it is under way already".to_string()));
+        return;
+    }
+    cx.spawn(async move |cx| {
+        let result = cx
+            .background_executor()
+            .spawn({
+                let cut = cut.clone();
+                async move { remove_own_blocking(&cut.repo, &cut.folder, Some(&cut.branch)) }
+            })
+            .await;
+        cx.update(|cx| {
+            then(&result);
+            let done = Removal::Done {
+                top: cut.folder.clone(),
+                branch: Some(cut.branch.clone()),
+                result,
+            };
+            let _ = crate::projects::worktree_removal(&cut.repo, &cut.folder, done, cx);
+        });
+    })
+    .detach();
 }
 
 /// Worker `uid`'s session changed: the drive decides the open's next step.

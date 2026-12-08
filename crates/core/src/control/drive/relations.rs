@@ -19,6 +19,7 @@ use super::super::kept::{Kept, KeptClosed, KeptWorker};
 use super::super::open::{parse_handle, Handle};
 use super::super::state::Held;
 use super::super::turns::Last;
+use super::super::workers::Cut;
 use super::super::workers::{offered, whose, Whose};
 use super::super::workers::{Relation, Target};
 use super::{
@@ -29,6 +30,13 @@ use crate::chat::drive::{Closing, Intake};
 use std::path::PathBuf;
 
 impl ControlDrive {
+    /// The worktree onehand cut for worker `uid`, while it is one.
+    pub fn cut_of(&self, uid: u64) -> Option<&Cut> {
+        self.workers
+            .get(&uid)
+            .and_then(|relation| relation.cut.as_ref())
+    }
+
     /// The lead of session `uid`, while that is a worker: from the moment its
     /// session starts, not only once its relation is written.
     pub fn lead_of(&self, uid: u64) -> Option<u64> {
@@ -93,10 +101,30 @@ impl ControlDrive {
     /// What closing lead `lead` with its workers closes, in order: its
     /// workers first, while it is still there to be shown in place of one on
     /// screen, then itself.
+    /// A worker's own workers close before it, the deepest first.
     pub fn close_all(&self, lead: u64) -> Vec<u64> {
-        let mut uids: Vec<u64> = self.workers_of(lead).iter().map(|w| w.uid).collect();
+        let mut uids: Vec<u64> = (self.workers_of(lead).iter())
+            .flat_map(|worker| self.close_all(worker.uid))
+            .collect();
         uids.push(lead);
         uids
+    }
+
+    /// Whether a lead's `close_worker` may close worker `uid` alone: never
+    /// while it leads workers of its own, which would be left with no lead.
+    pub fn closes_alone(&self, uid: u64) -> Result<(), String> {
+        match self.leads_workers(uid) {
+            true => Err("it leads workers still open; close them first".to_string()),
+            false => Ok(()),
+        }
+    }
+
+    /// How many leads stand above session `uid`: none for a session no
+    /// lead opened, one for a lead's worker, two for that worker's own.
+    pub(super) fn depth_of(&self, uid: u64) -> usize {
+        std::iter::successors(self.lead_of(uid), |lead| self.lead_of(*lead))
+            .take(super::DEPTH_CAP + 1)
+            .count()
     }
 
     /// Whether session `uid`, `busy` saying whether a turn runs there and
@@ -247,13 +275,20 @@ impl ControlDrive {
         went: Option<(Intake, usize)>,
     ) -> Vec<Effect> {
         let answer = |outcome| Effect::TurnAnswer { uid, outcome };
+        let refused = match &went {
+            None => Some("the session was closed before the turn went"),
+            Some((Intake::Sent, _)) => None,
+            Some(_) => Some("the prompt was not accepted"),
+        };
+        let mut fx = self.queued_went(uid, turn, refused);
         let Some((intake, sent)) = went else {
-            return vec![answer(super::turning::gone())];
+            fx.push(answer(super::turning::gone()));
+            return fx;
         };
         if intake != Intake::Sent {
-            return vec![answer(Err("the prompt was not accepted".to_string()))];
+            fx.push(answer(Err("the prompt was not accepted".to_string())));
+            return fx;
         }
-        let mut fx = Vec::new();
         if let Some(relation) = self.workers.get_mut(&uid) {
             relation.turn = Some(turn);
             relation.text = Some(text.to_string());
@@ -293,6 +328,8 @@ impl ControlDrive {
             busy,
             waiting,
             lost,
+            asking,
+            tail,
         } = said;
         match dir {
             Some(dir) => self.kept_in.insert(uid, dir),
@@ -331,17 +368,26 @@ impl ControlDrive {
             // on: one the person holds is theirs to follow.
             let relation = &self.workers[&uid];
             if !relation.person && self.on.contains(&lead) {
-                let who = match &relation.name {
-                    Some(name) => format!("worker {name} ({})", relation.handle),
-                    None => format!("worker {}", relation.handle),
-                };
+                let who = super::queued::who(relation);
                 let notes = [
                     ended.then(|| {
                         let turn = relation.turn.map_or(String::new(), |t| format!(" {t}"));
-                        format!("{who} ended turn{turn}. Read it with session_state.")
+                        match &tail {
+                            Some(tail) => {
+                                let quoted: Vec<String> =
+                                    tail.lines().map(|line| format!("> {line}")).collect();
+                                format!(
+                                    "{who} ended turn{turn}:\n{}\nRead all of it with read_worker.",
+                                    quoted.join("\n")
+                                )
+                            }
+                            None => format!("{who} ended turn{turn} with no reply."),
+                        }
                     }),
-                    (waiting && !was_waiting)
-                        .then(|| format!("{who} waits on a person: a card only they answer.")),
+                    (waiting && !was_waiting).then(|| match &asking {
+                        Some(asks) => format!("{who} {asks}"),
+                        None => format!("{who} waits on a person: a card only they answer."),
+                    }),
                     (lost && !was_lost).then(|| format!("{who} lost its agent.")),
                 ];
                 fx.extend(notes.into_iter().flatten().map(|text| Effect::Note {
@@ -349,6 +395,10 @@ impl ControlDrive {
                     text: format!("onehand: {text}"),
                 }));
             }
+            if ended || (lost && !was_lost) {
+                fx.extend(self.wait_over(uid));
+            }
+            fx.extend(self.queued_on_report(uid, turn_over, lost));
             if changed {
                 fx.extend(self.keep(lead));
             }
@@ -504,14 +554,18 @@ impl ControlDrive {
                     turn: None,
                     model: None,
                     name: back.name.clone(),
+                    isolation: super::super::workers::Isolation::Folder,
+                    permissions: None,
                     back: Some(back),
                 };
                 // Coming back answers no call: no project is named.
                 let pending = Pending {
                     open,
                     project: None,
+                    permissions: crate::chat::Permissions::AllowEdits,
                     phase: Phase::Resolving,
                     token,
+                    cut: None,
                 };
                 self.pending.insert(key.clone(), pending);
                 Begun::Resolve {
@@ -537,5 +591,6 @@ pub(super) fn kept_worker(relation: &Relation) -> Option<KeptWorker> {
         text: relation.text.clone(),
         person: relation.person,
         unended: relation.unended,
+        cut: relation.cut.clone(),
     })
 }

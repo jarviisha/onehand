@@ -239,3 +239,20 @@ fn parse_handle_trims_spaces() {
         Ok(Handle::Stable(minted))
     );
 }
+
+#[test]
+fn a_workers_level_never_passes_its_leads() {
+    use Permissions::{AllowEdits, Auto, Bypass, Manual};
+    assert_eq!(worker_level(None, Bypass), Ok(AllowEdits));
+    assert_eq!(
+        worker_level(None, Manual),
+        Ok(Manual),
+        "lowered to the lead's"
+    );
+    assert_eq!(worker_level(Some(Auto), Auto), Ok(Auto));
+    assert_eq!(worker_level(Some(Manual), AllowEdits), Ok(Manual));
+    assert_eq!(
+        worker_level(Some(Auto), AllowEdits),
+        Err("permissions auto reach past your own: allow-edits".to_string())
+    );
+}

@@ -1,10 +1,7 @@
 use super::{ChatPane, ChatPaneEvent, ProjectAction, ProjectFacts};
 use crate::controls::{Named as _, Quiet as _, Short as _};
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems,
-    StatefulInteractiveElement as _, Styled, Window, div, rems,
-};
+use gpui::{App, Context, Entity, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
 use onehand_core::chat::{Chat, ConvMeta};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -268,45 +265,20 @@ impl ChatPane {
         let menu = crate::controls::menu_below(
             ("background-menu-popup", key),
             trigger,
-            move |menu, window, cx| {
-                // A menu sizes to the least its rows can shrink to, and a
-                // name that clips shrinks to nothing: without a floor the
-                // menu read `sleep…` with the window's width to spare.
-                let menu = menu.min_w(BACKGROUND_MENU_MIN_W.to_pixels(window.rem_size()));
-                let muted = cx.palette().muted_foreground;
+            move |menu, _, _| {
                 let menu = rows.iter().fold(menu, |menu, (id, name, aside)| {
-                    let (row_id, label, name, aside) = (
+                    let entry = onehand_ui::menu_entry(
                         gpui::SharedString::from(format!("background-stop-{id}")),
-                        gpui::SharedString::from(format!("Stop {name}")),
                         name.clone(),
-                        aside.clone(),
-                    );
-                    let (session, id) = (session.clone(), id.clone());
-                    menu.item(
-                        crate::controls::menu_row(move |_, _| {
-                            div()
-                                .id(gpui::ElementId::Name(row_id.clone()))
-                                .aria_label(label.clone())
-                                .h_flex()
-                                .items_center()
-                                .gap_3()
-                                .w_full()
-                                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .child(aside.clone()),
-                                )
-                                .child(div().flex_none().child("Stop"))
-                        })
-                        .on_click(move |_, _, cx: &mut App| {
-                            session.update(cx, |session, cx| {
-                                session.drive(cx, |chat, _| ((), chat.stop_background(&id)))
-                            });
-                        }),
                     )
+                    .aside(aside.clone())
+                    .act("Stop");
+                    let (session, id) = (session.clone(), id.clone());
+                    menu.item(entry.acts().on_click(move |_, _, cx: &mut App| {
+                        session.update(cx, |session, cx| {
+                            session.drive(cx, |chat, _| ((), chat.stop_background(&id)))
+                        });
+                    }))
                 });
                 // Said rather than left as a list that simply stops.
                 match hidden {
@@ -633,10 +605,6 @@ fn project_menu(
 /// How many background items the header's menu lists before it says how many
 /// it left out. An agent rarely runs more than a few; this bounds a runaway.
 const BACKGROUND_MENU_CAP: usize = 12;
-
-/// The header's background menu at its narrowest: room for a command line's
-/// worth of name beside its kind, age and Stop. A longer one still clips.
-const BACKGROUND_MENU_MIN_W: Rems = rems(28.);
 
 /// How long a background item has run, in whole minutes: `now` under one.
 fn ran_for(elapsed: std::time::Duration) -> String {

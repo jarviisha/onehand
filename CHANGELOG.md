@@ -279,6 +279,26 @@ minor bump may break any of them.
 - A lead is told when its worker's turn ends, a card waits on a person there or its agent is lost:
   a note to the lead's agent, drawn as a remark in its conversation and sent once its own turn is
   over, so it no longer asks the worker's state again and again.
+- A lead reads what its worker said last with `read_worker`, the last 8000 characters at most,
+  under a line naming the turn and how it stands. The turn-end note quotes the end of the
+  worker's last message, 600 characters at most, and points to `read_worker` for the rest.
+- `open_worker` with `isolation = "worktree"` cuts a worktree and branch
+  (`onehand/worker-…`) from the project's HEAD for the worker alone, named in its answer; an
+  open that fails removes it again.
+- `close_worker` with `remove_worktree` removes the worktree cut for the worker and its merged
+  branch; git keeps one with work in it, and the answer says what went.
+- `send_prompt` with `when = "queue"` keeps a lead's turn until the worker's running one ends;
+  `"steer"` stops that turn first. The lead is told in a note when a queued turn cannot go.
+- A lead answers its worker's question with `answer_question`, by the card number its note gives,
+  which now says what the question asks and its choices. A permission stays the person's.
+- `open_worker` takes `permissions`, never above the lead's own level; a worker opened without
+  one runs at *Allow edits*, lowered to the lead's level, so a lead at *Manual* opens its workers
+  at *Manual*.
+- Stopping a lead's turn stops the turns it handed its workers, except one waiting on you.
+- A worker whose tools you switch on may open workers of its own, two levels deep at most; it
+  closes only after them.
+- `wait_worker` waits up to 45 seconds for a worker's turn to end and answers with its reply.
+- `list_agents` says each agent's models as it offered them when it last ran.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.
@@ -474,6 +494,12 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A menu's words no longer run past its edge. Each row stays on one line and a long name ends on
+  `…`, said whole in its tooltip; a menu is as wide as its rows need, up to a bound that follows
+  the zoom, so a right-click menu in a zoomed panel holds its rows too. The words at a row's end
+  (a key, *Stop*, how long ago) stand clear of a long menu's scrollbar, and the pointer covers a
+  row to its very end. Recent workspaces' names are cut where the menu ends rather than at 24
+  characters.
 - A Codex session's shell command shows its output and exit code in its card; the card was empty.
 - A shell row's close in the terminal dock no longer stands past the row's fill on a hover:
   it is held at a tree row's control size, clear of the row's edges.

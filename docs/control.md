@@ -4,9 +4,10 @@ How onehand is driven from outside a window: the socket the running process list
 second launch does with it, and onehand's own tools, which a program outside onehand may call
 when Settings allows, or the agent of a session a person has switched on.
 
-**No tool answers a card, a permission or an approval.** Those wait for a person, or for the
-session's own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*.
-The one exception is `review_verdict`, which answers only the review asked of the calling session.
+**No tool answers a permission or an approval.** Those wait for a person, or for the session's
+own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*. Two
+tools answer a card: `review_verdict`, only the review asked of the calling session, and
+`answer_question`, only a question its own worker asks.
 
 ## The socket
 
@@ -89,7 +90,7 @@ What the table adds is who may call it and what a description cannot say:
 | Tool | Who, and what to know |
 |---|---|
 | `list_projects` | anyone |
-| `list_agents` | anyone |
+| `list_agents` | anyone: each agent's models, as last seen |
 | `open_session` | anyone; a session not shown, in the rail as the person's own, counted under a session's cap |
 | `open_worker` | a session's agent only: opens a worker (*A worker*) |
 | `list_workflows` | anyone |
@@ -104,9 +105,12 @@ What the table adds is who may call it and what a description cannot say:
 | `create_issue` | anyone; an open issue with the same title is not written again. Labels are the calling session's schedule's |
 | `build_on_host` | anyone; blocks the connection until done ([hosts.md](hosts.md#builds-on-a-host)) |
 | `session_state` | a session's agent only: the worker's state |
+| `read_worker` | a session's agent only: what the worker said last in its turn, 8000 characters at most |
+| `wait_worker` | a session's agent only: waits up to 45 seconds for the worker's turn to end |
 | `send_prompt` | a session's agent only: the worker's next turn |
 | `cancel_turn` | a session's agent only: as the person's Stop |
 | `close_worker` | a session's agent only: as *Close session* |
+| `answer_question` | a session's agent only: its worker's question card, never a permission |
 | `review_verdict` | a session's agent only, never a schedule's: ends the review its run asked of this session, held until the turn ends, the last given counting ([workflows.md](workflows.md)) |
 
 Tools marked "a session's agent only" are never listed to an outside program. Every refusal is
@@ -179,6 +183,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
   folder inside a checkout is refused, naming the top level. A worktree its project does not
   record yet is recorded as the worker's (`made_by = worker`); a project not in the window comes in
   as a row added for the worker, never written to the workspace file.
+- **Isolation:** `isolation = "worktree"` cuts a worktree of a project of the window off its
+  `HEAD`, beside the repository, on a new branch `onehand/worker-<8 hex>`, and opens on it as on
+  any worktree. A failed open removes it and its branch once its session closed.
 - **What it may write besides:** the repository's common git directory for a linked worktree,
   then each of `dirs` (absolute, existing; never `/`, home, the worker's folder or inside it, nor
   one holding it or the main checkout), sent as ACP's `additionalDirectories`. The first that fails
@@ -191,12 +198,15 @@ none of this holds for it. An outside program is never offered `open_worker`.
   from onehand, what it started and its terminal's shells, refuses the open, naming pid and
   command (an earlier run's crashed worker is the case). An unreadable process (other than gone, or
   refused by the system to its own user) or process table refuses it as unknown.
-- **Ready within 120 seconds:** agent connected, *Allow edits* then the model picked one at a
-  time, each answered, then the prompt accepted. The level is never the lead's to name. A `model`
+- **Ready within 120 seconds:** agent connected, its level then the model picked one at a
+  time, each answered, then the prompt accepted. The level is the `permissions` named, refused
+  above the lead's own, else *Allow edits* lowered to the lead's; a lead whose session is gone
+  counts as *Manual*. A `model`
   not offered, or a pick refused, refuses the open naming what is offered; a worker never runs on
   another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
-  across runs), `name:`, `project:` when the window holds it, `folder:`, `permissions:` and
+  across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it,
+  `permissions:` and
   `model:` (or *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt
   (handed to the agent, nothing more).
 - **`request`** is the caller's id for the open, per lead and run: same id and arguments while
@@ -217,10 +227,15 @@ none of this holds for it. An outside program is never offered `open_worker`.
 - **The lead is told, not left to ask.** While its tools are on and it holds the worker (not the
   person), a note goes to the lead's agent when the lead's last turn ends, when a card starts
   waiting on a person, and when the worker's agent is lost, each once, as it happens:
-  `onehand: worker <name> (<handle>) ended turn <n>. Read it with session_state.` A note goes
+  `onehand: worker <name> (<handle>) ended turn <n>:`, then the end of its last message, 600
+  characters at most, each line quoted with `> `, then `Read all of it with read_worker.`; a turn
+  that said nothing ends `ended turn <n> with no reply.` A note goes
   only when the lead can take a prompt: while its own turn runs it waits, and every note waiting
   goes as one once the turn ends, after a person's queued prompt. The lead's transcript draws it
   as a remark, not a prompt. A lead gone by then is told nothing.
+- **`read_worker`** answers `turn: <n> <how it stands>`, then the worker's last message in that
+  turn, its last 8000 characters at most (`cut:` says so), or `no reply yet`. Refused as
+  `session_state` is.
 - **`session_state`** answers one fact per line from core's own facts (`crates/core/src/control/state.rs`
   names them). `activity: none reported` is enough to send the next turn, never proof it stopped;
   `held by` is kept across a restart of the agent and of the app.
@@ -229,16 +244,36 @@ none of this holds for it. An outside program is never offered `open_worker`.
   caller's own worker gets the same refusal, so a lead learns nothing of others' sessions.
 - **`send_prompt`**, checked in order: refused once the person holds the worker; the same turn and
   text again answers `turn <n> already sent` and sends nothing; the same turn with other text, or
-  a lower turn, is refused; then refused, not queued, while a turn runs, while connecting or with
-  the link lost, in the composer's words. A `model` is picked after those checks, as the composer
+  a lower turn, is refused; then, while a turn runs, refused unless `when` is `queue` or `steer`;
+  refused while connecting or with the link lost, in the composer's words. A `model` is picked after those checks, as the composer
   picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
   runs, another `send_prompt` is refused (the same turn told it is waiting); the lead closing or
   being switched off refuses it, the turn checked again before it goes. The model stays for later turns.
+- **`answer_question`** answers a question card its worker's agent waits on, by the number the
+  note gave (`asks, card <n>: …`, with its choices): one answer per question, a choice's label or
+  value (any case; commas for several), else free text where the question takes it. Refused for a
+  permission, a card already answered, or while the person holds the worker.
+- **A queued turn** (`when = "queue"`) is answered `turn <n> queued` at once and sent as the
+  running turn ends; `steer` stops that turn first (refused while a card waits). One per worker,
+  naming no model; the same turn and text again answers the same, another is refused. Dropped,
+  and told in a note, when the person takes the worker, its agent is lost or it is refused as it
+  goes; dropped unsaid when the worker closes or the app restarts.
+- **`wait_worker`** waits 1 to 45 `seconds` for the turn to end or the agent to be lost, then
+  answers as `read_worker`, or `still running after <n>s`; at once when the turn is over. One wait
+  per worker; refused while the person holds it or with no turn sent.
 - **`cancel_turn`** is refused while a card waits, while the person holds the worker, and with no
   turn running; it answers no card.
+- **The person's Stop on a lead** stops each worker it holds whose turn runs with no card waiting,
+  and drops its queued turn unsaid; a stop by a tool or a program reaches no worker.
+- **Two deep.** A worker whose tools the person switched on may open workers of its own; theirs
+  are refused `open_worker`. Its notes go to its own lead; `close_worker` refuses it while it
+  leads workers still open; the person's Stop and closing a lead reach both levels, deepest first.
 - **`close_worker`** ends the session and its agent; the conversation and worktree stay; its project
   goes when added for it and empty; folder and cap place freed. Refused while the person holds it,
   a card waits, or a turn runs (`cancel_turn` first). A worker already closed answers `closed` too.
+  `remove_worktree` (refused for a worker nothing was cut for) then removes its cut worktree, kept
+  across restarts, and its branch with `git branch -d`; git keeps either when it would lose work,
+  and the answer says what went.
 - ***Give back to the lead***, in the worker's header while the person holds it and its lead is
   open and switched on, counts the person's prompts as the lead's. Nothing is sent or said in the
   transcript. With no such lead the worker stays the person's.

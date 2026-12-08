@@ -12,6 +12,7 @@
 //! exception is `review_verdict`, which answers only the review asked of the
 //! calling session itself.
 
+pub mod answer;
 pub mod calls;
 mod catalogue;
 pub mod drive;
@@ -95,8 +96,20 @@ pub enum Call {
         /// What the session is called wherever it is listed, its spaces
         /// collapsed.
         name: Option<String>,
+        /// Whether onehand cuts a worktree for it from `project`.
+        isolation: workers::Isolation,
+        /// The level it opens at, never above the caller's own.
+        permissions: Option<crate::chat::Permissions>,
     },
     SessionState {
+        session: String,
+    },
+    /// Wait up to `seconds` for the worker's turn to end.
+    WaitWorker {
+        session: String,
+        seconds: u64,
+    },
+    ReadWorker {
         session: String,
     },
     SendPrompt {
@@ -106,12 +119,23 @@ pub enum Call {
         /// The model the turn runs on, by the agent's own value, kept for
         /// the worker's next turns.
         model: Option<String>,
+        /// When it goes, while a turn runs.
+        when: turns::When,
     },
     CancelTurn {
         session: String,
     },
+    AnswerQuestion {
+        session: String,
+        /// The question card, by the number the lead's note gave it.
+        card: usize,
+        /// One per question, in order.
+        answers: Vec<String>,
+    },
     CloseWorker {
         session: String,
+        /// Remove the worktree onehand cut for it, and its branch.
+        remove_worktree: bool,
     },
     /// The calling session's agent ends the review asked of it.
     ReviewVerdict {
@@ -139,9 +163,12 @@ impl Call {
             | Call::StopTask { .. }
             | Call::OpenFile { .. }
             | Call::SessionState { .. }
+            | Call::WaitWorker { .. }
+            | Call::ReadWorker { .. }
             | Call::SendPrompt { .. }
             | Call::CancelTurn { .. }
             | Call::CloseWorker { .. }
+            | Call::AnswerQuestion { .. }
             | Call::ReviewVerdict { .. } => None,
         }
     }
@@ -341,6 +368,13 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
         }
     };
     let required = |key: &str| optional(key)?.ok_or_else(|| format!("`{key}` is required"));
+    let flag = |key: &str| -> Result<bool, String> {
+        match args.get(key) {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(on)) => Ok(*on),
+            Some(_) => Err(format!("`{key}` must be true or false")),
+        }
+    };
     Ok(match name {
         "list_projects" => Call::ListProjects,
         "list_agents" => Call::ListAgents,
@@ -415,8 +449,29 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                     _ => Err(format!("`name` must be at most {NAME_MAX} characters")),
                 })
                 .transpose()?,
+            isolation: workers::Isolation::parse(optional("isolation")?.as_deref())?,
+            permissions: optional("permissions")?
+                .map(|id| {
+                    crate::chat::Permissions::from_id(&id).ok_or(
+                        "`permissions` is \"manual\", \"allow-edits\", \"auto\" or \"bypass\"",
+                    )
+                })
+                .transpose()?,
         },
         "session_state" => Call::SessionState {
+            session: required("session")?,
+        },
+        "wait_worker" => Call::WaitWorker {
+            session: required("session")?,
+            seconds: args
+                .get("seconds")
+                .and_then(Value::as_u64)
+                .filter(|seconds| (1..=WAIT_CAP).contains(seconds))
+                .ok_or(format!(
+                    "`seconds` must be a whole number from 1 to {WAIT_CAP}"
+                ))?,
+        },
+        "read_worker" => Call::ReadWorker {
             session: required("session")?,
         },
         "send_prompt" => Call::SendPrompt {
@@ -428,12 +483,30 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                 .filter(|&n| n > 0)
                 .ok_or("`turn` must be a turn number, a whole number from 1")?,
             model: optional("model")?,
+            when: turns::When::parse(optional("when")?.as_deref())?,
         },
         "cancel_turn" => Call::CancelTurn {
             session: required("session")?,
         },
+        "answer_question" => Call::AnswerQuestion {
+            session: required("session")?,
+            card: args
+                .get("card")
+                .and_then(Value::as_u64)
+                .and_then(|card| usize::try_from(card).ok())
+                .ok_or("`card` must be the card's number, as the note gave it")?,
+            answers: match args.get("answers") {
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_string))
+                    .collect::<Option<Vec<String>>>(),
+                Some(_) | None => None,
+            }
+            .ok_or("`answers` must be a list of answers, one per question")?,
+        },
         "close_worker" => Call::CloseWorker {
             session: required("session")?,
+            remove_worktree: flag("remove_worktree")?,
         },
         "review_verdict" => Call::ReviewVerdict {
             verdict: match args.get("verdict").and_then(Value::as_str) {
@@ -451,6 +524,10 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
 
 /// The longest name a session may be given, so a rail row still shows it.
 const NAME_MAX: usize = 40;
+
+/// The longest `wait_worker` waits, in seconds: shorter than an agent's
+/// own timeout on a tool call.
+const WAIT_CAP: u64 = 45;
 
 /// A list of folder paths, as `dirs` takes it: absent is none.
 fn folders(value: Option<&Value>) -> Result<Vec<PathBuf>, String> {
@@ -626,6 +703,46 @@ pub fn listed(lines: Vec<String>, empty: &str) -> String {
         said.push(format!("… and {left_out} more not listed"));
     }
     said.join("\n")
+}
+
+/// What `list_agents` answers: each agent by name, with the models it
+/// offered when a session of it last came up, as `agents-seen.toml` keeps
+/// them; nothing is started to find out.
+pub fn agents_said(agents: &[(String, Option<&crate::config::AgentFacts>)]) -> String {
+    let mut blocks: Vec<String> = (agents.iter().take(LISTED))
+        .map(|(name, facts)| {
+            let models = match facts {
+                None => "not seen yet".to_string(),
+                Some(facts) => offered(
+                    (facts.options.iter())
+                        .find(|option| option.role() == Some(crate::acp::Role::Model))
+                        .map(|option| {
+                            let values: Vec<&str> =
+                                option.choices.iter().map(|c| c.value.as_str()).collect();
+                            values.join(", ")
+                        })
+                        .unwrap_or_default(),
+                ),
+            };
+            format!("name: {name}\nmodels: {models}")
+        })
+        .collect();
+    let left_out = agents.len().saturating_sub(LISTED);
+    if left_out > 0 {
+        blocks.push(format!("… and {left_out} more not listed"));
+    }
+    match blocks.is_empty() {
+        true => "No agent is set up; add one in Settings ▸ Agents".to_string(),
+        false => blocks.join("\n\n"),
+    }
+}
+
+/// `list`, or that the agent offers none.
+fn offered(list: String) -> String {
+    match list.is_empty() {
+        true => "it offers none".to_string(),
+        false => list,
+    }
 }
 
 /// What `list_issues` answers from `kept`: its open issues, one per line

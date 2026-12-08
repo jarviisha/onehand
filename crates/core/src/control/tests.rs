@@ -1,4 +1,5 @@
 use super::*;
+use crate::control::workers::Isolation;
 use serde_json::json;
 
 fn on(_: &Peer) -> Standing {
@@ -138,6 +139,8 @@ fn every_tool_parses_its_input() {
             turn: None,
             model: None,
             name: None,
+            isolation: Isolation::Folder,
+            permissions: None,
         }
     );
     assert_eq!(
@@ -155,6 +158,8 @@ fn every_tool_parses_its_input() {
             turn: Some(3),
             model: Some("strong".into()),
             name: None,
+            isolation: Isolation::Folder,
+            permissions: None,
         }
     );
     assert_eq!(
@@ -172,8 +177,98 @@ fn every_tool_parses_its_input() {
             turn: None,
             model: None,
             name: Some("a · review #265".into()),
+            isolation: Isolation::Folder,
+            permissions: None,
         }
     );
+}
+
+#[test]
+fn open_worker_parses_its_isolation() {
+    let Call::OpenWorker { isolation, .. } = session_performs(
+        "open_worker",
+        json!({"project": "app", "agent": "Claude", "request": "a-1", "isolation": "worktree"}),
+    ) else {
+        panic!("not open_worker");
+    };
+    assert_eq!(isolation, Isolation::Worktree);
+}
+
+#[test]
+fn open_worker_parses_its_permissions() {
+    let Call::OpenWorker { permissions, .. } = session_performs(
+        "open_worker",
+        json!({"project": "app", "agent": "Claude", "request": "a-1", "permissions": "manual"}),
+    ) else {
+        panic!("not open_worker");
+    };
+    assert_eq!(permissions, Some(crate::chat::Permissions::Manual));
+}
+
+#[test]
+fn wait_worker_takes_up_to_45_seconds() {
+    let Call::WaitWorker { seconds, .. } =
+        session_performs("wait_worker", json!({"session": "w", "seconds": 45}))
+    else {
+        panic!("not wait_worker");
+    };
+    assert_eq!(seconds, 45);
+    for seconds in [json!(0), json!(46), json!("10")] {
+        let why = refusal(session_call(
+            "wait_worker",
+            json!({"session": "w", "seconds": seconds}),
+        ));
+        assert_eq!(
+            why, "`seconds` must be a whole number from 1 to 45",
+            "{seconds}"
+        );
+    }
+}
+
+#[test]
+fn answer_question_parses_its_answers() {
+    assert_eq!(
+        session_performs(
+            "answer_question",
+            json!({"session": "w-1", "card": 12, "answers": ["SQLite", "because"]})
+        ),
+        Call::AnswerQuestion {
+            session: "w-1".into(),
+            card: 12,
+            answers: vec!["SQLite".into(), "because".into()],
+        }
+    );
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "answer_question",
+                   "arguments": {"session": "w-1", "card": 12, "answers": "SQLite"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`answers` must be a list of answers, one per question");
+}
+
+#[test]
+fn send_prompt_parses_when() {
+    let Call::SendPrompt { when, .. } = session_performs(
+        "send_prompt",
+        json!({"session": "w-1", "text": "next", "turn": 2, "when": "steer"}),
+    ) else {
+        panic!("not send_prompt");
+    };
+    assert_eq!(when, crate::control::turns::When::Steer);
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "send_prompt",
+                   "arguments": {"session": "w-1", "text": "x", "turn": 2, "when": "soon"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`when` is \"now\", \"queue\" or \"steer\"");
 }
 
 #[test]
@@ -237,6 +332,14 @@ fn every_tool_refuses_malformed_input() {
             json!({"name": "x".repeat(41)}),
             "`name` must be at most 40 characters",
         ),
+        (
+            json!({"permissions": "full"}),
+            "`permissions` is \"manual\", \"allow-edits\", \"auto\" or \"bypass\"",
+        ),
+        (
+            json!({"isolation": "branch"}),
+            "`isolation` is \"folder\" or \"worktree\"",
+        ),
     ];
     for (extra, named) in worker_cases {
         let arguments = worker(extra);
@@ -275,9 +378,12 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
             "create_issue",
             "build_on_host",
             "session_state",
+            "read_worker",
+            "wait_worker",
             "send_prompt",
             "cancel_turn",
             "close_worker",
+            "answer_question",
             "review_verdict"
         ]
     );
@@ -299,7 +405,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 10_694;
+const TOOLS_LIST_BYTES: usize = 13_455;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -808,6 +914,34 @@ fn session_state_parses_its_handle() {
     );
 }
 
+#[test]
+fn read_worker_parses_its_handle() {
+    let mut conn = session_ready();
+    let call = match handle(
+        &mut conn,
+        &line(
+            "tools/call",
+            json!({"name": "read_worker", "arguments": {"session": "w-1"}}),
+        ),
+        on,
+    ) {
+        Handled::Perform { call, .. } => *call,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        call,
+        Call::ReadWorker {
+            session: "w-1".into()
+        }
+    );
+}
+
+#[test]
+fn an_outside_program_calling_read_worker_is_refused() {
+    let why = refusal(call("read_worker", json!({"session": "w-1"})));
+    assert!(why.contains("session's agent"), "{why}");
+}
+
 /// An outside program owns no worker, so it is never offered one's tools.
 #[test]
 fn an_outside_program_is_not_listed_session_state() {
@@ -864,6 +998,7 @@ fn send_prompt_and_cancel_turn_parse() {
             text: "next".into(),
             turn: 2,
             model: None,
+            when: crate::control::turns::When::Now,
         }
     );
     assert_eq!(
@@ -897,6 +1032,7 @@ fn send_prompt_takes_an_optional_model() {
             text: "next".into(),
             turn: 2,
             model: Some("strong".into()),
+            when: crate::control::turns::When::Now,
         }
     );
     let why = refusal(handle(
@@ -929,9 +1065,30 @@ fn close_worker_parses() {
     assert_eq!(
         *call,
         Call::CloseWorker {
-            session: "w-1".into()
+            session: "w-1".into(),
+            remove_worktree: false,
         }
     );
+    assert_eq!(
+        session_performs(
+            "close_worker",
+            json!({"session": "w-1", "remove_worktree": true})
+        ),
+        Call::CloseWorker {
+            session: "w-1".into(),
+            remove_worktree: true,
+        }
+    );
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "close_worker",
+                   "arguments": {"session": "w-1", "remove_worktree": "yes"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`remove_worktree` must be true or false");
     let why = refusal(handle(
         &mut session_ready(),
         &line(
@@ -1137,4 +1294,44 @@ fn the_documented_tool_table_is_the_catalogue() {
         rows, want,
         "docs/control.md's tool table and the catalogue differ"
     );
+}
+
+#[test]
+fn list_agents_names_models() {
+    use crate::acp::{ConfigChoice, ConfigOption};
+    use crate::config::AgentFacts;
+    let choice = |value: &str| ConfigChoice {
+        value: value.into(),
+        name: value.into(),
+        description: None,
+    };
+    let facts = AgentFacts {
+        options: vec![ConfigOption {
+            id: "model".into(),
+            name: "Model".into(),
+            category: Some("model".into()),
+            current: Some("sonnet".into()),
+            choices: vec![choice("opus"), choice("sonnet")],
+        }],
+        ..AgentFacts::default()
+    };
+    assert_eq!(
+        agents_said(&[("Claude".to_string(), Some(&facts))]),
+        "name: Claude\nmodels: opus, sonnet"
+    );
+}
+
+#[test]
+fn an_agent_never_run_says_not_seen_yet() {
+    let none = crate::config::AgentFacts::default();
+    assert_eq!(
+        agents_said(&[("A".to_string(), None), ("B".to_string(), Some(&none))]),
+        "name: A\nmodels: not seen yet\n\nname: B\nmodels: it offers none"
+    );
+    assert_eq!(
+        agents_said(&[]),
+        "No agent is set up; add one in Settings ▸ Agents"
+    );
+    let many: Vec<_> = (0..LISTED + 2).map(|n| (n.to_string(), None)).collect();
+    assert!(agents_said(&many).ends_with("\n\n… and 2 more not listed"));
 }

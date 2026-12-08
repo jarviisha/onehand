@@ -30,10 +30,12 @@
 //! request id are freed.
 
 use super::kept::{Kept, KeptWorker};
-use super::workers::{Asked, Relation, Requests, Reservations, Resolved, Target, Worker};
+use super::workers::{
+    Asked, Cut, Isolation, Relation, Requests, Reservations, Resolved, Target, Worker,
+};
 use super::{Peer, Standing};
 use crate::chat::drive::Intake;
-use crate::chat::Chat;
+use crate::chat::{Chat, Permissions};
 use crate::task::Grant;
 use crate::workflow::Pick;
 use std::collections::{HashMap, HashSet};
@@ -42,6 +44,14 @@ use std::time::Duration;
 
 /// How many sessions one session's tools may have open at once.
 const OPENED_CAP: usize = 4;
+
+/// How deep workers go: a lead's worker may lead workers of its own, and
+/// theirs lead none.
+const DEPTH_CAP: usize = 2;
+
+/// How much of a worker's last message its turn-end note quotes, in
+/// characters.
+pub const NOTE_TAIL: usize = 600;
 
 /// How long a worker has to come up, from the call to its first prompt
 /// accepted: the agent's start, its handshake, and every pick answered.
@@ -62,6 +72,10 @@ pub struct Open {
     pub turn: Option<u64>,
     pub model: Option<String>,
     pub name: Option<String>,
+    /// Whether onehand cuts a worktree for it from `project`.
+    pub isolation: Isolation,
+    /// The level the lead names for it, never above its own.
+    pub permissions: Option<Permissions>,
     /// A worker coming back with its lead's conversation, as it was kept.
     pub back: Option<KeptWorker>,
 }
@@ -168,8 +182,10 @@ pub enum Input<'a> {
     /// `prompts_sent` prompts, `turn_over` says its turn is over with the
     /// link up (`state::turn_over`), `busy` that a turn runs, `waiting` that
     /// a card waits on a person and `lost` that its link is lost: said when
-    /// any of them changes. `dir` is the folder the conversation is kept in,
-    /// when its chat keeps one on disk.
+    /// any of them changes. `tail` is the end of what it said last
+    /// (`Chat::answer_tail(NOTE_TAIL)`), only once its turn is over, so a
+    /// reply streaming in says nothing new. `dir` is the folder the
+    /// conversation is kept in, when its chat keeps one on disk.
     Conversation {
         uid: u64,
         session_id: String,
@@ -178,8 +194,15 @@ pub enum Input<'a> {
         busy: bool,
         waiting: bool,
         lost: bool,
+        /// What the first question waiting asks, as its lead's note says it
+        /// (`answer::question_note`).
+        asking: Option<String>,
+        tail: Option<String>,
         dir: Option<PathBuf>,
     },
+    /// The person stopped session `lead`'s turn: never said for a stop of
+    /// a tool's, or of a program's.
+    LeadStopped { lead: u64 },
 }
 
 /// What the front end carries out.
@@ -247,6 +270,18 @@ pub enum Effect {
         moved_from: Option<PathBuf>,
         last: bool,
     },
+    /// Remove the worktree `cut` for a worker whose open failed, and its
+    /// branch with git's safe delete, after its session closed; forget it
+    /// in its project. git refuses a worktree with changes, which then
+    /// stays. Nothing is reported: a late answer has nobody to tell.
+    RemoveCut { cut: Cut },
+    /// Stop the turn running on worker `uid`, as the person's Stop does. A
+    /// late answer is **dropped**: the turn's end is reported as any is.
+    Cancel { uid: u64 },
+    /// Answer the lead's `wait_worker` on worker `uid`: with what the worker
+    /// said, or, `timed_out` after that many seconds, that its turn still
+    /// runs. A late answer is **dropped**: nobody waits on it.
+    WaitAnswer { uid: u64, timed_out: Option<u64> },
     /// Send worker `uid` the lead's turn `turn`, `text`, from onehand's
     /// tools, then report [`Input::TurnSent`] in the same pass. A late
     /// answer is **recorded**: the prompt went, so the relation moves on and
@@ -303,9 +338,13 @@ struct Pending {
     /// The name of the project the folder named is of, when the window
     /// holds it; for the answer.
     project: Option<String>,
+    /// The level it opens at.
+    permissions: Permissions,
     phase: Phase,
     /// The deadline's wait, armed at the call.
     token: u64,
+    /// The worktree cut for it, once its folder was read.
+    cut: Option<Cut>,
 }
 
 /// A worker of the caller's, found by its handle.
@@ -388,9 +427,16 @@ pub struct ControlDrive {
     pending: HashMap<Key, Pending>,
     /// Where each open that failed while its session was starting would
     /// have started it, and whether it added that project.
-    abandoned: HashMap<Key, (PathBuf, bool)>,
+    abandoned: HashMap<Key, (PathBuf, bool, Option<Cut>)>,
     /// Each worker's turn waiting on its model's pick.
     turning: HashMap<u64, turning::Turning>,
+    /// Each worker's turn kept until its running one ends (`queued`).
+    queued: HashMap<u64, (u64, String)>,
+    /// The workers whose queued turn was just sent, until it is said to
+    /// have gone.
+    queued_going: std::collections::HashSet<u64>,
+    /// Each worker's wait: its deadline's token and its seconds.
+    waits: HashMap<u64, (u64, u64)>,
     /// Whether each worker was last said to have a card waiting and its link
     /// lost, so its lead is told when either starts, once.
     ///
@@ -530,6 +576,8 @@ impl ControlDrive {
         }
         let mut fx = self.abandon_of(uid, true);
         fx.extend(self.turn_forgotten(uid));
+        fx.extend(self.wait_over(uid));
+        self.queued_forgotten(uid);
         fx.extend(self.turns_of_lead_ended(uid, "the lead was closed"));
         if let Some(key) = self.key_of(uid) {
             fx.extend(self.fail(&key, "the session was closed before it was ready".into()));
@@ -588,7 +636,10 @@ impl ControlDrive {
             | Effect::Changed
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
-            | Effect::Note { .. } => true,
+            | Effect::Note { .. }
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => true,
         });
         if self.keeps(uid) {
             fx.extend(self.keep_last(uid));
@@ -698,6 +749,7 @@ impl ControlDrive {
                 text,
                 went,
             } => self.turn_sent(uid, turn, &text, went),
+            Input::LeadStopped { lead } => self.lead_stopped(lead),
             Input::Conversation {
                 uid,
                 session_id,
@@ -706,6 +758,8 @@ impl ControlDrive {
                 busy,
                 waiting,
                 lost,
+                asking,
+                tail,
                 dir,
             } => self.conversation(
                 uid,
@@ -716,6 +770,8 @@ impl ControlDrive {
                     busy,
                     waiting,
                     lost,
+                    asking,
+                    tail,
                 },
                 dir,
             ),
@@ -724,12 +780,14 @@ impl ControlDrive {
 }
 
 /// What a session's report says of its turn and its link.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Said {
     pub(crate) turn_over: bool,
     pub(crate) busy: bool,
     pub(crate) waiting: bool,
     pub(crate) lost: bool,
+    pub(crate) asking: Option<String>,
+    pub(crate) tail: Option<String>,
 }
 
 /// This run of the app, as handles of earlier builds named it: a handle in
@@ -742,9 +800,11 @@ pub(crate) fn this_run() -> String {
 }
 
 mod opening;
+mod queued;
 mod relations;
 mod released;
 mod turning;
+mod waiting;
 
 #[cfg(test)]
 mod tests;
