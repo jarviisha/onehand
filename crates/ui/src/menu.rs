@@ -509,6 +509,15 @@ pub fn menu_below(
 /// the surface's own colour it reads as a cut through the control rather
 /// than an edge on it, so no button gains an edge.
 ///
+/// The seam is drawn by a box around the caret half, not by the caret's own
+/// border: the library sets a button's border colour again on hover and on
+/// press, which would fill the seam in exactly when the pointer is on it.
+/// Outside the caret it also leaves the caret its whole square.
+///
+/// The caret half brings its own chevron as its icon. The library's dropdown
+/// caret is turned off here, whatever the caller asked: a second chevron
+/// crowds the square and pushes the first off centre.
+///
 /// It keeps its own width; a caller that wants it to fill a row widens the
 /// joined pair and grows `main`, so the caret stays square.
 pub fn split_action(
@@ -525,17 +534,17 @@ pub fn split_action(
         .flex_none()
         .child(main.rounded_tr_none().rounded_br_none())
         .child(
-            menu_below(
-                id,
-                caret
-                    .dropdown_caret(true)
-                    .rounded_tl_none()
-                    .rounded_bl_none()
-                    .border_l_1()
-                    .border_color(surface),
-                build,
-            )
-            .anchor(anchor),
+            div().h_flex().border_l_1().border_color(surface).child(
+                menu_below(
+                    id,
+                    caret
+                        .dropdown_caret(false)
+                        .rounded_tl_none()
+                        .rounded_bl_none(),
+                    build,
+                )
+                .anchor(anchor),
+            ),
         )
 }
 
