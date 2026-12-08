@@ -453,12 +453,11 @@ fn perform_now(
             Ok(control::listed(lines, "This window has no project"))
         }
         Call::ListAgents => {
-            let agents = &Shared::global(cx).settings.agents;
-            let lines = agents.iter().map(|spec| spec.name.clone()).collect();
-            Ok(control::listed(
-                lines,
-                "No agent is set up; add one in Settings ▸ Agents",
-            ))
+            let settings = &Shared::global(cx).settings;
+            let agents: Vec<_> = (settings.agents.iter())
+                .map(|spec| (spec.name.clone(), settings.facts_of(&spec.name)))
+                .collect();
+            Ok(control::agents_said(&agents))
         }
         Call::ListWorkflows => {
             let lines = crate::workflow::templates(cx)

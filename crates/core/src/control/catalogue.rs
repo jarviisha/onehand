@@ -85,7 +85,9 @@ fn catalogue() -> Vec<Tool> {
         (
             "list_agents",
             false,
-            "The agents a session can be opened with",
+            "The agents a session can be opened with, each with the models and the modes \
+             (and how far each reaches) it offered when it last ran, the names open_worker's \
+             `model` and `mode` take",
             none(),
         ),
         (

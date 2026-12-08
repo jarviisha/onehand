@@ -401,7 +401,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 13_374;
+const TOOLS_LIST_BYTES: usize = 13_514;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -1290,4 +1290,58 @@ fn the_documented_tool_table_is_the_catalogue() {
         rows, want,
         "docs/control.md's tool table and the catalogue differ"
     );
+}
+
+#[test]
+fn list_agents_names_models_and_modes() {
+    use crate::acp::{ConfigChoice, ConfigOption, Mode, Reach};
+    use crate::config::AgentFacts;
+    let choice = |value: &str| ConfigChoice {
+        value: value.into(),
+        name: value.into(),
+        description: None,
+    };
+    let facts = AgentFacts {
+        modes: vec![
+            Mode {
+                id: "default".into(),
+                name: "Default".into(),
+                reach: Some(Reach::Standard),
+            },
+            Mode {
+                id: "custom".into(),
+                name: "Custom".into(),
+                reach: None,
+            },
+        ],
+        current_mode: Some("default".into()),
+        options: vec![ConfigOption {
+            id: "model".into(),
+            name: "Model".into(),
+            category: Some("model".into()),
+            current: Some("sonnet".into()),
+            choices: vec![choice("opus"), choice("sonnet")],
+        }],
+        commands: Vec::new(),
+    };
+    assert_eq!(
+        agents_said(&[("Claude".to_string(), Some(&facts))]),
+        "name: Claude\nmodels: opus, sonnet\nmodes: default (standard), custom"
+    );
+}
+
+#[test]
+fn an_agent_never_run_says_not_seen_yet() {
+    let none = crate::config::AgentFacts::default();
+    assert_eq!(
+        agents_said(&[("A".to_string(), None), ("B".to_string(), Some(&none))]),
+        "name: A\nmodels: not seen yet\nmodes: not seen yet\n\n\
+         name: B\nmodels: it offers none\nmodes: it offers none"
+    );
+    assert_eq!(
+        agents_said(&[]),
+        "No agent is set up; add one in Settings ▸ Agents"
+    );
+    let many: Vec<_> = (0..LISTED + 2).map(|n| (n.to_string(), None)).collect();
+    assert!(agents_said(&many).ends_with("\n\n… and 2 more not listed"));
 }

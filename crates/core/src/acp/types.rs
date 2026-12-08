@@ -76,16 +76,27 @@ pub enum Reach {
 }
 
 impl Reach {
+    /// The agent's `kind` for this reach.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Reach::Plan => "plan",
+            Reach::Standard => "standard",
+            Reach::AutoReview => "auto_review",
+            Reach::FullAccess => "full_access",
+        }
+    }
+
     /// The reach an agent's `kind` names, `None` for one onehand does not
     /// know.
     pub fn of_kind(kind: &str) -> Option<Self> {
-        match kind {
-            "plan" => Some(Reach::Plan),
-            "standard" => Some(Reach::Standard),
-            "auto_review" => Some(Reach::AutoReview),
-            "full_access" => Some(Reach::FullAccess),
-            _ => None,
-        }
+        [
+            Reach::Plan,
+            Reach::Standard,
+            Reach::AutoReview,
+            Reach::FullAccess,
+        ]
+        .into_iter()
+        .find(|reach| reach.kind() == kind)
     }
 }
 

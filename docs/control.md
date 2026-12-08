@@ -90,7 +90,7 @@ What the table adds is who may call it and what a description cannot say:
 | Tool | Who, and what to know |
 |---|---|
 | `list_projects` | anyone |
-| `list_agents` | anyone |
+| `list_agents` | anyone: each agent's models and modes, with each mode's reach, as last seen |
 | `open_session` | anyone; a session not shown, in the rail as the person's own, counted under a session's cap |
 | `open_worker` | a session's agent only: opens a worker (*A worker*) |
 | `list_workflows` | anyone |

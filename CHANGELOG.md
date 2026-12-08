@@ -288,6 +288,7 @@ minor bump may break any of them.
 - A worker whose tools you switch on may open workers of its own, two levels deep at most; it
   closes only after them.
 - `wait_worker` waits up to 45 seconds for a worker's turn to end and answers with its reply.
+- `list_agents` says each agent's models and modes as it offered them when it last ran.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

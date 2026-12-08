@@ -700,6 +700,50 @@ pub fn listed(lines: Vec<String>, empty: &str) -> String {
     said.join("\n")
 }
 
+/// What `list_agents` answers: each agent by name, with the models and the
+/// modes it offered when a session of it last came up (each mode's reach
+/// when it said one), as `agents-seen.toml` keeps them; nothing is started
+/// to find out.
+pub fn agents_said(agents: &[(String, Option<&crate::config::AgentFacts>)]) -> String {
+    let mut blocks: Vec<String> = (agents.iter().take(LISTED))
+        .map(|(name, facts)| {
+            let (models, modes) = match facts {
+                None => ("not seen yet".to_string(), "not seen yet".to_string()),
+                Some(facts) => {
+                    let models: Vec<&str> = (facts.options.iter())
+                        .find(|option| option.role() == Some(crate::acp::Role::Model))
+                        .map(|option| option.choices.iter().map(|c| c.value.as_str()).collect())
+                        .unwrap_or_default();
+                    let modes: Vec<String> = (facts.modes.iter())
+                        .map(|mode| match mode.reach {
+                            Some(reach) => format!("{} ({})", mode.id, reach.kind()),
+                            None => mode.id.clone(),
+                        })
+                        .collect();
+                    (offered(models.join(", ")), offered(modes.join(", ")))
+                }
+            };
+            format!("name: {name}\nmodels: {models}\nmodes: {modes}")
+        })
+        .collect();
+    let left_out = agents.len().saturating_sub(LISTED);
+    if left_out > 0 {
+        blocks.push(format!("… and {left_out} more not listed"));
+    }
+    match blocks.is_empty() {
+        true => "No agent is set up; add one in Settings ▸ Agents".to_string(),
+        false => blocks.join("\n\n"),
+    }
+}
+
+/// `list`, or that the agent offers none.
+fn offered(list: String) -> String {
+    match list.is_empty() {
+        true => "it offers none".to_string(),
+        false => list,
+    }
+}
+
 /// What `list_issues` answers from `kept`: its open issues, one per line
 /// with where each stands.
 pub fn open_issues(kept: &crate::issues::Issues) -> String {
