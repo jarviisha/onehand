@@ -23,5 +23,6 @@ disallowed-methods = [
     { path = "gpui_component::StyledExt::font_black", reason = "no text is heavier than the title of a surface" },
     { path = "gpui_component::Disableable::disabled", reason = "a button refuses with its reason (`Refuses::refuses`); a switch is locked with `Locked::locked`" },
     { path = "gpui::Window::viewport_size", reason = "a part sizes itself from the box it stands in; the window's size is an overlay's to read" },
+    { path = "notify_rust::Notification::show", reason = "the desktop is told through `notify_desktop`, which a test build keeps quiet" },
     { path = "gpui::InteractiveElement::on_key_down", reason = "a key is a command bound in the keymap, so the user can rebind it and a binding cannot steal it" },
 ]

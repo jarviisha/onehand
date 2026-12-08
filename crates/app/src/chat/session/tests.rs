@@ -197,11 +197,7 @@ pub(crate) mod carrier {
     /// A chat whose transcript cannot be written: its store is under a
     /// file, so no directory can be made there.
     fn unwritable() -> (Chat, PathBuf) {
-        let file = std::env::temp_dir().join(format!(
-            "onehand-carrier-test-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let file = crate::shell::rig::scratch("carrier-test").join("file");
         std::fs::write(&file, b"").unwrap();
         let store = file.join("conversations");
         (

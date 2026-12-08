@@ -39,8 +39,18 @@ pub(crate) mod tests;
 /// and this must never be what the UI loop is waiting on. A bus that is absent
 /// or refusing is not worth reporting either — the thing being announced is
 /// already on screen inside the app, and the announcement is the copy.
+///
+/// A test build says nothing: no test window is ever focused, so every ask
+/// and turn end would reach the desktop of whoever runs the tests.
 fn notify_desktop(summary: String, body: String, urgency: notify_rust::Urgency) {
+    if cfg!(test) {
+        return;
+    }
     std::thread::spawn(move || {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the one door to the desktop, shut in a test build above"
+        )]
         let _ = notify_rust::Notification::new()
             .appname("onehand")
             .summary(&summary)
