@@ -16,11 +16,30 @@ impl SessionDrive {
         self.sent(Vec::new())
     }
 
-    /// Step to the mode after the one in force, wrapping at the end: the
-    /// mode now in force, or `None` when the agent offers fewer than two.
-    pub fn cycle_mode(&mut self) -> (Option<String>, Vec<Effect>) {
-        let now = self.chat.cycle_mode().map(str::to_string);
-        (now, self.sent(Vec::new()))
+    /// Step to the next permission level, wrapping at the end: the level
+    /// now set.
+    pub fn cycle_permissions(&mut self) -> (crate::chat::Permissions, Vec<Effect>) {
+        let now = self.chat.cycle_permissions();
+        let saved = self.save_meta();
+        (now, self.sent(saved))
+    }
+
+    /// Whether onehand answers this session's cards; a host's session has its
+    /// host answer them.
+    pub fn set_answers_cards(&mut self, answers: bool) {
+        self.chat.set_answers_cards(answers);
+    }
+
+    /// Put the agent in the modes the permission levels map to.
+    pub fn set_native(&mut self, native: Option<&'static crate::config::Native>) {
+        self.chat.set_native(native);
+    }
+
+    /// Switch the agent's plan on or off.
+    pub fn set_plan(&mut self, on: bool) -> Vec<Effect> {
+        self.chat.set_plan(on);
+        let saved = self.save_meta();
+        self.sent(saved)
     }
 
     /// Answer this session's cards at `level` from now on, and what waits

@@ -15,13 +15,12 @@ use std::path::{Path, PathBuf};
 impl ControlDrive {
     // A worker's open.
 
-    /// Begin `open`, the window's projects being `projects` and `mode` the
-    /// one its agent is put in.
+    /// Begin `open`, the window's projects being `projects`; its agent opens
+    /// at *Allow edits*.
     pub fn open_worker(
         &mut self,
         open: Open,
         projects: &[crate::control::Named],
-        mode: Option<String>,
     ) -> Result<Begun, String> {
         match (&open.prompt, open.turn) {
             (Some(_), None) => return Err("`turn` is required with a prompt".to_string()),
@@ -66,7 +65,6 @@ impl ControlDrive {
             Pending {
                 open,
                 project,
-                mode,
                 phase: Phase::Resolving,
                 token,
             },
@@ -262,7 +260,7 @@ impl ControlDrive {
         };
         let next = open::step(
             chat,
-            pending.mode.as_deref(),
+            Some(crate::chat::Permissions::AllowEdits),
             pending.open.model.as_deref(),
             picked,
         );
@@ -315,7 +313,7 @@ impl ControlDrive {
         lines.extend(project.map(|name| format!("project: {name}")));
         lines.extend([
             format!("folder: {}", root.display()),
-            format!("mode: {}", facts.mode),
+            format!("permissions: {}", facts.permissions),
             format!("model: {}", facts.model),
             format!("dirs: {}", said::dirs_said(&dirs)),
         ]);

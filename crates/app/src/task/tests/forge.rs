@@ -196,6 +196,8 @@ fn to_a_pull_request() -> Template {
                 prompt: "{brief}".into(),
                 gates: vec![GateKind::Committed],
                 keep_answer: false,
+                permissions: None,
+                plan: None,
                 mode: None,
                 options: Default::default(),
                 agent: None,

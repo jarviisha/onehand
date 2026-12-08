@@ -280,10 +280,10 @@ it. Enter retries as *Retry* does.
 **Retry with current settings** is a second action, never a change to *Retry*, which means only "as
 the last run was". It runs **the task's own workflow, by id, at the version on offer now**, with the
 rest from where a new task takes it: the first agent configured, the workflow's own timeout and
-mode, the project's check command. Its dialog says first what changes (*Mode: plan → auto*, a line
-each, or *Nothing differs from the last run's configuration.*), where it starts and why, and what
-its preflight (judged as a new start, validation included) found. A workflow whose id is no longer
-on offer, or no longer validates, blocks. A timed-out run is offered it as a way out when the
+mode, the project's check command. Its dialog says first what changes (*Agent: Codex → Claude
+Code*, a line each, or *Nothing differs from the last run's configuration.*), where it starts and
+why, and what its preflight (judged as a new start, validation included) found. A workflow whose
+id is no longer on offer, or no longer validates, blocks. A timed-out run is offered it as a way out when the
 timeout it would run with now differs.
 
 **Where it starts is the earlier of** the carry-over start for the version it runs and **the first

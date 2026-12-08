@@ -144,7 +144,7 @@ fn anchor(overlay: &Overlay) -> Anchor {
         Overlay::Completion | Overlay::Attachments => Anchor::Span,
         Overlay::Add | Overlay::Branch | Overlay::Fast | Overlay::Effort => Anchor::Left(MENU_W),
         Overlay::Options => Anchor::Left(MENU_WIDE_W),
-        Overlay::Mode => Anchor::Right(MENU_WIDE_W),
+        Overlay::Permissions => Anchor::Right(MENU_WIDE_W),
     }
 }
 

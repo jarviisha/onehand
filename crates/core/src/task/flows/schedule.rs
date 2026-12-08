@@ -23,6 +23,8 @@ fn due(project: &Path) -> Schedule {
         on: true,
         when: "* * * * *".into(),
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         tools: vec!["list_issues".into()],
         labels: Vec::new(),

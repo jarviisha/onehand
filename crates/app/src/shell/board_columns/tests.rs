@@ -176,6 +176,8 @@ fn turning_a_column_to_a_persons_refuses_while_a_task_works_there(cx: &mut TestA
             branch: None,
             agent: None,
             check: None,
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         };

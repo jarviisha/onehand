@@ -22,6 +22,8 @@ fn setup(mode: Option<&str>) -> Setup {
         branch: None,
         agent: None,
         check: Some("make check".into()),
+        permissions: None,
+        plan: None,
         mode: mode.map(str::to_string),
         forge: None,
     }
@@ -673,7 +675,7 @@ fn with_modes(ids: &[&str]) -> (Chat, RxOf) {
 
 #[test]
 fn a_mode_the_agent_does_not_offer_fails_the_run_on_its_mode() {
-    let (mut rig, _) = Rig::start(checkout(), Some("acceptEdits"), with_modes(&["default"]));
+    let (mut rig, _) = Rig::start(checkout(), Some("code"), with_modes(&["default"]));
     rig.on(Input::Pinned(Ok("c0".into())));
     let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
     assert!(failed(&fx).is_some(), "{fx:?}");
@@ -682,15 +684,19 @@ fn a_mode_the_agent_does_not_offer_fails_the_run_on_its_mode() {
 
 #[test]
 fn the_runs_mode_is_set_before_its_first_prompt() {
-    let (mut rig, _) = Rig::start(checkout(), Some("plan"), with_modes(&["default", "plan"]));
+    let (mut rig, _) = Rig::start(
+        checkout(),
+        Some("architect"),
+        with_modes(&["default", "architect"]),
+    );
     rig.on(Input::Pinned(Ok("c0".into())));
     let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
     assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
-    assert!(rig.notes().contains(&"Mode plan set"), "{fx:?}");
+    assert!(rig.notes().contains(&"Mode architect set"), "{fx:?}");
     assert!(!rig.submitted(), "the prompt waits for the mode's answer");
     rig.chat.apply(AcpEvent::PickConfirmed {
         group: crate::chat::MODE_SELECTOR.into(),
-        value: "plan".into(),
+        value: "architect".into(),
     });
     let fx = rig.on(Input::Appended);
     assert_eq!(fx, vec![Effect::Defer(Input::PicksAnswered)]);
@@ -704,12 +710,12 @@ fn the_runs_mode_is_set_before_its_first_prompt() {
 #[test]
 fn a_run_resumed_into_a_wait_sets_its_mode_at_once() {
     let mut run = at_approval().drive.run().clone();
-    run.setup.mode = Some("acceptEdits".into());
+    run.setup.mode = Some("code".into());
     let first = run.resume(0);
-    let (rig, _) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    let (rig, _) = Rig::start_run(run, first, with_modes(&["default", "code"]));
     assert!(rig.drive.run().awaiting_approval());
     assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
-    assert!(rig.notes().contains(&"Mode acceptEdits set"));
+    assert!(rig.notes().contains(&"Mode code set"));
     assert!(!rig.submitted(), "no prompt for a wait");
 }
 
@@ -718,15 +724,15 @@ fn a_run_resumed_into_a_wait_sets_its_mode_at_once() {
 #[test]
 fn a_run_resumed_into_a_wait_prompts_after_continue_once_its_mode_is_answered() {
     let mut run = at_approval().drive.run().clone();
-    run.setup.mode = Some("acceptEdits".into());
+    run.setup.mode = Some("code".into());
     let first = run.resume(0);
-    let (mut rig, fx) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    let (mut rig, fx) = Rig::start_run(run, first, with_modes(&["default", "code"]));
     if names(&fx).contains(&"Pin") {
         rig.on(Input::Pinned(Ok("c1".into())));
     }
     rig.chat.apply(AcpEvent::PickConfirmed {
         group: crate::chat::MODE_SELECTOR.into(),
-        value: "acceptEdits".into(),
+        value: "code".into(),
     });
     assert!(rig.drive.heeds_appended(&rig.chat));
     let fx = rig.on(Input::Appended);
@@ -742,16 +748,16 @@ fn a_run_resumed_into_a_wait_prompts_after_continue_once_its_mode_is_answered() 
 #[test]
 fn a_run_resumed_into_a_wait_fails_on_its_mode_refused() {
     let mut run = at_approval().drive.run().clone();
-    run.setup.mode = Some("acceptEdits".into());
+    run.setup.mode = Some("code".into());
     let first = run.resume(0);
-    let (mut rig, _) = Rig::start_run(run, first, with_modes(&["default", "acceptEdits"]));
+    let (mut rig, _) = Rig::start_run(run, first, with_modes(&["default", "code"]));
     rig.chat.apply(AcpEvent::PickRefused {
         group: crate::chat::MODE_SELECTOR.into(),
         why: "no".into(),
     });
     let fx = rig.on(Input::PickRefused("no".into()));
     assert!(
-        failed(&fx).is_some_and(|why| why.contains("acceptEdits")),
+        failed(&fx).is_some_and(|why| why.contains("code")),
         "{fx:?}"
     );
 }
@@ -760,13 +766,13 @@ fn a_run_resumed_into_a_wait_fails_on_its_mode_refused() {
 #[test]
 fn a_run_resumed_before_its_modes_are_known_sets_its_mode_once_they_are() {
     let mut run = at_approval().drive.run().clone();
-    run.setup.mode = Some("acceptEdits".into());
+    run.setup.mode = Some("code".into());
     let first = run.resume(0);
     let (mut rig, _) = Rig::start_run(run, first, connected());
     assert!(!rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
     rig.chat.apply(AcpEvent::Modes {
         current: Some("default".into()),
-        available: ["default", "acceptEdits"]
+        available: ["default", "code"]
             .iter()
             .map(|id| Mode {
                 id: id.to_string(),
@@ -847,7 +853,11 @@ fn a_refused_pick_fails_the_run_at_the_step() {
 
 #[test]
 fn a_refusal_of_the_runs_mode_is_not_a_steps() {
-    let (mut rig, _) = Rig::start(checkout(), Some("plan"), with_modes(&["default", "plan"]));
+    let (mut rig, _) = Rig::start(
+        checkout(),
+        Some("architect"),
+        with_modes(&["default", "architect"]),
+    );
     rig.on(Input::Pinned(Ok("c0".into())));
     rig.on(Input::Measured(Ok(mark("a", "d0"))));
     rig.chat.apply(AcpEvent::PickRefused {
@@ -855,7 +865,7 @@ fn a_refusal_of_the_runs_mode_is_not_a_steps() {
         why: "not now".into(),
     });
     let fx = rig.on(Input::PickRefused("not now".into()));
-    assert!(failed(&fx).is_some_and(|why| why.contains("mode `plan`")));
+    assert!(failed(&fx).is_some_and(|why| why.contains("mode `architect`")));
 }
 
 #[test]
@@ -1420,6 +1430,8 @@ fn agent_step(id: &str, label: &str, agent: Option<&str>) -> StepSpec {
             prompt: format!("{label} it."),
             gates: Vec::new(),
             keep_answer: true,
+            permissions: None,
+            plan: None,
             mode: None,
             options: Default::default(),
             agent: agent.map(str::to_string),
@@ -1725,7 +1737,11 @@ fn a_run_whose_steps_name_no_agent_never_opens_a_session() {
 fn a_step_lane_runs_in_its_agents_mode_not_the_runs() {
     let mut template = Template::blank("Review first");
     template.steps = vec![agent_step("review", "Review", Some("Claude"))];
-    let (mut rig, fx) = Rig::start(template, Some("plan"), with_modes(&["default", "plan"]));
+    let (mut rig, fx) = Rig::start(
+        template,
+        Some("architect"),
+        with_modes(&["default", "architect"]),
+    );
     assert_eq!(rig.drive.current_lane(), &review());
     assert!(
         !asks_for_session(&fx),
@@ -1734,7 +1750,11 @@ fn a_step_lane_runs_in_its_agents_mode_not_the_runs() {
     rig.on(Input::Pinned(Ok("c0".into())));
     let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
     assert!(rig.submitted(), "{fx:?}");
-    assert!(!rig.notes().contains(&"Mode plan set"), "{:?}", rig.asked);
+    assert!(
+        !rig.notes().contains(&"Mode architect set"),
+        "{:?}",
+        rig.asked
+    );
     let chat = rig.chat_of(&review()).unwrap();
     assert!(!chat.pick_waiting(crate::chat::MODE_SELECTOR));
 }
@@ -1844,6 +1864,8 @@ fn with_a_review() -> Template {
                 on_reject: None,
                 agent: None,
                 prompt: "Review it.".into(),
+                permissions: None,
+                plan: None,
                 mode: None,
                 options: Default::default(),
             },
@@ -2623,4 +2645,98 @@ fn a_stopped_run_stops_the_background_work_it_started() {
         })
         .collect();
     assert_eq!(stopped, ["mine"]);
+}
+
+// ── a run's permission level ──
+
+fn start_at(level: Option<crate::chat::Permissions>, chat: (Chat, RxOf)) -> Rig {
+    let mut setup = setup(None);
+    setup.permissions = level;
+    let task = Task::new("t1".into(), checkout(), brief(), setup);
+    let mut run = task.runs[0].clone();
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, chat);
+    rig.on(Input::Pinned(Ok("c0".into())));
+    rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    rig
+}
+
+#[test]
+fn a_run_sets_its_level_before_its_first_prompt() {
+    let rig = start_at(Some(crate::chat::Permissions::AllowEdits), connected());
+    assert_eq!(rig.chat.permissions(), crate::chat::Permissions::AllowEdits);
+    assert!(
+        rig.said
+            .iter()
+            .any(|(_, n)| n == "Settings: permissions Allow edits"),
+        "{:?}",
+        rig.said
+    );
+}
+
+#[test]
+fn a_level_the_agent_lacks_does_not_fail_the_run() {
+    let (mut chat, rx) = with_modes(&["read-only", "workspace-write"]);
+    chat.set_native(Some(&crate::config::Preset::Codex.info().native));
+    let rig = start_at(Some(crate::chat::Permissions::Auto), (chat, rx));
+    assert!(failed(&rig.seen).is_none(), "{:?}", rig.seen);
+    assert!(rig.submitted() || rig.chat.picks_waiting());
+}
+
+#[test]
+fn a_run_naming_no_level_runs_at_manual() {
+    let (mut chat, rx) = connected();
+    chat.set_permissions(crate::chat::Permissions::Bypass);
+    let rig = start_at(None, (chat, rx));
+    assert_eq!(rig.chat.permissions(), crate::chat::Permissions::Manual);
+}
+
+#[test]
+fn an_old_task_setup_mode_reads_as_its_level() {
+    let old = setup(Some("acceptEdits"));
+    assert_eq!(old.level(), (crate::chat::Permissions::AllowEdits, false));
+    assert_eq!(old.raw_mode(), None);
+    let raw = setup(Some("code"));
+    assert_eq!(raw.level(), (crate::chat::Permissions::Manual, false));
+    assert_eq!(raw.raw_mode(), Some("code"));
+}
+
+/// A run an earlier build started kept the agent's mode it started with:
+/// resumed, it runs at the level that mode means.
+#[test]
+fn an_old_runs_started_mode_resumes_as_its_level() {
+    let task = Task::new("t1".into(), checkout(), brief(), setup(None));
+    let mut run = task.runs[0].clone();
+    run.started_with = Some(crate::workflow::Settings {
+        mode: Some("acceptEdits".into()),
+        ..Default::default()
+    });
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, connected());
+    rig.on(Input::Pinned(Ok("c0".into())));
+    rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert_eq!(rig.chat.permissions(), crate::chat::Permissions::AllowEdits);
+}
+
+/// A level whose mode goes to the agent holds the prompt until the agent
+/// has answered it, so no turn runs under the looser mode before it.
+#[test]
+fn a_run_prompts_once_its_levels_mode_is_answered() {
+    let (mut chat, rx) = with_modes(&["default", "acceptEdits", "bypassPermissions"]);
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.set_permissions(crate::chat::Permissions::Bypass);
+    chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "bypassPermissions".into(),
+    });
+    let mut rig = start_at(Some(crate::chat::Permissions::Manual), (chat, rx));
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(!rig.submitted(), "the prompt waits for the level's mode");
+    rig.chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    rig.on(Input::Appended);
+    let fx = rig.on(Input::PicksAnswered);
+    assert!(rig.submitted(), "{fx:?}");
 }

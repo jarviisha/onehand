@@ -161,8 +161,13 @@ pub struct Facts {
     pub agent: Option<String>,
     /// That agent is among the configured ones.
     pub agent_configured: bool,
-    /// The mode the run starts in, if one is set.
+    /// The raw mode the run starts in, if one is set.
     pub mode: Option<String>,
+    /// The level the run starts at, if one is set.
+    pub permissions: Option<crate::chat::Permissions>,
+    /// How the run's agent takes each level, `None` for one onehand does
+    /// not know.
+    pub native: Option<&'static crate::config::Native>,
     /// What the agent offers, when learned in this process from the spec it
     /// is configured with now; `None` when not known yet.
     pub offered: Option<Offer>,
@@ -182,6 +187,51 @@ pub struct Facts {
     /// A person's own session working in the checkout the start works in,
     /// by its name.
     pub shared_checkout: Option<String>,
+}
+
+/// The run, and each step on its agent, at *Auto* its agent has no mode
+/// for: it runs at *Manual*, which is said and never blocks. The other
+/// levels keep their meaning without one, since onehand answers their cards.
+fn auto_findings(facts: &Facts, found: &mut Vec<Finding>) {
+    use crate::chat::Permissions::Auto;
+    let Some(agent) = facts.agent.as_deref() else {
+        return;
+    };
+    let lacks_auto = match facts.native.and_then(|native| native.mode(Auto)) {
+        None => true,
+        Some(id) => facts
+            .offered
+            .as_ref()
+            .is_some_and(|offer| !offer.modes.iter().any(|m| m == id)),
+    };
+    if !lacks_auto {
+        return;
+    }
+    let says = format!("Auto is not offered by {agent}: it runs at Manual.");
+    if facts.mode.is_none() && facts.permissions == Some(Auto) {
+        found.push(finding(About::Mode, false, says.clone(), None));
+    }
+    let Ok(template) = &facts.workflow else {
+        return;
+    };
+    for (i, step) in template.steps.iter().enumerate() {
+        if let StepKind::Agent {
+            permissions: Some(Auto),
+            agent: None,
+            mode: None,
+            ..
+        }
+        | StepKind::Review {
+            permissions: Some(Auto),
+            agent: None,
+            mode: None,
+            ..
+        } = &step.kind
+        {
+            let text = format!("Step {} ({}): {says}", i + 1, step.label);
+            found.push(finding(About::Mode, false, text, None));
+        }
+    }
 }
 
 /// Why a start of `kind` on `facts` is refused: what the first finding that
@@ -281,6 +331,8 @@ pub fn preflight(kind: Kind, facts: &Facts) -> Vec<Finding> {
             }
         }
     }
+
+    auto_findings(facts, &mut found);
 
     // Each agent step's own mode and options, for every kind: a Resume or a
     // Retry judges its run's own snapshot, the same as its starting mode.

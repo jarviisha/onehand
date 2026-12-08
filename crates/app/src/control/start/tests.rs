@@ -41,6 +41,8 @@ fn starting(project: PathBuf, origin: Origin) -> Starting {
         issue: None,
         grant: Grant::default(),
         agent: None,
+        permissions: None,
+        plan: None,
         mode: None,
         column: None,
         finishes: false,

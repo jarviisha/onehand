@@ -10,11 +10,16 @@ use crate::preflight::mode_refused;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// A mode and config option values, by the adapter's own ids.
+/// A permission level and plan, a raw mode and config option values, the
+/// last two by the adapter's own ids.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub mode: Option<String>,
     pub options: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<crate::chat::Permissions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<bool>,
 }
 
 /// What an agent offers: its modes, and each config option's choice values.
@@ -27,8 +32,17 @@ pub struct Offer {
 /// One setting a visit sends to the session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pick {
+    /// A level and plan, which the chat puts in force through the agent's
+    /// native mode where it has one; never refused.
+    Level {
+        permissions: crate::chat::Permissions,
+        plan: bool,
+    },
     Mode(String),
-    Option { id: String, value: String },
+    Option {
+        id: String,
+        value: String,
+    },
 }
 
 /// What a visit does next for its settings.
@@ -43,12 +57,27 @@ impl Settings {
     /// What a visit to `step` runs with: the step's own over `start`.
     pub fn for_step(step: &StepKind, start: &Settings) -> Settings {
         match step {
-            StepKind::Agent { mode, options, .. } | StepKind::Review { mode, options, .. } => {
+            StepKind::Agent {
+                mode,
+                options,
+                permissions,
+                plan,
+                ..
+            }
+            | StepKind::Review {
+                mode,
+                options,
+                permissions,
+                plan,
+                ..
+            } => {
                 let mut merged = start.options.clone();
                 merged.extend(options.clone());
                 Settings {
                     mode: mode.clone().or_else(|| start.mode.clone()),
                     options: merged,
+                    permissions: permissions.or(start.permissions),
+                    plan: plan.or(start.plan),
                 }
             }
             StepKind::Command { .. }
@@ -84,6 +113,10 @@ impl Settings {
         ordered_picks(self)
             .into_iter()
             .map(|pick| match pick {
+                Pick::Level { permissions, plan } => match plan {
+                    true => format!("permissions {} · plan", permissions.label()),
+                    false => format!("permissions {}", permissions.label()),
+                },
                 Pick::Mode(mode) => format!("mode {mode}"),
                 Pick::Option { id, value } => format!("{id} {value}"),
             })
@@ -93,9 +126,11 @@ impl Settings {
 }
 
 impl Pick {
-    /// The group the chat counts it under: `MODE_SELECTOR` or the option id.
+    /// The group the chat counts it under: `PERMISSIONS_SELECTOR`,
+    /// `MODE_SELECTOR` or the option id.
     pub fn group(&self) -> &str {
         match self {
+            Pick::Level { .. } => crate::chat::PERMISSIONS_SELECTOR,
             Pick::Mode(_) => crate::chat::MODE_SELECTOR,
             Pick::Option { id, .. } => id,
         }
@@ -191,10 +226,16 @@ fn option_pick(
     }))
 }
 
-/// `want`'s picks, in the order a visit sends them: its mode, then `model`,
-/// then the rest by id.
+/// `want`'s picks, in the order a visit sends them: its level, its mode,
+/// then `model`, then the rest by id.
 fn ordered_picks(want: &Settings) -> Vec<Pick> {
     let mut picks = Vec::new();
+    if want.permissions.is_some() || want.plan.is_some() {
+        picks.push(Pick::Level {
+            permissions: want.permissions.unwrap_or_default(),
+            plan: want.plan.unwrap_or(false),
+        });
+    }
     if let Some(mode) = &want.mode {
         picks.push(Pick::Mode(mode.clone()));
     }
@@ -228,6 +269,9 @@ pub fn next(
     for pick in ordered_picks(want) {
         let is_named = named.iter().any(|group| group == pick.group());
         let outcome = match &pick {
+            Pick::Level { permissions, plan } => (!picked.iter().any(|g| g == pick.group())
+                && (in_force.permissions, in_force.plan) != (Some(*permissions), Some(*plan)))
+                .then(|| Next::Pick(pick.clone())),
             Pick::Mode(mode) => mode_pick(mode, is_named, offer, in_force, picked),
             Pick::Option { id, value } => option_pick(id, value, is_named, offer, in_force, picked),
         };

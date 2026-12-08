@@ -168,6 +168,8 @@ fn next_run(
         branch: None,
         agent: None,
         check: None,
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     };
@@ -367,6 +369,8 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
             branch: None,
             agent: None,
             check: None,
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         };

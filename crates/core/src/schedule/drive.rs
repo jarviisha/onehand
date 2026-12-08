@@ -427,7 +427,13 @@ fn starting(s: &Schedule, library: &[Template]) -> Result<Starting, String> {
     };
     Ok(Starting {
         project: s.project.clone(),
-        template: super::fill(template, s.mode.as_deref(), &s.options),
+        template: super::fill(
+            template,
+            s.permissions,
+            s.plan,
+            s.mode.as_deref(),
+            &s.options,
+        ),
         brief: super::brief(s),
         origin: Some(Origin::Schedule {
             id: s.id.clone(),
@@ -439,6 +445,8 @@ fn starting(s: &Schedule, library: &[Template]) -> Result<Starting, String> {
             labels: s.labels.clone(),
         },
         agent: s.agent.clone(),
+        permissions: s.permissions,
+        plan: s.plan,
         mode: s.mode.clone(),
         column: None,
         finishes: false,

@@ -116,8 +116,8 @@ pub struct Facts {
     pub intake: Option<Intake>,
     /// The worker's prompts sent.
     pub sent: usize,
-    /// The mode and model in force, as an answer says them.
-    pub mode: String,
+    /// The level and model in force, as an answer says them.
+    pub permissions: String,
     pub model: String,
     /// Its name as the rail shows it.
     pub name: String,
@@ -303,7 +303,6 @@ struct Pending {
     /// The name of the project the folder named is of, when the window
     /// holds it; for the answer.
     project: Option<String>,
-    mode: Option<String>,
     phase: Phase,
     /// The deadline's wait, armed at the call.
     token: u64,

@@ -18,6 +18,8 @@ fn healthy() -> Facts {
         agent: Some("Claude".into()),
         agent_configured: true,
         mode: None,
+        permissions: None,
+        native: None,
         offered: None,
         step_agents: Vec::new(),
         has_check: true,
@@ -104,13 +106,13 @@ fn an_agent_no_longer_configured_blocks() {
 #[test]
 fn a_mode_known_and_not_offered_blocks_and_one_not_known_informs() {
     let known = Facts {
-        mode: Some("plan".into()),
+        mode: Some("code".into()),
         offered: Some(modes(&["default", "acceptEdits"])),
         ..healthy()
     };
     let finding = found(Kind::NewRun, &known, About::Mode).unwrap();
     assert!(finding.blocks);
-    assert!(finding.text.contains("`plan`") && finding.text.contains("acceptEdits"));
+    assert!(finding.text.contains("`code`") && finding.text.contains("acceptEdits"));
     let unknown = Facts {
         offered: None,
         ..known.clone()
@@ -121,10 +123,63 @@ fn a_mode_known_and_not_offered_blocks_and_one_not_known_informs() {
     // learn whether this mode is one it offers.
     assert!(finding.checkable);
     let offered = Facts {
-        offered: Some(modes(&["plan"])),
+        offered: Some(modes(&["code"])),
         ..known
     };
     assert_eq!(found(Kind::NewRun, &offered, About::Mode), None);
+}
+
+#[test]
+fn auto_an_agent_lacks_informs_that_it_runs_at_manual() {
+    use crate::config::Preset;
+    let copilot = Facts {
+        agent: Some("Copilot".into()),
+        permissions: Some(crate::chat::Permissions::Auto),
+        native: Some(&Preset::Copilot.info().native),
+        ..healthy()
+    };
+    let finding = found(Kind::NewRun, &copilot, About::Mode).unwrap();
+    assert!(!finding.blocks);
+    assert!(
+        finding.text.contains("Auto is not offered by Copilot") && finding.text.contains("Manual"),
+        "{}",
+        finding.text
+    );
+    let claude = Facts {
+        agent: Some("Claude".into()),
+        native: Some(&Preset::ClaudeCode.info().native),
+        ..copilot.clone()
+    };
+    assert_eq!(found(Kind::NewRun, &claude, About::Mode), None);
+    // Learned not to offer its Auto mode: Manual too.
+    let old_claude = Facts {
+        offered: Some(modes(&["default", "acceptEdits"])),
+        ..claude
+    };
+    assert!(found(Kind::NewRun, &old_claude, About::Mode).is_some());
+}
+
+#[test]
+fn a_step_at_auto_the_agent_lacks_is_said_by_its_step() {
+    use crate::config::Preset;
+    let mut template = worktree();
+    if let crate::workflow::StepKind::Agent { permissions, .. } = &mut template.steps[0].kind {
+        *permissions = Some(crate::chat::Permissions::Auto);
+    }
+    let label = template.steps[0].label.clone();
+    let copilot = Facts {
+        workflow: Ok(template),
+        agent: Some("Copilot".into()),
+        native: Some(&Preset::Copilot.info().native),
+        ..healthy()
+    };
+    let finding = found(Kind::NewRun, &copilot, About::Mode).unwrap();
+    assert!(!finding.blocks);
+    assert!(
+        finding.text.starts_with(&format!("Step 1 ({label}): Auto")),
+        "{}",
+        finding.text
+    );
 }
 
 #[test]
@@ -724,6 +779,8 @@ fn step_settings_findings_are_capped() {
                 prompt: "go".into(),
                 gates: Vec::new(),
                 keep_answer: false,
+                permissions: None,
+                plan: None,
                 mode: Some("plan".into()),
                 options: BTreeMap::new(),
                 agent: None,

@@ -27,8 +27,9 @@ id = "plan"
 label = "Plan"
 kind = "agent"
 agent = "Codex"           # optional: an agent of its own for this step; else the run's
-mode = "plan"             # agent settings, by the agent's own ids; both optional
-options = { model = "strong", effort = "high" }
+permissions = "auto"      # agent settings, all optional: manual, allow-edits, auto, bypass
+plan = true
+options = { model = "strong", effort = "high" }  # by the agent's own ids
 gates = ["answered", "code_unchanged"]
 keep_answer = true
 limit = 2                 # optional: at most 2 tasks of the project at this step at once; written as schema_version 2
@@ -52,7 +53,7 @@ of = "implement"          # the earlier agent step it judges
 on_reject = "implement"   # optional, where a send back goes; defaults to `of`
 agent = "Claude"          # optional: an agent of its own; else the run's
 prompt = "Review the change against the brief."
-# `mode` and `options` as an agent step's, both optional
+# `permissions`, `plan` and `options` as an agent step's, all optional
 
 [[steps]]
 id = "verify"
@@ -121,8 +122,8 @@ it knew. Steps naming none share the run's session, named for the task. **A revi
 a lane of its own**, named for it. The first session opened is the first step's, so no unused one
 is opened.
 
-A lane takes its mode from the step's own `mode`, else its agent's default; the run's `mode`
-applies to the run's session only. A step's baseline (what an unnamed setting goes back to) is what
+A lane takes its level and plan from the step's own, else the run's, else *Manual*; a raw `mode`
+the run names applies to the run's session only. A step's baseline (what an unnamed setting goes back to) is what
 its session had in force when it came up, not kept, so a Resume reads it from the new session. Only
 the current lane is worked. A person prompting any of the run's sessions takes the whole run over;
 Stop cancels the current lane's turn; a done schedule or board task closes every lane's session.
@@ -145,8 +146,9 @@ list; one the list no longer holds is shown marked *(not in the agent list)* and
 
 Code: `crates/app/src/workflows_page/step/settings.rs`, `crates/core/src/workflow/settings.rs`, `crates/app/src/agent_check.rs`
 
-An agent step may name a `mode` and `options` (config option ids to values), by the agent's own
-ids as it sends them, never the names the composer shows. Nothing is judged at save, since a
+An agent step may name `permissions`, `plan` and `options` (config option ids to values, by the
+agent's own ids as it sends them, never the names the composer shows). An old `mode` is read as its
+level on load (`plan` as `plan = true`); one no level maps stays a raw `mode`, sent as written. Nothing is judged at save, since a
 workflow is not tied to an agent. **A value the agent does not offer blocks**, before the start
 when the offer is known, at the step when found only while running; it never runs on something
 else. **A setting a step does not name goes back to what the run started with**, never what the
@@ -157,16 +159,16 @@ On the Workflows page an agent step has an *Agent settings* section offering the
 step's agent, else the one runs take by default (the first configured), as seen in this process; a
 muted line under the heading names it (*Choices … offers*).
 
-- *Mode* is a row of choices in one filled track: *Run's mode*, then each mode offered. Each
-  option offered, in the agent's order, is a row named by its id: *Run's value*, then each value
+- *Permissions* (*Run's own*, then the four levels) and *Plan* (*Run's own*, *On*, *Off*) lead;
+  a raw mode kept shows as a *Mode* field. Each option offered, in the agent's order, is a row named by its id: *Run's value*, then each value
   (twelve options and twelve values at most, then how many more). Picking sets the value, *Run's …*
   clears it, and either drops a typed row for the same id.
-- A value the step names that the agent does not offer stays on its row, chosen: a mode or a model
+- A value the step names that the agent does not offer stays on its row, chosen: a model
   in the warning ink, marked *not offered*; another option's value muted, marked *not seen*, since
   values were learned under whatever model the agent last ran.
 - *Other options* below: rows typed by id and value, and *Add option*, for what the agent does not
   list.
-- While the offer is not known, *Mode* and the option rows are typed, and the line says so beside
+- While the offer is not known, the option rows are typed, and the line says so beside
   *Check the agent*, started in the project selected in the rail (else the window's first open
   one, else the home folder); a value picked while the offer was known keeps its row, unmarked.
   When the check answers, a typed row naming an offered option with one of its values becomes that
@@ -345,9 +347,13 @@ through the link that joins it with its session. The rules a contributor meets:
   is the one the run ends with. **A run a person stopped, or stopped out of time, stops the
   background work its turns started**; work from before the run is left alone, and so is
   everything when the run was taken over or its session went.
-- **The mode.** A prompt asked for before the adapter is up waits for it. When the agent first
-  comes up, a run whose setup names a mode has it put in force before the first prompt; an agent
-  that does not offer or refuses it fails the run on its mode. A run resumed into a wait (approval,
+- **The level.** A prompt asked for before the adapter is up waits for it. Each visit puts the
+  step's level and plan, else the run's, else *Manual*, in force first; a level never fails the run
+  (the agent falls back to its Manual mode, onehand answering cards at the level), and the prompt
+  waits for the agent to answer the mode it sends. A run an earlier build started reads the mode
+  it kept as the level it means. A raw mode the
+  setup names is put in force before the first prompt; an agent that does not offer or refuses it
+  fails the run on its mode. A run resumed into a wait (approval,
   status checks, room) is put in its mode as soon as its session is up, not at its next prompt, so
   a person working there meanwhile meets the run's mode. Then the mode and every option value in
   force, among those offered, are kept once as the run's starting settings, saved with it so a
@@ -364,14 +370,14 @@ through the link that joins it with its session. The rules a contributor meets:
   it. *Stop* ends the run timed out, so *Retry* is there. A run cut off by a restart while it waits
   comes back cut off, and *Resume* brings it back out of time at once.
 - **Every visit to an agent step starts with its settings in force**: the step's own over the run's
-  starting ones, picked one at a time before the first prompt (the mode, then `model`, then the
-  rest by id), each answered before the next is planned, since an answer can change what the agent
+  starting ones, picked one at a time before the first prompt (the level, a raw mode, then `model`,
+  then the rest by id), each answered before the next is planned, since an answer can change what the agent
   offers. **A setting the step names that the agent does not offer**, or any pick refused, fails
   the run at that step as a configuration failure naming the setting and the agent's reason. One
   only taken from the starting settings is left as the agent has it when no longer offered, so a
   step changing only the model is not failed on an effort the new model lacks. An offer carried in
   a pick's answer is taken first; an adapter publishing it only later turns a value not offered into
-  a refused pick, failing all the same. When anything was sent the session gets *Settings: mode … ·
+  a refused pick, failing all the same. When anything was sent the session gets *Settings: permissions … ·
   model … · …*, and the visit records everything the agent reported in force when its prompt went,
   an alias as reported. A Resume opens a new visit and sets the settings again. A person's pick in
   the composer during a run holds until the next visit; one the agent refuses is the person's, not
@@ -470,7 +476,8 @@ Retry are judged by the run's own setup, a *Retry with current settings* as a ne
 |---|---|---|
 | Workflow | it is not there, or validation finds problems (each listed, first) | |
 | Agent | none is configured, or the one named is no longer | |
-| Mode | the agent's current offer, learned in this process from the spec as it is now, does not hold it | the mode is not known yet, with *Check the agent* |
+| Mode | a raw mode the run names: the agent's current offer, learned in this process from the spec as it is now, does not hold it | the mode is not known yet, with *Check the agent* |
+| Level | never | the run, or a step on the run's agent, at *Auto* its agent has no mode for: *Auto is not offered by <agent>: it runs at Manual.* |
 | Step settings | an agent step's mode, `model` or option id is not in the agent's offer as learned (eight at most, then how many more), e.g. *Step 3 (Implement): the agent offers no `opus` for `model` (it offers: strong, cheap).* | another option's value not in it: not known yet under the model the step runs on, checked when the step starts; nothing of the offer known yet, once for the whole workflow, with *Check the agent* (not said when the mode's own *not known yet* is) |
 | Check command | the workflow runs the project's check command and the project has none | the workflow runs no command: nothing verifies the work |
 | Place | a worktree workflow on a folder outside git | for a new checkout run, a person's own prompted session in the same checkout, by name (*Your session “…” works in this checkout too …*); the place taken by another task, naming it (a Retry of a checkout task too) |

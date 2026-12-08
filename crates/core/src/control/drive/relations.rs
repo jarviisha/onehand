@@ -510,7 +510,6 @@ impl ControlDrive {
                 let pending = Pending {
                     open,
                     project: None,
-                    mode: None,
                     phase: Phase::Resolving,
                     token,
                 };

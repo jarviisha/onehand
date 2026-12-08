@@ -91,7 +91,7 @@ gpui::actions!(
         CompletionNext,
         CompletionPrev,
         CompletionAccept,
-        CycleMode,
+        CyclePermissions,
         RunWorkflow,
         ShowTasks,
         ShowBoard,

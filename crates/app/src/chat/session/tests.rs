@@ -31,6 +31,88 @@ fn a_host_chat_has_no_store() {
     assert!(saves(false), "a local chat writes its turn");
 }
 
+/// A host session at the host's Bypass is put in Claude Code's own bypass
+/// mode, and a card the agent still sends is the host's to answer, not
+/// onehand's.
+#[test]
+fn a_host_session_takes_the_native_mode_and_answers_no_card() {
+    use onehand_core::acp::{AcpEvent, AcpRequest, Mode, PermissionOption, PermissionRequest};
+    use onehand_core::chat::Permissions;
+    use onehand_core::config::Preset;
+    let spec = AgentSpec::of(Preset::ClaudeCode, &[]);
+    let chat = new_chat(1, PathBuf::from("/srv/app"), &spec, true, None);
+    let mut drive = SessionDrive::new(chat);
+    drive.set_permissions(Permissions::Bypass);
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    let now = onehand_core::Now::read();
+    let mut fx = drive
+        .apply(
+            AcpEvent::Connected {
+                tx,
+                resumed: false,
+                forkable: false,
+            },
+            now,
+        )
+        .0;
+    let modes = ["default", "acceptEdits", "bypassPermissions"];
+    fx.extend(
+        drive
+            .apply(
+                AcpEvent::Modes {
+                    current: Some("default".into()),
+                    available: modes
+                        .iter()
+                        .map(|id| Mode {
+                            id: id.to_string(),
+                            name: id.to_string(),
+                        })
+                        .collect(),
+                },
+                now,
+            )
+            .0,
+    );
+    let sent = |fx: &[Effect]| -> Vec<AcpRequest> {
+        fx.iter()
+            .filter_map(|effect| match effect {
+                Effect::Request(request) => Some(request.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    assert!(
+        sent(&fx)
+            .iter()
+            .any(|r| matches!(r, AcpRequest::SetMode(id) if id == "bypassPermissions")),
+        "{:?}",
+        sent(&fx)
+    );
+    let (fx, _) = drive.apply(
+        AcpEvent::Permission(PermissionRequest {
+            rpc_id: serde_json::Value::from(7),
+            tool_call_id: None,
+            kind: onehand_core::acp::ToolKind::Execute,
+            child: None,
+            locations: Vec::new(),
+            title: "run it".into(),
+            options: vec![PermissionOption {
+                id: "allow-1".into(),
+                name: "Allow once".into(),
+                kind: "allow_once".into(),
+            }],
+        }),
+        now,
+    );
+    assert!(
+        !sent(&fx)
+            .iter()
+            .any(|r| matches!(r, AcpRequest::PermissionResponse { .. })),
+        "{:?}",
+        sent(&fx)
+    );
+}
+
 // The session's carrier: what it does with the drive's effects, held to its
 // contract with a test context and a channel standing in for the adapter.
 

@@ -1,18 +1,19 @@
-//! The page's chips for what its agent offers: the model, the effort, the
-//! fast switch and the mode, read from what a session of that agent last
-//! said. What is picked here is set on the session before its first prompt.
+//! The page's chips for what its agent offers: the model, the effort and the
+//! fast switch, read from what a session of that agent last said; and the
+//! strip's Plan switch and Permissions level. What is picked here is set on
+//! the session before its first prompt.
 
 use super::ChatPane;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, SharedString,
     Styled, div,
 };
 use onehand_core::acp::Role;
-use onehand_core::chat::MODE_SELECTOR;
 use onehand_core::chat::Permissions;
-use onehand_core::config::AgentFacts;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
+use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use std::path::Path;
 
@@ -83,9 +84,6 @@ impl ChatPane {
                 None => {}
             }
         }
-        if let Some(mode) = mode_group(&facts, picked(MODE_SELECTOR)) {
-            chips.push(self.group_chip(root, mode, cx));
-        }
         chips
     }
 
@@ -119,12 +117,6 @@ impl ChatPane {
                     Some(Role::Effort | Role::Fast) | None => shown.push(pick),
                 }
             }
-        }
-        let mode = picked(MODE_SELECTOR)
-            .or_else(|| facts.current_mode.clone())
-            .filter(|mode| facts.modes.iter().any(|m| &m.id == mode));
-        if let Some(mode) = mode {
-            shown.push((MODE_SELECTOR.to_string(), mode));
         }
         shown
     }
@@ -196,6 +188,36 @@ impl ChatPane {
 }
 
 impl ChatPane {
+    /// The page's *Plan* switch, for an agent with one: a check and the
+    /// selected step while on, a press flipping it.
+    pub(super) fn page_plan_chip(&self, root: &Path, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let agent = self.page_agent(root, cx)?;
+        let agents = &crate::state::Shared::global(cx).settings.agents;
+        onehand_core::config::native_of(agents, &agent)?;
+        let on = self.page_plan();
+        let pane = cx.entity().downgrade();
+        Some(
+            crate::controls::action("page-plan")
+                .secondary()
+                .short()
+                .selected(on)
+                .when(on, |chip| {
+                    chip.icon(onehand_ui::glyph(onehand_ui::Icon::Check))
+                })
+                .label("Plan")
+                .tooltip(match on {
+                    true => "Plan is on: the agent plans before it changes anything",
+                    false => "Plan is off. Press to have the agent plan before it changes anything",
+                })
+                .debug_selector(|| "page-plan".into())
+                .flex_none()
+                .on_click(move |_, _, cx: &mut App| {
+                    let _ = pane.update(cx, |pane: &mut Self, cx| pane.set_page_plan(!on, cx));
+                })
+                .into_any_element(),
+        )
+    }
+
     /// The level a session sent from `root`'s page answers its cards at: the
     /// project's default; *Manual* on a host's page, whose host answers the
     /// folder's cards itself (its chip is the host's switch).
@@ -204,15 +226,11 @@ impl ChatPane {
         root: &Path,
         cx: &App,
     ) -> onehand_core::chat::Permissions {
-        let here = self
-            .empty
-            .as_ref()
-            .is_some_and(|project| project.host.is_none());
-        match here {
-            true => crate::projects::of(root, cx)
+        match self.empty.as_ref().filter(|project| project.host.is_some()) {
+            None => crate::projects::of(root, cx)
                 .map(|project| project.permissions)
                 .unwrap_or_default(),
-            false => onehand_core::chat::Permissions::Manual,
+            Some(project) => Permissions::of_host_switch(project.bypass == Some(true)),
         }
     }
 
@@ -290,18 +308,4 @@ impl ChatPane {
 /// The host's switch for a folder as a level; none until the host has said.
 pub(super) fn host_permissions(bypass: Option<bool>) -> Option<Permissions> {
     bypass.map(Permissions::of_host_switch)
-}
-
-/// The mode as a group, the one picked or else the one in force.
-fn mode_group(facts: &AgentFacts, picked: Option<String>) -> Option<Group> {
-    (!facts.modes.is_empty()).then(|| Group {
-        id: MODE_SELECTOR.to_string(),
-        name: "Mode".to_string(),
-        choices: facts
-            .modes
-            .iter()
-            .map(|m| (m.id.clone(), m.name.clone()))
-            .collect(),
-        current: picked.or_else(|| facts.current_mode.clone()),
-    })
 }

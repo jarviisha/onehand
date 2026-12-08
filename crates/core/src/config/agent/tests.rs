@@ -129,7 +129,12 @@ fn a_declared_agent_launches_as_written() {
     assert!(!spec.outside_pin());
 }
 
-use crate::config::{default_adapter_args, default_agents, worker_mode};
+use crate::config::{default_adapter_args, default_agents, native_of};
+
+/// The mode agent `agent` takes at *Allow edits*, `None` for one it lacks.
+fn worker_mode(agents: &[AgentSpec], agent: &str) -> Option<&'static str> {
+    native_of(agents, agent)?.mode(crate::chat::Permissions::AllowEdits)
+}
 
 #[test]
 fn the_old_default_becomes_the_preset_where_claude_is_installed() {
@@ -219,10 +224,7 @@ fn a_nameless_preset_takes_its_shown_name() {
 #[test]
 fn the_old_default_left_declared_runs_in_accept_edits() {
     let agents = default_agents();
-    assert_eq!(
-        worker_mode(&agents, &agents[0].name).as_deref(),
-        Some("acceptEdits")
-    );
+    assert_eq!(worker_mode(&agents, &agents[0].name), Some("acceptEdits"));
 }
 
 #[test]
@@ -425,7 +427,13 @@ fn a_native_preset_runs_its_own_binary_with_its_args() {
         install: "",
         login: "",
         account_var: "",
-        worker_mode: None,
+        native: Native {
+            manual: "default",
+            allow_edits: None,
+            auto: None,
+            bypass: None,
+            plan: PlanSwitch::Mode("plan"),
+        },
         runs: Runs::Native {
             args: &["--acp"],
             tried: "1",
@@ -556,10 +564,10 @@ fn copilot_logs_in_under_its_account() {
     );
 }
 
-/// Copilot's only mode that runs without asking allows every tool, so a
-/// worker is never put in it.
+/// Copilot's only mode that runs without asking allows every tool: at
+/// *Allow edits* it stays in its Manual mode, onehand answering its cards.
 #[test]
-fn copilot_works_in_its_own_default_mode() {
+fn copilot_has_no_allow_edits_mode() {
     let agents = [AgentSpec::of(Preset::Copilot, &[])];
     assert_eq!(worker_mode(&agents, &agents[0].name), None);
 }
@@ -581,9 +589,57 @@ fn claude_and_codex() -> [AgentSpec; 2] {
 #[test]
 fn worker_mode_falls_back_to_the_preset() {
     let both = claude_and_codex();
+    assert_eq!(worker_mode(&both, "Claude Code"), Some("acceptEdits"));
+    assert_eq!(worker_mode(&both, "Codex"), Some("workspace-write"));
+}
+
+#[test]
+fn every_preset_maps_manual_and_its_known_levels() {
+    use crate::chat::Permissions;
+    let claude = &Preset::ClaudeCode.info().native;
+    assert_eq!(claude.mode(Permissions::AllowEdits), Some("acceptEdits"));
     assert_eq!(
-        worker_mode(&both, "Claude Code").as_deref(),
-        Some("acceptEdits")
+        claude.level_of("bypassPermissions"),
+        Some(Permissions::Bypass)
     );
-    assert_eq!(worker_mode(&both, "Codex"), None);
+    assert_eq!(
+        claude.level_of("plan"),
+        None,
+        "plan is a switch, not a level"
+    );
+    let codex = &Preset::Codex.info().native;
+    assert_eq!(codex.mode(Permissions::Auto), Some("agent"));
+    assert!(matches!(
+        codex.plan,
+        PlanSwitch::Option {
+            id: "collaboration_mode",
+            on: "plan",
+            off: "default"
+        }
+    ));
+    let copilot = &Preset::Copilot.info().native;
+    assert_eq!(copilot.mode(Permissions::AllowEdits), None);
+    assert_eq!(
+        copilot.mode(Permissions::Manual),
+        Some("https://agentclientprotocol.com/protocol/session-modes#agent")
+    );
+}
+
+#[test]
+fn an_old_mode_id_reads_as_a_level_plan_or_raw() {
+    use crate::chat::Permissions;
+    assert_eq!(
+        read_mode_id("workspace-write"),
+        ModeId::Level(Permissions::AllowEdits)
+    );
+    assert_eq!(
+        read_mode_id("acceptEdits"),
+        ModeId::Level(Permissions::AllowEdits)
+    );
+    assert_eq!(read_mode_id("plan"), ModeId::Plan);
+    assert_eq!(
+        read_mode_id("https://agentclientprotocol.com/protocol/session-modes#plan"),
+        ModeId::Plan
+    );
+    assert_eq!(read_mode_id("code"), ModeId::Raw("code".into()));
 }

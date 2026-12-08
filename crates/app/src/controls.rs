@@ -20,7 +20,7 @@ use gpui::ElementId;
 
 mod setting_row;
 use onehand_ui::Action;
-pub(crate) use setting_row::{SettingPick, setting_row};
+pub(crate) use setting_row::{Picked, SettingPick, level_row, plan_row, setting_row};
 
 /// A button that answers the pointer, which is every button this app draws.
 ///

@@ -1,6 +1,7 @@
 use super::*;
 use crate::acp::{AcpEvent, ConfigChoice, ConfigOption, Mode, ReqTx};
-use crate::chat::{Chat, MODE_SELECTOR};
+use crate::chat::{Chat, Permissions, MODE_SELECTOR, PERMISSIONS_SELECTOR};
+use crate::config::Preset;
 
 type Rx = tokio::sync::mpsc::UnboundedReceiver<crate::acp::AcpRequest>;
 
@@ -60,19 +61,27 @@ fn a_lost_link_is_refused_with_its_words() {
     assert!(why.contains("adapter exited"), "{why}");
 }
 
+const ALLOW_EDITS: Pick = Pick::Level {
+    permissions: Permissions::AllowEdits,
+    plan: false,
+};
+
 #[test]
-fn picks_the_mode_then_the_model() {
+fn a_worker_opens_at_allow_edits_then_its_model() {
     let (mut chat, _rx) = offering();
-    let first = step(&chat, Some("acceptEdits"), Some("strong"), &[]);
-    assert_eq!(first, Step::Pick(Pick::Mode("acceptEdits".into())));
-    chat.pick(&Pick::Mode("acceptEdits".into()));
+    chat.set_native(Some(&Preset::ClaudeCode.info().native));
+    let level = Some(Permissions::AllowEdits);
+    let first = step(&chat, level, Some("strong"), &[]);
+    assert_eq!(first, Step::Pick(ALLOW_EDITS));
+    chat.pick(&ALLOW_EDITS);
+    let sent = chat.take_requests();
+    assert!(
+        matches!(&sent[..], [crate::acp::AcpRequest::SetMode(id)] if id == "acceptEdits"),
+        "{sent:?}"
+    );
+    let picked = [PERMISSIONS_SELECTOR.to_string()];
     assert_eq!(
-        step(
-            &chat,
-            Some("acceptEdits"),
-            Some("strong"),
-            &[MODE_SELECTOR.into()]
-        ),
+        step(&chat, level, Some("strong"), &picked),
         Step::Wait,
         "a pick out is waited for"
     );
@@ -80,12 +89,7 @@ fn picks_the_mode_then_the_model() {
         group: MODE_SELECTOR.into(),
         value: "acceptEdits".into(),
     });
-    let second = step(
-        &chat,
-        Some("acceptEdits"),
-        Some("strong"),
-        &[MODE_SELECTOR.into()],
-    );
+    let second = step(&chat, level, Some("strong"), &picked);
     assert_eq!(
         second,
         Step::Pick(Pick::Option {
@@ -101,9 +105,35 @@ fn picks_the_mode_then_the_model() {
         group: "model".into(),
         value: "strong".into(),
     });
-    let picked = [MODE_SELECTOR.to_string(), "model".to_string()];
+    let picked = [PERMISSIONS_SELECTOR.to_string(), "model".to_string()];
+    assert_eq!(step(&chat, level, Some("strong"), &picked), Step::Ready);
+}
+
+#[test]
+fn a_worker_on_copilot_opens_at_allow_edits_by_fallback() {
+    let (mut chat, _rx) = connected();
+    let url = |name: &str| format!("https://agentclientprotocol.com/protocol/session-modes#{name}");
+    chat.apply(AcpEvent::Modes {
+        current: Some(url("agent")),
+        available: ["agent", "autopilot", "plan"]
+            .iter()
+            .map(|name| Mode {
+                id: url(name),
+                name: name.to_string(),
+            })
+            .collect(),
+    });
+    chat.set_native(Some(&Preset::Copilot.info().native));
+    let level = Some(Permissions::AllowEdits);
+    assert_eq!(step(&chat, level, None, &[]), Step::Pick(ALLOW_EDITS));
+    chat.pick(&ALLOW_EDITS);
+    assert!(
+        chat.take_requests().is_empty(),
+        "Copilot stays in its Manual mode"
+    );
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
     assert_eq!(
-        step(&chat, Some("acceptEdits"), Some("strong"), &picked),
+        step(&chat, level, None, &[PERMISSIONS_SELECTOR.to_string()]),
         Step::Ready
     );
 }
@@ -115,15 +145,6 @@ fn a_model_not_offered_is_refused_naming_the_offer() {
         panic!("a model not offered must refuse");
     };
     assert!(why.contains("weak, strong"), "{why}");
-}
-
-#[test]
-fn a_mode_not_offered_is_refused() {
-    let (chat, _rx) = offering();
-    assert!(matches!(
-        step(&chat, Some("plan"), None, &[]),
-        Step::Refused(_)
-    ));
 }
 
 #[test]
@@ -163,7 +184,10 @@ fn nothing_wanted_is_ready_at_once() {
 #[test]
 fn what_is_in_force_already_is_not_picked_again() {
     let (chat, _rx) = offering();
-    assert_eq!(step(&chat, Some("default"), Some("weak"), &[]), Step::Ready);
+    assert_eq!(
+        step(&chat, Some(Permissions::Manual), Some("weak"), &[]),
+        Step::Ready
+    );
 }
 
 #[test]

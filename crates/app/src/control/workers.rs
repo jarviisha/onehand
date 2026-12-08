@@ -94,9 +94,8 @@ pub(super) fn open(
     cx: &mut App,
 ) -> Result<String, String> {
     let spec = agent_named(&open.agent, cx)?;
-    let mode = crate::task::facts::worker_mode(&spec.name, cx);
     let dirs = open.dirs.clone();
-    let begun = drive().open_worker(open, projects, mode)?;
+    let begun = drive().open_worker(open, projects)?;
     let (key, target, fx) = match begun {
         Begun::Said(said) => return Ok(said),
         Begun::Resolve { key, target, fx } => (key, target, fx),
@@ -387,7 +386,7 @@ fn begin(uid: u64, session: &Entity<ChatSession>, prompt: Option<String>, cx: &m
     Facts {
         intake,
         sent: chat.prompts_sent,
-        mode: control::state::mode_said(chat),
+        permissions: control::state::permissions_said(chat),
         model: control::state::model_said(chat),
         name,
     }

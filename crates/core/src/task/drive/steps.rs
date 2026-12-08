@@ -5,7 +5,7 @@
 use super::{settings, Asked, Effect, Lane, RunDrive};
 use crate::chat::{Chat, Link};
 use crate::preflight::{found_late, mode_refused, About};
-use crate::workflow::{Action, Outcome, Pick, StepKind, StepSpec, Stop};
+use crate::workflow::{Action, Outcome, Pick, Settings, StepKind, StepSpec, Stop};
 use crate::Now;
 
 /// The longest answer kept from a turn. An answer the length of a book is cut
@@ -172,11 +172,13 @@ impl RunDrive {
         self.asked.push(Asked::Prompt { text, at: fx.len() });
     }
 
-    /// The agent is up, the first time in this session: in the run's own
-    /// lane, put it in the run's mode before its first prompt.
-    /// Whether the prompt may go: an agent that does not offer the mode fails
-    /// the run, since one left in the mode that asks before every edit would
-    /// park at the first.
+    /// The agent is up, the first time in this session: the run's level and
+    /// plan become what each visit starts from, put in force by its settings;
+    /// in the run's own lane, a raw mode the run names is put in force before
+    /// its first prompt.
+    /// Whether the prompt may go: an agent that does not offer the raw mode
+    /// fails the run, since one left in the mode that asks before every edit
+    /// would park at the first. A level never fails it: the chat falls back.
     fn came_up(&mut self, chat: &Chat, now: Now, fx: &mut Vec<Effect>) -> bool {
         if std::mem::replace(&mut self.here.up, true) {
             return true;
@@ -184,10 +186,10 @@ impl RunDrive {
         // A step's lane runs in the step's own mode, which its settings put
         // in force, else in its agent's.
         if self.lane != Lane::Run {
-            self.here.baseline = Some(chat.in_force());
+            self.here.baseline = Some(self.starting(chat, None));
             return true;
         }
-        let Some(mode) = self.run.setup.mode.clone() else {
+        let Some(mode) = self.run.setup.raw_mode().map(str::to_string) else {
             self.start_settings(chat, None);
             return true;
         };
@@ -218,7 +220,7 @@ impl RunDrive {
                 || self.run.awaiting_room())
             && !self.here.up
             && self.here.pending.is_none()
-            && self.run.setup.mode.is_some()
+            && self.run.setup.raw_mode().is_some()
             && chat.link == Link::Connected
             && !chat.modes.is_empty()
     }
@@ -230,13 +232,31 @@ impl RunDrive {
     }
 
     /// Keep what the agent came up running as the run's starting settings,
-    /// in the run's `mode` when it has one.
+    /// in the run's raw `mode` when it has one.
     fn start_settings(&mut self, chat: &Chat, mode: Option<String>) {
-        let mut start = chat.in_force();
-        if mode.is_some() {
-            start.mode = mode;
-        }
+        let start = self.starting(chat, mode);
         self.run.start_settings(start);
+    }
+
+    /// What a session of the run starts from: the agent's options as it came
+    /// up, the run's raw `mode`, and its level and plan. A run with a raw
+    /// mode takes a level only where it names one, so the level's native
+    /// mode does not undo it.
+    fn starting(&self, chat: &Chat, mode: Option<String>) -> Settings {
+        let setup = &self.run.setup;
+        let (permissions, plan) = match setup.raw_mode() {
+            Some(_) => (setup.permissions, setup.plan),
+            None => {
+                let (level, plan) = setup.level();
+                (Some(level), Some(plan))
+            }
+        };
+        Settings {
+            mode,
+            permissions,
+            plan,
+            ..chat.in_force()
+        }
     }
 
     /// A turn the run sent ended: read the work, then let the engine judge

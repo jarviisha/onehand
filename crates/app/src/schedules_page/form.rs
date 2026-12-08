@@ -375,22 +375,60 @@ fn agent_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App
                    pick: SettingPick| {
         setting_row(id, "Agent's own", offered, current, strict, None, pick, cx)
     };
-    let mode_pick: SettingPick = {
+    let level_pick: crate::controls::Picked<onehand_core::chat::Permissions> = {
         let handle = handle.clone();
-        Rc::new(move |to, window, cx| edit(&handle, move |d| d.mode = to.clone())(window, cx))
+        // Manual is what a schedule naming none runs at: it writes no key.
+        Rc::new(
+            move |to: Option<onehand_core::chat::Permissions>, window, cx| {
+                let to = to.filter(|level| *level != onehand_core::chat::Permissions::Manual);
+                edit(&handle, move |d| d.permissions = to)(window, cx)
+            },
+        )
     };
-    group = group.child(field(
-        "Mode",
-        about("The agent's own session mode; one that asks less lets it run through"),
-        setting(
-            "schedule-mode".into(),
-            offer.as_ref().map(|o| o.modes.as_slice()),
-            draft.mode.as_deref(),
-            true,
-            mode_pick,
-        ),
-        cx,
-    ));
+    let plan_pick: crate::controls::Picked<bool> = {
+        let handle = handle.clone();
+        // Off is what a schedule saying nothing does: it writes no key.
+        Rc::new(move |to: Option<bool>, window, cx| {
+            let to = to.filter(|on| *on);
+            edit(&handle, move |d| d.plan = to)(window, cx)
+        })
+    };
+    group = group
+        .child(field(
+            "Permissions",
+            about("What the agent may do without asking; one that asks less lets it run through"),
+            crate::controls::level_row(
+                "schedule-permissions".into(),
+                None,
+                Some(draft.permissions.unwrap_or_default()),
+                None,
+                level_pick,
+                cx,
+            ),
+            cx,
+        ))
+        .child(field(
+            "Plan",
+            about("Whether the agent plans before it changes anything"),
+            crate::controls::plan_row(
+                "schedule-plan".into(),
+                None,
+                Some(draft.plan.unwrap_or(false)),
+                None,
+                plan_pick,
+                cx,
+            ),
+            cx,
+        ));
+    // An agent mode no level maps, as the file named it: kept as written.
+    if let Some(mode) = &draft.mode {
+        group = group.child(field(
+            "Mode",
+            about("The agent's own mode, kept as written"),
+            div().h_flex().text_xs().child(mode.clone()),
+            cx,
+        ));
+    }
     // What it offers, in its order, then any picked it does not offer.
     let shown: Vec<(String, Option<Vec<String>>)> = offer
         .iter()

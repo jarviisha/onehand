@@ -20,6 +20,7 @@ struct Ask {
     picks: Vec<(String, String)>,
     staged: Vec<onehand_core::attachment::StagedAttachment>,
     permissions: onehand_core::chat::Permissions,
+    plan: bool,
     /// The past conversation to hand over first, when there is one.
     continuing: Option<crate::chat::pane::Continuing>,
     /// The title of the conversation it continues, once handed over.
@@ -68,6 +69,7 @@ impl Shell {
             picks,
             staged,
             permissions,
+            plan,
             continuing,
         } = send;
         // The page on screen is the active project's; whether the send is
@@ -90,6 +92,7 @@ impl Shell {
             picks,
             staged,
             permissions,
+            plan,
             continuing,
             continued: None,
             on_host,
@@ -226,6 +229,7 @@ impl Shell {
             picks,
             staged,
             permissions,
+            plan,
             continued,
             on_host,
             ..
@@ -290,7 +294,9 @@ impl Shell {
                 if let Some(title) = continued {
                     chat.continues(title);
                 }
-                ((), chat.set_permissions(permissions))
+                let mut fx = chat.set_plan(plan);
+                fx.extend(chat.set_permissions(permissions));
+                ((), fx)
             });
             session.prompt_when_up(&text, &staged, Origin::Person, cx)
         });

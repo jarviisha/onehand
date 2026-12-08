@@ -635,10 +635,10 @@ pub const COMMANDS: &[Command] = &[
         "Composer suggestions"
     ),
     command!(
-        "cycle_mode",
-        "Next session mode",
+        "cycle_permissions",
+        "Next permission level",
         ["shift-tab"],
-        CycleMode,
+        CyclePermissions,
         "ChatComposerCard > Input",
         "Composer"
     ),

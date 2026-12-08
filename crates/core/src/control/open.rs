@@ -10,7 +10,7 @@
 
 use crate::acp::Role;
 use crate::chat::model::Link;
-use crate::chat::{Chat, ChatItem};
+use crate::chat::{Chat, ChatItem, Permissions};
 use crate::workflow::{next, Next, Pick, Settings};
 
 /// What an open does next.
@@ -26,9 +26,15 @@ pub enum Step {
     Ready,
 }
 
-/// The next step of an open wanting `mode` and `model` on `chat`, the groups
-/// in `picked` already sent.
-pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[String]) -> Step {
+/// The next step of an open wanting `level` (without plan) and `model` on
+/// `chat`, the groups in `picked` already sent. A level is never refused:
+/// the chat falls back where the agent lacks its mode.
+pub fn step(
+    chat: &Chat,
+    level: Option<Permissions>,
+    model: Option<&str>,
+    picked: &[String],
+) -> Step {
     match chat.link {
         Link::Connecting => return Step::Wait,
         Link::Lost => return Step::Refused(format!("the agent did not start: {}", lost(chat))),
@@ -38,8 +44,9 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
         return Step::Wait;
     }
     let mut want = Settings {
-        mode: mode.map(str::to_string),
-        options: Default::default(),
+        permissions: level,
+        plan: level.map(|_| false),
+        ..Settings::default()
     };
     if let Some(model) = model {
         let Some(option) = chat
@@ -51,10 +58,9 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
         };
         want.options.insert(option.id.clone(), model.to_string());
     }
-    let named: Vec<String> = want
-        .mode
+    let named: Vec<String> = level
         .iter()
-        .map(|_| crate::chat::MODE_SELECTOR.to_string())
+        .map(|_| crate::chat::PERMISSIONS_SELECTOR.to_string())
         .chain(want.options.keys().cloned())
         .collect();
     match next(&want, &named, &chat.offer(), &chat.in_force(), picked) {

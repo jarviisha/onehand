@@ -330,7 +330,10 @@ impl gpui::Global for LoadWarning {}
 /// Ids a command answered to before it was renamed, and the id it has now.
 /// Without this an override saved under the old id fails validation, and that
 /// throws the person's whole keymap away.
-const RENAMED: &[(&str, &str)] = &[("run_pipeline", "run_workflow")];
+const RENAMED: &[(&str, &str)] = &[
+    ("run_pipeline", "run_workflow"),
+    ("cycle_mode", "cycle_permissions"),
+];
 
 /// Ids of commands that are gone, whose overrides are dropped for the same
 /// reason. `paste` attached an image or file pasted into the composer; the
@@ -443,6 +446,17 @@ mod tests {
     }
 
     #[test]
+    fn an_old_cycle_mode_binding_still_cycles() {
+        let mut old = Overrides::from([("cycle_mode".to_string(), vec!["ctrl-m".to_string()])]);
+        rename_old_ids(&mut old);
+        assert_eq!(
+            old,
+            Overrides::from([("cycle_permissions".to_string(), vec!["ctrl-m".to_string()])])
+        );
+        assert!(validate(&old).is_ok());
+    }
+
+    #[test]
     fn an_override_under_a_renamed_id_reaches_the_new_one() {
         let keys = |k: &str| vec![k.to_string()];
         let mut old = Overrides::from([("run_pipeline".to_string(), keys("ctrl-alt-p"))]);
@@ -539,7 +553,7 @@ mod tests {
         );
         assert_eq!(
             action_at(&map, "shift-tab", &["Shell", "ChatComposerCard", "Input"]),
-            Some(CycleMode.name().into())
+            Some(CyclePermissions.name().into())
         );
         // The Issues page steps its list with the arrows, but never while
         // the caret is in its search; Esc closes what is open over the list.
@@ -700,7 +714,7 @@ mod tests {
     /// is a stack of its own, so its keys may repeat a field's.
     #[test]
     fn the_composers_scopes_are_one_stack() {
-        let overrides = Overrides::from([("cycle_mode".into(), vec!["tab".into()])]);
+        let overrides = Overrides::from([("cycle_permissions".into(), vec!["tab".into()])]);
         assert!(
             validate(&overrides).is_err(),
             "two composer scopes shared tab"

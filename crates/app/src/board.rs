@@ -500,6 +500,8 @@ fn start(
                 }),
                 grant: Grant::default(),
                 agent: None,
+                permissions: None,
+                plan: None,
                 mode: None,
                 column: Some(column),
                 finishes: false,

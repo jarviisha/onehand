@@ -82,6 +82,8 @@ fn setup(dir: &Path) -> Setup {
         branch: None,
         agent: None,
         check: None,
+        permissions: None,
+        plan: None,
         mode: None,
         forge: None,
     }
@@ -349,6 +351,8 @@ fn one_agent_step() -> Template {
             prompt: "{brief}".into(),
             gates: vec![GateKind::Answered],
             keep_answer: false,
+            permissions: None,
+            plan: None,
             mode: None,
             options: Default::default(),
             agent: None,
