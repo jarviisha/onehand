@@ -425,7 +425,7 @@ fn agent_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App
         group = group.child(field(
             "Mode",
             about("The agent's own mode, kept as written"),
-            div().h_flex().text_sm().child(mode.clone()),
+            div().h_flex().text_xs().child(mode.clone()),
             cx,
         ));
     }
