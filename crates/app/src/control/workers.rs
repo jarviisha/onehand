@@ -354,6 +354,7 @@ pub(super) fn carry_one(effect: Effect, cx: &mut App) {
             }
         }
         Effect::RemoveCut { cut } => remove_cut(cut, cx, |_| {}),
+        Effect::WaitAnswer { uid, timed_out } => turns::waited(uid, timed_out, cx),
         Effect::Cancel { uid } => {
             if let Some(worker) = session_of(uid, cx) {
                 worker.update(cx, |worker, cx| worker.stop(cx));

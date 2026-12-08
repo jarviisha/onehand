@@ -280,6 +280,10 @@ pub enum Effect {
     /// Stop the turn running on worker `uid`, as the person's Stop does. A
     /// late answer is **dropped**: the turn's end is reported as any is.
     Cancel { uid: u64 },
+    /// Answer the lead's `wait_worker` on worker `uid`: with what the worker
+    /// said, or, `timed_out` after that many seconds, that its turn still
+    /// runs. A late answer is **dropped**: nobody waits on it.
+    WaitAnswer { uid: u64, timed_out: Option<u64> },
     /// Send worker `uid` the lead's turn `turn`, `text`, from onehand's
     /// tools, then report [`Input::TurnSent`] in the same pass. A late
     /// answer is **recorded**: the prompt went, so the relation moves on and
@@ -437,6 +441,8 @@ pub struct ControlDrive {
     /// The workers whose queued turn was just sent, until it is said to
     /// have gone.
     queued_going: std::collections::HashSet<u64>,
+    /// Each worker's wait: its deadline's token and its seconds.
+    waits: HashMap<u64, (u64, u64)>,
     /// Whether each worker was last said to have a card waiting and its link
     /// lost, so its lead is told when either starts, once.
     ///
@@ -637,7 +643,8 @@ impl ControlDrive {
             | Effect::TurnAnswer { .. }
             | Effect::Note { .. }
             | Effect::RemoveCut { .. }
-            | Effect::Cancel { .. } => true,
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => true,
         });
         if self.keeps(uid) {
             fx.extend(self.keep_last(uid));
@@ -802,6 +809,7 @@ mod queued;
 mod relations;
 mod released;
 mod turning;
+mod waiting;
 
 #[cfg(test)]
 mod tests;

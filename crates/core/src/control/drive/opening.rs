@@ -403,6 +403,9 @@ impl ControlDrive {
         if let Some(fx) = self.turn_elapsed(token) {
             return fx;
         }
+        if let Some(fx) = self.wait_elapsed(token) {
+            return fx;
+        }
         let key = self
             .pending
             .iter()

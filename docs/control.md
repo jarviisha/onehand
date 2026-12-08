@@ -106,6 +106,7 @@ What the table adds is who may call it and what a description cannot say:
 | `build_on_host` | anyone; blocks the connection until done ([hosts.md](hosts.md#builds-on-a-host)) |
 | `session_state` | a session's agent only: the worker's state |
 | `read_worker` | a session's agent only: what the worker said last in its turn, 8000 characters at most |
+| `wait_worker` | a session's agent only: waits up to 45 seconds for the worker's turn to end |
 | `send_prompt` | a session's agent only: the worker's next turn |
 | `cancel_turn` | a session's agent only: as the person's Stop |
 | `close_worker` | a session's agent only: as *Close session* |
@@ -256,6 +257,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
   naming no model; the same turn and text again answers the same, another is refused. Dropped,
   and told in a note, when the person takes the worker, its agent is lost or it is refused as it
   goes; dropped unsaid when the worker closes or the app restarts.
+- **`wait_worker`** waits 1 to 45 `seconds` for the turn to end or the agent to be lost, then
+  answers as `read_worker`, or `still running after <n>s`; at once when the turn is over. One wait
+  per worker; refused while the person holds it or with no turn sent.
 - **`cancel_turn`** is refused while a card waits, while the person holds the worker, and with no
   turn running; it answers no card.
 - **The person's Stop on a lead** stops each worker it holds whose turn runs with no card waiting,

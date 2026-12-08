@@ -1101,3 +1101,62 @@ fn a_lead_stopped_stops_its_workers_turn(cx: &mut TestAppContext) {
     drop(token);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// **A wait answers once the worker's turn ends**, with what it said.
+#[gpui::test]
+fn a_wait_answers_when_the_workers_turn_ends(cx: &mut TestAppContext) {
+    let dir = folder("worker-wait");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 911_090, cx);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let at = project.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, call) = open("project", &token);
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    until(cx, |_| !super::super::workers_of(lead).is_empty());
+    let _requests = up(&mut worker_events);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    let said = said.unwrap().expect("opened");
+    let handle = said
+        .lines()
+        .find_map(|line| line.strip_prefix("session: "))
+        .unwrap()
+        .to_string();
+    let wait = Call::WaitWorker {
+        session: handle,
+        seconds: 30,
+    };
+    let (tx, mut waited) = oneshot::channel();
+    let peer = Peer::Session(token.0.clone());
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, wait, tx, cx)));
+    cx.run_until_parked();
+    assert_eq!(waited.try_recv().unwrap(), None, "turn 1 runs");
+    worker_events
+        .try_send(AcpEvent::AgentChunk {
+            text: "done".into(),
+            message: None,
+        })
+        .unwrap();
+    worker_events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    let mut said = None;
+    until(cx, |_| {
+        said = waited.try_recv().unwrap();
+        said.is_some()
+    });
+    assert_eq!(said.unwrap(), Ok("turn: 1 ended\n\ndone".to_string()));
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}

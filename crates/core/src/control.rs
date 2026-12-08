@@ -105,6 +105,11 @@ pub enum Call {
     SessionState {
         session: String,
     },
+    /// Wait up to `seconds` for the worker's turn to end.
+    WaitWorker {
+        session: String,
+        seconds: u64,
+    },
     ReadWorker {
         session: String,
     },
@@ -159,6 +164,7 @@ impl Call {
             | Call::StopTask { .. }
             | Call::OpenFile { .. }
             | Call::SessionState { .. }
+            | Call::WaitWorker { .. }
             | Call::ReadWorker { .. }
             | Call::SendPrompt { .. }
             | Call::CancelTurn { .. }
@@ -450,6 +456,16 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
         "session_state" => Call::SessionState {
             session: required("session")?,
         },
+        "wait_worker" => Call::WaitWorker {
+            session: required("session")?,
+            seconds: args
+                .get("seconds")
+                .and_then(Value::as_u64)
+                .filter(|seconds| (1..=WAIT_CAP).contains(seconds))
+                .ok_or(format!(
+                    "`seconds` must be a whole number from 1 to {WAIT_CAP}"
+                ))?,
+        },
         "read_worker" => Call::ReadWorker {
             session: required("session")?,
         },
@@ -503,6 +519,10 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
 
 /// The longest name a session may be given, so a rail row still shows it.
 const NAME_MAX: usize = 40;
+
+/// The longest `wait_worker` waits, in seconds: shorter than an agent's
+/// own timeout on a tool call.
+const WAIT_CAP: u64 = 45;
 
 /// A list of folder paths, as `dirs` takes it: absent is none.
 fn folders(value: Option<&Value>) -> Result<Vec<PathBuf>, String> {

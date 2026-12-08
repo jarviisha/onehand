@@ -1,5 +1,6 @@
-//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn`,
-//! `answer_question` and `close_worker`, carried out on a lead's worker.
+//! `session_state`, `read_worker`, `wait_worker`, `send_prompt`,
+//! `cancel_turn`, `answer_question` and `close_worker`, carried out on a
+//! lead's worker.
 //! Whose worker a handle names, what the lead last sent it and the whole of
 //! a turn's send are the tools' drive's, whether a turn may be cancelled or
 //! the worker closed `control::turns`'; this finds the session and does what
@@ -87,6 +88,57 @@ pub(in crate::control) fn read(
         reply(chat, held, READ_CAP)
     })
 }
+
+/// Answer `wait_worker(session, seconds)` for `caller`: at once when its
+/// turn is over, else once it ends or the time runs out, through `answer`.
+pub(in crate::control) fn wait(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    seconds: u64,
+    answer: &mut Option<Answer>,
+    cx: &mut App,
+) -> Result<String, String> {
+    let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
+    let last = drive().last(uid).ok_or(format!("{session} is closed"))?;
+    if read_chat(&worker, cx, |chat| turns::wait(chat, &last))? {
+        return Ok(reply_of(uid, cx));
+    }
+    let fx = drive().wait(uid, seconds)?;
+    if let Some(answer) = answer.take() {
+        cx.default_global::<Waiting>().answers.insert(uid, answer);
+    }
+    carry(fx, cx);
+    Ok(String::new())
+}
+
+/// Answer the wait on worker `uid`: with what it said, or, `timed_out`
+/// after that many seconds, that its turn still runs.
+pub(in crate::control) fn waited(uid: u64, timed_out: Option<u64>, cx: &mut App) {
+    let Some(answer) = cx.default_global::<Waiting>().answers.remove(&uid) else {
+        return;
+    };
+    let said = match timed_out {
+        Some(seconds) => format!("still running after {seconds}s"),
+        None => reply_of(uid, cx),
+    };
+    let _ = answer.send(Ok(said));
+}
+
+/// What worker `uid` said last, as `read_worker` answers it.
+fn reply_of(uid: u64, cx: &App) -> String {
+    match (drive().held(uid), session_of(uid, cx)) {
+        (Some(held), Some(worker)) => reply(worker.read(cx).chat(), &held, READ_CAP),
+        (None, _) | (_, None) => "link: closed".to_string(),
+    }
+}
+
+/// Where each worker's wait is answered, by the worker.
+#[derive(Default)]
+struct Waiting {
+    answers: HashMap<u64, Answer>,
+}
+
+impl Global for Waiting {}
 
 /// What `say` reads of the worker `session` names, or `link: closed`.
 fn about(

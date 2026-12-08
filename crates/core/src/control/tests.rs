@@ -206,6 +206,26 @@ fn open_worker_parses_its_mode() {
 }
 
 #[test]
+fn wait_worker_takes_up_to_45_seconds() {
+    let Call::WaitWorker { seconds, .. } =
+        session_performs("wait_worker", json!({"session": "w", "seconds": 45}))
+    else {
+        panic!("not wait_worker");
+    };
+    assert_eq!(seconds, 45);
+    for seconds in [json!(0), json!(46), json!("10")] {
+        let why = refusal(session_call(
+            "wait_worker",
+            json!({"session": "w", "seconds": seconds}),
+        ));
+        assert_eq!(
+            why, "`seconds` must be a whole number from 1 to 45",
+            "{seconds}"
+        );
+    }
+}
+
+#[test]
 fn answer_question_parses_its_answers() {
     assert_eq!(
         session_performs(
@@ -355,6 +375,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
             "build_on_host",
             "session_state",
             "read_worker",
+            "wait_worker",
             "send_prompt",
             "cancel_turn",
             "close_worker",
@@ -380,7 +401,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 12_879;
+const TOOLS_LIST_BYTES: usize = 13_374;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {

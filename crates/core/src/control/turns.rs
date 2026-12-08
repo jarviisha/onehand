@@ -156,6 +156,17 @@ pub fn close(chat: &Chat, last: &Last) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the lead may wait on the worker on `chat`, and whether its turn
+/// is over already, which answers at once: never one the person holds, nor
+/// with no turn of the lead's to wait for.
+pub fn wait(chat: &Chat, last: &Last) -> Result<bool, String> {
+    held_by_lead(chat, last)?;
+    if last.turn.is_none() {
+        return Err("you have sent it no turn to wait for".to_string());
+    }
+    Ok(crate::control::state::turn_over(chat))
+}
+
 /// Refused once a prompt of the person's has gone since the lead's last.
 pub(crate) fn held_by_lead(chat: &Chat, last: &Last) -> Result<(), String> {
     match last.person || chat.prompted_since(last.sent) {

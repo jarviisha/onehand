@@ -358,3 +358,36 @@ fn when_parses_its_three_words() {
         Err("`when` is \"now\", \"queue\" or \"steer\"".into())
     );
 }
+
+#[test]
+fn wait_worker_refused_while_the_person_holds_it() {
+    let (chat, _rx, mut last) = after_turn_one();
+    last.person = true;
+    let why = wait(&chat, &last).unwrap_err();
+    assert!(why.contains("the person holds this worker"), "{why}");
+}
+
+#[test]
+fn a_wait_on_a_turn_over_answers_at_once() {
+    let (mut chat, _rx) = connected();
+    assert!(chat.submit("go", &[]));
+    let last = Last {
+        turn: Some(1),
+        text: Some("go".into()),
+        sent: chat.prompts_sent,
+        person: false,
+    };
+    assert_eq!(wait(&chat, &last), Ok(false), "turn 1 runs");
+    ended(&mut chat);
+    assert_eq!(wait(&chat, &last), Ok(true));
+}
+
+#[test]
+fn a_wait_with_no_turn_sent_is_refused() {
+    let (chat, _rx, mut last) = after_turn_one();
+    last.turn = None;
+    assert_eq!(
+        wait(&chat, &last),
+        Err("you have sent it no turn to wait for".into())
+    );
+}

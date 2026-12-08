@@ -89,6 +89,7 @@ fn shown(fx: &[Effect]) -> Vec<String> {
             Effect::Note { lead, text } => format!("Note {lead} {text}"),
             Effect::RemoveCut { cut } => format!("RemoveCut {}", cut.branch),
             Effect::Cancel { uid } => format!("Cancel {uid}"),
+            Effect::WaitAnswer { uid, timed_out } => format!("WaitAnswer {uid} {timed_out:?}"),
             Effect::Keep { lead, kept, .. } => {
                 format!("Keep {lead} {} {}", kept.workers.len(), kept.closed.len())
             }
@@ -145,7 +146,8 @@ fn answer(fx: &[Effect]) -> Option<&Result<String, String>> {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => None,
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -294,7 +296,8 @@ fn an_open_past_its_deadline_fails_once() {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
     };
     drive.handle(Input::Resolved {
         key: key.clone(),
@@ -525,7 +528,8 @@ fn kept(fx: &[Effect], lead: u64) -> Option<&Kept> {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => None,
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -863,7 +867,8 @@ fn a_model_pick_that_never_answers_runs_out() {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => panic!("{fx:?}"),
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => panic!("{fx:?}"),
     };
     woke_on(&mut drive, &on_model("weak"));
     assert_eq!(
@@ -942,7 +947,8 @@ fn came_back(drive: &mut ControlDrive, kept: Kept) -> Vec<Effect> {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => None,
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     });
     assert_eq!(
         resume,
@@ -1184,7 +1190,8 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
             | Effect::TurnAnswer { .. }
             | Effect::Note { .. }
             | Effect::RemoveCut { .. }
-            | Effect::Cancel { .. } => None,
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => None,
         })
         .collect();
     assert_eq!(keeps.len(), 1, "{fx:?}");
@@ -1301,7 +1308,8 @@ fn a_late_start_of_a_coming_back_that_failed_drops_its_project() {
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => None,
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     });
     assert_eq!(root, Some(PathBuf::from("/repo")));
 }
@@ -1667,7 +1675,8 @@ fn keep_at(fx: &[Effect], lead: u64) -> Option<(PathBuf, Option<PathBuf>, bool)>
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
         | Effect::RemoveCut { .. }
-        | Effect::Cancel { .. } => None,
+        | Effect::Cancel { .. }
+        | Effect::WaitAnswer { .. } => None,
     })
 }
 
@@ -1877,7 +1886,8 @@ fn notes(fx: &[Effect]) -> Vec<(u64, String)> {
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
             | Effect::RemoveCut { .. }
-            | Effect::Cancel { .. } => None,
+            | Effect::Cancel { .. }
+            | Effect::WaitAnswer { .. } => None,
         })
         .collect()
 }
@@ -2645,5 +2655,76 @@ fn a_stop_reaches_two_levels() {
     assert_eq!(
         shown(&drive.handle(Input::LeadStopped { lead: 1 })),
         ["Cancel 9"]
+    );
+}
+
+/// **A wait answers once the worker's turn ends**, and only once.
+#[test]
+fn a_wait_answers_when_the_turn_ends() {
+    let mut drive = lead_on();
+    busy_worker(&mut drive);
+    let fx = shown(&drive.wait(7, 30).unwrap());
+    assert!(
+        fx[0].starts_with("Arm ") && fx[0].ends_with(" 30s"),
+        "{fx:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"WaitAnswer 7 None".to_string()), "{fx:?}");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("WaitAnswer")), "{fx:?}");
+}
+
+/// Lead 1's worker 7 running, waited on for 30 seconds: the wait's token.
+fn waited(drive: &mut ControlDrive) -> u64 {
+    busy_worker(drive);
+    match drive.wait(7, 30).unwrap()[..] {
+        [Effect::Arm { token, .. }] => token,
+        ref fx => panic!("{:?}", shown(fx)),
+    }
+}
+
+#[test]
+fn a_wait_answers_still_running_at_its_time() {
+    let mut drive = lead_on();
+    let token = waited(&mut drive);
+    assert_eq!(
+        shown(&drive.handle(Input::Elapsed { token })),
+        ["WaitAnswer 7 Some(30)"]
+    );
+    assert!(drive.handle(Input::Elapsed { token }).is_empty(), "once");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("WaitAnswer")), "{fx:?}");
+}
+
+#[test]
+fn a_second_wait_is_refused() {
+    let mut drive = lead_on();
+    waited(&mut drive);
+    assert_eq!(
+        drive.wait(7, 10).unwrap_err(),
+        "a wait for it is running already"
+    );
+}
+
+#[test]
+fn a_wait_answers_when_its_agent_is_lost() {
+    let mut drive = lead_on();
+    waited(&mut drive);
+    let fx = drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: false,
+        waiting: false,
+        lost: true,
+        asking: None,
+        tail: None,
+        dir: None,
+    });
+    assert!(
+        shown(&fx).contains(&"WaitAnswer 7 None".to_string()),
+        "{:?}",
+        shown(&fx)
     );
 }

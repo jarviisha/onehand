@@ -307,6 +307,24 @@ fn catalogue() -> Vec<Tool> {
             ),
         ),
         (
+            "wait_worker",
+            true,
+            "Wait up to `seconds` for a worker's turn to end, then answer as read_worker does, \
+             or that it still runs. Prefer ending your turn: you are told when it ends",
+            schema(
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "seconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 45,
+                        "description": "How long to wait, 45 at most",
+                    },
+                }),
+                &["session", "seconds"],
+            ),
+        ),
+        (
             "send_prompt",
             true,
             "Give a worker you opened its next turn. While a turn runs it is refused, unless \

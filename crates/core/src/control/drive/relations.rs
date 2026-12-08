@@ -395,6 +395,9 @@ impl ControlDrive {
                     text: format!("onehand: {text}"),
                 }));
             }
+            if ended || (lost && !was_lost) {
+                fx.extend(self.wait_over(uid));
+            }
             fx.extend(self.queued_on_report(uid, turn_over, lost));
             if changed {
                 fx.extend(self.keep(lead));

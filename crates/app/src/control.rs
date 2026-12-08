@@ -561,6 +561,9 @@ fn perform_now(
         }
         Call::SessionState { session } => workers::turns::answer(caller, &session, cx),
         Call::ReadWorker { session } => workers::turns::read(caller, &session, cx),
+        Call::WaitWorker { session, seconds } => {
+            workers::turns::wait(caller, &session, seconds, answer, cx)
+        }
         Call::SendPrompt {
             session,
             text,
