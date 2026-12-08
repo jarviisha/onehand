@@ -18,7 +18,7 @@
 //   * the Model picker, with a description per choice (the second line of a
 //     choice row), the Fast mode chip, and the Effort rail at the foot of the
 //     model list;
-//   * the permission mode chip, from `modes`;
+//   * the Permissions list's line naming the agent's own mode, from `modes`;
 //   * slash commands, for the `/` popup;
 //   * on every prompt: a whole transcript — reasoning, prose with every markdown
 //     block the renderer draws, one activity block per shape a run can take

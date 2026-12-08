@@ -191,14 +191,14 @@ none of this holds for it. An outside program is never offered `open_worker`.
   from onehand, what it started and its terminal's shells, refuses the open, naming pid and
   command (an earlier run's crashed worker is the case). An unreadable process (other than gone, or
   refused by the system to its own user) or process table refuses it as unknown.
-- **Ready within 120 seconds:** agent connected, mode then model picked one at a time, each
-  answered, then the prompt accepted. The mode is the agent's preset `worker_mode`, else its own;
-  never the lead's to name. A `model` not offered, or a pick refused, refuses the open naming what
-  is offered; a worker never runs on another model. A `prompt` needs a `turn`, and the reverse.
+- **Ready within 120 seconds:** agent connected, *Allow edits* then the model picked one at a
+  time, each answered, then the prompt accepted. The level is never the lead's to name. A `model`
+  not offered, or a pick refused, refuses the open naming what is offered; a worker never runs on
+  another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
-  across runs), `name:`, `project:` when the window holds it, `folder:`, `mode:` and `model:` (or
-  *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt (handed to the
-  agent, nothing more).
+  across runs), `name:`, `project:` when the window holds it, `folder:`, `permissions:` and
+  `model:` (or *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt
+  (handed to the agent, nothing more).
 - **`request`** is the caller's id for the open, per lead and run: same id and arguments while
   running answers it is still opening; once answered, the same answer; once failed, opens afresh.
   The same id with other arguments is refused. Nothing is opened, sent or counted twice.

@@ -8,8 +8,8 @@ screen.
 - **Only while onehand is open.** No background process, no system cron: a time that came while
   onehand was closed runs once when it next opens, or is skipped, as the schedule says. A schedule
   whose project no window holds waits until one does.
-- **No schedule answers a card, a permission or an approval.** Its agent may start in a mode that
-  asks less; what it does ask waits for a person.
+- **Onehand answers a card only at a level a person set.** A schedule runs at its *Permissions*
+  (*Manual* when it names none), as a person's session does; an approval always waits for a person.
 
 ## The file
 
@@ -29,7 +29,8 @@ project = "/home/me/code/app"
 on = true
 when = "0 9 * * *"
 agent = "Claude Code"       # left out: the first agent
-mode = "acceptEdits"        # left out: the agent's own
+permissions = "allow-edits" # left out: manual; or auto, bypass
+plan = true                 # left out: off
 tools = ["list_issues", "create_issue"]
 labels = []                 # given to every issue it writes
 missed = "run_once"         # or "skip"
@@ -81,9 +82,9 @@ Code: `crates/app/src/schedules.rs`, `crates/app/src/control/start.rs`, `crates/
   checkout or a worktree as the workflow says. A worktree it cuts is recorded in the project's
   worktree folder, as the launcher's is, and its session runs on the project's row without moving
   the rail's selection (which *Run on* offers first).
-- **The agent** is the schedule's for every step naming none; **its mode and settings** fill every
-  agent or review step's unset ones, setting by setting. A step naming its own agent takes none of
-  them (its mode is its own, else its agent's default); a review naming no agent takes them. What
+- **The agent** is the schedule's for every step naming none; **its level, plan and settings** fill
+  every agent or review step's unset ones, setting by setting. A step naming its own agent takes
+  none of them; a review naming no agent takes them. What
   blocks the launcher's *Run* blocks it, in the preflight's words.
 - **Its tools and labels** are copied onto the task and given to every session of it, a Resume or
   Retry included ([control.md](control.md)); editing or deleting the schedule never widens what an

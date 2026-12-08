@@ -142,17 +142,18 @@ Code: `crates/app/src/chat/pane/step_strip.rs`, `crates/app/src/task/approval.rs
 Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crates/app/src/chat/pane/turns.rs`, `crates/core/src/completion.rs`, `crates/core/src/chat/drive.rs`
 
 - Its row: the field, `+`, *Fast*, model, effort, the workers' and subagents' chips, then *Send*,
-  or *Stop* and *Queue* over a draft. Under it the branch and the mode, beside the mode the context
-  and limit meters, absent for an agent that reports neither.
-- *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Bypass*, for this session
-  alone, each level's line in its menu saying what it does. *Allow edits* never reaches outside the
-  session's folder, nor into its `.git` or an agent's settings folder.
+  or *Stop* and *Queue* over a draft. Under it the branch, then the context and limit meters (absent
+  for an agent that reports neither), *Plan* and *Permissions*.
+- *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Auto*, *Bypass*, for this
+  session alone, each with its line; a level the agent's mode cannot carry says what it runs at.
+  Shift-Tab steps through them. *Allow edits* never reaches outside the session's folder, nor into
+  its `.git` or an agent's settings folder. *Plan*, on a preset's agent, a press flipping it.
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
   cards waiting behind; one pinned card, the oldest. A permission's command shows whole to about
   ten lines.
 - The workers' chip, pressed, lists them in the order the lead opened them; one picked shows.
-- The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*, *mode*,
-  *fast*, *attach*, *mention*, *clear*), each only where it can act; the agent's follow. A popup
+- The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*,
+  *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*), each only where it can act; the agent's follow. A popup
   shows at most ten rows, then how many more.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
   disk, a fresh one starts with the same agent and project. Mid-turn, while a run works in the
@@ -215,7 +216,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
 - No agent set up: `docs/agents.md`. Tasks: `docs/tasks.md`. A board: `docs/board.md`. Workflows:
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
 - A project's page, top down: its head; *What are we building?* over the page's composer; *Start
-  in* and *Permissions*; *Past conversations*; *Worktrees*. It scrolls as one.
+  in*, *Plan* and *Permissions*; *Past conversations*; *Worktrees*. It scrolls as one.
 - The head: name, path and git line (the path cut before the git line, a host's from its middle),
   then *Builds*, the board link (*Board · N running · M to do · K waiting for you*, zero parts left
   out) and *Run check*.
@@ -227,8 +228,8 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
 - *Send* refuses while nothing is written or staged (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
-  sessions run here *New worktree…*, which adds a *Branch name* field. *Permissions: <level>* sets the
-  level a session sent from the page starts on.
+  sessions run here *New worktree…*, which adds a *Branch name* field. *Plan* (a preset's agent) and
+  *Permissions: <level>* set what a session sent from the page starts with.
 - *Continue in a new session…* puts *Continues “<title>”* over the card, with *Summarise first*
   (off) and *Start fresh instead*. The new conversation keeps the title.
 - What is written, staged and picked is kept per project while the person is elsewhere.
