@@ -28,19 +28,18 @@ pub(super) struct Turning {
 
 impl ControlDrive {
     /// The lead's `send_prompt` of turn `turn`, `text`, to worker `uid`,
-    /// which the lead names `session`, on `model` when one is named, the
-    /// worker's chat being `chat` (`None` while it has none yet, still
-    /// connecting).
+    /// which the lead names `session`, as `when` asks, on `model` when one
+    /// is named, the worker's chat being `chat` (`None` while it has none
+    /// yet, still connecting).
     #[must_use = "its effects are to be carried"]
     pub fn send_prompt(
         &mut self,
         uid: u64,
         session: &str,
-        turn: u64,
+        (turn, when): (u64, When),
         text: &str,
         model: Option<String>,
         chat: Option<&Chat>,
-        when: When,
     ) -> (Sending, Vec<Effect>) {
         let said = |said| (Sending::Said(said), Vec::new());
         // A turn still waiting on its model goes first, or not at all.

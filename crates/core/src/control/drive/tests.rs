@@ -1548,8 +1548,14 @@ fn a_conversation_open_anywhere_is_not_resumed_again() {
 fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) =
-        drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")), When::Now);
+    let (sending, fx) = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Now),
+        "next",
+        None,
+        Some(&on_model("weak")),
+    );
     assert_eq!(sending, Sending::Later);
     assert_eq!(shown(&fx), ["Send 7 2 next"]);
     let fx = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
@@ -1563,11 +1569,18 @@ fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
 fn a_turn_sent_again_is_said_and_sends_nothing() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")), When::Now);
+    let _ = drive.send_prompt(
+        7,
+        "w",
+        (2, When::Now),
+        "next",
+        None,
+        Some(&on_model("weak")),
+    );
     let _ = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
     let mut chat = connected();
     chat.prompts_sent = 2;
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&chat), When::Now);
+    let (sending, fx) = drive.send_prompt(7, "w", (2, When::Now), "next", None, Some(&chat));
     assert_eq!(sending, Sending::Said(Ok("turn 2 already sent".into())));
     assert!(fx.is_empty());
 }
@@ -1576,10 +1589,10 @@ fn a_turn_sent_again_is_said_and_sends_nothing() {
 fn a_turn_to_a_worker_still_connecting_is_refused() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, None, When::Now);
+    let (sending, fx) = drive.send_prompt(7, "w", (2, When::Now), "next", None, None);
     assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
     assert!(fx.is_empty());
-    let (sending, fx) = drive.send_prompt(7, "w", 1, "go", None, None, When::Now);
+    let (sending, fx) = drive.send_prompt(7, "w", (1, When::Now), "go", None, None);
     assert_eq!(sending, Sending::Said(Err("w is still connecting".into())));
     assert!(fx.is_empty());
 }
@@ -1591,18 +1604,23 @@ fn a_turn_with_a_model_waits_on_it() {
     let (sending, fx) = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Now),
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
-        When::Now,
     );
     assert_eq!(sending, Sending::Later);
     let shown = shown(&fx);
     assert_eq!(shown[0], "Watch 7");
     assert!(shown[1].starts_with("Arm "), "{shown:?}");
-    let (sending, _) =
-        drive.send_prompt(7, "w", 3, "other", None, Some(&on_model("weak")), When::Now);
+    let (sending, _) = drive.send_prompt(
+        7,
+        "w",
+        (3, When::Now),
+        "other",
+        None,
+        Some(&on_model("weak")),
+    );
     assert_eq!(
         sending,
         Sending::Said(Err("turn 2 is waiting on its model pick".into()))
@@ -1616,11 +1634,10 @@ fn a_turn_waiting_on_its_model_is_checked_again_before_it_goes() {
     let _ = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Now),
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
-        When::Now,
     );
     // The person prompted the worker while the model was picked.
     let mut chat = on_model("strong");
@@ -2024,11 +2041,11 @@ fn resolved_cut() -> Resolved {
         folder: PathBuf::from("/repo-w"),
         root: PathBuf::from("/repo-w"),
         same: Vec::new(),
-        cut: Some(Cut {
+        cut: Some(Box::new(Cut {
             repo: PathBuf::from("/repo"),
             folder: PathBuf::from("/repo-w"),
             branch: BRANCH.into(),
-        }),
+        })),
         ..resolved()
     }
 }
@@ -2242,7 +2259,7 @@ fn busy_worker(drive: &mut ControlDrive) -> Chat {
 }
 
 fn queue(drive: &mut ControlDrive, chat: &Chat, turn: u64, when: When) -> (Sending, Vec<String>) {
-    let (sending, fx) = drive.send_prompt(7, "w", turn, "next", None, Some(chat), when);
+    let (sending, fx) = drive.send_prompt(7, "w", (turn, when), "next", None, Some(chat));
     (sending, shown(&fx))
 }
 
@@ -2272,11 +2289,10 @@ fn a_queue_on_an_idle_worker_sends_at_once() {
     let (sending, fx) = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Queue),
         "next",
         None,
         Some(&on_model("weak")),
-        When::Queue,
     );
     assert_eq!(sending, Sending::Later);
     assert_eq!(shown(&fx), ["Send 7 2 next"]);
@@ -2316,11 +2332,10 @@ fn a_queued_turn_with_a_model_is_refused() {
     let (sending, _) = drive.send_prompt(
         7,
         "w",
-        2,
+        (2, When::Queue),
         "next",
         Some("strong".into()),
         Some(&chat),
-        When::Queue,
     );
     assert_eq!(
         sending,

@@ -175,11 +175,10 @@ pub(in crate::control) fn send(
         drive().send_prompt(
             uid,
             session,
-            turn,
+            (turn, when),
             text,
             model,
             chat.map(|chat| &**chat),
-            when,
         )
     };
     match sending {

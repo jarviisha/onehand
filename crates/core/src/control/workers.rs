@@ -342,8 +342,8 @@ pub struct Resolved {
     /// Every window's project, by the path the window knows it by and its
     /// canonical one.
     pub(crate) canonical: Vec<(PathBuf, PathBuf)>,
-    /// The worktree cut for it, when one was.
-    pub(crate) cut: Option<Cut>,
+    /// The worktree cut for it, when one was; boxed, as most opens cut none.
+    pub(crate) cut: Option<Box<Cut>>,
 }
 
 /// Check the folder and the further folders, and read what works in it.
@@ -378,7 +378,10 @@ pub fn resolve_blocking(
             Some(&cut.branch),
         );
     }
-    read.map(|resolved| Resolved { cut, ..resolved })
+    read.map(|resolved| Resolved {
+        cut: cut.map(Box::new),
+        ..resolved
+    })
 }
 
 fn read_blocking(

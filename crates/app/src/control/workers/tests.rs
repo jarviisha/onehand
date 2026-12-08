@@ -716,7 +716,7 @@ fn a_worker_on_a_cut_worktree_works_there(cx: &mut TestAppContext) {
         .find_map(|line| line.strip_prefix("branch: "))
         .expect("names its branch")
         .to_string();
-    assert_eq!(worker_branches(&main), [branch.clone()]);
+    assert_eq!(worker_branches(&main), std::slice::from_ref(&branch));
     let folder_of = cx.update(|_, cx| {
         let workspace = &shell.read(cx).workspace_window().workspace;
         workspace.folder_of(worker).expect("on its folder")

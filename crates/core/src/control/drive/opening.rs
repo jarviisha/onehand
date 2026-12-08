@@ -115,7 +115,7 @@ impl ControlDrive {
         let Some(pending) = self.pending.get_mut(key) else {
             // Failed while its folder was read: what was cut for it goes.
             return match resolved {
-                Ok(Resolved { cut: Some(cut), .. }) => vec![Effect::RemoveCut { cut }],
+                Ok(Resolved { cut: Some(cut), .. }) => vec![Effect::RemoveCut { cut: *cut }],
                 Ok(Resolved { cut: None, .. }) | Err(_) => Vec::new(),
             };
         };
@@ -125,7 +125,7 @@ impl ControlDrive {
             Err(why) => return self.fail(key, why),
         };
         // Held by the open from here, so every way it fails removes it.
-        pending.cut = resolved.cut.clone();
+        pending.cut = resolved.cut.as_deref().cloned();
         let pending = &self.pending[key];
         // The lead may have gone while the folder was read: nothing is
         // started for nobody, nor counted under a cap it no longer has. A
