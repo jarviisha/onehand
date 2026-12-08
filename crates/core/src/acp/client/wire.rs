@@ -31,8 +31,16 @@ pub(super) fn init_params() -> Value {
             // `asyncTasks` for background work; `nativeSubagentSessions` moves a
             // subagent's output to child sessions of its own, which `handle_message`
             // routes by `sessionId` so the chat can draw each as a card.
-            "_meta": { "jetbrains": { "air": { "version": 1,
-                "capabilities": ["asyncTasks", "nativeSubagentSessions"] } } }
+            //
+            // `terminal_output_delta` asks for the output of a command the agent
+            // runs itself. Declaring `air` above makes Codex's adapter read this
+            // client as JetBrains' own, which gets no output at all unless it
+            // asks: the command's card stayed empty.
+            "_meta": {
+                "jetbrains": { "air": { "version": 1,
+                    "capabilities": ["asyncTasks", "nativeSubagentSessions"] } },
+                "terminal_output_delta": true
+            }
         }
     })
 }

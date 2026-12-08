@@ -50,6 +50,11 @@ pub enum Update {
     },
     /// A subagent's session ended.
     SubagentEnded { id: String, end: SubagentEnd },
+    /// Output of a command the agent runs in a terminal of its own, carried
+    /// on its tool call's `_meta`.
+    TerminalOutput { id: String, data: String },
+    /// That command's end, with its exit code when it had one.
+    TerminalExit { id: String, code: Option<i32> },
 }
 
 /// Whether a user chunk is the adapter's own marker for a turn the person cut
@@ -87,8 +92,12 @@ pub(crate) fn parse_session_update(update: &Value) -> Vec<Update> {
             })
             .into_iter()
             .collect(),
-        "tool_call" => vec![Update::ToolCall(parse_tool_call(update))],
-        "tool_call_update" => vec![Update::ToolUpdate(parse_tool_update(update))],
+        "tool_call" => std::iter::once(Update::ToolCall(parse_tool_call(update)))
+            .chain(agent_terminal(update))
+            .collect(),
+        "tool_call_update" => std::iter::once(Update::ToolUpdate(parse_tool_update(update)))
+            .chain(agent_terminal(update))
+            .collect(),
         "plan" => vec![Update::Plan(parse_plan(update))],
         "available_commands_update" => vec![Update::Commands(parse_commands(update))],
         "current_mode_update" => update
@@ -347,6 +356,46 @@ fn parse_tool_update(u: &Value) -> ToolCallUpdate {
         description: tool_description(u),
         content: u.get("content").map(|c| parse_tool_content(Some(c))),
     }
+}
+
+/// What a tool call's `_meta` says of a terminal the agent owns: output to
+/// append, then the command's end.
+///
+/// **Codex runs its commands itself**, in terminals the client never created,
+/// and names one in the tool's `content` all the same. Its output travels
+/// beside the tool call rather than through the terminal extension: as
+/// `terminal_output_delta` chunks, which the client asks for in `initialize`
+/// (`terminal_output` is the same chunk under the older name), and
+/// `terminal_exit` at the end. Read as the extension's own output and exit,
+/// they land where a terminal of ours would, under the id the content names.
+fn agent_terminal(u: &Value) -> Vec<Update> {
+    let Some(meta) = u.get("_meta") else {
+        return Vec::new();
+    };
+    let id = |v: &Value| {
+        v.get("terminal_id")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    let output = ["terminal_output_delta", "terminal_output"]
+        .into_iter()
+        .filter_map(|key| meta.get(key))
+        .filter_map(|chunk| {
+            Some(Update::TerminalOutput {
+                id: id(chunk)?,
+                data: chunk.get("data").and_then(Value::as_str)?.to_string(),
+            })
+        });
+    let exit = meta.get("terminal_exit").and_then(|end| {
+        Some(Update::TerminalExit {
+            id: id(end)?,
+            code: end
+                .get("exit_code")
+                .and_then(Value::as_i64)
+                .and_then(|code| i32::try_from(code).ok()),
+        })
+    });
+    output.chain(exit).collect()
 }
 
 /// Claude Code deliberately keeps a Bash command in ACP's standard `title`
@@ -761,6 +810,30 @@ mod tests {
             }
         );
         assert_eq!(tc.content[1], ToolContent::Text("ok".into()));
+    }
+
+    /// Codex's own terminal: its output and its end ride on the tool call's
+    /// `_meta`, after the update itself, under the id its content names.
+    #[test]
+    fn an_agents_own_terminal_output_and_exit_follow_the_update() {
+        let u = json!({
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "exec-1",
+            "status": "completed",
+            "_meta": {
+                "terminal_output_delta": {"terminal_id": "exec-1", "data": "hi\n"},
+                "terminal_exit": {"terminal_id": "exec-1", "exit_code": 2, "signal": null}
+            }
+        });
+        let updates = parse_session_update(&u);
+        assert_eq!(updates.len(), 3);
+        assert!(matches!(&updates[0], Update::ToolUpdate(tu) if tu.id == "exec-1"));
+        assert!(
+            matches!(&updates[1], Update::TerminalOutput { id, data } if id == "exec-1" && data == "hi\n")
+        );
+        assert!(
+            matches!(&updates[2], Update::TerminalExit { id, code: Some(2) } if id == "exec-1")
+        );
     }
 
     #[test]

@@ -459,6 +459,7 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A Codex session's shell command shows its output and exit code in its card; the card was empty.
 - A shell row's close in the terminal dock no longer stands past the row's fill on a hover:
   it is held at a tree row's control size, clear of the row's edges.
 - A conversation no longer goes blank while a question is held at the top of the panel: the

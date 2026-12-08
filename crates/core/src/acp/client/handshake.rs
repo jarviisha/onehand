@@ -229,7 +229,9 @@ pub(super) fn is_replay(update: &parse::Update) -> bool {
         | parse::Update::Plan(_)
         | parse::Update::Background(_)
         | parse::Update::SubagentSpawned { .. }
-        | parse::Update::SubagentEnded { .. } => true,
+        | parse::Update::SubagentEnded { .. }
+        | parse::Update::TerminalOutput { .. }
+        | parse::Update::TerminalExit { .. } => true,
         parse::Update::Commands(_)
         | parse::Update::ModeChanged(_)
         | parse::Update::ConfigOptions(_)

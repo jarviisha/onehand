@@ -98,9 +98,10 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A turn's closing summary has no renames, test results, undo or suggested commit**, and its
   *Deleted* is a guess: an emptied and a removed file arrive alike. The protocol carries none of
   the rest.
-- **An exit status shows only for a command run through ACP's terminal extension**; elsewhere the
-  row says `failed`, since the protocol carries no code and parsing our own footer back would
-  break when its wording moves.
+- **An exit status shows only for a command run through ACP's terminal extension**, or in a
+  terminal of the agent's own that reports its exit (Codex); elsewhere the row says `failed`,
+  since the protocol carries no code and parsing our own footer back would break when its
+  wording moves.
 - **A shell command that deletes still offers *Allow once* as the primary.** Only the protocol's
   `delete` kind drops it; telling which commands destroy would mean guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace

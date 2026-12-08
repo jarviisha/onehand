@@ -542,6 +542,16 @@ impl Conn {
                             parse::Update::SubagentEnded { id, end } => {
                                 AcpEvent::SubagentEnded { id, end }
                             }
+                            parse::Update::TerminalOutput { id, data } => {
+                                AcpEvent::TerminalOutput {
+                                    terminal_id: id,
+                                    chunk: data,
+                                }
+                            }
+                            parse::Update::TerminalExit { id, code } => AcpEvent::TerminalExit {
+                                terminal_id: id,
+                                exit_code: code,
+                            },
                         };
                         let ev = match &child {
                             Some(child) => AcpEvent::InChild {
