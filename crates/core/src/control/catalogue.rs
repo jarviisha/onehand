@@ -304,8 +304,10 @@ fn catalogue() -> Vec<Tool> {
         (
             "send_prompt",
             true,
-            "Give a worker you opened its next turn. Never queued: refused while a turn runs, \
-             while it connects or once its link is lost, and while a person holds it. Each turn \
+            "Give a worker you opened its next turn. While a turn runs it is refused, unless \
+             `when` queues it (sent once that turn ends, answered `queued` now) or steers \
+             (that turn stopped first); one turn queued at a time. Refused while it connects \
+             or once its link is lost, and while a person holds it. Each turn \
              number goes once: the same turn and text again answers that it was already sent, \
              so a lost answer can be retried; the same turn with other text is refused. With \
              a model, that model is picked first; an agent that does not offer it refuses the \
@@ -323,6 +325,13 @@ fn catalogue() -> Vec<Tool> {
                         "A value of the worker's model option; picked before the prompt and \
                          kept for its next turns"
                     ),
+                    "when": {
+                        "type": "string",
+                        "enum": ["now", "queue", "steer"],
+                        "description": "While a turn runs: now (the default) refuses, queue \
+                                        sends once it ends, steer stops it first; a queued \
+                                        turn names no model",
+                    },
                 }),
                 &["session", "text", "turn"],
             ),

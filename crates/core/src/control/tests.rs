@@ -192,6 +192,27 @@ fn open_worker_parses_its_isolation() {
 }
 
 #[test]
+fn send_prompt_parses_when() {
+    let Call::SendPrompt { when, .. } = session_performs(
+        "send_prompt",
+        json!({"session": "w-1", "text": "next", "turn": 2, "when": "steer"}),
+    ) else {
+        panic!("not send_prompt");
+    };
+    assert_eq!(when, crate::control::turns::When::Steer);
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "send_prompt",
+                   "arguments": {"session": "w-1", "text": "x", "turn": 2, "when": "soon"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`when` is \"now\", \"queue\" or \"steer\"");
+}
+
+#[test]
 fn every_tool_refuses_malformed_input() {
     let cases = [
         ("list_tasks", json!({"project": 3}), "project"),
@@ -319,7 +340,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 11_529;
+const TOOLS_LIST_BYTES: usize = 11_862;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {
@@ -912,6 +933,7 @@ fn send_prompt_and_cancel_turn_parse() {
             text: "next".into(),
             turn: 2,
             model: None,
+            when: crate::control::turns::When::Now,
         }
     );
     assert_eq!(
@@ -945,6 +967,7 @@ fn send_prompt_takes_an_optional_model() {
             text: "next".into(),
             turn: 2,
             model: Some("strong".into()),
+            when: crate::control::turns::When::Now,
         }
     );
     let why = refusal(handle(

@@ -298,3 +298,63 @@ fn a_removal_says_what_went() {
         "worktree: kept: contains modified or untracked files"
     );
 }
+
+/// A worker whose lead's turn 1 still runs.
+fn running() -> (Chat, Rx, Last) {
+    let (mut chat, rx) = connected();
+    assert!(chat.submit("go", &[]));
+    let last = Last {
+        turn: Some(1),
+        text: Some("go".into()),
+        sent: chat.prompts_sent,
+        person: false,
+    };
+    (chat, rx, last)
+}
+
+#[test]
+fn a_queued_send_while_a_turn_runs_queues() {
+    let (chat, _rx, last) = running();
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Queue),
+        Ok(Send::Queue)
+    );
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Steer),
+        Ok(Send::Queue)
+    );
+    assert!(
+        send_when(&chat, &last, 2, "next", When::Now).is_err(),
+        "now is refused"
+    );
+}
+
+#[test]
+fn a_queue_on_an_idle_worker_sends_at_once() {
+    let (chat, _rx, last) = after_turn_one();
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Queue),
+        Ok(Send::Go)
+    );
+}
+
+#[test]
+fn a_steer_is_refused_while_a_card_waits() {
+    let (mut chat, _rx, last) = running();
+    card(&mut chat);
+    assert_eq!(
+        send_when(&chat, &last, 2, "next", When::Steer),
+        Err("a card waits on a person; only they answer it".into())
+    );
+}
+
+#[test]
+fn when_parses_its_three_words() {
+    assert_eq!(When::parse(None), Ok(When::Now));
+    assert_eq!(When::parse(Some("queue")), Ok(When::Queue));
+    assert_eq!(When::parse(Some("steer")), Ok(When::Steer));
+    assert_eq!(
+        When::parse(Some("later")),
+        Err("`when` is \"now\", \"queue\" or \"steer\"".into())
+    );
+}

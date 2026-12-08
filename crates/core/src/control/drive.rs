@@ -263,6 +263,9 @@ pub enum Effect {
     /// in its project. git refuses a worktree with changes, which then
     /// stays. Nothing is reported: a late answer has nobody to tell.
     RemoveCut { cut: Cut },
+    /// Stop the turn running on worker `uid`, as the person's Stop does. A
+    /// late answer is **dropped**: the turn's end is reported as any is.
+    Cancel { uid: u64 },
     /// Send worker `uid` the lead's turn `turn`, `text`, from onehand's
     /// tools, then report [`Input::TurnSent`] in the same pass. A late
     /// answer is **recorded**: the prompt went, so the relation moves on and
@@ -410,6 +413,11 @@ pub struct ControlDrive {
     abandoned: HashMap<Key, (PathBuf, bool, Option<Cut>)>,
     /// Each worker's turn waiting on its model's pick.
     turning: HashMap<u64, turning::Turning>,
+    /// Each worker's turn kept until its running one ends (`queued`).
+    queued: HashMap<u64, (u64, String)>,
+    /// The workers whose queued turn was just sent, until it is said to
+    /// have gone.
+    queued_going: std::collections::HashSet<u64>,
     /// Whether each worker was last said to have a card waiting and its link
     /// lost, so its lead is told when either starts, once.
     ///
@@ -549,6 +557,7 @@ impl ControlDrive {
         }
         let mut fx = self.abandon_of(uid, true);
         fx.extend(self.turn_forgotten(uid));
+        self.queued_forgotten(uid);
         fx.extend(self.turns_of_lead_ended(uid, "the lead was closed"));
         if let Some(key) = self.key_of(uid) {
             fx.extend(self.fail(&key, "the session was closed before it was ready".into()));
@@ -608,7 +617,8 @@ impl ControlDrive {
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
             | Effect::Note { .. }
-            | Effect::RemoveCut { .. } => true,
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. } => true,
         });
         if self.keeps(uid) {
             fx.extend(self.keep_last(uid));
@@ -765,6 +775,7 @@ pub(crate) fn this_run() -> String {
 }
 
 mod opening;
+mod queued;
 mod relations;
 mod released;
 mod turning;

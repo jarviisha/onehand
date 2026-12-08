@@ -255,13 +255,20 @@ impl ControlDrive {
         went: Option<(Intake, usize)>,
     ) -> Vec<Effect> {
         let answer = |outcome| Effect::TurnAnswer { uid, outcome };
+        let refused = match &went {
+            None => Some("the session was closed before the turn went"),
+            Some((Intake::Sent, _)) => None,
+            Some(_) => Some("the prompt was not accepted"),
+        };
+        let mut fx = self.queued_went(uid, turn, refused);
         let Some((intake, sent)) = went else {
-            return vec![answer(super::turning::gone())];
+            fx.push(answer(super::turning::gone()));
+            return fx;
         };
         if intake != Intake::Sent {
-            return vec![answer(Err("the prompt was not accepted".to_string()))];
+            fx.push(answer(Err("the prompt was not accepted".to_string())));
+            return fx;
         }
-        let mut fx = Vec::new();
         if let Some(relation) = self.workers.get_mut(&uid) {
             relation.turn = Some(turn);
             relation.text = Some(text.to_string());
@@ -340,10 +347,7 @@ impl ControlDrive {
             // on: one the person holds is theirs to follow.
             let relation = &self.workers[&uid];
             if !relation.person && self.on.contains(&lead) {
-                let who = match &relation.name {
-                    Some(name) => format!("worker {name} ({})", relation.handle),
-                    None => format!("worker {}", relation.handle),
-                };
+                let who = super::queued::who(relation);
                 let notes = [
                     ended.then(|| {
                         let turn = relation.turn.map_or(String::new(), |t| format!(" {t}"));
@@ -368,6 +372,7 @@ impl ControlDrive {
                     text: format!("onehand: {text}"),
                 }));
             }
+            fx.extend(self.queued_on_report(uid, turn_over, lost));
             if changed {
                 fx.extend(self.keep(lead));
             }

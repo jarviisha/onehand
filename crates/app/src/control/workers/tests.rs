@@ -389,6 +389,7 @@ fn a_lead_gives_its_idle_worker_its_next_turn(cx: &mut TestAppContext) {
         text: "next".into(),
         turn: 2,
         model: None,
+        when: onehand_core::control::turns::When::Now,
     };
     assert_eq!(asked(peer(), send(), cx), Ok("turn 2 accepted".into()));
     assert_eq!(asked(peer(), send(), cx), Ok("turn 2 already sent".into()));
@@ -890,6 +891,68 @@ fn a_failed_open_leaves_no_cut_worktree(cx: &mut TestAppContext) {
         .unwrap();
     let listed = String::from_utf8_lossy(&worktrees.stdout);
     assert_eq!(listed.matches("worktree ").count(), 2, "{listed}");
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// **A lead queues a turn while its worker's runs**: answered at once, and
+/// sent once that turn ends.
+#[gpui::test]
+fn a_queued_turn_goes_once_the_running_one_ends(cx: &mut TestAppContext) {
+    let dir = folder("worker-queue");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 910_970, cx);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let at = project.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, call) = open("project", &token);
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    let _requests = up(&mut worker_events);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    let said = said.unwrap().expect("opened");
+    let handle = said
+        .lines()
+        .find_map(|line| line.strip_prefix("session: "))
+        .unwrap()
+        .to_string();
+    let prompts = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            super::session_of(worker, cx).map(|session| session.read(cx).chat().prompts_sent)
+        })
+    };
+    let send = Call::SendPrompt {
+        session: handle,
+        text: "next".into(),
+        turn: 2,
+        model: None,
+        when: onehand_core::control::turns::When::Queue,
+    };
+    assert_eq!(
+        asked(Peer::Session(token.0.clone()), send, cx),
+        Ok("turn 2 queued".into())
+    );
+    assert_eq!(prompts(cx), Some(1), "held while turn 1 runs");
+    worker_events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    until(cx, |cx| prompts(cx) == Some(2));
     let _ = drive().forget(lead);
     drop(token);
     let _ = std::fs::remove_dir_all(dir);

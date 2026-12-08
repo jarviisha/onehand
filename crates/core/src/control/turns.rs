@@ -33,10 +33,49 @@ pub enum Send {
     Go,
     /// That turn already went, with that text: send nothing.
     AlreadySent(u64),
+    /// Keep it, and send it once the turn running ends.
+    Queue,
+}
+
+/// When a lead's turn goes, as `send_prompt`'s `when` says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum When {
+    /// Now, or refused while a turn runs.
+    #[default]
+    Now,
+    /// Once the turn running ends.
+    Queue,
+    /// Once the turn running is stopped.
+    Steer,
+}
+
+impl When {
+    /// The value `send_prompt`'s `when` names.
+    pub fn parse(said: Option<&str>) -> Result<Self, String> {
+        match said {
+            None | Some("now") => Ok(When::Now),
+            Some("queue") => Ok(When::Queue),
+            Some("steer") => Ok(When::Steer),
+            Some(_) => Err("`when` is \"now\", \"queue\" or \"steer\"".to_string()),
+        }
+    }
 }
 
 /// Whether turn `turn`, `text`, goes to the worker on `chat`.
 pub fn send(chat: &Chat, last: &Last, turn: u64, text: &str) -> Result<Send, String> {
+    send_when(chat, last, turn, text, When::Now)
+}
+
+/// Whether turn `turn`, `text`, goes to the worker on `chat` now, or is
+/// kept for when the turn running ends, as `when` asks. A steer stops that
+/// turn, which no card may hold.
+pub fn send_when(
+    chat: &Chat,
+    last: &Last,
+    turn: u64,
+    text: &str,
+    when: When,
+) -> Result<Send, String> {
     held_by_lead(chat, last)?;
     match last.turn {
         Some(sent) if sent == turn => {
@@ -51,6 +90,14 @@ pub fn send(chat: &Chat, last: &Last, turn: u64, text: &str) -> Result<Send, Str
             ));
         }
         _ => {}
+    }
+    let card = !chat.pending_permissions().is_empty() || !chat.pending_asks().is_empty();
+    match when {
+        When::Steer if chat.busy && card => {
+            return Err("a card waits on a person; only they answer it".to_string());
+        }
+        When::Queue | When::Steer if chat.busy => return Ok(Send::Queue),
+        When::Now | When::Queue | When::Steer => {}
     }
     match chat.submit_blocker(text, &[]) {
         Some(why) => Err(why.hint()),

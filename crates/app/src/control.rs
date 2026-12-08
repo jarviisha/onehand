@@ -559,7 +559,8 @@ fn perform_now(
             text,
             turn,
             model,
-        } => workers::turns::send(caller, &session, &text, turn, model, answer, cx),
+            when,
+        } => workers::turns::send(caller, &session, &text, (turn, when), model, answer, cx),
         Call::CancelTurn { session } => workers::turns::cancel(caller, &session, cx),
         Call::CloseWorker {
             session,

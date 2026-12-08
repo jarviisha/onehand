@@ -110,7 +110,7 @@ pub(in crate::control) fn send(
     caller: Option<(u64, PathBuf)>,
     session: &str,
     text: &str,
-    turn: u64,
+    (turn, when): (u64, turns::When),
     model: Option<String>,
     answer: &mut Option<Answer>,
     cx: &mut App,
@@ -118,7 +118,15 @@ pub(in crate::control) fn send(
     let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
     let (sending, fx) = {
         let chat = worker.as_ref().map(|worker| worker.read(cx).chat());
-        drive().send_prompt(uid, session, turn, text, model, chat.map(|chat| &**chat))
+        drive().send_prompt(
+            uid,
+            session,
+            turn,
+            text,
+            model,
+            chat.map(|chat| &**chat),
+            when,
+        )
     };
     match sending {
         Sending::Said(said) => {

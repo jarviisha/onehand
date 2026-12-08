@@ -11,7 +11,7 @@
 //! taken the worker, or a turn begun, while the model was picked.
 
 use super::super::open::{self, Step};
-use super::super::turns;
+use super::super::turns::{self, When};
 use super::{ControlDrive, Effect, Sending, OPEN_DEADLINE};
 use crate::chat::Chat;
 
@@ -40,6 +40,7 @@ impl ControlDrive {
         text: &str,
         model: Option<String>,
         chat: Option<&Chat>,
+        when: When,
     ) -> (Sending, Vec<Effect>) {
         let said = |said| (Sending::Said(said), Vec::new());
         // A turn still waiting on its model goes first, or not at all.
@@ -51,7 +52,7 @@ impl ControlDrive {
         };
         // A chat still connecting refuses the turn in the composer's words.
         let connecting = Chat::default();
-        let send = match turns::send(chat.unwrap_or(&connecting), &last, turn, text) {
+        let send = match turns::send_when(chat.unwrap_or(&connecting), &last, turn, text, when) {
             Ok(send) => send,
             Err(why) => return said(Err(why)),
         };
@@ -60,6 +61,7 @@ impl ControlDrive {
         }
         match (send, model) {
             (turns::Send::AlreadySent(turn), _) => said(Ok(format!("turn {turn} already sent"))),
+            (turns::Send::Queue, model) => self.queue(uid, turn, text, model, when, last.turn),
             (turns::Send::Go, None) => (
                 Sending::Later,
                 vec![Effect::Send {
@@ -194,6 +196,8 @@ impl ControlDrive {
         match turns::send(chat, &last, turn, &text) {
             Ok(turns::Send::Go) => Effect::Send { uid, turn, text },
             Ok(turns::Send::AlreadySent(turn)) => answer(Ok(format!("turn {turn} already sent"))),
+            // Sent now, as it was asked, never queued: a turn runs.
+            Ok(turns::Send::Queue) => answer(Err("a turn is running".to_string())),
             Err(why) => answer(Err(why)),
         }
     }

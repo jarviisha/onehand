@@ -1,6 +1,7 @@
 use super::*;
 use crate::chat::model::Link;
 use crate::control::kept::{KeptClosed, KeptWorker};
+use crate::control::turns::When;
 use crate::control::workers::{Cut, Isolation, Target};
 use crate::worktree::occupants::Occupants;
 
@@ -86,6 +87,7 @@ fn shown(fx: &[Effect]) -> Vec<String> {
             Effect::TurnAnswer { uid, outcome } => format!("TurnAnswer {uid} {outcome:?}"),
             Effect::Note { lead, text } => format!("Note {lead} {text}"),
             Effect::RemoveCut { cut } => format!("RemoveCut {}", cut.branch),
+            Effect::Cancel { uid } => format!("Cancel {uid}"),
             Effect::Keep { lead, kept, .. } => {
                 format!("Keep {lead} {} {}", kept.workers.len(), kept.closed.len())
             }
@@ -141,7 +143,8 @@ fn answer(fx: &[Effect]) -> Option<&Result<String, String>> {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => None,
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => None,
     })
 }
 
@@ -289,7 +292,8 @@ fn an_open_past_its_deadline_fails_once() {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
     };
     drive.handle(Input::Resolved {
         key: key.clone(),
@@ -519,7 +523,8 @@ fn kept(fx: &[Effect], lead: u64) -> Option<&Kept> {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => None,
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => None,
     })
 }
 
@@ -855,7 +860,8 @@ fn a_model_pick_that_never_answers_runs_out() {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => panic!("{fx:?}"),
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => panic!("{fx:?}"),
     };
     woke_on(&mut drive, &on_model("weak"));
     assert_eq!(
@@ -933,7 +939,8 @@ fn came_back(drive: &mut ControlDrive, kept: Kept) -> Vec<Effect> {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => None,
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => None,
     });
     assert_eq!(
         resume,
@@ -1174,7 +1181,8 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
             | Effect::Note { .. }
-            | Effect::RemoveCut { .. } => None,
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. } => None,
         })
         .collect();
     assert_eq!(keeps.len(), 1, "{fx:?}");
@@ -1290,7 +1298,8 @@ fn a_late_start_of_a_coming_back_that_failed_drops_its_project() {
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => None,
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => None,
     });
     assert_eq!(root, Some(PathBuf::from("/repo")));
 }
@@ -1529,7 +1538,8 @@ fn a_conversation_open_anywhere_is_not_resumed_again() {
 fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")));
+    let (sending, fx) =
+        drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")), When::Now);
     assert_eq!(sending, Sending::Later);
     assert_eq!(shown(&fx), ["Send 7 2 next"]);
     let fx = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
@@ -1543,11 +1553,11 @@ fn a_turn_goes_as_a_send_and_is_answered_once_it_went() {
 fn a_turn_sent_again_is_said_and_sends_nothing() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")));
+    let _ = drive.send_prompt(7, "w", 2, "next", None, Some(&on_model("weak")), When::Now);
     let _ = turn_sent(&mut drive, 7, 2, Some((Intake::Sent, 2)));
     let mut chat = connected();
     chat.prompts_sent = 2;
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&chat));
+    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, Some(&chat), When::Now);
     assert_eq!(sending, Sending::Said(Ok("turn 2 already sent".into())));
     assert!(fx.is_empty());
 }
@@ -1556,10 +1566,10 @@ fn a_turn_sent_again_is_said_and_sends_nothing() {
 fn a_turn_to_a_worker_still_connecting_is_refused() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, None);
+    let (sending, fx) = drive.send_prompt(7, "w", 2, "next", None, None, When::Now);
     assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
     assert!(fx.is_empty());
-    let (sending, fx) = drive.send_prompt(7, "w", 1, "go", None, None);
+    let (sending, fx) = drive.send_prompt(7, "w", 1, "go", None, None, When::Now);
     assert_eq!(sending, Sending::Said(Err("w is still connecting".into())));
     assert!(fx.is_empty());
 }
@@ -1575,12 +1585,14 @@ fn a_turn_with_a_model_waits_on_it() {
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
+        When::Now,
     );
     assert_eq!(sending, Sending::Later);
     let shown = shown(&fx);
     assert_eq!(shown[0], "Watch 7");
     assert!(shown[1].starts_with("Arm "), "{shown:?}");
-    let (sending, _) = drive.send_prompt(7, "w", 3, "other", None, Some(&on_model("weak")));
+    let (sending, _) =
+        drive.send_prompt(7, "w", 3, "other", None, Some(&on_model("weak")), When::Now);
     assert_eq!(
         sending,
         Sending::Said(Err("turn 2 is waiting on its model pick".into()))
@@ -1598,6 +1610,7 @@ fn a_turn_waiting_on_its_model_is_checked_again_before_it_goes() {
         "next",
         Some("strong".into()),
         Some(&on_model("weak")),
+        When::Now,
     );
     // The person prompted the worker while the model was picked.
     let mut chat = on_model("strong");
@@ -1651,7 +1664,8 @@ fn keep_at(fx: &[Effect], lead: u64) -> Option<(PathBuf, Option<PathBuf>, bool)>
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
         | Effect::Note { .. }
-        | Effect::RemoveCut { .. } => None,
+        | Effect::RemoveCut { .. }
+        | Effect::Cancel { .. } => None,
     })
 }
 
@@ -1860,7 +1874,8 @@ fn notes(fx: &[Effect]) -> Vec<(u64, String)> {
             | Effect::Keep { .. }
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
-            | Effect::RemoveCut { .. } => None,
+            | Effect::RemoveCut { .. }
+            | Effect::Cancel { .. } => None,
         })
         .collect()
 }
@@ -2200,4 +2215,167 @@ fn a_cut_survives_a_restart() {
         started: Ok(9),
     });
     assert_eq!(later.cut_of(9).map(|cut| cut.branch.as_str()), Some(BRANCH));
+}
+
+/// Lead 1's worker 7, its turn 1 running: the chat it runs on.
+fn busy_worker(drive: &mut ControlDrive) -> Chat {
+    begun(drive);
+    said_busy(drive, 7, "c7", 1);
+    let mut chat = connected();
+    chat.busy = true;
+    chat.prompts_sent = 1;
+    chat
+}
+
+fn queue(drive: &mut ControlDrive, chat: &Chat, turn: u64, when: When) -> (Sending, Vec<String>) {
+    let (sending, fx) = drive.send_prompt(7, "w", turn, "next", None, Some(chat), when);
+    (sending, shown(&fx))
+}
+
+/// **A turn queued goes once the running one ends**, answered at once.
+#[test]
+fn a_queued_turn_goes_when_the_turn_ends() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, fx) = queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(sending, Sending::Said(Ok("turn 2 queued".into())));
+    assert!(fx.is_empty(), "{fx:?}");
+    let (again, _) = queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(again, Sending::Said(Ok("turn 2 queued".into())), "a retry");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"Send 7 2 next".to_string()), "{fx:?}");
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(
+        !fx.iter().any(|e| e.starts_with("Send")),
+        "sent once: {fx:?}"
+    );
+}
+
+#[test]
+fn a_queue_on_an_idle_worker_sends_at_once() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let (sending, fx) = drive.send_prompt(
+        7,
+        "w",
+        2,
+        "next",
+        None,
+        Some(&on_model("weak")),
+        When::Queue,
+    );
+    assert_eq!(sending, Sending::Later);
+    assert_eq!(shown(&fx), ["Send 7 2 next"]);
+}
+
+#[test]
+fn a_second_queued_turn_is_refused() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let (sending, _) = queue(&mut drive, &chat, 3, When::Queue);
+    assert_eq!(
+        sending,
+        Sending::Said(Err("turn 2 is queued already".into()))
+    );
+}
+
+/// **A steer stops the running turn**, and its turn goes once it has.
+#[test]
+fn a_steer_cancels_then_sends() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, fx) = queue(&mut drive, &chat, 2, When::Steer);
+    assert_eq!(
+        sending,
+        Sending::Said(Ok("turn 2 queued; turn 1 is being stopped".into()))
+    );
+    assert_eq!(fx, ["Cancel 7"]);
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(fx.contains(&"Send 7 2 next".to_string()), "{fx:?}");
+}
+
+#[test]
+fn a_queued_turn_with_a_model_is_refused() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    let (sending, _) = drive.send_prompt(
+        7,
+        "w",
+        2,
+        "next",
+        Some("strong".into()),
+        Some(&chat),
+        When::Queue,
+    );
+    assert_eq!(
+        sending,
+        Sending::Said(Err(
+            "a queued turn names no model: send it once the turn ends".into()
+        ))
+    );
+}
+
+/// **A queued turn that cannot go is told once**: the person took the
+/// worker, and the turn is dropped.
+#[test]
+fn a_queued_turn_dropped_is_told_once() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    // The person prompted it: theirs now.
+    let told = notes(&said_busy(&mut drive, 7, "c7", 2));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0]
+            .1
+            .ends_with("queued turn 2 was not sent: the person holds it now."),
+        "{told:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 2, true));
+    assert!(
+        !fx.iter()
+            .any(|e| e.starts_with("Send") || e.starts_with("Note")),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn a_queued_turn_refused_as_it_goes_is_told() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    said_over(&mut drive, 7, "c7", 1, true);
+    let fx = turn_sent(&mut drive, 7, 2, Some((Intake::Queued, 1)));
+    let told = notes(&fx);
+    assert!(
+        told[0]
+            .1
+            .ends_with("queued turn 2 was not sent: the prompt was not accepted."),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn send_prompt_queue_refused_while_the_person_holds_it() {
+    let mut drive = lead_on();
+    let mut chat = busy_worker(&mut drive);
+    chat.prompts_sent = 2;
+    let (sending, _) = queue(&mut drive, &chat, 2, When::Queue);
+    assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
+}
+
+#[test]
+fn a_queued_turn_of_a_lost_agent_is_dropped_and_told() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    let told = notes(&said_card(&mut drive, false, true));
+    assert!(
+        told.iter()
+            .any(|(_, text)| text.ends_with("queued turn 2 was not sent: its agent was lost.")),
+        "{told:?}"
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
 }

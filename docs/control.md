@@ -238,11 +238,16 @@ none of this holds for it. An outside program is never offered `open_worker`.
   caller's own worker gets the same refusal, so a lead learns nothing of others' sessions.
 - **`send_prompt`**, checked in order: refused once the person holds the worker; the same turn and
   text again answers `turn <n> already sent` and sends nothing; the same turn with other text, or
-  a lower turn, is refused; then refused, not queued, while a turn runs, while connecting or with
-  the link lost, in the composer's words. A `model` is picked after those checks, as the composer
+  a lower turn, is refused; then, while a turn runs, refused unless `when` is `queue` or `steer`;
+  refused while connecting or with the link lost, in the composer's words. A `model` is picked after those checks, as the composer
   picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
   runs, another `send_prompt` is refused (the same turn told it is waiting); the lead closing or
   being switched off refuses it, the turn checked again before it goes. The model stays for later turns.
+- **A queued turn** (`when = "queue"`) is answered `turn <n> queued` at once and sent as the
+  running turn ends; `steer` stops that turn first (refused while a card waits). One per worker,
+  naming no model; the same turn and text again answers the same, another is refused. Dropped,
+  and told in a note, when the person takes the worker, its agent is lost or it is refused as it
+  goes; dropped unsaid when the worker closes or the app restarts.
 - **`cancel_turn`** is refused while a card waits, while the person holds the worker, and with no
   turn running; it answers no card.
 - **`close_worker`** ends the session and its agent; the conversation and worktree stay; its project

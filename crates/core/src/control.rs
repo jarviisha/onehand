@@ -111,6 +111,8 @@ pub enum Call {
         /// The model the turn runs on, by the agent's own value, kept for
         /// the worker's next turns.
         model: Option<String>,
+        /// When it goes, while a turn runs.
+        when: turns::When,
     },
     CancelTurn {
         session: String,
@@ -447,6 +449,7 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                 .filter(|&n| n > 0)
                 .ok_or("`turn` must be a turn number, a whole number from 1")?,
             model: optional("model")?,
+            when: turns::When::parse(optional("when")?.as_deref())?,
         },
         "cancel_turn" => Call::CancelTurn {
             session: required("session")?,

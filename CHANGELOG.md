@@ -278,6 +278,8 @@ minor bump may break any of them.
   open that fails removes it again.
 - `close_worker` with `remove_worktree` removes the worktree cut for the worker and its merged
   branch; git keeps one with work in it, and the answer says what went.
+- `send_prompt` with `when = "queue"` keeps a lead's turn until the worker's running one ends;
+  `"steer"` stops that turn first. The lead is told in a note when a queued turn cannot go.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.
