@@ -151,6 +151,13 @@ pub(crate) fn window_closed(uids: Vec<u64>, cx: &mut App) {
     carry_later(fx, cx);
 }
 
+/// The person stopped session `uid`'s turn: so are the turns it handed its
+/// workers, once the pane that stopped it has let go.
+pub(crate) fn lead_stopped(uid: u64, cx: &mut App) {
+    let fx = drive().handle(onehand_core::control::drive::Input::LeadStopped { lead: uid });
+    carry_later(fx, cx);
+}
+
 /// Carry `fx` once whatever asked has let go of its entities: an open's
 /// failure closes a session and may drop a project.
 fn carry_later(fx: Vec<Effect>, cx: &mut App) {

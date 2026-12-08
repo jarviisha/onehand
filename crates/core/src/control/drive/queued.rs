@@ -48,6 +48,25 @@ impl ControlDrive {
         }
     }
 
+    /// The person stopped `lead`'s turn: each worker it holds drops the turn
+    /// queued for it, unsaid, and one whose turn runs with no card waiting
+    /// on a person is stopped too. A card is the person's to answer, so its
+    /// turn stays.
+    pub(super) fn lead_stopped(&mut self, lead: u64) -> Vec<Effect> {
+        let mut held: Vec<u64> = (self.workers.iter())
+            .filter(|(_, relation)| relation.lead == lead && !relation.person)
+            .map(|(uid, _)| *uid)
+            .collect();
+        held.sort_unstable();
+        held.into_iter()
+            .filter_map(|uid| {
+                self.queued.remove(&uid);
+                let waiting = self.told.get(&uid).is_some_and(|(waiting, _)| *waiting);
+                (self.workers[&uid].running && !waiting).then_some(Effect::Cancel { uid })
+            })
+            .collect()
+    }
+
     /// Worker `uid` reported: the person holding it or its agent lost drops
     /// its queued turn, told to its lead when listening; its turn over sends
     /// it.

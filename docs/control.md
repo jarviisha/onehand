@@ -258,6 +258,8 @@ none of this holds for it. An outside program is never offered `open_worker`.
   goes; dropped unsaid when the worker closes or the app restarts.
 - **`cancel_turn`** is refused while a card waits, while the person holds the worker, and with no
   turn running; it answers no card.
+- **The person's Stop on a lead** stops each worker it holds whose turn runs with no card waiting,
+  and drops its queued turn unsaid; a stop by a tool or a program reaches no worker.
 - **`close_worker`** ends the session and its agent; the conversation and worktree stay; its project
   goes when added for it and empty; folder and cap place freed. Refused while the person holds it,
   a card waits, or a turn runs (`cancel_turn` first). A worker already closed answers `closed` too.

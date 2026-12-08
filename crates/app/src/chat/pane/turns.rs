@@ -108,15 +108,17 @@ impl ChatPane {
     }
 
     pub(super) fn stop(&mut self, cx: &mut Context<Self>) {
-        if let Some(session) = self.session() {
-            Self::cancel(&session, cx);
+        if let Some(uid) = self.active {
+            self.stop_turn(uid, cx);
         }
     }
 
-    /// Stop session `uid`'s turn, from its row in the rail.
+    /// Stop session `uid`'s turn, from its row in the rail: the person's
+    /// stop, which stops the turns it handed its workers too.
     pub fn stop_turn(&mut self, uid: u64, cx: &mut Context<Self>) {
         if let Some(session) = self.session_of(uid).cloned() {
             Self::cancel(&session, cx);
+            crate::control::lead_stopped(uid, cx);
         }
     }
 

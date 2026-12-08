@@ -198,6 +198,9 @@ pub enum Input<'a> {
         tail: Option<String>,
         dir: Option<PathBuf>,
     },
+    /// The person stopped session `lead`'s turn: never said for a stop of
+    /// a tool's, or of a program's.
+    LeadStopped { lead: u64 },
 }
 
 /// What the front end carries out.
@@ -740,6 +743,7 @@ impl ControlDrive {
                 text,
                 went,
             } => self.turn_sent(uid, turn, &text, went),
+            Input::LeadStopped { lead } => self.lead_stopped(lead),
             Input::Conversation {
                 uid,
                 session_id,

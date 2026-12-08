@@ -2493,3 +2493,59 @@ fn a_lead_in_plan_opens_its_worker_in_plan() {
     let plan = |effect: &Effect| matches!(effect, Effect::Pick { pick: Pick::Mode(mode), .. } if mode == "plan");
     assert!(fx.iter().any(plan), "{:?}", shown(&fx));
 }
+
+/// **The person stopping a lead stops the turns it handed out**, and the
+/// turn it queued goes nowhere.
+#[test]
+fn a_lead_stopped_stops_its_workers() {
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    assert_eq!(
+        shown(&drive.handle(Input::LeadStopped { lead: 1 })),
+        ["Cancel 7"]
+    );
+    let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
+    assert!(!fx.iter().any(|e| e.starts_with("Send")), "dropped: {fx:?}");
+    assert!(
+        !fx.iter().any(|e| e.contains("queued turn")),
+        "unsaid: {fx:?}"
+    );
+}
+
+#[test]
+fn a_lead_stopped_stops_no_idle_worker_nor_anothers() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    said_over(&mut drive, 7, "c7", 1, true);
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+    said_busy(&mut drive, 7, "c7", 1);
+    assert!(drive.handle(Input::LeadStopped { lead: 2 }).is_empty());
+}
+
+#[test]
+fn a_worker_the_person_holds_is_not_stopped() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    said_busy(&mut drive, 7, "c7", 2);
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+}
+
+#[test]
+fn a_worker_waiting_on_a_card_is_not_stopped() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: true,
+        waiting: true,
+        lost: false,
+        asking: None,
+        tail: None,
+        dir: None,
+    });
+    assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+}

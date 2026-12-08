@@ -1065,3 +1065,39 @@ fn a_lead_answers_its_workers_question(cx: &mut TestAppContext) {
     drop(token);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// **The person stopping a lead stops its worker's turn.**
+#[gpui::test]
+fn a_lead_stopped_stops_its_workers_turn(cx: &mut TestAppContext) {
+    let dir = folder("worker-lead-stopped");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 911_030, cx);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let at = project.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, call) = open("project", &token);
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    let _requests = up(&mut worker_events);
+    until(cx, |_| answer.try_recv().unwrap().is_some());
+    let cancelled = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            super::session_of(worker, cx).is_some_and(|session| session.read(cx).chat().cancelled)
+        })
+    };
+    assert!(!cancelled(cx), "turn 1 runs");
+    cx.update(|_, cx| crate::control::lead_stopped(lead, cx));
+    until(cx, cancelled);
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}

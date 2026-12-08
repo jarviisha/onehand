@@ -284,6 +284,7 @@ minor bump may break any of them.
   which now says what the question asks and its choices. A permission stays the person's.
 - `open_worker` takes a `mode`, never one reaching past the lead's own; a worker opened without
   one is lowered to the lead's reach, so a lead in plan mode opens its workers in plan mode.
+- Stopping a lead's turn stops the turns it handed its workers, except one waiting on you.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.
