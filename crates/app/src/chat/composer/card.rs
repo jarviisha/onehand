@@ -325,7 +325,7 @@ impl Composer {
         });
         let branch = branch.map(|chip| self.opens_menu(Overlay::Branch, chip));
         let control = control_chip(session, cx);
-        let cards = super::cards_chip::cards_chip(session, cx);
+        let permissions = super::permissions_chip::permissions_chip(session, cx);
         let meters: Vec<_> = {
             let chat = &session.read(cx).chat();
             [chat.context_meter(), chat.limit_meter()]
@@ -338,7 +338,7 @@ impl Composer {
         if branch.is_none()
             && mode.is_none()
             && control.is_none()
-            && cards.is_none()
+            && permissions.is_none()
             && meters.is_empty()
         {
             return None;
@@ -347,14 +347,7 @@ impl Composer {
             true => div().v_flex().items_start().gap_2(),
             false => div().h_flex().items_center().justify_between().gap_2(),
         };
-        let cost = super::cards_chip::cards_cost(session, cx).map(|cost| {
-            div()
-                .px_1p5()
-                .text_xs()
-                .text_color(crate::theme::status_ink(cx).warning)
-                .child(cost)
-        });
-        let strip = Some(
+        Some(
             strip
                 .w_full()
                 // The card's own inset, so the branch lines up with the `+`
@@ -374,11 +367,9 @@ impl Composer {
                         .children(meters)
                         .children(mode)
                         // Last, at the strip's end, as on a project's page.
-                        .children(cards),
+                        .children(permissions),
                 ),
-        );
-        // What the level costs, under the strip, while it answers cards.
-        strip.map(|strip| div().v_flex().w_full().child(strip).children(cost))
+        )
     }
 }
 

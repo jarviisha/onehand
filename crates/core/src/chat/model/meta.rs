@@ -262,7 +262,7 @@ impl Chat {
                     })
                 })
                 .collect(),
-            cards: self.cards,
+            permissions: self.permissions,
             continued: self.continued.clone(),
         }
     }
@@ -273,8 +273,8 @@ impl Chat {
     }
 
     /// Take the level a saved conversation answered its cards at.
-    pub(super) fn take_prefs_cards(&mut self, prefs: &Prefs) {
-        self.cards = prefs.cards;
+    pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
+        self.permissions = prefs.permissions;
         self.continued = prefs.continued.clone();
     }
 

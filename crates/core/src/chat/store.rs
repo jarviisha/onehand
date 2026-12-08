@@ -165,14 +165,15 @@ pub struct Prefs {
     pub(crate) config: Vec<ConfigPick>,
     /// What the conversation answered of its cards by itself.
     #[serde(default, skip_serializing_if = "is_manual")]
-    pub(crate) cards: crate::chat::Cards,
+    #[serde(alias = "cards")]
+    pub(crate) permissions: crate::chat::Permissions,
     /// The conversation this one continued, by its title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) continued: Option<String>,
 }
 
-fn is_manual(cards: &crate::chat::Cards) -> bool {
-    *cards == crate::chat::Cards::Manual
+fn is_manual(level: &crate::chat::Permissions) -> bool {
+    *level == crate::chat::Permissions::Manual
 }
 
 /// One config-option pick (`id` → chosen `value`).

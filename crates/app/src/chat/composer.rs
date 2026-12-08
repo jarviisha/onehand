@@ -35,9 +35,9 @@ mod presentation;
 
 mod attachments;
 mod card;
-mod cards_chip;
 mod complete;
 mod page_card;
+mod permissions_chip;
 mod popup;
 pub(in crate::chat) use complete::{Lists, PageLists};
 mod rows;

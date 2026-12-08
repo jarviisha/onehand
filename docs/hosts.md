@@ -380,15 +380,13 @@ Code: `crates/host/src/hub.rs`, `crates/core/src/host/wire.rs`, `crates/app/src/
 A session left alone on a host does not stand still on a card: while a folder's switch is on, the
 host service answers every card its sessions park.
 
-- **One switch per host project, on by default:** its page's *Cards* chip at the end of the *Start
+- **One switch per host project, on by default:** its page's *Permissions* chip at the end of the *Start
   in* strip, *Bypass* or *Manual*. A host session has no chip of its own. The host keeps it per
   folder in `bypass.json` (folders switched off; unknown is on), so it holds while the laptop is
   away, through a service restart and for any laptop. An unreadable `bypass.json` is not taken for
   none: the host answers no card and refuses to change the switch, saying why in `host.log`, until
   a person mends it. The page draws no chip until read; a press shows at once, and a refusal puts it
   back with *Changing the switch on <host> failed: …*.
-- **What it costs is said under the strip while on:** an agent can do anything the host's user can
-  there, `git push` and deleting included. Deliberate: a host is a machine apart.
 - **A permission is allowed** with its narrowest grant, *allow once* before *allow always*; one
   with no grant waits for a person.
 - **A question is answered, never picked for:** each free-text box gets *Nobody is watching this

@@ -32,7 +32,7 @@ pub const SAVE_DEBOUNCE: Duration = crate::workspace::drive::SAVE_DEBOUNCE;
 pub enum Thing {
     Name,
     Check,
-    Cards,
+    Permissions,
     Builds,
     Routes,
     BuildsOn,
@@ -47,7 +47,7 @@ pub enum Thing {
 pub enum Value {
     Name(String),
     Check(Option<String>),
-    Cards(crate::chat::Cards),
+    Permissions(crate::chat::Permissions),
     Builds(Vec<BuildHost>),
     Routes(Vec<RoutedCommand>),
     BuildsOn(Option<HostName>),
@@ -416,19 +416,23 @@ impl ProjectsDrive {
 
     /// Set what a session sent from project `id`'s page answers of its cards.
     #[must_use = "its effects are to be carried"]
-    pub fn set_cards(&mut self, id: &ProjectId, cards: crate::chat::Cards) -> Vec<Effect> {
+    pub fn set_permissions(
+        &mut self,
+        id: &ProjectId,
+        level: crate::chat::Permissions,
+    ) -> Vec<Effect> {
         let Some(project) = self.projects.get_mut(id) else {
             return Vec::new();
         };
-        if project.cards == cards {
+        if project.permissions == level {
             return Vec::new();
         }
-        let before = std::mem::replace(&mut project.cards, cards);
+        let before = std::mem::replace(&mut project.permissions, level);
         self.change(
             id,
-            Thing::Cards,
-            Value::Cards(before),
-            Value::Cards(cards),
+            Thing::Permissions,
+            Value::Permissions(before),
+            Value::Permissions(level),
             true,
         )
     }
@@ -704,9 +708,9 @@ impl ProjectsDrive {
                     project.builds_on = host;
                 }
             }
-            Value::Cards(cards) => {
+            Value::Permissions(level) => {
                 if let Some(project) = self.projects.get_mut(id) {
-                    project.cards = cards;
+                    project.permissions = level;
                 }
             }
             Value::WorktreeParent(parent) => {

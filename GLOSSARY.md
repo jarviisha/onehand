@@ -391,13 +391,13 @@ only what it lacks. The host's journal stays the truth: a copy that disagrees is
 again.
 _Avoid_: cache, backup, mirror (that is an offloaded project's folder)
 
-**Cards**:
+**Permissions**:
 What a session answers of its agent's cards by itself: *Manual* (every card waits for the person),
 *Allow edits* (a permission to read or edit files is allowed with its narrowest grant; the rest
 waits), *Bypass* (every card answered as a permission bypass answers it). A project keeps a
 default, which only a session the person sends from its page starts on; every other session starts
 on *Manual*, and each session's own level is kept with its conversation.
-_Avoid_: approval (a workflow step's), auto-approve
+_Avoid_: Cards, approval (a workflow step's), auto-approve
 
 **Continue in a new session**:
 Carrying a past conversation into a new session, with its agent or another: the conversation is
@@ -406,7 +406,7 @@ written as a *hand-off* file the new session's agent is pointed at in its first 
 _Avoid_: resume (which reopens the same conversation with its own agent)
 
 **Permission bypass**:
-A host project's switch, on by default and drawn as its page's *Cards* chip at *Bypass*, under which the host service answers every card its
+A host project's switch, on by default and drawn as its page's *Permissions* chip at *Bypass*, under which the host service answers every card its
 sessions park: a permission is allowed, and a question is told to decide on its own and say what
 it chose. Kept on the host, so it holds while the laptop is away.
 _Avoid_: auto-approve, YOLO mode

@@ -90,7 +90,7 @@ pub struct PageSend {
     /// What was staged to go with the first prompt.
     pub staged: Vec<onehand_core::attachment::StagedAttachment>,
     /// What the session answers of its cards by itself.
-    pub cards: onehand_core::chat::Cards,
+    pub permissions: onehand_core::chat::Permissions,
     /// The past conversation it continues, when it continues one.
     pub continuing: Option<Continuing>,
 }

@@ -410,9 +410,9 @@ pub(crate) fn set_worktree_parent(of: &Path, parent: Option<PathBuf>, cx: &mut A
 }
 
 /// Answer the cards of a session sent from the page of the project holding
-/// `of` at `cards`.
-pub(crate) fn set_cards(of: &Path, cards: onehand_core::chat::Cards, cx: &mut App) {
-    change_of(of, cx, |drive, id| drive.set_cards(id, cards));
+/// `of` at `level`.
+pub(crate) fn set_permissions(of: &Path, level: onehand_core::chat::Permissions, cx: &mut App) {
+    change_of(of, cx, |drive, id| drive.set_permissions(id, level));
 }
 
 /// The folder new worktrees of the project holding `of` go in; none for
