@@ -60,8 +60,8 @@ type MenuBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 pub enum Overlay {
     /// The `@`/`/` candidate list.
     Completion,
-    /// The session mode's choices.
-    Mode,
+    /// The session's permission levels.
+    Permissions,
     /// The model and every other agent-advertised config choice, effort
     /// aside, in one directly selectable list.
     Options,
@@ -417,7 +417,7 @@ impl Composer {
             }
             Some(
                 picker @ (Overlay::Fast
-                | Overlay::Mode
+                | Overlay::Permissions
                 | Overlay::Options
                 | Overlay::Effort
                 | Overlay::Add

@@ -771,12 +771,10 @@ fn a_page_pick_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             pane.press_send(window, cx);
         })
     });
+    // The agent's own mode is no page's to send: the level and Plan are.
     assert_eq!(
         heard.borrow().as_slice(),
-        [vec![
-            ("model".to_string(), "sonnet".to_string()),
-            ("mode".to_string(), "plan".to_string())
-        ]]
+        [vec![("model".to_string(), "sonnet".to_string())]]
     );
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -833,11 +831,9 @@ fn what_a_chip_shows_goes_with_the_send(cx: &mut gpui::TestAppContext) {
             pane.press_send(window, cx);
         })
     });
-    // The alias the agent had in force is no choice of its own: not sent.
-    assert_eq!(
-        heard.borrow().as_slice(),
-        [vec![("mode".to_string(), "plan".to_string())]]
-    );
+    // The alias the agent had in force is no choice of its own, and its own
+    // mode no page's to send: nothing is.
+    assert_eq!(heard.borrow().as_slice(), [Picks::new()]);
     let _ = std::fs::remove_dir_all(dir);
 }
 

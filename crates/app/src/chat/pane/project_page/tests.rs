@@ -43,7 +43,12 @@ fn page_with<'a>(
     let home = std::fs::canonicalize(home).unwrap();
     let mut ws = Workspace::seeded("/tmp");
     ws.layout.rail_w = PanelLayout::RAIL_MIN;
-    let (handle, shell, cx) = shell_on(cx, dir.join("tasks"), vec![nowhere()], ws);
+    // A preset's agent, so the page offers its Plan switch.
+    let agent = onehand_core::config::AgentSpec {
+        preset: Some(onehand_core::config::Preset::ClaudeCode.into()),
+        ..nowhere()
+    };
+    let (handle, shell, cx) = shell_on(cx, dir.join("tasks"), vec![agent], ws);
     let project = Project::new(ProjectId::mint(seed), None, home.clone());
     keep_projects(handle, &shell, vec![project.clone()], cx);
     for (i, title) in titles.iter().enumerate() {
@@ -369,9 +374,16 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
                 "{part} runs under Send at {zoom}%: {at:?} {send:?}"
             );
         }
-        for part in ["page-start-in", "page-permissions"] {
+        for part in ["page-start-in", "page-plan", "page-permissions"] {
             assert_inside(bounds(cx, part), column, &format!("{part} at {zoom}%"));
         }
+        assert!(
+            same(
+                bounds(cx, "page-plan").top(),
+                bounds(cx, "page-permissions").top()
+            ),
+            "Plan leaves the strip's line at {zoom}%"
+        );
         // With no branch field the strip keeps one line.
         assert!(
             same(

@@ -16,7 +16,6 @@ use std::rc::Rc;
 mod host;
 mod no_agent;
 pub(super) use host::focus_rows as host_rows;
-pub(super) use host::host_level;
 mod offload_box;
 mod worktrees_box;
 

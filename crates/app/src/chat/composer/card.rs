@@ -1,5 +1,5 @@
 use super::attachments::chip;
-use super::presentation::{effort_action, fast_action, fast_toggle, mode_action, options_action};
+use super::presentation::{effort_action, fast_action, fast_toggle, options_action};
 use super::rows::OPTION_MAX_W;
 use super::{Composer, ComposerEvent, Lists, Overlay};
 use crate::chat::session::ChatSession;
@@ -113,7 +113,7 @@ impl Composer {
             .key_context("ChatComposerCard")
             .on_action({
                 let session = session.clone();
-                move |_: &crate::shell::CycleMode, _, cx| {
+                move |_: &crate::shell::CyclePermissions, _, cx| {
                     session.update(cx, |session, cx| {
                         session.drive(cx, |chat, _| chat.cycle_permissions());
                     });
@@ -284,8 +284,9 @@ impl Composer {
         )
     }
 
-    /// The bare strip under the card: the branch at the left, the permission
-    /// mode at the right; below [`COMPOSER_SPLIT`] the branch over the mode.
+    /// The bare strip under the card: the branch at the left, Plan and the
+    /// permission level at the right; below [`COMPOSER_SPLIT`] the branch over
+    /// them.
     ///
     /// **Outside the card, and with no chrome of its own.** The card is the
     /// message being written; these two are standing state about the project
@@ -301,11 +302,6 @@ impl Composer {
         narrow: bool,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let mode_open = self.overlay == Some(Overlay::Mode);
-        let mode = mode_action(session, cx).map(|label| {
-            let chip = mode_action_chip(label, mode_open, session, cx);
-            self.opens_menu(Overlay::Mode, chip)
-        });
         let branch_open = self.overlay == Some(Overlay::Branch);
         let branch = git.map(|line| {
             let session = session.clone();
@@ -325,7 +321,10 @@ impl Composer {
         });
         let branch = branch.map(|chip| self.opens_menu(Overlay::Branch, chip));
         let control = control_chip(session, cx);
-        let permissions = super::permissions_chip::permissions_chip(session, cx);
+        let permissions_open = self.overlay == Some(Overlay::Permissions);
+        let permissions = super::permissions_chip::permissions_chip(session, permissions_open, cx)
+            .map(|chip| self.opens_menu(Overlay::Permissions, chip));
+        let plan = super::permissions_chip::plan_chip(session, cx);
         let meters: Vec<_> = {
             let chat = &session.read(cx).chat();
             [chat.context_meter(), chat.limit_meter()]
@@ -336,7 +335,7 @@ impl Composer {
         .map(|(i, meter)| meter_view(i, meter, cx))
         .collect();
         if branch.is_none()
-            && mode.is_none()
+            && plan.is_none()
             && control.is_none()
             && permissions.is_none()
             && meters.is_empty()
@@ -362,10 +361,10 @@ impl Composer {
                         .gap_2()
                         .min_w_0()
                         .children(control)
-                        // Left of the mode: standing state about the session
-                        // beside the one setting it runs under.
+                        // Left of the level: standing state about the session
+                        // beside the settings it runs under.
                         .children(meters)
-                        .children(mode)
+                        .children(plan)
                         // Last, at the strip's end, as on a project's page.
                         .children(permissions),
                 ),
@@ -407,36 +406,6 @@ pub(in crate::chat) fn status_chip(
 /// rather than pushing the chip's caret out of its box.
 pub(super) fn chip_text(text: impl Into<SharedString>) -> gpui::Div {
     div().min_w_0().truncate().child(text.into())
-}
-
-/// The permission mode's picker: its mark and the value in force, then the
-/// caret every picker here carries.
-fn mode_action_chip(
-    label: SharedString,
-    open: bool,
-    session: &Entity<ChatSession>,
-    cx: &mut Context<Composer>,
-) -> impl IntoElement + use<> {
-    let session = session.clone();
-    chip("mode-selector", open, cx)
-        .max_w(OPTION_MAX_W)
-        .flex_shrink_1()
-        .min_w_0()
-        .accessibility_label(format!("Mode: {label}"))
-        .child(onehand_ui::glyph(onehand_ui::Icon::Shield).beside_chrome())
-        .child(chip_text(label))
-        .dropdown_caret(true)
-        // The mode has a key that steps through it, which its tooltip says.
-        .when(!open, |chip| {
-            chip.tooltip_with_action(
-                "Choose what the agent may do without asking",
-                &crate::shell::CycleMode,
-                None,
-            )
-        })
-        .on_click(cx.listener(move |composer: &mut Composer, _, window, cx| {
-            composer.toggle_picker(Overlay::Mode, &session, window, cx);
-        }))
 }
 
 /// That this session's agent can use onehand's tools, at a glance, while it

@@ -67,7 +67,7 @@ pub(super) fn page_menu(
 pub(super) struct PageDraft {
     text: Draft,
     agent: Option<SharedString>,
-    /// What is picked of the agent's offer, by group (`mode` for the mode).
+    /// What is picked of the agent's offer, by config option id.
     picks: Vec<(String, String)>,
     start: StartIn,
     branch: String,
@@ -431,7 +431,7 @@ impl ChatPane {
 
     /// The agent the page on screen starts its session with: the one picked
     /// while it is configured, else the first.
-    fn page_agent(&self, root: &Path, cx: &App) -> Option<SharedString> {
+    pub(super) fn page_agent(&self, root: &Path, cx: &App) -> Option<SharedString> {
         let agents = &crate::state::Shared::global(cx).settings.agents;
         let picked = self
             .page_drafts
@@ -538,7 +538,9 @@ impl ChatPane {
                         .child(text_input(&self.page_branch, cx).locked(locked)),
                 )
             });
-        let strip = strip.children(self.page_permissions_chip(root, cx));
+        let strip = strip
+            .children(self.page_plan_chip(root, cx))
+            .children(self.page_permissions_chip(root, cx));
         div()
             .v_flex()
             .gap_2()

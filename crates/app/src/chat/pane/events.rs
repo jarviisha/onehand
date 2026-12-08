@@ -85,7 +85,7 @@ pub struct PageSend {
     pub start: StartIn,
     /// The new worktree's branch, when one is to be cut.
     pub branch: Option<String>,
-    /// What was picked of the agent's offer, by group (`mode` for the mode).
+    /// What was picked of the agent's offer, by config option id.
     pub picks: Vec<(String, String)>,
     /// What was staged to go with the first prompt.
     pub staged: Vec<onehand_core::attachment::StagedAttachment>,

@@ -57,7 +57,8 @@ pub(super) enum Pick {
     /// text — a row reading `composer.rs` inserts a whole path, and a folder
     /// row inserts a trailing slash that appears nowhere in its own label.
     Complete(SharedString),
-    Mode(String),
+    /// A permission level for the session.
+    Level(onehand_core::chat::Permissions),
     Config {
         config_id: String,
         value: String,
@@ -84,8 +85,10 @@ pub(super) enum Act {
     Options,
     /// The effort the model runs at, where it has a chip of its own.
     Effort,
-    /// The session mode.
-    Mode,
+    /// What the agent may do without asking.
+    Permissions,
+    /// Whether the agent plans before it changes anything, flipped.
+    Plan,
     /// The one config group promoted to a chip of its own.
     Fast,
     /// The system file picker, for staging an attachment.
@@ -114,9 +117,10 @@ impl Act {
         match self {
             Self::Options => Some(super::Overlay::Options),
             Self::Effort => Some(super::Overlay::Effort),
-            Self::Mode => Some(super::Overlay::Mode),
+            Self::Permissions => Some(super::Overlay::Permissions),
             Self::Fast => Some(super::Overlay::Fast),
-            Self::Attach
+            Self::Plan
+            | Self::Attach
             | Self::Mention
             | Self::Command
             | Self::Workflow
@@ -134,23 +138,10 @@ impl Default for Pick {
     }
 }
 
-/// The mode in force, as the chip says it.
-///
-/// The value alone, without the setting's own name in front of it: the row has
-/// four controls competing for a narrow panel's last inch, and `Mode · ` is
-/// five characters of a word the chip's tooltip already carries. What is left
-/// is the only part that ever changes.
-pub(super) fn mode_action(session: &Entity<ChatSession>, cx: &App) -> Option<SharedString> {
-    let chat = &session.read(cx).chat();
-    (!chat.modes.is_empty()).then(|| {
-        chat.current_mode
-            .as_ref()
-            .and_then(|id| chat.modes.iter().find(|mode| &mode.id == id))
-            .map(|mode| SharedString::from(mode.name.clone()))
-            // Nothing picked yet, so the setting names itself rather than
-            // leaving a chip with no word in it at all.
-            .unwrap_or_else(|| SharedString::from("Mode"))
-    })
+/// Whether the session has a *Permissions* list: not on a host's, whose host
+/// answers per folder.
+pub(super) fn permissions_offered(session: &Entity<ChatSession>, cx: &App) -> bool {
+    !session.read(cx).on_host
 }
 
 /// The one agent-advertised group this app gives a chip and a menu of its own,
@@ -402,22 +393,24 @@ pub(super) fn branch_rows() -> Vec<Row> {
     .collect()
 }
 
-pub(super) fn mode_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
+/// The session's levels, the one in force checked. A level the agent's mode
+/// does not carry says on its row what it runs at instead.
+pub(super) fn permissions_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
     let chat = &session.read(cx).chat();
-    chat.modes
-        .iter()
+    let level = chat.permissions();
+    let note = chat.level_note();
+    onehand_core::chat::Permissions::ALL
+        .into_iter()
         .enumerate()
-        .map(|(i, mode)| Row {
-            label: SharedString::from(mode.name.clone()),
-            detail: None,
-            checked: chat.current_mode.as_ref() == Some(&mode.id),
-            pick: Pick::Mode(mode.id.clone()),
-            // Headed like the other list even though there is only ever one
-            // group here. The two open from chips a finger-width apart and are
-            // read as one pair of controls; a heading on one of them and not
-            // the other is a difference that says something, and there is
-            // nothing here for it to say.
-            group: (i == 0).then(|| SharedString::from("Mode")),
+        .map(|(i, choice)| Row {
+            label: SharedString::from(choice.label()),
+            detail: Some(SharedString::from(match (&note, choice == level) {
+                (Some(note), true) => note.clone(),
+                _ => choice.about().to_string(),
+            })),
+            checked: choice == level,
+            pick: Pick::Level(choice),
+            group: (i == 0).then(|| SharedString::from("Permissions, this session only")),
             ..Row::default()
         })
         .collect()
