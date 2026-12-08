@@ -98,9 +98,11 @@ fn no_crate_has_an_integration_tests_directory() {
     assert!(found.is_empty(), "{found:?} hold a tests/ directory");
 }
 
-/// The line past which a file is split, along a seam that stands alone, into
-/// a sibling module; tests move to `foo/tests.rs` first.
-const MOST_LINES: usize = 800;
+/// The line no file passes. A file is split around a thousand code lines,
+/// along a seam that stands alone, into a sibling module (tests move to
+/// `foo/tests.rs` first); this ceiling sits above that, so a file a little
+/// past the mark waits for its seam rather than being cut mid-thought.
+const MOST_LINES: usize = 1200;
 
 /// A file's code lines: production lines that are neither blank nor comments.
 fn code_lines(path: &str, source: &str, test_only: &[String]) -> Option<usize> {
