@@ -30,7 +30,7 @@ pub use items::{
     Thought, ToolItem, TranscriptItemId, TurnAnswer, TurnEnding, UserMsg, MAX_TERM_BYTES,
 };
 pub(crate) use meta::summarize_title;
-pub use meta::{Selector, SelectorChoice, MODE_SELECTOR};
+pub use meta::{Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR};
 pub use permissions::Permissions;
 pub use subagent::{Standing, SubagentItem, SubagentState};
 pub use turn::{draft_blocker, QueuedPrompt, SubmitBlock, TurnActivity};
@@ -200,17 +200,29 @@ pub struct Chat {
     /// refusal while a newer pick waits is superseded by it, so only the
     /// newest pick's refusal puts back what is shown.
     picks_out: HashMap<String, u32>,
-    /// The mode + config picks a *resumed* conversation was last using, armed
-    /// from the archive on load and replayed once the adapter reconnects
-    /// (`reapply_prefs`). The adapter rebuilds effort/agent from static settings
-    /// on `session/load`, so without this a reopened session loses them.
-    pub(crate) pending_mode: Option<String>,
+    /// The config picks a *resumed* conversation was last using, armed from
+    /// the archive on load and replayed once the adapter reconnects
+    /// (`reapply_prefs`). The adapter rebuilds effort/agent from static
+    /// settings on `session/load`, so without this a reopened session loses
+    /// them. The mode is the level's, not replayed.
     pub(crate) pending_config: Vec<(String, String)>,
     /// What a person picked for a fresh session before it connected, by
     /// group (`mode` for the mode): set once it does.
     start_picks: Vec<(String, String)>,
-    /// What this session answers of its cards by itself.
+    /// What this session answers of its cards by itself, and the agent's own
+    /// mode it puts the agent in.
     permissions: permissions::Permissions,
+    /// Whether the agent plans before it changes anything.
+    plan: bool,
+    /// The agent's own modes the levels map to; none for an agent no preset
+    /// describes, which is left in its own mode.
+    native: Option<&'static crate::config::Native>,
+    /// A host answers this session's cards, not onehand.
+    host_answers: bool,
+    /// The mode last sent for the level, until the agent answers it.
+    native_sent: Option<String>,
+    /// Modes the agent refused for a level: not asked for again.
+    refused_modes: Vec<String>,
     /// The conversation this one continued, by its title.
     continued: Option<String>,
     /// Files staged with 📎 to send with the next prompt.

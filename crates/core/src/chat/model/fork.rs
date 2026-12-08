@@ -92,7 +92,6 @@ impl Chat {
     pub(crate) fn adopt_fork(&mut self, seed: ForkSeed) {
         self.custom_title = Some(seed.title);
         self.arm_prefs(
-            seed.prefs.mode,
             seed.prefs
                 .config
                 .into_iter()

@@ -188,6 +188,12 @@ pub(crate) fn summarize_title(text: &str) -> Option<String> {
 /// not a thing worth writing down anywhere.
 pub const MODE_SELECTOR: &str = "mode";
 
+/// The id [`Chat::selectors`] gives the permission level.
+pub const PERMISSIONS_SELECTOR: &str = "permissions";
+
+/// The id [`Chat::selectors`] gives the plan switch.
+pub const PLAN_SELECTOR: &str = "plan";
+
 /// One picker the agent offers, mode and config options alike.
 ///
 /// Flattened out of the two shapes the protocol keeps apart, for callers that
@@ -251,7 +257,7 @@ impl Chat {
     /// The mode and config picks this conversation is currently on.
     pub(super) fn prefs(&self) -> Prefs {
         Prefs {
-            mode: self.current_mode.clone(),
+            mode: None,
             config: self
                 .config_options
                 .iter()
@@ -263,6 +269,7 @@ impl Chat {
                 })
                 .collect(),
             permissions: self.permissions,
+            plan: self.plan,
             continued: self.continued.clone(),
         }
     }
@@ -275,6 +282,13 @@ impl Chat {
     /// Take the level a saved conversation answered its cards at.
     pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
         self.permissions = prefs.permissions;
+        self.plan = prefs.plan;
+        // An earlier build kept the agent's own mode, not a level.
+        match prefs.mode.as_deref().map(crate::config::read_mode_id) {
+            Some(crate::config::ModeId::Level(level)) => self.permissions = level,
+            Some(crate::config::ModeId::Plan) => self.plan = true,
+            Some(crate::config::ModeId::Raw(_)) | None => {}
+        }
         self.continued = prefs.continued.clone();
     }
 
@@ -345,20 +359,31 @@ impl Chat {
     /// on the way in — the session's own `modes` field is the one that is
     /// honoured.
     pub fn selectors(&self) -> Vec<Selector> {
-        let mode = (!self.modes.is_empty()).then(|| Selector {
-            id: MODE_SELECTOR.to_string(),
-            name: "Mode".to_string(),
-            current: self.current_mode.clone(),
-            choices: self
-                .modes
+        let level = Selector {
+            id: PERMISSIONS_SELECTOR.to_string(),
+            name: "Permissions".to_string(),
+            current: Some(self.permissions().id().to_string()),
+            choices: super::Permissions::ALL
                 .iter()
-                .map(|mode| SelectorChoice {
-                    value: mode.id.clone(),
-                    label: mode.name.clone(),
+                .map(|level| SelectorChoice {
+                    value: level.id().to_string(),
+                    label: level.label().to_string(),
                 })
                 .collect(),
+        };
+        let plan = self.has_plan().then(|| Selector {
+            id: PLAN_SELECTOR.to_string(),
+            name: "Plan".to_string(),
+            current: Some(if self.plan() { "on" } else { "off" }.to_string()),
+            choices: [("off", "Off"), ("on", "On")]
+                .map(|(value, label)| SelectorChoice {
+                    value: value.to_string(),
+                    label: label.to_string(),
+                })
+                .to_vec(),
         });
-        mode.into_iter()
+        std::iter::once(level)
+            .chain(plan)
             .chain(self.config_options.iter().map(|option| {
                 Selector {
                     id: option.id.clone(),
@@ -483,10 +508,12 @@ impl Chat {
     pub(crate) fn choose(&mut self, group: &str, choice: usize) -> Option<String> {
         let selector = self.selectors().into_iter().find(|s| s.id == group)?;
         let picked = selector.choices.get(choice)?.clone();
-        if group == MODE_SELECTOR {
-            self.set_mode(&picked.value);
-        } else {
-            self.set_config_option(group, &picked.value);
+        match group {
+            PERMISSIONS_SELECTOR => {
+                self.set_permissions(super::Permissions::from_id(&picked.value)?)
+            }
+            PLAN_SELECTOR => self.set_plan(picked.value == "on"),
+            _ => self.set_config_option(group, &picked.value),
         }
         Some(format!("{} → {}", selector.name, picked.label))
     }
@@ -528,25 +555,6 @@ impl Chat {
         }
     }
 
-    /// Step to the mode after the one in force, wrapping at the end.
-    ///
-    /// A mode the list no longer holds — or none at all — steps to the first,
-    /// so the key always lands somewhere the picker can show. `None` when the
-    /// agent advertises fewer than two modes, since there is nowhere to go.
-    pub(crate) fn cycle_mode(&mut self) -> Option<&str> {
-        if self.modes.len() < 2 {
-            return None;
-        }
-        let at = self
-            .current_mode
-            .as_ref()
-            .and_then(|id| self.modes.iter().position(|mode| &mode.id == id))
-            .map_or(0, |at| (at + 1) % self.modes.len());
-        let id = self.modes[at].id.clone();
-        self.set_mode(&id);
-        self.current_mode.as_deref()
-    }
-
     /// Pick a config option (model / effort / sub-agent), same contract as
     /// [`Self::set_mode`].
     pub(crate) fn set_config_option(&mut self, config_id: &str, value: &str) {
@@ -568,11 +576,10 @@ impl Chat {
         }
     }
 
-    /// Arm the mode + config picks to replay once this resumed session
-    /// reconnects (`Connected { resumed: true }` → [`Self::reapply_prefs`]).
-    /// Set right after [`Self::load_history`] from the archive's `prefs`.
-    pub(crate) fn arm_prefs(&mut self, mode: Option<String>, config: Vec<(String, String)>) {
-        self.pending_mode = mode;
+    /// Arm the config picks to replay once this resumed session reconnects
+    /// (`Connected { resumed: true }` → [`Self::reapply_prefs`]). Set right
+    /// after [`Self::load_history`] from the archive's `prefs`.
+    pub(crate) fn arm_prefs(&mut self, config: Vec<(String, String)>) {
         self.pending_config = config;
     }
 
@@ -594,16 +601,6 @@ impl Chat {
         };
         picks.sort_by_key(|(group, _)| !is_model(group));
         for (group, value) in picks {
-            if group == super::MODE_SELECTOR {
-                match self.modes.iter().any(|m| m.id == value) {
-                    true if self.current_mode.as_deref() != Some(value.as_str()) => {
-                        self.set_mode(&value)
-                    }
-                    true => {}
-                    false => self.not_offered("Mode", &value),
-                }
-                continue;
-            }
             let found = self.config_options.iter().find(|o| o.id == group);
             match found {
                 Some(o) if o.choices.iter().any(|c| c.value == value) => {
@@ -637,13 +634,6 @@ impl Chat {
     pub(super) fn reapply_prefs(&mut self) {
         if self.tx.is_none() {
             return;
-        }
-        if let Some(mode) = self.pending_mode.take() {
-            if self.current_mode.as_deref() != Some(mode.as_str())
-                && self.modes.iter().any(|m| m.id == mode)
-            {
-                self.set_mode(&mode);
-            }
         }
         for (id, value) in std::mem::take(&mut self.pending_config) {
             if id.eq_ignore_ascii_case("model") {

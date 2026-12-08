@@ -1357,23 +1357,17 @@ fn a_tail_is_cut_by_characters_and_not_by_bytes() {
     assert!(source.ends_with(tail.trim_start_matches('…')));
 }
 
-/// Mode and config options are two shapes in the protocol and two controls
-/// on the composer; to anything describing them from outside they are one
-/// question. Mode leads, and takes the reserved id.
+/// The level, the plan and the config options are one question to anything
+/// describing them from outside. The level leads and takes the reserved id;
+/// the plan follows where the agent has one; the agent's own modes are not
+/// offered.
 #[test]
-fn selectors_flatten_the_mode_and_the_config_groups() {
+fn selectors_list_the_level_the_plan_and_the_config_groups() {
     let mut chat = Chat::default();
-    chat.modes = vec![
-        Mode {
-            id: "default".into(),
-            name: "Default".into(),
-        },
-        Mode {
-            id: "plan".into(),
-            name: "Plan".into(),
-        },
-    ];
-    chat.current_mode = Some("plan".into());
+    chat.modes = vec![Mode {
+        id: "default".into(),
+        name: "Default".into(),
+    }];
     chat.config_options = vec![ConfigOption {
         id: "effort".into(),
         name: "Effort".into(),
@@ -1385,53 +1379,27 @@ fn selectors_flatten_the_mode_and_the_config_groups() {
             description: None,
         }],
     }];
-
-    let found = chat.selectors();
-    assert_eq!(found.len(), 2);
-    assert_eq!(found[0].id, MODE_SELECTOR);
-    assert_eq!(found[0].name, "Mode");
-    assert_eq!(found[0].current.as_deref(), Some("plan"));
-    assert_eq!(found[1].id, "effort");
-
-    // A session that offers no modes shows no mode picker, rather than an
-    // empty one.
-    chat.modes.clear();
-    assert_eq!(chat.selectors().len(), 1);
-}
-
-/// The mode key walks the list and wraps; a mode the list no longer holds
-/// lands on the first, and a single mode is nowhere to go.
-#[test]
-fn cycle_mode_wraps_and_recovers() {
-    let mode = |id: &str| Mode {
-        id: id.into(),
-        name: id.into(),
+    let ids = |chat: &Chat| {
+        chat.selectors()
+            .into_iter()
+            .map(|s| s.id)
+            .collect::<Vec<_>>()
     };
-    let mut chat = Chat::default();
-    chat.modes = vec![mode("default"), mode("plan"), mode("auto")];
-    chat.current_mode = Some("plan".into());
-    assert_eq!(chat.cycle_mode(), Some("auto"));
-    assert_eq!(chat.cycle_mode(), Some("default"));
-
-    chat.current_mode = Some("gone".into());
-    assert_eq!(chat.cycle_mode(), Some("default"));
-
-    chat.modes.truncate(1);
-    assert_eq!(chat.cycle_mode(), None);
+    assert_eq!(ids(&chat), [PERMISSIONS_SELECTOR, "effort"]);
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    assert_eq!(ids(&chat), [PERMISSIONS_SELECTOR, PLAN_SELECTOR, "effort"]);
+    let level = &chat.selectors()[0];
+    assert_eq!(level.current.as_deref(), Some("manual"));
+    assert_eq!(level.choices.len(), 4);
 }
 
-/// The two halves go down different paths -- mode is a first-class field of
-/// the protocol and the rest are a config group -- and picking the wrong one
-/// sends a request the adapter has no reading for.
+/// Choosing a level sets it, the plan switches it, and a config group goes
+/// down its own path.
 #[test]
 fn choosing_sends_the_request_the_picker_belongs_to() {
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
     let mut chat = Chat::default();
     chat.tx = Some(tx);
-    chat.modes = vec![Mode {
-        id: "plan".into(),
-        name: "Plan".into(),
-    }];
     chat.config_options = vec![ConfigOption {
         id: "effort".into(),
         name: "Effort".into(),
@@ -1445,11 +1413,10 @@ fn choosing_sends_the_request_the_picker_belongs_to() {
     }];
 
     assert_eq!(
-        chat.choose(MODE_SELECTOR, 0).as_deref(),
-        Some("Mode → Plan")
+        chat.choose(PERMISSIONS_SELECTOR, 3).as_deref(),
+        Some("Permissions → Bypass")
     );
-    assert!(matches!(recv(&mut chat), Ok(AcpRequest::SetMode(m)) if m == "plan"));
-    assert_eq!(chat.current_mode.as_deref(), Some("plan"));
+    assert_eq!(chat.permissions(), crate::chat::Permissions::Bypass);
 
     assert_eq!(
         chat.choose("effort", 0).as_deref(),
@@ -1476,7 +1443,7 @@ fn choosing_something_that_is_not_there_changes_nothing() {
         name: "Plan".into(),
     }];
 
-    assert_eq!(chat.choose(MODE_SELECTOR, 9), None, "no such choice");
+    assert_eq!(chat.choose(PERMISSIONS_SELECTOR, 9), None, "no such choice");
     assert_eq!(chat.choose("model", 0), None, "no such group");
     assert_eq!(chat.current_mode, None);
     assert!(recv(&mut chat).is_err(), "nothing may reach the adapter");
@@ -1666,7 +1633,10 @@ fn resuming_adopts_transcript_title_prefs_and_date() {
 
     assert_eq!(chat.session_id.as_deref(), Some("sess-9"));
     assert_eq!(chat.custom_title.as_deref(), Some("Ship the parser"));
-    assert_eq!(chat.pending_mode.as_deref(), Some("plan"));
+    assert!(
+        chat.plan(),
+        "an earlier build's plan mode resumes as the plan"
+    );
     assert_eq!(
         chat.pending_config,
         vec![("effort".to_string(), "high".to_string())]
@@ -1832,28 +1802,22 @@ fn chat_with_tx() -> (Chat, tokio::sync::mpsc::UnboundedReceiver<AcpRequest>) {
 }
 
 #[test]
-fn resume_replays_mode_and_effort_but_never_model() {
+fn resume_replays_effort_but_never_model() {
     let (mut chat, _rx) = chat_with_tx();
-    chat.arm_prefs(
-        Some("plan".into()),
-        vec![
-            ("effort".into(), "high".into()),
-            // The archive recorded the picker alias; on resume the option's
-            // current is the verbatim live id — a naive diff would re-push
-            // it, which is exactly what we must NOT do.
-            ("model".into(), "opus".into()),
-        ],
-    );
+    chat.arm_prefs(vec![
+        ("effort".into(), "high".into()),
+        // The archive recorded the picker alias; on resume the option's
+        // current is the verbatim live id — a naive diff would re-push
+        // it, which is exactly what we must NOT do.
+        ("model".into(), "opus".into()),
+    ]);
     chat.reapply_prefs();
 
     let mut sent = Vec::new();
     while let Ok(req) = recv(&mut chat) {
         sent.push(req);
     }
-    // Mode + effort replayed; model deliberately absent.
-    assert!(sent
-        .iter()
-        .any(|r| matches!(r, AcpRequest::SetMode(m) if m == "plan")));
+    // Effort replayed; model deliberately absent.
     assert!(sent.iter().any(|r| matches!(
         r,
         AcpRequest::SetConfigOption { config_id, value } if config_id == "effort" && value == "high"
@@ -1863,20 +1827,16 @@ fn resume_replays_mode_and_effort_but_never_model() {
     ));
     // Optimistic UI: the effort selector reflects the restored pick at once.
     assert_eq!(chat.config_options[0].current.as_deref(), Some("high"));
-    assert_eq!(chat.current_mode.as_deref(), Some("plan"));
 }
 
 #[test]
 fn resume_skips_values_already_current_or_no_longer_offered() {
     let (mut chat, _rx) = chat_with_tx();
-    chat.arm_prefs(
-        Some("default".into()), // already the current mode → no resend
-        vec![
-            ("effort".into(), "default".into()), // already current → skip
-            ("phantom".into(), "x".into()),      // option gone → skip
-            ("effort".into(), "bogus".into()),   // value not offered → skip
-        ],
-    );
+    chat.arm_prefs(vec![
+        ("effort".into(), "default".into()), // already current → skip
+        ("phantom".into(), "x".into()),      // option gone → skip
+        ("effort".into(), "bogus".into()),   // value not offered → skip
+    ]);
     // Only the last write per id survives the arm list; use a fresh arm for
     // the "not offered" case to keep the assertion unambiguous.
     chat.pending_config = vec![("effort".into(), "bogus".into())];
@@ -1887,7 +1847,7 @@ fn resume_skips_values_already_current_or_no_longer_offered() {
 #[test]
 fn fresh_session_fallback_drops_armed_prefs_unused() {
     let (mut chat, _rx) = chat_with_tx();
-    chat.arm_prefs(Some("plan".into()), vec![("effort".into(), "high".into())]);
+    chat.arm_prefs(vec![("effort".into(), "high".into())]);
     // A `session/new` fallback: resumed=false must not replay anything.
     chat.apply(AcpEvent::Connected {
         tx: chat.tx.clone().unwrap(),
@@ -1895,7 +1855,6 @@ fn fresh_session_fallback_drops_armed_prefs_unused() {
         forkable: false,
     });
     assert!(recv(&mut chat).is_err());
-    assert!(chat.pending_mode.is_none());
     assert!(chat.pending_config.is_empty());
 }
 
@@ -3183,9 +3142,10 @@ fn echoed_permission_answer_for_an_unknown_rpc_id_changes_nothing() {
 }
 
 #[test]
-fn a_host_replay_sends_the_armed_mode_once_on_the_live_channel() {
+fn a_host_replay_sends_the_plans_mode_once_on_the_live_channel() {
     let mut chat = Chat::default();
-    chat.arm_prefs(Some("plan".into()), vec![]);
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.set_plan(true);
     // What a host watch yields: the replay with no `Connected`, then the one
     // live `Connected` last.
     chat.apply(AcpEvent::Modes {
@@ -3751,10 +3711,7 @@ fn a_card_is_worded_and_counted_by_core() {
 #[test]
 fn start_picks_are_set_when_a_fresh_session_connects() {
     let (mut chat, _rx) = chat_with_tx();
-    chat.arm_start_picks(vec![
-        ("effort".into(), "high".into()),
-        ("mode".into(), "plan".into()),
-    ]);
+    chat.arm_start_picks(vec![("effort".into(), "high".into())]);
     chat.apply(AcpEvent::Connected {
         tx: chat.tx.clone().unwrap(),
         resumed: false,
@@ -3764,9 +3721,6 @@ fn start_picks_are_set_when_a_fresh_session_connects() {
     while let Ok(req) = recv(&mut chat) {
         sent.push(req);
     }
-    assert!(sent
-        .iter()
-        .any(|r| matches!(r, AcpRequest::SetMode(m) if m == "plan")));
     assert!(sent.iter().any(|r| matches!(
         r,
         AcpRequest::SetConfigOption { config_id, value } if config_id == "effort" && value == "high"

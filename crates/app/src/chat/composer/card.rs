@@ -115,7 +115,7 @@ impl Composer {
                 let session = session.clone();
                 move |_: &crate::shell::CycleMode, _, cx| {
                     session.update(cx, |session, cx| {
-                        session.drive(cx, |chat, _| chat.cycle_mode());
+                        session.drive(cx, |chat, _| chat.cycle_permissions());
                     });
                 }
             })

@@ -218,3 +218,279 @@ fn auto_answers_no_card_by_itself() {
     chat.apply(asks(ToolKind::Edit));
     assert_eq!(granted(&mut chat), None);
 }
+
+// ── a level drives the agent's own mode ──
+
+use crate::acp::{ConfigChoice, ConfigOption, Mode};
+use crate::config::{Native, Preset};
+
+fn claude() -> &'static Native {
+    &Preset::ClaudeCode.info().native
+}
+
+fn codex() -> &'static Native {
+    &Preset::Codex.info().native
+}
+
+fn modes(ids: &[&str], current: &str) -> AcpEvent {
+    AcpEvent::Modes {
+        current: Some(current.to_string()),
+        available: ids
+            .iter()
+            .map(|id| Mode {
+                id: id.to_string(),
+                name: id.to_string(),
+            })
+            .collect(),
+    }
+}
+
+const CLAUDE_MODES: [&str; 5] = [
+    "default",
+    "acceptEdits",
+    "plan",
+    "auto",
+    "bypassPermissions",
+];
+
+/// A session of `native`'s agent offering `ids`, in `current`, connected
+/// fresh, with what it sent so far taken.
+fn connected(native: &'static Native, ids: &[&str], current: &str, level: Permissions) -> Chat {
+    let (mut chat, _rx) = up();
+    chat.agent = "Codex".into();
+    chat.set_native(Some(native));
+    chat.set_permissions(level);
+    chat.apply(modes(ids, current));
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    std::mem::forget(rx);
+    chat.apply(AcpEvent::Connected {
+        tx,
+        resumed: false,
+        forkable: false,
+    });
+    chat
+}
+
+fn set_modes(chat: &mut Chat) -> Vec<String> {
+    chat.take_requests()
+        .into_iter()
+        .filter_map(|r| match r {
+            AcpRequest::SetMode(id) => Some(id),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_fresh_session_takes_its_levels_mode_over_the_agents_own() {
+    let mut chat = connected(
+        claude(),
+        &CLAUDE_MODES,
+        "bypassPermissions",
+        Permissions::AllowEdits,
+    );
+    assert_eq!(set_modes(&mut chat), vec!["acceptEdits".to_string()]);
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
+}
+
+#[test]
+fn a_level_sets_its_mode_and_still_answers_cards() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.take_requests();
+    chat.set_permissions(Permissions::Bypass);
+    assert_eq!(set_modes(&mut chat), vec!["bypassPermissions".to_string()]);
+    chat.apply(asks(ToolKind::Execute));
+    assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
+}
+
+#[test]
+fn allow_edits_keeps_the_git_guard_over_accept_edits() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::AllowEdits);
+    chat.take_requests();
+    chat.apply(asks_at(
+        ToolKind::Edit,
+        &["/work/app/.git/hooks/pre-commit"],
+    ));
+    assert_eq!(granted(&mut chat), None);
+}
+
+#[test]
+fn a_level_the_agent_does_not_offer_falls_back_to_manual_and_says_so() {
+    let mut chat = connected(
+        codex(),
+        &["read-only", "workspace-write"],
+        "workspace-write",
+        Permissions::Auto,
+    );
+    assert_eq!(set_modes(&mut chat), vec!["read-only".to_string()]);
+    assert_eq!(
+        chat.level_note().as_deref(),
+        Some("Auto is not offered by Codex: Manual")
+    );
+}
+
+#[test]
+fn a_refused_levels_mode_falls_back_to_manual_and_says_so() {
+    // The agent came up looser than Manual, as a person's own settings can
+    // leave it, and is put in Manual first.
+    let mut chat = connected(claude(), &CLAUDE_MODES, "acceptEdits", Permissions::Manual);
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+    chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    // Its own settings move it again before the refusal lands.
+    chat.apply(AcpEvent::ModeChanged("acceptEdits".into()));
+    chat.take_requests();
+    chat.set_permissions(Permissions::Bypass);
+    assert_eq!(set_modes(&mut chat), vec!["bypassPermissions".to_string()]);
+    let items = chat.items.len();
+    chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "not allowed here".into(),
+    });
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+    assert!(chat.items.len() > items, "the fallback is said");
+}
+
+#[test]
+fn plan_on_a_mode_switch_and_back() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::AllowEdits);
+    chat.take_requests();
+    chat.set_plan(true);
+    assert_eq!(set_modes(&mut chat), vec!["plan".to_string()]);
+    assert!(chat.plan());
+    chat.set_plan(false);
+    assert_eq!(set_modes(&mut chat), vec!["acceptEdits".to_string()]);
+}
+
+#[test]
+fn plan_on_an_option_switch() {
+    let mut chat = connected(
+        codex(),
+        &["read-only", "workspace-write"],
+        "read-only",
+        Permissions::Manual,
+    );
+    chat.apply(AcpEvent::ConfigOptions(vec![ConfigOption {
+        id: "collaboration_mode".into(),
+        name: "Collaboration mode".into(),
+        category: None,
+        current: Some("default".into()),
+        choices: ["default", "plan"]
+            .map(|v| ConfigChoice {
+                value: v.into(),
+                name: v.into(),
+                description: None,
+            })
+            .to_vec(),
+    }]));
+    chat.take_requests();
+    chat.set_plan(true);
+    let sent = chat.take_requests();
+    assert!(sent.iter().any(|r| matches!(r,
+        AcpRequest::SetConfigOption { config_id, value } if config_id == "collaboration_mode" && value == "plan")));
+    assert!(!sent.iter().any(|r| matches!(r, AcpRequest::SetMode(_))));
+}
+
+#[test]
+fn the_agent_leaving_plan_turns_plan_off_and_puts_the_level_back() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Bypass);
+    chat.set_plan(true);
+    for value in ["bypassPermissions", "plan"] {
+        chat.apply(AcpEvent::PickConfirmed {
+            group: crate::chat::MODE_SELECTOR.into(),
+            value: value.into(),
+        });
+    }
+    chat.take_requests();
+    chat.apply(AcpEvent::ModeChanged("acceptEdits".into()));
+    assert!(!chat.plan());
+    assert_eq!(chat.permissions(), Permissions::Bypass);
+    assert_eq!(set_modes(&mut chat), vec!["bypassPermissions".to_string()]);
+}
+
+#[test]
+fn the_agent_changing_mode_by_itself_shows_the_level_in_force() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    chat.take_requests();
+    chat.apply(AcpEvent::ModeChanged("acceptEdits".into()));
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
+    assert!(set_modes(&mut chat).is_empty());
+}
+
+#[test]
+fn an_unknown_agent_is_left_in_its_mode_and_says_it() {
+    let (mut chat, _rx) = up();
+    chat.agent = "Gemini".into();
+    chat.apply(AcpEvent::Modes {
+        current: Some("yolo".into()),
+        available: vec![Mode {
+            id: "yolo".into(),
+            name: "Yolo".into(),
+        }],
+    });
+    chat.set_permissions(Permissions::Bypass);
+    assert!(set_modes(&mut chat).is_empty());
+    assert_eq!(
+        chat.level_note().as_deref(),
+        Some("Gemini runs in its own mode: Yolo")
+    );
+}
+
+#[test]
+fn an_old_conversations_mode_resumes_as_its_level() {
+    let prefs: crate::chat::store::Prefs =
+        serde_json::from_str(r#"{"mode":"bypassPermissions"}"#).unwrap();
+    let mut chat = Chat::default();
+    chat.set_native(Some(claude()));
+    chat.take_prefs_permissions(&prefs);
+    assert_eq!(chat.permissions(), Permissions::Bypass);
+    let prefs: crate::chat::store::Prefs = serde_json::from_str(r#"{"mode":"plan"}"#).unwrap();
+    let mut chat = Chat::default();
+    chat.take_prefs_permissions(&prefs);
+    assert!(chat.plan());
+}
+
+#[test]
+fn cycle_permissions_steps_through_the_four_levels() {
+    let (mut chat, _rx) = up();
+    let seen: Vec<_> = (0..4).map(|_| chat.cycle_permissions()).collect();
+    assert_eq!(
+        seen,
+        [
+            Permissions::AllowEdits,
+            Permissions::Auto,
+            Permissions::Bypass,
+            Permissions::Manual
+        ]
+    );
+}
+
+#[test]
+fn the_level_and_plan_are_kept_with_the_conversation() {
+    let (mut chat, _rx) = up();
+    chat.current_mode = Some("bypassPermissions".into());
+    chat.set_permissions(Permissions::Auto);
+    chat.set_plan(true);
+    let prefs = chat.prefs();
+    let json = serde_json::to_string(&prefs).unwrap();
+    assert!(!json.contains("\"mode\""), "{json}");
+    let mut back = Chat::default();
+    back.take_prefs_permissions(&prefs);
+    assert_eq!(back.permissions(), Permissions::Auto);
+    assert!(back.plan());
+}
+
+#[test]
+fn a_host_session_answers_no_card_itself() {
+    let (mut chat, _rx) = up();
+    chat.set_answers_cards(false);
+    chat.set_permissions(Permissions::Bypass);
+    chat.apply(asks(ToolKind::Execute));
+    assert_eq!(granted(&mut chat), None);
+}

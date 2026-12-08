@@ -270,10 +270,12 @@ impl Chat {
                     self.reapply_prefs();
                     self.start_picks.clear();
                 } else {
-                    self.pending_mode = None;
                     self.pending_config.clear();
                     self.apply_start_picks();
                 }
+                // The agent comes up in whatever mode its own settings give
+                // it: the level's is put in force either way.
+                self.send_native();
             }
             AcpEvent::SessionId(id) => self.session_id = Some(id),
             AcpEvent::AgentChunk { text, message } => {
@@ -396,7 +398,8 @@ impl Chat {
             }
             AcpEvent::ModeChanged(id) => {
                 self.confirm_mode(Some(id.clone()));
-                self.current_mode = Some(id);
+                self.current_mode = Some(id.clone());
+                self.native_changed(&id);
             }
             AcpEvent::ConfigOptions(opts) => {
                 for opt in &opts {
@@ -409,13 +412,18 @@ impl Chat {
             // What is shown follows the newest pick: an older pick's answer
             // only moves what the agent is known to hold.
             AcpEvent::PickConfirmed { group, value } => {
-                self.pick_answered(&group);
+                if self.pick_answered(&group) && group == super::MODE_SELECTOR {
+                    self.native_sent = None;
+                }
                 self.confirmed.insert(group, value);
             }
             AcpEvent::PickRefused { group, why } => {
                 if self.pick_answered(&group) {
                     self.put_back(&group);
                     pick_refused = Some(why);
+                    if group == super::MODE_SELECTOR {
+                        self.native_refused();
+                    }
                 }
             }
             AcpEvent::TerminalOutput { terminal_id, chunk } => {

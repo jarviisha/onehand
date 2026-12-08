@@ -27,7 +27,8 @@ pub use model::{
     ChatItem, CutShort, ForkPoint, ForkSeed, Level, Link, Md, MdId, Meter, NoticeLevel, PermItem,
     Permissions, PlanItem, QueuedPrompt, Selector, SelectorChoice, Standing, SubagentItem,
     SubagentState, SubmitBlock, TermView, Thought, ToolItem, TranscriptItemId, TurnActivity,
-    TurnAnswer, TurnEnding, UserAsk, UserMsg, MAX_TERM_BYTES, MODE_SELECTOR,
+    TurnAnswer, TurnEnding, UserAsk, UserMsg, MAX_TERM_BYTES, MODE_SELECTOR, PERMISSIONS_SELECTOR,
+    PLAN_SELECTOR,
 };
 pub use steps::cluster::{clusters, section_summary, Cluster};
 pub use steps::{
