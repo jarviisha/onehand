@@ -1,4 +1,5 @@
 use super::*;
+use crate::control::workers::Isolation;
 use serde_json::json;
 
 fn on(_: &Peer) -> Standing {
@@ -138,6 +139,7 @@ fn every_tool_parses_its_input() {
             turn: None,
             model: None,
             name: None,
+            isolation: Isolation::Folder,
         }
     );
     assert_eq!(
@@ -155,6 +157,7 @@ fn every_tool_parses_its_input() {
             turn: Some(3),
             model: Some("strong".into()),
             name: None,
+            isolation: Isolation::Folder,
         }
     );
     assert_eq!(
@@ -172,8 +175,20 @@ fn every_tool_parses_its_input() {
             turn: None,
             model: None,
             name: Some("a · review #265".into()),
+            isolation: Isolation::Folder,
         }
     );
+}
+
+#[test]
+fn open_worker_parses_its_isolation() {
+    let Call::OpenWorker { isolation, .. } = session_performs(
+        "open_worker",
+        json!({"project": "app", "agent": "Claude", "request": "a-1", "isolation": "worktree"}),
+    ) else {
+        panic!("not open_worker");
+    };
+    assert_eq!(isolation, Isolation::Worktree);
 }
 
 #[test]
@@ -236,6 +251,10 @@ fn every_tool_refuses_malformed_input() {
         (
             json!({"name": "x".repeat(41)}),
             "`name` must be at most 40 characters",
+        ),
+        (
+            json!({"isolation": "branch"}),
+            "`isolation` is \"folder\" or \"worktree\"",
         ),
     ];
     for (extra, named) in worker_cases {
@@ -300,7 +319,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 11_087;
+const TOOLS_LIST_BYTES: usize = 11_309;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {

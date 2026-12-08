@@ -21,6 +21,20 @@ pub struct Repo {
     pub common: PathBuf,
 }
 
+/// Cut a worktree of the checkout `project` is in for a worker alone, on a
+/// new `branch` off its `HEAD`, beside the repository as every worktree of
+/// onehand's is: the directory git made, canonical. A branch that exists is
+/// refused rather than checked out: a worker's branch is never one a person
+/// or another worker already works on. Blocking.
+pub fn cut_blocking(project: &Path, branch: &str) -> Result<PathBuf, String> {
+    let top = super::repo_top_blocking(project)
+        .ok_or_else(|| format!("{} is in no git checkout", project.display()))?;
+    if super::branch_exists_blocking(&top, branch) {
+        return Err(format!("the branch {branch} exists already"));
+    }
+    super::add_blocking(&top, branch, &super::worktree_dir(&top, branch))
+}
+
 /// The checkout `dir` is in, and its repository: `None` when git says it is
 /// in no checkout at all. Blocking.
 ///

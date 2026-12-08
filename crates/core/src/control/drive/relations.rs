@@ -19,6 +19,7 @@ use super::super::kept::{Kept, KeptClosed, KeptWorker};
 use super::super::open::{parse_handle, Handle};
 use super::super::state::Held;
 use super::super::turns::Last;
+use super::super::workers::Cut;
 use super::super::workers::{offered, whose, Whose};
 use super::super::workers::{Relation, Target};
 use super::{
@@ -29,6 +30,13 @@ use crate::chat::drive::{Closing, Intake};
 use std::path::PathBuf;
 
 impl ControlDrive {
+    /// The worktree onehand cut for worker `uid`, while it is one.
+    pub fn cut_of(&self, uid: u64) -> Option<&Cut> {
+        self.workers
+            .get(&uid)
+            .and_then(|relation| relation.cut.as_ref())
+    }
+
     /// The lead of session `uid`, while that is a worker: from the moment its
     /// session starts, not only once its relation is written.
     pub fn lead_of(&self, uid: u64) -> Option<u64> {
@@ -515,6 +523,7 @@ impl ControlDrive {
                     turn: None,
                     model: None,
                     name: back.name.clone(),
+                    isolation: super::super::workers::Isolation::Folder,
                     back: Some(back),
                 };
                 // Coming back answers no call: no project is named.
@@ -524,6 +533,7 @@ impl ControlDrive {
                     mode: None,
                     phase: Phase::Resolving,
                     token,
+                    cut: None,
                 };
                 self.pending.insert(key.clone(), pending);
                 Begun::Resolve {

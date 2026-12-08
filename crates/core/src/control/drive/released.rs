@@ -68,7 +68,9 @@ impl ControlDrive {
                 ..
             } = &pending.phase
             {
-                self.abandoned.insert(key.clone(), (root.clone(), *added));
+                let cut = pending.cut.clone();
+                self.abandoned
+                    .insert(key.clone(), (root.clone(), *added, cut));
                 self.reserved.release(folder);
             }
             parked.extend(pending.open.back.map(|back| (pending.token, back)));

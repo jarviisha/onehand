@@ -141,6 +141,13 @@ fn catalogue() -> Vec<Tool> {
                         "A short name saying what the worker works on, shown wherever it is \
                          listed, at most 40 characters"
                     ),
+                    "isolation": {
+                        "type": "string",
+                        "enum": ["folder", "worktree"],
+                        "description": "worktree: onehand cuts a new worktree and branch from \
+                                        the project's HEAD for this worker alone; folder (the \
+                                        default): it works on the folder named",
+                    },
                 }),
                 &["project", "agent", "request"],
             ),

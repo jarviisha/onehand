@@ -220,6 +220,8 @@ pub struct Relation {
     pub running: bool,
     /// Where it stands among its lead's workers, in the order they opened.
     pub seq: u64,
+    /// The worktree onehand cut for it, when it did.
+    pub cut: Option<Cut>,
 }
 
 /// One of a lead's workers, as the person's view draws it.
@@ -284,11 +286,45 @@ pub(crate) fn whose(
 }
 
 /// The folder a session's agent named.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     /// A project of the window, by the path the window knows it by.
     Project(PathBuf),
     /// An absolute path that is no project of the window.
     Worktree(PathBuf),
+    /// A worktree to cut from `project`, a project of the window, on the new
+    /// `branch`.
+    Cut { project: PathBuf, branch: String },
+}
+
+/// Where a worker works: on the folder named, or on a worktree cut for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Isolation {
+    #[default]
+    Folder,
+    Worktree,
+}
+
+impl Isolation {
+    /// The value `open_worker`'s `isolation` names.
+    pub fn parse(said: Option<&str>) -> Result<Self, String> {
+        match said {
+            None | Some("folder") => Ok(Isolation::Folder),
+            Some("worktree") => Ok(Isolation::Worktree),
+            Some(_) => Err("`isolation` is \"folder\" or \"worktree\"".to_string()),
+        }
+    }
+}
+
+/// A worktree onehand cut for a worker: what it goes with once the worker is
+/// done, or at once when its open fails.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Cut {
+    /// The project it was cut from, by the path the window knows it by.
+    pub repo: PathBuf,
+    /// The worktree's folder, canonical.
+    pub folder: PathBuf,
+    pub branch: String,
 }
 
 /// What the background read of an open found.
@@ -306,6 +342,8 @@ pub struct Resolved {
     /// Every window's project, by the path the window knows it by and its
     /// canonical one.
     pub(crate) canonical: Vec<(PathBuf, PathBuf)>,
+    /// The worktree cut for it, when one was.
+    pub(crate) cut: Option<Cut>,
 }
 
 /// Check the folder and the further folders, and read what works in it.
@@ -318,8 +356,42 @@ pub fn resolve_blocking(
     home: Option<&Path>,
     skip: &[u32],
 ) -> Result<Resolved, String> {
-    let repo = match &target {
+    // Cut first, then read as any worktree: one the checks then refuse goes
+    // again at once, as nothing else knows of it yet.
+    let cut = match &target {
+        Target::Cut { project, branch } => Some(Cut {
+            repo: project.clone(),
+            folder: worker::cut_blocking(project, branch)?,
+            branch: branch.clone(),
+        }),
+        Target::Project(_) | Target::Worktree(_) => None,
+    };
+    let read = match &cut {
+        Some(cut) => Target::Worktree(cut.folder.clone()),
+        None => target,
+    };
+    let read = read_blocking(&read, roots, everywhere, dirs, home, skip);
+    if let (Err(_), Some(cut)) = (&read, &cut) {
+        let _ = crate::worktree::removal::remove_own_blocking(
+            &cut.repo,
+            &cut.folder,
+            Some(&cut.branch),
+        );
+    }
+    read.map(|resolved| Resolved { cut, ..resolved })
+}
+
+fn read_blocking(
+    target: &Target,
+    roots: &[PathBuf],
+    everywhere: &[PathBuf],
+    dirs: &[PathBuf],
+    home: Option<&Path>,
+    skip: &[u32],
+) -> Result<Resolved, String> {
+    let repo = match target {
         Target::Worktree(path) => worker::worktree_of_blocking(path, roots)?,
+        Target::Cut { .. } => return Err("the worktree was not cut".to_string()),
         Target::Project(path) => {
             let top =
                 std::fs::canonicalize(path).map_err(|why| format!("{}: {why}", path.display()))?;
@@ -347,9 +419,11 @@ pub fn resolve_blocking(
         .iter()
         .filter_map(|root| Some((root.clone(), std::fs::canonicalize(root).ok()?)))
         .collect();
-    let root = match &target {
+    let root = match target {
         Target::Project(path) => path.clone(),
-        Target::Worktree(_) => same.first().cloned().unwrap_or_else(|| repo.top.clone()),
+        Target::Worktree(_) | Target::Cut { .. } => {
+            same.first().cloned().unwrap_or_else(|| repo.top.clone())
+        }
     };
     Ok(Resolved {
         canonical,
@@ -358,6 +432,7 @@ pub fn resolve_blocking(
         folder: repo.top,
         root,
         same,
+        cut: None,
     })
 }
 

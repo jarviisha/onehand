@@ -180,6 +180,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
   folder inside a checkout is refused, naming the top level. A worktree its project does not
   record yet is recorded as the worker's (`made_by = worker`); a project not in the window comes in
   as a row added for the worker, never written to the workspace file.
+- **Isolation:** `isolation = "worktree"` cuts a worktree of a project of the window off its
+  `HEAD`, beside the repository, on a new branch `onehand/worker-<8 hex>`, and opens on it as on
+  any worktree. A failed open removes it and its branch once its session closed.
 - **What it may write besides:** the repository's common git directory for a linked worktree,
   then each of `dirs` (absolute, existing; never `/`, home, the worker's folder or inside it, nor
   one holding it or the main checkout), sent as ACP's `additionalDirectories`. The first that fails
@@ -197,7 +200,7 @@ none of this holds for it. An outside program is never offered `open_worker`.
   never the lead's to name. A `model` not offered, or a pick refused, refuses the open naming what
   is offered; a worker never runs on another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
-  across runs), `name:`, `project:` when the window holds it, `folder:`, `mode:` and `model:` (or
+  across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it, `mode:` and `model:` (or
   *the agent's own*), `dirs:` (or *none*), and `turn: <n> accepted` with a prompt (handed to the
   agent, nothing more).
 - **`request`** is the caller's id for the open, per lead and run: same id and arguments while
@@ -224,10 +227,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
   only when the lead can take a prompt: while its own turn runs it waits, and every note waiting
   goes as one once the turn ends, after a person's queued prompt. The lead's transcript draws it
   as a remark, not a prompt. A lead gone by then is told nothing.
-- **`read_worker`** answers `turn: <n> <how it stands>` (in `session_state`'s words), then what the
-  worker said last in that turn: its last message, the last 8000 characters at most, cut at a
-  paragraph, line or space and said with `cut:`; `no reply yet` while it said nothing. Allowed
-  while the person holds the worker, refused as `session_state` is otherwise.
+- **`read_worker`** answers `turn: <n> <how it stands>`, then the worker's last message in that
+  turn, its last 8000 characters at most (`cut:` says so), or `no reply yet`. Refused as
+  `session_state` is.
 - **`session_state`** answers one fact per line from core's own facts (`crates/core/src/control/state.rs`
   names them). `activity: none reported` is enough to send the next turn, never proof it stopped;
   `held by` is kept across a restart of the agent and of the app.

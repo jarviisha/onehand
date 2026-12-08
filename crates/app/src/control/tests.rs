@@ -68,6 +68,7 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
         turn: None,
         model: None,
         name: None,
+        isolation: onehand_core::control::workers::Isolation::Folder,
         back: None,
     };
     let projects = vec![onehand_core::control::Named::new("repo", "/repo")];
@@ -195,6 +196,7 @@ fn an_outside_call_lands_in_the_window_in_front(cx: &mut TestAppContext) {
         turn: None,
         model: None,
         name: None,
+        isolation: onehand_core::control::workers::Isolation::Folder,
     };
     assert_eq!(
         ask(Peer::Outside, worker, cx),

@@ -350,7 +350,37 @@ pub(super) fn carry_one(effect: Effect, cx: &mut App) {
                 });
             }
         }
+        Effect::RemoveCut { cut } => remove_cut(cut, cx),
     }
+}
+
+/// Remove the worktree `cut` for a worker, off the UI thread, and forget it
+/// in its project, as a person's removal does; git refuses one with changes.
+/// What became of it is said nowhere: no call waits on it.
+fn remove_cut(cut: onehand_core::control::workers::Cut, cx: &mut App) {
+    use onehand_core::project::drive::Removal;
+    use onehand_core::worktree::removal::remove_own_blocking;
+    if !crate::projects::begin_removal(&cut.folder, cx) {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        let result = cx
+            .background_executor()
+            .spawn({
+                let cut = cut.clone();
+                async move { remove_own_blocking(&cut.repo, &cut.folder, Some(&cut.branch)) }
+            })
+            .await;
+        cx.update(|cx| {
+            let done = Removal::Done {
+                top: cut.folder.clone(),
+                branch: Some(cut.branch.clone()),
+                result,
+            };
+            let _ = crate::projects::worktree_removal(&cut.repo, &cut.folder, done, cx);
+        });
+    })
+    .detach();
 }
 
 /// Worker `uid`'s session changed: the drive decides the open's next step.

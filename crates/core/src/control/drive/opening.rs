@@ -5,7 +5,7 @@
 use super::super::kept::KeptWorker;
 use super::super::open::{self, Step};
 use super::super::state as said;
-use super::super::workers::{sessions_in, Relation, Resolved, Seen, Target};
+use super::super::workers::{sessions_in, Isolation, Relation, Resolved, Seen, Target};
 use super::{Begun, ControlDrive, Effect, Facts, Key, Open, Pending, Phase, World, OPEN_DEADLINE};
 use crate::chat::drive::Intake;
 use crate::chat::Chat;
@@ -44,17 +44,28 @@ impl ControlDrive {
             }
             Seen::Answered(answer) => return Ok(Begun::Said(answer)),
         }
-        let target = match super::super::pick_project(projects, &open.project) {
-            Ok(dir) => {
+        let target = match (
+            super::super::pick_project(projects, &open.project),
+            open.isolation,
+        ) {
+            (Ok(dir), Isolation::Folder) => {
                 project = (projects.iter())
                     .find(|named| named.folders().any(|folder| folder == dir))
                     .map(|named| named.name.clone());
                 Target::Project(dir.to_path_buf())
             }
-            Err(_) if Path::new(&open.project).is_absolute() => {
+            (Ok(dir), Isolation::Worktree) => Target::Cut {
+                project: dir.to_path_buf(),
+                branch: open::worker_branch(),
+            },
+            (Err(_), Isolation::Folder) if Path::new(&open.project).is_absolute() => {
                 Target::Worktree(PathBuf::from(&open.project))
             }
-            Err(why) => {
+            (Err(_), Isolation::Worktree) if Path::new(&open.project).is_absolute() => {
+                self.requests.failed(open.lead, &open.request);
+                return Err("a worktree is cut from a project of the window".to_string());
+            }
+            (Err(why), Isolation::Folder | Isolation::Worktree) => {
                 self.requests.failed(open.lead, &open.request);
                 return Err(why);
             }
@@ -69,6 +80,7 @@ impl ControlDrive {
                 mode,
                 phase: Phase::Resolving,
                 token,
+                cut: None,
             },
         );
         Ok(Begun::Resolve {
@@ -89,14 +101,21 @@ impl ControlDrive {
         resolved: Result<Resolved, String>,
         world: &World,
     ) -> Vec<Effect> {
-        let Some(pending) = self.pending.get(key) else {
-            return Vec::new();
+        let Some(pending) = self.pending.get_mut(key) else {
+            // Failed while its folder was read: what was cut for it goes.
+            return match resolved {
+                Ok(Resolved { cut: Some(cut), .. }) => vec![Effect::RemoveCut { cut }],
+                Ok(Resolved { cut: None, .. }) | Err(_) => Vec::new(),
+            };
         };
         let lead = pending.open.lead;
         let resolved = match resolved {
             Ok(resolved) => resolved,
             Err(why) => return self.fail(key, why),
         };
+        // Held by the open from here, so every way it fails removes it.
+        pending.cut = resolved.cut.clone();
+        let pending = &self.pending[key];
         // The lead may have gone while the folder was read: nothing is
         // started for nobody, nor counted under a cap it no longer has. A
         // worker coming back needs only its lead open: the lead's tools are
@@ -191,8 +210,8 @@ impl ControlDrive {
         let Some(pending) = self.pending.get_mut(key) else {
             // Failed while it started: what it started goes, its project
             // with it when the open added it.
-            let (root, added) = self.abandoned.remove(key).unwrap_or_default();
-            return match started {
+            let (root, added, cut) = self.abandoned.remove(key).unwrap_or_default();
+            let mut fx = match started {
                 Ok(uid) => vec![Effect::Drop {
                     key: key.clone(),
                     uid,
@@ -201,6 +220,8 @@ impl ControlDrive {
                 }],
                 Err(_) => Vec::new(),
             };
+            fx.extend(cut.map(|cut| Effect::RemoveCut { cut }));
+            return fx;
         };
         let Phase::Starting {
             folder,
@@ -303,6 +324,7 @@ impl ControlDrive {
                 root, dirs, handle, ..
             },
             token,
+            cut,
             ..
         }) = self.pending.remove(&key)
         else {
@@ -313,8 +335,9 @@ impl ControlDrive {
             format!("name: {}", facts.name),
         ];
         lines.extend(project.map(|name| format!("project: {name}")));
+        lines.extend([format!("folder: {}", root.display())]);
+        lines.extend(cut.as_ref().map(|cut| format!("branch: {}", cut.branch)));
         lines.extend([
-            format!("folder: {}", root.display()),
             format!("mode: {}", facts.mode),
             format!("model: {}", facts.model),
             format!("dirs: {}", said::dirs_said(&dirs)),
@@ -344,6 +367,7 @@ impl ControlDrive {
                 unended,
                 running: false,
                 seq: token,
+                cut,
             },
         );
         self.requests
@@ -414,8 +438,11 @@ impl ControlDrive {
         let mut fx = Vec::new();
         // Its session may still be starting: what it started and where is
         // read when its start lands.
+        // The cut goes with its session, once that is closed.
         if let Phase::Starting { root, added, .. } = &pending.phase {
-            self.abandoned.insert(key.clone(), (root.clone(), *added));
+            let cut = pending.cut.clone();
+            self.abandoned
+                .insert(key.clone(), (root.clone(), *added, cut));
         }
         if let Some(back) = &pending.open.back {
             if let Phase::Starting { folder, .. } = &pending.phase {
@@ -426,6 +453,12 @@ impl ControlDrive {
             fx.extend(self.keep(lead));
             return fx;
         }
+        // Removed after its session closes; one still starting is removed
+        // once that start lands.
+        let cut = match &pending.phase {
+            Phase::Starting { .. } => None,
+            Phase::Resolving | Phase::Up { .. } => pending.cut.clone(),
+        };
         match pending.phase {
             Phase::Up {
                 uid,
@@ -447,6 +480,7 @@ impl ControlDrive {
             Phase::Starting { folder, .. } => self.reserved.release(&folder),
             Phase::Resolving => {}
         }
+        fx.extend(cut.map(|cut| Effect::RemoveCut { cut }));
         fx.push(Effect::Answer {
             key: key.clone(),
             outcome: Err(why),
@@ -488,6 +522,7 @@ impl ControlDrive {
                 unended: back.unended,
                 running: false,
                 seq: pending.token,
+                cut: None,
             },
         );
         let lead = pending.open.lead;

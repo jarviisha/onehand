@@ -95,6 +95,8 @@ pub enum Call {
         /// What the session is called wherever it is listed, its spaces
         /// collapsed.
         name: Option<String>,
+        /// Whether onehand cuts a worktree for it from `project`.
+        isolation: workers::Isolation,
     },
     SessionState {
         session: String,
@@ -419,6 +421,7 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
                     _ => Err(format!("`name` must be at most {NAME_MAX} characters")),
                 })
                 .transpose()?,
+            isolation: workers::Isolation::parse(optional("isolation")?.as_deref())?,
         },
         "session_state" => Call::SessionState {
             session: required("session")?,

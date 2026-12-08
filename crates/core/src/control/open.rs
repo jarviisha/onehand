@@ -112,6 +112,13 @@ pub(crate) fn mint_handle() -> String {
     format!("{STABLE}{}", super::new_token())
 }
 
+/// A branch for a worktree cut for a worker: onehand's, and fresh for each
+/// open, so a retried open never meets the branch of the one that failed.
+pub(crate) fn worker_branch() -> String {
+    let minted = mint_handle();
+    format!("onehand/worker-{}", &minted[STABLE.len()..STABLE.len() + 8])
+}
+
 /// What `text` names, `run` being this run of the app. A handle in the
 /// shape earlier builds gave, a run and a uid, is refused as an earlier
 /// run's: uids count from 1 again in every run, so its number may belong to

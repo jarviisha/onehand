@@ -273,6 +273,9 @@ minor bump may break any of them.
 - A lead reads what its worker said last with `read_worker`, the last 8000 characters at most,
   under a line naming the turn and how it stands. The turn-end note quotes the end of the
   worker's last message, 600 characters at most, and points to `read_worker` for the rest.
+- `open_worker` with `isolation = "worktree"` cuts a worktree and branch
+  (`onehand/worker-…`) from the project's HEAD for the worker alone, named in its answer; an
+  open that fails removes it again.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

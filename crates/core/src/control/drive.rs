@@ -30,7 +30,9 @@
 //! request id are freed.
 
 use super::kept::{Kept, KeptWorker};
-use super::workers::{Asked, Relation, Requests, Reservations, Resolved, Target, Worker};
+use super::workers::{
+    Asked, Cut, Isolation, Relation, Requests, Reservations, Resolved, Target, Worker,
+};
 use super::{Peer, Standing};
 use crate::chat::drive::Intake;
 use crate::chat::Chat;
@@ -66,6 +68,8 @@ pub struct Open {
     pub turn: Option<u64>,
     pub model: Option<String>,
     pub name: Option<String>,
+    /// Whether onehand cuts a worktree for it from `project`.
+    pub isolation: Isolation,
     /// A worker coming back with its lead's conversation, as it was kept.
     pub back: Option<KeptWorker>,
 }
@@ -254,6 +258,11 @@ pub enum Effect {
         moved_from: Option<PathBuf>,
         last: bool,
     },
+    /// Remove the worktree `cut` for a worker whose open failed, and its
+    /// branch with git's safe delete, after its session closed; forget it
+    /// in its project. git refuses a worktree with changes, which then
+    /// stays. Nothing is reported: a late answer has nobody to tell.
+    RemoveCut { cut: Cut },
     /// Send worker `uid` the lead's turn `turn`, `text`, from onehand's
     /// tools, then report [`Input::TurnSent`] in the same pass. A late
     /// answer is **recorded**: the prompt went, so the relation moves on and
@@ -314,6 +323,8 @@ struct Pending {
     phase: Phase,
     /// The deadline's wait, armed at the call.
     token: u64,
+    /// The worktree cut for it, once its folder was read.
+    cut: Option<Cut>,
 }
 
 /// A worker of the caller's, found by its handle.
@@ -396,7 +407,7 @@ pub struct ControlDrive {
     pending: HashMap<Key, Pending>,
     /// Where each open that failed while its session was starting would
     /// have started it, and whether it added that project.
-    abandoned: HashMap<Key, (PathBuf, bool)>,
+    abandoned: HashMap<Key, (PathBuf, bool, Option<Cut>)>,
     /// Each worker's turn waiting on its model's pick.
     turning: HashMap<u64, turning::Turning>,
     /// Whether each worker was last said to have a card waiting and its link
@@ -596,7 +607,8 @@ impl ControlDrive {
             | Effect::Changed
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
-            | Effect::Note { .. } => true,
+            | Effect::Note { .. }
+            | Effect::RemoveCut { .. } => true,
         });
         if self.keeps(uid) {
             fx.extend(self.keep_last(uid));

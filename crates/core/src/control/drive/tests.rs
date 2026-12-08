@@ -1,6 +1,7 @@
 use super::*;
 use crate::chat::model::Link;
 use crate::control::kept::{KeptClosed, KeptWorker};
+use crate::control::workers::{Cut, Isolation, Target};
 use crate::worktree::occupants::Occupants;
 
 fn asked(prompt: &str) -> Open {
@@ -14,6 +15,7 @@ fn asked(prompt: &str) -> Open {
         turn: Some(1),
         model: None,
         name: None,
+        isolation: Isolation::Folder,
         back: None,
     }
 }
@@ -30,6 +32,7 @@ fn resolved() -> Resolved {
         dirs: Vec::new(),
         occupants: Occupants::None,
         canonical: vec![(PathBuf::from("/repo"), PathBuf::from("/repo"))],
+        cut: None,
     }
 }
 
@@ -82,6 +85,7 @@ fn shown(fx: &[Effect]) -> Vec<String> {
             Effect::Send { uid, turn, text } => format!("Send {uid} {turn} {text}"),
             Effect::TurnAnswer { uid, outcome } => format!("TurnAnswer {uid} {outcome:?}"),
             Effect::Note { lead, text } => format!("Note {lead} {text}"),
+            Effect::RemoveCut { cut } => format!("RemoveCut {}", cut.branch),
             Effect::Keep { lead, kept, .. } => {
                 format!("Keep {lead} {} {}", kept.workers.len(), kept.closed.len())
             }
@@ -136,7 +140,8 @@ fn answer(fx: &[Effect]) -> Option<&Result<String, String>> {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => None,
     })
 }
 
@@ -283,7 +288,8 @@ fn an_open_past_its_deadline_fails_once() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. }] => panic!("the deadline is armed at the call: {fx:?}"),
     };
     drive.handle(Input::Resolved {
         key: key.clone(),
@@ -512,7 +518,8 @@ fn kept(fx: &[Effect], lead: u64) -> Option<&Kept> {
         | Effect::Changed
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => None,
     })
 }
 
@@ -847,7 +854,8 @@ fn a_model_pick_that_never_answers_runs_out() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => panic!("{fx:?}"),
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => panic!("{fx:?}"),
     };
     woke_on(&mut drive, &on_model("weak"));
     assert_eq!(
@@ -923,7 +931,8 @@ fn came_back(drive: &mut ControlDrive, kept: Kept) -> Vec<Effect> {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => None,
     });
     assert_eq!(
         resume,
@@ -1163,7 +1172,8 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
             | Effect::Changed
             | Effect::Send { .. }
             | Effect::TurnAnswer { .. }
-            | Effect::Note { .. } => None,
+            | Effect::Note { .. }
+            | Effect::RemoveCut { .. } => None,
         })
         .collect();
     assert_eq!(keeps.len(), 1, "{fx:?}");
@@ -1278,7 +1288,8 @@ fn a_late_start_of_a_coming_back_that_failed_drops_its_project() {
         | Effect::Keep { .. }
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => None,
     });
     assert_eq!(root, Some(PathBuf::from("/repo")));
 }
@@ -1638,7 +1649,8 @@ fn keep_at(fx: &[Effect], lead: u64) -> Option<(PathBuf, Option<PathBuf>, bool)>
         | Effect::Changed
         | Effect::Send { .. }
         | Effect::TurnAnswer { .. }
-        | Effect::Note { .. } => None,
+        | Effect::Note { .. }
+        | Effect::RemoveCut { .. } => None,
     })
 }
 
@@ -1846,7 +1858,8 @@ fn notes(fx: &[Effect]) -> Vec<(u64, String)> {
             | Effect::Changed
             | Effect::Keep { .. }
             | Effect::Send { .. }
-            | Effect::TurnAnswer { .. } => None,
+            | Effect::TurnAnswer { .. }
+            | Effect::RemoveCut { .. } => None,
         })
         .collect()
 }
@@ -1964,4 +1977,182 @@ fn a_tail_cut_says_where() {
     begun(&mut drive);
     let told = said_tail(&mut drive, Some("…the end"));
     assert!(told[0].1.contains(":\n> …the end\n"), "{told:?}");
+}
+
+const BRANCH: &str = "onehand/worker-0123abcd";
+
+fn asked_cut() -> Open {
+    Open {
+        isolation: Isolation::Worktree,
+        ..asked("go")
+    }
+}
+
+/// What reading a cut open's folder found: the worktree cut for it.
+fn resolved_cut() -> Resolved {
+    Resolved {
+        folder: PathBuf::from("/repo-w"),
+        root: PathBuf::from("/repo-w"),
+        same: Vec::new(),
+        cut: Some(Cut {
+            repo: PathBuf::from("/repo"),
+            folder: PathBuf::from("/repo-w"),
+            branch: BRANCH.into(),
+        }),
+        ..resolved()
+    }
+}
+
+/// A drive whose lead 1's cut open of `r1` started worker 7: its key.
+fn up_cut(drive: &mut ControlDrive) -> Key {
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), None));
+    let fx = drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    assert_eq!(shown(&fx), ["Start repo-w"]);
+    drive.handle(Input::Started {
+        key: key.clone(),
+        started: Ok(7),
+    });
+    key
+}
+
+/// **A worktree open cuts from a project of the window**, on a branch of
+/// onehand's naming, minted fresh for each open.
+#[test]
+fn a_worktree_open_cuts_from_its_project() {
+    let mut drive = lead_on();
+    let target = match drive.open_worker(asked_cut(), &projects(), None) {
+        Ok(Begun::Resolve { target, .. }) => target,
+        Ok(Begun::Said(said)) => panic!("said: {said}"),
+        Err(why) => panic!("refused: {why}"),
+    };
+    let Target::Cut { project, branch } = target else {
+        panic!("not cut");
+    };
+    assert_eq!(project, PathBuf::from("/repo"));
+    assert!(branch.starts_with("onehand/worker-"), "{branch}");
+    assert_eq!(branch.len(), "onehand/worker-".len() + 8, "{branch}");
+}
+
+#[test]
+fn a_worktree_open_names_a_project_of_the_window() {
+    let mut drive = lead_on();
+    let open = Open {
+        project: "/elsewhere".into(),
+        ..asked_cut()
+    };
+    let Err(why) = drive.open_worker(open, &projects(), None) else {
+        panic!("opened");
+    };
+    assert_eq!(why, "a worktree is cut from a project of the window");
+}
+
+#[test]
+fn a_worktree_open_answers_its_branch() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Sent)),
+    });
+    let said = answer(&fx).unwrap().as_ref().unwrap();
+    assert!(said.contains(&format!("\nbranch: {BRANCH}\n")), "{said}");
+    assert_eq!(drive.cut_of(7).map(|cut| cut.branch.as_str()), Some(BRANCH));
+}
+
+/// **A failed open leaves no worktree behind**: what it cut goes after its
+/// session, whatever step it failed at.
+#[test]
+fn a_failed_worktree_open_removes_its_cut() {
+    let mut drive = lead_on();
+    up_cut(&mut drive);
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Queued)),
+    });
+    let shown = shown(&fx);
+    let drop = shown.iter().position(|e| e == "Drop 7 true");
+    let removed = shown
+        .iter()
+        .position(|e| *e == format!("RemoveCut {BRANCH}"));
+    assert!(drop.is_some() && removed > drop, "{shown:?}");
+    assert_eq!(drive.cut_of(7), None);
+}
+
+#[test]
+fn a_worktree_open_refused_once_cut_removes_it() {
+    let mut drive = lead_on();
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), None));
+    let full = World {
+        lead_here: false,
+        ..world()
+    };
+    let fx = drive.handle(Input::Resolved {
+        key,
+        resolved: Ok(resolved_cut()),
+        world: full,
+    });
+    assert!(
+        shown(&fx).contains(&format!("RemoveCut {BRANCH}")),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn a_cut_landing_after_its_open_failed_is_removed() {
+    let mut drive = lead_on();
+    let (key, fx) = resolves(drive.open_worker(asked_cut(), &projects(), None));
+    let Some(Effect::Arm { token, .. }) = fx.first() else {
+        panic!("{fx:?}");
+    };
+    drive.handle(Input::Elapsed { token: *token });
+    let fx = drive.handle(Input::Resolved {
+        key,
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    assert_eq!(shown(&fx), [format!("RemoveCut {BRANCH}")]);
+}
+
+#[test]
+fn a_cut_whose_start_lands_late_is_removed_after_its_session() {
+    let mut drive = lead_on();
+    let (key, _) = resolves(drive.open_worker(asked_cut(), &projects(), None));
+    drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(resolved_cut()),
+        world: world(),
+    });
+    drive.switch(1, false);
+    let fx = drive.handle(Input::Started {
+        key,
+        started: Ok(7),
+    });
+    assert_eq!(
+        shown(&fx),
+        ["Drop 7 true".to_string(), format!("RemoveCut {BRANCH}")]
+    );
+}
+
+#[test]
+fn a_folder_open_cuts_nothing() {
+    let mut drive = lead_on();
+    up(&mut drive);
+    let fx = drive.handle(Input::Begun {
+        uid: 7,
+        facts: facts(Some(Intake::Queued)),
+    });
+    assert!(
+        !shown(&fx).iter().any(|e| e.starts_with("RemoveCut")),
+        "{fx:?}"
+    );
+    assert_eq!(drive.cut_of(7), None);
 }

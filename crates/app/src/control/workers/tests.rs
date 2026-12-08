@@ -13,6 +13,7 @@ use futures::channel::oneshot;
 use gpui::{BorrowAppContext as _, TestAppContext, VisualTestContext};
 use onehand_core::acp::{AcpEvent, AcpRequest};
 use onehand_core::config::AgentSpec;
+use onehand_core::control::workers::Isolation;
 use onehand_core::control::{Call, Peer};
 use std::time::Duration;
 
@@ -57,6 +58,7 @@ fn open(project: &str, token: &Token) -> (Peer, Call) {
         turn: Some(1),
         model: None,
         name: None,
+        isolation: Isolation::Folder,
     };
     (Peer::Session(token.0.clone()), call)
 }
@@ -204,6 +206,7 @@ fn an_open_whose_window_closed_before_its_start_says_so(cx: &mut TestAppContext)
             turn: Some(1),
             model: None,
             name: None,
+            isolation: Isolation::Folder,
             back: None,
         };
         let begun = super::open(
@@ -612,6 +615,7 @@ fn an_open_that_cannot_start_records_no_worktree(cx: &mut TestAppContext) {
             turn: Some(1),
             model: None,
             name: None,
+            isolation: onehand_core::control::workers::Isolation::Folder,
             back: None,
         };
         let begun = super::open(
@@ -639,6 +643,150 @@ fn an_open_that_cannot_start_records_no_worktree(cx: &mut TestAppContext) {
             .map(|p| p.worktrees.len())
     });
     assert_eq!(recorded, Some(0), "nothing recorded");
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The branches named `onehand/worker-…` in the repository at `main`.
+fn worker_branches(main: &std::path::Path) -> Vec<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(main)
+        .args([
+            "for-each-ref",
+            "--format=%(refname:short)",
+            "refs/heads/onehand",
+        ])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+/// **A worker given a worktree of its own** works on a branch onehand cut
+/// from its project's HEAD, recorded in the project as the worker's.
+#[gpui::test]
+fn a_worker_on_a_cut_worktree_works_there(cx: &mut TestAppContext) {
+    use onehand_core::project::{MadeBy, Project, ProjectId};
+    let dir = folder("worker-cut");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 910_900, cx);
+    let (main, _) = repo_with_worktree(&dir);
+    let project = Project::new(ProjectId::mint(910_901), None, main.clone());
+    crate::shell::rig::keep_projects(handle, &shell, vec![project.clone()], cx);
+    let at = main.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, mut call) = open(main.to_str().unwrap(), &token);
+    if let Call::OpenWorker { isolation, .. } = &mut call {
+        *isolation = Isolation::Worktree;
+    }
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    let _requests = up(&mut worker_events);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    let said = said.unwrap().expect("opened");
+    let branch = said
+        .lines()
+        .find_map(|line| line.strip_prefix("branch: "))
+        .expect("names its branch")
+        .to_string();
+    assert_eq!(worker_branches(&main), [branch.clone()]);
+    let folder_of = cx.update(|_, cx| {
+        let workspace = &shell.read(cx).workspace_window().workspace;
+        workspace.folder_of(worker).expect("on its folder")
+    });
+    assert_ne!(folder_of, main);
+    cx.update(|_, cx| {
+        let recorded = Shared::global(cx)
+            .projects
+            .get(&project.id)
+            .cloned()
+            .unwrap();
+        let worktree = recorded.worktrees.iter().find(|w| w.path == folder_of);
+        assert_eq!(
+            worktree.map(|w| (w.made_by, w.branch.as_str())),
+            Some((MadeBy::Worker, branch.as_str())),
+            "{recorded:?}"
+        );
+    });
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// **A worktree cut for an open that fails goes with it**, branch and all.
+#[gpui::test]
+fn a_failed_open_leaves_no_cut_worktree(cx: &mut TestAppContext) {
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("worker-cut-failed");
+    let (asked_window, asked, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let home = dir.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let (_, lead_shell) = crate::shell::rig::another(cx, &home);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&lead_shell, 910_950, cx);
+    let (main, _) = repo_with_worktree(&dir);
+    let project = Project::new(ProjectId::mint(910_951), None, main.clone());
+    crate::shell::rig::keep_projects(asked_window, &asked, vec![project.clone()], cx);
+    let projects = vec![onehand_core::control::Named::new("main", main.clone())];
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|window, cx| {
+        let mut answer = Some(tx);
+        let open = onehand_core::control::drive::Open {
+            lead,
+            project: "main".into(),
+            agent: "a".into(),
+            prompt: Some("go".into()),
+            dirs: Vec::new(),
+            request: "r-cut-failed".into(),
+            turn: Some(1),
+            model: None,
+            name: None,
+            isolation: Isolation::Worktree,
+            back: None,
+        };
+        let begun = super::open(
+            open,
+            asked_window,
+            asked.clone(),
+            &projects,
+            &mut answer,
+            cx,
+        );
+        assert_eq!(begun, Ok(String::new()), "answered later");
+        window.remove_window();
+    });
+    drop(asked);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    assert!(said.unwrap().is_err());
+    until(cx, |_| worker_branches(&main).is_empty());
+    let worktrees = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&main)
+        .args(["worktree", "list", "--porcelain"])
+        .output()
+        .unwrap();
+    let listed = String::from_utf8_lossy(&worktrees.stdout);
+    assert_eq!(listed.matches("worktree ").count(), 2, "{listed}");
     let _ = drive().forget(lead);
     drop(token);
     let _ = std::fs::remove_dir_all(dir);
