@@ -285,6 +285,8 @@ minor bump may break any of them.
 - `open_worker` takes a `mode`, never one reaching past the lead's own; a worker opened without
   one is lowered to the lead's reach, so a lead in plan mode opens its workers in plan mode.
 - Stopping a lead's turn stops the turns it handed its workers, except one waiting on you.
+- A worker whose tools you switch on may open workers of its own, two levels deep at most; it
+  closes only after them.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

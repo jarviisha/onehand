@@ -46,6 +46,10 @@ use std::time::Duration;
 /// How many sessions one session's tools may have open at once.
 const OPENED_CAP: usize = 4;
 
+/// How deep workers go: a lead's worker may lead workers of its own, and
+/// theirs lead none.
+const DEPTH_CAP: usize = 2;
+
 /// How much of a worker's last message its turn-end note quotes, in
 /// characters.
 pub const NOTE_TAIL: usize = 600;

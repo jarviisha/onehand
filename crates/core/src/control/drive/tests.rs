@@ -1089,7 +1089,7 @@ fn a_lead_with_workers_leads_workers() {
     let mut drive = lead_on();
     begun(&mut drive);
     assert!(drive.leads_workers(1));
-    assert!(!drive.leads_workers(7), "a worker leads nothing");
+    assert!(!drive.leads_workers(7), "a worker with none leads none");
     let _ = drive.forget(7);
     assert!(!drive.leads_workers(1), "its one worker closed");
 }
@@ -2548,4 +2548,102 @@ fn a_worker_waiting_on_a_card_is_not_stopped() {
         dir: None,
     });
     assert!(drive.handle(Input::LeadStopped { lead: 1 }).is_empty());
+}
+
+/// Lead 1's worker 7, switched on by the person, with worker 9 of its own
+/// on `/other`, up and running its first turn.
+fn nested(drive: &mut ControlDrive) {
+    begun(drive);
+    said_over(drive, 7, "c7", 1, true);
+    drive.switch(7, true);
+    let open = Open {
+        lead: 7,
+        project: "other".into(),
+        request: "r9".into(),
+        ..asked("go")
+    };
+    let projects = [
+        crate::control::Named::new("repo", "/repo"),
+        crate::control::Named::new("other", "/other"),
+    ];
+    let (key, _) = resolves(drive.open_worker(open, &projects, None, None));
+    let other = PathBuf::from("/other");
+    drive.handle(Input::Resolved {
+        key: key.clone(),
+        resolved: Ok(Resolved {
+            folder: other.clone(),
+            root: other.clone(),
+            same: vec![other.clone()],
+            canonical: vec![(other.clone(), other.clone())],
+            ..resolved()
+        }),
+        world: World {
+            counts: vec![(other, 0)],
+            live: vec![1, 7],
+            ..world()
+        },
+    });
+    drive.handle(Input::Started {
+        key,
+        started: Ok(9),
+    });
+    drive.handle(Input::Woke {
+        uid: 9,
+        chat: Some(&connected()),
+        lead_here: true,
+    });
+    drive.handle(Input::Begun {
+        uid: 9,
+        facts: facts(Some(Intake::Sent)),
+    });
+    said_busy(drive, 9, "c9", 1);
+}
+
+#[test]
+fn a_worker_leads_one_level_down() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(drive.lead_of(9), Some(7));
+    assert!(drive.leads_workers(7));
+}
+
+#[test]
+fn a_second_level_worker_leads_nothing() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    drive.switch(9, true);
+    let open = Open {
+        lead: 9,
+        request: "r11".into(),
+        ..asked("go")
+    };
+    let Err(why) = drive.open_worker(open, &projects(), None, None) else {
+        panic!("a worker two deep must not lead");
+    };
+    assert_eq!(
+        why,
+        "you are a worker's worker: you open no workers of your own"
+    );
+}
+
+#[test]
+fn a_worker_leading_others_closes_after_them() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(
+        drive.closes_alone(7),
+        Err("it leads workers still open; close them first".to_string())
+    );
+    assert_eq!(drive.closes_alone(9), Ok(()));
+    assert_eq!(drive.close_all(1), [9, 7, 1], "the deepest first");
+}
+
+#[test]
+fn a_stop_reaches_two_levels() {
+    let mut drive = lead_on();
+    nested(&mut drive);
+    assert_eq!(
+        shown(&drive.handle(Input::LeadStopped { lead: 1 })),
+        ["Cancel 9"]
+    );
 }

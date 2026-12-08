@@ -101,10 +101,30 @@ impl ControlDrive {
     /// What closing lead `lead` with its workers closes, in order: its
     /// workers first, while it is still there to be shown in place of one on
     /// screen, then itself.
+    /// A worker's own workers close before it, the deepest first.
     pub fn close_all(&self, lead: u64) -> Vec<u64> {
-        let mut uids: Vec<u64> = self.workers_of(lead).iter().map(|w| w.uid).collect();
+        let mut uids: Vec<u64> = (self.workers_of(lead).iter())
+            .flat_map(|worker| self.close_all(worker.uid))
+            .collect();
         uids.push(lead);
         uids
+    }
+
+    /// Whether a lead's `close_worker` may close worker `uid` alone: never
+    /// while it leads workers of its own, which would be left with no lead.
+    pub fn closes_alone(&self, uid: u64) -> Result<(), String> {
+        match self.leads_workers(uid) {
+            true => Err("it leads workers still open; close them first".to_string()),
+            false => Ok(()),
+        }
+    }
+
+    /// How many leads stand above session `uid`: none for a session no
+    /// lead opened, one for a lead's worker, two for that worker's own.
+    pub(super) fn depth_of(&self, uid: u64) -> usize {
+        std::iter::successors(self.lead_of(uid), |lead| self.lead_of(*lead))
+            .take(super::DEPTH_CAP + 1)
+            .count()
     }
 
     /// Whether session `uid`, `busy` saying whether a turn runs there and

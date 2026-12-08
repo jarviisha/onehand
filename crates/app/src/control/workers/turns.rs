@@ -236,6 +236,7 @@ pub(in crate::control) fn close(
     // One not connected yet runs no turn and has no card: it closes as it
     // is, its agent never started.
     read_chat(&worker, cx, |chat| turns::close(chat, &last))?;
+    drive().closes_alone(uid)?;
     let cut = turns::removal(remove, drive().cut_of(uid).cloned())?;
     let (window, _) = crate::windows::holding_session(uid, cx).ok_or("the window closed")?;
     let answer = cut.as_ref().and_then(|_| answer.take());

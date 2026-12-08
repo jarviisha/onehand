@@ -260,6 +260,9 @@ none of this holds for it. An outside program is never offered `open_worker`.
   turn running; it answers no card.
 - **The person's Stop on a lead** stops each worker it holds whose turn runs with no card waiting,
   and drops its queued turn unsaid; a stop by a tool or a program reaches no worker.
+- **Two deep.** A worker whose tools the person switched on may open workers of its own; theirs
+  are refused `open_worker`. Its notes go to its own lead; `close_worker` refuses it while it
+  leads workers still open; the person's Stop and closing a lead reach both levels, deepest first.
 - **`close_worker`** ends the session and its agent; the conversation and worktree stay; its project
   goes when added for it and empty; folder and cap place freed. Refused while the person holds it,
   a card waits, or a turn runs (`cancel_turn` first). A worker already closed answers `closed` too.

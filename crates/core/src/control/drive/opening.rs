@@ -32,6 +32,9 @@ impl ControlDrive {
             (None, Some(_)) => return Err("`turn` goes with a prompt; there is none".to_string()),
             _ => {}
         }
+        if self.depth_of(open.lead) >= super::DEPTH_CAP {
+            return Err("you are a worker's worker: you open no workers of your own".to_string());
+        }
         let key = (open.lead, open.request.clone());
         let mut project = None;
         match self.requests.see(open.lead, &open.request, &open.asked())? {
