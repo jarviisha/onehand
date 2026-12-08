@@ -744,4 +744,6 @@ async fn handle_reverse(method: &str, params: &Value) -> Result<Value, String> {
 }
 
 #[cfg(test)]
+mod replay;
+#[cfg(test)]
 mod tests;
