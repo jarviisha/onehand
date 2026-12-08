@@ -6,13 +6,15 @@ Run the shell command `echo hello-from-onehand` and report its output in one lin
 
 ## Agent
 
-I’ll run the command now.
+I’ll run the command.
 
 
 **Tool: echo hello-from-onehand** (completed)
 
 ```
+hello-from-onehand
 
+[exited 0]
 ```
 
 ## Agent
