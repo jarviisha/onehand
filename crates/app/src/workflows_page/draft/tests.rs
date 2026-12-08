@@ -443,3 +443,51 @@ fn a_command_timeout_round_trips(cx: &mut gpui::TestAppContext) {
         assert_eq!(saved.timeout, "none");
     }
 }
+
+/// A step's level, its plan and a raw mode a file kept come back out of the
+/// editor as they went in.
+#[gpui::test]
+fn a_step_draft_round_trips_its_level_plan_and_raw_mode(cx: &mut gpui::TestAppContext) {
+    use onehand_core::chat::Permissions;
+    let dir = crate::shell::rig::folder("step-level");
+    let (_, _, cx) = crate::shell::rig::shell(cx, dir, vec![crate::shell::rig::nowhere()]);
+    let mut step = agent_step("work");
+    if let StepKind::Agent {
+        permissions,
+        plan,
+        mode,
+        ..
+    } = &mut step.kind
+    {
+        (*permissions, *plan, *mode) = (Some(Permissions::Auto), Some(true), Some("code".into()));
+    }
+    let template = Template {
+        schema_version: 1,
+        id: "t".into(),
+        version: 1,
+        name: "t".into(),
+        description: String::new(),
+        place: Place::Worktree,
+        misses: 3,
+        timeout: "45m".into(),
+        steps: vec![step],
+    };
+    let saved = cx.update(|window, cx| {
+        WorkflowDraft::load(&template, None, false, window, cx)
+            .to_template(cx)
+            .unwrap()
+    });
+    let StepKind::Agent {
+        permissions,
+        plan,
+        mode,
+        ..
+    } = &saved.steps[0].kind
+    else {
+        panic!("an agent step")
+    };
+    assert_eq!(
+        (*permissions, *plan, mode.as_deref()),
+        (Some(Permissions::Auto), Some(true), Some("code"))
+    );
+}
