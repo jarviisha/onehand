@@ -51,9 +51,7 @@ impl Permissions {
     pub fn about(self) -> &'static str {
         match self {
             Self::Manual => "Every card waits for you",
-            Self::AllowEdits => {
-                "Allows reads and edits in this folder, git and agent settings aside"
-            }
+            Self::AllowEdits => "Edits in this folder, not git or agent settings",
             Self::Bypass => "Every card is answered without you",
         }
     }
