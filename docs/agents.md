@@ -121,6 +121,19 @@ follows:
 
 Logging in inside onehand (ACP `authenticate`) is not built.
 
+## Reading an agent
+
+Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
+
+- **By what it sends, never by its name.** The client reads a field or a `_meta` key wherever it
+  comes from; no branch asks which agent is speaking. A difference below is one agent sending
+  something the others do not.
+- **Honest about what is missing.** What an agent does not report is not drawn: no empty meter,
+  no exit code read back from text, no state guessed from a timer or a silence, no permission
+  answered for it.
+- **Held by recordings.** A conversation recorded from each built-in agent plays back through the
+  client and the chat model; how one is read moves its transcript there.
+
 ## Known differences
 
 - **Free-text answers:** a question's *Other* box takes Claude Code's and Codex's shapes alike, so
