@@ -13,6 +13,7 @@ use super::{carry, drive};
 use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global, Subscription};
 use onehand_core::chat::model::Link;
+use onehand_core::control::answer::question_note;
 use onehand_core::control::drive::{Input, NOTE_TAIL};
 use onehand_core::control::kept::{self, Kept};
 use onehand_core::control::state::turn_over;
@@ -30,9 +31,18 @@ impl Global for Keeping {}
 
 /// What a session last said: its conversation, its prompts sent, whether
 /// its turn is over, whether one runs, whether a card waits on a person,
-/// whether its link is lost and the end of its last message once its turn
-/// is over.
-type Said = (String, usize, bool, bool, bool, bool, Option<String>);
+/// whether its link is lost, what its first question asks and the end of
+/// its last message once its turn is over.
+type Said = (
+    String,
+    usize,
+    bool,
+    bool,
+    bool,
+    bool,
+    Option<String>,
+    Option<String>,
+);
 
 /// The newest write asked for, by the folder it goes to, held across the
 /// write itself: by folder rather than by lead, since a lead closed alone
@@ -57,7 +67,7 @@ pub(crate) fn watch(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
 }
 
 fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
-    let (session_id, prompts_sent, turn_over, busy, waiting, lost, tail, dir) = {
+    let (session_id, prompts_sent, turn_over, busy, waiting, lost, asking, tail, dir) = {
         let chat = session.read(cx).chat();
         let Some(id) = chat.session_id.clone() else {
             return;
@@ -70,6 +80,7 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
             chat.busy,
             chat.awaiting_permission(),
             chat.link == Link::Lost,
+            question_note(chat),
             over.then(|| chat.answer_tail(NOTE_TAIL)).flatten(),
             chat.conversation_dir(),
         )
@@ -81,6 +92,7 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
         busy,
         waiting,
         lost,
+        asking.clone(),
         tail.clone(),
     );
     match cx.default_global::<Keeping>().watches.get_mut(&uid) {
@@ -95,6 +107,7 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
         busy,
         waiting,
         lost,
+        asking,
         tail,
         dir,
     });

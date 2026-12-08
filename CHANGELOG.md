@@ -280,6 +280,8 @@ minor bump may break any of them.
   branch; git keeps one with work in it, and the answer says what went.
 - `send_prompt` with `when = "queue"` keeps a lead's turn until the worker's running one ends;
   `"steer"` stops that turn first. The lead is told in a note when a queued turn cannot go.
+- A lead answers its worker's question with `answer_question`, by the card number its note gives,
+  which now says what the question asks and its choices. A permission stays the person's.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

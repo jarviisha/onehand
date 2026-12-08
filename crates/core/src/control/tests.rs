@@ -192,6 +192,31 @@ fn open_worker_parses_its_isolation() {
 }
 
 #[test]
+fn answer_question_parses_its_answers() {
+    assert_eq!(
+        session_performs(
+            "answer_question",
+            json!({"session": "w-1", "card": 12, "answers": ["SQLite", "because"]})
+        ),
+        Call::AnswerQuestion {
+            session: "w-1".into(),
+            card: 12,
+            answers: vec!["SQLite".into(), "because".into()],
+        }
+    );
+    let why = refusal(handle(
+        &mut session_ready(),
+        &line(
+            "tools/call",
+            json!({"name": "answer_question",
+                   "arguments": {"session": "w-1", "card": 12, "answers": "SQLite"}}),
+        ),
+        on,
+    ));
+    assert_eq!(why, "`answers` must be a list of answers, one per question");
+}
+
+#[test]
 fn send_prompt_parses_when() {
     let Call::SendPrompt { when, .. } = session_performs(
         "send_prompt",
@@ -319,6 +344,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
             "send_prompt",
             "cancel_turn",
             "close_worker",
+            "answer_question",
             "review_verdict"
         ]
     );
@@ -340,7 +366,7 @@ fn the_catalogue_lists_every_tool_with_a_schema() {
 /// crosses it, which then carries the blame for everything before it. Pinned,
 /// every change to a name, a description or a schema moves this number in the
 /// same diff, where a review sees what it costs, shrinking included.
-const TOOLS_LIST_BYTES: usize = 11_862;
+const TOOLS_LIST_BYTES: usize = 12_668;
 
 #[test]
 fn the_tools_list_costs_what_it_is_pinned_to() {

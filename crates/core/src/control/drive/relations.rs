@@ -308,6 +308,7 @@ impl ControlDrive {
             busy,
             waiting,
             lost,
+            asking,
             tail,
         } = said;
         match dir {
@@ -363,8 +364,10 @@ impl ControlDrive {
                             None => format!("{who} ended turn{turn} with no reply."),
                         }
                     }),
-                    (waiting && !was_waiting)
-                        .then(|| format!("{who} waits on a person: a card only they answer.")),
+                    (waiting && !was_waiting).then(|| match &asking {
+                        Some(asks) => format!("{who} {asks}"),
+                        None => format!("{who} waits on a person: a card only they answer."),
+                    }),
                     (lost && !was_lost).then(|| format!("{who} lost its agent.")),
                 ];
                 fx.extend(notes.into_iter().flatten().map(|text| Effect::Note {

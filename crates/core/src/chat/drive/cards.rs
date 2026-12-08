@@ -7,6 +7,15 @@
 
 use super::{Effect, SessionDrive};
 
+/// One answer to one question of a card, as a lead's tools give it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AskAnswer {
+    /// Pick choice `option` of question `field`.
+    Pick { field: usize, option: usize },
+    /// Write `text` as question `field`'s answer.
+    Type { field: usize, text: String },
+}
+
 impl SessionDrive {
     /// Answer the permission card at `idx` with `option_id`. A card already
     /// answered stays as it was: its request is resolved, and a second answer
@@ -81,6 +90,21 @@ impl SessionDrive {
             self.chat.answer_ask(idx, false);
         }
         self.sent(Vec::new())
+    }
+
+    /// Answer the open question at `idx` with `answers`, all at once, and
+    /// send it: what a lead's `answer_question` does. Nothing is sent for a
+    /// card already answered.
+    pub fn answer_question(&mut self, idx: usize, answers: &[AskAnswer]) -> Vec<Effect> {
+        if let Some(ask) = self.chat.ask_at_mut(idx) {
+            for answer in answers {
+                match answer {
+                    AskAnswer::Pick { field, option } => ask.toggle(*field, *option),
+                    AskAnswer::Type { field, text } => ask.set_custom(*field, text.clone()),
+                }
+            }
+        }
+        self.ask_submit(idx)
     }
 
     /// Decline the open question at `idx`: the agent goes on with no answer.

@@ -157,7 +157,7 @@ pub fn close(chat: &Chat, last: &Last) -> Result<(), String> {
 }
 
 /// Refused once a prompt of the person's has gone since the lead's last.
-fn held_by_lead(chat: &Chat, last: &Last) -> Result<(), String> {
+pub(crate) fn held_by_lead(chat: &Chat, last: &Last) -> Result<(), String> {
     match last.person || chat.prompted_since(last.sent) {
         true => Err(
             "the person holds this worker: they have prompted it since your last turn".to_string(),

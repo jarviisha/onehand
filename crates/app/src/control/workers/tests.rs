@@ -957,3 +957,107 @@ fn a_queued_turn_goes_once_the_running_one_ends(cx: &mut TestAppContext) {
     drop(token);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// **A lead answers its worker's question**: told what it asks, it answers
+/// by the card's number, and the agent gets the answer.
+#[gpui::test]
+fn a_lead_answers_its_workers_question(cx: &mut TestAppContext) {
+    use onehand_core::acp::{ElicitField, Elicitation};
+    let dir = folder("worker-question");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 910_980, cx);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let at = project.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let mut worker_events = canned(cx);
+    let (peer, call) = open("project", &token);
+    let (tx, mut answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    let mut requests = up(&mut worker_events);
+    let mut said = None;
+    until(cx, |_| {
+        said = answer.try_recv().unwrap();
+        said.is_some()
+    });
+    let handle = said
+        .unwrap()
+        .expect("opened")
+        .lines()
+        .find_map(|line| line.strip_prefix("session: "))
+        .unwrap()
+        .to_string();
+    let field: ElicitField = serde_json::from_value(serde_json::json!({
+        "key": "db",
+        "title": "Database",
+        "description": null,
+        "kind": {"Select": [
+            {"value": "pg", "label": "Postgres", "description": null},
+            {"value": "lite", "label": "SQLite", "description": null},
+        ]},
+        "custom_key": null,
+    }))
+    .unwrap();
+    worker_events
+        .try_send(AcpEvent::Elicitation(Elicitation {
+            rpc_id: serde_json::Value::from(9),
+            tool_call_id: None,
+            message: "Which database?".into(),
+            fields: vec![field],
+            child: None,
+        }))
+        .unwrap();
+    let mut card = None;
+    until(cx, |cx| {
+        card = cx.update(|_, cx| {
+            super::session_of(worker, cx).and_then(|session| {
+                session
+                    .read(cx)
+                    .chat()
+                    .pending_asks()
+                    .first()
+                    .map(|(i, _)| *i)
+            })
+        });
+        card.is_some()
+    });
+    let card = card.unwrap();
+    let answer = |answers: Vec<String>| Call::AnswerQuestion {
+        session: handle.clone(),
+        card,
+        answers,
+    };
+    let peer = || Peer::Session(token.0.clone());
+    assert_eq!(
+        asked(peer(), answer(vec!["MySQL".into()]), cx),
+        Err("`MySQL` is not one of: Postgres | SQLite".into())
+    );
+    assert_eq!(
+        asked(peer(), answer(vec!["sqlite".into()]), cx),
+        Ok(format!("card {card} answered"))
+    );
+    let mut went = None;
+    until(cx, |_| {
+        while let Ok(request) = requests.try_recv() {
+            if let AcpRequest::ElicitationResponse { .. } = &request {
+                went = Some(format!("{request:?}"));
+            }
+        }
+        went.is_some()
+    });
+    assert!(went.unwrap().contains("lite"));
+    assert_eq!(
+        asked(peer(), answer(vec!["sqlite".into()]), cx),
+        Err(format!("no question waits as card {card}"))
+    );
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}

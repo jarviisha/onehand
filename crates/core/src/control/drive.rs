@@ -188,6 +188,9 @@ pub enum Input<'a> {
         busy: bool,
         waiting: bool,
         lost: bool,
+        /// What the first question waiting asks, as its lead's note says it
+        /// (`answer::question_note`).
+        asking: Option<String>,
         tail: Option<String>,
         dir: Option<PathBuf>,
     },
@@ -736,6 +739,7 @@ impl ControlDrive {
                 busy,
                 waiting,
                 lost,
+                asking,
                 tail,
                 dir,
             } => self.conversation(
@@ -747,6 +751,7 @@ impl ControlDrive {
                     busy,
                     waiting,
                     lost,
+                    asking,
                     tail,
                 },
                 dir,
@@ -762,6 +767,7 @@ pub(crate) struct Said {
     pub(crate) busy: bool,
     pub(crate) waiting: bool,
     pub(crate) lost: bool,
+    pub(crate) asking: Option<String>,
     pub(crate) tail: Option<String>,
 }
 

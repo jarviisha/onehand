@@ -562,6 +562,11 @@ fn perform_now(
             when,
         } => workers::turns::send(caller, &session, &text, (turn, when), model, answer, cx),
         Call::CancelTurn { session } => workers::turns::cancel(caller, &session, cx),
+        Call::AnswerQuestion {
+            session,
+            card,
+            answers,
+        } => workers::turns::answer_question(caller, &session, card, &answers, cx),
         Call::CloseWorker {
             session,
             remove_worktree,

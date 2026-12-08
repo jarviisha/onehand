@@ -559,6 +559,7 @@ fn said_as(
         busy,
         waiting: false,
         lost: false,
+        asking: None,
         tail: None,
         dir: Some(PathBuf::from(format!("/store/{id}"))),
     })
@@ -1890,6 +1891,7 @@ fn said_card(drive: &mut ControlDrive, waiting: bool, lost: bool) -> Vec<Effect>
         busy: false,
         waiting,
         lost,
+        asking: None,
         tail: None,
         dir: Some(PathBuf::from("/store/c7")),
     })
@@ -1955,6 +1957,7 @@ fn said_tail(drive: &mut ControlDrive, tail: Option<&str>) -> Vec<(u64, String)>
         busy: false,
         waiting: false,
         lost: false,
+        asking: None,
         tail: tail.map(str::to_string),
         dir: Some(PathBuf::from("/store/c7")),
     }))
@@ -2378,4 +2381,27 @@ fn a_queued_turn_of_a_lost_agent_is_dropped_and_told() {
     );
     let fx = shown(&said_over(&mut drive, 7, "c7", 1, true));
     assert!(!fx.iter().any(|e| e.starts_with("Send")), "{fx:?}");
+}
+
+/// **A question is told as a question**: what it asks and how to answer it,
+/// rather than the card only a person answers.
+#[test]
+fn a_question_note_names_its_options() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let asks = "asks, card 5: Which? Db: A | B. Answer it with answer_question, or leave it to the person.";
+    let told = notes(&drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: false,
+        busy: true,
+        waiting: true,
+        lost: false,
+        asking: Some(asks.into()),
+        tail: None,
+        dir: Some(PathBuf::from("/store/c7")),
+    }));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.ends_with(&format!(" {asks}")), "{told:?}");
 }

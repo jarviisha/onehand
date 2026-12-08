@@ -818,6 +818,7 @@ impl SessionDrive {
 }
 
 mod cards;
+pub use cards::AskAnswer;
 mod host;
 pub use host::HostLink;
 mod life;

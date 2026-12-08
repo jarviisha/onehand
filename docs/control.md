@@ -4,9 +4,10 @@ How onehand is driven from outside a window: the socket the running process list
 second launch does with it, and onehand's own tools, which a program outside onehand may call
 when Settings allows, or the agent of a session a person has switched on.
 
-**No tool answers a card, a permission or an approval.** Those wait for a person, or for the
-session's own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*.
-The one exception is `review_verdict`, which answers only the review asked of the calling session.
+**No tool answers a permission or an approval.** Those wait for a person, or for the session's
+own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*. Two
+tools answer a card: `review_verdict`, only the review asked of the calling session, and
+`answer_question`, only a question its own worker asks.
 
 ## The socket
 
@@ -108,6 +109,7 @@ What the table adds is who may call it and what a description cannot say:
 | `send_prompt` | a session's agent only: the worker's next turn |
 | `cancel_turn` | a session's agent only: as the person's Stop |
 | `close_worker` | a session's agent only: as *Close session* |
+| `answer_question` | a session's agent only: its worker's question card, never a permission |
 | `review_verdict` | a session's agent only, never a schedule's: ends the review its run asked of this session, held until the turn ends, the last given counting ([workflows.md](workflows.md)) |
 
 Tools marked "a session's agent only" are never listed to an outside program. Every refusal is
@@ -243,6 +245,10 @@ none of this holds for it. An outside program is never offered `open_worker`.
   picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
   runs, another `send_prompt` is refused (the same turn told it is waiting); the lead closing or
   being switched off refuses it, the turn checked again before it goes. The model stays for later turns.
+- **`answer_question`** answers a question card its worker's agent waits on, by the number the
+  note gave (`asks, card <n>: …`, with its choices): one answer per question, a choice's label or
+  value (any case; commas for several), else free text where the question takes it. Refused for a
+  permission, a card already answered, or while the person holds the worker.
 - **A queued turn** (`when = "queue"`) is answered `turn <n> queued` at once and sent as the
   running turn ends; `steer` stops that turn first (refused while a card waits). One per worker,
   naming no model; the same turn and text again answers the same, another is refused. Dropped,

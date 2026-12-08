@@ -1,5 +1,6 @@
-//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn` and `close_worker`, carried
-//! out on a lead's worker. Whose worker a handle names, what the lead last
+//! `session_state`, `read_worker`, `send_prompt`, `cancel_turn`, `answer_question` and
+//! `close_worker`, carried out on a lead's worker. Whose worker a handle
+//! names, what the lead last
 //! sent it and the whole of a turn's send are the tools' drive's, whether
 //! a turn may be cancelled or the worker closed `control::turns`'; this
 //! finds the session and does what they answer.
@@ -19,6 +20,7 @@ use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global};
 use onehand_core::chat::Chat;
 use onehand_core::chat::drive::{Code, Origin};
+use onehand_core::control::answer::answer_plan;
 use onehand_core::control::drive::{Found, Input, Sending};
 use onehand_core::control::state::{Held, READ_CAP, reply, state};
 use onehand_core::control::turns;
@@ -192,6 +194,26 @@ pub(in crate::control) fn cancel(
     let worker = worker.ok_or(format!("{session} is still connecting"))?;
     worker.update(cx, |worker, cx| worker.stop(cx));
     Ok(format!("cancelling turn {turn}"))
+}
+
+/// Answer question card `card` of the worker `session` names with
+/// `answers`, as the person's picks would, once core's rule allows it.
+pub(in crate::control) fn answer_question(
+    caller: Option<(u64, PathBuf)>,
+    session: &str,
+    card: usize,
+    answers: &[String],
+    cx: &mut App,
+) -> Result<String, String> {
+    let (uid, worker) = find(caller, session, true, cx)?.ok_or(format!("{session} is closed"))?;
+    let last = drive().last(uid).ok_or(format!("{session} is closed"))?;
+    let plan = read_chat(&worker, cx, |chat| answer_plan(chat, &last, card, answers))?;
+    // A chat still connecting holds no card: refused above.
+    let worker = worker.ok_or(format!("{session} is still connecting"))?;
+    worker.update(cx, |worker, cx| {
+        worker.drive(cx, |chat, _| ((), chat.answer_question(card, &plan)))
+    });
+    Ok(format!("card {card} answered"))
 }
 
 /// Close the worker `session` names, as the person's *Close session* does:

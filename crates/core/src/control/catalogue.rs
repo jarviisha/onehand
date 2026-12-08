@@ -369,6 +369,31 @@ fn catalogue() -> Vec<Tool> {
             ),
         ),
         (
+            "answer_question",
+            true,
+            "Answer a question a worker you opened asks, by the card number your note gave: \
+             one answer per question, in order, each a choice's label or, where the question \
+             takes it, your own words (several choices of a multi-select separated by commas). \
+             Never a permission, which stays the person's; refused while a person holds the \
+             worker, and once the card is answered",
+            schema(
+                json!({
+                    "session": text("The worker's handle, as open_worker answered it"),
+                    "card": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The card's number, as your note gave it",
+                    },
+                    "answers": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "One answer per question, in order",
+                    },
+                }),
+                &["session", "card", "answers"],
+            ),
+        ),
+        (
             REVIEW_VERDICT,
             true,
             "End the review this session was asked for: approve the work, or send it back \

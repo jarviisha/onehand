@@ -12,6 +12,7 @@
 //! exception is `review_verdict`, which answers only the review asked of the
 //! calling session itself.
 
+pub mod answer;
 pub mod calls;
 mod catalogue;
 pub mod drive;
@@ -117,6 +118,13 @@ pub enum Call {
     CancelTurn {
         session: String,
     },
+    AnswerQuestion {
+        session: String,
+        /// The question card, by the number the lead's note gave it.
+        card: usize,
+        /// One per question, in order.
+        answers: Vec<String>,
+    },
     CloseWorker {
         session: String,
         /// Remove the worktree onehand cut for it, and its branch.
@@ -152,6 +160,7 @@ impl Call {
             | Call::SendPrompt { .. }
             | Call::CancelTurn { .. }
             | Call::CloseWorker { .. }
+            | Call::AnswerQuestion { .. }
             | Call::ReviewVerdict { .. } => None,
         }
     }
@@ -453,6 +462,22 @@ fn parse(name: &str, arguments: &Value) -> Result<Call, String> {
         },
         "cancel_turn" => Call::CancelTurn {
             session: required("session")?,
+        },
+        "answer_question" => Call::AnswerQuestion {
+            session: required("session")?,
+            card: args
+                .get("card")
+                .and_then(Value::as_u64)
+                .and_then(|card| usize::try_from(card).ok())
+                .ok_or("`card` must be the card's number, as the note gave it")?,
+            answers: match args.get("answers") {
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_string))
+                    .collect::<Option<Vec<String>>>(),
+                Some(_) | None => None,
+            }
+            .ok_or("`answers` must be a list of answers, one per question")?,
         },
         "close_worker" => Call::CloseWorker {
             session: required("session")?,
