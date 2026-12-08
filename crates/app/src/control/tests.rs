@@ -71,14 +71,14 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
         back: None,
     };
     let projects = vec![onehand_core::control::Named::new("repo", "/repo")];
-    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects, None) else {
+    let Ok(Begun::Resolve { fx, .. }) = drive().open_worker(open(), &projects) else {
         panic!("a new request");
     };
     let [Effect::Arm { token, .. }] = fx[..] else {
         panic!("the deadline is armed at the call");
     };
     assert!(matches!(
-        drive().open_worker(open(), &projects, None),
+        drive().open_worker(open(), &projects),
         Ok(Begun::Said(_))
     ));
     let wait = Duration::from_secs(1);
@@ -86,7 +86,7 @@ fn an_opens_deadline_comes_round_and_frees_its_request(cx: &mut TestAppContext) 
     cx.executor().advance_clock(wait);
     cx.run_until_parked();
     assert!(matches!(
-        drive().open_worker(open(), &projects, None),
+        drive().open_worker(open(), &projects),
         Ok(Begun::Resolve { .. })
     ));
     let fx = drive().forget(lead);

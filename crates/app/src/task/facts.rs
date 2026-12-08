@@ -86,11 +86,6 @@ pub(crate) fn lane_spec(agent: &str, cx: &App) -> Result<AgentSpec, String> {
     Ok(onehand_core::task::run_spec(base.clone()))
 }
 
-/// The mode a lead's worker on agent `agent` starts in.
-pub(crate) fn worker_mode(agent: &str, cx: &App) -> Option<String> {
-    config::worker_mode(&Shared::global(cx).settings.agents, agent)
-}
-
 /// A Resume or a Retry of `task` on `template`: judged by its last run's own
 /// setup, never what Settings says now, since that is what will run.
 pub(crate) fn of_task(task: &Task, template: Template, cx: &App) -> Facts {

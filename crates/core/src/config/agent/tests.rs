@@ -129,7 +129,12 @@ fn a_declared_agent_launches_as_written() {
     assert!(!spec.outside_pin());
 }
 
-use crate::config::{default_adapter_args, default_agents, worker_mode};
+use crate::config::{default_adapter_args, default_agents, native_of};
+
+/// The mode agent `agent` takes at *Allow edits*, `None` for one it lacks.
+fn worker_mode(agents: &[AgentSpec], agent: &str) -> Option<&'static str> {
+    native_of(agents, agent)?.mode(crate::chat::Permissions::AllowEdits)
+}
 
 #[test]
 fn the_old_default_becomes_the_preset_where_claude_is_installed() {
@@ -219,10 +224,7 @@ fn a_nameless_preset_takes_its_shown_name() {
 #[test]
 fn the_old_default_left_declared_runs_in_accept_edits() {
     let agents = default_agents();
-    assert_eq!(
-        worker_mode(&agents, &agents[0].name).as_deref(),
-        Some("acceptEdits")
-    );
+    assert_eq!(worker_mode(&agents, &agents[0].name), Some("acceptEdits"));
 }
 
 #[test]
@@ -562,10 +564,10 @@ fn copilot_logs_in_under_its_account() {
     );
 }
 
-/// Copilot's only mode that runs without asking allows every tool, so a
-/// worker is never put in it.
+/// Copilot's only mode that runs without asking allows every tool: at
+/// *Allow edits* it stays in its Manual mode, onehand answering its cards.
 #[test]
-fn copilot_works_in_its_own_default_mode() {
+fn copilot_has_no_allow_edits_mode() {
     let agents = [AgentSpec::of(Preset::Copilot, &[])];
     assert_eq!(worker_mode(&agents, &agents[0].name), None);
 }
@@ -587,14 +589,8 @@ fn claude_and_codex() -> [AgentSpec; 2] {
 #[test]
 fn worker_mode_falls_back_to_the_preset() {
     let both = claude_and_codex();
-    assert_eq!(
-        worker_mode(&both, "Claude Code").as_deref(),
-        Some("acceptEdits")
-    );
-    assert_eq!(
-        worker_mode(&both, "Codex").as_deref(),
-        Some("workspace-write")
-    );
+    assert_eq!(worker_mode(&both, "Claude Code"), Some("acceptEdits"));
+    assert_eq!(worker_mode(&both, "Codex"), Some("workspace-write"));
 }
 
 #[test]

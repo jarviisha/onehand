@@ -54,15 +54,6 @@ pub fn mode_set(mode: &str) -> Option<String> {
     (!mode.trim().is_empty()).then(|| mode.to_string())
 }
 
-/// The mode a lead's worker on agent `worker_agent` starts in: its preset's
-/// *Allow edits* mode, else none, which leaves the agent in the mode it
-/// starts in. The lead names no mode.
-pub fn worker_mode(agents: &[AgentSpec], worker_agent: &str) -> Option<String> {
-    native_of(agents, worker_agent)
-        .and_then(|native| native.mode(crate::chat::Permissions::AllowEdits))
-        .map(str::to_string)
-}
-
 /// The modes agent `agent` (the first configured, for none) maps the
 /// permission levels to; none for an agent no preset describes.
 pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {

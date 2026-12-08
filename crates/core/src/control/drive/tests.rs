@@ -100,7 +100,7 @@ fn standing(standing: Standing) -> String {
 
 /// A drive whose lead 1's open of `r1` started worker 7: its key.
 fn up(drive: &mut ControlDrive) -> Key {
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     let fx = drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
@@ -115,7 +115,14 @@ fn up(drive: &mut ControlDrive) -> Key {
     key
 }
 
+/// A worker's chat up, at the *Allow edits* its open puts it at.
 fn connected() -> Chat {
+    let mut chat = at_manual();
+    chat.set_permissions(crate::chat::Permissions::AllowEdits);
+    chat
+}
+
+fn at_manual() -> Chat {
     let mut chat = Chat::default();
     chat.link = Link::Connected;
     chat
@@ -144,7 +151,7 @@ fn facts(intake: Option<Intake>) -> Facts {
     Facts {
         intake,
         sent: 1,
-        mode: "the agent's own".into(),
+        permissions: "Allow edits".into(),
         model: "the agent's own".into(),
         name: "repo".into(),
     }
@@ -167,6 +174,12 @@ fn a_worker_up_is_given_its_prompt_then_answered() {
             .is_empty(),
         "still connecting"
     );
+    let fx = drive.handle(Input::Woke {
+        uid: 7,
+        chat: Some(&at_manual()),
+        lead_here: true,
+    });
+    assert_eq!(shown(&fx), ["Pick 7"], "a worker opens at Allow edits");
     let fx = drive.handle(Input::Woke {
         uid: 7,
         chat: Some(&connected()),
@@ -196,7 +209,7 @@ fn a_worker_up_is_given_its_prompt_then_answered() {
         }]
     );
     // The same request again answers the same, opening nothing.
-    let again = match drive.open_worker(asked("go"), &projects(), None) {
+    let again = match drive.open_worker(asked("go"), &projects()) {
         Ok(Begun::Said(again)) => again,
         Ok(Begun::Resolve { key, .. }) => panic!("opened again: {key:?}"),
         Err(why) => panic!("refused: {why}"),
@@ -220,7 +233,7 @@ fn a_prompt_not_taken_leaves_nothing_behind() {
         Some(&Err("the prompt was not accepted".into()))
     );
     assert!(drive.workers_of(1).is_empty());
-    resolves(drive.open_worker(asked("go"), &projects(), None));
+    resolves(drive.open_worker(asked("go"), &projects()));
 }
 
 /// A lead switched off or closed abandons its opens at once.
@@ -263,7 +276,7 @@ fn a_wake_without_its_lead_fails() {
 #[test]
 fn an_open_past_its_deadline_fails_once() {
     let mut drive = lead_on();
-    let (key, fx) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, fx) = resolves(drive.open_worker(asked("go"), &projects()));
     let token = match fx[..] {
         [Effect::Arm { token, wait }] => {
             assert_eq!(wait, OPEN_DEADLINE);
@@ -307,7 +320,7 @@ fn an_open_past_its_deadline_fails_once() {
 #[test]
 fn a_folder_in_use_or_a_full_cap_refuses() {
     let mut drive = lead_on();
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     let busy = World {
         counts: vec![(PathBuf::from("/repo"), 1)],
         ..world()
@@ -320,7 +333,7 @@ fn a_folder_in_use_or_a_full_cap_refuses() {
     assert!(answer(&fx).is_some_and(|o| o.as_ref().unwrap_err().contains("already has a session")));
 
     // A failed request opens afresh.
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     let full = World {
         opened: (2..6).map(|uid| (uid, PathBuf::from("/x"))).collect(),
         ..world()
@@ -332,7 +345,7 @@ fn a_folder_in_use_or_a_full_cap_refuses() {
     });
     assert!(answer(&fx).is_some_and(|o| o.as_ref().unwrap_err().contains("4 sessions open")));
     // The folder was given back.
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     let fx = drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
@@ -347,7 +360,7 @@ fn a_prompt_and_its_turn_go_together() {
     let mut drive = lead_on();
     let mut open = asked("go");
     open.turn = None;
-    assert!(drive.open_worker(open, &projects(), None).is_err());
+    assert!(drive.open_worker(open, &projects()).is_err());
 }
 
 /// Standing, read on every message.
@@ -951,7 +964,7 @@ fn a_kept_worker_comes_back_under_its_lead() {
     assert_eq!(drive.held(9).unwrap().dirs, [PathBuf::from("/x")]);
     // It counts under its lead and holds its folder again.
     assert_eq!(drive.opened_by(1), [9]);
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     drive.switch(1, true);
     let live = World {
         live: vec![1, 9],
@@ -1059,7 +1072,7 @@ fn closed_records_read_closed_after_back() {
 fn a_lead_with_workers_leads_workers() {
     let mut drive = lead_on();
     assert!(!drive.leads_workers(1));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     assert!(drive.leads_workers(1), "opening one");
     drive.handle(Input::Resolved {
         key,
@@ -1226,7 +1239,7 @@ fn a_turn_waiting_on_its_model_refuses_another() {
 fn a_worker_coming_back_counts_under_its_leads_cap() {
     let mut drive = lead_on();
     let _back = coming_back(&mut drive, kept_one(false));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     let three = World {
         opened: (2..5).map(|uid| (uid, PathBuf::from("/x"))).collect(),
         ..world()
@@ -1417,7 +1430,7 @@ fn an_opening_worker_lists_after_the_older_ones() {
     let mut second = asked("more");
     second.request = "r2".into();
     second.project = "repo".into();
-    let (key, _) = resolves(drive.open_worker(second, &projects(), None));
+    let (key, _) = resolves(drive.open_worker(second, &projects()));
     let other = Resolved {
         folder: PathBuf::from("/other"),
         ..resolved()
@@ -1439,7 +1452,7 @@ fn an_opening_worker_lists_after_the_older_ones() {
 fn a_lead_may_not_leave_its_conversation() {
     let mut drive = lead_on();
     assert_eq!(drive.may_leave_conversation(1, false, false), Ok(()));
-    let (key, _) = resolves(drive.open_worker(asked("go"), &projects(), None));
+    let (key, _) = resolves(drive.open_worker(asked("go"), &projects()));
     assert_eq!(
         drive.may_leave_conversation(1, false, false),
         Err(ResumeRefused::LeadsWorkers),
@@ -1801,7 +1814,7 @@ fn a_worker_on_an_unrecorded_worktree_names_the_project_it_was_placed_in() {
         project: "/repo".into(),
         ..asked("go")
     };
-    let (key, _) = resolves(drive.open_worker(open, &[], None));
+    let (key, _) = resolves(drive.open_worker(open, &[]));
     drive.handle(Input::Resolved {
         key: key.clone(),
         resolved: Ok(resolved()),
