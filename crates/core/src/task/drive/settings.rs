@@ -38,7 +38,9 @@ fn wanted(d: &RunDrive) -> (Settings, Vec<String>) {
         Lane::Run => d.run.started_with.clone(),
         Lane::Step(_) => d.here.baseline.clone(),
     };
-    let start = start.unwrap_or_default();
+    let mut start = start.unwrap_or_default();
+    // A run an earlier build started kept the agent's mode, not a level.
+    crate::config::take_mode_id(&mut start.mode, &mut start.permissions, &mut start.plan);
     d.run
         .current()
         .map(|step| {
@@ -171,13 +173,21 @@ fn plan(
     let mut in_force = chat.in_force();
     let mut next_pick = next(&want, &named, &chat.offer(), &in_force, &picking.picked);
     // A level is the chat's to put in force, falling back where the agent
-    // lacks its mode: kept, not waited on, and the rest planned past it.
+    // lacks its mode, and never refused: the rest is planned past it. What
+    // it sends the agent is answered before the prompt goes, so no turn runs
+    // in the mode it leaves.
+    let mut level_sent = false;
     while let Next::Pick(pick @ Pick::Level { permissions, plan }) = next_pick {
+        level_sent |= chat.level_sends(permissions, plan);
         d.picks.push(pick.clone());
         fx.push(Effect::SessionChanged);
         picking.picked.push(pick.group().to_string());
         (in_force.permissions, in_force.plan) = (Some(permissions), Some(plan));
         next_pick = next(&want, &named, &chat.offer(), &in_force, &picking.picked);
+    }
+    if level_sent && matches!(next_pick, Next::Done) {
+        d.here.picking = Some(picking);
+        return None;
     }
     match next_pick {
         // Made on the session through the link once this call returns; the

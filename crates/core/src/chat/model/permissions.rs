@@ -252,16 +252,76 @@ impl Chat {
     /// level's, else the asking one; none for an agent no preset describes
     /// or one offering none of them.
     fn native_mode_wanted(&self) -> Option<&'static str> {
+        self.native_mode_for(self.permissions, self.plan)
+    }
+
+    /// The mode `level` and `plan` want, as [`Self::native_mode_wanted`].
+    fn native_mode_for(&self, level: Permissions, plan: bool) -> Option<&'static str> {
         let native = self.native?;
-        if let (true, PlanSwitch::Mode(plan)) = (self.plan, &native.plan) {
+        if let (true, PlanSwitch::Mode(plan)) = (plan, &native.plan) {
             if self.offered(plan) {
                 return Some(plan);
             }
         }
         native
-            .mode(self.permissions)
+            .mode(level)
             .filter(|id| self.offered(id))
             .or_else(|| Some(native.manual).filter(|id| self.offered(id)))
+    }
+
+    /// The plan option's value `plan` wants, where the agent's plan is an
+    /// option it offers that value of and holds another.
+    fn plan_option_for(&self, plan: bool) -> Option<(&'static str, &'static str)> {
+        let Some(PlanSwitch::Option { id, on, off }) = self.native.map(|n| &n.plan) else {
+            return None;
+        };
+        let value = if plan { *on } else { *off };
+        self.config_options
+            .iter()
+            .find(|o| o.id == *id)
+            .is_some_and(|o| {
+                o.current.as_deref() != Some(value) && o.choices.iter().any(|c| c.value == value)
+            })
+            .then_some((*id, value))
+    }
+
+    /// The id of the config option that is the agent's plan switch, where
+    /// its plan is one: shown as *Plan*, never as an option of its own.
+    pub fn plan_option(&self) -> Option<&'static str> {
+        match self.native.map(|n| &n.plan) {
+            Some(PlanSwitch::Option { id, .. }) => Some(id),
+            Some(PlanSwitch::Mode(_)) | None => None,
+        }
+    }
+
+    /// The agent said where its plan option stands: once the session is up
+    /// and no pick of it is out, *Plan* follows it.
+    pub(super) fn plan_option_seen(&mut self) {
+        let Some(PlanSwitch::Option { id, on, .. }) = self.native.map(|n| &n.plan) else {
+            return;
+        };
+        if self.tx.is_none() || self.pick_waiting(id) {
+            return;
+        }
+        if let Some(current) = self
+            .config_options
+            .iter()
+            .find(|o| o.id == *id)
+            .and_then(|o| o.current.as_deref())
+        {
+            self.plan = current == *on;
+        }
+    }
+
+    /// Whether putting `level` and `plan` in force sends the agent anything,
+    /// which it then answers.
+    pub fn level_sends(&self, level: Permissions, plan: bool) -> bool {
+        if self.tx.is_none() || self.modes.is_empty() {
+            return false;
+        }
+        let mode = self.native_mode_for(level, plan);
+        (mode.is_some() && self.current_mode.as_deref() != mode)
+            || self.plan_option_for(plan).is_some()
     }
 
     /// Put the agent in the mode, and its plan option, the level and the
@@ -277,19 +337,8 @@ impl Chat {
                 self.native_sent = Some(id.to_string());
             }
         }
-        if let Some(PlanSwitch::Option { id, on, off }) = self.native.map(|n| &n.plan) {
-            let value = if self.plan { *on } else { *off };
-            let wanted = self
-                .config_options
-                .iter()
-                .find(|o| o.id == *id)
-                .is_some_and(|o| {
-                    o.current.as_deref() != Some(value)
-                        && o.choices.iter().any(|c| c.value == value)
-                });
-            if wanted {
-                self.set_config_option(id, value);
-            }
+        if let Some((id, value)) = self.plan_option_for(self.plan) {
+            self.set_config_option(id, value);
         }
     }
 

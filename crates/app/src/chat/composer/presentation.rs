@@ -254,8 +254,9 @@ fn rows_of(option: &onehand_core::acp::ConfigOption) -> Vec<Row> {
 ///
 /// `None` where the model's list would hold nothing.
 pub(super) fn options_action(session: &Entity<ChatSession>, cx: &App) -> Option<SharedString> {
-    let options = &session.read(cx).chat().config_options;
-    if !options.iter().any(|option| listed(option, options)) {
+    let chat = session.read(cx).chat();
+    let options = &chat.config_options;
+    if !options.iter().any(|option| listed_here(option, chat)) {
         return None;
     }
     let model = options
@@ -439,13 +440,19 @@ fn listed(
         .any(|drawn| std::ptr::eq(drawn, option))
 }
 
+/// Whether `chat`'s options list holds `option`: one no chip draws, and not
+/// the agent's plan option, which the *Plan* chip is.
+fn listed_here(option: &onehand_core::acp::ConfigOption, chat: &onehand_core::chat::Chat) -> bool {
+    listed(option, &chat.config_options) && chat.plan_option() != Some(option.id.as_str())
+}
+
 pub(super) fn options_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
     let chat = &session.read(cx).chat();
     let mut options: Vec<_> = chat
         .config_options
         .iter()
         .enumerate()
-        .filter(|(_, option)| listed(option, &chat.config_options))
+        .filter(|(_, option)| listed_here(option, chat))
         .collect();
     // The trigger promises Model, so Model leads. Preserve the agent's own
     // order within everything after it.

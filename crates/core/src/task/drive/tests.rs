@@ -2700,3 +2700,43 @@ fn an_old_task_setup_mode_reads_as_its_level() {
     assert_eq!(raw.level(), (crate::chat::Permissions::Manual, false));
     assert_eq!(raw.raw_mode(), Some("code"));
 }
+
+/// A run an earlier build started kept the agent's mode it started with:
+/// resumed, it runs at the level that mode means.
+#[test]
+fn an_old_runs_started_mode_resumes_as_its_level() {
+    let task = Task::new("t1".into(), checkout(), brief(), setup(None));
+    let mut run = task.runs[0].clone();
+    run.started_with = Some(crate::workflow::Settings {
+        mode: Some("acceptEdits".into()),
+        ..Default::default()
+    });
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, connected());
+    rig.on(Input::Pinned(Ok("c0".into())));
+    rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert_eq!(rig.chat.permissions(), crate::chat::Permissions::AllowEdits);
+}
+
+/// A level whose mode goes to the agent holds the prompt until the agent
+/// has answered it, so no turn runs under the looser mode before it.
+#[test]
+fn a_run_prompts_once_its_levels_mode_is_answered() {
+    let (mut chat, rx) = with_modes(&["default", "acceptEdits", "bypassPermissions"]);
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.set_permissions(crate::chat::Permissions::Bypass);
+    chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "bypassPermissions".into(),
+    });
+    let mut rig = start_at(Some(crate::chat::Permissions::Manual), (chat, rx));
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(!rig.submitted(), "the prompt waits for the level's mode");
+    rig.chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    rig.on(Input::Appended);
+    let fx = rig.on(Input::PicksAnswered);
+    assert!(rig.submitted(), "{fx:?}");
+}

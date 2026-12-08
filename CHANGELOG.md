@@ -15,8 +15,10 @@ minor bump may break any of them.
   page, in a workflow step and in a schedule. A step or schedule names `permissions` and `plan`;
   an older file's `mode` is read as the level and plan it means, and one no level means is kept
   as the agent's own mode. A run naming no level runs at *Manual*; a lead's worker opens at *Allow
-  edits* and its answer says `permissions:`. The `cycle_mode` key binding is now
-  `cycle_permissions`, an old binding still read.
+  edits* and its answer says `permissions:`. On Codex, *Manual* is `read-only` and *Allow edits*
+  `workspace-write`, where an earlier build left Codex in the mode it started in: a Codex workflow
+  or schedule that edits by itself names *Allow edits* or above, or it stops at its first edit.
+  The `cycle_mode` key binding is now `cycle_permissions`, an old binding still read.
 - A project's board is kept in a file of its own, `projects/<id>/board.toml`, beside its
   `project.toml`. At the first start of this build each board is moved there, and the `board` key
   leaves `project.toml` once the file is written; an older build then sees no board.

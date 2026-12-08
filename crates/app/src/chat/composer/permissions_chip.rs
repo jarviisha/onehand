@@ -82,9 +82,8 @@ pub(super) fn plan_chip(
     };
     let session = session.clone();
     Some(
+        // Its one short word never shrinks: the level beside it gives way.
         chip("session-plan", false, cx)
-            .flex_shrink_1()
-            .min_w_0()
             .accessibility_label(match on {
                 true => "Plan: on",
                 false => "Plan: off",

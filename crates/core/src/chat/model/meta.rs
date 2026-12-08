@@ -283,9 +283,15 @@ impl Chat {
     pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
         self.permissions = prefs.permissions;
         self.plan = prefs.plan;
-        // An earlier build kept the agent's own mode, not a level.
+        // An earlier build kept the agent's own mode, not a level: read where
+        // no level was set.
         match prefs.mode.as_deref().map(crate::config::read_mode_id) {
-            Some(crate::config::ModeId::Level(level)) => self.permissions = level,
+            Some(crate::config::ModeId::Level(level))
+                if prefs.permissions == super::Permissions::Manual =>
+            {
+                self.permissions = level;
+            }
+            Some(crate::config::ModeId::Level(_)) => {}
             Some(crate::config::ModeId::Plan) => self.plan = true,
             Some(crate::config::ModeId::Raw(_)) | None => {}
         }
@@ -384,21 +390,24 @@ impl Chat {
         });
         std::iter::once(level)
             .chain(plan)
-            .chain(self.config_options.iter().map(|option| {
-                Selector {
-                    id: option.id.clone(),
-                    name: option.name.clone(),
-                    current: option.current.clone(),
-                    choices: option
-                        .choices
-                        .iter()
-                        .map(|choice| SelectorChoice {
-                            value: choice.value.clone(),
-                            label: choice.name.clone(),
-                        })
-                        .collect(),
-                }
-            }))
+            .chain(
+                self.config_options
+                    .iter()
+                    .filter(|option| Some(option.id.as_str()) != self.plan_option())
+                    .map(|option| Selector {
+                        id: option.id.clone(),
+                        name: option.name.clone(),
+                        current: option.current.clone(),
+                        choices: option
+                            .choices
+                            .iter()
+                            .map(|choice| SelectorChoice {
+                                value: choice.value.clone(),
+                                label: choice.name.clone(),
+                            })
+                            .collect(),
+                    }),
+            )
             .collect()
     }
 

@@ -477,6 +477,18 @@ fn an_old_conversations_mode_resumes_as_its_level() {
     assert!(chat.plan());
 }
 
+/// An earlier build kept the agent's mode beside the level a person set:
+/// the level wins, the mode read only where none was set.
+#[test]
+fn an_old_conversations_set_level_wins_over_its_mode() {
+    let prefs: crate::chat::store::Prefs =
+        serde_json::from_str(r#"{"mode":"default","permissions":"bypass"}"#).unwrap();
+    let mut chat = Chat::default();
+    chat.set_native(Some(claude()));
+    chat.take_prefs_permissions(&prefs);
+    assert_eq!(chat.permissions(), Permissions::Bypass);
+}
+
 #[test]
 fn cycle_permissions_steps_through_the_four_levels() {
     let (mut chat, _rx) = up();
@@ -514,4 +526,41 @@ fn a_host_session_answers_no_card_itself() {
     chat.set_permissions(Permissions::Bypass);
     chat.apply(asks(ToolKind::Execute));
     assert_eq!(granted(&mut chat), None);
+}
+
+fn collaboration(current: &str) -> ConfigOption {
+    ConfigOption {
+        id: "collaboration_mode".into(),
+        name: "Collaboration mode".into(),
+        category: None,
+        current: Some(current.into()),
+        choices: ["default", "plan"]
+            .map(|v| ConfigChoice {
+                value: v.into(),
+                name: v.into(),
+                description: None,
+            })
+            .to_vec(),
+    }
+}
+
+/// The agent moving its plan option by itself moves *Plan* with it.
+#[test]
+fn the_agent_moving_its_plan_option_moves_plan() {
+    let mut chat = connected(codex(), &["read-only"], "read-only", Permissions::Manual);
+    chat.apply(AcpEvent::ConfigOptions(vec![collaboration("plan")]));
+    assert!(chat.plan());
+    chat.apply(AcpEvent::ConfigOptions(vec![collaboration("default")]));
+    assert!(!chat.plan());
+}
+
+/// The plan option is offered as *Plan* alone, never a second time as the
+/// agent's own option.
+#[test]
+fn the_plan_option_is_offered_as_plan_alone() {
+    let mut chat = connected(codex(), &["read-only"], "read-only", Permissions::Manual);
+    chat.apply(AcpEvent::ConfigOptions(vec![collaboration("default")]));
+    let ids: Vec<String> = chat.selectors().into_iter().map(|s| s.id).collect();
+    assert!(!ids.iter().any(|id| id == "collaboration_mode"), "{ids:?}");
+    assert_eq!(chat.plan_option(), Some("collaboration_mode"));
 }

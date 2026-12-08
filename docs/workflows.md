@@ -349,7 +349,9 @@ through the link that joins it with its session. The rules a contributor meets:
   everything when the run was taken over or its session went.
 - **The level.** A prompt asked for before the adapter is up waits for it. Each visit puts the
   step's level and plan, else the run's, else *Manual*, in force first; a level never fails the run
-  (the agent falls back to its Manual mode, onehand answering cards at the level). A raw mode the
+  (the agent falls back to its Manual mode, onehand answering cards at the level), and the prompt
+  waits for the agent to answer the mode it sends. A run an earlier build started reads the mode
+  it kept as the level it means. A raw mode the
   setup names is put in force before the first prompt; an agent that does not offer or refuses it
   fails the run on its mode. A run resumed into a wait (approval,
   status checks, room) is put in its mode as soon as its session is up, not at its next prompt, so
