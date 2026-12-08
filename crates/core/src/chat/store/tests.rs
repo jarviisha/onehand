@@ -1203,3 +1203,32 @@ fn listing_across_keys_a_conversation_by_its_own_folders_row_first() {
     );
     let _ = std::fs::remove_dir_all(&store);
 }
+
+/// onehand's note to the agent is kept as a note; a person's prompt writes
+/// no `note` key, so files from before read as they did.
+#[test]
+fn a_note_round_trips_and_a_prompt_writes_no_key() {
+    let store = scratch("note");
+    let mut chat = chat_in(&store, "s1");
+    let at = crate::chat::store::now_secs();
+    chat.push_user("go".into(), Vec::new(), at);
+    chat.push_user("onehand: worker a ended turn 1.".into(), Vec::new(), at);
+    if let Some(ChatItem::User(user)) = chat.items.last_mut() {
+        user.note = true;
+    }
+    save(&mut chat);
+
+    let dir = conv_dir(&store, "s1");
+    let file = std::fs::read_to_string(dir.join("items.jsonl")).unwrap();
+    assert_eq!(file.matches(r#""note":true"#).count(), 1, "{file}");
+    assert!(!file.contains(r#""note":false"#), "{file}");
+    let back = load(&dir).unwrap();
+    let notes: Vec<bool> = back
+        .items
+        .iter()
+        .filter(|item| matches!(item, ChatItem::User(_)))
+        .map(|item| matches!(item, ChatItem::User(user) if user.note))
+        .collect();
+    assert_eq!(notes, [false, true]);
+    let _ = std::fs::remove_dir_all(&store);
+}

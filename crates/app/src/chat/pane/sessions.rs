@@ -299,6 +299,12 @@ impl ChatPane {
             let chat = &session.read(cx).chat();
             (chat.custom_title.clone(), chat.stand_in_title.clone())
         });
+        // And what onehand still had to tell its agent: a lead restarted
+        // after losing its agent is still owed its workers' news.
+        let notes = conv
+            .session()
+            .map(|session| session.read(cx).chat().notes_kept().to_vec())
+            .unwrap_or_default();
         // Whatever the session was on goes *before* the replacement is spawned.
         // On a restart that is the old adapter, and its pump owns the event
         // stream: dropping it afterwards would briefly leave two processes on
@@ -328,6 +334,14 @@ impl ChatPane {
             session.update(cx, |session, cx| {
                 session.drive(cx, |chat, _| {
                     chat.carry_titles(custom, stand_in);
+                    ((), Vec::new())
+                })
+            });
+        }
+        if !notes.is_empty() {
+            session.update(cx, |session, cx| {
+                session.drive(cx, |chat, _| {
+                    chat.carry_notes(notes);
                     ((), Vec::new())
                 })
             });

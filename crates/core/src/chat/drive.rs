@@ -309,6 +309,9 @@ pub struct SessionDrive {
     /// A turn ended out of the person's sight and they have not looked since:
     /// the session's row says so.
     unseen: bool,
+    /// onehand's notes for the agent not sent yet, oldest first
+    /// ([`Self::tell_agent`]).
+    notes: Vec<String>,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -345,6 +348,7 @@ impl SessionDrive {
             batch: Batch::default(),
             hold: None,
             unseen: false,
+            notes: Vec::new(),
         }
     }
 
@@ -425,6 +429,47 @@ impl SessionDrive {
         }
         let why = blocker.map_or(Refusal::NotTaken, Refusal::Blocked);
         (Intake::Refused(why), Vec::new())
+    }
+
+    /// Tell the agent `text` from onehand itself, as a note: a worker's news to
+    /// its lead.
+    ///
+    /// **Sent when the agent can take a prompt, never into a turn.** While a
+    /// turn runs, or the link is down, it is kept, and every note kept goes
+    /// as one prompt once the agent is free again; a person's queued prompt
+    /// goes before them. Kept apart from that queue, which is the person's
+    /// one slot. Notes still kept when the session closes are dropped: the
+    /// lead they were for is gone.
+    pub fn tell_agent(&mut self, text: &str, now: Now) -> Vec<Effect> {
+        self.chat.tell_time(now);
+        self.notes.push(text.to_string());
+        let fx = self.send_notes();
+        self.sent(fx)
+    }
+
+    /// The notes kept and not sent yet, for a restart to carry to the
+    /// session that replaces this one.
+    pub fn notes_kept(&self) -> &[String] {
+        &self.notes
+    }
+
+    /// Keep `notes` a session this one replaces had not sent yet: they go
+    /// once this one's agent can take a prompt.
+    pub fn carry_notes(&mut self, notes: Vec<String>) {
+        self.notes.extend(notes);
+    }
+
+    /// Send the notes kept, as one, if the agent can take a prompt now.
+    fn send_notes(&mut self) -> Vec<Effect> {
+        if self.notes.is_empty() || self.chat.queued.is_some() {
+            return Vec::new();
+        }
+        let text = self.notes.join("\n");
+        if self.chat.submit_blocker(&text, &[]).is_some() || !self.chat.submit_note(&text) {
+            return Vec::new();
+        }
+        self.notes.clear();
+        vec![Effect::Changed]
     }
 
     /// Send `text` from `origin` once the agent is up: at once when it already
@@ -618,6 +663,8 @@ impl SessionDrive {
             (false, true) => Next::PastCap,
             (false, false) => Next::More,
         };
+        // Last, after whatever the turn's end sent first.
+        fx.extend(self.send_notes());
         (self.sent(fx), next)
     }
 

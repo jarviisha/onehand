@@ -342,6 +342,14 @@ pub(super) fn carry_one(effect: Effect, cx: &mut App) {
         } => super::keeping::keep(kept, dir, moved_from, last, cx),
         Effect::Send { uid, turn, text } => turns::send_now(uid, turn, text, cx),
         Effect::TurnAnswer { uid, outcome } => turns::answered(uid, outcome, cx),
+        // A lead whose session is gone is told nothing.
+        Effect::Note { lead, text } => {
+            if let Some(session) = session_of(lead, cx) {
+                session.update(cx, |session, cx| {
+                    session.drive(cx, |chat, now| ((), chat.tell_agent(&text, now)))
+                });
+            }
+        }
     }
 }
 

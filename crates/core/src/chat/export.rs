@@ -18,6 +18,10 @@ pub fn export_markdown(chat: &Chat) -> String {
 fn push_items<'a>(out: &mut String, chat: &Chat, items: impl Iterator<Item = &'a ChatItem>) {
     for item in items {
         match item {
+            // onehand's own note to the agent: not the person's words.
+            ChatItem::User(u) if u.note => {
+                out.push_str(&format!("> {}\n\n", u.text.replace('\n', "\n> ")));
+            }
             ChatItem::User(u) => {
                 out.push_str("## You\n\n");
                 out.push_str(&u.text);

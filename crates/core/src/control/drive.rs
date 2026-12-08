@@ -166,7 +166,8 @@ pub enum Input<'a> {
     },
     /// Session `uid`'s conversation is `session_id`, it has sent
     /// `prompts_sent` prompts, `turn_over` says its turn is over with the
-    /// link up (`state::turn_over`) and `busy` that a turn runs: said when
+    /// link up (`state::turn_over`), `busy` that a turn runs, `waiting` that
+    /// a card waits on a person and `lost` that its link is lost: said when
     /// any of them changes. `dir` is the folder the conversation is kept in,
     /// when its chat keeps one on disk.
     Conversation {
@@ -175,6 +176,8 @@ pub enum Input<'a> {
         prompts_sent: usize,
         turn_over: bool,
         busy: bool,
+        waiting: bool,
+        lost: bool,
         dir: Option<PathBuf>,
     },
 }
@@ -256,6 +259,10 @@ pub enum Effect {
         uid: u64,
         outcome: Result<String, String>,
     },
+    /// Tell lead `lead` what one of its workers came to, as a note its
+    /// session sends its agent once it can (`SessionDrive::tell_agent`). Not
+    /// answered; a lead gone by then is told nothing.
+    Note { lead: u64, text: String },
 }
 
 /// What a `send_prompt` came to at once.
@@ -385,6 +392,12 @@ pub struct ControlDrive {
     abandoned: HashMap<Key, (PathBuf, bool)>,
     /// Each worker's turn waiting on its model's pick.
     turning: HashMap<u64, turning::Turning>,
+    /// Whether each worker was last said to have a card waiting and its link
+    /// lost, so its lead is told when either starts, once.
+    ///
+    /// ponytail: kept for the run, never pruned: a worker's uid is never
+    /// reused, and an entry is two bools.
+    told: HashMap<u64, (bool, bool)>,
     /// The leads the person closed alone, whose workers wait for their
     /// conversation to open again: each with the ones parked, which come
     /// back with it rather than being taken back (still coming back as it
@@ -575,7 +588,8 @@ impl ControlDrive {
             | Effect::Answer { .. }
             | Effect::Changed
             | Effect::Send { .. }
-            | Effect::TurnAnswer { .. } => true,
+            | Effect::TurnAnswer { .. }
+            | Effect::Note { .. } => true,
         });
         if self.keeps(uid) {
             fx.extend(self.keep_last(uid));
@@ -691,10 +705,32 @@ impl ControlDrive {
                 prompts_sent,
                 turn_over,
                 busy,
+                waiting,
+                lost,
                 dir,
-            } => self.conversation(uid, session_id, prompts_sent, (turn_over, busy), dir),
+            } => self.conversation(
+                uid,
+                session_id,
+                prompts_sent,
+                Said {
+                    turn_over,
+                    busy,
+                    waiting,
+                    lost,
+                },
+                dir,
+            ),
         }
     }
+}
+
+/// What a session's report says of its turn and its link.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Said {
+    pub(crate) turn_over: bool,
+    pub(crate) busy: bool,
+    pub(crate) waiting: bool,
+    pub(crate) lost: bool,
 }
 
 /// This run of the app, as handles of earlier builds named it: a handle in

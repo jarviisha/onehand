@@ -473,6 +473,25 @@ impl Chat {
         true
     }
 
+    /// Send onehand's own `text` to the agent as a note: a prompt, drawn as a
+    /// line of its own. `false` when nothing was sent, as [`Self::submit`].
+    ///
+    /// **Not counted in [`Self::prompts_sent`].** That count is who has
+    /// prompted the session: a rise past what a lead or a run sent reads as
+    /// the person taking it over. A note is neither's, and counted, the first
+    /// one to a lead that is itself a worker, or to a run's session, would
+    /// read as the person holding it.
+    pub(crate) fn submit_note(&mut self, text: &str) -> bool {
+        if !self.submit(text, &[]) {
+            return false;
+        }
+        self.prompts_sent -= 1;
+        if let Some(ChatItem::User(user)) = self.items.last_mut() {
+            user.note = true;
+        }
+        true
+    }
+
     /// The local half of sending a prompt, shared by a live send and a replayed
     /// one so the two cannot drift.
     fn begin_turn(&mut self, text: String, attachments: Vec<AttachmentSnapshot>, sent_at: u64) {
@@ -509,6 +528,7 @@ impl Chat {
             attachments,
             sent_at: Some(sent_at),
             completed_at: None,
+            note: false,
         }));
         // A locally-staged prompt is complete — nothing may append to it.
         self.user_chunk_open = false;
@@ -697,10 +717,13 @@ impl Chat {
         if !self.failed() {
             return None;
         }
+        // A note's turn is not sent again as the person's words: they did
+        // not write it, and onehand tells the lead again when there is news.
         self.transcript_back().find_map(|item| match item {
-            ChatItem::User(prompt) => Some(prompt.text.as_str()),
+            ChatItem::User(prompt) if prompt.note => Some(None),
+            ChatItem::User(prompt) => Some(Some(prompt.text.as_str())),
             _ => None,
-        })
+        })?
     }
 
     /// Whether the last turn ended on a failure, read from the transcript: a
