@@ -293,6 +293,7 @@ impl ControlDrive {
             busy,
             waiting,
             lost,
+            tail,
         } = said;
         match dir {
             Some(dir) => self.kept_in.insert(uid, dir),
@@ -338,7 +339,17 @@ impl ControlDrive {
                 let notes = [
                     ended.then(|| {
                         let turn = relation.turn.map_or(String::new(), |t| format!(" {t}"));
-                        format!("{who} ended turn{turn}. Read it with read_worker.")
+                        match &tail {
+                            Some(tail) => {
+                                let quoted: Vec<String> =
+                                    tail.lines().map(|line| format!("> {line}")).collect();
+                                format!(
+                                    "{who} ended turn{turn}:\n{}\nRead all of it with read_worker.",
+                                    quoted.join("\n")
+                                )
+                            }
+                            None => format!("{who} ended turn{turn} with no reply."),
+                        }
                     }),
                     (waiting && !was_waiting)
                         .then(|| format!("{who} waits on a person: a card only they answer.")),

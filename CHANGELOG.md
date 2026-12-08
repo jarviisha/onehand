@@ -271,7 +271,8 @@ minor bump may break any of them.
   a note to the lead's agent, drawn as a remark in its conversation and sent once its own turn is
   over, so it no longer asks the worker's state again and again.
 - A lead reads what its worker said last with `read_worker`, the last 8000 characters at most,
-  under a line naming the turn and how it stands; the turn-end note points to it.
+  under a line naming the turn and how it stands. The turn-end note quotes the end of the
+  worker's last message, 600 characters at most, and points to `read_worker` for the rest.
 - A lead's worker opened on a worktree runs on its project's row, nested under its lead, and a
   worktree the project did not hold is recorded in it as the worker's. A project brought in for
   workers alone leaves with its last one.

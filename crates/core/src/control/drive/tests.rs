@@ -547,6 +547,7 @@ fn said_as(
         busy,
         waiting: false,
         lost: false,
+        tail: None,
         dir: Some(PathBuf::from(format!("/store/{id}"))),
     })
 }
@@ -1860,6 +1861,7 @@ fn said_card(drive: &mut ControlDrive, waiting: bool, lost: bool) -> Vec<Effect>
         busy: false,
         waiting,
         lost,
+        tail: None,
         dir: Some(PathBuf::from("/store/c7")),
     })
 }
@@ -1876,7 +1878,7 @@ fn the_lead_is_told_once_its_workers_turn_ends() {
     assert_eq!(told[0].0, 1);
     assert!(told[0].1.starts_with("onehand: worker "), "{told:?}");
     assert!(told[0].1.contains("ended turn"), "{told:?}");
-    assert!(told[0].1.ends_with("Read it with read_worker."), "{told:?}");
+    assert!(told[0].1.ends_with("with no reply."), "{told:?}");
     assert!(notes(&said_over(&mut drive, 7, "c7", 1, true)).is_empty());
 }
 
@@ -1911,4 +1913,55 @@ fn a_lead_switched_off_or_a_worker_the_person_holds_is_not_told() {
     said_busy(&mut drive, 7, "c7", 2);
     assert!(notes(&said_over(&mut drive, 7, "c7", 2, true)).is_empty());
     assert!(notes(&said_card(&mut drive, true, false)).is_empty());
+}
+
+/// Worker 7 said its turn over, its last message ending as `tail` says.
+fn said_tail(drive: &mut ControlDrive, tail: Option<&str>) -> Vec<(u64, String)> {
+    assert!(notes(&said_busy(drive, 7, "c7", 1)).is_empty());
+    notes(&drive.handle(Input::Conversation {
+        uid: 7,
+        session_id: "c7".into(),
+        prompts_sent: 1,
+        turn_over: true,
+        busy: false,
+        waiting: false,
+        lost: false,
+        tail: tail.map(str::to_string),
+        dir: Some(PathBuf::from("/store/c7")),
+    }))
+}
+
+/// **The turn-end note says what the worker answered**, its last lines
+/// quoted, so a lead often needs no `read_worker` at all.
+#[test]
+fn a_turn_end_note_carries_the_replys_tail() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, Some("done: 3 files\nall tests pass"));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].1.ends_with(
+            "ended turn 1:\n> done: 3 files\n> all tests pass\nRead all of it with read_worker."
+        ),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_turn_end_with_no_reply_says_so() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, None);
+    assert!(
+        told[0].1.ends_with("ended turn 1 with no reply."),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_tail_cut_says_where() {
+    let mut drive = lead_on();
+    begun(&mut drive);
+    let told = said_tail(&mut drive, Some("…the end"));
+    assert!(told[0].1.contains(":\n> …the end\n"), "{told:?}");
 }

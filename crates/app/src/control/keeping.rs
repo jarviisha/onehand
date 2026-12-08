@@ -13,7 +13,7 @@ use super::{carry, drive};
 use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global, Subscription};
 use onehand_core::chat::model::Link;
-use onehand_core::control::drive::Input;
+use onehand_core::control::drive::{Input, NOTE_TAIL};
 use onehand_core::control::kept::{self, Kept};
 use onehand_core::control::state::turn_over;
 use std::collections::HashMap;
@@ -29,9 +29,10 @@ struct Keeping {
 impl Global for Keeping {}
 
 /// What a session last said: its conversation, its prompts sent, whether
-/// its turn is over, whether one runs, whether a card waits on a person and
-/// whether its link is lost.
-type Said = (String, usize, bool, bool, bool, bool);
+/// its turn is over, whether one runs, whether a card waits on a person,
+/// whether its link is lost and the end of its last message once its turn
+/// is over.
+type Said = (String, usize, bool, bool, bool, bool, Option<String>);
 
 /// The newest write asked for, by the folder it goes to, held across the
 /// write itself: by folder rather than by lead, since a lead closed alone
@@ -56,18 +57,20 @@ pub(crate) fn watch(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
 }
 
 fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
-    let (session_id, prompts_sent, turn_over, busy, waiting, lost, dir) = {
+    let (session_id, prompts_sent, turn_over, busy, waiting, lost, tail, dir) = {
         let chat = session.read(cx).chat();
         let Some(id) = chat.session_id.clone() else {
             return;
         };
+        let over = turn_over(chat);
         (
             id,
             chat.prompts_sent,
-            turn_over(chat),
+            over,
             chat.busy,
             chat.awaiting_permission(),
             chat.link == Link::Lost,
+            over.then(|| chat.answer_tail(NOTE_TAIL)).flatten(),
             chat.conversation_dir(),
         )
     };
@@ -78,6 +81,7 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
         busy,
         waiting,
         lost,
+        tail.clone(),
     );
     match cx.default_global::<Keeping>().watches.get_mut(&uid) {
         Some((_, last)) if last.as_ref() != Some(&now) => *last = Some(now),
@@ -91,6 +95,7 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
         busy,
         waiting,
         lost,
+        tail,
         dir,
     });
     carry(fx, cx);

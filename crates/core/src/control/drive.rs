@@ -43,6 +43,10 @@ use std::time::Duration;
 /// How many sessions one session's tools may have open at once.
 const OPENED_CAP: usize = 4;
 
+/// How much of a worker's last message its turn-end note quotes, in
+/// characters.
+pub const NOTE_TAIL: usize = 600;
+
 /// How long a worker has to come up, from the call to its first prompt
 /// accepted: the agent's start, its handshake, and every pick answered.
 pub const OPEN_DEADLINE: Duration = Duration::from_secs(120);
@@ -168,8 +172,10 @@ pub enum Input<'a> {
     /// `prompts_sent` prompts, `turn_over` says its turn is over with the
     /// link up (`state::turn_over`), `busy` that a turn runs, `waiting` that
     /// a card waits on a person and `lost` that its link is lost: said when
-    /// any of them changes. `dir` is the folder the conversation is kept in,
-    /// when its chat keeps one on disk.
+    /// any of them changes. `tail` is the end of what it said last
+    /// (`Chat::answer_tail(NOTE_TAIL)`), only once its turn is over, so a
+    /// reply streaming in says nothing new. `dir` is the folder the
+    /// conversation is kept in, when its chat keeps one on disk.
     Conversation {
         uid: u64,
         session_id: String,
@@ -178,6 +184,7 @@ pub enum Input<'a> {
         busy: bool,
         waiting: bool,
         lost: bool,
+        tail: Option<String>,
         dir: Option<PathBuf>,
     },
 }
@@ -707,6 +714,7 @@ impl ControlDrive {
                 busy,
                 waiting,
                 lost,
+                tail,
                 dir,
             } => self.conversation(
                 uid,
@@ -717,6 +725,7 @@ impl ControlDrive {
                     busy,
                     waiting,
                     lost,
+                    tail,
                 },
                 dir,
             ),
@@ -725,12 +734,13 @@ impl ControlDrive {
 }
 
 /// What a session's report says of its turn and its link.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Said {
     pub(crate) turn_over: bool,
     pub(crate) busy: bool,
     pub(crate) waiting: bool,
     pub(crate) lost: bool,
+    pub(crate) tail: Option<String>,
 }
 
 /// This run of the app, as handles of earlier builds named it: a handle in

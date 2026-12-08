@@ -145,7 +145,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   errors, the files the turn changed, and while it runs the running line: a mark that never turns
   (a pulse while the agent works, a bell while it waits on the person, a pen while it writes), its
   clock, *N running*, and what the agent says it is doing. A workflow's steps, a stopped turn and
-  onehand's note to a lead about its worker are notices, never prompts.
+  onehand's note to a lead about its worker are notices, never prompts; what a note quotes folds
+  under it behind *Show details*.
 - **Folding blocks open from one line**, the chevron first, with no box, edge, fill or rule: what
   they hold sits indented under the line's words. What runs is open until done, the plan stays
   open, and a reader's fold wins. An opened cluster is capped and says what it holds back.
