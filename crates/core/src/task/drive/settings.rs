@@ -140,6 +140,8 @@ pub(super) fn refused(d: &mut RunDrive, chat: &Chat, why: &str, now: Now, fx: &m
     }
     d.here.picking = None;
     let said = match pick {
+        // A level's native mode refused is the chat's to fall back from.
+        Pick::Level { .. } => return,
         Pick::Mode(mode) => format!("the agent refused mode `{mode}`: {why}"),
         Pick::Option { id, value } => format!("the agent refused `{value}` for `{id}`: {why}"),
     };
@@ -166,13 +168,18 @@ fn plan(
         d.here.picking = Some(picking);
         return None;
     }
-    match next(
-        &want,
-        &named,
-        &chat.offer(),
-        &chat.in_force(),
-        &picking.picked,
-    ) {
+    let mut in_force = chat.in_force();
+    let mut next_pick = next(&want, &named, &chat.offer(), &in_force, &picking.picked);
+    // A level is the chat's to put in force, falling back where the agent
+    // lacks its mode: kept, not waited on, and the rest planned past it.
+    while let Next::Pick(pick @ Pick::Level { permissions, plan }) = next_pick {
+        d.picks.push(pick.clone());
+        fx.push(Effect::SessionChanged);
+        picking.picked.push(pick.group().to_string());
+        (in_force.permissions, in_force.plan) = (Some(permissions), Some(plan));
+        next_pick = next(&want, &named, &chat.offer(), &in_force, &picking.picked);
+    }
+    match next_pick {
         // Made on the session through the link once this call returns; the
         // agent answers it before the next is planned.
         Next::Pick(pick) => {
@@ -188,7 +195,8 @@ fn plan(
             None
         }
         Next::Done => {
-            let held = chat.held();
+            let mut held = chat.held();
+            (held.permissions, held.plan) = (in_force.permissions, in_force.plan);
             let said = said(&want, &held);
             d.run.ran_with(held);
             d.here.settled = open_visit(d);
@@ -205,6 +213,8 @@ fn plan(
 fn said(want: &Settings, held: &Settings) -> String {
     let ran = Settings {
         mode: want.mode.as_ref().and(held.mode.clone()),
+        permissions: want.permissions.and(held.permissions),
+        plan: want.plan.and(held.plan),
         options: want
             .options
             .keys()

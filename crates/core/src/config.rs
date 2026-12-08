@@ -23,8 +23,8 @@ pub mod drive;
 pub mod recents;
 pub use agent::{
     agent_or_first, default_adapter_args, find_command, join_args, look_blocking, on_machine,
-    read_mode_id, split_args, AgentEdit, AgentSpec, Launch, ModeId, Native, PlanSwitch, Preset,
-    PresetId, PresetInfo, Runs, DEFAULT_ACP_ADAPTER,
+    read_mode_id, split_args, take_mode_id, AgentEdit, AgentSpec, Launch, ModeId, Native,
+    PlanSwitch, Preset, PresetId, PresetInfo, Runs, DEFAULT_ACP_ADAPTER,
 };
 pub(crate) use agent::{default_agents, found_agents, look_key};
 

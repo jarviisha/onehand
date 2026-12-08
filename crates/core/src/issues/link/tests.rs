@@ -246,6 +246,8 @@ fn kept_task(id: &str, run: &str, outcome: Option<Outcome>) -> Task {
             branch: None,
             agent: None,
             check: None,
+            permissions: None,
+            plan: None,
             mode: None,
             forge: None,
         },

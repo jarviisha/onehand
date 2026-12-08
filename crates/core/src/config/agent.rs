@@ -137,6 +137,27 @@ pub fn read_mode_id(id: &str) -> ModeId {
         .map_or_else(|| ModeId::Raw(id.to_string()), ModeId::Level)
 }
 
+/// Move a mode id an earlier build kept in `mode` into the level and plan
+/// it means, leaving `mode` only for an id no preset maps. A level or plan
+/// already named wins.
+pub fn take_mode_id(
+    mode: &mut Option<String>,
+    permissions: &mut Option<Permissions>,
+    plan: &mut Option<bool>,
+) {
+    match mode.as_deref().map(read_mode_id) {
+        Some(ModeId::Level(level)) => {
+            permissions.get_or_insert(level);
+            *mode = None;
+        }
+        Some(ModeId::Plan) => {
+            plan.get_or_insert(true);
+            *mode = None;
+        }
+        Some(ModeId::Raw(_)) | None => {}
+    }
+}
+
 /// How a built-in agent speaks the protocol.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Runs {

@@ -447,6 +447,8 @@ impl Chat {
     pub fn in_force(&self) -> Settings {
         Settings {
             mode: self.current_mode.clone(),
+            permissions: Some(self.permissions()),
+            plan: Some(self.plan()),
             options: self
                 .config_options
                 .iter()
@@ -467,6 +469,8 @@ impl Chat {
     pub fn held(&self) -> Settings {
         Settings {
             mode: self.current_mode.clone(),
+            permissions: Some(self.permissions()),
+            plan: Some(self.plan()),
             options: self
                 .config_options
                 .iter()
@@ -488,6 +492,10 @@ impl Chat {
     /// Send one setting pick to the agent.
     pub(crate) fn pick(&mut self, pick: &Pick) {
         match pick {
+            Pick::Level { permissions, plan } => {
+                self.plan = *plan;
+                self.set_permissions(*permissions);
+            }
             Pick::Mode(id) => self.set_mode(id),
             Pick::Option { id, value } => self.set_config_option(id, value),
         }

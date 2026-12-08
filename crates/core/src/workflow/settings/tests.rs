@@ -6,6 +6,8 @@ fn agent_step(mode: Option<&str>, options: &[(&str, &str)]) -> StepKind {
         prompt: "do it".to_string(),
         gates: Vec::<GateKind>::new(),
         keep_answer: false,
+        permissions: None,
+        plan: None,
         mode: mode.map(str::to_string),
         options: options
             .iter()
@@ -17,6 +19,8 @@ fn agent_step(mode: Option<&str>, options: &[(&str, &str)]) -> StepKind {
 
 fn settings(mode: Option<&str>, options: &[(&str, &str)]) -> Settings {
     Settings {
+        permissions: None,
+        plan: None,
         mode: mode.map(str::to_string),
         options: options
             .iter()

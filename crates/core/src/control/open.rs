@@ -39,7 +39,7 @@ pub fn step(chat: &Chat, mode: Option<&str>, model: Option<&str>, picked: &[Stri
     }
     let mut want = Settings {
         mode: mode.map(str::to_string),
-        options: Default::default(),
+        ..Settings::default()
     };
     if let Some(model) = model {
         let Some(option) = chat

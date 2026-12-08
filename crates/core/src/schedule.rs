@@ -38,7 +38,13 @@ pub struct Schedule {
     /// The agent its sessions use; none, the first configured one.
     #[serde(default)]
     pub agent: Option<String>,
-    /// The agent's own session mode its sessions start in; none, the agent's.
+    /// What its sessions' agent may do without asking; none, *Manual*.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<crate::chat::Permissions>,
+    /// Whether its sessions' agent plans first; none, off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<bool>,
+    /// An agent mode id no level maps, its sessions start in as written.
     #[serde(default)]
     pub mode: Option<String>,
     /// The tools its agent may use, by name; none by default.
@@ -293,6 +299,8 @@ pub fn prompt_template() -> Template {
             prompt: "{brief}".to_string(),
             gates: Vec::new(),
             keep_answer: false,
+            permissions: None,
+            plan: None,
             mode: None,
             options: BTreeMap::new(),
             agent: None,
@@ -301,12 +309,14 @@ pub fn prompt_template() -> Template {
     template
 }
 
-/// `template` with the schedule's `mode` and `options` for every agent or
-/// review step that sets none of its own, setting by setting: a step's own
-/// wins. A step naming its own agent is left as it is, since its lane takes
-/// that agent's defaults, not the run's.
+/// `template` with the schedule's level, plan, `mode` and `options` for
+/// every agent or review step that sets none of its own, setting by
+/// setting: a step's own wins. A step naming its own agent is left as it is,
+/// since its lane takes that agent's defaults, not the run's.
 pub fn fill(
     mut template: Template,
+    permissions: Option<crate::chat::Permissions>,
+    plan: Option<bool>,
     mode: Option<&str>,
     options: &BTreeMap<String, String>,
 ) -> Template {
@@ -314,17 +324,27 @@ pub fn fill(
         match &mut step.kind {
             StepKind::Agent { agent: Some(_), .. } | StepKind::Review { agent: Some(_), .. } => {}
             StepKind::Agent {
+                permissions: own_level,
+                plan: own_plan,
                 mode: own_mode,
                 options: own,
                 agent: None,
                 ..
             }
             | StepKind::Review {
+                permissions: own_level,
+                plan: own_plan,
                 mode: own_mode,
                 options: own,
                 agent: None,
                 ..
             } => {
+                if own_level.is_none() {
+                    *own_level = permissions;
+                }
+                if own_plan.is_none() {
+                    *own_plan = plan;
+                }
                 if own_mode.is_none() {
                     *own_mode = mode.map(str::to_string);
                 }
@@ -495,9 +515,14 @@ pub fn load_blocking(path: &Path) -> Result<Vec<Schedule>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(format!("{} could not be read: {e}", path.display())),
     };
-    toml::from_str::<File>(&text)
+    let mut all = toml::from_str::<File>(&text)
         .map(|file| file.schedule)
-        .map_err(|e| format!("{} won't parse: {e}", path.display()))
+        .map_err(|e| format!("{} won't parse: {e}", path.display()))?;
+    // An earlier build named the agent's own mode where a level now goes.
+    for s in &mut all {
+        crate::config::take_mode_id(&mut s.mode, &mut s.permissions, &mut s.plan);
+    }
+    Ok(all)
 }
 
 /// Write `all` to `path`, whole, in one rename. Blocking.

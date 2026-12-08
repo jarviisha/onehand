@@ -36,10 +36,29 @@ pub fn parse(text: &str) -> Result<Template, String> {
     // flattened step kinds.
     let given: toml::Value = toml::from_str(text).map_err(|err| err.message().to_string())?;
     let read = toml::Value::try_from(&template).map_err(|err| err.to_string())?;
-    match unread_key(&given, &read, "") {
-        Some(key) => Err(format!("it has a key `{key}` that onehand does not read")),
-        None => Ok(template),
+    if let Some(key) = unread_key(&given, &read, "") {
+        return Err(format!("it has a key `{key}` that onehand does not read"));
     }
+    let mut template = template;
+    // An earlier build named the agent's own mode where a level now goes.
+    for step in &mut template.steps {
+        if let super::StepKind::Agent {
+            permissions,
+            plan,
+            mode,
+            ..
+        }
+        | super::StepKind::Review {
+            permissions,
+            plan,
+            mode,
+            ..
+        } = &mut step.kind
+        {
+            crate::config::take_mode_id(mode, permissions, plan);
+        }
+    }
+    Ok(template)
 }
 
 /// The first key in `given` that `read` lacks, by its path.
