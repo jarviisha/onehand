@@ -132,7 +132,6 @@ pub struct Project {
     /// What a session the person sends from the project's page answers of
     /// its cards by itself, until it is changed there.
     #[serde(default, skip_serializing_if = "is_manual")]
-    #[serde(alias = "cards")]
     pub permissions: crate::chat::Permissions,
 }
 

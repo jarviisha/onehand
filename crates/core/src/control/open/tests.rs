@@ -191,42 +191,26 @@ fn what_is_in_force_already_is_not_picked_again() {
 }
 
 #[test]
-fn a_minted_handle_parses_and_is_not_a_run_handle() {
+fn a_minted_handle_parses() {
     let minted = mint_handle();
     assert!(minted.starts_with("w-"), "{minted}");
-    assert_eq!(parse_handle(&minted, "r1"), Ok(Handle::Stable(minted)));
+    assert_eq!(parse_handle(&minted), Ok(Handle::Stable(minted)));
 }
 
+/// Anything not minted is refused alike, a run and a uid included.
 #[test]
-fn a_run_uid_handle_is_from_an_earlier_run() {
-    let why = parse_handle("r0-7", "r1").unwrap_err();
-    assert!(why.contains("earlier run"), "{why}");
-}
-
-#[test]
-fn an_old_handle_of_this_run_is_refused_too() {
-    let why = parse_handle("3f2a9c01-7", "3f2a9c01").unwrap_err();
-    assert!(why.contains("earlier run"), "{why}");
-}
-
-#[test]
-fn parse_handle_refuses_another_run() {
-    let why = parse_handle("00000000-7", "3f2a9c01").unwrap_err();
-    assert!(why.contains("earlier run"), "{why}");
-}
-
-#[test]
-fn parse_handle_refuses_nonsense() {
-    for text in ["7", "3f2a9c01-", "3f2a9c01-x", "", "w-", "w-xyz"] {
-        let why = parse_handle(text, "3f2a9c01").unwrap_err();
-        assert!(why.contains("not a session's handle"), "{text}: {why}");
-    }
-}
-
-#[test]
-fn parse_handle_calls_only_a_run_id_an_earlier_run() {
-    for text in ["foo-7", "x-3f2a9c01-7"] {
-        let why = parse_handle(text, "3f2a9c01").unwrap_err();
+fn parse_handle_refuses_what_is_not_minted() {
+    for text in [
+        "r0-7",
+        "3f2a9c01-7",
+        "7",
+        "3f2a9c01-",
+        "",
+        "w-",
+        "w-xyz",
+        "foo-7",
+    ] {
+        let why = parse_handle(text).unwrap_err();
         assert!(why.contains("not a session's handle"), "{text}: {why}");
     }
 }
@@ -235,7 +219,7 @@ fn parse_handle_calls_only_a_run_id_an_earlier_run() {
 fn parse_handle_trims_spaces() {
     let minted = mint_handle();
     assert_eq!(
-        parse_handle(&format!(" {minted} "), "3f2a9c01"),
+        parse_handle(&format!(" {minted} ")),
         Ok(Handle::Stable(minted))
     );
 }

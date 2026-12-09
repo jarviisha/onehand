@@ -549,14 +549,11 @@ fn a_failed_turn_comes_back_failed() {
     let _ = std::fs::remove_dir_all(&store);
 }
 
-/// A build before failed turns had a level of their own wrote one as an error
-/// reading `Error: …`; read back, it is the failed turn it was, so a session
-/// that ended on one still needs attention after the upgrade. The resume
-/// fallback that build wrote the same way failed no turn, and stays an error.
+/// A notice reads back at the level it was written at, whatever its text.
 #[test]
-fn an_old_turn_error_reads_as_failed() {
+fn a_notice_reads_back_at_its_own_level() {
     use crate::chat::NoticeLevel;
-    let store = scratch("legacy-failed");
+    let store = scratch("notice-level");
     let mut chat = chat_in(&store, "s1");
     for text in [
         "Error: {\"code\":-32000,\"message\":\"gave up\"}",
@@ -576,7 +573,7 @@ fn an_old_turn_error_reads_as_failed() {
             _ => None,
         })
         .collect();
-    assert_eq!(levels, [NoticeLevel::Failed, NoticeLevel::Error]);
+    assert_eq!(levels, [NoticeLevel::Error, NoticeLevel::Error]);
     let _ = std::fs::remove_dir_all(&store);
 }
 

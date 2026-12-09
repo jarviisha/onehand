@@ -47,7 +47,7 @@ pub(super) fn new_chat(
     let store = (!on_host).then(onehand_core::chat::conversations_dir);
     let mut chat = Chat::new(uid, root, spec.name.clone(), store, project);
     chat.login_hint = spec.login_hint();
-    chat.set_native(spec.claude_or_preset().map(|preset| &preset.info().native));
+    chat.set_native(spec.preset().map(|preset| &preset.info().native));
     // A host session's cards are the host's switch to answer.
     chat.set_answers_cards(!on_host);
     chat

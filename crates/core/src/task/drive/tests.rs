@@ -2691,33 +2691,6 @@ fn a_run_naming_no_level_runs_at_manual() {
     assert_eq!(rig.chat.permissions(), crate::chat::Permissions::Manual);
 }
 
-#[test]
-fn an_old_task_setup_mode_reads_as_its_level() {
-    let old = setup(Some("acceptEdits"));
-    assert_eq!(old.level(), (crate::chat::Permissions::AllowEdits, false));
-    assert_eq!(old.raw_mode(), None);
-    let raw = setup(Some("code"));
-    assert_eq!(raw.level(), (crate::chat::Permissions::Manual, false));
-    assert_eq!(raw.raw_mode(), Some("code"));
-}
-
-/// A run an earlier build started kept the agent's mode it started with:
-/// resumed, it runs at the level that mode means.
-#[test]
-fn an_old_runs_started_mode_resumes_as_its_level() {
-    let task = Task::new("t1".into(), checkout(), brief(), setup(None));
-    let mut run = task.runs[0].clone();
-    run.started_with = Some(crate::workflow::Settings {
-        mode: Some("acceptEdits".into()),
-        ..Default::default()
-    });
-    let first = run.resume(0);
-    let (mut rig, _) = Rig::start_run(run, first, connected());
-    rig.on(Input::Pinned(Ok("c0".into())));
-    rig.on(Input::Measured(Ok(mark("a", "d0"))));
-    assert_eq!(rig.chat.permissions(), crate::chat::Permissions::AllowEdits);
-}
-
 /// A level whose mode goes to the agent holds the prompt until the agent
 /// has answered it, so no turn runs under the looser mode before it.
 #[test]

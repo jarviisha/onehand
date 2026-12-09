@@ -17,7 +17,7 @@ fn keymap_round_trips_and_other_settings_survive_edits() {
     assert_eq!(saved.font, original.font);
     // A save settles what it read, against this machine's `PATH`.
     let mut settled = original.clone();
-    settled.settle(std::env::var_os("PATH").as_deref());
+    settled.settle();
     assert_eq!(saved.agents, settled.agents);
     assert_eq!(saved.appearance, Appearance::Dark);
     assert!(AppConfig::parse("").unwrap().keymap.is_empty());

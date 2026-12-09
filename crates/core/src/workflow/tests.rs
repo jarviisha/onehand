@@ -292,7 +292,6 @@ fn the_board_team_workflow_reviews_one_task_at_a_time() {
     let t = builtin::all().remove(3);
     assert_eq!(t.id, "builtin:board");
     assert_eq!(validate(&t), []);
-    assert_eq!(t.schema_version_needed(), 2);
     assert_eq!(t.place, Place::Worktree);
     let review = t.steps.iter().find(|s| s.id == "review").unwrap();
     assert!(matches!(&review.kind, StepKind::Review { of, .. } if of == "implement"));
@@ -1106,7 +1105,7 @@ fn a_key_onehand_does_not_read_is_refused() {
 }
 
 /// A run's workflow is found again by its id, whatever it was renamed to;
-/// one kept before ids by its name.
+/// a snapshot with no id, as a check's run keeps, is no workflow on offer.
 #[test]
 fn a_workflow_is_found_again_by_its_id() {
     let mut snapshot = checkout();
@@ -1117,8 +1116,10 @@ fn a_workflow_is_found_again_by_its_id() {
     later.id = "other".into();
     assert!(!later.same_workflow(&snapshot));
     snapshot.id.clear();
-    assert!(checkout().same_workflow(&snapshot), "by name, before ids");
-    assert!(!later.same_workflow(&snapshot));
+    assert!(!checkout().same_workflow(&snapshot), "not by its name");
+    let mut unsaved = checkout();
+    unsaved.id.clear();
+    assert!(!unsaved.same_workflow(&snapshot), "nor by an empty id");
 }
 
 #[test]
@@ -1989,16 +1990,16 @@ fn a_step_names_its_agent_round_trip() {
     assert!(t.steps[0].kind.does().contains("Codex"));
 }
 
+/// A new template is written at this build's version; a file of version 1
+/// still reads, as the shipped ones are.
 #[test]
-fn a_file_without_step_agents_stays_version_1() {
-    assert_eq!(checkout().schema_version_needed(), 1);
-    assert_eq!(Template::blank("x").schema_version, 1);
-    assert!(!toml::to_string(&checkout()).unwrap().contains("agent ="));
-}
-
-#[test]
-fn a_step_agent_needs_version_2() {
-    assert_eq!(naming("Codex").schema_version_needed(), 2);
+fn a_new_template_is_at_this_version_and_version_1_reads() {
+    assert_eq!(Template::blank("x").schema_version, SCHEMA_VERSION);
+    let old = checkout();
+    assert_eq!(old.schema_version, 1);
+    let text = toml::to_string_pretty(&old).unwrap();
+    assert_eq!(store::parse(&text).unwrap(), old);
+    assert!(validate(&old).is_empty());
 }
 
 #[test]
@@ -2031,7 +2032,7 @@ of = "implement"
 on_reject = "implement"
 agent = "Claude"
 prompt = "Review the change."
-mode = "plan"
+plan = true
 options = { model = "strong" }
 
 "#;
@@ -2091,11 +2092,6 @@ fn a_review_step_round_trips() {
     assert!(!text.contains("on_reject") && !text.contains("mode") && !text.contains("options"));
     assert!(bare_review().steps[3].is_review());
     assert!(!t.steps[2].is_review());
-}
-
-#[test]
-fn a_review_needs_version_2() {
-    assert_eq!(bare_review().schema_version_needed(), 2);
 }
 
 #[test]
@@ -2426,27 +2422,6 @@ fn a_step_limit_round_trips() {
 }
 
 #[test]
-fn a_step_limit_needs_version_2() {
-    let mut t = Template::blank("x");
-    t.steps.push(StepSpec {
-        limit: None,
-        id: "push".into(),
-        label: "Push".into(),
-        kind: StepKind::Push,
-    });
-    assert_eq!(t.schema_version_needed(), 1);
-    t.steps[0].limit = Some(1);
-    assert_eq!(t.schema_version_needed(), 2);
-}
-
-#[test]
-fn a_file_without_limits_stays_version_1() {
-    let t = Template::blank("x");
-    assert!(!toml::to_string(&checkout()).unwrap().contains("limit"));
-    assert_eq!(t.schema_version_needed(), 1);
-}
-
-#[test]
 fn a_zero_limit_is_a_problem() {
     let mut t = checkout();
     t.steps[1].limit = Some(0);
@@ -2494,17 +2469,6 @@ fn resume_at_a_limited_step_waits_for_room() {
     assert!(prompt_of(back.room_given(0)).contains("This step is the change"));
     assert!(back.visits.last().is_some_and(|v| v.ended_at.is_none()));
     assert_eq!(back.room_given(0), Action::Idle);
-}
-
-#[test]
-fn a_workflow_without_an_id_is_never_limited() {
-    let mut template = limited_implement();
-    template.steps[0].limit = Some(1);
-    let (_, first) = begin("1".into(), template.clone(), brief(), setup(None));
-    assert_eq!(first, Action::AwaitRoom);
-    template.id = String::new();
-    let (_, first) = begin("1".into(), template, brief(), setup(None));
-    assert_eq!(first, Action::Measure);
 }
 
 // Timeouts: a duration, or none.
@@ -2870,28 +2834,12 @@ fn levels_of(
     }
 }
 
+/// A step's `mode` is the agent's own, kept as written whatever it names: a
+/// level is `permissions`, the plan `plan`.
 #[test]
-fn an_old_step_mode_reads_as_its_level_on_any_agent() {
-    use crate::chat::Permissions;
-    let t = with_step(&agent_step("acceptEdits")).unwrap();
-    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
-    let t = with_step(&agent_step("workspace-write")).unwrap();
-    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
-    let t = with_step(&agent_step("plan")).unwrap();
-    assert_eq!(levels_of(&t), (None, Some(true), None));
-}
-
-#[test]
-fn an_unknown_step_mode_is_kept_raw() {
-    let t = with_step(&agent_step("code")).unwrap();
-    assert_eq!(levels_of(&t), (None, None, Some("code".into())));
-}
-
-#[test]
-fn a_saved_step_writes_its_level_not_a_mode() {
-    let t = with_step(&agent_step("bypassPermissions")).unwrap();
-    let text = toml::to_string_pretty(&t).unwrap();
-    assert!(text.contains("permissions = \"bypass\""), "{text}");
-    assert!(!text.contains("mode = "), "{text}");
-    assert_eq!(store::parse(&text).unwrap(), t);
+fn a_step_mode_is_kept_raw() {
+    for mode in ["code", "acceptEdits", "plan"] {
+        let t = with_step(&agent_step(mode)).unwrap();
+        assert_eq!(levels_of(&t), (None, None, Some(mode.into())));
+    }
 }

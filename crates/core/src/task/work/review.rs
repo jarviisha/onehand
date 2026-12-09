@@ -1,7 +1,7 @@
 //! What a run waiting for approval is judged on: the answer under review,
 //! what each answer to it starts, and the work the step under review did.
 
-use crate::workflow::{ApprovalAt, CommandResult, Run, COMMAND_FAILED, COMMAND_PASSED};
+use crate::workflow::{ApprovalAt, CommandResult, Run};
 
 /// How many lines of an answer under review are drawn until a person asks
 /// for all of it: its last ones, where an answer ends on what it proposes.
@@ -45,9 +45,6 @@ pub enum Checked {
     NotRun,
     /// It ran, and came out as it says.
     Ran(CommandResult),
-    /// It ran before a command's result was kept: what it vouches for is the
-    /// commit alone, as the run's work says it.
-    NotKept,
 }
 
 /// What a press the run no longer waits for says, where the reader is.
@@ -84,18 +81,14 @@ impl UnderReview {
         let visits = run.visits();
         let reviewed = visits.iter().rposition(|visit| visit.step == step.id);
         let span = reviewed.and_then(|i| visits[i].start.clone().zip(visits[i].end.clone()));
-        // The last command since the step under review last started: one a
-        // visit did not keep the result of came out before results were
-        // kept, as its visit says; one cut off while it ran came out not at
-        // all.
-        let came_out = |why: Option<&str>| matches!(why, Some(COMMAND_PASSED | COMMAND_FAILED));
+        // The last command since the step under review last started; one cut
+        // off while it ran came out not at all.
         let check = reviewed
             .and_then(|i| {
-                visits[i..].iter().rev().find_map(|v| match &v.command {
-                    Some(ran) => Some(Checked::Ran(ran.clone())),
-                    None if came_out(v.why.as_deref()) => Some(Checked::NotKept),
-                    None => None,
-                })
+                visits[i..]
+                    .iter()
+                    .rev()
+                    .find_map(|v| v.command.clone().map(Checked::Ran))
             })
             .unwrap_or(Checked::NotRun);
         Some(Self {

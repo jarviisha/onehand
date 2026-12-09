@@ -581,8 +581,10 @@ fn the_documented_example_schedule_is_read() {
     }
 }
 
+/// A schedule's `mode` is the agent's own mode, kept as written: never read
+/// as a level.
 #[test]
-fn a_schedule_mode_reads_as_its_level() {
+fn a_schedule_mode_is_kept_as_written() {
     let dir = scratch("old-mode");
     let file = dir.join("schedules.toml");
     save_blocking(&file, &[daily_at_nine()]).unwrap();
@@ -590,8 +592,8 @@ fn a_schedule_mode_reads_as_its_level() {
     let text = text.replacen("when = ", "mode = \"bypassPermissions\"\nwhen = ", 1);
     std::fs::write(&file, text).unwrap();
     let back = load_blocking(&file).unwrap();
-    assert_eq!(back[0].permissions, Some(crate::chat::Permissions::Bypass));
-    assert_eq!(back[0].mode, None);
+    assert_eq!(back[0].permissions, None);
+    assert_eq!(back[0].mode.as_deref(), Some("bypassPermissions"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

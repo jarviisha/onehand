@@ -352,16 +352,15 @@ fn each_project_keeps_its_newest_finished_tasks() {
     );
 }
 
-/// A task file a build that ran issues unattended wrote, its source the
-/// issue it worked, reads back as the workflow it ran.
+/// A task's source is a workflow or a check; any other does not read.
 #[test]
-fn an_old_issue_task_reads_as_a_workflow_task() {
+fn a_task_of_another_source_does_not_read() {
     let t = finished("1", "/a", 5);
-    let mut old = serde_json::to_value(&t).unwrap();
-    old["source"] = serde_json::json!({"Issue": {"number": 3, "picked": false, "unsent": []}});
-    let back: Task = serde_json::from_value(old).unwrap();
+    let back: Task = serde_json::from_value(serde_json::to_value(&t).unwrap()).unwrap();
     assert_eq!(back.source, Source::Workflow);
-    assert_eq!(back, t);
+    let mut other = serde_json::to_value(&t).unwrap();
+    other["source"] = serde_json::json!({"Issue": {"number": 3}});
+    assert!(serde_json::from_value::<Task>(other).is_err());
 }
 
 #[test]
@@ -682,8 +681,8 @@ fn a_retry_with_current_settings_runs_the_new_setup_from_its_start() {
     assert_eq!(t.runs[0].setup.mode, None);
 }
 
-/// A task opened a pull request when a run kept it, or, from before runs
-/// kept it, when a pull request step's visit ended done on the forge.
+/// A task opened a pull request when a run kept it, or when a pull request
+/// step's visit ended done on the forge with what it opened not read back.
 #[test]
 fn a_task_knows_it_opened_a_pull_request() {
     let template = crate::workflow::builtin::all().remove(2);
@@ -708,7 +707,7 @@ fn a_task_knows_it_opened_a_pull_request() {
         command: None,
         ran_with: None,
     });
-    assert!(t.opened_pull_request(), "from before runs kept it");
+    assert!(t.opened_pull_request(), "opened, not read back");
     t.runs[0].visits.clear();
     t.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 7,
@@ -827,8 +826,10 @@ fn a_task_names_the_issue_it_was_started_on() {
     assert_eq!(read.issue().unwrap().number, 12);
 }
 
+/// A task names only the issue kept for it: a board task's origin is not
+/// read as one.
 #[test]
-fn a_task_with_no_issue_writes_none_and_a_board_task_from_before_still_names_its_own() {
+fn a_task_with_no_issue_writes_none_and_names_none() {
     let t = task("t1");
     let json = serde_json::to_value(&t).unwrap();
     assert!(!json.as_object().unwrap().contains_key("issue"));
@@ -838,7 +839,7 @@ fn a_task_with_no_issue_writes_none_and_a_board_task_from_before_still_names_its
         project: project.clone(),
         issue: 7,
     });
-    assert_eq!(board.issue(), Some(IssueRef { project, number: 7 }));
+    assert_eq!(board.issue(), None);
 }
 
 #[test]

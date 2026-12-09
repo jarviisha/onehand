@@ -15,6 +15,13 @@ minor bump may break any of them.
   `pipeline-runs/`, workspace folders named in `state.toml`, workspace entries not yet projects,
   issues kept per workspace, and a board kept in `project.toml`. A workspace file's old `roots`
   shape reads as no projects, and a board file of version 1 to 3 is unreadable until removed.
+- Nothing an earlier build wrote is renamed or filled in as it is read: an old `mode` in a step,
+  schedule, run or conversation is the agent's own mode, sent as written, never a level; `cards`
+  is no longer read as `permissions`; the written-out Claude default stays a declared agent, and
+  the built-in default is the Claude Code preset; a keymap override under a renamed or retired
+  id (`cycle_mode`, `run_pipeline`, `paste`) makes the keymap unreadable; a workflow is always
+  written at schema version 2; a host's `Hello` must say `take`; and a `<run>-<uid>` handle is
+  refused as any unknown handle is.
 - The agent's mode chip is gone: *Permissions* and *Plan* replace it, in a session, on a project's
   page, in a workflow step and in a schedule. A step or schedule names `permissions` and `plan`;
   an older file's `mode` is read as the level and plan it means, and one no level means is kept

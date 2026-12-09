@@ -913,11 +913,10 @@ fn an_approval_says_what_is_reviewed_and_what_each_answer_starts() {
     checked.runs[0].visits[at].why = Some("interrupted".into());
     let review = UnderReview::of(&checked.runs[0]).unwrap();
     assert_eq!(review.check, Checked::NotRun);
-    // One from before results were kept is said as not kept, for the work's
-    // own check to judge.
+    // One with no result kept came out not at all, whatever it says.
     checked.runs[0].visits[at].why = Some("the command failed".into());
     let review = UnderReview::of(&checked.runs[0]).unwrap();
-    assert_eq!(review.check, Checked::NotKept);
+    assert_eq!(review.check, Checked::NotRun);
 }
 
 /// What a step does, in the words beside *Continue*.

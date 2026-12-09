@@ -327,41 +327,7 @@ fn install(cx: &mut App) {
 struct LoadWarning(Option<String>);
 impl gpui::Global for LoadWarning {}
 
-/// Ids a command answered to before it was renamed, and the id it has now.
-/// Without this an override saved under the old id fails validation, and that
-/// throws the person's whole keymap away.
-const RENAMED: &[(&str, &str)] = &[
-    ("run_pipeline", "run_workflow"),
-    ("cycle_mode", "cycle_permissions"),
-];
-
-/// Ids of commands that are gone, whose overrides are dropped for the same
-/// reason. `paste` attached an image or file pasted into the composer; the
-/// field now hands every paste to the composer itself, so it was the field's
-/// own `Ctrl+V` under another name. The workers' commands went with the region
-/// they acted in: a worker is a session in the pane now.
-const RETIRED: &[&str] = &[
-    "paste",
-    "show_workers",
-    "workers_list_up",
-    "workers_list_down",
-    "workers_list_write",
-    "workers_list_back",
-];
-
-fn rename_old_ids(overrides: &mut Overrides) {
-    for (old, new) in RENAMED {
-        if let Some(keys) = overrides.remove(*old) {
-            overrides.entry((*new).to_string()).or_insert(keys);
-        }
-    }
-    for id in RETIRED {
-        overrides.remove(*id);
-    }
-}
-
 pub fn init(cx: &mut App) {
-    cx.update_global::<Shared, _>(|shared, _| rename_old_ids(&mut shared.keymap));
     let existing: Vec<_> = cx.key_bindings().borrow().bindings().cloned().collect();
     let warning = validate_controls(&Shared::global(cx).keymap, &existing).err();
     if let Some(error) = &warning {
@@ -429,52 +395,18 @@ mod tests {
         );
     }
 
+    /// An override of an id no command has fails validation, and with it
+    /// the whole keymap: a command renamed or gone is not read under its old
+    /// id.
     #[test]
-    fn an_override_of_a_retired_command_is_dropped_rather_than_the_keymap() {
+    fn an_override_of_an_unknown_id_is_refused() {
         let keys = |k: &str| vec![k.to_string()];
-        let mut saved = Overrides::from([
-            ("paste".to_string(), keys("ctrl-alt-v")),
-            ("show_workers".to_string(), keys("ctrl-alt-y")),
-            ("run_workflow".to_string(), keys("ctrl-alt-w")),
-        ]);
-        rename_old_ids(&mut saved);
-        assert_eq!(
-            saved,
-            Overrides::from([("run_workflow".to_string(), keys("ctrl-alt-w"))])
-        );
+        for gone in ["paste", "cycle_mode", "run_pipeline"] {
+            let saved = Overrides::from([(gone.to_string(), keys("ctrl-alt-v"))]);
+            assert!(validate(&saved).is_err(), "{gone}");
+        }
+        let saved = Overrides::from([("run_workflow".to_string(), keys("ctrl-alt-w"))]);
         assert!(validate(&saved).is_ok());
-    }
-
-    #[test]
-    fn an_old_cycle_mode_binding_still_cycles() {
-        let mut old = Overrides::from([("cycle_mode".to_string(), vec!["ctrl-m".to_string()])]);
-        rename_old_ids(&mut old);
-        assert_eq!(
-            old,
-            Overrides::from([("cycle_permissions".to_string(), vec!["ctrl-m".to_string()])])
-        );
-        assert!(validate(&old).is_ok());
-    }
-
-    #[test]
-    fn an_override_under_a_renamed_id_reaches_the_new_one() {
-        let keys = |k: &str| vec![k.to_string()];
-        let mut old = Overrides::from([("run_pipeline".to_string(), keys("ctrl-alt-p"))]);
-        rename_old_ids(&mut old);
-        assert_eq!(
-            old,
-            Overrides::from([("run_workflow".to_string(), keys("ctrl-alt-p"))])
-        );
-        assert!(validate(&old).is_ok());
-        let mut both = Overrides::from([
-            ("run_pipeline".to_string(), keys("ctrl-alt-p")),
-            ("run_workflow".to_string(), keys("ctrl-alt-w")),
-        ]);
-        rename_old_ids(&mut both);
-        assert_eq!(
-            both,
-            Overrides::from([("run_workflow".to_string(), keys("ctrl-alt-w"))])
-        );
     }
 
     #[test]

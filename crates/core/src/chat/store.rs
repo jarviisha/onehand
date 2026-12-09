@@ -159,15 +159,10 @@ struct Meta {
 /// re-applied.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 pub struct Prefs {
-    /// The agent's own mode an earlier build kept: read as the level and
-    /// plan it means, never written.
-    #[serde(default, skip_serializing)]
-    pub(crate) mode: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) config: Vec<ConfigPick>,
     /// What the conversation answered of its cards by itself.
     #[serde(default, skip_serializing_if = "is_manual")]
-    #[serde(alias = "cards")]
     pub(crate) permissions: crate::chat::Permissions,
     /// Whether the agent was planning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

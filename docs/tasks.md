@@ -170,13 +170,11 @@ A task holds its runs, a run its step visits: `Task` in `crates/core/src/task.rs
 - **A task's sessions are named for it**: every session a run starts takes the task's title unless
   it has a name, a step's own `<task title> · <step label>`
   ([workflows.md](workflows.md#a-steps-agent)).
-- **What a run keeps beyond its outcome is optional in its file**, beside the old fields: what a
-  failed run failed on, the pull request it opened, each command visit's result. The task file has
-  no version, so an older file reads with them absent: the failure as *other*, the rest drawn as
-  *not recorded for this run*, never a guess. An older run's check is the commit alone only where a
-  command visit says it passed; a visit cut off mid-command, and a retry carrying the last run's
-  commit, check nothing. An older run's pull request is read from a done pull request visit. An
-  older build reading a newer file drops them at its next save; the task is never lost.
+- **What a run keeps beyond its outcome is optional in its file**: what a failed run failed on, the
+  pull request it opened, each command visit's result. Absent, the failure reads as *other* and the
+  rest is drawn as *not recorded for this run*, never a guess; a visit cut off mid-command, and a
+  retry carrying the last run's commit, check nothing. A pull request opened but not read back is
+  known from its step's visit ending done on the forge, and found by its branch.
 - **A run is a list of step visits**: going back is a new visit, never a rewrite
   (`implement → verify (fails) → implement` is three). Visits are not capped: each ends on a miss or
   a person.
