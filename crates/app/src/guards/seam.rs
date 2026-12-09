@@ -342,7 +342,24 @@ fn rows_are_drawn_by_their_builders() {
 /// no more: once a part is drawn with GPUI alone, the library does not come
 /// back into it. A part can still delegate to a wrapper that reaches the
 /// library, so a listing says the file is clean, not that its part is done.
-const PORTED: &[&str] = &[];
+const PORTED: &[&str] = &[
+    "crates/ui/src/boxes.rs",
+    "crates/ui/src/choice_mark.rs",
+    "crates/ui/src/control_size/tests.rs",
+    "crates/ui/src/fold_row.rs",
+    "crates/ui/src/ink.rs",
+    "crates/ui/src/lead_row.rs",
+    "crates/ui/src/lines.rs",
+    "crates/ui/src/named_row.rs",
+    "crates/ui/src/notice.rs",
+    "crates/ui/src/overlay/dialog.rs",
+    "crates/ui/src/page.rs",
+    "crates/ui/src/pick_row.rs",
+    "crates/ui/src/row.rs",
+    "crates/ui/src/strip.rs",
+    "crates/ui/src/toggle/tests.rs",
+    "crates/ui/src/tokens.rs",
+];
 
 /// The lines of code in `text` naming one of the library's crates, comments
 /// left out.
