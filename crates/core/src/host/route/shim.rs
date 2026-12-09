@@ -34,6 +34,22 @@ use crate::host::build::shell::Shell;
 /// runs here at once rather than asking again.
 const ROUTED_HERE: &str = "ONEHAND_ROUTED_HERE";
 
+/// Set, to the folder, for a routed command run here under its folder's
+/// build lock, so a shim it starts in turn for the same folder runs without
+/// waiting on its own parent's lock.
+const FOLDER_HELD: &str = "ONEHAND_FOLDER_HELD";
+
+/// What a shim reads of its environment.
+pub(super) struct ShimEnv<'a> {
+    /// Its route was settled here by a shim above it.
+    pub routed_here: bool,
+    pub path: Option<&'a OsStr>,
+    /// The folder a shim above it holds the build lock of.
+    pub held: Option<&'a OsStr>,
+    /// The folder the build locks are kept in.
+    pub locks: &'a Path,
+}
+
 /// The exit code a shell gives a command it could not find.
 const NOT_FOUND: i32 = 127;
 
@@ -54,15 +70,16 @@ pub(crate) fn shim_dir(config: &Path) -> PathBuf {
 /// onehand wrote it in, and the real program is looked for outside it.
 pub fn route_main(socket: &Path, shims: &Path, program: &str, args: &[String]) -> i32 {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    route_in(
-        socket,
-        program,
-        args,
-        std::env::var_os(ROUTED_HERE).is_some(),
-        std::env::var_os("PATH").as_deref(),
-        shims,
-        &|| offline_decision(program, args, &cwd),
-    )
+    let (path, held) = (std::env::var_os("PATH"), std::env::var_os(FOLDER_HELD));
+    let env = ShimEnv {
+        routed_here: std::env::var_os(ROUTED_HERE).is_some(),
+        path: path.as_deref(),
+        held: held.as_deref(),
+        locks: &crate::host::build::locks_dir(),
+    };
+    route_in(socket, program, args, &env, shims, &|| {
+        offline_decision(program, args, &cwd)
+    })
 }
 
 /// Where `program` with `args` from `cwd` runs, decided as the running
@@ -86,16 +103,18 @@ pub(super) fn route_in(
     socket: &Path,
     program: &str,
     args: &[String],
-    routed_here: bool,
-    path: Option<&OsStr>,
+    env: &ShimEnv,
     shims: &Path,
     offline: &dyn Fn() -> Decision,
 ) -> i32 {
-    let here = |settled: bool| run_here(program, args, path, shims, settled);
+    let here = |settled: bool, lock: Option<PathBuf>| match lock {
+        Some(top) => run_held(program, args, env, shims, settled, &top),
+        None => run_here(program, args, env.path, shims, settled, None),
+    };
     // onehand could not be asked: decided from the files, and a command
     // that would have gone to a host is refused, saying why.
     let unasked = |why: &str| match offline() {
-        Decision::Here { settled } => here(settled),
+        Decision::Here { settled, lock } => here(settled, lock),
         Decision::Host(routed) => {
             eprintln!(
                 "onehand: {why}, and this folder builds on {}; nothing was built. Ask the person to {}",
@@ -112,8 +131,8 @@ pub(super) fn route_in(
             1
         }
     };
-    if routed_here {
-        return here(true);
+    if env.routed_here {
+        return here(true, None);
     }
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let (out, err) = (std::io::stdout(), std::io::stderr());
@@ -127,7 +146,7 @@ pub(super) fn route_in(
     );
     match end {
         Ok(RouteEnd::Exit(code)) => code,
-        Ok(RouteEnd::Here { settled }) => here(settled),
+        Ok(RouteEnd::Here { settled, lock }) => here(settled, lock),
         Err(Unreached::Blocked) => unasked("the agent's sandbox blocks onehand's socket"),
         Err(Unreached::Cut(why)) => {
             eprintln!("onehand: {why}");
@@ -137,16 +156,53 @@ pub(super) fn route_in(
     }
 }
 
-/// Replace this process with the real `program`, marked when its route was
-/// settled here; the code to exit with when it cannot.
+/// Run the real `program` here under `top`'s build lock, taken unless a
+/// shim above holds it already, until the program and what it waits on
+/// end: its exit code, or 128 and the signal that ended it.
+///
+/// A shim killed outright (SIGKILL) leaves its program running unlocked.
+fn run_held(
+    program: &str,
+    args: &[String],
+    env: &ShimEnv,
+    shims: &Path,
+    settled: bool,
+    top: &Path,
+) -> i32 {
+    let _held = match env.held == Some(top.as_os_str()) {
+        true => None,
+        false => {
+            let never = std::sync::atomic::AtomicBool::new(false);
+            let mut told = |told: crate::host::build::Told| {
+                if let crate::host::build::Told::Note(note) = told {
+                    eprintln!("onehand: {note}");
+                }
+            };
+            match crate::host::build::hold_folder_in(env.locks, top, &never, &mut told) {
+                Ok(held) => held,
+                Err(why) => {
+                    eprintln!("onehand: {why}; nothing was built");
+                    return 1;
+                }
+            }
+        }
+    };
+    run_here(program, args, env.path, shims, settled, Some(top))
+}
+
+/// Run the real `program`, marked when its route was settled here. With
+/// `held`, a folder whose lock this process holds, it runs as a child waited
+/// on, marked as holding it; without, it replaces this process. The code to
+/// exit with.
 fn run_here(
     program: &str,
     args: &[String],
     path: Option<&OsStr>,
     shims: &Path,
     settled: bool,
+    held: Option<&Path>,
 ) -> i32 {
-    use std::os::unix::process::CommandExt as _;
+    use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
     let Some(real) = real_program(program, path, shims) else {
         eprintln!("onehand: {program}: command not found");
         return NOT_FOUND;
@@ -156,9 +212,21 @@ fn run_here(
     if settled {
         command.env(ROUTED_HERE, "1");
     }
-    let why = command.exec();
-    eprintln!("onehand: {program}: {why}");
-    NOT_RUN
+    let Some(top) = held else {
+        let why = command.exec();
+        eprintln!("onehand: {program}: {why}");
+        return NOT_RUN;
+    };
+    command.env(FOLDER_HELD, top);
+    match command.status() {
+        Ok(status) => status
+            .code()
+            .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)),
+        Err(why) => {
+            eprintln!("onehand: {program}: {why}");
+            NOT_RUN
+        }
+    }
 }
 
 /// The first executable `program` on `path` outside the shim folder.

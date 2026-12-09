@@ -45,6 +45,10 @@ pub(crate) enum Decision {
     /// in turn runs here too without asking, as with builds on hosts off.
     Here {
         settled: bool,
+        /// The folder whose build lock the run holds until it ends: a
+        /// routed command run here, so it never writes under a build of the
+        /// same folder still bringing artifacts back.
+        lock: Option<PathBuf>,
     },
     Host(Routed),
     /// Not run anywhere, and why, in words for the agent to stop on: the
@@ -95,25 +99,34 @@ pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask
         top,
         within,
     } = match found {
-        Lookup::NotKept => return Decision::Here { settled: false },
+        Lookup::NotKept => {
+            return Decision::Here {
+                settled: false,
+                lock: None,
+            }
+        }
         Lookup::Unknown(why) => return Decision::Refused(unknown(&why)),
         Lookup::Found(found) => *found,
     };
+    let route = match routes_nothing(&project, machine) {
+        true => None,
+        false => project
+            .routes
+            .iter()
+            .find(|route| route.matches(&ask.program, &ask.args)),
+    };
+    let here = |settled: bool, routed: bool| Decision::Here {
+        settled,
+        lock: routed.then(|| top.clone()),
+    };
     if !hosts_on {
-        return Decision::Here { settled: true };
+        return here(true, route.is_some());
     }
-    if routes_nothing(&project, machine) {
-        return Decision::Here { settled: false };
-    }
-    let Some(route) = project
-        .routes
-        .iter()
-        .find(|route| route.matches(&ask.program, &ask.args))
-    else {
-        return Decision::Here { settled: false };
+    let Some(route) = route else {
+        return here(false, false);
     };
     let host = match picked(&project, machine) {
-        Pick::Here => return Decision::Here { settled: false },
+        Pick::Here => return here(false, true),
         Pick::Refused(why) => return Decision::Refused(why),
         Pick::Host(host) => host,
     };

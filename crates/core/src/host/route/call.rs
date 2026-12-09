@@ -146,14 +146,21 @@ fn escaped_len(c: char) -> usize {
 pub enum RouteEnd {
     /// The shim runs the command itself; `settled` when a command it starts
     /// in turn runs here too without asking: builds on hosts are off.
-    Here { settled: bool },
+    Here {
+        settled: bool,
+        /// The folder whose build lock the shim holds while the command
+        /// runs here.
+        lock: Option<PathBuf>,
+    },
     /// It ran on the host and came to this exit code.
     Exit(i32),
 }
 
 pub fn end_line(end: &RouteEnd) -> String {
     let result = match end {
-        RouteEnd::Here { settled } => json!({"run": "here", "settled": settled}),
+        RouteEnd::Here { settled, lock } => {
+            json!({"run": "here", "settled": settled, "lock": lock.as_ref().map(|top| top.to_string_lossy())})
+        }
         RouteEnd::Exit(code) => json!({"exit": code}),
     };
     json!({"jsonrpc": "2.0", "id": 1, "result": result}).to_string()
@@ -164,13 +171,16 @@ pub fn end_line(end: &RouteEnd) -> String {
 /// is set.
 pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool) -> RouteEnd {
     if !ask.cwd.is_absolute() {
-        return RouteEnd::Here { settled: false };
+        return RouteEnd::Here {
+            settled: false,
+            lock: None,
+        };
     }
     let found = lookup_blocking(&crate::config::config_dir(), &ask.cwd);
     let declared = crate::config::AppConfig::load_resolved().0.hosts;
     let hosts_on = route_drive().hosts_on();
     let routed = match decide(found, hosts_on, &Machine::this(&declared), ask) {
-        Decision::Here { settled } => return RouteEnd::Here { settled },
+        Decision::Here { settled, lock } => return RouteEnd::Here { settled, lock },
         Decision::Refused(why) => {
             emit(Said::Note(why));
             return RouteEnd::Exit(1);
@@ -308,7 +318,8 @@ pub(crate) fn client_blocking(
                 return Ok(RouteEnd::Exit(code as i32));
             }
             let settled = result["settled"].as_bool().unwrap_or(false);
-            return Ok(RouteEnd::Here { settled });
+            let lock = result["lock"].as_str().map(PathBuf::from);
+            return Ok(RouteEnd::Here { settled, lock });
         }
         // An answer with no result is an error: a onehand that does not
         // know the call, which would otherwise be waited on for ever.

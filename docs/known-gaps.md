@@ -271,6 +271,10 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   the shim, and a shell profile putting a toolchain first defeats it; the local build cache is
   left as it was; Settings' suggestions are read once per folder per window; `build_on_host`
   builds the project folder, never a worktree, returns the last 200 lines, and cannot be stopped.
+- **A shim killed outright** (SIGKILL) leaves a routed command it ran here under its folder's
+  build lock running unlocked. **A shim whose onehand binary is gone** refuses every command it
+  shims, routed or not, until onehand restarts. **A broken project file** refuses routed programs in
+  every folder no readable project claims, until it is mended.
 
 ## Offloaded projects
 
