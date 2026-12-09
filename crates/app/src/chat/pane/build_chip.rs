@@ -14,7 +14,9 @@ use super::ChatPane;
 use crate::state::Shared;
 use gpui::{AnyElement, App, BorrowAppContext as _, Context, IntoElement as _, Window};
 use onehand_core::host::route::drive::{RouteEffect, route_drive, write_switch_blocking};
-use onehand_core::host::route::{Builds, Machine, builds, routable_hosts};
+use onehand_core::host::route::{
+    Builds, Machine, builds, builds_at, offers_build_choice, routable_hosts,
+};
 use onehand_core::project::{BuildPin, Project};
 use onehand_core::workspace::HostName;
 use onehand_ui::Overlays as _;
@@ -28,17 +30,20 @@ const HOSTS_SHOWN: usize = crate::settings::BUILD_HOSTS_SHOWN;
 /// command of it can be routed to.
 pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Option<AnyElement> {
     let machine = Machine::this(&Shared::global(cx).settings.hosts);
-    let hosts = routable_hosts(project, &machine);
-    if hosts.is_empty() {
+    // Shown while a pick or pin stands with its host gone, too: only a new
+    // choice clears it.
+    if !offers_build_choice(project, &machine) {
         return None;
     }
+    let hosts = routable_hosts(project, &machine);
     let (on, now) = {
         let drive = route_drive();
         let now = builds(project, &drive, &machine);
         (drive.hosts_on(), now)
     };
     // The row checked is the pick itself, while the switch is off too.
-    let picked = project.builds_on.clone().filter(|on| hosts.contains(on));
+    let picked =
+        (project.builds_on.clone()).filter(|on| hosts.contains(on) && !project.builds_on_removed);
     let (label, warn) = chip_label(&now);
     let size = onehand_ui::ControlSize::Short;
     let trigger = match warn {
@@ -136,17 +141,26 @@ pub(super) fn pin_picker(
     cx: &mut Context<ChatPane>,
 ) -> Option<AnyElement> {
     let machine = Machine::this(&Shared::global(cx).settings.hosts);
-    let hosts = routable_hosts(project, &machine);
-    if hosts.is_empty() {
+    if !offers_build_choice(project, &machine) {
         return None;
     }
+    let hosts = routable_hosts(project, &machine);
     let now = project.pin_of(folder).flatten();
-    let (label, warn) = pin_label(now);
+    let goes = builds_at(project, Some(folder), &route_drive(), &machine);
+    let (label, warn) = pin_label(now, &goes);
     let size = onehand_ui::ControlSize::Short;
     let trigger = match warn {
-        true => onehand_ui::warned_picker(("worktree-pin-trigger", idx), label, size, cx),
-        false => onehand_ui::picker(("worktree-pin-trigger", idx), label, false, size, cx),
-    };
+        true => onehand_ui::warned_picker(("worktree-pin-trigger", idx), label.clone(), size, cx),
+        false => onehand_ui::picker(
+            ("worktree-pin-trigger", idx),
+            label.clone(),
+            now.is_some(),
+            size,
+            cx,
+        ),
+    }
+    // Said whole where a narrow row cuts it.
+    .tooltip(label);
     let more = hosts.len().saturating_sub(HOSTS_SHOWN);
     let rows = pin_rows(now, &hosts);
     let (id, folder): (_, PathBuf) = (project.id.clone(), folder.to_path_buf());
@@ -159,19 +173,12 @@ pub(super) fn pin_picker(
     )
 }
 
-/// What a folder's picker reads, and whether in the warning ink.
-fn pin_label(pin: Option<&BuildPin>) -> (String, bool) {
+/// What a folder's picker reads, and whether in the warning ink: *Follow
+/// project* with no `pin`, else where it now `goes`, as the chip words it.
+fn pin_label(pin: Option<&BuildPin>, goes: &Builds) -> (String, bool) {
     match pin {
         None => ("Builds: Follow project".to_string(), false),
-        Some(BuildPin::ThisMachine) => ("Builds: This machine".to_string(), false),
-        Some(BuildPin::Host {
-            host,
-            removed: false,
-        }) => (format!("Builds: {host}"), false),
-        Some(BuildPin::Host {
-            host,
-            removed: true,
-        }) => (format!("Builds: {host} (removed)"), true),
+        Some(_) => chip_label(goes),
     }
 }
 
@@ -200,6 +207,7 @@ fn chip_label(now: &Builds) -> (String, bool) {
         Builds::HostsOff => ("Builds: This machine (hosts off)".to_string(), false),
         Builds::NotAnswering(host) => (format!("Builds: {host} (not answering)"), true),
         Builds::Unroutable(host) => (format!("Builds: {host} (cannot reach)"), true),
+        Builds::Removed(host) => (format!("Builds: {host} (removed)"), true),
     }
 }
 

@@ -383,7 +383,7 @@ fn removed_pin_refuses() {
             &drive::RouteDrive::load(std::path::Path::new("/nonexistent/onehand")),
             &linux(&[])
         ),
-        Builds::Unroutable(HostName("100-52".into()))
+        Builds::Removed(HostName("100-52".into()))
     );
 }
 
@@ -394,4 +394,47 @@ fn main_folder_pin_used_for_project_folder() {
     assert_eq!(host_of(found_at(p.clone(), "/p")).as_deref(), Some("vps2"));
     // The worktree, pinned to nothing, follows the project's pick.
     assert_eq!(host_of(found_at(p, "/p-w")).as_deref(), Some("100-52"));
+}
+
+fn no_drive() -> drive::RouteDrive {
+    drive::RouteDrive::load(std::path::Path::new("/nonexistent/onehand"))
+}
+
+#[test]
+fn a_folders_builds_say_its_pin_and_the_pick_ignores_pins() {
+    let mut p = with_worktree(project(), pinned("vps2", false));
+    p.build_pin = Some(crate::project::BuildPin::ThisMachine);
+    let d = no_drive();
+    let m = linux(&[]);
+    // The pick, whatever the project folder is pinned to.
+    assert_eq!(
+        builds_at(&p, None, &d, &m),
+        Builds::On(HostName("100-52".into()))
+    );
+    assert_eq!(builds_at(&p, Some(Path::new("/p")), &d, &m), Builds::Here);
+    assert_eq!(
+        builds_at(&p, Some(Path::new("/p-w")), &d, &m),
+        Builds::On(HostName("vps2".into()))
+    );
+    let p = with_worktree(project(), pinned("gone", true));
+    assert_eq!(
+        builds_at(&p, Some(Path::new("/p-w")), &d, &m),
+        Builds::Removed(HostName("gone".into()))
+    );
+}
+
+#[test]
+fn a_pin_left_with_no_host_still_offers_a_choice() {
+    let mut p = with_worktree(project(), pinned("100-52", true));
+    p.builds.clear();
+    p.builds_on = None;
+    assert!(routable_hosts(&p, &linux(&[])).is_empty());
+    assert!(offers_build_choice(&p, &linux(&[])));
+    p.worktrees[0].build_pin = None;
+    assert!(!offers_build_choice(&p, &linux(&[])));
+    // A pick marked removed, too.
+    p.builds_on = Some(HostName("100-52".into()));
+    p.builds_on_removed = true;
+    assert!(offers_build_choice(&p, &linux(&[])));
+    assert!(!offers_build_choice(&p, &mac()));
 }

@@ -239,16 +239,17 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
   prompt the agent could not take comes back into that session's composer.
 - *Past conversations*: every one of the project, whichever folder it ran in; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
-- *Worktrees*, on this machine: a row per recorded worktree, its *Builds:* picker (*Follow
-  project*, *This machine*, each Linux build host; *(removed)* in warning ink on a pin whose host
-  went) where the project routes, *New session* picking it under *Start in*, and *Remove worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this
+- *Worktrees*, on this machine: a row per recorded worktree, its *Builds:* picker where *Builds*
+  shows (*Follow project*, *This machine*, each Linux build host; a pin reads where it goes, as the
+  chip does), *New session* picking it under *Start in*, and *Remove worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this
   project* for a checkout of the folder no project records. 20; no box outside git.
 - *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
   [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
   refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
   a process, another project, a task), listing each; judged again when answered.
-- *Builds* shows only for a project here that builds on a Linux host, and only when this machine
-  runs Linux: *Builds: This machine*, *Builds: <host>*, *(hosts off)*, *(<host> not answering)*.
+- *Builds* shows only for a project here that builds on a Linux host, or keeps a pick or pin whose
+  host went, and only when this machine runs Linux. It reads the pick: *Builds: This machine*,
+  *Builds: <host>*, *(hosts off)*, *(<host> not answering)*, *(cannot reach)*, *(removed)*.
   Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin (as a
   worktree's picker); then *Build on hosts*, the machine's switch, also
   the palette's *Toggle builds on hosts*.
