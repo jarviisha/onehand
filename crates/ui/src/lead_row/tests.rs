@@ -35,7 +35,7 @@ impl Render for One {
 }
 
 fn mounted(acts: bool, cx: &mut TestAppContext) -> (gpui::Entity<One>, &mut VisualTestContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.add_window_view(|_, cx| One {
         focus: cx.focus_handle().tab_stop(true),
         acts,
@@ -163,7 +163,7 @@ impl Render for Badged {
 /// way, and the name keeps its least.
 #[gpui::test]
 fn lead_row_badges_give_way_before_the_name(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, cx| Badged {
         focus: cx.focus_handle(),
         other: cx.focus_handle(),
@@ -192,7 +192,7 @@ fn lead_row_badges_give_way_before_the_name(cx: &mut TestAppContext) {
 /// whatever the time says.
 #[gpui::test]
 fn a_lead_words_holds_its_column(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, cx| Badged {
         focus: cx.focus_handle(),
         other: cx.focus_handle(),
@@ -222,7 +222,7 @@ impl Render for Narrow {
 /// whole, rather than being cut or pushing past the row's end.
 #[gpui::test]
 fn facts_that_do_not_fit_go_whole(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, cx| Narrow {
         focus: cx.focus_handle(),
     });

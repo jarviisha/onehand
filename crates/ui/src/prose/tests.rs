@@ -26,7 +26,7 @@ impl Render for Doc {
 /// it names, so a view that puts its own controls there has what it needs.
 #[gpui::test]
 fn a_code_block_reaches_its_corner_with_its_code_and_language(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let seen = Arc::new(Mutex::new(Vec::new()));
     let (_, cx) = cx.add_window_view({
         let seen = seen.clone();

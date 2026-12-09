@@ -44,7 +44,7 @@ impl Render for Probe {
 }
 
 fn drawn(locked: bool, cx: &mut TestAppContext) -> (Entity<Probe>, &mut gpui::VisualTestContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.add_window_view(move |_, _| Probe { on: false, locked })
 }
 

@@ -36,7 +36,7 @@ impl Render for Probe {
 
 #[gpui::test]
 fn a_tall_buttons_words_take_the_chrome_size(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Probe);
     cx.run_until_parked();
     let words = cx.debug_bounds("words").expect("words drawn").size.width;

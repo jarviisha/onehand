@@ -123,7 +123,7 @@ impl Render for Footed {
 /// the one that dismisses, then the primary at the end.
 #[gpui::test]
 fn dialog_actions_stand_in_order(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Footed);
     cx.run_until_parked();
     let third = cx.debug_bounds("dialog-third").expect("third");

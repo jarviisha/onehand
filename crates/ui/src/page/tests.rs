@@ -94,7 +94,7 @@ fn parts(
 
 #[gpui::test]
 fn a_long_page_title_leaves_its_actions_in_place(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     for (width, rem) in DRAWN {
         let [_, title, actions] = parts("Notes", 3, width, rem, cx);
         for name in [long(), unbroken()] {
@@ -139,7 +139,7 @@ fn each_action(
 
 #[gpui::test]
 fn a_page_heads_actions_share_one_height_and_one_line(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     for (width, rem) in DRAWN {
         for n in [1, 3] {
             let (head, acts) = each_action(n, width, rem, cx);
@@ -164,7 +164,7 @@ fn a_page_heads_actions_share_one_height_and_one_line(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_page_head_with_no_actions_gives_the_title_the_row(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     for (width, rem) in DRAWN {
         let [head, title, _] = parts(&unbroken(), 0, width, rem, cx);
         // The gap the head keeps before its actions, as one action shows it:

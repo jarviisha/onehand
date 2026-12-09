@@ -6,7 +6,7 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn a_switch_shows_in_the_next_read(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
+        crate::init(cx);
         set_mode(Mode::Light, None, cx);
         let light = cx.palette().background;
         set_mode(Mode::Dark, None, cx);

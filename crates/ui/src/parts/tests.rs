@@ -15,7 +15,7 @@ impl Render for Empty {
 /// key shows, so a control never names a key that no longer does anything.
 #[gpui::test]
 fn a_key_cap_follows_a_rebinding(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.update(|cx| cx.bind_keys([KeyBinding::new("ctrl-g", Go, Some("Here"))]));
     let (_, cx) = cx.add_window_view(|_, _| Empty);
     let key = cx.update(|window, _| {
