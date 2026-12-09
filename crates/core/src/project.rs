@@ -215,7 +215,6 @@ impl Project {
             .map(Folder::Worktree)
     }
 
-    /// Where `folder`'s sessions run while it is offloaded.
     /// The build pin of `folder`, the project's own or a recorded
     /// worktree's: `None` when it is neither, `Some(None)` when it follows
     /// the project.
@@ -237,6 +236,7 @@ impl Project {
             .collect()
     }
 
+    /// Where `folder`'s sessions run while it is offloaded.
     pub fn offload_of(&self, folder: Folder) -> Option<&Offloaded> {
         match folder {
             Folder::Home => self.offload.as_ref(),
