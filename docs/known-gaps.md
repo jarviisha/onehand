@@ -189,9 +189,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   an Issues view is on the file.
 - **A session holding an issue says nothing of its progress**, and its header does not lead back
   to the issue.
-- **An older build that rewrites an issues file drops every issue's state and hold**, and one that
-  rewrites the tasks file drops a task's choice to finish its issue. Neither file carries a
-  version an older build checks.
 - **A failing forge probe at a board's read reads as no forge**, so an issue entering Done is
   closed rather than held at *In review*.
 - **A *Hand on* written in the one frame between a refused renewal's take and re-take is

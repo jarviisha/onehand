@@ -7,9 +7,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// A global agent *definition* — the menu a new session spawns from. Each
-/// `Session` holds a clone of its chosen spec.
-/// Every agent is driven over the Agent Client Protocol (ACP); the legacy
-/// terminal session kind has been removed.
+/// `Session` holds a clone of its chosen spec. Every agent is driven over the
+/// Agent Client Protocol (ACP).
 ///
 /// Either a *built-in* agent, which names a [`Preset`] and leaves its command
 /// to the code, or a *declared* one, written out in full. Both may carry an

@@ -167,8 +167,7 @@ fn error(id: &Value, code: i64, message: &str) -> String {
 /// Why a second launch could not hand its folder over.
 #[derive(Debug)]
 pub enum Unforwarded {
-    /// Nobody answered on the socket: a build from before it, or one that
-    /// could not bind it.
+    /// Nobody answered on the socket: the running one could not bind it.
     Unreachable,
     /// The running process answered no, and said why.
     Refused(String),

@@ -40,7 +40,7 @@ argument made absolute; none, no `path`), waits up to five seconds, and exits.
 | no path | raises that window | exits 0 |
 | not a folder (`-32602`) | nothing | `onehand: <path> is not a folder`, exit 1 |
 | a path that is not UTF-8 | (never sent) | `onehand: <path> is not a UTF-8 path`, exit 1 |
-| nobody on the socket | (an older build, or one that could not bind) | `onehand is already running on <dir>`, exit 1 |
+| nobody on the socket | (one that could not bind) | `onehand is already running on <dir>`, exit 1 |
 
 ## A routed command
 

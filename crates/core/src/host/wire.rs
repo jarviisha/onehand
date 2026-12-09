@@ -170,7 +170,7 @@ pub enum Call {
     },
     /// This laptop's mirror called `name`, made on first use; refused when
     /// another laptop owns it. With `branch`, one made now works on that
-    /// branch and has no key; an older laptop sends none.
+    /// branch and has no key; without, it is a mirror whose code comes back.
     Mirror {
         name: String,
         #[serde(default)]

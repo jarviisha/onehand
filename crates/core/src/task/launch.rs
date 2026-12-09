@@ -226,8 +226,7 @@ pub fn on_agent(mut setup: Setup, first: Option<String>) -> Setup {
 /// each would be gigabytes per task with nothing that ever cleans it; one
 /// shared directory also turns the second task's build from cold into
 /// incremental. Under the cache directory, because a build is something that
-/// can always be made again. Its name is the one earlier builds used, so
-/// what they built stays warm.
+/// can always be made again.
 pub fn target_dir() -> Option<PathBuf> {
     dirs::cache_dir().map(|dir| dir.join("onehand").join("unattended-target"))
 }
@@ -326,7 +325,7 @@ mod tests {
     }
 
     /// A start asked to finish its issue makes a task that keeps the choice;
-    /// one read from a file from before the choice does not finish it.
+    /// one read from a file without the key does not finish it.
     #[test]
     fn a_task_keeps_whether_it_finishes_its_issue() {
         let given = Starting {

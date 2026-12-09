@@ -4,7 +4,7 @@
 //! **The point is the agent message just before the prompt, and nothing
 //! else.** An agent forks after a message it names by id; when the turn before
 //! the prompt did not end on an answer whose id is known (a tool step, an
-//! interruption, a failure, or a conversation saved before ids were kept),
+//! interruption, a failure),
 //! there is no message to name that ends where the person pointed, and a fork
 //! that landed somewhere near it would be worse than none.
 

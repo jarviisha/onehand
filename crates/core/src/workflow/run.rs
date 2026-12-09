@@ -319,8 +319,8 @@ pub struct Run {
     /// means it was cut off.
     #[serde(default)]
     pub outcome: Option<Outcome>,
-    /// What a failed run failed on. Beside the outcome rather than in it, so
-    /// a file from before it reads; absent reads as [`Failure::Other`].
+    /// What a failed run failed on, beside the outcome; absent reads as
+    /// [`Failure::Other`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
     /// The pull request its pull request step opened or took up.
@@ -395,8 +395,8 @@ impl Run {
         };
     }
 
-    /// What the run failed on, once it ended failed; a run from before the
-    /// kind was kept failed on something other.
+    /// What the run failed on, once it ended failed; with none kept, on
+    /// something other.
     pub(crate) fn failed_on(&self) -> Option<Failure> {
         match self.outcome {
             Some(Outcome::Failed(_)) => Some(self.failure.unwrap_or(Failure::Other)),

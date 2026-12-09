@@ -126,7 +126,7 @@ struct Meta {
     root: String,
     /// The project `root` is a folder of, by id: what lists the conversation
     /// under its project once that folder is no row of it any more. Absent
-    /// in what an older build wrote, and in a conversation of no project.
+    /// in a conversation of no project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     project: Option<crate::project::ProjectId>,
     agent: String,

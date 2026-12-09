@@ -10,7 +10,7 @@
 //! Keys the file has and this build does not are covered by serde's own
 //! default of ignoring unknown fields — nothing here
 //! opts into `deny_unknown_fields`, which is the attribute that would turn a
-//! setting left over from an older build into a refusal to load at all.
+//! key it does not know into a refusal to load at all.
 
 use serde::{Deserialize, Serialize};
 use std::io::Write as _;
@@ -191,8 +191,7 @@ pub struct ControlConfig {
     pub outside: bool,
 }
 
-/// The whole `onehand.toml`. (A legacy `[profile]`
-/// section in an existing file is an unknown key now — serde ignores it.)
+/// The whole `onehand.toml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {

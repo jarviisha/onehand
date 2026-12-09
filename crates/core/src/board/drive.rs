@@ -15,7 +15,7 @@
 //! has been still for [`SAVE_DEBOUNCE`].
 //!
 //! **A board this build cannot read is never written**: every command on it
-//! changes nothing, so a newer onehand's file survives an older one.
+//! changes nothing, so the file survives as it is.
 
 use super::model::{Board, FIRST_TEAM};
 use crate::connector::Connector;

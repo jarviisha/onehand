@@ -269,8 +269,8 @@ impl Workspace {
     /// in-bounds.
     ///
     /// Each entry draws its project's facts: the project its id names, else
-    /// the one holding its folder. An entry no project holds keeps the facts
-    /// it carries itself, as one an older build wrote does.
+    /// the one holding its folder. An entry no project holds yet keeps the
+    /// facts it carries itself.
     pub fn from_config(cfg: WorkspaceConfig, storage_dir: PathBuf, projects: &Projects) -> Self {
         // A host's folder means nothing here, so it is kept as typed; a local
         // one is normalized.
@@ -287,8 +287,8 @@ impl Workspace {
                 .and_then(|id| projects.get(id))
                 .filter(|p| p.folder(host.as_ref(), &path).is_some())
                 .or_else(|| projects.find(host.as_ref(), &path).map(|(p, _)| p));
-            // Every entry of one project, its own folder's or a worktree's
-            // an earlier build kept as a row of its own, folds into one row.
+            // Every entry of one project, its own folder's or a worktree's,
+            // folds into one row.
             let at = roots.iter().position(|r| match named {
                 Some(p) => r.project.as_ref() == Some(&p.id),
                 None => r.project.is_none() && r.host == host && r.path == path,
