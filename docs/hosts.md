@@ -42,7 +42,12 @@ A person declares a host once, for every workspace; a project then names it.
   and says why. A second ask while one runs starts nothing. No host is probed unasked.
 - **A host a project names that nobody declared is listed**, as Linux `x86_64`, marked *Not
   declared*; its *Check* declares it. Nothing it does changes.
-- **Only `git` and `tar` are required;** toolchains are told, never required.
+- **Only `git` and `tar` are required;** toolchains are told, never required. A Linux probe also
+  warns when the build folder shares `/`'s disk, and when `flock` is missing.
+- **How a Linux host builds** (*Builds…* on its row): *Builds at once*, 1 to 64, default 1, kept
+  on the host (`~/.onehand-build/.slots/max`) so every laptop reads one count, a failed write said
+  in a toast; *Keep free*, GiB, default 10 (`reserve_gib`), and *Unprotected* (`unprotected`), in
+  its `[[hosts]]` entry.
 - **Removing** touches nothing on the host, and is refused while a project of an open window runs
   or builds on it: *<host> is used by <projects>*.
 - **A build-only host is never offered where a session opens.** The host-project and offload forms
@@ -91,9 +96,18 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
   lock file under `builds/` in the config directory: *A build of <project> is already running on
   <host>*. A lock that cannot be made fails the build, naming it, rather than reading as a build
   running.
-- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL) before the lock goes, so the next checkout never runs under a writing command. A
-  host without `setsid` loses only the command, not what it started; a Windows host's command is
-  left as ssh going leaves it.
+- **A Linux build is supervised on the host** (`build/supervise.sh`), after the push: it waits out
+  any other run of its folder there (one left by a lost connection included), takes one of `max` slots (admission under a lock, `max` read at each poll, so lowering it drains), saying
+  *waiting for a build slot on <host>*, then *waited <m>m <s>s for a build slot on <host>*; checks
+  the disk keeps its reserve (also checked before the push), else *<host> has <free> free, under
+  the <reserve> it keeps free; nothing was built*; checks out; runs the command under `nice` and
+  `ionice` in a group of its own, stopping it when the disk falls under the reserve (*the build on
+  <host> was stopped: its disk fell to <free> free*); stops what it left running as it ends. With no
+  `flock` it refuses, unless the host is unprotected, which builds with no slot.
+- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL) before
+  the lock goes, so the next checkout never runs under a writing command; one the host does not
+  confirm is *<host> did not confirm the build stopped: <why>*. A host without `setsid` loses only
+  the command, not what it started; a Windows host's command is left as ssh going leaves it.
 - **A command the host could not find** (exit 127) is *<program> is not on <host>'s PATH for
   ssh*, the program read from what the shell said (else the first word). onehand installs nothing
   on a host.

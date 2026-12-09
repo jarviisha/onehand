@@ -189,6 +189,8 @@ fn declared(
         name: HostName(name.into()),
         os,
         arch: arch.into(),
+        reserve_gib: None,
+        unprotected: false,
     }
 }
 

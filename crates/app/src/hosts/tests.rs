@@ -93,6 +93,8 @@ fn a_host_that_only_builds_is_refused_without_an_attach(cx: &mut TestAppContext)
                 name: vps(),
                 os: HostOs::Windows,
                 arch: "AMD64".into(),
+                reserve_gib: None,
+                unprotected: false,
             }],
         );
     });

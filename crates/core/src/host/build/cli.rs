@@ -22,6 +22,11 @@ pub(crate) struct Asked {
     pub entry: BuildHost,
     /// The system the host was declared with.
     pub os: HostOs,
+    /// What a build keeps free on the host's disk, in bytes.
+    pub reserve: u64,
+    /// The host builds even with no `flock`, then with no limit on builds
+    /// at once.
+    pub unprotected: bool,
 }
 
 /// The system `host` was declared with, or why nothing builds on it: a
@@ -153,11 +158,14 @@ pub(crate) fn asked_blocking(
         within,
     } = project_of_blocking(root, cwd)?;
     let (entry, os) = entry_for(&project.name, &project.builds, host, declared)?;
+    let spec = crate::config::spec_for(declared, &entry.host);
     Ok(Asked {
         top,
         within,
         entry,
         os,
+        reserve: spec.reserve_bytes(),
+        unprotected: spec.unprotected,
     })
 }
 
@@ -223,6 +231,8 @@ pub(crate) fn run_with(
         command: &command,
         asked_by: AskedBy::Person,
         left_there: &[],
+        reserve: asked.reserve,
+        unprotected: asked.unprotected,
     };
     // An interrupt at the terminal reaches this process and its ssh alike.
     let built = build(&job, &mut |line| {

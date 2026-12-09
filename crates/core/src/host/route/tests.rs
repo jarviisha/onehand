@@ -127,6 +127,8 @@ fn pick_naming_a_windows_host_refuses() {
         name: HostName("100-52".into()),
         os: HostOs::Windows,
         arch: "x86_64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     let why = refused(found(project()), &linux(&declared)).unwrap();
     assert!(why.contains("100-52"), "{why}");
@@ -185,6 +187,8 @@ fn routable_hosts_are_linux_ones_from_linux() {
         name: HostName("win".into()),
         os: HostOs::Windows,
         arch: "x86_64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     assert_eq!(
         routable_hosts(&p, &linux(&declared)),

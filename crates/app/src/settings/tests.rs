@@ -168,6 +168,8 @@ mod hosts {
             name: HostName("win".into()),
             os: HostOs::Windows,
             arch: "AMD64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }
     }
 
@@ -182,6 +184,8 @@ mod hosts {
                     said: said.to_string(),
                 })
                 .collect(),
+            shared_disk: false,
+            no_flock: false,
         })
     }
 
@@ -190,6 +194,27 @@ mod hosts {
         let lines = host_lines(&linux(), None, &HostState::Unknown, false, &[]);
         assert_eq!(lines.about, "Linux x86_64");
         assert_eq!((lines.note, lines.warning, lines.users), (None, None, None));
+    }
+
+    #[test]
+    fn a_row_says_what_the_probe_found_puts_the_host_at_risk() {
+        let HostProbe::Found(mut probed) = found(&[("git", ""), ("tar", "")]) else {
+            unreachable!()
+        };
+        probed.shared_disk = true;
+        let probe = HostProbe::Found(probed);
+        let lines = host_lines(&linux(), Some(&probe), &HostState::Live, false, &[]);
+        assert_eq!(lines.risks.len(), 1);
+        assert!(
+            lines.risks[0].contains("can fill its system disk"),
+            "{:?}",
+            lines.risks
+        );
+        assert!(
+            host_lines(&linux(), None, &HostState::Live, false, &[])
+                .risks
+                .is_empty()
+        );
     }
 
     #[test]
@@ -260,6 +285,8 @@ mod hosts {
             name: HostName("odd".into()),
             os: HostOs::Other("plan9".into()),
             arch: "x86_64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         let lines = host_lines(&odd, None, &HostState::Unknown, false, &[]);
         assert_eq!(
@@ -274,6 +301,8 @@ mod hosts {
             name: HostName("arm".into()),
             os: HostOs::Linux,
             arch: "aarch64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         let lines = host_lines(&arm, None, &HostState::Unknown, false, &[]);
         assert_eq!(lines.note.as_deref(), Some("Builds only"));

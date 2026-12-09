@@ -285,7 +285,7 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
 
   | A host | Its row says | Its actions |
   |---|---|---|
-  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, *Used by <projects>* | *Check*; *Remove…*, refused while a project of an open window runs or builds on it |
+  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, what puts it at risk, *Used by <projects>* | *Builds…* on a Linux host that builds; *Check*; *Remove…*, refused while a project of an open window runs or builds on it |
   | Named but not declared | *Not declared* | *Check* only |
 - Connections: each connector with *Check again*; *Outside control* (`docs/control.md`); *Telegram*:
   its switch, the bridge's state, the token, *Allowed chats* (*No chat is allowed yet; the bot

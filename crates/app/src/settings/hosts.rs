@@ -11,7 +11,7 @@ use gpui::{
     Subscription, Task, Window, div,
 };
 use onehand_core::config::drive::HostProbe;
-use onehand_core::config::{HostSpec, add_refusal, listed, removal_refusal};
+use onehand_core::config::{HostOs, HostSpec, add_refusal, listed, removal_refusal};
 use onehand_core::host::drive::HostState;
 use onehand_core::host::probe::Tool;
 use onehand_core::host::sshconf;
@@ -71,6 +71,8 @@ pub(crate) struct HostLines {
     pub note: Option<String>,
     /// What is wrong with it.
     pub warning: Option<String>,
+    /// What its last probe found that puts it at risk.
+    pub risks: Vec<String>,
     pub users: Option<String>,
 }
 
@@ -124,6 +126,10 @@ pub(crate) fn host_lines(
             false => "Builds only; nothing builds on it yet".into(),
         }),
         warning: unmet.or(attach),
+        risks: match probe {
+            Some(HostProbe::Found(found)) => found.warnings(&spec.name.0, spec.unprotected),
+            Some(HostProbe::Running | HostProbe::Failed(_)) | None => Vec::new(),
+        },
         users: (!users.is_empty()).then(|| format!("Used by {}", users.join(", "))),
     }
 }
@@ -173,6 +179,11 @@ fn host_row(
         crate::hosts::retrying(cx, &spec.name),
         users,
     );
+    // One nobody declared has no *Builds…* to act on them.
+    let risks = match declared {
+        true => lines.risks,
+        false => Vec::new(),
+    };
     let ink = crate::theme::status_ink(cx);
     let about = div()
         .v_flex()
@@ -184,11 +195,19 @@ fn host_row(
                 .warning
                 .map(|line| div().text_color(ink.warning).child(line)),
         )
+        .children(
+            risks
+                .into_iter()
+                .map(|line| div().text_color(ink.warning).child(line)),
+        )
         .children(lines.users)
         .into_any_element();
     let running = probe == Some(&HostProbe::Running);
     let refusal = removal_refusal(&spec.name, users);
-    let (check, remove) = (spec.name.clone(), spec.name.clone());
+    let (check, remove, builds) = (spec.name.clone(), spec.name.clone(), spec.name.clone());
+    // Slots and a watched disk are a Linux host's; a Windows one builds one
+    // at a time, unwatched.
+    let limits = declared && spec.builds() && spec.os == HostOs::Linux;
     list_row(
         spec.name.to_string(),
         Some(about),
@@ -208,6 +227,24 @@ fn host_row(
                         },
                     )
                     .flex_none(),
+                )
+            })
+            .when(limits, |row| {
+                row.child(
+                    crate::controls::action(("host-builds", idx))
+                        .secondary()
+                        .short()
+                        .label("Builds…")
+                        .tooltip("How many builds it runs at once, and what its disk keeps free")
+                        .on_click({
+                            let shell = shell.clone();
+                            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                                let host = builds.clone();
+                                shell.update(cx, |shell, cx| {
+                                    shell.open_host_builds(host, window, cx)
+                                });
+                            }
+                        }),
                 )
             })
             // Asked for, never run on its own: opening Settings must not

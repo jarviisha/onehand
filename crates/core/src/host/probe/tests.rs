@@ -49,6 +49,8 @@ fn windows_tools() {
         os: HostOs::Windows,
         arch: arch.unwrap(),
         tools,
+        shared_disk: false,
+        no_flock: false,
     };
     assert_eq!(probed.tools.len(), 3);
     assert_eq!(probed.tools[2].name, "dotnet");
@@ -69,6 +71,8 @@ fn linux_tools_without_git() {
         os: HostOs::Linux,
         arch: "x86_64".into(),
         tools,
+        shared_disk: false,
+        no_flock: false,
     };
     assert_eq!(probed.missing(), vec!["git"]);
 }
@@ -115,4 +119,38 @@ fn a_host_that_never_finishes_answering_is_given_up_on() {
     let said = run(&local, "sleep 30", std::time::Duration::from_millis(200));
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
     assert_eq!(said, Err("local did not answer within 0s".to_string()));
+}
+
+#[test]
+fn probe_reads_warnings() {
+    let said =
+        "__ONEHAND_PROBE__\n__ONEHAND_SHARED_DISK__\n__ONEHAND_NO_FLOCK__\ngit=\ntar=\ntar 1.35\n";
+    let (_, tools) = tools(said, false).expect("answered");
+    assert_eq!(tools.len(), 2);
+    let probed = Probed {
+        os: HostOs::Linux,
+        arch: "x86_64".into(),
+        tools,
+        shared_disk: shared_disk(said),
+        no_flock: no_flock(said),
+    };
+    assert_eq!(
+        probed.warnings("vps1", false),
+        vec![
+            "Builds on vps1 can fill its system disk; give ~/.onehand-build a volume of its own"
+                .to_string(),
+            "vps1 has no flock; builds there are refused until it does, or it is marked unprotected"
+                .to_string(),
+        ]
+    );
+    // Marked unprotected: no word of flock.
+    assert_eq!(probed.warnings("vps1", true).len(), 1);
+    // A Windows host is not supervised: nothing to warn of.
+    let windows = Probed {
+        os: HostOs::Windows,
+        ..probed.clone()
+    };
+    assert!(windows.warnings("win", false).is_empty());
+    let quiet = "__ONEHAND_PROBE__\ngit=\n";
+    assert!(!shared_disk(quiet) && !no_flock(quiet));
 }

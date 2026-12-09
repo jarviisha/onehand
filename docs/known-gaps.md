@@ -264,6 +264,10 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   and take a few seconds more; a Linux host whose login shell is not POSIX cannot be checked; a
   stopped build may leave what it started running; only the command has a limit; a build blocked
   on a full stderr pipe before checkout waits; no page lists builds.
+- **Host protection:** Windows hosts have no slots and no supervisor; the supervisor watches the
+  command only (not the push, checkout or artifacts) and is no guarantee; a build waiting for a
+  slot has pushed already; a cache off the build folder's disk is unwatched; at most 64 slots;
+  daemons a command starts (sccache, Gradle) are stopped with it.
 - **Routed builds:** Linux to Linux only; an agent started while nothing was routed never reaches
   the shim, and a shell profile putting a toolchain first defeats it; the local build cache is
   left as it was; Settings' suggestions are read once per folder per window; `build_on_host`

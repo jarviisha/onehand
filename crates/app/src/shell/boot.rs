@@ -494,6 +494,7 @@ impl Shell {
             host_listening: Default::default(),
             offload_draft: None,
             build_host_draft: None,
+            host_builds_draft: None,
             route_draft: None,
             column_draft: None,
             start_task_draft: None,

@@ -225,6 +225,7 @@ minor bump may break any of them.
 - Putting the offload form away no longer stops a send of the code under way: it runs to its end,
   and what went is kept for the next offload.
 - A routed build whose host does not answer, or whose project file cannot be read, is refused with words saying why, instead of building on this machine unasked. One build of a folder runs at a time, a routed command run here included.
+- A Linux build host is protected from filling up and hanging: it runs a set number of builds at once (one unless changed), refuses a build while its disk is under what it keeps free (10 GiB unless changed), and stops a build whose disk falls under it. *Builds…* on a host's row in Settings sets both, and a host without `flock` is refused unless marked unprotected. Checking a host warns when its builds share the system disk.
 
 ### The window
 
