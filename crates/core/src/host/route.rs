@@ -97,7 +97,7 @@ pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask
     } = match found {
         Lookup::NotKept => return Decision::Here { settled: false },
         Lookup::Unknown(why) => return Decision::Refused(unknown(&why)),
-        Lookup::Found(found) => found,
+        Lookup::Found(found) => *found,
     };
     if !hosts_on {
         return Decision::Here { settled: true };
@@ -163,9 +163,10 @@ pub(crate) fn would_route(
     program: &str,
     args: Option<&[String]>,
 ) -> Option<HostName> {
-    let Lookup::Found(Found { project, .. }) = found else {
+    let Lookup::Found(found) = found else {
         return None;
     };
+    let project = found.project;
     let Pick::Host(host) = picked(&project, machine) else {
         return None;
     };

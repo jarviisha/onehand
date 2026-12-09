@@ -84,7 +84,7 @@ pub(crate) enum Lookup {
     /// The folder is in no project onehand keeps, and every project file
     /// was read: nothing is routed for it.
     NotKept,
-    Found(Found),
+    Found(Box<Found>),
     /// Whether it is in a project could not be told, and why: a project
     /// file that could not be read may be the one.
     Unknown(String),
@@ -120,18 +120,18 @@ pub(crate) fn lookup_blocking(root: &Path, cwd: &Path) -> Lookup {
         .strip_prefix(&repo.top)
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    Lookup::Found(Found {
+    Lookup::Found(Box::new(Found {
         project: project.clone(),
         top: repo.top,
         within,
-    })
+    }))
 }
 
 /// [`lookup_blocking`] for a person's build, which needs the project:
 /// anything else is refused in words.
 pub(crate) fn project_of_blocking(root: &Path, cwd: &Path) -> Result<Found, String> {
     match lookup_blocking(root, cwd) {
-        Lookup::Found(found) => Ok(found),
+        Lookup::Found(found) => Ok(*found),
         Lookup::Unknown(why) => Err(why),
         Lookup::NotKept => Err(match repo_of_blocking(cwd) {
             Ok(Some(repo)) => format!("{} is not a project onehand keeps", repo.top.display()),

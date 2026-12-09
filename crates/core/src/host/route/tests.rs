@@ -16,11 +16,11 @@ fn project() -> Project {
 }
 
 fn found(p: Project) -> Lookup {
-    Lookup::Found(Found {
+    Lookup::Found(Box::new(Found {
         project: p,
         top: "/p".into(),
         within: "crates/a".into(),
-    })
+    }))
 }
 
 fn ask(args: &[&str]) -> Ask {
