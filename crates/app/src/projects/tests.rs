@@ -255,6 +255,7 @@ fn project_with_worktree(
         from: None,
         made_by: onehand_core::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     (project, home, worktree)
 }

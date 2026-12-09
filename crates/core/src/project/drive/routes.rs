@@ -90,9 +90,18 @@ impl ProjectsDrive {
                 return Err(format!("{} does not build on {host}", project.name));
             }
         }
-        if project.builds_on == host {
+        if project.builds_on == host && !project.builds_on_removed {
             return Ok(Vec::new());
         }
+        // A new pick, even of the same host: the mark goes.
+        if std::mem::take(&mut project.builds_on_removed) {
+            self.saves.entry(id.clone()).or_default().change(
+                Thing::BuildsOnRemoved,
+                Value::BuildsOnRemoved(true),
+                Value::BuildsOnRemoved(false),
+            );
+        }
+        let project = self.projects.get_mut(id).expect("just read");
         let before = std::mem::replace(&mut project.builds_on, host.clone());
         Ok(self.change(
             id,

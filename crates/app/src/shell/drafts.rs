@@ -540,6 +540,7 @@ impl Shell {
             from,
             made_by: MadeBy::Split,
             offload: None,
+            build_pin: None,
         };
         let project = crate::projects::record(root, worktree, cx);
         let fx = self

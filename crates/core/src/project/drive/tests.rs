@@ -18,6 +18,7 @@ fn split(path: &str) -> Worktree {
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     }
 }
 
@@ -592,19 +593,6 @@ fn pick_must_be_a_build_host() {
 }
 
 #[test]
-fn removing_the_picked_build_host_clears_the_pick() {
-    let (mut d, p) = drive();
-    let _ = d.put_build_host(&p.id, builds_on("100-52"), None).unwrap();
-    let _ = d
-        .pick_build_host(&p.id, Some(HostName("100-52".into())))
-        .unwrap();
-    let w = write_of(d.remove_build_host(&p.id, &builds_on("100-52")));
-    assert_eq!(w.project.builds_on, None);
-    assert!(w.project.builds.is_empty());
-    assert_eq!(d.get(&p.id).unwrap().builds_on, None);
-}
-
-#[test]
 fn a_failed_write_puts_the_routes_and_the_pick_back() {
     let (mut d, p) = drive();
     let _ = d.put_build_host(&p.id, builds_on("100-52"), None).unwrap();
@@ -647,3 +635,5 @@ fn a_route_change_rewrites_the_shims() {
     assert_eq!(shims(&fx), Some(vec!["dotnet".into()]));
     assert_eq!(shims(&d.remove_route(&p.id, &route("cargo test"))), None);
 }
+
+mod pins;
