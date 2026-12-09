@@ -7,7 +7,7 @@ use gpui::{Styled as _, TestAppContext};
 fn meta_lines_take_the_meta_size_and_their_inks(cx: &mut TestAppContext) {
     cx.update(crate::init);
     cx.update(|cx| {
-        let muted = gpui_component::ActiveTheme::theme(cx).muted_foreground;
+        let muted = crate::Paint::palette(cx).muted_foreground;
         let danger = crate::status_ink(cx).danger;
         for (line, ink) in [
             (Line::Meta, muted),

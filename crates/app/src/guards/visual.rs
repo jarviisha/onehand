@@ -406,6 +406,7 @@ fn a_colour_is_written_in_the_palette_alone() {
     let mut offenders = Vec::new();
     for (path, lines) in production() {
         let home = path.ends_with("crates/ui/src/palette/setup.rs")
+            || path.ends_with("crates/ui/src/palette/mix.rs")
             || path.ends_with("crates/terminal-ui/src/ansi.rs");
         for (n, line) in lines {
             if line.trim_start().starts_with("//") {

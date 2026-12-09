@@ -1,8 +1,9 @@
 //! The surfaces a dock, a page and a scrolling region are drawn on.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::tokens;
 use gpui::{App, Div, ElementId, Hsla, Styled as _, div};
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A sunk box of machine text: full width, the muted fill, the large corner,
 /// the mono family at [`tokens::CODE_TEXT`], clipped so a long line cannot push
@@ -12,7 +13,7 @@ use gpui_component::{ActiveTheme as _, StyledExt as _};
 /// draws the same well as the conversation's, and a second copy is a second
 /// place for its fill to drift.
 pub fn well(cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     div()
         .w_full()
         .min_w_0()
@@ -34,7 +35,7 @@ pub fn well(cx: &App) -> Div {
 /// second copy of this answer is visible as a rectangle of the wrong shade
 /// behind a running program.
 pub fn dock_surface(cx: &App) -> Hsla {
-    cx.theme().background
+    cx.palette().background
 }
 
 /// A region's box: the agent pane, the Workbench, the terminal. Filling what
@@ -45,7 +46,7 @@ pub fn dock_surface(cx: &App) -> Hsla {
 /// past it; the clip is square, so what touches a corner leaves its own fill
 /// off.
 pub fn region(cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     div()
         .size_full()
         .bg(theme.background)
@@ -170,9 +171,9 @@ pub fn card_box(cx: &App) -> Div {
         .gap_2()
         .min_w_0()
         .p_3()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().input)
+        .border_color(cx.palette().input)
 }
 
 /// The band over a field's trailing edge: nothing fading to the box's fill

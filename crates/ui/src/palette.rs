@@ -9,7 +9,10 @@
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
 use gpui_component::{Theme, ThemeMode};
 
+mod mix;
 mod setup;
+
+pub(crate) use mix::Mix;
 
 pub use setup::{composer_lift, hue_ink, inset, install, raised};
 
@@ -46,6 +49,12 @@ pub struct Palette {
     pub sidebar_accent: Hsla,
     pub sidebar_accent_foreground: Hsla,
     pub tab_foreground: Hsla,
+    /// The chosen tab's ink.
+    pub tab_active_foreground: Hsla,
+    /// The one blue: the action to press, and a step done.
+    pub primary: Hsla,
+    /// The word on the primary fill.
+    pub primary_foreground: Hsla,
     pub caret: Hsla,
     pub popover_foreground: Hsla,
     pub cyan: Hsla,
@@ -111,6 +120,9 @@ impl Palette {
             sidebar_accent: theme.sidebar_accent,
             sidebar_accent_foreground: theme.sidebar_accent_foreground,
             tab_foreground: theme.tab_foreground,
+            tab_active_foreground: theme.tab_active_foreground,
+            primary: theme.primary,
+            primary_foreground: theme.primary_foreground,
             caret: theme.caret,
             popover_foreground: theme.popover_foreground,
             cyan: theme.cyan,

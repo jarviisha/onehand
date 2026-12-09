@@ -10,14 +10,16 @@
 //! Here rather than in the app for the reason [`crate::action`] is: a feature
 //! crate removes things too, and has to ask the way the window does.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use crate::{Refuses as _, action, status_ink};
 use gpui::Styled as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Window};
+use gpui_component::WindowExt as _;
 use gpui_component::dialog::DialogFooter;
-use gpui_component::{ActiveTheme as _, StyledExt as _, WindowExt as _};
 use std::rc::Rc;
 
 /// What the modal says, and what its two buttons read.
@@ -92,7 +94,7 @@ pub fn confirm_either_on<T: 'static>(
         });
         let ink = match ask.refused {
             true => status_ink(cx).danger,
-            false => cx.theme().muted_foreground,
+            false => cx.palette().muted_foreground,
         };
         let go = action(SharedString::from(format!("{}-confirm", ask.id)))
             .short()

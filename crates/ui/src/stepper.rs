@@ -3,9 +3,11 @@
 //! step's own content beside it. The rows are the caller's, so a step can
 //! open, be picked or hold controls, which the library's stepper cannot.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, Rems, Styled as _, div, rems};
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
+use gpui_component::{Icon, IconName, Sizable as _};
 
 /// How tall a step's first line stands, its dot centred on it: the line the
 /// rail runs through from one step to the next.
@@ -40,7 +42,7 @@ pub enum StepMark {
 
 /// A step's dot.
 pub fn step_dot(mark: StepMark, cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let (fill, edge, ink) = match mark {
         StepMark::Waiting(_) => (theme.background, theme.input, theme.muted_foreground),
         StepMark::Current(_) => (theme.background, theme.info, theme.info),
@@ -88,7 +90,7 @@ pub fn step_line(
     content: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
-    let rail = cx.theme().input;
+    let rail = cx.palette().input;
     let half = || div().absolute().left(RAIL_X).w(RAIL_W).bg(rail);
     div()
         .relative()

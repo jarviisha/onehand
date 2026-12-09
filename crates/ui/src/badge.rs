@@ -1,9 +1,10 @@
 //! The badge, and an issue's label drawn as one.
 
+use crate::Layout as _;
+use crate::Paint as _;
+use crate::palette::Mix as _;
 use crate::{Tint, tint};
 use gpui::{App, Hsla, ParentElement as _, SharedString, Styled as _};
-use gpui_component::StyledExt as _;
-use gpui_component::{ActiveTheme as _, Colorize as _};
 
 /// An issue's label as a badge, in its [`label_tint`]. Every badge of a label
 /// is drawn through this, so a label reads one way wherever it is.
@@ -20,7 +21,7 @@ pub fn label_badge(label: impl Into<SharedString>, cx: &App) -> crate::Badge {
 /// line of meta text takes only its ink, so both read the kind in one hue.
 pub fn label_tint(label: &str, cx: &App) -> Tint {
     use onehand_core::issues::LabelKind;
-    let theme = cx.theme();
+    let theme = cx.palette();
     match LabelKind::of(label) {
         LabelKind::Category => Tint {
             fill: theme.secondary,

@@ -6,13 +6,15 @@
 //! each frame, never the window's: a dock is dragged and zoomed apart from the
 //! window it sits in. Going back keeps what was picked.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
+use gpui_component::{Icon, IconName, Sizable as _};
 use std::ops::Range;
 
 /// The least room a detail is still readable in beside its list.
@@ -144,7 +146,7 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Acti
         .quiet(cx)
         .short()
         .flex_none()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .label(list)
 }
 
@@ -155,7 +157,7 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Acti
 pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
     let steps: Vec<SharedString> = steps.into_iter().collect();
     let last = steps.len().saturating_sub(1);
-    let (muted, ink) = (cx.theme().muted_foreground, cx.theme().foreground);
+    let (muted, ink) = (cx.palette().muted_foreground, cx.palette().foreground);
     div()
         .h_flex()
         .items_center()

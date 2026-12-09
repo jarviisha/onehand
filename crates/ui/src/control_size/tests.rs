@@ -1,11 +1,11 @@
 //! A tall button's words are lettered at the chrome size, as a field's are.
 
+use crate::Layout as _;
 use crate::{Tall as _, TallLabel as _, action, tokens};
 use gpui::{
     InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     Window, div,
 };
-use gpui_component::StyledExt as _;
 
 /// Words long enough that the button is wider than its least width.
 const WORDS: &str = "Beside the repository, kept apart";

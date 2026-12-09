@@ -5,9 +5,10 @@
 //! the very row being hovered or taken. In the muted ink it shows on a row's
 //! rest, hover and selected fills alike, and in full ink once taken.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, IntoElement, ParentElement as _, Pixels, Rems, Styled as _, div, px, rems};
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// The mark, and the dot inside it once the choice is taken.
 ///
@@ -24,10 +25,10 @@ const RING: Pixels = px(1.5);
 /// convention a reader already knows; filled once `on`.
 pub fn choice_mark(on: bool, single: bool, cx: &App) -> impl IntoElement + use<> {
     let ink = match on {
-        true => cx.theme().foreground,
-        false => cx.theme().muted_foreground,
+        true => cx.palette().foreground,
+        false => cx.palette().muted_foreground,
     };
-    let corner = cx.theme().radius;
+    let corner = cx.palette().radius;
     div()
         .flex_none()
         .size(MARK)

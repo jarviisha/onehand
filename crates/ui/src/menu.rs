@@ -1,13 +1,13 @@
 //! Popup menus a feature crate can draw as the app does: rows that answer the
 //! pointer, and a menu that opens below its trigger.
 
+use crate::Layout as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Action, Anchor, AnyElement, App, Context, DismissEvent, ElementId, Entity, Focusable as _,
     InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
-use gpui_component::StyledExt as _;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use gpui_component::popover::Popover;
 use std::rc::Rc;

@@ -1,6 +1,8 @@
 //! A list row's surface, a tree's row, the slot a row's mark stands in, and
 //! a name cut where its room ends.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::{chosen_fill, chosen_ink, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -8,7 +10,6 @@ use gpui::{
     ParentElement as _, Rems, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
     div, rems,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// One mark's slot: an icon, a state's mark or a dot, centred in a column one
 /// icon wide. Every mark down a column sits in one, so the marks share a
@@ -117,7 +118,7 @@ pub(crate) fn keyed_row(
     picked: bool,
     cx: &App,
 ) -> Stateful<Div> {
-    let ring = cx.theme().ring;
+    let ring = cx.palette().ring;
     let marked = name.clone();
     row(picked, cx)
         .id(name.clone())
@@ -140,7 +141,7 @@ pub(crate) fn keyed_row(
     reason = "a row is a shared builder, and it gives the pointer"
 )]
 pub fn row(picked: bool, cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let hover = theme.list_hover;
     div()
         .min_h(tokens::ROW_H)

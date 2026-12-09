@@ -1,12 +1,12 @@
 //! A switch's words: lettered at the chrome size, and flipping it.
 
 use super::labelled_toggle;
+use crate::Layout as _;
 use crate::tokens;
 use gpui::{
     Context, Entity, InteractiveElement as _, IntoElement, Modifiers, ParentElement as _, Render,
     Styled as _, TestAppContext, Window, div,
 };
-use gpui_component::StyledExt as _;
 
 const WORDS: &str = "Let programs on this machine control onehand";
 

@@ -1,5 +1,7 @@
 //! The on-and-off control.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -8,9 +10,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 use gpui_component::switch::Switch;
-use gpui_component::{
-    ActiveTheme as _, Disableable as _, FocusableExt as _, Sizable as _, StyledExt as _,
-};
+use gpui_component::{Disableable as _, FocusableExt as _, Sizable as _};
 
 use crate::tokens;
 
@@ -86,7 +86,7 @@ pub fn labelled_toggle(
         .text_size(tokens::CHROME_TEXT)
         .child(label.clone());
     let words = match locked {
-        true => words.text_color(cx.theme().muted_foreground),
+        true => words.text_color(cx.palette().muted_foreground),
         false => words.on_click(move |_, window, cx| flip(&!on, window, cx)),
     };
     // The cursor on the whole row, track and words alike: the library's

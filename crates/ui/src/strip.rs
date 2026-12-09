@@ -6,10 +6,11 @@
 //! controls at the end. A mode's own bar, under the Workbench's strip, is the
 //! one a step lower, so the two stacked do not read as the panel's twice.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::Quiet as _;
 use crate::ShortIcon as _;
 use gpui::{App, Div, ElementId, Styled as _, div};
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A strip: [`crate::tokens::BAR_H`] tall, inset `px_3`, its parts `gap_2`
 /// apart, lettered at the chrome size in the muted ink. What it names is
@@ -26,7 +27,7 @@ pub fn strip(cx: &App) -> Div {
         .px_3()
         .gap_2()
         .text_size(crate::tokens::CHROME_TEXT)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
 }
 
 /// A bar inside the Workbench: a [`strip`] inset as the tree rows under it
@@ -38,7 +39,7 @@ pub fn workbench_strip(cx: &App) -> Div {
     strip(cx)
         .px(crate::tokens::ROW_INSET)
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
 }
 
 /// A mode's own bar under the Workbench's strip: a [`workbench_strip`]

@@ -7,13 +7,14 @@
 //! a row with nothing to open so every name starts on one edge, and the
 //! column what it opens onto is indented to.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::{Press, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Rems,
     RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, rems,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// The chevron's column: one meta-sized glyph wide.
 const CHEVRON_W: Rems = rems(0.75);
@@ -117,8 +118,8 @@ impl RenderOnce for FoldRow {
             toggles,
             timeline: _,
         } = self;
-        let muted = cx.theme().muted_foreground;
-        let mono = cx.theme().mono_font_family.clone();
+        let muted = cx.palette().muted_foreground;
+        let mono = cx.palette().mono_font_family.clone();
         let marked = |part: &'static str| {
             let name = name.clone();
             move || format!("{name}-{part}")

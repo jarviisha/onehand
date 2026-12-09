@@ -23,9 +23,10 @@
 //! That is a property of what the tokens mean, not of which palette is loaded,
 //! so it is repaired once rather than at every call site: see [`crate::status_ink`].
 
+use super::{Mix as _, Paint as _};
 use super::{Mode, Palette, Palettes};
 use gpui::{App, Hsla, SharedString};
-use gpui_component::{ActiveTheme as _, Colorize as _, Theme, ThemeConfigColors, ThemeRegistry};
+use gpui_component::{Theme, ThemeConfigColors, ThemeRegistry};
 use std::rc::Rc;
 
 /// Keep onehand's two palettes, set in `ui_family` and `mono_family`, and lay
@@ -175,9 +176,13 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         sidebar_foreground: "#cccccc", "#3b3b3b";
         sidebar_accent_foreground: "#cccccc", "#3b3b3b";
         tab_foreground: "#9d9d9d", "#616161";
+        tab_active_foreground: "#ffffff", "#3b3b3b";
         caret: "#cccccc", "#3b3b3b";
         link: "#cccccc", "#3b3b3b";
         muted_foreground: "#9d9d9d", "#616161";
+        // The one blue, and its word.
+        primary: "#0078d4", "#005fb8";
+        primary_foreground: "#ffffff", "#ffffff";
         // What a dialog dims the window with, and nothing at all.
         overlay: "#00000033", "#0000000d";
         transparent: "#00000000", "#00000000";
@@ -199,6 +204,12 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         magenta_light: hsl(269.2, 97.4, 85.1), hsl(270., 95.2, 75.3);
         yellow_light: hsl(50.4, 97.8, 63.5), hsl(47.9, 95.8, 53.1);
     }}
+}
+
+/// The palette of one mode, in no family, for a test to measure.
+#[cfg(test)]
+pub(super) fn own_for_test(dark: bool) -> Palette {
+    own(dark, "", "")
 }
 
 /// The one-way adapter: the library's config slots written from `palette`,
@@ -278,6 +289,9 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     colors.sidebar_foreground = ink(p.sidebar_foreground);
     colors.sidebar_accent_foreground = ink(p.sidebar_accent_foreground);
     colors.tab_foreground = ink(p.tab_foreground);
+    colors.tab_active_foreground = ink(p.tab_active_foreground);
+    colors.primary = ink(p.primary);
+    colors.primary_foreground = ink(p.primary_foreground);
     colors.caret = ink(p.caret);
     colors.link = ink(p.link);
     colors.link_active = ink(p.link);
@@ -305,14 +319,11 @@ fn library(colors: &mut ThemeConfigColors, dark: bool) {
         scrollbar_thumb: "#79797966", "#64646466";
         scrollbar_thumb_hover: "#646464b3", "#646464b3";
         table_row_border: "#333333b3", "#e5e5e5b3";
-        tab_active_foreground: "#ffffff", "#3b3b3b";
         link_hover: "#ffffff", "#616161";
-        // The one blue, darker under the pointer and pressed in either mode;
-        // its word reads on all three.
-        primary: "#0078d4", "#005fb8";
+        // The one blue's steps under the pointer and pressed, darker in
+        // either mode; its word reads on all three.
         primary_hover: "#026ec1", "#0258a8";
         primary_active: "#0264ad", "#014c91";
-        primary_foreground: "#ffffff", "#ffffff";
     }
 }
 
@@ -325,7 +336,7 @@ fn library(colors: &mut ThemeConfigColors, dark: bool) {
 /// toward the *meta ink* instead, a neutral of about its own lightness, takes a
 /// third of the saturation out and keeps the contrast where it was.
 pub fn hue_ink(base: Hsla, cx: &App) -> Hsla {
-    temper(base, cx.theme().muted_foreground)
+    temper(base, cx.palette().muted_foreground)
 }
 
 fn temper(base: Hsla, neutral: Hsla) -> Hsla {
@@ -341,17 +352,17 @@ fn temper(base: Hsla, neutral: Hsla) -> Hsla {
 /// off the page sat among those steps and ran them together: on the light page
 /// the pointer's row, the keys' row and the taken one came out one grey.
 pub fn raised(cx: &App) -> Hsla {
-    raised_of(cx.theme())
+    raised_of(&cx.palette())
 }
 
-fn raised_of(theme: &Theme) -> Hsla {
-    theme.background
+fn raised_of(palette: &Palette) -> Hsla {
+    palette.background
 }
 
 /// The fill of a field on the rail, and of a badge in the rail, which has to
 /// stand off the rail, a hovered row and a chosen one at once: the page's.
 pub fn inset(cx: &App) -> Hsla {
-    cx.theme().background
+    cx.palette().background
 }
 
 /// The composer's lift, in pixels as a hairline is: the tight shadow's blur,
@@ -363,8 +374,8 @@ const COMPOSER_BLUR: f32 = 8.;
 /// The composer card's lift: a tight shadow drawn where an edge would be, and a
 /// soft one under it.
 pub fn composer_lift(cx: &App) -> Vec<gpui::BoxShadow> {
-    let theme = cx.theme();
-    let (edge, soft) = composer_shades(theme.mode.is_dark(), theme.foreground, theme.border);
+    let palette = cx.palette();
+    let (edge, soft) = composer_shades(palette.dark, palette.foreground, palette.border);
     let shadow = |color: Hsla, y: f32, blur: f32| gpui::BoxShadow {
         color,
         offset: gpui::point(gpui::px(0.), gpui::px(y)),
@@ -553,7 +564,7 @@ mod tests {
     fn a_segment_pick_is_raised_off_its_track() {
         for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
             let theme = installed(mode);
-            let fills = crate::choice::segment_fills(&theme);
+            let fills = crate::choice::segment_fills(&Palette::of(&theme));
             for (surface, fill) in [("page", theme.background), ("dialog", theme.popover)] {
                 let ratio = contrast(fills.track, fill);
                 assert!(ratio >= 1.04, "{name}: track on {surface} {ratio:.3}");
@@ -647,7 +658,7 @@ mod tests {
     fn a_waiting_card_keeps_every_fill_and_line_drawn_on_it() {
         for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
             let theme = installed(mode);
-            let card = raised_of(&theme);
+            let card = raised_of(&Palette::of(&theme));
             for (what, fill) in [
                 ("hairline", theme.border),
                 ("field edge", theme.input),

@@ -27,7 +27,7 @@ fn a_picked_row_quietens_its_parts_once(cx: &mut TestAppContext) {
         assert_eq!(ink_of(PartInk::Warning, true, cx), warning);
         assert_eq!(
             ink_of(PartInk::Facts, false, cx),
-            gpui_component::ActiveTheme::theme(cx).muted_foreground
+            crate::Paint::palette(cx).muted_foreground
         );
     });
 }

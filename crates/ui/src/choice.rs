@@ -2,13 +2,15 @@
 //! switch and the track that hold segments side by side.
 
 use crate::Action;
+use crate::Layout as _;
+use crate::Paint as _;
+use crate::palette::Mix as _;
 use crate::{ControlSize, Quiet as _, action, control_fill};
 use gpui::{
     AnyElement, App, BoxShadow, Div, ElementId, Hsla, IntoElement, ParentElement as _, Rems,
     SharedString, Styled as _, Window, div, point, px, rems,
 };
 use gpui_component::button::ButtonCustomVariant;
-use gpui_component::{ActiveTheme as _, Colorize as _, StyledExt as _, Theme};
 use std::rc::Rc;
 
 /// A picker's trigger: a button naming what it is set to, then the caret that
@@ -27,7 +29,7 @@ pub fn picker(
     let button = size.label(action(id), label).dropdown_caret(true);
     size.on(match set {
         true => button.secondary(),
-        false => unset(button, cx.theme().muted_foreground, cx),
+        false => unset(button, cx.palette().muted_foreground, cx),
     })
 }
 
@@ -89,8 +91,8 @@ pub fn segment(
     size: ControlSize,
     cx: &App,
 ) -> Action {
-    let theme = cx.theme();
-    let fills = segment_fills(theme);
+    let theme = cx.palette();
+    let fills = segment_fills(&theme);
     let button = size.label(action(id), label).selected(on);
     let button = size.on(match on {
         true => button
@@ -136,13 +138,11 @@ pub struct SegmentFills {
     pub pick: Hsla,
 }
 
-/// [`SegmentFills`] from a resolved theme. `pub` for the reason
-/// [`control_fill_of`](crate::control_fill_of) is: the app's contrast test
-/// works from a resolved ramp.
-pub(crate) fn segment_fills(theme: &Theme) -> SegmentFills {
+/// [`SegmentFills`] from a palette.
+pub(crate) fn segment_fills(theme: &crate::Palette) -> SegmentFills {
     SegmentFills {
         track: theme.muted,
-        pick: match theme.mode.is_dark() {
+        pick: match theme.dark {
             true => theme.accent,
             false => theme.background,
         },
@@ -153,8 +153,8 @@ pub(crate) fn segment_fills(theme: &Theme) -> SegmentFills {
 /// where an edge would be. The prose ink, thinned, on the light page; on the
 /// dark one, where no shadow shows, the hairline's colour.
 fn segment_lift(cx: &App) -> Vec<BoxShadow> {
-    let theme = cx.theme();
-    let color = match theme.mode.is_dark() {
+    let theme = cx.palette();
+    let color = match theme.dark {
         true => theme.border,
         false => theme.foreground.alpha(0.16),
     };
@@ -206,8 +206,8 @@ pub fn switch(
     div()
         .h_flex()
         .w_full()
-        .rounded(cx.theme().radius)
-        .bg(segment_fills(cx.theme()).track)
+        .rounded(cx.palette().radius)
+        .bg(segment_fills(&cx.palette()).track)
         .p(SEGMENT_INSET)
         .gap_0p5()
         .children(labels.iter().enumerate().map(|(i, label)| {
@@ -233,8 +233,8 @@ pub fn choice_track(choices: impl IntoIterator<Item = impl IntoElement>, cx: &Ap
         .flex_wrap()
         .self_start()
         .max_w_full()
-        .rounded(cx.theme().radius)
-        .bg(segment_fills(cx.theme()).track)
+        .rounded(cx.palette().radius)
+        .bg(segment_fills(&cx.palette()).track)
         .p(SEGMENT_INSET)
         .gap_0p5()
         .children(choices)
