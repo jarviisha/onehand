@@ -336,3 +336,78 @@ fn rows_are_drawn_by_their_builders() {
         "these no longer draw a row from its parts: {stale:?}"
     );
 }
+
+/// The files the port to plain GPUI has finished, workspace-relative. A
+/// listed file, its tests and the modules nested under it name the library
+/// no more: once a part is drawn with GPUI alone, the library does not come
+/// back into it. A part can still delegate to a wrapper that reaches the
+/// library, so a listing says the file is clean, not that its part is done.
+const PORTED: &[&str] = &[];
+
+/// The lines of code in `text` naming one of the library's crates, comments
+/// left out.
+fn library_lines(text: &str) -> Vec<String> {
+    const CRATES: &[&str] = &["gpui_component", "gpui_base", "gpui_kit_assets"];
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("//"))
+        .filter(|line| {
+            line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| CRATES.contains(&word))
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn the_library_scan_reads_code_not_comments() {
+    let text = "use gpui_component::{Icon, Sizable};\n\
+        // gpui_component's own icon, said in a comment\n\
+        let a = ::gpui_base::h_resizable(id);\n\
+        let b = my_gpui_component_shim();\n";
+    assert_eq!(
+        library_lines(text),
+        vec![
+            "use gpui_component::{Icon, Sizable};".to_string(),
+            "let a = ::gpui_base::h_resizable(id);".to_string(),
+        ]
+    );
+}
+
+/// A file the port has finished names none of the library's crates, nor do
+/// its tests or nested modules; and every listed path still exists, so a
+/// renamed file is not silently let go.
+#[test]
+fn a_ported_file_names_no_library() {
+    let root = workspace_root();
+    let missing: Vec<_> = PORTED
+        .iter()
+        .filter(|listed| !root.join(listed).is_file())
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "these ported files no longer exist: {missing:?}"
+    );
+    let mut offenders = Vec::new();
+    for (path, text) in ui_sources() {
+        let rel = std::path::Path::new(&path)
+            .strip_prefix(&root)
+            .map(|p| p.display().to_string())
+            .unwrap_or(path.clone());
+        let covered = PORTED.iter().any(|listed| {
+            rel == *listed || rel.starts_with(&format!("{}/", listed.trim_end_matches(".rs")))
+        });
+        if covered {
+            offenders.extend(
+                library_lines(&text)
+                    .into_iter()
+                    .map(|line| format!("{rel}: {line}")),
+            );
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "a ported file names the component library again:\n{}",
+        offenders.join("\n")
+    );
+}
