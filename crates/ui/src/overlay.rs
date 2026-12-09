@@ -18,10 +18,15 @@ mod dialog;
 
 pub use dialog::{DialogActions, DialogSize, dialog_actions};
 
-/// Set the library up: its theme, its key bindings, its layers. Runs once,
-/// before the first window.
+/// Set the library up: its theme, its key bindings, its layers, and the
+/// palette in the library's own families, light, until the app installs its
+/// fonts and chooses a mode. Runs once, before the first window.
 pub fn init(cx: &mut App) {
     gpui_component::init(cx);
+    let theme = gpui_component::Theme::global(cx);
+    let (ui, mono) = (theme.font_family.clone(), theme.mono_font_family.clone());
+    crate::install(&ui, &mono, cx);
+    crate::set_mode(crate::Mode::Light, None, cx);
 }
 
 /// The root a window's `view` is drawn under, with the dialog, sheet and

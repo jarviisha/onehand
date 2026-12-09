@@ -1,17 +1,19 @@
-//! The palette's values: onehand's own, in both modes, installed through the
-//! component library's theme with the app's fonts.
+//! The palette's values: onehand's own, in both modes, and the one-way
+//! adapter that writes them into the component library's theme for the parts
+//! the library still draws.
 //!
 //! ## Where every value comes from
 //!
-//! [`palette`] is the one place a colour is written. [`install`] lays it over
-//! the library's two shipped configs, so a library part and the app's own
-//! parts read one palette, and a slot it leaves alone (a status hue, the
-//! ring, a chart's series) stays the library's. The steps no slot holds (the
-//! composer's lift, a well on a floating card, a hue tempered for ink, the
-//! chosen row's fill) are derived from the slots, here or in `onehand_ui`,
-//! never written as values of their own. The terminal's sixteen colours are
-//! not the palette's: they stay `onehand_terminal_ui::ansi`, as a program's
-//! colours are its own.
+//! [`own`] is the one place a slot of the [`Palette`] is written, in both
+//! modes. [`install`] keeps the two palettes in onehand's own global and lays
+//! them over the library's two shipped configs, so a library part and the
+//! app's own parts read one palette. What only a library part draws (its
+//! primary button, its switch, its scrollbar) is written in [`library`] and
+//! leaves with the library. The steps no slot holds (the composer's lift, a
+//! well on a floating card, a hue tempered for ink, the chosen row's fill) are
+//! derived from the slots, here or in `onehand_ui`, never written as values of
+//! their own. The terminal's sixteen colours are not the palette's: they stay
+//! `onehand_terminal_ui::ansi`, as a program's colours are its own.
 //!
 //! ## Status colour is still not a surface
 //!
@@ -21,13 +23,13 @@
 //! That is a property of what the tokens mean, not of which palette is loaded,
 //! so it is repaired once rather than at every call site: see [`crate::status_ink`].
 
-use gpui::{App, Hsla};
-use gpui_component::{ActiveTheme as _, Colorize as _, Theme, ThemeRegistry};
+use super::{Mode, Palette, Palettes};
+use gpui::{App, Hsla, SharedString};
+use gpui_component::{ActiveTheme as _, Colorize as _, Theme, ThemeConfigColors, ThemeRegistry};
 use std::rc::Rc;
 
-/// Take the library's two configs, named for the app, set in `ui_family` and
-/// `mono_family` and
-/// laid over with its palette.
+/// Keep onehand's two palettes, set in `ui_family` and `mono_family`, and lay
+/// them over the library's two configs, named for the app.
 ///
 /// **The configs, not the theme.** Choosing a mode applies a whole config, so
 /// a family or a colour set only on the theme would last until the first
@@ -42,34 +44,74 @@ use std::rc::Rc;
 /// `Kbd`, a small menu row, its tabs) comes out at 2 and is left to it.
 ///
 /// Runs at boot, before a mode is chosen, because choosing one applies whichever
-/// of these two configs the mode names.
+/// of these two configs the mode names. The mode in force is kept.
 pub fn install(ui_family: &str, mono_family: &str, cx: &mut App) {
+    let light_palette = own(false, ui_family, mono_family);
+    let dark_palette = own(true, ui_family, mono_family);
+    let dark_now = cx.try_global::<Palettes>().is_some_and(|own| own.now.dark);
+    let now = match dark_now {
+        true => dark_palette.clone(),
+        false => light_palette.clone(),
+    };
+
     let registry = ThemeRegistry::global(cx);
     let mut light = (**registry.default_light_theme()).clone();
     let mut dark = (**registry.default_dark_theme()).clone();
-
     light.name = "onehand Light".into();
     dark.name = "onehand Dark".into();
-    for config in [&mut light, &mut dark] {
+    for (config, palette) in [(&mut light, &light_palette), (&mut dark, &dark_palette)] {
         corners(config);
-        config.font_family = Some(ui_family.into());
-        config.mono_font_family = Some(mono_family.into());
+        config.font_family = Some(palette.font_family.clone());
+        config.mono_font_family = Some(palette.mono_font_family.clone());
+        adapt(&mut config.colors, palette);
     }
-    palette(&mut light.colors, false);
-    palette(&mut dark.colors, true);
 
+    cx.set_global(Palettes {
+        light: light_palette,
+        dark: dark_palette,
+        now,
+    });
     let theme = Theme::global_mut(cx);
     theme.light_theme = Rc::new(light);
     theme.dark_theme = Rc::new(dark);
 }
 
-/// A control's corner and a container's, set on a config like a family.
-fn corners(config: &mut gpui_component::ThemeConfig) {
-    config.radius = Some(4);
-    config.radius_lg = Some(6);
+/// The palette of `mode`, as [`install`] kept it.
+pub(super) fn kept(mode: Mode, cx: &App) -> Palette {
+    let own = cx.global::<Palettes>();
+    match mode {
+        Mode::Light => own.light.clone(),
+        Mode::Dark => own.dark.clone(),
+    }
 }
 
-/// The palette, the only place a colour value is written: each slot's value
+/// A control's corner and a container's, in pixels.
+const CONTROL_CORNER: usize = 4;
+const CONTAINER_CORNER: usize = 6;
+
+/// A control's corner and a container's, set on a config like a family.
+fn corners(config: &mut gpui_component::ThemeConfig) {
+    config.radius = Some(CONTROL_CORNER);
+    config.radius_lg = Some(CONTAINER_CORNER);
+}
+
+/// A colour written as `#rrggbb` or `#rrggbbaa`.
+fn hex(value: &str) -> Hsla {
+    gpui::Rgba::try_from(value)
+        .unwrap_or_else(|_| panic!("{value} is not a colour"))
+        .into()
+}
+
+/// A colour written as hue in degrees, saturation and lightness in percent.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the palette's own file, where a colour is written"
+)]
+fn hsl(hue: f32, saturation: f32, lightness: f32) -> Hsla {
+    gpui::hsla(hue / 360., saturation / 100., lightness / 100., 1.)
+}
+
+/// The palette, the only place a slot's value is written: each slot's value
 /// on the dark page, then on the light one.
 ///
 /// **The page under the chrome.** The reading surface is the deepest of the
@@ -84,56 +126,47 @@ fn corners(config: &mut gpui_component::ThemeConfig) {
 /// grey (`accent`), a step past what the pointer rests on (`list_hover`,
 /// `sidebar_accent`), as VS Code marks a selection in a list that does not
 /// hold the keys.
-fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
-    macro_rules! set {
-        ($($slot:ident: $dark:literal, $light:literal;)*) => {$(
-            colors.$slot = Some(if dark { $dark } else { $light }.into());
-        )*};
+///
+/// **The hues** are Tailwind's: the 400 step on the dark page and the 600 on
+/// the light one, a step lighter for `*_light`, and the 500 for the light
+/// page's `info`, `warning` and `danger`.
+fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
+    macro_rules! own {
+        (
+            { $($slot:ident: $dark:literal, $light:literal;)* }
+            { $($hue:ident: $hue_dark:expr, $hue_light:expr;)* }
+        ) => {
+            Palette {
+                dark,
+                $($slot: hex(if dark { $dark } else { $light }),)*
+                $($hue: if dark { $hue_dark } else { $hue_light },)*
+                radius: gpui::px(CONTROL_CORNER as f32),
+                radius_lg: gpui::px(CONTAINER_CORNER as f32),
+                font_family: SharedString::from(ui_family.to_string()),
+                mono_font_family: SharedString::from(mono_family.to_string()),
+            }
+        };
     }
-    set! {
-        // The reading surface, and what the library draws as part of it.
+    own! {{
+        // The reading surface.
         background: "#181818", "#ffffff";
-        list: "#181818", "#ffffff";
-        table: "#181818", "#ffffff";
-        accordion: "#181818", "#ffffff";
-        group_box: "#181818", "#ffffff";
-        tab_active: "#181818", "#ffffff";
-        slider_thumb: "#181818", "#ffffff";
-        scrollbar: "#18181800", "#ffffff00";
         // The window's fill under the title bar, the rail and the gaps
         // between the boxes: a step off the reading surface, over it in the
         // dark palette and under it in the light one, so the boxes are the
         // brighter surface by day.
         sidebar: "#1f1f1f", "#f8f8f8";
-        title_bar: "#1f1f1f", "#f8f8f8";
-        status_bar: "#1f1f1f", "#f8f8f8";
-        tab_bar: "#1f1f1f", "#f8f8f8";
-        tab_bar_segmented: "#1f1f1f", "#f3f3f3";
-        description_list_label: "#1f1f1f", "#f8f8f8";
-        list_even: "#1f1f1f66", "#f8f8f8";
-        list_head: "#1f1f1f66", "#f8f8f8";
         // A floating surface: a step over it.
         popover: "#252526", "#ffffff";
         // The well, the step past it, and what rests under the pointer.
         muted: "#2b2b2b", "#f3f3f3";
-        skeleton: "#2b2b2b", "#f3f3f3";
+        bubble_fill: "#2b2b2b", "#f3f3f3";
         secondary: "#313131", "#e5e5e5";
-        secondary_hover: "#3c3c3c", "#dcdcdc";
-        secondary_active: "#2b2b2b", "#d0d0d0";
         accent: "#37373d", "#e4e4e4";
         list_hover: "#2a2d2e", "#f2f2f2";
         sidebar_accent: "#2a2d2e", "#ebebeb";
-        switch: "#4d4d4d", "#c4c4c4";
-        scrollbar_thumb: "#79797966", "#64646466";
-        scrollbar_thumb_hover: "#646464b3", "#646464b3";
         // Lines.
         border: "#333333", "#e5e5e5";
         input: "#3c3c3c", "#cecece";
-        sidebar_border: "#333333", "#e5e5e5";
-        title_bar_border: "#333333", "#e5e5e5";
-        status_bar_border: "#333333", "#e5e5e5";
-        window_border: "#333333", "#e5e5e5";
-        table_row_border: "#333333b3", "#e5e5e5b3";
         // Inks.
         foreground: "#cccccc", "#3b3b3b";
         popover_foreground: "#cccccc", "#3b3b3b";
@@ -141,27 +174,145 @@ fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
         secondary_foreground: "#cccccc", "#3b3b3b";
         sidebar_foreground: "#cccccc", "#3b3b3b";
         sidebar_accent_foreground: "#cccccc", "#3b3b3b";
-        group_box_foreground: "#cccccc", "#3b3b3b";
-        description_list_label_foreground: "#cccccc", "#3b3b3b";
-        tab_active_foreground: "#ffffff", "#3b3b3b";
         tab_foreground: "#9d9d9d", "#616161";
         caret: "#cccccc", "#3b3b3b";
         link: "#cccccc", "#3b3b3b";
-        link_active: "#cccccc", "#3b3b3b";
-        link_hover: "#ffffff", "#616161";
         muted_foreground: "#9d9d9d", "#616161";
-        table_head_foreground: "#9d9d9d", "#616161";
+        // What a dialog dims the window with, and nothing at all.
+        overlay: "#00000033", "#0000000d";
+        transparent: "#00000000", "#00000000";
+    } {
+        ring: hsl(0., 0., 45.1), hsl(0., 0., 63.9);
+        info: hsl(187.9, 85.7, 53.3), hsl(188.7, 94.5, 42.7);
+        warning: hsl(47.9, 95.8, 53.1), hsl(45.4, 93.4, 47.5);
+        danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
+        red: hsl(0., 90.6, 70.8), hsl(0., 72.2, 50.6);
+        green: hsl(141.9, 69.2, 58.), hsl(142.1, 76.2, 36.3);
+        blue: hsl(213.1, 93.9, 67.8), hsl(221.2, 83.2, 53.3);
+        magenta: hsl(270., 95.2, 75.3), hsl(271.5, 81.3, 55.9);
+        cyan: hsl(187.9, 85.7, 53.3), hsl(191.6, 91.4, 36.5);
+        yellow: hsl(47.9, 95.8, 53.1), hsl(40.6, 96.1, 40.4);
+        red_light: hsl(0., 93.5, 81.8), hsl(0., 90.6, 70.8);
+        green_light: hsl(141.7, 76.6, 73.1), hsl(141.9, 69.2, 58.);
+        blue_light: hsl(211.7, 96.4, 78.4), hsl(213.1, 93.9, 67.8);
+        cyan_light: hsl(187., 92.4, 69.), hsl(187.9, 85.7, 53.3);
+        magenta_light: hsl(269.2, 97.4, 85.1), hsl(270., 95.2, 75.3);
+        yellow_light: hsl(50.4, 97.8, 63.5), hsl(47.9, 95.8, 53.1);
+    }}
+}
+
+/// The one-way adapter: the library's config slots written from `palette`,
+/// and what only a library part draws from [`library`]. A hue the palette
+/// holds is the library's own default too, so it is left to it.
+fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
+    let ink = |colour: Hsla| -> Option<SharedString> {
+        let c = gpui::Rgba::from(colour);
+        let byte = |channel: f32| (channel * 255.).round() as u8;
+        Some(
+            format!(
+                "#{:02x}{:02x}{:02x}{:02x}",
+                byte(c.r),
+                byte(c.g),
+                byte(c.b),
+                byte(c.a)
+            )
+            .into(),
+        )
+    };
+    let p = palette;
+    for slot in [
+        &mut colors.background,
+        &mut colors.list,
+        &mut colors.table,
+        &mut colors.accordion,
+        &mut colors.group_box,
+        &mut colors.tab_active,
+        &mut colors.slider_thumb,
+    ] {
+        *slot = ink(p.background);
+    }
+    for slot in [
+        &mut colors.sidebar,
+        &mut colors.title_bar,
+        &mut colors.status_bar,
+        &mut colors.tab_bar,
+        &mut colors.description_list_label,
+    ] {
+        *slot = ink(p.sidebar);
+    }
+    colors.popover = ink(p.popover);
+    colors.muted = ink(p.muted);
+    colors.skeleton = ink(p.muted);
+    colors.secondary = ink(p.secondary);
+    for slot in [
+        &mut colors.accent,
+        &mut colors.list_active,
+        &mut colors.list_active_border,
+        &mut colors.table_active,
+        &mut colors.table_active_border,
+    ] {
+        *slot = ink(p.accent);
+    }
+    colors.list_hover = ink(p.list_hover);
+    colors.sidebar_accent = ink(p.sidebar_accent);
+    for slot in [
+        &mut colors.border,
+        &mut colors.sidebar_border,
+        &mut colors.title_bar_border,
+        &mut colors.status_bar_border,
+        &mut colors.window_border,
+    ] {
+        *slot = ink(p.border);
+    }
+    colors.input = ink(p.input);
+    for slot in [
+        &mut colors.foreground,
+        &mut colors.group_box_foreground,
+        &mut colors.description_list_label_foreground,
+    ] {
+        *slot = ink(p.foreground);
+    }
+    colors.popover_foreground = ink(p.popover_foreground);
+    colors.accent_foreground = ink(p.accent_foreground);
+    colors.secondary_foreground = ink(p.secondary_foreground);
+    colors.sidebar_foreground = ink(p.sidebar_foreground);
+    colors.sidebar_accent_foreground = ink(p.sidebar_accent_foreground);
+    colors.tab_foreground = ink(p.tab_foreground);
+    colors.caret = ink(p.caret);
+    colors.link = ink(p.link);
+    colors.link_active = ink(p.link);
+    colors.muted_foreground = ink(p.muted_foreground);
+    colors.table_head_foreground = ink(p.muted_foreground);
+    library(colors, p.dark);
+}
+
+/// What only a library part draws, each slot's value on the dark page, then
+/// on the light one. Leaves with the library.
+fn library(colors: &mut ThemeConfigColors, dark: bool) {
+    macro_rules! set {
+        ($($slot:ident: $dark:literal, $light:literal;)*) => {$(
+            colors.$slot = Some(if dark { $dark } else { $light }.into());
+        )*};
+    }
+    set! {
+        scrollbar: "#18181800", "#ffffff00";
+        tab_bar_segmented: "#1f1f1f", "#f3f3f3";
+        list_even: "#1f1f1f66", "#f8f8f8";
+        list_head: "#1f1f1f66", "#f8f8f8";
+        secondary_hover: "#3c3c3c", "#dcdcdc";
+        secondary_active: "#2b2b2b", "#d0d0d0";
+        switch: "#4d4d4d", "#c4c4c4";
+        scrollbar_thumb: "#79797966", "#64646466";
+        scrollbar_thumb_hover: "#646464b3", "#646464b3";
+        table_row_border: "#333333b3", "#e5e5e5b3";
+        tab_active_foreground: "#ffffff", "#3b3b3b";
+        link_hover: "#ffffff", "#616161";
         // The one blue, darker under the pointer and pressed in either mode;
         // its word reads on all three.
         primary: "#0078d4", "#005fb8";
         primary_hover: "#026ec1", "#0258a8";
         primary_active: "#0264ad", "#014c91";
         primary_foreground: "#ffffff", "#ffffff";
-        // The library's own chosen list row, at the fill the app's rows take.
-        list_active: "#37373d", "#e4e4e4";
-        list_active_border: "#37373d", "#e4e4e4";
-        table_active: "#37373d", "#e4e4e4";
-        table_active_border: "#37373d", "#e4e4e4";
     }
 }
 
@@ -313,7 +464,7 @@ mod tests {
             ..Default::default()
         };
         corners(&mut config);
-        palette(&mut config.colors, mode == ThemeMode::Dark);
+        adapt(&mut config.colors, &own(mode == ThemeMode::Dark, "", ""));
         theme.apply_config(&Rc::new(config));
         theme
     }

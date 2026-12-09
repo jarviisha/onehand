@@ -421,7 +421,7 @@ fn a_colour_is_written_in_the_palette_alone() {
         }
     }
     assert!(
-        palette > 50,
+        palette > 30,
         "found {palette} colours in the palette -- this scan has stopped scanning"
     );
     assert!(

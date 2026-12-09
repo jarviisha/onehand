@@ -2,18 +2,19 @@
 //! its fill, line, ink, corner and family from, read afresh on every call so
 //! a switch of mode shows on the next frame everywhere.
 //!
-//! The values are written once, in [`setup`]; the mode is chosen with
-//! [`set_mode`].
+//! The values are written once, in [`setup`], and kept in onehand's own
+//! global; the mode is chosen with [`set_mode`]. The component library's theme
+//! is written from them, one way, for the parts the library still draws.
 
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
-use gpui_component::{ActiveTheme as _, Theme, ThemeMode};
+use gpui_component::{Theme, ThemeMode};
 
 mod setup;
 
 pub use setup::{composer_lift, hue_ink, inset, install, raised};
 
 /// The slots of the palette in force, by the names the parts read them by.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
     /// Whether the dark palette is in force.
     pub dark: bool,
@@ -65,7 +66,20 @@ pub struct Palette {
     pub mono_font_family: SharedString,
 }
 
+/// The two palettes [`install`] keeps, and the one in force.
+struct Palettes {
+    light: Palette,
+    dark: Palette,
+    now: Palette,
+}
+
+impl gpui::Global for Palettes {}
+
 impl Palette {
+    /// The library theme's projection onto the palette's slots: what
+    /// `cx.palette()` read before the palette was onehand's own, kept to
+    /// check that the library's theme still agrees with it.
+    #[cfg(test)]
     fn of(theme: &Theme) -> Self {
         Self {
             dark: theme.mode.is_dark(),
@@ -124,7 +138,7 @@ pub trait Paint {
 
 impl Paint for App {
     fn palette(&self) -> Palette {
-        Palette::of(self.theme())
+        self.global::<Palettes>().now.clone()
     }
 }
 
@@ -151,6 +165,8 @@ impl Mode {
 /// theme before this call is gone after it: put it back with
 /// [`set_mono_family`].
 pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
+    let now = setup::kept(mode, cx);
+    cx.global_mut::<Palettes>().now = now;
     let mode = match mode {
         Mode::Light => ThemeMode::Light,
         Mode::Dark => ThemeMode::Dark,
@@ -163,6 +179,7 @@ pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
 /// the layer under the library, where Markdown reads its family.
 pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
     let family = family.into();
+    cx.global_mut::<Palettes>().now.mono_font_family = family.clone();
     Theme::update(cx, |theme| theme.mono_font_family = family);
 }
 
