@@ -12,12 +12,43 @@ use std::path::PathBuf;
 
 pub(crate) mod strain;
 
-/// A folder of the test's own, emptied.
+/// A folder of the test's own, empty.
 pub(crate) fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("onehand-shell-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    scratch(&format!("shell-{name}"))
+}
+
+/// An empty folder under the system's temporary one, standing alone in a
+/// folder of its own, so a test may write beside it too (a shell keeps its
+/// workspace at `<folder>.workspace`). Both are removed when the test ends.
+///
+/// Held by the test's thread rather than handed back, so a helper may make
+/// one and return only paths in it: libtest runs every test on a thread of
+/// its own, and a thread's locals are dropped when it ends, failed or not.
+pub(crate) fn scratch(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "onehand-{name}-{}-{}",
+        std::process::id(),
+        onehand_core::task::new_id()
+    ));
+    let dir = root.join(name);
     std::fs::create_dir_all(&dir).unwrap();
+    HELD.with(|held| held.0.borrow_mut().push(root));
     dir
+}
+
+/// The folders [`scratch`] made on this thread, removed with it.
+struct Held(std::cell::RefCell<Vec<PathBuf>>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        for root in self.0.get_mut().drain(..) {
+            let _ = std::fs::remove_dir_all(root);
+        }
+    }
+}
+
+thread_local! {
+    static HELD: Held = const { Held(std::cell::RefCell::new(Vec::new())) };
 }
 
 /// An agent that cannot start: its session opens and its stream ends, and
@@ -282,4 +313,18 @@ pub(crate) fn board_page(
     cx: &mut VisualTestContext,
 ) -> Entity<crate::board_page::BoardPage> {
     cx.update(|_, cx| shell.read(cx).board_page.clone())
+}
+
+/// A test's folder, and what it wrote beside it, are gone once its thread is.
+#[test]
+fn a_scratch_folder_goes_with_its_test() {
+    let dir = std::thread::spawn(|| {
+        let dir = scratch("gone");
+        std::fs::write(dir.join("kept"), "").unwrap();
+        std::fs::create_dir_all(dir.with_extension("workspace")).unwrap();
+        dir
+    })
+    .join()
+    .unwrap();
+    assert!(!dir.parent().unwrap().exists());
 }

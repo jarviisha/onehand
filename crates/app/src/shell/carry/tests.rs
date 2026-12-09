@@ -35,10 +35,7 @@ fn bound(dir: PathBuf) -> Workspace {
 
 /// A folder of its own to write into.
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("onehand-carry-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::shell::rig::scratch(&format!("carry-{name}"))
 }
 
 /// Let the writer's thread land what it was given, and its answer come back.
@@ -88,8 +85,7 @@ fn a_burst_is_written_once_after_its_wait(cx: &mut TestAppContext) {
 /// and in its field.
 #[gpui::test]
 fn a_failed_write_puts_the_name_back(cx: &mut TestAppContext) {
-    let file =
-        std::env::temp_dir().join(format!("onehand-carry-unwritable-{}", std::process::id()));
+    let file = folder("unwritable").join("file");
     std::fs::write(&file, b"").unwrap();
     let (shell, cx) = shell(cx, bound(file.join("store")));
     rename(&shell, "Mine", cx);

@@ -32,13 +32,7 @@ impl Render for Blank {
 }
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "onehand-app-task-{name}-{}-{}",
-        std::process::id(),
-        onehand_core::task::new_id()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::shell::rig::scratch(&format!("app-task-{name}"))
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {

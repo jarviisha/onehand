@@ -150,9 +150,7 @@ mod tests {
 
     /// A listener on a socket of its own, and what reaches GPUI from it.
     fn listening(name: &str) -> (PathBuf, Socket, UnboundedReceiver<Incoming>) {
-        let dir = std::env::temp_dir().join(format!("onehand-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::shell::rig::scratch(name);
         let socket = dir.join("onehand.sock");
         let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
         let (served, rx) = Socket::serve(listener, crate::control::front()).unwrap();
