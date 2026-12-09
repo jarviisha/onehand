@@ -98,7 +98,8 @@ fn the_host_builds_form_says_what_it_refuses(cx: &mut gpui::TestAppContext) {
     let local = HostSpec {
         os: HostOs::Linux,
         arch: "x86_64".into(),
-        ..HostSpec::undeclared(HostName("local".into()))
+        // Never reached: a test must not set this machine's count.
+        ..HostSpec::undeclared(HostName("onehand-test.invalid".into()))
     };
     let hosts = vec![local.clone()];
     cx.update(|_, cx| {

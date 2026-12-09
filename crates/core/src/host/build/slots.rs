@@ -5,7 +5,6 @@
 use std::path::Path;
 
 use super::shell::Shell;
-use crate::host::ssh;
 use crate::workspace::HostName;
 
 /// The slots folder, relative to the host's home.
@@ -37,34 +36,39 @@ pub(crate) fn set_max_in(host: &HostName, local_home: &Path, max: u32) -> Result
     if max > MOST {
         return Err(format!("At most {MOST} builds run at a time"));
     }
-    // Under the lock the supervisor counts under, written whole.
+    // Under the lock the supervisor counts under, written whole, under a
+    // name of its own so two writers never move one file.
     let line = format!(
         "mkdir -p {d} && cd {d} && exec 7>>admit && \
          {{ command -v flock >/dev/null 2>&1 && flock 7 || :; }} && \
-         echo {max} > max.tmp && mv max.tmp max",
+         echo {max} > max.$$ && mv max.$$ max && echo {SET}",
         d = dir(host, local_home)?
     );
-    let out = run(host, &line)?;
-    match out.status.success() {
+    let (said, err) = run(host, &line)?;
+    match said.lines().any(|line| line.trim() == SET) {
         true => Ok(()),
         false => Err(format!(
-            "{} could not set how many builds run at once: {}",
+            "{}: {}",
             host.0,
-            ssh::said(&out.stderr)
+            err.lines().last().unwrap_or("it said nothing")
         )),
     }
 }
 
-/// [`max_blocking`], `local` keeping its slots under `local_home`.
+/// Said by the host once the count is written.
+const SET: &str = "__ONEHAND_SET__";
+
+/// [`max_blocking`], `local` keeping its slots under `local_home`. A count
+/// past [`MOST`] is read as the supervisor reads it, as [`MOST`].
 pub(crate) fn max_in(host: &HostName, local_home: &Path) -> Result<u32, String> {
     let line = format!("cat {}/max 2>/dev/null; :", dir(host, local_home)?);
-    let out = run(host, &line)?;
-    Ok(String::from_utf8_lossy(&out.stdout)
+    let (said, _) = run(host, &line)?;
+    Ok(said
         .trim()
-        .parse()
+        .parse::<u32>()
         .ok()
-        .filter(|max| (1..=MOST).contains(max))
-        .unwrap_or(1))
+        .filter(|max| *max >= 1)
+        .map_or(1, |max| max.min(MOST)))
 }
 
 /// The slots folder as the host's shell is told it.
@@ -75,11 +79,8 @@ fn dir(host: &HostName, local_home: &Path) -> Result<String, String> {
     }
 }
 
-fn run(host: &HostName, line: &str) -> Result<std::process::Output, String> {
-    let addr = host.addr();
-    let out = ssh::command(&addr, line)
-        .output()
-        .map_err(|e| format!("ssh: {e}"))?;
-    ssh::unreached(&addr, &out.status, &out.stderr)?;
-    Ok(out)
+/// `line` run on `host` to its end, for as long as a probe's answer is
+/// given: what it printed and said on stderr.
+fn run(host: &HostName, line: &str) -> Result<(String, String), String> {
+    crate::host::probe::run(&host.addr(), line, crate::host::probe::ANSWER_WAIT)
 }

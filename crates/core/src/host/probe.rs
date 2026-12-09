@@ -61,7 +61,7 @@ fn has_windows() -> String {
 
 /// How long one call is given to answer once it runs: a login profile that
 /// waits on something must not leave a probe running for good.
-const ANSWER_WAIT: Duration = Duration::from_secs(30);
+pub(crate) const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// What a probe found of a host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,15 +98,19 @@ impl Probed {
     }
 
     /// What the probe found that puts the host at risk, in words to show
-    /// under `host`.
-    pub fn warnings(&self, host: &str) -> Vec<String> {
+    /// under `host`: a Linux host's alone, the only kind supervised, and no
+    /// word of `flock` for one marked `unprotected`.
+    pub fn warnings(&self, host: &str, unprotected: bool) -> Vec<String> {
         let mut said = Vec::new();
+        if self.os != HostOs::Linux {
+            return said;
+        }
         if self.shared_disk {
             said.push(format!(
                 "Builds on {host} can fill its system disk; give ~/.onehand-build a volume of its own"
             ));
         }
-        if self.no_flock {
+        if self.no_flock && !unprotected {
             said.push(format!(
                 "{host} has no flock; builds there are refused until it does, or it is marked unprotected"
             ));
@@ -159,7 +163,7 @@ fn asks_cmd(os: &HostOs, arch: &str) -> bool {
 // ponytail: the answer is read once the command ends, so one printing more
 // than a pipe holds waits out `wait`; read while waiting if a probe ever
 // prints that much.
-fn run(addr: &HostAddr, cmd: &str, wait: Duration) -> Result<(String, String), String> {
+pub(crate) fn run(addr: &HostAddr, cmd: &str, wait: Duration) -> Result<(String, String), String> {
     let mut child = ssh::command(addr, cmd)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

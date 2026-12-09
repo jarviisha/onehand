@@ -46,7 +46,7 @@ A person declares a host once, for every workspace; a project then names it.
   warns when the build folder shares `/`'s disk, and when `flock` is missing.
 - **How a Linux host builds** (*Builds…* on its row): *Builds at once*, 1 to 64, default 1, kept
   on the host (`~/.onehand-build/.slots/max`) so every laptop reads one count, a failed write said
-  in a toast; *Keep free*, GB, default 10 (`reserve_gib`), and *Unprotected* (`unprotected`), in
+  in a toast; *Keep free*, GiB, default 10 (`reserve_gib`), and *Unprotected* (`unprotected`), in
   its `[[hosts]]` entry.
 - **Removing** touches nothing on the host, and is refused while a project of an open window runs
   or builds on it: *<host> is used by <projects>*.

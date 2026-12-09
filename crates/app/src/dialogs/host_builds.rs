@@ -6,7 +6,7 @@ use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
+use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::{Tall as _, TallLabel as _};
@@ -20,6 +20,7 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
     let (max, keep_free) = (draft.max.clone(), draft.keep_free.clone());
     let (unprotected, reading) = (draft.unprotected, draft.reading);
     let title = format!("Builds on {}", draft.host);
+    let read_from = draft.host.clone();
     let error = draft.error.clone();
     let weak = cx.entity().downgrade();
 
@@ -34,6 +35,12 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
         ))
         .content(move |content, window, cx: &mut App| {
             let flip = weak.clone();
+            // Said once the read outlasts a glance, in the field's place.
+            let says = onehand_ui::wait::waiting("host-builds-read", reading, cx);
+            let count = match says {
+                true => onehand_ui::waiting_line(format!("Reading it from {read_from}…"), cx),
+                false => text_input(&max, cx).tall().into_any_element(),
+            };
             let body = div()
                 .v_flex()
                 .gap_4()
@@ -42,11 +49,11 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
                     crate::settings::about(
                         "How many builds the host runs together; more wait for a slot",
                     ),
-                    text_input(&max, cx).tall(),
+                    count,
                     cx,
                 ))
                 .child(field(
-                    "Keep free (GB)",
+                    "Keep free (GiB)",
                     crate::settings::about(
                         "A build is refused, or stopped, when the disk falls under this",
                     ),
@@ -69,7 +76,7 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
                             cx,
                         ))
                         .children(crate::settings::about(
-                            "Builds with no limit on how many run, for a host without flock",
+                            "For a host without flock: builds there run with no limit on how many",
                         )),
                 )
                 .when_some(error.clone(), |form, why| {

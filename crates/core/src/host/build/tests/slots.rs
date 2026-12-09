@@ -306,3 +306,13 @@ fn set_max_refuses_zero() {
     // Never set: one at a time.
     assert_eq!(super::super::slots::max_in(&local, &home.0), Ok(1));
 }
+
+#[test]
+fn a_count_past_the_most_is_read_as_the_most() {
+    let home = Scratch::new("home");
+    let local = crate::workspace::HostName("local".into());
+    let slots = home.0.join(".onehand-build/.slots");
+    std::fs::create_dir_all(&slots).unwrap();
+    std::fs::write(slots.join("max"), "100\n").unwrap();
+    assert_eq!(super::super::slots::max_in(&local, &home.0), Ok(64));
+}

@@ -63,7 +63,11 @@ impl Shell {
                 };
                 draft.reading = false;
                 match read {
-                    Ok(max) => draft.max.set_value(max.to_string(), window, cx),
+                    // What the person typed meanwhile stands.
+                    Ok(max) if draft.max.value(cx).trim().is_empty() => {
+                        draft.max.set_value(max.to_string(), window, cx)
+                    }
+                    Ok(_) => {}
                     Err(why) => draft.error = Some(why),
                 }
                 cx.notify();

@@ -135,7 +135,7 @@ fn probe_reads_warnings() {
         no_flock: no_flock(said),
     };
     assert_eq!(
-        probed.warnings("vps1"),
+        probed.warnings("vps1", false),
         vec![
             "Builds on vps1 can fill its system disk; give ~/.onehand-build a volume of its own"
                 .to_string(),
@@ -143,6 +143,14 @@ fn probe_reads_warnings() {
                 .to_string(),
         ]
     );
+    // Marked unprotected: no word of flock.
+    assert_eq!(probed.warnings("vps1", true).len(), 1);
+    // A Windows host is not supervised: nothing to warn of.
+    let windows = Probed {
+        os: HostOs::Windows,
+        ..probed.clone()
+    };
+    assert!(windows.warnings("win", false).is_empty());
     let quiet = "__ONEHAND_PROBE__\ngit=\n";
     assert!(!shared_disk(quiet) && !no_flock(quiet));
 }

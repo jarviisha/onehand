@@ -127,7 +127,7 @@ pub(crate) fn host_lines(
         }),
         warning: unmet.or(attach),
         risks: match probe {
-            Some(HostProbe::Found(found)) => found.warnings(&spec.name.0),
+            Some(HostProbe::Found(found)) => found.warnings(&spec.name.0, spec.unprotected),
             Some(HostProbe::Running | HostProbe::Failed(_)) | None => Vec::new(),
         },
         users: (!users.is_empty()).then(|| format!("Used by {}", users.join(", "))),
@@ -179,6 +179,11 @@ fn host_row(
         crate::hosts::retrying(cx, &spec.name),
         users,
     );
+    // One nobody declared has no *Builds…* to act on them.
+    let risks = match declared {
+        true => lines.risks,
+        false => Vec::new(),
+    };
     let ink = crate::theme::status_ink(cx);
     let about = div()
         .v_flex()
@@ -191,8 +196,7 @@ fn host_row(
                 .map(|line| div().text_color(ink.warning).child(line)),
         )
         .children(
-            lines
-                .risks
+            risks
                 .into_iter()
                 .map(|line| div().text_color(ink.warning).child(line)),
         )
