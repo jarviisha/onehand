@@ -22,11 +22,11 @@ pub mod call;
 pub mod drive;
 pub mod shim;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::build::cli::{command_line, Found, Lookup};
 use crate::config::{HostOs, HostSpec};
-use crate::project::Project;
+use crate::project::{BuildPin, Project};
 use crate::workspace::{BuildHost, HostName};
 use drive::{RouteDrive, Standing};
 
@@ -125,10 +125,10 @@ pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask
     let Some(route) = route else {
         return here(false, false);
     };
-    let host = match picked(&project, machine) {
-        Pick::Here => return here(false, true),
-        Pick::Refused(why) => return Decision::Refused(why),
-        Pick::Host(host) => host,
+    let host = match destination(&project, &top, machine) {
+        Dest::Here => return here(false, true),
+        Dest::Refused(_, why) => return Decision::Refused(why),
+        Dest::Host(host) => host,
     };
     let words: Vec<String> = std::iter::once(ask.program.clone())
         .chain(ask.args.iter().cloned())
@@ -179,10 +179,10 @@ pub(crate) fn would_route(
     let Lookup::Found(found) = found else {
         return None;
     };
-    let project = found.project;
-    let Pick::Host(host) = picked(&project, machine) else {
+    let Dest::Host(host) = destination(&found.project, &found.top, machine) else {
         return None;
     };
+    let project = found.project;
     if !hosts_on {
         return None;
     }
@@ -222,31 +222,64 @@ fn routes_nothing(project: &Project, machine: &Machine) -> bool {
     project.host.is_some() || project.offload.is_some() || machine.os != HostOs::Linux
 }
 
-/// Where the project's pick sends its routed commands.
-enum Pick {
-    /// Nothing picked: this machine.
+/// Where a folder's routed commands go.
+pub(crate) enum Dest {
+    /// Nothing picked, or the folder pinned to this machine.
     Here,
     Host(HostName),
-    /// A pick that cannot be routed to, in words.
-    Refused(String),
+    /// A pin or pick that cannot be routed to, the host it names, and why
+    /// in words.
+    Refused(HostName, String),
 }
 
-/// The project's pick, refused when it names a host its routed commands
-/// cannot reach. A project that routes nothing has no pick to refuse.
-fn picked(project: &Project, machine: &Machine) -> Pick {
-    let Some(on) = project.builds_on.clone() else {
-        return Pick::Here;
-    };
+/// Where the routed commands of folder `top` of `project` go: its pin (the
+/// project's own folder, or a recorded worktree), else the project's pick.
+/// Refused when that names a host the project no longer builds on, or one
+/// its routed commands cannot reach. A project that routes nothing has
+/// nothing to refuse.
+pub(crate) fn destination(project: &Project, top: &Path, machine: &Machine) -> Dest {
     if routes_nothing(project, machine) {
-        return Pick::Here;
+        return Dest::Here;
     }
-    match routable_hosts(project, machine).contains(&on) {
-        true => Pick::Host(on),
-        false => Pick::Refused(format!(
-            "{} builds on {on}, which its routed commands cannot reach (not one of its Linux build hosts); \
-             nothing was built. Ask the person to pick another host",
-            project.name
-        )),
+    let (host, removed, pin) = match project.pin_of(top).flatten() {
+        Some(BuildPin::ThisMachine) => return Dest::Here,
+        Some(BuildPin::Host { host, removed }) => (host.clone(), *removed, true),
+        None => match &project.builds_on {
+            None => return Dest::Here,
+            Some(on) => (on.clone(), project.builds_on_removed, false),
+        },
+    };
+    let ask = match pin {
+        true => "Ask the person to pick another host, or Follow project",
+        false => "Ask the person to pick another host",
+    };
+    if removed {
+        let why = match pin {
+            true => format!(
+                "{} is pinned to {host}, which {} no longer builds on",
+                top.display(),
+                project.name
+            ),
+            false => format!(
+                "{} no longer builds on {host}, the host its routed commands go to",
+                project.name
+            ),
+        };
+        return Dest::Refused(host, format!("{why}; nothing was built. {ask}"));
+    }
+    match routable_hosts(project, machine).contains(&host) {
+        true => Dest::Host(host),
+        false => {
+            let why = format!(
+                "{} builds on {host}, which its routed commands cannot reach (not one of its Linux build hosts); \
+                 nothing was built. {ask}",
+                match pin {
+                    true => top.display().to_string(),
+                    false => project.name.clone(),
+                }
+            );
+            Dest::Refused(host, why)
+        }
     }
 }
 
@@ -267,12 +300,10 @@ pub enum Builds {
 /// Where `project`'s next routed command goes, as the switch and the picked
 /// host's standing stand now.
 pub fn builds(project: &Project, drive: &RouteDrive, machine: &Machine) -> Builds {
-    let host = match picked(project, machine) {
-        Pick::Here => return Builds::Here,
-        Pick::Refused(_) => {
-            return Builds::Unroutable(project.builds_on.clone().expect("a refused pick names one"))
-        }
-        Pick::Host(host) => host,
+    let host = match destination(project, &project.path, machine) {
+        Dest::Here => return Builds::Here,
+        Dest::Refused(host, _) => return Builds::Unroutable(host),
+        Dest::Host(host) => host,
     };
     if !drive.hosts_on() {
         return Builds::HostsOff;
