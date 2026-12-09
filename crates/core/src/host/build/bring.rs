@@ -250,18 +250,24 @@ pub(super) fn full(host: &str, df: &[u8]) -> Option<String> {
 /// Why a build is refused on `host`, from what `df` said of its disk: under
 /// `reserve` bytes free, or nothing read.
 pub(super) fn under_reserve(host: &str, df: &[u8], reserve: u64) -> Option<String> {
-    let Some(room) = room(df) else {
-        return Some(format!(
-            "{host} did not say how much room it has; nothing was built"
-        ));
-    };
-    (room.free < reserve).then(|| {
-        format!(
+    let free = room(df).map(|room| room.free);
+    match free {
+        Some(free) if free >= reserve => None,
+        _ => Some(reserve_words(host, free, reserve)),
+    }
+}
+
+/// Why nothing was built on `host`: `free` bytes under its `reserve`, or no
+/// free space said at all.
+pub(super) fn reserve_words(host: &str, free: Option<u64>, reserve: u64) -> String {
+    match free {
+        Some(free) => format!(
             "{host} has {} free, under the {} it keeps free; nothing was built",
-            size_label(room.free),
+            size_label(free),
             size_label(reserve)
-        )
-    })
+        ),
+        None => format!("{host} did not say how much room it has; nothing was built"),
+    }
 }
 
 /// Refuse what `host` sends, `size` bytes, when the disk holding `at` has
