@@ -374,37 +374,65 @@ fn the_library_scan_reads_code_not_comments() {
     );
 }
 
+/// Whether the source at `rel` is `listed` or lives under it: its tests and
+/// nested modules sit in the folder named for the file, and a `mod.rs` is
+/// its folder.
+fn covered(rel: &str, listed: &str) -> bool {
+    let folder = listed
+        .strip_suffix("/mod.rs")
+        .or_else(|| listed.strip_suffix(".rs"))
+        .unwrap_or(listed);
+    rel == listed || rel.starts_with(&format!("{folder}/"))
+}
+
+#[test]
+fn a_ported_file_covers_its_tests_and_nested_modules() {
+    let file = "crates/ui/src/toggle.rs";
+    assert!(covered("crates/ui/src/toggle.rs", file));
+    assert!(covered("crates/ui/src/toggle/tests.rs", file));
+    assert!(covered("crates/ui/src/toggle/inner/deep.rs", file));
+    assert!(!covered("crates/ui/src/toggles.rs", file));
+    assert!(!covered("crates/ui/src/toggle_row.rs", file));
+    let module = "crates/app/src/chat/mod.rs";
+    assert!(covered("crates/app/src/chat/mod.rs", module));
+    assert!(covered("crates/app/src/chat/composer.rs", module));
+    assert!(!covered("crates/app/src/chat_list.rs", module));
+}
+
 /// A file the port has finished names none of the library's crates, nor do
-/// its tests or nested modules; and every listed path still exists, so a
-/// renamed file is not silently let go.
+/// its tests or nested modules; and every listed path is a source this guard
+/// reads, so a renamed file, or one outside the scanned crates, is not
+/// silently let go.
 #[test]
 fn a_ported_file_names_no_library() {
     let root = workspace_root();
-    let missing: Vec<_> = PORTED
+    let sources: Vec<(String, String)> = ui_sources()
+        .into_iter()
+        .map(|(path, text)| {
+            let rel = std::path::Path::new(&path)
+                .strip_prefix(&root)
+                .map(|p| p.display().to_string())
+                .unwrap_or(path);
+            (rel, text)
+        })
+        .collect();
+    let unread: Vec<_> = PORTED
         .iter()
-        .filter(|listed| !root.join(listed).is_file())
+        .filter(|listed| !sources.iter().any(|(rel, _)| rel == *listed))
         .collect();
     assert!(
-        missing.is_empty(),
-        "these ported files no longer exist: {missing:?}"
+        unread.is_empty(),
+        "these ported files are gone or outside the scanned crates: {unread:?}"
     );
-    let mut offenders = Vec::new();
-    for (path, text) in ui_sources() {
-        let rel = std::path::Path::new(&path)
-            .strip_prefix(&root)
-            .map(|p| p.display().to_string())
-            .unwrap_or(path.clone());
-        let covered = PORTED.iter().any(|listed| {
-            rel == *listed || rel.starts_with(&format!("{}/", listed.trim_end_matches(".rs")))
-        });
-        if covered {
-            offenders.extend(
-                library_lines(&text)
-                    .into_iter()
-                    .map(|line| format!("{rel}: {line}")),
-            );
-        }
-    }
+    let offenders: Vec<String> = sources
+        .iter()
+        .filter(|(rel, _)| PORTED.iter().any(|listed| covered(rel, listed)))
+        .flat_map(|(rel, text)| {
+            library_lines(text)
+                .into_iter()
+                .map(move |line| format!("{rel}: {line}"))
+        })
+        .collect();
     assert!(
         offenders.is_empty(),
         "a ported file names the component library again:\n{}",
