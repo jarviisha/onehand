@@ -223,6 +223,12 @@ pub enum Effect {
     ProbeHost {
         host: HostName,
     },
+    /// Set how many builds `host` runs at once, on the host, off the UI
+    /// loop (`set_max_blocking`), and report [`Input::MaxBuildsSet`].
+    SetMaxBuilds {
+        host: HostName,
+        max: u32,
+    },
     /// Call off the check `token`: drop its agent.
     CallOff {
         token: u64,
@@ -256,6 +262,11 @@ pub enum Input {
     HostProbed {
         host: HostName,
         found: Result<Probed, String>,
+    },
+    /// Whether [`Effect::SetMaxBuilds`] landed on `host`.
+    MaxBuildsSet {
+        host: HostName,
+        result: Result<(), String>,
     },
 }
 
@@ -406,6 +417,43 @@ impl SettingsDrive {
         }
         self.set_host_probe(&host, None);
         Ok(self.edit_hosts(HostEdit::Remove(host)))
+    }
+
+    /// Set how declared `host` builds, from its form: `max` builds at once
+    /// (kept on the host), `keep_free` GB its disk keeps free, and whether it
+    /// is `unprotected`. Refused, in words, when a field is not a count.
+    pub fn set_host_builds(
+        &mut self,
+        host: &HostName,
+        max: &str,
+        keep_free: &str,
+        unprotected: bool,
+    ) -> Result<Vec<Effect>, String> {
+        let most = crate::host::build::slots::MOST;
+        let max = max
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|max| (1..=most).contains(max))
+            .ok_or_else(|| format!("Builds at once is a whole number from 1 to {most}"))?;
+        let keep_free = keep_free
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "Keep free is a whole number of GB".to_string())?;
+        let Some(held) = self.settings.hosts.iter().find(|spec| spec.name == *host) else {
+            return Err(format!("{host} is not declared"));
+        };
+        let spec = HostSpec {
+            reserve_gib: (keep_free != super::host::DEFAULT_RESERVE_GIB).then_some(keep_free),
+            unprotected,
+            ..held.clone()
+        };
+        let mut fx = self.edit_hosts(HostEdit::Put(spec));
+        fx.push(Effect::SetMaxBuilds {
+            host: host.clone(),
+            max,
+        });
+        Ok(fx)
     }
 
     fn edit_hosts(&mut self, edit: HostEdit) -> Vec<Effect> {
@@ -562,6 +610,13 @@ impl SettingsDrive {
                     }
                 }
             }
+            Input::MaxBuildsSet { result, .. } => match result {
+                Ok(()) => Vec::new(),
+                Err(why) => vec![Effect::Signal(Signal::SaveFailed {
+                    doing: "Setting how many builds a host runs at once",
+                    why,
+                })],
+            },
             Input::Looked { spec, found } => {
                 let tested = match found {
                     Some((at, version)) => Tested::Found(at, version),

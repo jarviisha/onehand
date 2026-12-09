@@ -21,6 +21,7 @@ fn written(drive: &mut SettingsDrive, fx: Vec<Effect>, result: Result<(), String
             | Effect::Probe { .. }
             | Effect::Look { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::CallOff { .. }
             | Effect::Changed
             | Effect::Signal(_) => None,
@@ -41,6 +42,7 @@ fn shown(fx: &[Effect]) -> Vec<Value> {
             | Effect::Probe { .. }
             | Effect::Look { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::CallOff { .. }
             | Effect::Changed
             | Effect::Signal(_) => None,
@@ -57,6 +59,7 @@ fn failed(fx: &[Effect]) -> Vec<&'static str> {
             | Effect::Probe { .. }
             | Effect::Look { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::CallOff { .. }
             | Effect::Changed => None,
         })
@@ -70,6 +73,7 @@ fn name(effect: &Effect) -> &'static str {
         Effect::Probe { .. } => "Probe",
         Effect::Look { .. } => "Look",
         Effect::ProbeHost { .. } => "ProbeHost",
+        Effect::SetMaxBuilds { .. } => "SetMaxBuilds",
         Effect::CallOff { .. } => "CallOff",
         Effect::Changed => "Changed",
         Effect::Signal(_) => "Signal",
@@ -89,6 +93,7 @@ fn probe(fx: &[Effect]) -> u64 {
             | Effect::Write { .. }
             | Effect::Look { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::CallOff { .. }
             | Effect::Changed
             | Effect::Signal(_) => None,
@@ -184,6 +189,7 @@ fn a_check_runs_once_and_lands_once() {
         | Effect::Probe { .. }
         | Effect::Look { .. }
         | Effect::ProbeHost { .. }
+        | Effect::SetMaxBuilds { .. }
         | Effect::Changed
         | Effect::Signal(_)) => panic!("not a call-off: {}", name(e)),
     }
@@ -282,6 +288,8 @@ mod hosts {
             os,
             arch: arch.into(),
             tools: Vec::new(),
+            shared_disk: false,
+            no_flock: false,
         }
     }
 
@@ -297,6 +305,7 @@ mod hosts {
                 Effect::Write { .. } => "write",
                 Effect::Probe { .. } => "probe",
                 Effect::ProbeHost { .. } => "probe-host",
+                Effect::SetMaxBuilds { .. } => "set-max-builds",
                 Effect::Look { .. } => "look",
                 Effect::CallOff { .. } => "call-off",
                 Effect::Changed => "changed",
@@ -447,6 +456,68 @@ mod hosts {
         assert_eq!(cfg.hosts, vec![spec]);
         Edit::Hosts(HostEdit::Remove(named("b"))).apply(&mut cfg);
         assert!(cfg.hosts.is_empty());
+    }
+
+    fn linux(name: &str) -> HostSpec {
+        HostSpec {
+            os: HostOs::Linux,
+            arch: "x86_64".into(),
+            ..HostSpec::undeclared(named(name))
+        }
+    }
+
+    #[test]
+    fn a_hosts_builds_are_set_in_the_file_and_on_the_host() {
+        let mut drive = drive(vec![linux("b")]);
+        let fx = drive
+            .set_host_builds(&named("b"), " 3 ", "20", true)
+            .expect("set");
+        assert_eq!(kinds(&fx), vec!["changed", "write", "set-max-builds"]);
+        assert!(matches!(&fx[2], Effect::SetMaxBuilds { host, max: 3 } if *host == named("b")));
+        assert_eq!(drive.hosts[0].reserve_gib, Some(20));
+        assert!(drive.hosts[0].unprotected);
+        // The default is kept as no entry at all.
+        let _ = drive.set_host_builds(&named("b"), "1", "10", false);
+        assert_eq!(drive.hosts[0].reserve_gib, None);
+    }
+
+    #[test]
+    fn a_hosts_builds_refuse_what_is_not_a_count() {
+        let mut drive = drive(vec![linux("b")]);
+        for (max, keep) in [
+            ("0", "10"),
+            ("65", "10"),
+            ("two", "10"),
+            ("1", "-1"),
+            ("1", ""),
+        ] {
+            assert!(
+                drive
+                    .set_host_builds(&named("b"), max, keep, false)
+                    .is_err(),
+                "{max} {keep}"
+            );
+        }
+        assert_eq!(
+            drive.set_host_builds(&named("c"), "1", "10", false).err(),
+            Some("c is not declared".to_string())
+        );
+        assert_eq!(drive.hosts, vec![linux("b")]);
+    }
+
+    #[test]
+    fn a_max_that_did_not_land_is_said() {
+        let mut drive = drive(vec![linux("b")]);
+        let fx = drive.handle(Input::MaxBuildsSet {
+            host: named("b"),
+            result: Err("b could not be reached".into()),
+        });
+        assert_eq!(kinds(&fx), vec!["signal"]);
+        let fx = drive.handle(Input::MaxBuildsSet {
+            host: named("b"),
+            result: Ok(()),
+        });
+        assert!(fx.is_empty());
     }
 }
 

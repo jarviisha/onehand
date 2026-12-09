@@ -33,6 +33,7 @@
 mod bring;
 pub mod cli;
 pub(crate) mod shell;
+pub mod slots;
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};

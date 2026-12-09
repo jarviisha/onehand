@@ -281,3 +281,28 @@ fn stop_while_waiting_frees_nothing() {
         assert!(!notes.iter().any(|n| n.contains("build slot")), "{notes:?}");
     });
 }
+
+#[test]
+fn set_max_writes_the_file() {
+    let home = Scratch::new("home");
+    let local = crate::workspace::HostName("local".into());
+    super::super::slots::set_max_in(&local, &home.0, 3).expect("set");
+    let max = home.0.join(".onehand-build/.slots/max");
+    assert_eq!(std::fs::read_to_string(max).unwrap().trim(), "3");
+    assert_eq!(super::super::slots::max_in(&local, &home.0), Ok(3));
+}
+
+#[test]
+fn set_max_refuses_zero() {
+    let home = Scratch::new("home");
+    let local = crate::workspace::HostName("local".into());
+    let slots = super::super::slots::set_max_in;
+    assert_eq!(
+        slots(&local, &home.0, 0),
+        Err("At least one build runs at a time".to_string())
+    );
+    assert!(slots(&local, &home.0, 65).is_err());
+    assert!(!home.0.join(".onehand-build/.slots/max").exists());
+    // Never set: one at a time.
+    assert_eq!(super::super::slots::max_in(&local, &home.0), Ok(1));
+}

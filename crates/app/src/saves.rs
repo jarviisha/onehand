@@ -115,6 +115,23 @@ pub(crate) fn carry_settings(fx: Vec<Effect>, window: &mut Window, cx: &mut App)
             Effect::Probe { spec, cwd, token } => probe(spec, cwd, token, cx),
             Effect::Look { spec, root } => look(spec, root, cx),
             Effect::ProbeHost { host } => probe_host(host, cx),
+            Effect::SetMaxBuilds { host, max } => {
+                let ask = host.clone();
+                let set = cx.background_executor().spawn(async move {
+                    onehand_core::host::build::slots::set_max_blocking(&ask, max)
+                });
+                window
+                    .spawn(cx, async move |cx| {
+                        let result = set.await;
+                        let _ = cx.update(|window, cx| {
+                            let fx = cx.update_global::<Shared, _>(|shared, _| {
+                                shared.settings.handle(Input::MaxBuildsSet { host, result })
+                            });
+                            carry_settings(fx, window, cx);
+                        });
+                    })
+                    .detach();
+            }
             Effect::CallOff { token } => {
                 cx.default_global::<Checks>().0.remove(&token);
             }
@@ -238,6 +255,7 @@ fn write_unseen(fx: Vec<Effect>, cx: &mut App) {
             Effect::Show(_)
             | Effect::Probe { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::Look { .. }
             | Effect::CallOff { .. }
             | Effect::Changed
@@ -282,6 +300,7 @@ pub(crate) fn carry_quietly(fx: Vec<Effect>, cx: &mut App) {
             | Effect::Write { .. }
             | Effect::Probe { .. }
             | Effect::ProbeHost { .. }
+            | Effect::SetMaxBuilds { .. }
             | Effect::Signal(_) => {
                 unreachable!(
                     "a Test, a look's answer and a check's answer ask only for a look, a call-off \

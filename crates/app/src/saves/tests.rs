@@ -132,6 +132,7 @@ fn probing(
                 | Effect::Write { .. }
                 | Effect::Look { .. }
                 | Effect::ProbeHost { .. }
+                | Effect::SetMaxBuilds { .. }
                 | Effect::CallOff { .. }
                 | Effect::Changed
                 | Effect::Signal(_) => None,
