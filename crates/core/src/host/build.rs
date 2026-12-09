@@ -181,40 +181,27 @@ fn build_in(
     {
         return Err(why);
     }
-    let _held = match lock(job.top, &host.0)? {
-        Some(held) => held,
-        None if job.asked_by == AskedBy::Route => {
-            told(Told::Note(&format!(
-                "waiting for the build already running on {host}"
-            )));
-            let started = Instant::now();
-            loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Ok(Built {
-                        exit: None,
-                        brought: Vec::new(),
-                        hint: None,
-                        left: Vec::new(),
-                    });
-                }
-                if started.elapsed() >= BUILD_LIMIT {
-                    return Err(format!(
-                        "The build of {} already running on {host} did not end in time",
-                        folder_name(job.top)
-                    ));
-                }
-                std::thread::sleep(Duration::from_millis(100));
-                if let Some(held) = lock(job.top, &host.0)? {
-                    break held;
-                }
+    let _held = match job.asked_by {
+        AskedBy::Route => match hold_folder_blocking(job.top, cancel, told)? {
+            Some(held) => held,
+            None => {
+                return Ok(Built {
+                    exit: None,
+                    brought: Vec::new(),
+                    hint: None,
+                    left: Vec::new(),
+                })
             }
-        }
-        None => {
-            return Err(format!(
-                "A build of {} is already running on {host}",
-                folder_name(job.top)
-            ));
-        }
+        },
+        AskedBy::Person => match lock(job.top)? {
+            Some(held) => held,
+            None => {
+                return Err(format!(
+                    "A build of {} is already running on {host}",
+                    folder_name(job.top)
+                ))
+            }
+        },
     };
     refuse_unfit(job.top)?;
     let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
@@ -498,8 +485,8 @@ fn folder_name(top: &Path) -> String {
         .unwrap_or_else(|| top.display().to_string())
 }
 
-/// A folder's build on a host, held: let go when dropped.
-struct Held(std::fs::File);
+/// A folder's build, held: let go when dropped.
+pub(crate) struct Held(std::fs::File);
 
 impl Drop for Held {
     /// Unlocked in so many words, not left to the file closing: a process
@@ -511,16 +498,63 @@ impl Drop for Held {
     }
 }
 
-/// The lock that keeps a folder to one build on a host at a time; `None`
-/// while another holds it.
-fn lock(top: &Path, host: &str) -> Result<Option<Held>, String> {
-    lock_in(&crate::config::config_dir().join("builds"), top, host)
+/// The folder the build locks are kept in.
+pub(crate) fn locks_dir() -> PathBuf {
+    crate::config::config_dir().join("builds")
+}
+
+/// The lock that keeps a folder to one build at a time, whatever host it
+/// builds on, this machine included; `None` while another holds it.
+fn lock(top: &Path) -> Result<Option<Held>, String> {
+    lock_in(&locks_dir(), top)
+}
+
+/// Wait for the folder's lock under `dir`, saying once that it waits, until
+/// it is taken, [`BUILD_LIMIT`] passes, or `cancel` is set (`None`).
+pub(crate) fn hold_folder_in(
+    dir: &Path,
+    top: &Path,
+    cancel: &AtomicBool,
+    told: &mut dyn FnMut(Told),
+) -> Result<Option<Held>, String> {
+    if let Some(held) = lock_in(dir, top)? {
+        return Ok(Some(held));
+    }
+    told(Told::Note(&format!(
+        "waiting for the build of {} already running",
+        folder_name(top)
+    )));
+    let started = Instant::now();
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        if started.elapsed() >= BUILD_LIMIT {
+            return Err(format!(
+                "The build of {} already running did not end in time",
+                folder_name(top)
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(held) = lock_in(dir, top)? {
+            return Ok(Some(held));
+        }
+    }
+}
+
+/// [`hold_folder_in`] the build locks' own folder.
+pub(crate) fn hold_folder_blocking(
+    top: &Path,
+    cancel: &AtomicBool,
+    told: &mut dyn FnMut(Told),
+) -> Result<Option<Held>, String> {
+    hold_folder_in(&locks_dir(), top, cancel, told)
 }
 
 /// [`lock`], its file kept in `dir`. A file that cannot be made or locked
 /// is an error naming it, never taken for a build already running.
-fn lock_in(dir: &Path, top: &Path, host: &str) -> Result<Option<Held>, String> {
-    let key = format!("{}\0{host}", top.display());
+pub(crate) fn lock_in(dir: &Path, top: &Path) -> Result<Option<Held>, String> {
+    let key = top.display().to_string();
     let path = dir.join(format!(
         "{:016x}.lock",
         crate::chat::store::fnv1a(key.as_bytes())

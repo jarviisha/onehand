@@ -1,17 +1,17 @@
 //! Whether an agent's command goes to its project's build host: a pure
 //! decision over the project found for the folder and what the machine is.
 //!
-//! **Anything short of a clear route runs here, saying nothing.** In order:
-//! builds on hosts off settles the command here before anything else is
-//! looked at; the folder, made absolute by the shim, must belong to a project
-//! onehand keeps (its own folder or a worktree, found as `--build` finds
-//! one); the project's pick must still be one of its routable hosts; the
-//! command must match one of its routed commands. Only then is the host asked
-//! whether it answers at all, before any snapshot, and only ssh's own failure
-//! (exit 255) is a host that did not answer, a fall-back that settles the
-//! command here and is not asked again for a short while. With the switch
-//! on, a folder in no project, no pick, no match and a machine that is not
-//! Linux settle nothing: a nested command under them is routed as any other.
+//! **Run here only when nothing is routed; refused when a route cannot be
+//! settled.** In order: a folder in no project onehand keeps (its own folder
+//! or a worktree, found as `--build` finds one, every project file read)
+//! runs here; one whose project could not be told, a project file unread, is
+//! refused. Builds on hosts off settles the command here. A project whose
+//! sessions run on a host or offloaded, a machine that is not Linux, and a
+//! command matching none of the project's routed commands run here, as does
+//! a project with no pick (this machine). A pick that is not one of its
+//! routable hosts is refused, never run here. Only then is the host asked
+//! whether it answers at all, before any snapshot; one that does not is
+//! refused too, and not asked again for a short while.
 //!
 //! **Only from Linux to Linux:** another system compiles other `cfg` code, so
 //! its errors and tests would not be this machine's. A host nobody declared
@@ -24,7 +24,7 @@ pub mod shim;
 
 use std::path::PathBuf;
 
-use super::build::cli::{command_line, Found};
+use super::build::cli::{command_line, Found, Lookup};
 use crate::config::{HostOs, HostSpec};
 use crate::project::Project;
 use crate::workspace::{BuildHost, HostName};
@@ -45,8 +45,15 @@ pub(crate) enum Decision {
     /// in turn runs here too without asking, as with builds on hosts off.
     Here {
         settled: bool,
+        /// The folder whose build lock the run holds until it ends: a
+        /// routed command run here, so it never writes under a build of the
+        /// same folder still bringing artifacts back.
+        lock: Option<PathBuf>,
     },
     Host(Routed),
+    /// Not run anywhere, and why, in words for the agent to stop on: the
+    /// command is routed, or may be, but cannot reach its host.
+    Refused(String),
 }
 
 /// A command handed to the build host.
@@ -82,40 +89,53 @@ impl<'a> Machine<'a> {
     }
 }
 
-/// Where `ask` runs, given the project found for its folder. Anything short
-/// of a clear route, and anything the host cannot take, stays here.
-pub(crate) fn decide(
-    found: Result<Found, String>,
-    hosts_on: bool,
-    machine: &Machine,
-    ask: &Ask,
-) -> Decision {
-    let Ok(Found {
+/// Where `ask` runs, given the project looked up for its folder. Only a
+/// folder in no project, a command no route matches, a project that routes
+/// nothing and builds on hosts switched off run here; a route that cannot
+/// be settled is refused, never run here.
+pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask) -> Decision {
+    let Found {
         project,
         top,
         within,
-    }) = found
-    else {
-        return Decision::Here { settled: false };
+    } = match found {
+        Lookup::NotKept => {
+            return Decision::Here {
+                settled: false,
+                lock: None,
+            }
+        }
+        Lookup::Unknown(why) => return Decision::Refused(unknown(&why)),
+        Lookup::Found(found) => *found,
+    };
+    let route = match routes_nothing(&project, machine) {
+        true => None,
+        false => project
+            .routes
+            .iter()
+            .find(|route| route.matches(&ask.program, &ask.args)),
+    };
+    let here = |settled: bool, routed: bool| Decision::Here {
+        settled,
+        lock: routed.then(|| top.clone()),
     };
     if !hosts_on {
-        return Decision::Here { settled: true };
+        return here(true, route.is_some());
     }
-    let Some(host) = picked(&project, machine) else {
-        return Decision::Here { settled: false };
+    let Some(route) = route else {
+        return here(false, false);
     };
-    let Some(route) = project
-        .routes
-        .iter()
-        .find(|route| route.matches(&ask.program, &ask.args))
-    else {
-        return Decision::Here { settled: false };
+    let host = match picked(&project, machine) {
+        Pick::Here => return here(false, true),
+        Pick::Refused(why) => return Decision::Refused(why),
+        Pick::Host(host) => host,
     };
     let words: Vec<String> = std::iter::once(ask.program.clone())
         .chain(ask.args.iter().cloned())
         .collect();
-    let Ok(command) = command_line(&words, &HostOs::Linux) else {
-        return Decision::Here { settled: false };
+    let command = match command_line(&words, &HostOs::Linux) {
+        Ok(command) => command,
+        Err(why) => return Decision::Refused(format!("{why}; nothing was built")),
     };
     let left_there = match route.artifacts.is_empty() {
         true => project
@@ -140,19 +160,32 @@ pub(crate) fn decide(
     })
 }
 
+/// The words for a folder whose project could not be told.
+fn unknown(why: &str) -> String {
+    format!("onehand could not tell where this builds: {why}; nothing was built")
+}
+
 /// The build host a command of `program` would go to from the project found,
 /// were it named plainly: with `args`, that command; without them (a program
 /// named through a variable, its words unknown), any the project routes of
 /// `program`. `None` where it would run here anyway.
 pub(crate) fn would_route(
-    found: Result<Found, String>,
+    found: Lookup,
     hosts_on: bool,
     machine: &Machine,
     program: &str,
     args: Option<&[String]>,
 ) -> Option<HostName> {
-    let project = found.ok()?.project;
-    let host = picked(&project, machine).filter(|_| hosts_on)?;
+    let Lookup::Found(found) = found else {
+        return None;
+    };
+    let project = found.project;
+    let Pick::Host(host) = picked(&project, machine) else {
+        return None;
+    };
+    if !hosts_on {
+        return None;
+    }
     project
         .routes
         .iter()
@@ -182,13 +215,39 @@ pub fn routable_hosts(project: &Project, machine: &Machine) -> Vec<HostName> {
         .collect()
 }
 
-/// The project's pick, while it is one of its routable hosts; any other
-/// pick is taken as none.
-fn picked(project: &Project, machine: &Machine) -> Option<HostName> {
-    project
-        .builds_on
-        .clone()
-        .filter(|on| routable_hosts(project, machine).contains(on))
+/// Whether nothing of `project` is routed from `machine`: its sessions run
+/// on a host or offloaded, which builds there already, or this machine is
+/// not Linux.
+fn routes_nothing(project: &Project, machine: &Machine) -> bool {
+    project.host.is_some() || project.offload.is_some() || machine.os != HostOs::Linux
+}
+
+/// Where the project's pick sends its routed commands.
+enum Pick {
+    /// Nothing picked: this machine.
+    Here,
+    Host(HostName),
+    /// A pick that cannot be routed to, in words.
+    Refused(String),
+}
+
+/// The project's pick, refused when it names a host its routed commands
+/// cannot reach. A project that routes nothing has no pick to refuse.
+fn picked(project: &Project, machine: &Machine) -> Pick {
+    let Some(on) = project.builds_on.clone() else {
+        return Pick::Here;
+    };
+    if routes_nothing(project, machine) {
+        return Pick::Here;
+    }
+    match routable_hosts(project, machine).contains(&on) {
+        true => Pick::Host(on),
+        false => Pick::Refused(format!(
+            "{} builds on {on}, which its routed commands cannot reach (not one of its Linux build hosts); \
+             nothing was built. Ask the person to pick another host",
+            project.name
+        )),
+    }
 }
 
 /// Where the project's next routed command goes.
@@ -201,13 +260,19 @@ pub enum Builds {
     HostsOff,
     /// A host picked that did not answer the last routed run.
     NotAnswering(HostName),
+    /// A pick its routed commands cannot reach: they are refused.
+    Unroutable(HostName),
 }
 
 /// Where `project`'s next routed command goes, as the switch and the picked
 /// host's standing stand now.
 pub fn builds(project: &Project, drive: &RouteDrive, machine: &Machine) -> Builds {
-    let Some(host) = picked(project, machine) else {
-        return Builds::Here;
+    let host = match picked(project, machine) {
+        Pick::Here => return Builds::Here,
+        Pick::Refused(_) => {
+            return Builds::Unroutable(project.builds_on.clone().expect("a refused pick names one"))
+        }
+        Pick::Host(host) => host,
     };
     if !drive.hosts_on() {
         return Builds::HostsOff;

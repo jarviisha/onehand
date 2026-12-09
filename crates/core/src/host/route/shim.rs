@@ -6,9 +6,11 @@
 //! **A shim names its own instance's binary and socket**, so a `make dev`
 //! build and the installed one never route through each other. The binary
 //! is named as its file is, never with the ` (deleted)` Linux adds once a
-//! newer build replaced it. A shim whose binary is gone takes its folder off
-//! PATH and runs the real program here, asking nothing, after saying so on
-//! stderr. The shims are written at every agent start from the project files
+//! newer build replaced it. A shim whose binary is gone runs nothing and
+//! fails, saying so on stderr: it cannot tell whether its folder routes the
+//! program. One that cannot reach onehand, gone or blocked by the agent's
+//! sandbox, decides from the project files as onehand would: a command that
+//! routes nothing runs here, one that routes is refused. The shims are written at every agent start from the project files
 //! on disk, and again at every change to any project's routed commands, so an
 //! agent already running reaches a new program at once; a program no longer
 //! named loses its shim, and only a plain program name gets one. With no
@@ -24,12 +26,29 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use super::call::{client_blocking, RouteEnd, Unreached};
+use super::{decide, Ask, Decision, Machine};
 use crate::host::build::shell::Shell;
 
 /// Set for a command run here once its route was settled (builds on hosts
 /// off, or the host or onehand out of reach), so a shim it starts in turn
 /// runs here at once rather than asking again.
 const ROUTED_HERE: &str = "ONEHAND_ROUTED_HERE";
+
+/// Set, to the folder, for a routed command run here under its folder's
+/// build lock, so a shim it starts in turn for the same folder runs without
+/// waiting on its own parent's lock.
+const FOLDER_HELD: &str = "ONEHAND_FOLDER_HELD";
+
+/// What a shim reads of its environment.
+pub(super) struct ShimEnv<'a> {
+    /// Its route was settled here by a shim above it.
+    pub routed_here: bool,
+    pub path: Option<&'a OsStr>,
+    /// The folder a shim above it holds the build lock of.
+    pub held: Option<&'a OsStr>,
+    /// The folder the build locks are kept in.
+    pub locks: &'a Path,
+}
 
 /// The exit code a shell gives a command it could not find.
 const NOT_FOUND: i32 = 127;
@@ -50,27 +69,70 @@ pub(crate) fn shim_dir(config: &Path) -> PathBuf {
 /// itself: the agent's environment may not lead to the config folder
 /// onehand wrote it in, and the real program is looked for outside it.
 pub fn route_main(socket: &Path, shims: &Path, program: &str, args: &[String]) -> i32 {
-    route_in(
-        socket,
-        program,
-        args,
-        std::env::var_os(ROUTED_HERE).is_some(),
-        std::env::var_os("PATH").as_deref(),
-        shims,
-    )
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let (path, held) = (std::env::var_os("PATH"), std::env::var_os(FOLDER_HELD));
+    let env = ShimEnv {
+        routed_here: std::env::var_os(ROUTED_HERE).is_some(),
+        path: path.as_deref(),
+        held: held.as_deref(),
+        locks: &crate::host::build::locks_dir(),
+    };
+    route_in(socket, program, args, &env, shims, &|| {
+        offline_decision(program, args, &cwd)
+    })
+}
+
+/// Where `program` with `args` from `cwd` runs, decided as the running
+/// onehand would, from the project files on disk: for when it cannot be
+/// asked, so a routed command is refused rather than run here.
+fn offline_decision(program: &str, args: &[String], cwd: &Path) -> Decision {
+    let root = crate::config::config_dir();
+    let cwd = std::path::absolute(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let found = crate::host::build::cli::lookup_blocking(&root, &cwd);
+    let declared = crate::config::AppConfig::load_resolved().0.hosts;
+    let hosts_on = super::drive::RouteDrive::load(&root.join("builds")).hosts_on();
+    let ask = Ask {
+        program: program.to_string(),
+        args: args.to_vec(),
+        cwd,
+    };
+    decide(found, hosts_on, &Machine::this(&declared), &ask)
 }
 
 pub(super) fn route_in(
     socket: &Path,
     program: &str,
     args: &[String],
-    routed_here: bool,
-    path: Option<&OsStr>,
+    env: &ShimEnv,
     shims: &Path,
+    offline: &dyn Fn() -> Decision,
 ) -> i32 {
-    let here = |settled: bool| run_here(program, args, path, shims, settled);
-    if routed_here {
-        return here(true);
+    let here = |settled: bool, lock: Option<PathBuf>| match lock {
+        Some(top) => run_held(program, args, env, shims, settled, &top),
+        None => run_here(program, args, env.path, shims, settled, None),
+    };
+    // onehand could not be asked: decided from the files, and a command
+    // that would have gone to a host is refused, saying why.
+    let unasked = |why: &str| match offline() {
+        Decision::Here { settled, lock } => here(settled, lock),
+        Decision::Host(routed) => {
+            eprintln!(
+                "onehand: {why}, and this folder builds on {}; nothing was built. Ask the person to {}",
+                routed.host,
+                match why.contains("sandbox") {
+                    true => "allow network in the agent's sandbox",
+                    false => "restart onehand, or switch builds on hosts off",
+                }
+            );
+            1
+        }
+        Decision::Refused(refused) => {
+            eprintln!("onehand: {refused}");
+            1
+        }
+    };
+    if env.routed_here {
+        return here(true, None);
     }
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let (out, err) = (std::io::stdout(), std::io::stderr());
@@ -84,34 +146,63 @@ pub(super) fn route_in(
     );
     match end {
         Ok(RouteEnd::Exit(code)) => code,
-        Ok(RouteEnd::Here { settled }) => here(settled),
-        Err(Unreached::Blocked) => {
-            eprintln!(
-                "onehand: the agent's sandbox blocks onehand's socket; allow network in its sandbox; building here"
-            );
-            here(true)
-        }
+        Ok(RouteEnd::Here { settled, lock }) => here(settled, lock),
+        Err(Unreached::Blocked) => unasked("the agent's sandbox blocks onehand's socket"),
         Err(Unreached::Cut(why)) => {
             eprintln!("onehand: {why}");
             1
         }
-        Err(Unreached::Gone(_)) => {
-            eprintln!("onehand: onehand is not reachable; building here");
-            here(true)
-        }
+        Err(Unreached::Gone(_)) => unasked("onehand is not reachable"),
     }
 }
 
-/// Replace this process with the real `program`, marked when its route was
-/// settled here; the code to exit with when it cannot.
+/// Run the real `program` here under `top`'s build lock, taken unless a
+/// shim above holds it already, until the program and what it waits on
+/// end: its exit code, or 128 and the signal that ended it.
+///
+/// A shim killed outright (SIGKILL) leaves its program running unlocked.
+fn run_held(
+    program: &str,
+    args: &[String],
+    env: &ShimEnv,
+    shims: &Path,
+    settled: bool,
+    top: &Path,
+) -> i32 {
+    let _held = match env.held == Some(top.as_os_str()) {
+        true => None,
+        false => {
+            let never = std::sync::atomic::AtomicBool::new(false);
+            let mut told = |told: crate::host::build::Told| {
+                if let crate::host::build::Told::Note(note) = told {
+                    eprintln!("onehand: {note}");
+                }
+            };
+            match crate::host::build::hold_folder_in(env.locks, top, &never, &mut told) {
+                Ok(held) => held,
+                Err(why) => {
+                    eprintln!("onehand: {why}; nothing was built");
+                    return 1;
+                }
+            }
+        }
+    };
+    run_here(program, args, env.path, shims, settled, Some(top))
+}
+
+/// Run the real `program`, marked when its route was settled here. With
+/// `held`, a folder whose lock this process holds, it runs as a child waited
+/// on, marked as holding it; without, it replaces this process. The code to
+/// exit with.
 fn run_here(
     program: &str,
     args: &[String],
     path: Option<&OsStr>,
     shims: &Path,
     settled: bool,
+    held: Option<&Path>,
 ) -> i32 {
-    use std::os::unix::process::CommandExt as _;
+    use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
     let Some(real) = real_program(program, path, shims) else {
         eprintln!("onehand: {program}: command not found");
         return NOT_FOUND;
@@ -121,9 +212,21 @@ fn run_here(
     if settled {
         command.env(ROUTED_HERE, "1");
     }
-    let why = command.exec();
-    eprintln!("onehand: {program}: {why}");
-    NOT_RUN
+    let Some(top) = held else {
+        let why = command.exec();
+        eprintln!("onehand: {program}: {why}");
+        return NOT_RUN;
+    };
+    command.env(FOLDER_HELD, top);
+    match command.status() {
+        Ok(status) => status
+            .code()
+            .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)),
+        Err(why) => {
+            eprintln!("onehand: {program}: {why}");
+            NOT_RUN
+        }
+    }
 }
 
 /// The first executable `program` on `path` outside the shim folder.
@@ -176,17 +279,15 @@ pub(crate) fn write_shims_blocking(
         }
     }
     for program in programs {
-        // With its onehand gone (a newer build replaced the file), the
-        // shim takes itself off PATH and runs the real program, saying so:
-        // a build that quietly ran here instead of on its build host is the
-        // one nobody would look for.
+        // With its onehand gone (its file removed), the shim cannot tell
+        // whether the folder routes the program, so it runs nothing and says
+        // what to do: a build that quietly ran here instead of on its build
+        // host is the one nobody would look for.
         let text = format!(
             "#!/bin/sh\n\
              [ -x {exe} ] && exec {exe} --route {socket} {shims} {program} \"$@\"\n\
-             printf '%s\\n' \"onehand: \"{exe}\" is gone; {program} runs on this machine, whatever its project routes\" >&2\n\
-             set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = {shims} ] || p=${{p:+$p:}}$d; done; \
-             unset IFS; set +f; PATH=$p; export PATH\n\
-             exec {program} \"$@\"\n"
+             printf '%s\\n' \"onehand: \"{exe}\" is gone; restart onehand. Nothing was built\" >&2\n\
+             exit 1\n"
         );
         let file = dir.join(program);
         if std::fs::read_to_string(&file).is_ok_and(|had| had == text) {

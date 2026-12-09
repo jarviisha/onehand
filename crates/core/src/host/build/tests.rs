@@ -683,7 +683,7 @@ fn waiting_job_waits_for_the_lock() {
     let top = repo(&scratch, "proj");
     let host = on_local(&[], None);
     let never = AtomicBool::new(false);
-    let held = lock(&top, "local").expect("no error").expect("the lock");
+    let held = lock(&top).expect("no error").expect("the lock");
     let (refused, said) = routed(&home, &top, &host, "true", AskedBy::Person, &never);
     assert!(said.is_empty(), "{said:?}");
     assert_eq!(
@@ -700,7 +700,7 @@ fn waiting_job_waits_for_the_lock() {
         // Running only once the lock is taken and the code checked out.
         assert_eq!(
             notes,
-            ["waiting for the build already running on local", "running"]
+            ["waiting for the build of proj already running", "running"]
         );
     });
 }
@@ -746,7 +746,7 @@ fn cancel_stops_a_running_command() {
     };
     assert!(!alive(), "the sleep {} is still running", pid.trim());
     // The folder's lock went with it.
-    assert!(matches!(lock(&top, "local"), Ok(Some(_))));
+    assert!(matches!(lock(&top), Ok(Some(_))));
 }
 
 /// The run line as this machine's `sh` runs it in `top`, `hi` on its stdin
@@ -844,7 +844,7 @@ fn a_lock_that_cannot_be_made_is_an_error_not_a_build_running() {
     let scratch = Scratch::new("locks");
     write(&scratch.0, "file", "not a folder\n");
     let under_a_file = scratch.0.join("file").join("builds");
-    match lock_in(&under_a_file, Path::new("/work/proj"), "local") {
+    match lock_in(&under_a_file, Path::new("/work/proj")) {
         Err(why) => assert!(why.contains(&under_a_file.display().to_string()), "{why}"),
         Ok(_) => panic!("a lock under a file"),
     }
@@ -1546,3 +1546,5 @@ fn a_stop_with_the_lines_held_full_ends_at_once() {
     assert!(matches!(ran, Ok(Ran::Stopped)));
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
+
+mod lock;

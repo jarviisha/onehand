@@ -18,7 +18,11 @@ fn the_chip_words_each_place_builds_go() {
         ("Builds: This machine (hosts off)".into(), false)
     );
     assert_eq!(
-        chip_label(&Builds::NotAnswering(host)),
-        ("Builds: This machine (build01 not answering)".into(), true)
+        chip_label(&Builds::NotAnswering(host.clone())),
+        ("Builds: build01 (not answering)".into(), true)
+    );
+    assert_eq!(
+        chip_label(&Builds::Unroutable(host)),
+        ("Builds: build01 (cannot reach)".into(), true)
     );
 }

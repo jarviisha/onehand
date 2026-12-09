@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use super::{would_route, Machine};
-use crate::host::build::cli::project_of_blocking;
+use crate::host::build::cli::lookup_blocking;
 use crate::workspace::HostName;
 
 /// A routed program a command names by its path.
@@ -128,7 +128,7 @@ pub fn host_of(cwd: std::path::PathBuf) -> crate::acp::HostOf {
 /// the switch, the project's pick and its routed commands stand now; `None`
 /// where it would have run here anyway. Blocking: it finds the project.
 fn host_of_blocking(cwd: &Path, bypass: &Bypass) -> Option<HostName> {
-    let found = project_of_blocking(&crate::config::config_dir(), cwd);
+    let found = lookup_blocking(&crate::config::config_dir(), cwd);
     let declared = crate::config::AppConfig::load_resolved().0.hosts;
     let hosts_on = super::drive::route_drive().hosts_on();
     would_route(
