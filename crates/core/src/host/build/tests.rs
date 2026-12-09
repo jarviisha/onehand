@@ -961,6 +961,8 @@ mod cli {
             name: HostName("win".into()),
             os: HostOs::Other("plan9".into()),
             arch: "x86_64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }];
         assert_eq!(
             refused(&other, &top, "win"),
@@ -970,6 +972,8 @@ mod cli {
             name: HostName("win".into()),
             os: HostOs::Windows,
             arch: "AMD64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }];
         let asked = asked_blocking(&root.0, &windows, &top, "win").expect("a Windows host builds");
         assert_eq!(asked.os, HostOs::Windows);
@@ -1253,6 +1257,8 @@ fn a_projects_entry_for_a_host_is_found_or_refused_in_words() {
         name: HostName("local".into()),
         os: HostOs::Windows,
         arch: "AMD64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     assert_eq!(
         super::cli::entry_for("proj", &builds, "local", &windows),
@@ -1263,6 +1269,8 @@ fn a_projects_entry_for_a_host_is_found_or_refused_in_words() {
         name: HostName("local".into()),
         os: HostOs::Other("plan9".into()),
         arch: "x86_64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     assert_eq!(
         super::cli::entry_for("proj", &builds, "local", &other),

@@ -332,6 +332,8 @@ mod hosts {
             name: named("b"),
             os: HostOs::Linux,
             arch: "x86_64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         assert_eq!(drive.hosts, vec![spec.clone()]);
         assert_eq!(
@@ -340,6 +342,22 @@ mod hosts {
         );
         assert_eq!(kinds(&fx), vec!["changed", "write"]);
         assert_eq!(writes(&fx), vec![&Edit::Hosts(HostEdit::Put(spec))]);
+    }
+
+    #[test]
+    fn a_probe_keeps_the_hosts_reserve_and_mark() {
+        let mut kept = HostSpec::undeclared(named("b"));
+        kept.reserve_gib = Some(30);
+        kept.unprotected = true;
+        let mut drive = drive(vec![kept]);
+        let _ = drive.probe_host(named("b"));
+        let _ = drive.handle(Input::HostProbed {
+            host: named("b"),
+            found: Ok(probed(HostOs::Linux, "aarch64")),
+        });
+        assert_eq!(drive.hosts[0].arch, "aarch64");
+        assert_eq!(drive.hosts[0].reserve_gib, Some(30));
+        assert!(drive.hosts[0].unprotected);
     }
 
     #[test]

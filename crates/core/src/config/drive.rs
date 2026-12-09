@@ -544,10 +544,12 @@ impl SettingsDrive {
                 }
                 match found {
                     Ok(probed) => {
+                        // What a person set of the host is kept: only what
+                        // the probe found is replaced.
                         let spec = HostSpec {
-                            name: host.clone(),
                             os: probed.os.clone(),
                             arch: probed.arch.clone(),
+                            ..super::host::spec_for(&self.settings.hosts, &host)
                         };
                         self.set_host_probe(&host, Some(HostProbe::Found(probed)));
                         // Written even when nothing changed: a write of this

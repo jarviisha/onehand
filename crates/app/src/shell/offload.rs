@@ -521,6 +521,8 @@ mod tests {
             name: onehand_core::workspace::HostName("win".into()),
             os: onehand_core::config::HostOs::Windows,
             arch: "AMD64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         assert_eq!(
             offload_refusal("win", 0, &[win]).as_deref(),

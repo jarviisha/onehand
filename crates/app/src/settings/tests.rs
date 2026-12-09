@@ -168,6 +168,8 @@ mod hosts {
             name: HostName("win".into()),
             os: HostOs::Windows,
             arch: "AMD64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }
     }
 
@@ -260,6 +262,8 @@ mod hosts {
             name: HostName("odd".into()),
             os: HostOs::Other("plan9".into()),
             arch: "x86_64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         let lines = host_lines(&odd, None, &HostState::Unknown, false, &[]);
         assert_eq!(
@@ -274,6 +278,8 @@ mod hosts {
             name: HostName("arm".into()),
             os: HostOs::Linux,
             arch: "aarch64".into(),
+            reserve_gib: None,
+            unprotected: false,
         };
         let lines = host_lines(&arm, None, &HostState::Unknown, false, &[]);
         assert_eq!(lines.note.as_deref(), Some("Builds only"));

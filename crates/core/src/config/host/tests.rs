@@ -6,6 +6,8 @@ fn host(name: &str, os: HostOs, arch: &str) -> HostSpec {
         name: HostName(name.into()),
         os,
         arch: arch.into(),
+        reserve_gib: None,
+        unprotected: false,
     }
 }
 
@@ -159,4 +161,35 @@ fn a_declared_host_is_found_by_its_name() {
     let hosts = [host("build01", HostOs::Linux, "x86_64")];
     assert!(declared(&hosts, " build01 ").is_some());
     assert!(declared(&hosts, "other").is_none());
+}
+
+#[test]
+fn old_host_entry_reads_with_defaults() {
+    let text = "[[hosts]]\nname = \"a\"\nos = \"linux\"\narch = \"x86_64\"\n";
+    let cfg = AppConfig::parse(text).expect("parses");
+    let spec = &cfg.hosts[0];
+    assert_eq!(spec.reserve_bytes(), 10 << 30);
+    assert!(!spec.unprotected);
+    let back = cfg.to_toml().expect("serializes");
+    assert!(!back.contains("reserve"), "{back}");
+    assert!(!back.contains("unprotected"), "{back}");
+}
+
+#[test]
+fn a_host_keeps_its_reserve_and_unprotected_mark() {
+    let text = "[[hosts]]\nname = \"a\"\nreserve_gib = 25\nunprotected = true\n";
+    let cfg = AppConfig::parse(text).expect("parses");
+    assert_eq!(cfg.hosts[0].reserve_bytes(), 25 << 30);
+    assert!(cfg.hosts[0].unprotected);
+    assert_eq!(
+        AppConfig::parse(&cfg.to_toml().unwrap()).unwrap().hosts,
+        cfg.hosts
+    );
+}
+
+#[test]
+fn spec_for_an_undeclared_host_is_the_default() {
+    let spec = spec_for(&[], &named("x"));
+    assert_eq!(spec, HostSpec::undeclared(named("x")));
+    assert_eq!(spec.reserve_bytes(), 10 << 30);
 }
