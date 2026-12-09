@@ -365,11 +365,11 @@ impl AppConfig {
 /// **A test build never reaches the person's own root.** Every workspace has
 /// a folder of its own there, so a test that renames one or adds a project
 /// would write into the real data; a build with tests in it falls back to a
-/// scratch root per process instead.
+/// scratch root per process instead, removed when the process exits.
 pub fn config_dir() -> PathBuf {
     own_root().unwrap_or_else(|| {
         #[cfg(any(test, feature = "test-support"))]
-        return std::env::temp_dir().join(format!("onehand-test-root-{}", std::process::id()));
+        return test_root().clone();
         #[cfg(not(any(test, feature = "test-support")))]
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
@@ -397,6 +397,34 @@ pub(crate) fn projects_in(root: &Path) -> PathBuf {
 /// one folder each.
 pub(crate) fn offload_in(root: &Path) -> PathBuf {
     root.join("offload")
+}
+
+/// The scratch root of a test build: one per process, shared by its tests,
+/// so no test's end may remove it; the process's exit does.
+#[cfg(any(test, feature = "test-support"))]
+fn test_root() -> &'static PathBuf {
+    TEST_ROOT.get_or_init(|| {
+        // SAFETY: `atexit` keeps a plain function the C runtime calls once,
+        // as the process exits; `remove_test_root` takes no arguments and
+        // cannot unwind.
+        unsafe { atexit(remove_test_root) };
+        std::env::temp_dir().join(format!("onehand-test-root-{}", std::process::id()))
+    })
+}
+
+#[cfg(any(test, feature = "test-support"))]
+static TEST_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+#[cfg(any(test, feature = "test-support"))]
+extern "C" fn remove_test_root() {
+    if let Some(root) = TEST_ROOT.get() {
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+extern "C" {
+    fn atexit(run: extern "C" fn()) -> std::ffi::c_int;
 }
 
 /// `$ONEHAND_CONFIG_DIR`, when it names a root.

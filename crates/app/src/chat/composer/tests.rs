@@ -103,8 +103,7 @@ fn an_attachment_alone_is_not_an_empty_draft() {
 
 #[test]
 fn fork_draft_skips_missing_attachments() {
-    let dir = std::env::temp_dir().join(format!("onehand-fork-draft-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::shell::rig::scratch("fork-draft");
     let kept = dir.join("notes.md");
     std::fs::write(&kept, "notes").unwrap();
     let snapshot = |path: PathBuf| onehand_core::attachment::AttachmentSnapshot {

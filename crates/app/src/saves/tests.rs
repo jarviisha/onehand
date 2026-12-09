@@ -48,15 +48,14 @@ fn settle(cx: &mut VisualTestContext) {
 
 /// A path no write can land at: under a file.
 fn unwritable(name: &str) -> PathBuf {
-    let file = std::env::temp_dir().join(format!("onehand-saves-{name}-{}", std::process::id()));
+    let file = crate::shell::rig::scratch(&format!("saves-{name}")).join("file");
     std::fs::write(&file, b"").unwrap();
     file.join("onehand.toml")
 }
 
 #[gpui::test]
 fn a_written_appearance_lands_in_the_file(cx: &mut TestAppContext) {
-    let dir = std::env::temp_dir().join(format!("onehand-saves-ok-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::shell::rig::scratch("saves-ok");
     let path = dir.join("onehand.toml");
     let _ = std::fs::remove_file(&path);
     let cx = app(cx, path.clone());
@@ -152,7 +151,10 @@ fn checking(spec: &AgentSpec, cx: &mut VisualTestContext) -> Option<drive::Check
 #[gpui::test]
 fn a_probes_answer_lands_once(cx: &mut TestAppContext) {
     use onehand_core::acp::{AcpEvent, Mode};
-    let cx = app(cx, std::env::temp_dir().join("onehand-saves-probe.toml"));
+    let cx = app(
+        cx,
+        crate::shell::rig::scratch("saves-probe").join("onehand.toml"),
+    );
     let spec = AgentSpec {
         name: "probed".into(),
         ..Default::default()
@@ -202,7 +204,7 @@ fn a_probes_answer_lands_once(cx: &mut TestAppContext) {
 fn a_probe_that_never_answers_fails_after_its_wait(cx: &mut TestAppContext) {
     let cx = app(
         cx,
-        std::env::temp_dir().join("onehand-saves-probe-wait.toml"),
+        crate::shell::rig::scratch("saves-probe-wait").join("onehand.toml"),
     );
     let spec = AgentSpec {
         name: "silent".into(),

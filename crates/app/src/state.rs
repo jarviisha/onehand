@@ -85,14 +85,12 @@ impl Shared {
     /// so nothing of the person's own state is read.
     #[cfg(test)]
     pub(crate) fn for_test() -> Self {
-        let dir = std::env::temp_dir().join("onehand-test-config.toml");
-        let recents =
-            std::env::temp_dir().join(format!("onehand-test-state-{}.toml", std::process::id()));
-        let facts =
-            std::env::temp_dir().join(format!("onehand-test-facts-{}.toml", std::process::id()));
+        let dir = crate::shell::rig::scratch("test-state");
+        let recents = dir.join("state.toml");
+        let facts = dir.join("facts.toml");
         Self::with_recents(
             AppConfig::default(),
-            dir,
+            dir.join("config.toml"),
             RecentsDrive::new(Default::default(), recents, Vec::new()),
             facts,
         )

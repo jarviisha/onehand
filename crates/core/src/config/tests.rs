@@ -521,3 +521,32 @@ fn a_negative_chat_is_a_group() {
     assert!(is_group_chat("-1001"));
     assert!(!is_group_chat("42"));
 }
+
+/// A test build's scratch root is gone once its process is: this test runs
+/// itself again as a process that makes the root and says where it is.
+#[test]
+fn the_test_root_goes_with_its_process() {
+    if std::env::var_os("ONEHAND_TEST_ROOT_PROBE").is_some() {
+        std::fs::create_dir_all(config_dir().join("workspaces")).unwrap();
+        println!("root={}", config_dir().display());
+        return;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "config::tests::the_test_root_goes_with_its_process",
+            "--nocapture",
+        ])
+        .env("ONEHAND_TEST_ROOT_PROBE", "1")
+        .env_remove("ONEHAND_CONFIG_DIR")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let said = String::from_utf8_lossy(&out.stdout);
+    let root = said
+        .lines()
+        .find_map(|line| line.strip_prefix("root="))
+        .expect("the probe said its root");
+    assert!(root.contains("onehand-test-root-"), "{root}");
+    assert!(!Path::new(root).exists(), "{root} outlived its process");
+}

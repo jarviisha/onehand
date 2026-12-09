@@ -19,13 +19,7 @@ fn app(cx: &mut TestAppContext) {
 
 /// A folder of its own, named for the test, that nothing kept anything of.
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "onehand-offload-carrier-{name}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::shell::rig::scratch(&format!("offload-carrier-{name}"))
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
