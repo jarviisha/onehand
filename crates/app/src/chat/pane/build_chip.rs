@@ -2,6 +2,10 @@
 //! build, this machine or one of its build hosts, and the machine's switch
 //! for builds on hosts, which the palette's command turns too.
 //!
+//! Its menu also pins the project folder, and each worktree's row a picker
+//! of its own pins that folder: a folder pinned builds there whatever the
+//! pick.
+//!
 //! The pick is the projects' drive's; the switch and each host's standing
 //! are the route drive's, read again on every render, since a routed run
 //! refreshes the windows when it ends and when a host's standing changes.
@@ -11,9 +15,10 @@ use crate::state::Shared;
 use gpui::{AnyElement, App, BorrowAppContext as _, Context, IntoElement as _, Window};
 use onehand_core::host::route::drive::{RouteEffect, route_drive, write_switch_blocking};
 use onehand_core::host::route::{Builds, Machine, builds, routable_hosts};
-use onehand_core::project::Project;
+use onehand_core::project::{BuildPin, Project};
 use onehand_core::workspace::HostName;
 use onehand_ui::Overlays as _;
+use std::path::{Path, PathBuf};
 
 /// How many build hosts the menu lists before it says how many it left out,
 /// as Settings lists them.
@@ -42,6 +47,8 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
     };
     let id = project.id.clone();
     let more = hosts.len().saturating_sub(HOSTS_SHOWN);
+    let folder = project.path.clone();
+    let pins = pin_rows(project.build_pin.as_ref(), &hosts);
     let rows: Vec<(Option<HostName>, String)> = std::iter::once((None, "This machine".into()))
         .chain(hosts.into_iter().take(HOSTS_SHOWN).map(|host| {
             let label = host.to_string();
@@ -62,6 +69,10 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
                 );
             }
             menu = menu.cut(&onehand_ui::Cut::more(more));
+            menu = menu
+                .separator()
+                .item(crate::controls::menu_label("Project folder"));
+            menu = pin_items(menu, &id, &folder, &pins, more);
             menu.separator().item(
                 crate::controls::menu_item("Build on hosts")
                     .checked(on)
@@ -70,6 +81,115 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
         })
         .into_any_element(),
     )
+}
+
+/// A folder's pin menu: each choice, its words, and whether it stands now.
+/// A pin to a removed host stands as none of them, until another is picked.
+fn pin_rows(now: Option<&BuildPin>, hosts: &[HostName]) -> Vec<(Option<BuildPin>, String, bool)> {
+    let choices = [
+        (None, "Follow project".to_string()),
+        (Some(BuildPin::ThisMachine), "This machine".to_string()),
+    ];
+    choices
+        .into_iter()
+        .chain(hosts.iter().take(HOSTS_SHOWN).map(|host| {
+            let pin = BuildPin::Host {
+                host: host.clone(),
+                removed: false,
+            };
+            (Some(pin), host.to_string())
+        }))
+        .map(|(pin, label)| {
+            let checked = pin.as_ref() == now;
+            (pin, label, checked)
+        })
+        .collect()
+}
+
+/// `rows` into `menu`, each pinning `folder` of project `id` as it says.
+fn pin_items(
+    mut menu: onehand_ui::Menu,
+    id: &onehand_core::project::ProjectId,
+    folder: &Path,
+    rows: &[(Option<BuildPin>, String, bool)],
+    more: usize,
+) -> onehand_ui::Menu {
+    for (pin, label, checked) in rows {
+        let (id, folder, pin) = (id.clone(), folder.to_path_buf(), pin.clone());
+        menu = menu.item(
+            crate::controls::menu_item(label.clone())
+                .checked(*checked)
+                .on_click(move |_, window, cx: &mut App| {
+                    pin_folder(&id, &folder, pin.clone(), window, cx)
+                }),
+        );
+    }
+    menu.cut(&onehand_ui::Cut::more(more))
+}
+
+/// The picker on a worktree's row: where `folder` of `project` builds. None
+/// for a project with no build host a command of it can be routed to.
+pub(super) fn pin_picker(
+    project: &Project,
+    folder: &Path,
+    idx: usize,
+    cx: &mut Context<ChatPane>,
+) -> Option<AnyElement> {
+    let machine = Machine::this(&Shared::global(cx).settings.hosts);
+    let hosts = routable_hosts(project, &machine);
+    if hosts.is_empty() {
+        return None;
+    }
+    let now = project.pin_of(folder).flatten();
+    let (label, warn) = pin_label(now);
+    let size = onehand_ui::ControlSize::Short;
+    let trigger = match warn {
+        true => onehand_ui::warned_picker(("worktree-pin-trigger", idx), label, size, cx),
+        false => onehand_ui::picker(("worktree-pin-trigger", idx), label, false, size, cx),
+    };
+    let more = hosts.len().saturating_sub(HOSTS_SHOWN);
+    let rows = pin_rows(now, &hosts);
+    let (id, folder): (_, PathBuf) = (project.id.clone(), folder.to_path_buf());
+    Some(
+        crate::controls::menu_below(("worktree-pin", idx), trigger, move |mut menu, _, _| {
+            menu = menu.item(crate::controls::menu_label("Builds"));
+            pin_items(menu, &id, &folder, &rows, more)
+        })
+        .into_any_element(),
+    )
+}
+
+/// What a folder's picker reads, and whether in the warning ink.
+fn pin_label(pin: Option<&BuildPin>) -> (String, bool) {
+    match pin {
+        None => ("Builds: Follow project".to_string(), false),
+        Some(BuildPin::ThisMachine) => ("Builds: This machine".to_string(), false),
+        Some(BuildPin::Host {
+            host,
+            removed: false,
+        }) => (format!("Builds: {host}"), false),
+        Some(BuildPin::Host {
+            host,
+            removed: true,
+        }) => (format!("Builds: {host} (removed)"), true),
+    }
+}
+
+/// Pin `folder` of project `id`; a refusal said in a toast.
+fn pin_folder(
+    id: &onehand_core::project::ProjectId,
+    folder: &Path,
+    pin: Option<BuildPin>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let pinned =
+        cx.update_global::<Shared, _>(|shared, _| shared.projects.pin_folder(id, folder, pin));
+    match pinned {
+        Ok(fx) => crate::projects::carry(fx, cx),
+        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
+    }
+    cx.refresh_windows();
 }
 
 /// What the chip reads, and whether in the warning ink.
