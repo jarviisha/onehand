@@ -190,6 +190,7 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
     if !take(&routed.host, route_drive, reachable_blocking, emit) {
         return RouteEnd::Exit(1);
     }
+    let spec = crate::config::spec_for(&declared, &routed.host);
     let job = Job {
         top: &routed.top,
         within: &routed.within,
@@ -198,6 +199,8 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
         command: &routed.command,
         asked_by: AskedBy::Route,
         left_there: &routed.left_there,
+        reserve: spec.reserve_bytes(),
+        unprotected: spec.unprotected,
     };
     // The command's lines and onehand's notes both go to the one `emit`.
     let emit = RefCell::new(emit);

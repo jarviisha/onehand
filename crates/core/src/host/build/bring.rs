@@ -214,6 +214,13 @@ pub(super) fn time_here(path: &Path) -> Option<i64> {
 /// The free bytes and the mount point `df -Pk` names in `out`.
 fn room(out: &[u8]) -> Option<Room> {
     let text = String::from_utf8_lossy(out);
+    // PowerShell's answer: the free bytes alone.
+    if let Ok(free) = text.trim().parse::<u64>() {
+        return Some(Room {
+            free,
+            mount: "its drive".into(),
+        });
+    }
     let fields: Vec<&str> = text.lines().last()?.split_whitespace().collect();
     let free: u64 = fields.get(3)?.parse().ok()?;
     Some(Room {
@@ -238,6 +245,23 @@ pub(super) fn full(host: &str, df: &[u8]) -> Option<String> {
         size_label(room.free),
         room.mount
     ))
+}
+
+/// Why a build is refused on `host`, from what `df` said of its disk: under
+/// `reserve` bytes free, or nothing read.
+pub(super) fn under_reserve(host: &str, df: &[u8], reserve: u64) -> Option<String> {
+    let Some(room) = room(df) else {
+        return Some(format!(
+            "{host} did not say how much room it has; nothing was built"
+        ));
+    };
+    (room.free < reserve).then(|| {
+        format!(
+            "{host} has {} free, under the {} it keeps free; nothing was built",
+            size_label(room.free),
+            size_label(reserve)
+        )
+    })
 }
 
 /// Refuse what `host` sends, `size` bytes, when the disk holding `at` has

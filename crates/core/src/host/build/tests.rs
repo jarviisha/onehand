@@ -91,6 +91,8 @@ fn build(
         command,
         asked_by: AskedBy::Person,
         left_there: &[],
+        reserve: 0,
+        unprotected: false,
     };
     let built = build_in(
         &job,
@@ -451,6 +453,8 @@ fn a_stopped_build_ends_and_says_no_exit() {
             command: "sleep 30",
             asked_by: AskedBy::Person,
             left_there: &[],
+            reserve: 0,
+            unprotected: false,
         };
         build_in(&job, &home.0, "laptop", &mut |_| {}, &mut |_| {}, &cancel)
     });
@@ -499,6 +503,8 @@ fn routed_leaving(
         command,
         asked_by,
         left_there,
+        reserve: 0,
+        unprotected: false,
     };
     let built = build_in(
         &job,
@@ -1556,3 +1562,4 @@ fn a_stop_with_the_lines_held_full_ends_at_once() {
 }
 
 mod lock;
+mod reserve;

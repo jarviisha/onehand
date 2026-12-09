@@ -247,6 +247,19 @@ impl Shell {
 
     /// What `df` says of the disk holding `dir`, or of the home when the
     /// folder is not there yet. `None` for `cmd.exe`.
+    /// How much room the disk `dir` is on has: `df -Pk` on a POSIX host
+    /// (of the home, while `dir` is not made yet), the free bytes of the
+    /// current drive alone on Windows.
+    pub(crate) fn free(self, dir: &str) -> Result<String, String> {
+        Ok(match self {
+            Self::Posix => format!("df -Pk {} 2>/dev/null || df -Pk .", self.word(dir)?),
+            Self::Cmd => {
+                "powershell -NoProfile -Command \"(Get-PSDrive -Name (Get-Location).Drive.Name).Free\""
+                    .to_string()
+            }
+        })
+    }
+
     pub(crate) fn room(self, dir: &str) -> Option<String> {
         match self {
             Self::Posix => Some(format!(

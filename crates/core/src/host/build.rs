@@ -83,6 +83,11 @@ pub struct Job<'a> {
     /// For a routed command that names no artifacts, those its build host's
     /// entry names: said, when the run writes them, as left on the host.
     pub left_there: &'a [PathBuf],
+    /// What the build keeps free on the host's disk, in bytes: under it,
+    /// nothing is sent and a running command is stopped.
+    pub reserve: u64,
+    /// The host builds with no limit on builds at once, even with no `flock`.
+    pub unprotected: bool,
 }
 
 /// Who asked for a build, which says how it runs.
@@ -204,8 +209,9 @@ fn build_in(
         },
     };
     refuse_unfit(job.top)?;
-    let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
     let place = Place::of(host, &job.os, &host_dir(laptop, job.top), local_home);
+    place.keeps(job.reserve)?;
+    let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
 
     place.receive(job.top, &snapshot)?;
     let (exit, hint) = place.run(job, &snapshot, line, told, cancel)?;
@@ -281,6 +287,17 @@ impl<'a> Place<'a> {
     fn full(&self) -> Option<String> {
         let df = self.ask(&self.shell.room(&self.dir)?).ok()?;
         bring::full(&self.host.0, &df.stdout)
+    }
+
+    /// Refuse a build the host's disk has no room for: under `reserve`
+    /// bytes free, or a free space it did not say. Asked before anything is
+    /// sent.
+    fn keeps(&self, reserve: u64) -> Result<(), String> {
+        let out = self.ask(&self.shell.free(&self.dir)?)?;
+        match bring::under_reserve(&self.host.0, &out.stdout, reserve) {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
     }
 
     /// `script` as the host is to run it.
