@@ -15,8 +15,8 @@ fn project() -> Project {
     p
 }
 
-fn found(p: Project) -> Result<Found, String> {
-    Ok(Found {
+fn found(p: Project) -> Lookup {
+    Lookup::Found(Found {
         project: p,
         top: "/p".into(),
         within: "crates/a".into(),
@@ -45,7 +45,7 @@ fn mac() -> Machine<'static> {
     }
 }
 
-fn here(found: Result<Found, String>) -> bool {
+fn here(found: Lookup) -> bool {
     matches!(
         decide(found, true, &linux(&[]), &ask(&["build"])),
         Decision::Here { settled: false }
@@ -54,7 +54,25 @@ fn here(found: Result<Found, String>) -> bool {
 
 #[test]
 fn here_without_a_project() {
-    assert!(here(Err("no".into())));
+    assert!(here(Lookup::NotKept));
+}
+
+fn refused(found: Lookup, machine: &Machine) -> Option<String> {
+    match decide(found, true, machine, &ask(&["build"])) {
+        Decision::Refused(why) => Some(why),
+        _ => None,
+    }
+}
+
+#[test]
+fn unreadable_project_file_refuses() {
+    let why = refused(
+        Lookup::Unknown("bad.toml: expected `=`".into()),
+        &linux(&[]),
+    )
+    .unwrap();
+    assert!(why.contains("bad.toml"), "{why}");
+    assert!(why.contains("nothing was built"), "{why}");
 }
 
 #[test]
@@ -90,10 +108,11 @@ fn here_for_an_offloaded_project() {
 }
 
 #[test]
-fn here_when_the_pick_is_no_longer_a_build_host() {
+fn pick_no_longer_a_build_host_refuses() {
     let mut p = project();
     p.builds.clear();
-    assert!(here(found(p)));
+    let why = refused(found(p), &linux(&[])).unwrap();
+    assert!(why.contains("100-52"), "{why}");
 }
 
 #[test]
@@ -103,14 +122,14 @@ fn here_when_no_route_matches() {
 }
 
 #[test]
-fn here_for_a_windows_host() {
+fn pick_naming_a_windows_host_refuses() {
     let declared = [HostSpec {
         name: HostName("100-52".into()),
         os: HostOs::Windows,
         arch: "x86_64".into(),
     }];
-    let d = decide(found(project()), true, &linux(&declared), &ask(&["build"]));
-    assert!(matches!(d, Decision::Here { settled: false }));
+    let why = refused(found(project()), &linux(&declared)).unwrap();
+    assert!(why.contains("100-52"), "{why}");
 }
 
 #[test]
@@ -219,8 +238,28 @@ fn a_command_named_by_its_path_would_have_gone_where_its_route_goes() {
     assert_eq!(would(found(project()), true, None), host);
     assert_eq!(would(found(project()), true, Some(&fmt)), None);
     assert_eq!(would(found(project()), false, Some(&build)), None);
-    assert_eq!(would(Err("no".into()), true, Some(&build)), None);
+    assert_eq!(would(Lookup::NotKept, true, Some(&build)), None);
+    assert_eq!(would(Lookup::Unknown("x".into()), true, Some(&build)), None);
     let mut unpicked = project();
     unpicked.builds_on = None;
     assert_eq!(would(found(unpicked), true, None), None);
+}
+
+#[test]
+fn unmatched_command_runs_here_whatever_the_pick() {
+    let mut p = project();
+    p.builds.clear();
+    let d = decide(found(p), true, &linux(&[]), &ask(&["fmt"]));
+    assert!(matches!(d, Decision::Here { settled: false }));
+}
+
+#[test]
+fn builds_says_an_unroutable_pick_is_refused() {
+    let on = route_drive_in("refused", true);
+    let mut p = project();
+    p.builds.clear();
+    assert_eq!(
+        builds(&p, &on, &linux(&[])),
+        Builds::Unroutable(HostName("100-52".into()))
+    );
 }

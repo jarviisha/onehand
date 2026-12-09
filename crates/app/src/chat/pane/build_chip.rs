@@ -78,9 +78,8 @@ fn chip_label(now: &Builds) -> (String, bool) {
         Builds::Here => ("Builds: This machine".to_string(), false),
         Builds::On(host) => (format!("Builds: {host}"), false),
         Builds::HostsOff => ("Builds: This machine (hosts off)".to_string(), false),
-        Builds::NotAnswering(host) => {
-            (format!("Builds: This machine ({host} not answering)"), true)
-        }
+        Builds::NotAnswering(host) => (format!("Builds: {host} (not answering)"), true),
+        Builds::Unroutable(host) => (format!("Builds: {host} (cannot reach)"), true),
     }
 }
 

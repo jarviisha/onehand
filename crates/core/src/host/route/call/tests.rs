@@ -164,7 +164,7 @@ fn where_a_run_goes_is_said_after_the_host_answers() {
     // One that answers says nothing yet: the build says when it runs.
     for (answers, said) in [
         (true, None),
-        (false, Some("h did not answer; building here")),
+        (false, Some("h did not answer; nothing was built. Ask the person to bring it back or pick another build host")),
     ] {
         let drive = drive_in(&format!("take-{answers}"));
         let mut notes = Vec::new();
@@ -201,7 +201,7 @@ fn a_host_just_down_is_not_asked() {
         },
     );
     assert!(!took);
-    assert_eq!(notes, ["h did not answer; building here"]);
+    assert_eq!(notes, ["h did not answer; nothing was built. Ask the person to bring it back or pick another build host"]);
 }
 
 /// A command's line too long for the socket goes as several, each under
