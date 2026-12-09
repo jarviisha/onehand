@@ -40,6 +40,7 @@ fn missing_real_program_exits_127() {
         true,
         Some(&path),
         &root.join("shim"),
+        &|| unreachable!("settled here: never decided"),
     );
     assert_eq!(code, 127);
 }
@@ -64,10 +65,8 @@ fn shims_are_written_and_pruned() {
         format!(
             "#!/bin/sh\n\
              [ -x '/opt/onehand' ] && exec '/opt/onehand' --route '/run/onehand.sock' '{d}' cargo \"$@\"\n\
-             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone; cargo runs on this machine, whatever its project routes\" >&2\n\
-             set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = '{d}' ] || p=${{p:+$p:}}$d; done; \
-             unset IFS; set +f; PATH=$p; export PATH\n\
-             exec cargo \"$@\"\n",
+             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone; restart onehand. Nothing was built\" >&2\n\
+             exit 1\n",
             d = dir.display()
         )
     );
@@ -123,6 +122,7 @@ fn a_shim_never_runs_itself() {
         true,
         Some(&path),
         &shim,
+        &|| unreachable!("settled here: never decided"),
     );
     assert_eq!(code, 127);
 }
@@ -148,10 +148,10 @@ fn an_agent_path_leads_with_the_shims() {
     assert_eq!(agent_path(Path::new("/s"), None), OsString::from("/s"));
 }
 
-/// A shim whose onehand is gone, its file replaced by a newer build or
-/// removed, runs the real program, never itself, and says so.
+/// A shim whose onehand is gone, its file removed, runs nothing: it cannot
+/// tell whether the folder routes the program, and says what to do.
 #[test]
-fn a_shim_without_its_onehand_runs_the_real_program() {
+fn a_shim_without_its_onehand_runs_nothing() {
     let root = scratch("orphan");
     let (shims, real) = (root.join("route-shims"), root.join("real"));
     std::fs::create_dir_all(&real).unwrap();
@@ -170,16 +170,63 @@ fn a_shim_without_its_onehand_runs_the_real_program() {
         .env("PATH", path)
         .output()
         .unwrap();
-    assert_eq!(ran.status.code(), Some(7));
-    // Never in silence: the build did not go where the project sends it.
+    assert_eq!(ran.status.code(), Some(1));
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains(&format!(
-            "onehand: {} is gone; {program} runs on this machine",
+            "onehand: {} is gone; restart onehand. Nothing was built",
             gone.display()
         )),
         "{said}"
     );
+}
+
+/// `route_in`, onehand unreachable at `socket`, the offline decision
+/// `offline`: the exit code. The program is found nowhere, so running it
+/// here is exit 127 rather than this test process replaced by it.
+fn unreached(name: &str, socket: &Path, offline: &dyn Fn() -> Decision) -> i32 {
+    let root = scratch(name);
+    let path = std::env::join_paths([root.join("nothing")]).unwrap();
+    let program = "onehand-no-such-program";
+    route_in(
+        socket,
+        program,
+        &[],
+        false,
+        Some(&path),
+        &root.join("shim"),
+        offline,
+    )
+}
+
+fn routed() -> Decision {
+    Decision::Refused("x builds on vps; nothing was built".into())
+}
+
+#[test]
+fn shim_unreached_runs_here_when_not_routed() {
+    let code = unreached("unreached-here", Path::new("/nonexistent.sock"), &|| {
+        Decision::Here { settled: false }
+    });
+    // Tried here: not found, rather than refused.
+    assert_eq!(code, 127);
+}
+
+#[test]
+fn shim_unreached_refuses_when_routed() {
+    assert_eq!(
+        unreached("unreached-routed", Path::new("/nonexistent.sock"), &routed),
+        1
+    );
+}
+
+#[test]
+fn shim_blocked_refuses_when_routed() {
+    let root = scratch("blocked");
+    let socket = root.join("s.sock");
+    let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert_eq!(unreached("blocked-routed", &socket, &routed), 1);
 }
 
 #[test]
