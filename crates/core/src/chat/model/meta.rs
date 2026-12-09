@@ -257,7 +257,6 @@ impl Chat {
     /// The mode and config picks this conversation is currently on.
     pub(super) fn prefs(&self) -> Prefs {
         Prefs {
-            mode: None,
             config: self
                 .config_options
                 .iter()
@@ -283,18 +282,6 @@ impl Chat {
     pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
         self.permissions = prefs.permissions;
         self.plan = prefs.plan;
-        // An earlier build kept the agent's own mode, not a level: read where
-        // no level was set.
-        match prefs.mode.as_deref().map(crate::config::read_mode_id) {
-            Some(crate::config::ModeId::Level(level))
-                if prefs.permissions == super::Permissions::Manual =>
-            {
-                self.permissions = level;
-            }
-            Some(crate::config::ModeId::Level(_)) => {}
-            Some(crate::config::ModeId::Plan) => self.plan = true,
-            Some(crate::config::ModeId::Raw(_)) | None => {}
-        }
         self.continued = prefs.continued.clone();
     }
 

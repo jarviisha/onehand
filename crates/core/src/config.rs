@@ -23,8 +23,8 @@ pub mod drive;
 pub mod recents;
 pub use agent::{
     agent_or_first, default_adapter_args, find_command, join_args, look_blocking, on_machine,
-    read_mode_id, split_args, take_mode_id, AgentEdit, AgentSpec, Launch, ModeId, Native,
-    PlanSwitch, Preset, PresetId, PresetInfo, Runs, DEFAULT_ACP_ADAPTER,
+    split_args, AgentEdit, AgentSpec, Launch, Native, PlanSwitch, Preset, PresetId, PresetInfo,
+    Runs, DEFAULT_ACP_ADAPTER,
 };
 pub(crate) use agent::{default_agents, found_agents, look_key};
 
@@ -58,7 +58,7 @@ pub fn mode_set(mode: &str) -> Option<String> {
 /// permission levels to; none for an agent no preset describes.
 pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {
     agent_or_first(agents, Some(agent))
-        .and_then(AgentSpec::claude_or_preset)
+        .and_then(AgentSpec::preset)
         .map(|preset| &preset.info().native)
 }
 
@@ -244,18 +244,10 @@ impl AppConfig {
     }
 
     /// Bring a config read from disk up to what this build writes. Idempotent,
-    /// and run on every read, so the list in memory is the list a save writes.
-    ///
-    /// - The old Claude default, written out in full by earlier builds (alone
-    ///   or behind `env VAR=value`), becomes the preset — **only when `claude`
-    ///   is on `path`**: that entry ran the agent bundled in its adapter, and
-    ///   the preset runs the machine's, so without one it would stop working.
-    /// - A preset with no name takes its own; a name already taken gets a
-    ///   number, so every entry stays and a name finds one agent.
-    pub(crate) fn settle(&mut self, path: Option<&std::ffi::OsStr>) {
-        if find_command(Preset::ClaudeCode.info().binary, path, None).is_some() {
-            agent::migrate(&mut self.agents);
-        }
+    /// and run on every read, so the list in memory is the list a save writes:
+    /// a preset with no name takes its own; a name already taken gets a
+    /// number, so every entry stays and a name finds one agent.
+    pub(crate) fn settle(&mut self) {
         agent::name_uniquely(&mut self.agents);
     }
 
@@ -303,7 +295,7 @@ impl AppConfig {
         if !names_agents {
             cfg.agents = found_agents(path);
         }
-        cfg.settle(path);
+        cfg.settle();
         Ok(cfg)
     }
 

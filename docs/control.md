@@ -240,8 +240,8 @@ none of this holds for it. An outside program is never offered `open_worker`.
   names them). `activity: none reported` is enough to send the next turn, never proof it stopped;
   `held by` is kept across a restart of the agent and of the app.
 
-  An earlier build's handle (`<run>-<uid>`) is refused as an earlier run's. Anything not the
-  caller's own worker gets the same refusal, so a lead learns nothing of others' sessions.
+  Anything not a minted handle of the caller's own worker gets the same refusal, so a lead learns
+  nothing of others' sessions.
 - **`send_prompt`**, checked in order: refused once the person holds the worker; the same turn and
   text again answers `turn <n> already sent` and sends nothing; the same turn with other text, or
   a lower turn, is refused; then, while a turn runs, refused unless `when` is `queue` or `steer`;

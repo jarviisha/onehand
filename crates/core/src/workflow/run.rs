@@ -260,14 +260,13 @@ pub struct ApprovalAt {
 }
 
 /// Why a command step's visit ended when its command passed, and when it
-/// failed: what tells, in a run from before a visit kept its command's
-/// result, a command that came out from one cut off while it ran.
+/// failed.
 pub(crate) const COMMAND_PASSED: &str = "the command passed";
 pub(crate) const COMMAND_FAILED: &str = "the command failed";
 
 /// Why a forge step's visit ended when the forge did what it asked: on a
-/// pull request step, what tells a run from before the pull request was
-/// kept that it opened one.
+/// pull request step, what tells that it opened one whose pull request was
+/// not read back.
 pub(crate) const FORGE_DONE: &str = "done on the forge";
 
 /// How many transitions a run's history keeps, newest last.

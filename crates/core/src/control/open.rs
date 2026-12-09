@@ -142,11 +142,8 @@ pub(crate) fn worker_branch() -> String {
     format!("onehand/worker-{}", &minted[STABLE.len()..STABLE.len() + 8])
 }
 
-/// What `text` names, `run` being this run of the app. A handle in the
-/// shape earlier builds gave, a run and a uid, is refused as an earlier
-/// run's: uids count from 1 again in every run, so its number may belong to
-/// another session now.
-pub(crate) fn parse_handle(text: &str, run: &str) -> Result<Handle, String> {
+/// What `text` names: a minted handle, or nothing.
+pub(crate) fn parse_handle(text: &str) -> Result<Handle, String> {
     let text = text.trim();
     let minted = text
         .strip_prefix(STABLE)
@@ -154,16 +151,7 @@ pub(crate) fn parse_handle(text: &str, run: &str) -> Result<Handle, String> {
     if minted {
         return Ok(Handle::Stable(text.to_string()));
     }
-    let refused = || format!("{text} is not a session's handle");
-    let (from, uid) = text.rsplit_once('-').ok_or_else(refused)?;
-    uid.parse::<u64>().map_err(|_| refused())?;
-    // Only something shaped like a run's id is called an earlier run's.
-    if from.len() != run.len() || !from.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err(refused());
-    }
-    Err(format!(
-        "{text} is from an earlier run of onehand; its worker is gone"
-    ))
+    Err(format!("{text} is not a session's handle"))
 }
 
 #[cfg(test)]

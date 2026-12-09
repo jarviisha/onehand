@@ -11,26 +11,6 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A turn's failure as a build before it had a level of its own wrote it: an
-/// error reading `Error: `, which is how that build said every error a prompt
-/// was answered with. The resume fallback it said the same way failed no turn.
-/// shortcut: an error that build wrote answering a Stop reads as failed too,
-/// which the next prompt answers; drop this once those archives are gone.
-fn legacy_failed(text: &str, level: NoticeLevel) -> NoticeLevel {
-    match level {
-        NoticeLevel::Error
-            if text.starts_with("Error: ") && !text.starts_with("Error: session/load failed") =>
-        {
-            NoticeLevel::Failed
-        }
-        NoticeLevel::Info
-        | NoticeLevel::Error
-        | NoticeLevel::Failed
-        | NoticeLevel::Stopped
-        | NoticeLevel::CutShort(_) => level,
-    }
-}
-
 /// One line of `items.jsonl`.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -187,7 +167,7 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             detail,
         } => ChatItem::Notice {
             text: text.clone(),
-            level: legacy_failed(text, NoticeLevel::parse(level)),
+            level: NoticeLevel::parse(level),
             detail: detail.clone(),
         },
         Line::Subagent {

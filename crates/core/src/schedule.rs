@@ -515,14 +515,9 @@ pub fn load_blocking(path: &Path) -> Result<Vec<Schedule>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(format!("{} could not be read: {e}", path.display())),
     };
-    let mut all = toml::from_str::<File>(&text)
+    toml::from_str::<File>(&text)
         .map(|file| file.schedule)
-        .map_err(|e| format!("{} won't parse: {e}", path.display()))?;
-    // An earlier build named the agent's own mode where a level now goes.
-    for s in &mut all {
-        crate::config::take_mode_id(&mut s.mode, &mut s.permissions, &mut s.plan);
-    }
-    Ok(all)
+        .map_err(|e| format!("{} won't parse: {e}", path.display()))
 }
 
 /// Write `all` to `path`, whole, in one rename. Blocking.

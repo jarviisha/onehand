@@ -790,15 +790,6 @@ pub(crate) struct Said {
     pub(crate) tail: Option<String>,
 }
 
-/// This run of the app, as handles of earlier builds named it: a handle in
-/// that shape is told apart by its length, and refused. Never written
-/// anywhere.
-pub(crate) fn this_run() -> String {
-    static RUN: std::sync::LazyLock<String> =
-        std::sync::LazyLock::new(|| super::new_token()[..8].to_string());
-    RUN.clone()
-}
-
 mod opening;
 mod queued;
 mod relations;

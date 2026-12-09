@@ -74,10 +74,9 @@ env = { SOME_VAR = "x" }
   build of onehand* with only *Delete…*, and it refuses to start. A save keeps its id and the fields
   this build knows; a key only the newer build knows is lost. With no `name` it is called, and
   saved, by its id.
-- **Settled on every read, and a save writes the settled list** (`AppConfig::settle`): the old
-  written-out Claude default becomes `preset = "claude-code"`, its `env` and name kept, only when
-  `claude` is on `PATH`; a preset with no name takes its shown name, a taken name gets ` (2)`,
-  ` (3)`…; an `[unattended]` table from an earlier build is ignored and dropped at the next save.
+- **Settled on every read, and a save writes the settled list** (`AppConfig::settle`): a preset
+  with no name takes its shown name, a taken name gets ` (2)`, ` (3)`…. An entry written out in
+  full stays the person's own, whatever it runs, and has no preset's modes.
 
 **What each agent offered** (its modes, config groups with their values in force, `/` commands) is
 kept by agent name in `agents-seen.toml` in the config directory, updated whenever it changes, so

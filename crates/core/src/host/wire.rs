@@ -69,11 +69,6 @@ impl fmt::Display for Build {
     }
 }
 
-/// What a `Hello` from a laptop too old to say `take` means: it takes the host.
-fn yes() -> bool {
-    true
-}
-
 /// What the laptop sends, one per line.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Question {
@@ -90,7 +85,6 @@ pub enum Call {
     /// run, so an attach it lost but the host has yet to see go is its own.
     Hello {
         build: Build,
-        #[serde(default = "yes")]
         take: bool,
         #[serde(default)]
         laptop: Option<String>,

@@ -429,8 +429,8 @@ impl WorkflowDraft {
         let misses = misses
             .parse()
             .map_err(|_| format!("the misses allowed, `{misses}`, is not a whole number"))?;
-        let mut template = Template {
-            schema_version: 1,
+        Ok(Template {
+            schema_version: onehand_core::workflow::SCHEMA_VERSION,
             id: self.original.id.clone(),
             version: self.original.version,
             name: self.name.value(cx).trim().to_string(),
@@ -439,9 +439,7 @@ impl WorkflowDraft {
             misses,
             timeout: self.timeout.value(cx).trim().to_string(),
             steps: self.steps.iter().map(|step| step.to_spec(cx)).collect(),
-        };
-        template.schema_version = template.schema_version_needed();
-        Ok(template)
+        })
     }
 
     /// Everything that keeps the form from being saved, each with the step
@@ -491,9 +489,14 @@ impl WorkflowDraft {
             .collect()
     }
 
-    /// Whether the form holds something not yet saved.
+    /// Whether the form holds something not yet saved. The schema it would
+    /// be saved at is not something the person changed.
     pub fn dirty(&self, cx: &App) -> bool {
-        self.to_template(cx).ok().as_ref() != Some(&self.original)
+        let original = Template {
+            schema_version: onehand_core::workflow::SCHEMA_VERSION,
+            ..self.original.clone()
+        };
+        self.to_template(cx).ok().as_ref() != Some(&original)
     }
 
     /// Add a step of `kind` at the end, with an id no other step has.

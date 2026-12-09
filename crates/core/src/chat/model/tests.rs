@@ -1618,7 +1618,7 @@ fn resuming_adopts_transcript_title_prefs_and_date() {
         title: Some("Ship the parser".into()),
         updated: 1_700_000_000,
         prefs: Prefs {
-            mode: Some("plan".into()),
+            plan: true,
             config: vec![ConfigPick {
                 id: "effort".into(),
                 value: "high".into(),
@@ -1633,10 +1633,7 @@ fn resuming_adopts_transcript_title_prefs_and_date() {
 
     assert_eq!(chat.session_id.as_deref(), Some("sess-9"));
     assert_eq!(chat.custom_title.as_deref(), Some("Ship the parser"));
-    assert!(
-        chat.plan(),
-        "an earlier build's plan mode resumes as the plan"
-    );
+    assert!(chat.plan(), "the plan resumes");
     assert_eq!(
         chat.pending_config,
         vec![("effort".to_string(), "high".to_string())]

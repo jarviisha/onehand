@@ -23,8 +23,8 @@ use super::super::workers::Cut;
 use super::super::workers::{offered, whose, Whose};
 use super::super::workers::{Relation, Target};
 use super::{
-    this_run, Begun, CloseAsks, Closed, ControlDrive, Effect, Found, Open, Pending, Phase,
-    ResumeRefused, Worker, KEPT_CLOSED,
+    Begun, CloseAsks, Closed, ControlDrive, Effect, Found, Open, Pending, Phase, ResumeRefused,
+    Worker, KEPT_CLOSED,
 };
 use crate::chat::drive::{Closing, Intake};
 use std::path::PathBuf;
@@ -217,7 +217,7 @@ impl ControlDrive {
         handle: &str,
         open: impl Fn(u64) -> bool,
     ) -> Result<Found, String> {
-        let Handle::Stable(stable) = parse_handle(handle, &this_run())?;
+        let Handle::Stable(stable) = parse_handle(handle)?;
         let (uid, whose) = match self.uid_of(&stable) {
             Some(uid) => (uid, whose(self.workers.get(&uid), None, caller, open(uid))),
             None => {

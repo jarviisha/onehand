@@ -137,62 +137,6 @@ fn worker_mode(agents: &[AgentSpec], agent: &str) -> Option<&'static str> {
 }
 
 #[test]
-fn the_old_default_becomes_the_preset_where_claude_is_installed() {
-    let dir = bin_dir("settle-migrates", Some("claude"));
-    let mut cfg = AppConfig::default();
-    cfg.settle(Some(dir.as_os_str()));
-    assert_eq!(cfg.agents[0].preset(), Some(Preset::ClaudeCode));
-    assert_eq!(cfg.agents[0].name, "Claude Code");
-    assert!(cfg.agents[0].command.is_empty() && cfg.agents[0].args.is_empty());
-}
-
-#[test]
-fn the_old_default_stays_declared_without_claude() {
-    let empty = bin_dir("settle-no-claude", None);
-    let mut cfg = AppConfig::default();
-    cfg.settle(Some(empty.as_os_str()));
-    assert_eq!(cfg.agents, default_agents());
-}
-
-#[test]
-fn the_env_form_keeps_values_whole() {
-    let dir = bin_dir("settle-env-form", Some("claude"));
-    let mut cfg = AppConfig::default();
-    let mut args = vec![
-        "CLAUDE_CONFIG_DIR=/home/me/.claude acc2".to_string(),
-        "X=a=b".into(),
-        "npx".into(),
-    ];
-    args.extend(default_adapter_args());
-    cfg.agents = vec![AgentSpec {
-        name: "Claude Code (acc2)".into(),
-        command: "env".into(),
-        args,
-        ..Default::default()
-    }];
-    cfg.settle(Some(dir.as_os_str()));
-    let spec = &cfg.agents[0];
-    assert_eq!(spec.preset(), Some(Preset::ClaudeCode));
-    assert_eq!(spec.name, "Claude Code (acc2)");
-    assert!(spec.command.is_empty() && spec.args.is_empty());
-    assert_eq!(
-        spec.env.get("CLAUDE_CONFIG_DIR").map(String::as_str),
-        Some("/home/me/.claude acc2")
-    );
-    assert_eq!(spec.env.get("X").map(String::as_str), Some("a=b"));
-}
-
-#[test]
-fn an_edited_entry_is_left_as_written() {
-    let dir = bin_dir("settle-edited", Some("claude"));
-    let mut cfg = AppConfig::default();
-    cfg.agents[0].args.push("--verbose".into());
-    let before = cfg.agents.clone();
-    cfg.settle(Some(dir.as_os_str()));
-    assert_eq!(cfg.agents, before);
-}
-
-#[test]
 fn duplicate_names_are_numbered_not_dropped() {
     let mut cfg = AppConfig::default();
     let one = |name: &str| AgentSpec {
@@ -201,7 +145,7 @@ fn duplicate_names_are_numbered_not_dropped() {
         ..Default::default()
     };
     cfg.agents = vec![one("A"), one("A"), one("A (2)"), one("A")];
-    cfg.settle(None);
+    cfg.settle();
     let names: Vec<_> = cfg.agents.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(names, ["A", "A (3)", "A (2)", "A (4)"]);
 }
@@ -215,25 +159,46 @@ fn a_nameless_preset_takes_its_shown_name() {
         }],
         ..Default::default()
     };
-    cfg.settle(None);
+    cfg.settle();
     assert_eq!(cfg.agents[0].name, "Codex");
 }
 
-/// The old Claude default left declared, for want of `claude` on `PATH`, is
-/// still Claude, and still needs the mode it always ran in.
+/// The built-in default is the Claude preset, its modes Claude's.
 #[test]
-fn the_old_default_left_declared_runs_in_accept_edits() {
+fn the_default_is_the_claude_preset() {
     let agents = default_agents();
+    assert_eq!(agents[0].preset(), Some(Preset::ClaudeCode));
+    assert_eq!(agents[0].name, "Claude Code");
     assert_eq!(worker_mode(&agents, &agents[0].name), Some("acceptEdits"));
+}
+
+/// An entry written out in full is the person's own, whatever it runs: it is
+/// never made a preset.
+#[test]
+fn a_declared_entry_stays_declared() {
+    let mut args = vec!["X=1".to_string(), "npx".into()];
+    args.extend(default_adapter_args());
+    let declared = AgentSpec {
+        name: "Mine".into(),
+        command: "env".into(),
+        args,
+        ..Default::default()
+    };
+    let mut cfg = AppConfig {
+        agents: vec![declared.clone()],
+        ..Default::default()
+    };
+    cfg.settle();
+    assert_eq!(cfg.agents, [declared]);
+    assert_eq!(native_of(&cfg.agents, "Mine"), None);
 }
 
 #[test]
 fn settling_twice_changes_nothing_more() {
-    let dir = bin_dir("settle-twice", Some("claude"));
     let mut cfg = AppConfig::default();
-    cfg.settle(Some(dir.as_os_str()));
+    cfg.settle();
     let once = cfg.clone();
-    cfg.settle(Some(dir.as_os_str()));
+    cfg.settle();
     assert_eq!(cfg, once);
 }
 
@@ -356,14 +321,6 @@ fn the_login_hint_names_the_entrys_account() {
         ..Default::default()
     };
     assert_eq!(gemini.login_hint(), None);
-}
-
-/// The old Claude default is left declared only where `claude` is missing,
-/// so a command that needs it is no help there.
-#[test]
-fn the_old_default_left_declared_has_no_login_command() {
-    let spec = default_agents().remove(0);
-    assert_eq!(spec.login_hint(), None);
 }
 
 /// The command is pasted into a shell, so a directory with a space in it is
@@ -623,23 +580,4 @@ fn every_preset_maps_manual_and_its_known_levels() {
         copilot.mode(Permissions::Manual),
         Some("https://agentclientprotocol.com/protocol/session-modes#agent")
     );
-}
-
-#[test]
-fn an_old_mode_id_reads_as_a_level_plan_or_raw() {
-    use crate::chat::Permissions;
-    assert_eq!(
-        read_mode_id("workspace-write"),
-        ModeId::Level(Permissions::AllowEdits)
-    );
-    assert_eq!(
-        read_mode_id("acceptEdits"),
-        ModeId::Level(Permissions::AllowEdits)
-    );
-    assert_eq!(read_mode_id("plan"), ModeId::Plan);
-    assert_eq!(
-        read_mode_id("https://agentclientprotocol.com/protocol/session-modes#plan"),
-        ModeId::Plan
-    );
-    assert_eq!(read_mode_id("code"), ModeId::Raw("code".into()));
 }

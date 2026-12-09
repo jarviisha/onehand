@@ -267,7 +267,10 @@ fn a_drafts_step_agent_round_trips(cx: &mut gpui::TestAppContext) {
 fn choosing_the_runs_agent_writes_no_key(cx: &mut gpui::TestAppContext) {
     let template = saved(Some("Codex"), Some(None), cx);
     assert_eq!(template.steps[0].agent(), None);
-    assert_eq!(template.schema_version, 1);
+    assert_eq!(
+        template.schema_version,
+        onehand_core::workflow::SCHEMA_VERSION
+    );
 }
 
 #[gpui::test]
@@ -381,7 +384,10 @@ fn a_drafts_limit_round_trips(cx: &mut gpui::TestAppContext) {
 fn an_empty_limit_writes_no_key(cx: &mut gpui::TestAppContext) {
     let template = saved_limit(Some(2), Some(""), cx);
     assert_eq!(template.steps[0].limit, None);
-    assert_eq!(template.schema_version, 1);
+    assert_eq!(
+        template.schema_version,
+        onehand_core::workflow::SCHEMA_VERSION
+    );
 }
 
 #[gpui::test]
