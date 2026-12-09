@@ -11,6 +11,7 @@ fn wt(path: &str) -> Worktree {
         from: None,
         made_by: MadeBy::Added,
         offload: None,
+        build_pin: None,
     }
 }
 
@@ -25,6 +26,7 @@ fn a_project_round_trips_through_its_file() {
         from: Some("main".into()),
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     save_to(&p, &dir).unwrap();
     assert!(matches!(load_from(&dir), ProjectLoad::Found(back) if *back == p));

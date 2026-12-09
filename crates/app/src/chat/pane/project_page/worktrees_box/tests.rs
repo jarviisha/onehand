@@ -15,6 +15,7 @@ fn project() -> Project {
             from: None,
             made_by: MadeBy::Split,
             offload: None,
+            build_pin: None,
         });
     }
     p
@@ -161,6 +162,7 @@ fn a_worktree_removed_outside_reads_missing_after_a_git_read(cx: &mut gpui::Test
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     rig::keep_projects(handle, &shell, vec![project], cx);
     let at = main.clone();

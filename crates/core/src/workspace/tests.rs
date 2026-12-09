@@ -915,6 +915,7 @@ fn worktree(path: &str) -> crate::project::Worktree {
         from: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     }
 }
 

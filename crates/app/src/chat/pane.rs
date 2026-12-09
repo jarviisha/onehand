@@ -25,6 +25,7 @@ use std::collections::HashMap;
 mod body;
 mod bridge;
 mod build_chip;
+use build_chip::pin_picker;
 pub(crate) use build_chip::toggle_host_builds;
 mod events;
 mod float;

@@ -295,3 +295,146 @@ fn a_routed_command_run_here_holds_its_folder() {
         None
     );
 }
+
+// A folder's pin, ahead of the project's pick.
+
+fn found_at(p: Project, top: &str) -> Lookup {
+    Lookup::Found(Box::new(Found {
+        project: p,
+        top: top.into(),
+        within: "".into(),
+    }))
+}
+
+fn with_worktree(mut p: Project, pin: Option<crate::project::BuildPin>) -> Project {
+    p.builds.push(BuildHost {
+        host: HostName("vps2".into()),
+        artifacts: vec![],
+        into: None,
+    });
+    p.worktrees.push(crate::project::Worktree {
+        path: "/p-w".into(),
+        branch: "w".into(),
+        from: None,
+        made_by: crate::project::MadeBy::Split,
+        offload: None,
+        build_pin: pin,
+    });
+    p
+}
+
+fn pinned(host: &str, removed: bool) -> Option<crate::project::BuildPin> {
+    Some(crate::project::BuildPin::Host {
+        host: HostName(host.into()),
+        removed,
+    })
+}
+
+fn host_of(found: Lookup) -> Option<String> {
+    match decide(found, true, &linux(&[]), &ask(&["build"])) {
+        Decision::Host(routed) => Some(routed.host.0),
+        _ => None,
+    }
+}
+
+#[test]
+fn worktree_pin_beats_project_pick() {
+    let p = with_worktree(project(), pinned("vps2", false));
+    assert_eq!(
+        host_of(found_at(p.clone(), "/p-w")).as_deref(),
+        Some("vps2")
+    );
+    assert_eq!(host_of(found_at(p, "/p")).as_deref(), Some("100-52"));
+}
+
+#[test]
+fn this_machine_pin_runs_here() {
+    let p = with_worktree(project(), Some(crate::project::BuildPin::ThisMachine));
+    match decide(found_at(p, "/p-w"), true, &linux(&[]), &ask(&["build"])) {
+        Decision::Here {
+            settled: false,
+            lock,
+        } => assert_eq!(lock, Some("/p-w".into())),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn unrecorded_worktree_follows_project() {
+    let p = with_worktree(project(), pinned("vps2", false));
+    assert_eq!(host_of(found_at(p, "/p-other")).as_deref(), Some("100-52"));
+}
+
+#[test]
+fn removed_pin_refuses() {
+    let p = with_worktree(project(), pinned("gone", true));
+    let why = refused(found_at(p, "/p-w"), &linux(&[])).unwrap();
+    assert!(why.contains("/p-w is pinned to gone"), "{why}");
+    assert!(why.contains("nothing was built"), "{why}");
+    // The pick's host removed: refused the same way.
+    let mut p = project();
+    p.builds.clear();
+    p.builds_on_removed = true;
+    let why = refused(found(p.clone()), &linux(&[])).unwrap();
+    assert!(why.contains("no longer builds on 100-52"), "{why}");
+    assert_eq!(
+        builds(
+            &p,
+            &drive::RouteDrive::load(std::path::Path::new("/nonexistent/onehand")),
+            &linux(&[])
+        ),
+        Builds::Removed(HostName("100-52".into()))
+    );
+}
+
+#[test]
+fn main_folder_pin_used_for_project_folder() {
+    let mut p = with_worktree(project(), None);
+    p.build_pin = pinned("vps2", false);
+    assert_eq!(host_of(found_at(p.clone(), "/p")).as_deref(), Some("vps2"));
+    // The worktree, pinned to nothing, follows the project's pick.
+    assert_eq!(host_of(found_at(p, "/p-w")).as_deref(), Some("100-52"));
+}
+
+fn no_drive() -> drive::RouteDrive {
+    drive::RouteDrive::load(std::path::Path::new("/nonexistent/onehand"))
+}
+
+#[test]
+fn a_folders_builds_say_its_pin_and_the_pick_ignores_pins() {
+    let mut p = with_worktree(project(), pinned("vps2", false));
+    p.build_pin = Some(crate::project::BuildPin::ThisMachine);
+    let d = no_drive();
+    let m = linux(&[]);
+    // The pick, whatever the project folder is pinned to.
+    assert_eq!(
+        builds_at(&p, None, &d, &m),
+        Builds::On(HostName("100-52".into()))
+    );
+    assert_eq!(builds_at(&p, Some(Path::new("/p")), &d, &m), Builds::Here);
+    assert_eq!(
+        builds_at(&p, Some(Path::new("/p-w")), &d, &m),
+        Builds::On(HostName("vps2".into()))
+    );
+    let p = with_worktree(project(), pinned("gone", true));
+    assert_eq!(
+        builds_at(&p, Some(Path::new("/p-w")), &d, &m),
+        Builds::Removed(HostName("gone".into()))
+    );
+}
+
+#[test]
+fn a_pin_left_with_no_host_still_offers_a_choice() {
+    let mut p = with_worktree(project(), pinned("100-52", true));
+    p.builds.clear();
+    p.builds_on = None;
+    assert!(routable_hosts(&p, &linux(&[])).is_empty());
+    assert!(offers_build_choice(&p, &linux(&[])));
+    p.worktrees[0].build_pin = None;
+    assert!(!offers_build_choice(&p, &linux(&[])));
+    // A pick marked removed, too.
+    p.builds_on = Some(HostName("100-52".into()));
+    p.builds_on_removed = true;
+    assert!(offers_build_choice(&p, &linux(&[])));
+    assert!(!offers_build_choice(&p, &mac()));
+}

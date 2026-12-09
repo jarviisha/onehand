@@ -731,6 +731,7 @@ fn a_session_in_a_worktree_is_marked_with_its_branch() {
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     let root = onehand_core::workspace::ProjectRoot::of(&p);
     assert_eq!(

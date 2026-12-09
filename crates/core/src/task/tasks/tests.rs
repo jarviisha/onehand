@@ -1253,6 +1253,7 @@ fn a_tasks_worktree_removed_is_forgotten_by_its_project() {
         from: None,
         made_by: MadeBy::Run,
         offload: None,
+        build_pin: None,
     });
     let mut projects = ProjectsDrive::new(Projects::from_iter([project.clone()]), "/data".into());
     let mut tasks = TasksDrive::<Win>::default();

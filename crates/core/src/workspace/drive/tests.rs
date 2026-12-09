@@ -938,6 +938,7 @@ fn told_a_project_relabels_its_row_and_tells_its_folders_again() {
         from: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     let fx = drive.told(&p);
     assert_eq!(names(&fx), ["Changed"], "nothing is written");
@@ -1114,6 +1115,7 @@ fn with_worktree(path: &str) -> crate::project::Project {
         from: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     p
 }
@@ -1383,6 +1385,7 @@ fn a_worktree_the_record_drops_is_let_go_of_unless_a_session_runs_there() {
         from: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     let mut drive = bound();
     drive.open_project("/code/a".into(), Some(&p));

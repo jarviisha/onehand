@@ -133,7 +133,7 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
 
 ## Routed builds
 
-Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/drive.rs`, `crates/core/src/project/drive/routes.rs`, `crates/app/src/shell/routes.rs`, `crates/app/src/settings/projects/routes.rs`
+Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/drive.rs`, `crates/core/src/project/drive/routes.rs`, `crates/core/src/project/drive/pins.rs`, `crates/app/src/chat/pane/build_chip.rs`, `crates/app/src/shell/routes.rs`, `crates/app/src/settings/projects/routes.rs`
 
 An agent onehand started runs a project's build command on the project's build host without being
 told: its `cargo build` goes through a shim to the running onehand, which builds it on the host the
@@ -150,7 +150,15 @@ saying where it ran. A workflow's command step, the check command included, runs
   change to one removed meanwhile, *<words> was removed meanwhile*.
 - **The project's pick** is the build host its routes go to, or *This machine*, kept as
   `builds_on`; a host it does not build on is refused, *<project> does not build on <host>*.
-  Removing the picked host clears the pick in the same write. Worktrees follow it.
+- **A folder can be pinned** (`build_pin`, the project's own or a recorded worktree's): *Follow
+  project* (none), *This machine*, or one of its build hosts. A routed command goes where its
+  folder's pin says, else where the pick says; an unrecorded worktree follows the pick. Pinned
+  from the *Builds* chip's *Project folder* and each worktree row's *Builds:* picker.
+- **Removing a build host leaves the pick and pins naming it, marked removed** (`removed`,
+  `builds_on_removed`), in the same write: their commands are refused, *<folder> is pinned to
+  <host>, which <project> no longer builds on; nothing was built*, until another is picked. Adding
+  the host back revives none. An explicit host (`--build`, `build_on_host`, the check command)
+  keeps the host it names.
 - **Builds on hosts is one switch for the machine**, on unless `builds/hosts-off` stands in the
   config directory. Off, everything builds here and each pick is kept. Switch and pick are read at
   every command, so no session needs reopening.

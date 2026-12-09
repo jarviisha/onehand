@@ -177,10 +177,15 @@ pub(super) fn worktrees_box(
                     let acts: std::rc::Rc<[onehand_ui::RowAct]> = std::rc::Rc::new([
                         onehand_ui::RowAct::new("Remove worktree…", remove).danger(),
                     ]);
+                    // A folder going is pinned no more.
+                    let pin = (!removing)
+                        .then(|| super::super::pin_picker(project, &folder, idx, cx))
+                        .flatten();
                     div()
                         .h_flex()
                         .items_center()
                         .gap_2()
+                        .children(pin)
                         .child(
                             crate::controls::action(("worktree-session", idx))
                                 .short()
