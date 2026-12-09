@@ -245,7 +245,17 @@ pub trait OnLanded: ParentElement + Sized {
         self,
         landed: impl FnOnce(gpui::Bounds<gpui::Pixels>, &mut Window, &mut App) + 'static,
     ) -> Self {
-        gpui_base::ElementExt::on_prepaint(self, landed)
+        use gpui::Styled as _;
+        // A canvas over the whole part hears its bounds in prepaint and paints
+        // nothing.
+        self.child(
+            gpui::canvas(
+                move |bounds, window, cx| landed(bounds, window, cx),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
     }
 }
 
