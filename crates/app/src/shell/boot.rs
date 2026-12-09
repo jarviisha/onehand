@@ -556,20 +556,6 @@ pub fn boot(cx: &mut App) {
     crate::instance::listen(cx);
     // Before any window, whose tooltip overlay it has to see made.
     crate::controls::put_tooltips_away(cx);
-    // Behind the lock, and before anything reads the templates.
-    for problem in onehand_core::workflow::store::migrate_old_dir_blocking()
-        .into_iter()
-        .chain(onehand_core::task::files::migrate_old_dir_blocking())
-        // After the tasks are where they are kept, since it repoints them.
-        .chain(onehand_core::workspace::migrate_storage_blocking(seed()))
-        // After the projects are where they are kept, and before anything
-        // reads or writes one: a board still in its project moves out.
-        .chain(onehand_core::board::file::migrate_blocking(
-            &onehand_core::project::file::store_dir(),
-        ))
-    {
-        eprintln!("onehand: {problem}");
-    }
     let (cfg, config_path) = AppConfig::load_resolved();
     let mono = cfg.font.monospace.clone();
     let appearance = cfg.appearance;
@@ -577,7 +563,6 @@ pub fn boot(cx: &mut App) {
     let remote = cfg.remote.clone();
     crate::control::boot(&cfg.control);
     cx.set_global(Shared::from_config(cfg, config_path));
-    // After the migration, which brings every workspace's projects in.
     let store = onehand_core::project::file::store_dir();
     let (projects, unread) = onehand_core::project::file::load_all_blocking(&store);
     for problem in unread {
@@ -651,15 +636,6 @@ pub fn boot(cx: &mut App) {
 
     super::render::KeyRelease::register(cx);
     open(launch, cx);
-}
-
-/// What the ids of projects made at this launch are minted from: the clock
-/// and the process, so two launches never start from one seed.
-fn seed() -> u64 {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_nanos() as u64);
-    nanos ^ (u64::from(std::process::id()) << 32)
 }
 
 /// Point the theme's monospace family at one this machine actually has.

@@ -63,7 +63,7 @@ fn said(starts: &[Begin]) -> Vec<String> {
 }
 
 #[test]
-fn the_migrated_shape_pulls_as_before() {
+fn the_made_shape_pulls_as_before() {
     let board = Board::made("a".into(), 2, &[4, 9, 11], 1);
     let got = look(&board, &issues(&[4, 9, 11], &[]), None, room(2), &yes, 5);
     assert_eq!(said(&got.starts), ["new 4 at 1", "new 9 at 1"]);

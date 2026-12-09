@@ -238,26 +238,6 @@ pub fn delete_blocking(path: &Path) -> Result<(), String> {
     }
 }
 
-/// Move the templates a build from before the rename kept in `pipelines/`
-/// to [`dir`], and say what was left behind. Blocking.
-pub fn migrate_old_dir_blocking() -> Vec<String> {
-    migrate_blocking(&crate::config::config_dir().join("pipelines"), &dir())
-}
-
-/// Move every template file from `old` to `new`, and say what was left
-/// behind: a file this build cannot read stays, and a name already in `new`
-/// keeps the copy there, the old one going only when it is the same text.
-/// Blocking.
-pub(crate) fn migrate_blocking(old: &Path, new: &Path) -> Vec<String> {
-    crate::config::migrate_dir_blocking(
-        old,
-        new,
-        "toml",
-        |text| parse(text).map(|_| text.to_string()),
-        |there, text| there == text,
-    )
-}
-
 /// A file name from a template's name: lowercase ASCII letters, digits and
 /// single dashes, `workflow` when nothing of the name survives.
 pub(crate) fn slug(name: &str) -> String {

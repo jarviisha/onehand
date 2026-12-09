@@ -96,8 +96,7 @@ onehand ships four, read-only:
   and is not to be run again.
 
 The person's own are `<config_dir>/onehand/workflows/<slug>.toml`, made by duplicating a shipped
-one or from *New workflow*. A build from before the rename kept them in `pipelines/`; they move at
-boot ([tasks.md](tasks.md#on-disk) says how the move stays safe).
+one or from *New workflow*.
 
 **A file this build cannot read is never written over.** A `schema_version` above the build's was
 written by a newer onehand: it is listed as unreadable and a save aimed at it is refused. **A key
@@ -530,9 +529,6 @@ run before last answered as `{handover}`; a Retry of it keeps both. It is refuse
 works, once its worktree was removed, or while another branch is checked out than the one its last
 run worked on. [board.md](board.md) says when a board starts one.
 
-Runs an older build kept in `pipeline-runs/` become tasks at boot ([tasks.md](tasks.md#on-disk)).
-
-
 ## Checking it by hand
 
 The workflow mock agent plays an agent's part, so each case runs in seconds without an API key. Add
@@ -560,7 +556,7 @@ Use a scratch repository with one commit, open as a project, its check command
   Verify's `sleep 5` (no `sleep` left: `pgrep -f 'sleep 5'`); `git for-each-ref refs/onehand` after
   a run (a `start` and an `end` per visit).
 - **Restarts:** quit mid-Implement, then *Resume* (marks kept, done); quit at the approval, then
-  *Resume* (waits again); a run file from before tasks in `pipeline-runs/` (moved, interrupted).
+  *Resume* (waits again).
 - **Queue:** two tasks in one checkout (the second queued, named in the notification, starts by
   itself); *Stop* on the queued row (to *Finished*, no run kept); *Dismiss* (kept with
   `"dismissed": true`); *Run check* passing and with `false`.

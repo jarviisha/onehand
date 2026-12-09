@@ -1,27 +1,10 @@
 //! A project's board as it is kept: the Backlog a person adds issues to,
 //! its columns, and Done, each holding its issues in the person's order.
-//!
-//! Any columns a person defines are read at this version. A board of an
-//! earlier version is read only in the shape it had then: To do, a person's
-//! column whose issues move on by themselves into one column that runs the
-//! workflow, and Done.
 
 use serde::{Deserialize, Serialize};
 
 /// The version of the board file this build writes and reads.
 pub const SCHEMA_VERSION: u32 = 4;
-
-/// The version a board was written at before it kept a Backlog: read with
-/// an empty one, all else as it is.
-const THIRD_VERSION: u32 = 3;
-
-/// The version a board was written at while it had To do and one work
-/// column alone: read as it is.
-const SECOND_VERSION: u32 = 2;
-
-/// The version a board was written at before its columns named their
-/// tasks: read, and upgraded once the tasks are read.
-const FIRST_VERSION: u32 = 1;
 
 /// How many done issues a board keeps.
 pub const DONE_KEPT: usize = crate::board::BOARD_SHOWN;
@@ -218,38 +201,17 @@ impl Board {
         board
     }
 
-    /// Whether this build can keep the board: its version, and the one shape
-    /// it knows.
+    /// Whether this build can keep the board: its version, and a shape it
+    /// knows.
     pub(crate) fn shape(&self) -> Result<(), String> {
-        let known = [FIRST_VERSION, SECOND_VERSION, THIRD_VERSION, SCHEMA_VERSION];
-        if !known.contains(&self.schema_version) {
+        if self.schema_version != SCHEMA_VERSION {
             return Err(format!(
                 "it was written as version {}, and this build of onehand reads version \
                  {SCHEMA_VERSION}",
                 self.schema_version
             ));
         }
-        if [THIRD_VERSION, SCHEMA_VERSION].contains(&self.schema_version) {
-            return self.any_shape();
-        }
-        let known = match self.columns.as_slice() {
-            [todo, work] => {
-                todo.id == TODO
-                    && todo.work == Work::Person
-                    && work.id == WORK
-                    && matches_workflow(&work.work)
-                    && todo
-                        .entries
-                        .iter()
-                        .all(|e| e.task.is_none() && e.run.is_none())
-                    && self.entries_known(work)
-            }
-            _ => false,
-        };
-        match known {
-            true => Ok(()),
-            false => Err("its columns are of a shape this build of onehand does not know".into()),
-        }
+        self.any_shape()
     }
 }
 
@@ -261,47 +223,6 @@ pub enum Place {
 }
 
 impl Board {
-    /// Whether the work column's and Done's entries are as this version
-    /// keeps them: none before the tasks were named, and after, each naming
-    /// its task, the work column's its run too, and Done within its keep.
-    fn entries_known(&self, work: &Column) -> bool {
-        match self.schema_version {
-            FIRST_VERSION => work.entries.is_empty() && self.done.is_empty(),
-            _ => {
-                work.entries
-                    .iter()
-                    .all(|e| e.task.is_some() && e.run.is_some())
-                    && self.done.iter().all(|e| e.task.is_some())
-                    && self.done.len() <= DONE_KEPT
-            }
-        }
-    }
-
-    /// The board at this version once read: one of version two is one of
-    /// this version in a single shape, its work column's entries already
-    /// naming their tasks, so it changes as any board of this version does;
-    /// one of version three is one of this version with an empty Backlog.
-    /// One of version one waits for its tasks to be taken up.
-    pub(crate) fn read_up(mut self) -> Board {
-        if [SECOND_VERSION, THIRD_VERSION].contains(&self.schema_version) {
-            self.schema_version = SCHEMA_VERSION;
-        }
-        self
-    }
-
-    /// The board as it stands before its tasks are taken up: what a board
-    /// moved out of its project is, its tasks there already.
-    pub(crate) fn unadopted(mut self) -> Board {
-        self.schema_version = FIRST_VERSION;
-        self
-    }
-
-    /// Whether the board was written before its columns named their tasks,
-    /// and takes them up once they are read.
-    pub(crate) fn adopts(&self) -> bool {
-        self.schema_version == FIRST_VERSION
-    }
-
     /// The entries of the board's first column that runs a workflow, first
     /// first: what a board of one workflow column draws.
     pub fn work(&self) -> &[Entry] {
@@ -343,12 +264,12 @@ impl Board {
         }
     }
 
-    /// The board at this version, its work column holding `work` and Done
-    /// `done` (newest first, kept to [`DONE_KEPT`]), none of their issues
-    /// left in To do.
-    pub(crate) fn upgraded(&self, work: Vec<Entry>, mut done: Vec<Entry>) -> Board {
+    /// The board with its work column holding `work` and Done `done`
+    /// (newest first, kept to [`DONE_KEPT`]), none of their issues left in
+    /// To do: what tests build a board under way from.
+    #[cfg(test)]
+    pub(crate) fn holding(&self, work: Vec<Entry>, mut done: Vec<Entry>) -> Board {
         let mut board = self.clone();
-        board.schema_version = SCHEMA_VERSION;
         let named: Vec<u64> = work.iter().chain(&done).map(|e| e.issue).collect();
         if let Some(todo) = board.columns.first_mut() {
             todo.entries.retain(|e| !named.contains(&e.issue));

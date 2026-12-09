@@ -2,7 +2,6 @@
 
 use super::{config_dir, write_atomic};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Global, cross-launch app state at `<config_dir>/onehand/state.toml`:
@@ -18,21 +17,6 @@ use std::path::{Path, PathBuf};
 pub struct AppState {
     /// Workspace ids, most recently opened first, each once.
     pub(crate) workspaces: Vec<String>,
-    /// What an earlier build kept: the folders its workspaces were in, and
-    /// their names. Read once, to bring those workspaces in; kept as read
-    /// until that has landed, so a copy that failed is tried again at the
-    /// next launch, and written no more once it is cleared.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) workspace_dir: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) recent_workspaces: Vec<PathBuf>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) names: BTreeMap<PathBuf, String>,
-    /// Of those folders, the ones not there at launch, with how many
-    /// launches in a row they have not been: a disk not mounted comes back,
-    /// a folder deleted does not, and the count is how the two are told apart.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) missing: BTreeMap<PathBuf, u32>,
 }
 
 impl AppState {

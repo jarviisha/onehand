@@ -564,8 +564,7 @@ impl ProjectsDrive {
 
     /// Take into project `id` the facts the row of `folder` carried before
     /// it was placed (a check command, build hosts, the folder's offload),
-    /// each only where the project has none: a row an older build wrote, or
-    /// one a migration that could not write left with its own. Written now.
+    /// each only where the project has none. Written now.
     #[must_use = "its effects are to be carried"]
     pub fn take_facts(
         &mut self,

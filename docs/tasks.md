@@ -304,17 +304,10 @@ Code: `crates/core/src/instance.rs`, `crates/core/src/task/files.rs`, `crates/co
 ```
 <config_dir>/onehand/
   instance.lock              held for the process's life; one onehand per config directory
-  workflows/<slug>.toml      was pipelines/, moved at boot
-  tasks/<id>.json            one per task, unfinished or in the history; replaces pipeline-runs/
+  workflows/<slug>.toml      a person's own workflows
+  tasks/<id>.json            one per task, unfinished or in the history
 ```
 
-**Only one onehand runs on a config directory**: two would each keep their own place locks, both
-migrate and both write `tasks/`. More windows open in the one process; a second launch hands over
-to it ([control.md](control.md)). The lock is taken before the migration it protects.
-
-The move runs at every boot until nothing is left, and **is safe to stop at any point and run
-again**: each file is written in full before its old one goes, so a crash leaves both and the next
-boot finishes; ids are stable, so a file in both places becomes one task; a file this build cannot
-read stays, listed as unreadable; an old directory goes only once empty. Every old run becomes a
-task with one interrupted run. There is no way back to an older build, which this pre-release
-accepts; that does not excuse a move that can lose a file.
+**Only one onehand runs on a config directory**: two would each keep their own place locks and
+both write `tasks/`. More windows open in the one process; a second launch hands over to it
+([control.md](control.md)).

@@ -505,21 +505,6 @@ fn unbind_says_held() {
     assert!(said(&d.unbind(&id())).contains(&"held".to_string()));
 }
 
-/// A board not yet adopting its tasks starts nothing: its tasks are not
-/// known yet, and adoption would write over what it started.
-#[test]
-fn a_board_before_its_tasks_are_read_starts_nothing() {
-    let mut boards = HashMap::new();
-    let board = Board::made("builtin:branch".into(), 2, &[4], 1).unadopted();
-    boards.insert(id(), board);
-    let mut d = BoardDrive::new(boards, HashMap::new(), "/data/projects".into());
-    let fx = read(&mut d, issues(&[4], &[]), facts(0));
-    assert!(said(&fx)
-        .iter()
-        .all(|e| !e.starts_with("start") && !e.starts_with("write")));
-    assert_eq!(d.board(&id()).unwrap().todo(), [4]);
-}
-
 /// A start whose write failed while a change of the team waited to be
 /// written: the board still names it, so the team's write carries it, and
 /// it is asked once that lands.
@@ -620,7 +605,7 @@ fn an_end_in_a_column_the_task_left_changes_nothing() {
 #[test]
 fn a_lost_start_is_kept_and_not_started_again() {
     let mut d = started(4);
-    let _ = d.handle(Input::TasksRead { tasks: Vec::new() }, now());
+    let _ = d.handle(Input::TasksRead, now());
     assert_eq!(d.board(&id()).unwrap().work().len(), 1, "kept");
     let fx = read(&mut d, issues(&[4], &[]), facts(0));
     let rest = land(&mut d, fx);

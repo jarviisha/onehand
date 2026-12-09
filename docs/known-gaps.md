@@ -162,8 +162,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A project onehand keeps is never deleted**; removing it from a workspace leaves its folder
   under `projects/`.
 - **A project folder moved or renamed on disk is not followed**: it comes back as a new project.
-- **An issue renumbered when a project's issues were merged keeps nothing of its old number**;
-  what named it by the old number still does.
 - **Settings has no interface size**, no editor or terminal font size of its own, no density
   choice, no key recorder, no whole-configuration export or import, no MCP server management,
   and no search (none planned).
