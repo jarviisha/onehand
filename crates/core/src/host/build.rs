@@ -87,7 +87,8 @@ pub struct Job<'a> {
     /// What the build keeps free on the host's disk, in bytes: under it,
     /// nothing is sent and a running command is stopped.
     pub reserve: u64,
-    /// The host builds with no limit on builds at once, even with no `flock`.
+    /// The host builds even with no `flock`, and then with no limit on
+    /// builds at once; with `flock` it takes slots as any host does.
     pub unprotected: bool,
 }
 

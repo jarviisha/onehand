@@ -24,7 +24,8 @@ pub(crate) struct Asked {
     pub os: HostOs,
     /// What a build keeps free on the host's disk, in bytes.
     pub reserve: u64,
-    /// The host builds with no limit on builds at once.
+    /// The host builds even with no `flock`, then with no limit on builds
+    /// at once.
     pub unprotected: bool,
 }
 

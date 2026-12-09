@@ -316,3 +316,48 @@ fn a_count_past_the_most_is_read_as_the_most() {
     std::fs::write(slots.join("max"), "100\n").unwrap();
     assert_eq!(super::super::slots::max_in(&local, &home.0), Ok(64));
 }
+
+/// `path` with a `ps` ahead of the system's that fails as BusyBox's does on
+/// `-p`.
+fn broken_ps(scratch: &Scratch, path: &std::ffi::OsStr) -> std::ffi::OsString {
+    let bin = scratch.0.join("psbin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(
+        bin.join("ps"),
+        "#!/bin/sh\necho 'ps: unrecognized option: p' >&2\nexit 1\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(bin.join("ps"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(path))).unwrap()
+}
+
+#[test]
+fn a_host_whose_ps_fails_keeps_its_build() {
+    let s = Scratch::new("sup-nops");
+    let (r, sha) = checkout(&s);
+    let (_, path) = fake_df(&s, 1 << 30);
+    let path = broken_ps(&s, &path);
+    let o = supervise(&r, &sha, 0, false, "sleep 2; echo done", &path);
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    assert!(out(&o).contains("done"), "{}", out(&o));
+}
+
+#[test]
+fn a_second_run_in_one_folder_waits_and_is_not_stopped_by_the_first() {
+    let s = Scratch::new("sup-twice");
+    let (r, sha) = checkout(&s);
+    let (_, path) = fake_df(&s, 1 << 30);
+    let slots = s.0.join(".onehand-build").join(".slots");
+    std::fs::create_dir_all(&slots).unwrap();
+    std::fs::write(slots.join("max"), "2").unwrap();
+    let (a, b) = std::thread::scope(|scope| {
+        let a = scope.spawn(|| supervise(&r, &sha, 0, false, "sleep 1", &path));
+        std::thread::sleep(Duration::from_millis(300));
+        let b = supervise(&r, &sha, 0, false, "sleep 2; echo b-done", &path);
+        (a.join().unwrap(), b)
+    });
+    assert_eq!(a.status.code(), Some(0), "{a:?}");
+    assert_eq!(b.status.code(), Some(0), "{b:?}");
+    assert!(out(&b).contains("b-done"), "{}", out(&b));
+}

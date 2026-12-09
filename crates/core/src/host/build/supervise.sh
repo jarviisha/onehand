@@ -3,7 +3,8 @@
 #   runs ("" for the folder), $4 the file to touch before it ("" for none),
 #   $5 the KiB the disk keeps free, $6 "1" when the host is unprotected,
 #   $7 the command, for the login shell.
-# Takes one of the host's build slots, checks the disk again, checks out,
+# Holds the folder against another run of it on this host, takes one of the
+# host's build slots, checks the disk again, checks out,
 # prints the mark, runs the command in a session of its own, and watches it:
 # under the reserve, or with its ssh gone, the command's group is stopped.
 # The slot goes only once the group is gone. Exit: the command's code, or
@@ -14,12 +15,31 @@ slots="$r/../../.slots"
 ppid0=$PPID
 
 free_kib() { df -Pk "$r" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
-parent_gone() { [ "$(ps -o ppid= -p $$ 2>/dev/null | tr -d ' ')" != "$ppid0" ]; }
+# Whether the shell that started this one is gone, read from /proc so no
+# `ps` is needed ($$ is this shell's id in the watch too); without /proc,
+# whether that shell still lives.
+parent_gone() {
+  if [ -r /proc/$$/stat ]; then
+    read -r st </proc/$$/stat || return 1
+    set -- ${st##*) }
+    [ "$2" != "$ppid0" ]
+  else
+    ! kill -0 "$ppid0" 2>/dev/null
+  fi
+}
 
 if command -v flock >/dev/null 2>&1; then
   mkdir -p "$slots" || exit 3
-  exec 7>"$slots/admit"
   said=
+  # One run of a folder at a time: a run left behind by a lost connection
+  # never checks out under, nor stops, the next.
+  exec 6>>"$r/.git/onehand-run.lock" || exit 3
+  until flock -n 6; do
+    [ -n "$said" ] || { echo __ONEHAND_WAIT__; said=1; }
+    parent_gone && exit 1
+    sleep 1
+  done
+  exec 7>"$slots/admit"
   while :; do
     flock 7
     max=$(cat "$slots/max" 2>/dev/null)
@@ -48,6 +68,8 @@ if command -v flock >/dev/null 2>&1; then
     sleep 1
   done
   exec 7>&-
+  # Stopped while it waited: nothing is checked out or run.
+  parent_gone && exit 1
 elif [ "$unprotected" != 1 ]; then
   echo "no flock" >&2
   exit 5
@@ -57,7 +79,7 @@ f=$(free_kib)
 case $f in '' | *[!0-9]*) echo "df said nothing" >&2; exit 6 ;; esac
 [ "$f" -ge "$reserve" ] || { echo "$f" >&2; exit 6; }
 
-cd "$r" && rm -f "$pidf" && git checkout -q -f --detach "$sha" || exit 3
+cd "$r" && rm -f "$pidf" && git checkout -q -f --detach "$sha" 6>&- 9>&- || exit 3
 if [ -n "$mark" ]; then touch "$mark" || exit 3; fi
 if [ -n "$within" ]; then cd "$within" || exit 3; fi
 echo __ONEHAND_BUILD__
@@ -98,15 +120,15 @@ watch() {
     fi
   done
 }
-watch 9>&- </dev/null &
+watch 6>&- 9>&- </dev/null &
 w=$!
 if command -v setsid >/dev/null 2>&1; then
   # The subshell keeps setsid from being a group's leader, which it would
   # fork away from; the command's id is then its group's.
-  (exec setsid sh -c 'echo "-$$" > "$1"; shift; exec "$@"' onehand "$pidf" "$@") 9>&- 2>&1
+  (exec setsid sh -c 'echo "-$$" > "$1"; shift; exec "$@"' onehand "$pidf" "$@") 6>&- 9>&- 2>&1
   s=$?
 else
-  sh -c 'echo "$$" > "$1"; shift; exec "$@"' onehand "$pidf" "$@" 9>&- 2>&1
+  sh -c 'echo "$$" > "$1"; shift; exec "$@"' onehand "$pidf" "$@" 6>&- 9>&- 2>&1
   s=$?
 fi
 kill "$w" 2>/dev/null

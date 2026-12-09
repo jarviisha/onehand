@@ -96,8 +96,8 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
   lock file under `builds/` in the config directory: *A build of <project> is already running on
   <host>*. A lock that cannot be made fails the build, naming it, rather than reading as a build
   running.
-- **A Linux build is supervised on the host** (`build/supervise.sh`), after the push: it takes one
-  of `max` slots (admission under a lock, `max` read at each poll, so lowering it drains), saying
+- **A Linux build is supervised on the host** (`build/supervise.sh`), after the push: it waits out
+  any other run of its folder there (one left by a lost connection included), takes one of `max` slots (admission under a lock, `max` read at each poll, so lowering it drains), saying
   *waiting for a build slot on <host>*, then *waited <m>m <s>s for a build slot on <host>*; checks
   the disk keeps its reserve (also checked before the push), else *<host> has <free> free, under
   the <reserve> it keeps free; nothing was built*; checks out; runs the command under `nice` and

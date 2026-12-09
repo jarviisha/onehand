@@ -33,9 +33,6 @@ pub(super) const NEEDS: i32 = 4;
 /// stderr.
 pub(super) const NOT_BUILT: i32 = 3;
 
-/// The start of a POSIX line printing, ended by a NUL, how many kilobytes
-/// the paths after it hold, as any POSIX `du` counts them; [`SIZE_END`]
-/// closes it.
 /// The run's own script on a POSIX host: a build slot, the disk checked
 /// again, the checkout, the command watched (`supervise.sh`'s header).
 pub(super) const SUPERVISE: &str = include_str!("supervise.sh");
@@ -47,13 +44,17 @@ pub(super) const NO_FLOCK: i32 = 5;
 /// stderr.
 pub(super) const UNDER_RESERVE: i32 = 6;
 
-/// The line a run prints before the mark while it waits for a build slot.
+/// The line a run prints before the mark while it waits for a build slot, or
+/// for another run of its folder on the host to end.
 pub(super) const WAIT: &str = "__ONEHAND_WAIT__";
 
 /// The start of the line a run prints, with the KiB free, once it stopped
 /// the command for the disk falling under the reserve.
 pub(super) const DISK: &str = "__ONEHAND_DISK__";
 
+/// The start of a POSIX line printing, ended by a NUL, how many kilobytes
+/// the paths after it hold, as any POSIX `du` counts them; [`SIZE_END`]
+/// closes it.
 const SIZE: &str = "du -ks --";
 const SIZE_END: &str = " | awk '{ s += $1 } END { print s }' | tr '\\n' '\\000'";
 
@@ -264,8 +265,6 @@ impl Shell {
         ))
     }
 
-    /// What `df` says of the disk holding `dir`, or of the home when the
-    /// folder is not there yet. `None` for `cmd.exe`.
     /// How much room the disk `dir` is on has: `df -Pk` on a POSIX host
     /// (of the home, while `dir` is not made yet), the free bytes of the
     /// current drive alone on Windows.
@@ -279,6 +278,8 @@ impl Shell {
         })
     }
 
+    /// What `df` says of the disk holding `dir`, or of the home when the
+    /// folder is not there yet. `None` for `cmd.exe`.
     pub(crate) fn room(self, dir: &str) -> Option<String> {
         match self {
             Self::Posix => Some(format!(
