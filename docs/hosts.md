@@ -335,10 +335,9 @@ Code: `crates/app/src/dialogs/host_project.rs`, `crates/app/src/shell/host_proje
   carries *Add* on.
 - **Adding one already there selects it** (told apart by host and path; the path kept as typed).
 - **Kept in `onehand-workspace.toml`** as a `[[projects]]` record with `host`; `active` names it
-  `<host>:<path>`. An earlier build's `roots` strings still read, an IPv6 host (`fe80::1`,
-  `user@[fe80::1]`) keeping its colons. A window refuses a project whose folder another machine's
-  project in it has, since what it keeps per project is filed by folder; an older file holding both
-  still reads as two. It attaches when shown, as a session connects lazily.
+  `<host>:<path>`, an IPv6 host (`fe80::1`, `user@[fe80::1]`) keeping its colons. A window refuses
+  a project whose folder another machine's project in it has, since what it keeps per project is
+  filed by folder; a file holding both still reads as two. It attaches when shown, as a session connects lazily.
 
 ## Sessions
 

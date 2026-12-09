@@ -11,6 +11,10 @@ minor bump may break any of them.
 
 ### Breaking
 
+- Nothing an earlier build kept is moved or read in at launch any more: `pipelines/`,
+  `pipeline-runs/`, workspace folders named in `state.toml`, workspace entries not yet projects,
+  issues kept per workspace, and a board kept in `project.toml`. A workspace file's old `roots`
+  shape reads as no projects, and a board file of version 1 to 3 is unreadable until removed.
 - The agent's mode chip is gone: *Permissions* and *Plan* replace it, in a session, on a project's
   page, in a workflow step and in a schedule. A step or schedule names `permissions` and `plan`;
   an older file's `mode` is read as the level and plan it means, and one no level means is kept

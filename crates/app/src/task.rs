@@ -279,7 +279,7 @@ pub(crate) fn boot(cx: &mut App) {
             // as the tasks land.
             let held = crate::state::Shared::global(cx).boards.held();
             with_drive(cx, |d| ((), d.loaded(tasks, held)));
-            // A board adopts its tasks, and lets go of the ones gone.
+            // What the boards hold is said again, now the tasks are in.
             crate::board::tasks_read(cx);
             // A board task cut off by the last exit is not counted, so its
             // team has room again.

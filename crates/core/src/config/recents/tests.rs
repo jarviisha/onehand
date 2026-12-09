@@ -24,7 +24,6 @@ fn kept(root: &Path, id: &str, name: &str) -> PathBuf {
 fn state(ids: &[&str]) -> AppState {
     AppState {
         workspaces: ids.iter().map(|id| id.to_string()).collect(),
-        ..Default::default()
     }
 }
 
@@ -50,7 +49,7 @@ fn every_workspace_folder_is_listed_in_order() {
     kept(&root, "b", "B");
     kept(&root, "c", "C");
     std::fs::create_dir_all(root.join("d")).unwrap();
-    std::fs::create_dir_all(root.join(".e.migrating")).unwrap();
+    std::fs::create_dir_all(root.join(".e.hidden")).unwrap();
     let drive = RecentsDrive::new(
         state(&["c", "gone"]),
         root.join("state.toml"),

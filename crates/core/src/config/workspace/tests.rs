@@ -5,29 +5,37 @@ fn read(text: &str) -> WorkspaceConfig {
     toml::from_str(text).unwrap()
 }
 
+/// What this build writes reads back the same: a row of a project, a row of
+/// no project carrying its own facts, a row on a host, and the active row.
 #[test]
-fn the_old_shape_reads_as_one_record_per_project() {
+fn a_save_reads_back_as_written() {
     let cfg = read(
         r#"
         name = "W"
-        roots = ["/a", "build01:/srv/b"]
-        active_root = 1
-        pinned = ["/a"]
-        [checks]
-        "/a" = "cargo test"
-        [offloaded]
-        "/a" = "build01:/m"
-        [offloaded_branches]
-        "/a" = "feat/x"
+        active = "build01:/srv/b"
+        [[projects]]
+        id = "p-1"
+        path = "/a"
+        pinned = true
+        [[projects]]
+        path = "/c"
+        check = "cargo test"
+        [projects.offload]
+        host = "build01"
+        mirror = "/m"
+        branch = "feat/x"
+        [[projects]]
+        path = "/srv/b"
+        host = "build01"
         "#,
     );
     assert_eq!(
-        cfg.projects[0],
+        cfg.projects[1],
         ProjectConfig {
             id: None,
-            path: "/a".into(),
+            path: "/c".into(),
             host: None,
-            pinned: true,
+            pinned: false,
             check: Some("cargo test".into()),
             offload: Some(Offloaded {
                 host: HostName("build01".into()),
@@ -37,35 +45,31 @@ fn the_old_shape_reads_as_one_record_per_project() {
             builds: Vec::new(),
         }
     );
-    assert_eq!(cfg.projects[1].host, Some(HostName("build01".into())));
-    assert_eq!(cfg.projects[1].path, PathBuf::from("/srv/b"));
-    assert_eq!(cfg.active.as_deref(), Some("build01:/srv/b"));
-}
-
-#[test]
-fn the_new_shape_wins_over_the_old() {
-    let cfg = read(
-        r#"
-        roots = ["/o"]
-        [[projects]]
-        path = "/n"
-        "#,
-    );
-    assert_eq!(cfg.projects.len(), 1);
-    assert_eq!(cfg.projects[0].path, PathBuf::from("/n"));
-}
-
-#[test]
-fn a_save_writes_only_the_new_shape() {
-    let cfg = read("roots = [\"/a\"]\npinned = [\"/a\"]\n");
     let text = toml::to_string_pretty(&cfg).unwrap();
-    assert!(text.contains("[[projects]]"), "{text}");
-    assert!(!text.contains("roots"), "{text}");
     assert!(
         !text.contains("unattended"),
         "a default is left out: {text}"
     );
     assert_eq!(read(&text), cfg);
+}
+
+/// A file with only some of its keys reads with the rest at their defaults,
+/// the layout the built-in one.
+#[test]
+fn a_sparse_file_reads() {
+    let cfg = read("name = \"W\"\n");
+    assert!(cfg.projects.is_empty() && cfg.active.is_none());
+    assert_eq!(cfg.layout, PanelLayout::default());
+    assert_eq!(read(""), WorkspaceConfig::default());
+}
+
+/// `roots` is not this build's: it reads as no projects, and is gone at the
+/// next save.
+#[test]
+fn roots_are_not_read() {
+    let cfg = read("roots = [\"/a\"]\n");
+    assert!(cfg.projects.is_empty());
+    assert!(!toml::to_string_pretty(&cfg).unwrap().contains("roots"));
 }
 
 #[test]

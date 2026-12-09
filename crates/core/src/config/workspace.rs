@@ -2,7 +2,6 @@
 
 use super::write_atomic;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// A workspace's own persisted shape: its name, its projects in the rail's
@@ -12,13 +11,12 @@ use std::path::{Path, PathBuf};
 ///
 /// **One record per project.** Every fact about a project sits in its own
 /// `[[projects]]` table, so a new one is a field rather than another table
-/// keyed by path that has to be matched back to the list. A file written by an
-/// earlier build, which kept `roots` beside such tables, still reads
-/// ([`Raw`]); it is written in this shape at its next save.
+/// keyed by path that has to be matched back to the list. A key it does not
+/// know is passed over, and gone at the next save.
 // No `Eq`: `PanelLayout` carries pixel sizes, and float equality is not an
 // equivalence relation. `PartialEq` is all any caller here wants anyway.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "Raw")]
+#[serde(default)]
 pub struct WorkspaceConfig {
     pub name: String,
     /// The active project, by its id (`id:<id>`), or for a row of no project
@@ -34,14 +32,14 @@ pub struct WorkspaceConfig {
 }
 
 /// One project in a workspace file: the project, by id, and its own folder.
-/// A file an earlier build wrote may hold an entry per worktree too; each
-/// folds into its project's row as it is read. Everything but `path` is left out when it holds
-/// its default, so a hand-read file says only what was chosen.
+/// Two entries of one project fold into its row as they are read.
+/// Everything but `path` is left out when it holds its default, so a
+/// hand-read file says only what was chosen.
 ///
-/// **The folder is kept beside the id for an older build**, which reads only
-/// the folder and so still opens the workspace. The project's own facts
-/// (`check`, `offload`, `builds`) live in its project file; an entry carries
-/// them only while it names no project, as one an older build wrote does.
+/// **The folder is kept beside the id**: an id that names no project, or a
+/// project not holding that folder, still finds its row by it. The project's
+/// own facts (`check`, `offload`, `builds`) live in its project file; an
+/// entry carries them only while it names no project yet.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ProjectConfig {
     /// The project this folder is of; none for an entry no project holds yet.
@@ -63,80 +61,6 @@ pub(crate) struct ProjectConfig {
     /// The hosts it builds on, and what comes back from each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub builds: Vec<crate::workspace::BuildHost>,
-}
-
-/// What a workspace file may hold, this build's shape and the one before it.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Raw {
-    name: String,
-    active: Option<String>,
-    projects: Vec<ProjectConfig>,
-    layout: PanelLayout,
-    roots: Vec<PathBuf>,
-    active_root: usize,
-    pinned: Vec<PathBuf>,
-    checks: BTreeMap<PathBuf, String>,
-    /// Each valued `<host>:<mirror>`.
-    offloaded: BTreeMap<PathBuf, String>,
-    offloaded_branches: BTreeMap<PathBuf, String>,
-}
-
-impl From<Raw> for WorkspaceConfig {
-    /// This build's shape when the file has any of it; else the one before,
-    /// each root's facts gathered from the tables keyed by its path.
-    fn from(raw: Raw) -> Self {
-        use crate::workspace::{parse_root_key, Offloaded};
-        if !raw.projects.is_empty() || raw.roots.is_empty() {
-            return Self {
-                name: raw.name,
-                active: raw.active,
-                projects: raw.projects,
-                layout: raw.layout,
-            };
-        }
-        let active = raw
-            .roots
-            .get(raw.active_root)
-            .map(|key| key.to_string_lossy().into_owned());
-        let mut branches = raw.offloaded_branches;
-        let projects = raw
-            .roots
-            .iter()
-            .map(|key| {
-                let (host, path) = parse_root_key(key);
-                // Only a folder here is offloaded; an entry naming a host's
-                // folder is passed over.
-                let offload = raw
-                    .offloaded
-                    .get(key)
-                    .filter(|_| host.is_none())
-                    .and_then(|on| match parse_root_key(Path::new(on)) {
-                        (Some(host), mirror) => Some(Offloaded {
-                            host,
-                            mirror,
-                            branch: branches.remove(key),
-                        }),
-                        (None, _) => None,
-                    });
-                ProjectConfig {
-                    id: None,
-                    pinned: raw.pinned.contains(key),
-                    check: raw.checks.get(key).cloned(),
-                    offload,
-                    host,
-                    path,
-                    builds: Vec::new(),
-                }
-            })
-            .collect();
-        Self {
-            name: raw.name,
-            active,
-            projects,
-            layout: raw.layout,
-        }
-    }
 }
 
 /// The window's panel arrangement, as far as anything outside the front end

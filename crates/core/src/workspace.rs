@@ -21,13 +21,10 @@ pub(crate) use routed::plain_program;
 mod routed;
 pub use routed::RoutedCommand;
 pub mod drive;
-mod migrate;
 pub mod page_starts;
 mod root;
 use crate::config::{AgentSpec, PanelLayout, WorkspaceConfig};
 pub use drive::WorkspaceDrive;
-pub use migrate::migrate_storage_blocking;
-pub(crate) use migrate::OFFLOAD;
 pub use root::{Offloaded, ProjectRoot, RowFolder};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -182,24 +179,16 @@ pub fn launch_blocking(
     }
 }
 
-/// Remove the workspace kept in `dir`: its file, its issues and its note of
-/// where it was copied from, then the folder once nothing else is in it.
-/// Blocking.
+/// Remove the workspace kept in `dir`: its file, then the folder once
+/// nothing else is in it. Blocking.
 ///
-/// **Only what is its own.** An earlier build kept a project's offload in
-/// the folder of the workspace made from that project, and an offload can
-/// hold a whole checkout coming back; a folder holding anything else is left
-/// with it, and the answer says so.
+/// **Only what is its own.** A folder holding anything else is left with
+/// it, and the answer says so.
 pub fn remove_workspace_blocking(dir: &Path) -> Result<(), String> {
-    let gone = |result: std::io::Result<()>| match result {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-        _ => Ok(()),
-    };
-    gone(std::fs::remove_file(
-        dir.join(crate::config::WorkspaceConfig::FILE),
-    ))?;
-    gone(std::fs::remove_file(dir.join(migrate::FROM)))?;
-    gone(std::fs::remove_dir_all(crate::issues::issues_dir(dir)))?;
+    match std::fs::remove_file(dir.join(crate::config::WorkspaceConfig::FILE)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+        _ => {}
+    }
     std::fs::remove_dir(dir).map_err(|e| format!("{} kept: {e}", dir.display()))
 }
 

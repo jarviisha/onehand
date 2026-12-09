@@ -158,15 +158,6 @@ pub(crate) fn is_working(id: &str, cx: &App) -> bool {
     cx.try_global::<Tasks>().is_some_and(|t| t.busy(id))
 }
 
-/// Every board task as the boards see it.
-pub(crate) fn board_seen(cx: &App) -> Vec<onehand_core::board::drive::Seen> {
-    cx.try_global::<Tasks>().map_or(Vec::new(), |t| {
-        (t.tasks().iter())
-            .filter_map(|task| onehand_core::board::seen(task, t.working(task.id())))
-            .collect()
-    })
-}
-
 /// What a cut-off write left owed to `issues`, given every task kept and
 /// the second the boot began.
 pub(crate) fn owed_at_boot(

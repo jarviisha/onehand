@@ -4,7 +4,6 @@ use super::*;
 fn state_writes_only_ids() {
     let st = AppState {
         workspaces: vec!["a-1".into()],
-        ..Default::default()
     };
     let text = toml::to_string_pretty(&st).unwrap();
     assert!(text.contains("workspaces"), "{text}");
@@ -14,25 +13,17 @@ fn state_writes_only_ids() {
     assert_eq!(toml::from_str::<AppState>(&text).unwrap(), st);
 }
 
+/// Keys this build does not keep read as nothing, and are gone at the next
+/// save.
 #[test]
-fn what_an_earlier_build_kept_is_read_and_kept_until_cleared() {
+fn keys_not_kept_are_dropped() {
     let st: AppState = toml::from_str(
-        "workspace_dir = \"/old\"\nrecent_workspaces = [\"/old\", \"/older\"]\n[names]\n\"/old\" = \"Old\"\n",
+        "workspaces = [\"a-1\"]\nworkspace_dir = \"/old\"\nrecent_workspaces = [\"/old\"]\n[names]\n\"/old\" = \"Old\"\n",
     )
     .unwrap();
-    assert_eq!(
-        st.recent_workspaces,
-        [PathBuf::from("/old"), PathBuf::from("/older")]
-    );
-    assert_eq!(
-        st.names.get(Path::new("/old")).map(String::as_str),
-        Some("Old")
-    );
+    assert_eq!(st.workspaces, ["a-1"]);
     let text = toml::to_string_pretty(&st).unwrap();
-    assert!(
-        text.contains("recent_workspaces"),
-        "kept until migrated: {text}"
-    );
+    assert!(!text.contains("old"), "{text}");
 }
 
 #[test]

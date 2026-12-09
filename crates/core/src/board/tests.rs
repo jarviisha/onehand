@@ -120,7 +120,7 @@ fn holding(work: &[(&str, u64)], done: &[(&str, u64)]) -> Board {
         since: 0,
         done: false,
     };
-    board(2, &[]).upgraded(
+    board(2, &[]).holding(
         work.iter().map(entry).collect(),
         done.iter().map(entry).collect(),
     )

@@ -246,12 +246,12 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
 - **`board.toml`**, beside the project's `project.toml`, holds the board whole: `schema_version`,
   `team`, columns with their entries in order, the Backlog, and Done. *Remove the board…*
   removes it. Starts on their way and the drive's view of the tasks are memory only.
-- **A file of a newer version, or of an unknown shape**, is not read: the page and Settings say
+- **A file of another version, or of an unknown shape**, is not read: the page and Settings say
   why, and nothing writes over it.
 - **A board task** is an ordinary task with `Origin::Board { project, issue }`. Where it stands is
   the board file's alone; its run keeps the column it started in and its hand-over.
 - **A restart** keeps every column and entry and looks again once tasks and library are read. A run
   under way comes back cut off, under *Needs attention*, for the person's Resume, not counted as
   running. Nothing resumes by itself.
-- **Earlier files are still read**, and a board an earlier build kept in `project.toml` moves to
-  `board.toml`, a board file already there winning; `crates/core/src/board/file.rs` reads each version.
+- **Only this version is read**: a board file of an earlier version is unreadable, and a `board`
+  key left in `project.toml` is no board.

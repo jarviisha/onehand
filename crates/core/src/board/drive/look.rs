@@ -74,10 +74,7 @@ impl BoardDrive {
             .unwrap_or_default()
             .into_iter()
             .collect();
-        // A board that has not taken its tasks up yet does not know what
-        // works on it, and taking them up would write over what it started.
-        let looks = self.boards.board(id).is_some_and(|b| !b.adopts());
-        if looks {
+        if self.boards.board(id).is_some() {
             fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut entered));
         }
         let forge = forge.map(|forge| forge.name().to_string());

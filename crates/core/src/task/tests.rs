@@ -161,54 +161,6 @@ fn the_writer_lands_the_last_snapshot_sent() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn an_old_run_becomes_a_task_of_the_same_id_and_the_old_folder_goes() {
-    let root = temp_dir("migrate-runs");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    let mut run = task("5").runs.remove(0);
-    run.resume(0);
-    // As a build from before visits and outcomes wrote it.
-    let mut json = serde_json::to_value(&run).unwrap();
-    json.as_object_mut().unwrap().remove("visits");
-    json.as_object_mut().unwrap().remove("outcome");
-    std::fs::write(old.join("5.json"), json.to_string()).unwrap();
-    assert!(files::migrate_blocking(&old, &new).is_empty());
-    let loaded = files::load_all_blocking(&new);
-    let moved = loaded[0].1.as_ref().unwrap();
-    assert_eq!((moved.id.as_str(), moved.runs.len()), ("5", 1));
-    assert!(moved.resumable(), "it comes back cut off");
-    assert_eq!(moved.brief, run.brief);
-    assert!(!old.exists());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn a_task_already_moved_wins_and_an_unreadable_run_stays() {
-    let root = temp_dir("migrate-both");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    std::fs::create_dir_all(&new).unwrap();
-    let mut t = task("5");
-    std::fs::write(
-        old.join("5.json"),
-        serde_json::to_string(&t.runs[0]).unwrap(),
-    )
-    .unwrap();
-    // The moved task went on after a crash left the old file behind.
-    t.runs[0].resume(0);
-    let ahead = serde_json::to_string_pretty(&t).unwrap();
-    std::fs::write(new.join("5.json"), &ahead).unwrap();
-    std::fs::write(old.join("6.json"), "{ not a run").unwrap();
-    let problems = files::migrate_blocking(&old, &new);
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert_eq!(std::fs::read_to_string(new.join("5.json")).unwrap(), ahead);
-    assert!(!old.join("5.json").exists());
-    assert!(old.join("6.json").exists());
-    assert!(!new.join("6.json").exists());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .arg("-C")
