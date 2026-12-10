@@ -194,6 +194,9 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         secondary_active: "#2b2b2b", "#d0d0d0";
         // A link under the pointer.
         link_hover: "#ffffff", "#616161";
+        // A scrollbar's thumb at rest, and under the pointer or dragged.
+        scrollbar_thumb: "#79797966", "#64646466";
+        scrollbar_thumb_hover: "#646464b3", "#646464b3";
         // What a dialog dims the window with, and nothing at all.
         overlay: "#00000033", "#0000000d";
         transparent: "#00000000", "#00000000";
@@ -309,6 +312,8 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     colors.secondary_hover = ink(p.secondary_hover);
     colors.secondary_active = ink(p.secondary_active);
     colors.link_hover = ink(p.link_hover);
+    colors.scrollbar_thumb = ink(p.scrollbar_thumb);
+    colors.scrollbar_thumb_hover = ink(p.scrollbar_thumb_hover);
     colors.caret = ink(p.caret);
     colors.link = ink(p.link);
     colors.link_active = ink(p.link);
@@ -330,8 +335,6 @@ fn library(colors: &mut ThemeConfigColors, dark: bool) {
         tab_bar_segmented: "#1f1f1f", "#f3f3f3";
         list_even: "#1f1f1f66", "#f8f8f8";
         list_head: "#1f1f1f66", "#f8f8f8";
-        scrollbar_thumb: "#79797966", "#64646466";
-        scrollbar_thumb_hover: "#646464b3", "#646464b3";
         table_row_border: "#333333b3", "#e5e5e5b3";
     }
 }

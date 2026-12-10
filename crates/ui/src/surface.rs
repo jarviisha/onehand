@@ -63,34 +63,39 @@ impl Scrolled for gpui::ScrollHandle {}
 impl Scrolled for gpui::ListState {}
 
 mod private {
-    /// The library's handle under a [`super::Scrolled`]: sealed, so the
-    /// library's trait never stands in this crate's surface.
-    pub trait Handle: gpui_component::scroll::ScrollbarHandle + Clone + 'static {}
+    /// The handle under a [`super::Scrolled`]: sealed, so what a bar reads
+    /// stays this crate's.
+    pub trait Handle: super::bar::Handle + Clone {}
 
     impl Handle for gpui::ScrollHandle {}
     impl Handle for gpui::ListState {}
 }
 
 /// A scrollbar at the app's weight: what [`scrollbar`] and
-/// [`scrollbar_horizontal`] make.
+/// [`scrollbar_horizontal`] make. Its thumb shows while the pointer is on
+/// its strip and for a while after a scroll (only after a scroll where the
+/// system hides scrollbars), and widens under the pointer.
 #[derive(gpui::IntoElement)]
-pub struct Bar(gpui_component::scroll::Scrollbar);
+pub struct Bar(bar::Element);
 
 impl Bar {
     /// Shown at rest, not only while scrolling: a cut that could fall between
     /// two fields, where nothing else says more lies under it.
-    pub fn always_shown(self) -> Self {
-        Self(self.0.mode(gpui_component::scroll::ScrollbarMode::Always))
+    pub fn always_shown(mut self) -> Self {
+        self.0.always = true;
+        self
     }
 
     /// Following both axes, for a box that scrolls both ways.
-    pub fn both_ways(self) -> Self {
-        Self(self.0.axis(gpui_component::scroll::ScrollbarAxis::Both))
+    pub fn both_ways(mut self) -> Self {
+        self.0.axes = bar::Axes::Both;
+        self
     }
 
     /// Keyed `id`, for a bar beside others of its kind.
-    pub fn id(self, id: impl Into<ElementId>) -> Self {
-        Self(self.0.id(id))
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.0.id = id.into();
+        self
     }
 }
 
@@ -100,30 +105,29 @@ impl gpui::RenderOnce for Bar {
     }
 }
 
+/// A bar on `axes` following `handle`, at the app's weight, keyed `id`.
+fn bar(handle: &impl Scrolled, axes: bar::Axes, id: &'static str) -> Bar {
+    Bar(bar::Element {
+        id: id.into(),
+        handle: std::rc::Rc::new(handle.clone()),
+        axes,
+        always: false,
+        rest: tokens::SCROLLBAR_THUMB,
+        active: tokens::SCROLLBAR_THUMB_ACTIVE,
+        over_layout: false,
+    })
+}
+
 /// A vertical scrollbar at the app's weight: every scrolling region draws its
 /// thumb through this, so none of them is heavier than the next.
 pub fn scrollbar(handle: &impl Scrolled) -> Bar {
-    Bar(at_app_weight(gpui_component::scroll::Scrollbar::vertical(
-        handle,
-    )))
+    bar(handle, bar::Axes::Vertical, "scrollbar")
 }
 
 /// [`scrollbar`]'s sideways twin, at the same weight, for a region that
 /// scrolls on x alone.
 pub fn scrollbar_horizontal(handle: &impl Scrolled) -> Bar {
-    Bar(at_app_weight(
-        gpui_component::scroll::Scrollbar::horizontal(handle),
-    ))
-}
-
-/// A thumb at the app's weight: its width is its thickness, on either axis.
-fn at_app_weight(bar: gpui_component::scroll::Scrollbar) -> gpui_component::scroll::Scrollbar {
-    bar.styles(|styles| {
-        styles
-            .thumb(|thumb| thumb.width(tokens::SCROLLBAR_THUMB))
-            .thumb_hover(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
-            .thumb_active(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
-    })
+    bar(handle, bar::Axes::Horizontal, "scrollbar-horizontal")
 }
 
 /// The mask over a box scrolling down that hands the wheel on to what holds
@@ -194,6 +198,8 @@ pub fn end_fade(cx: &App) -> gpui::Div {
             gpui::linear_color_stop(surface, 1.),
         ))
 }
+
+mod bar;
 
 #[cfg(test)]
 mod tests;

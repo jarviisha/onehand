@@ -77,6 +77,9 @@ pub struct Palette {
     pub secondary_active: Hsla,
     /// A link's ink under the pointer.
     pub link_hover: Hsla,
+    /// A scrollbar's thumb at rest, and under the pointer or dragged.
+    pub scrollbar_thumb: Hsla,
+    pub scrollbar_thumb_hover: Hsla,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -150,6 +153,8 @@ impl Palette {
             secondary_hover: theme.secondary_hover,
             secondary_active: theme.secondary_active,
             link_hover: theme.link_hover,
+            scrollbar_thumb: theme.scrollbar_thumb,
+            scrollbar_thumb_hover: theme.scrollbar_thumb_hover,
             radius: theme.radius,
             radius_lg: theme.radius_lg,
             font_family: theme.font_family.clone(),
