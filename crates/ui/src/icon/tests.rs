@@ -191,3 +191,21 @@ mod glyph {
         assert_eq!(bare.height, px(13.), "a bare glyph is as tall as its text");
     }
 }
+
+/// A glyph draws in the ink set on it, and in the ink around it only when
+/// none is set.
+#[test]
+fn a_glyph_takes_the_ink_set_on_it() {
+    use gpui::Styled as _;
+    let hue = |h: f32| gpui::Hsla {
+        h,
+        s: 1.,
+        l: 0.5,
+        a: 1.,
+    };
+    let (set, around) = (hue(0.), hue(0.6));
+    let mut inked = super::glyph(Icon::Folder).text_color(set);
+    assert_eq!(super::ink(inked.style(), around), set);
+    let mut bare = super::glyph(Icon::Folder);
+    assert_eq!(super::ink(bare.style(), around), around);
+}

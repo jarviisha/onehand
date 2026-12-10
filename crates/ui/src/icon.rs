@@ -26,7 +26,7 @@
 //! the UI library's, which its own components still reach for.
 
 use gpui::{
-    AnyElement, App, IntoElement, Radians, RenderOnce, SharedString, StyleRefinement, Styled,
+    AnyElement, App, Hsla, IntoElement, Radians, RenderOnce, SharedString, StyleRefinement, Styled,
     Transformation, Window, prelude::FluentBuilder as _, svg,
 };
 
@@ -332,17 +332,17 @@ impl Styled for Glyph {
 }
 
 impl RenderOnce for Glyph {
-    /// The glyph takes the ink of the text around it, over any ink set on the
-    /// glyph itself, and a step's height over any size set on it: the order
-    /// the library's icon drew in, kept so nothing drawn moves.
+    /// The glyph takes the ink set on it, else the ink of the text around it,
+    /// and a step's height over any size set on it.
     fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
         let text = window.text_style();
         let text_size = text.font_size.to_pixels(window.rem_size());
         let sized = self.style.size.width.is_some() || self.style.size.height.is_some();
+        let ink = ink(&self.style, text.color);
         let mut svg = svg();
         *svg.style() = self.style;
         svg.flex_shrink_0()
-            .text_color(text.color)
+            .text_color(ink)
             .when(!sized, |this| this.size(text_size))
             .when_some(self.step, |this, step| match step {
                 Step::Meta => this.size_3(),
@@ -355,6 +355,11 @@ impl RenderOnce for Glyph {
     }
 }
 
+/// A glyph's ink: the one set on it, else `inherited`.
+fn ink(style: &StyleRefinement, inherited: Hsla) -> Hsla {
+    style.text.color.unwrap_or(inherited)
+}
+
 impl From<Icon> for Glyph {
     fn from(icon: Icon) -> Self {
         glyph(icon)
@@ -365,8 +370,13 @@ impl From<Icon> for Glyph {
 impl From<Glyph> for gpui_component::Icon {
     fn from(glyph: Glyph) -> Self {
         use gpui_component::Sizable as _;
+        let set_ink = glyph.style.text.color;
         let mut icon = gpui_component::Icon::empty().path(glyph.path);
         *icon.style() = glyph.style;
+        let icon = match set_ink {
+            Some(ink) => icon.text_color(ink),
+            None => icon,
+        };
         let icon = match glyph.step {
             Some(Step::Meta) => icon.xsmall(),
             Some(Step::Chrome) => icon.small(),
