@@ -134,9 +134,11 @@ pub fn scrollbar_horizontal(handle: &impl Scrolled) -> Bar {
 /// it once the box is at an end, keyed `id`.
 pub fn scroll_mask(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpui::AnyElement {
     use gpui::IntoElement as _;
-    gpui_component::scroll::ScrollableMask::new(gpui::Axis::Vertical, handle)
-        .id(id)
-        .into_any_element()
+    mask::Mask {
+        id: id.into(),
+        handle: handle.clone(),
+    }
+    .into_any_element()
 }
 
 /// A box scrolling down with its bar.
@@ -200,6 +202,7 @@ pub fn end_fade(cx: &App) -> gpui::Div {
 }
 
 mod bar;
+mod mask;
 
 #[cfg(test)]
 mod tests;
