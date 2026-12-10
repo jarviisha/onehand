@@ -3,7 +3,7 @@
 //! what the library's own tests hold: a drag's sizes, a covered divider, a
 //! hugging handle's line on its box's edge.
 
-use super::{Edge, SplitState, edge_handle, h_resizable, split_panel, v_resizable};
+use super::{SplitState, edge_handle, h_resizable, split_panel, v_resizable};
 use gpui::{
     AppContext as _, Axis, Context, Entity, InteractiveElement as _, IntoElement, Modifiers,
     MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext,
@@ -383,7 +383,7 @@ fn a_covered_divider_takes_no_drag(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| view.read(cx).0.sizes(cx)), before);
 }
 
-struct Hugging(Axis, Edge);
+struct Hugging(Axis);
 
 impl Render for Hugging {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -392,7 +392,7 @@ impl Render for Hugging {
             .debug_selector(|| "box".into())
             .w(px(200.))
             .h(px(100.))
-            .child(edge_handle("edge", self.0, self.1))
+            .child(edge_handle("edge", self.0))
     }
 }
 
@@ -401,23 +401,15 @@ impl Render for Hugging {
 fn a_hugging_handle_draws_its_line_on_the_edge(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for axis in [Axis::Horizontal, Axis::Vertical] {
-        for edge in [Edge::Leading, Edge::Trailing] {
-            let (_, cx) = cx.add_window_view(|_, _| Hugging(axis, edge));
-            cx.run_until_parked();
-            let frame = cx.debug_bounds("box").expect("the box is drawn");
-            let line = cx.debug_bounds("seam").expect("the line is drawn");
-            let want = match (axis, edge) {
-                (Axis::Horizontal, Edge::Leading) => (frame.left(), line.left()),
-                (Axis::Horizontal, Edge::Trailing) => (frame.right(), line.right()),
-                (Axis::Vertical, Edge::Leading) => (frame.top(), line.top()),
-                (Axis::Vertical, Edge::Trailing) => (frame.bottom(), line.bottom()),
-            };
-            assert_eq!(want.0, want.1, "{axis:?} {edge:?}");
-            let thick = match axis {
-                Axis::Horizontal => line.size.width,
-                Axis::Vertical => line.size.height,
-            };
-            assert_eq!(thick, px(1.), "{axis:?} {edge:?}");
-        }
+        let (_, cx) = cx.add_window_view(|_, _| Hugging(axis));
+        cx.run_until_parked();
+        let frame = cx.debug_bounds("box").expect("the box is drawn");
+        let line = cx.debug_bounds("seam").expect("the line is drawn");
+        let (edge, at, thick) = match axis {
+            Axis::Horizontal => (frame.left(), line.left(), line.size.width),
+            Axis::Vertical => (frame.top(), line.top(), line.size.height),
+        };
+        assert_eq!(edge, at, "{axis:?}");
+        assert_eq!(thick, px(1.), "{axis:?}");
     }
 }

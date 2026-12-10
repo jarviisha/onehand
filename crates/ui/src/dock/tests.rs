@@ -1,0 +1,529 @@
+//! The dock against the library's area as the app drove it, while both exist:
+//! the same mounts, sizes, drags, zooms and clicks leave the three panels in
+//! the same boxes, the same sizes read back, the same layout changes heard
+//! and the same panel focused.
+
+use super::{DockPanel, Side};
+use gpui::{
+    AnyView, App, AppContext as _, Bounds, Context, Entity, EntityId, EventEmitter, FocusHandle,
+    Focusable, InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _,
+    Pixels, Point, Render, Styled as _, Subscription, TestAppContext, VisualTestContext, Window,
+    div, point, px, size,
+};
+use std::cell::Cell;
+use std::rc::Rc;
+
+/// A panel that can be hidden, drawn as a box its name finds.
+struct Probe {
+    name: &'static str,
+    focus: FocusHandle,
+    shown: bool,
+    renders: Rc<Cell<usize>>,
+}
+
+impl DockPanel for Probe {
+    fn panel_name(&self) -> &'static str {
+        self.name
+    }
+
+    fn panel_visible(&self, _: &App) -> bool {
+        self.shown
+    }
+}
+
+crate::dock_panel!(Probe);
+
+impl gpui_base::dock::Panel for Probe {
+    fn panel_name(&self) -> &'static str {
+        self.name
+    }
+
+    fn visible(&self, _: &App) -> bool {
+        self.shown
+    }
+}
+
+impl EventEmitter<gpui_base::dock::PanelEvent> for Probe {}
+
+impl Focusable for Probe {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for Probe {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.renders.set(self.renders.get() + 1);
+        let name = self.name;
+        div()
+            .size_full()
+            .track_focus(&self.focus)
+            .debug_selector(move || name.into())
+    }
+}
+
+/// What the shell asks of a dock, said once for both.
+trait Api: Clone + 'static {
+    fn make(chat: EntityId, window: &mut Window, cx: &mut App) -> Self;
+    fn view(&self) -> AnyView;
+    fn heard<T: 'static>(
+        &self,
+        cx: &mut Context<T>,
+        changed: impl Fn(&mut T, &mut Context<T>) + 'static,
+    ) -> Subscription;
+    fn mount_center(
+        &self,
+        a: &Entity<Probe>,
+        b: &Entity<Probe>,
+        w: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    );
+    fn mount_bottom(&self, p: &Entity<Probe>, h: Pixels, window: &mut Window, cx: &mut App);
+    fn remove_bottom(&self, window: &mut Window, cx: &mut App);
+    fn set_workbench_width(&self, w: Pixels, window: &mut Window, cx: &mut App);
+    fn set_size(&self, h: Pixels, window: &mut Window, cx: &mut App);
+    fn zoom_in(&self, side: Side, id: EntityId, window: &mut Window, cx: &mut App);
+    fn zoom_out(&self, window: &mut Window, cx: &mut App);
+    fn refresh(&self, cx: &mut App);
+    fn reads(&self, cx: &App) -> Reads;
+}
+
+/// What the shell reads back.
+#[derive(Debug, PartialEq)]
+struct Reads {
+    open: bool,
+    height: Option<Pixels>,
+    drawn: gpui::Size<Pixels>,
+    workbench: Option<Pixels>,
+    chat: Option<Pixels>,
+}
+
+macro_rules! api {
+    ($dock:ty) => {
+        impl Api for $dock {
+            fn make(chat: EntityId, window: &mut Window, cx: &mut App) -> Self {
+                <$dock>::new(chat, window, cx)
+            }
+            fn view(&self) -> AnyView {
+                <$dock>::view(self)
+            }
+            fn heard<T: 'static>(
+                &self,
+                cx: &mut Context<T>,
+                changed: impl Fn(&mut T, &mut Context<T>) + 'static,
+            ) -> Subscription {
+                self.on_layout_changed(cx, changed)
+            }
+            fn mount_center(
+                &self,
+                a: &Entity<Probe>,
+                b: &Entity<Probe>,
+                w: Pixels,
+                window: &mut Window,
+                cx: &mut App,
+            ) {
+                <$dock>::mount_center(self, a, b, w, window, cx)
+            }
+            fn mount_bottom(
+                &self,
+                p: &Entity<Probe>,
+                h: Pixels,
+                window: &mut Window,
+                cx: &mut App,
+            ) {
+                <$dock>::mount_bottom(self, p, h, window, cx)
+            }
+            fn remove_bottom(&self, window: &mut Window, cx: &mut App) {
+                <$dock>::remove_bottom(self, window, cx)
+            }
+            fn set_workbench_width(&self, w: Pixels, window: &mut Window, cx: &mut App) {
+                <$dock>::set_workbench_width(self, w, window, cx)
+            }
+            fn set_size(&self, h: Pixels, window: &mut Window, cx: &mut App) {
+                <$dock>::set_size(self, Side::Bottom, h, window, cx)
+            }
+            fn zoom_in(&self, side: Side, id: EntityId, window: &mut Window, cx: &mut App) {
+                <$dock>::zoom_in(self, side, id, window, cx)
+            }
+            fn zoom_out(&self, window: &mut Window, cx: &mut App) {
+                <$dock>::zoom_out(self, window, cx)
+            }
+            fn refresh(&self, cx: &mut App) {
+                <$dock>::refresh(self, cx)
+            }
+            fn reads(&self, cx: &App) -> Reads {
+                Reads {
+                    open: self.is_open(Side::Bottom, cx),
+                    height: self.size(Side::Bottom, cx),
+                    drawn: self.size_drawn(cx),
+                    workbench: self.workbench_width(cx),
+                    chat: self.chat_width(cx),
+                }
+            }
+        }
+    };
+}
+
+api!(super::Dock);
+api!(super::oracle::Dock);
+
+/// The window's view: the dock, counting the layout changes it says.
+struct Host<D> {
+    dock: D,
+    _heard: Option<Subscription>,
+}
+
+impl<D: Api> Render for Host<D> {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.dock.view())
+    }
+}
+
+struct Rig<'a, D> {
+    dock: D,
+    chat: Entity<Probe>,
+    workbench: Entity<Probe>,
+    terminal: Entity<Probe>,
+    changes: Rc<Cell<usize>>,
+    cx: &'a mut VisualTestContext,
+}
+
+/// What one step leaves.
+#[derive(Debug, PartialEq)]
+struct Seen {
+    reads: Reads,
+    boxes: [Option<Bounds<Pixels>>; 3],
+    changes: usize,
+    focused: Option<&'static str>,
+}
+
+impl<D: Api> Rig<'_, D> {
+    fn draw(&mut self) {
+        self.cx.run_until_parked();
+        for _ in 0..3 {
+            self.cx.update(|window, _| window.refresh());
+            self.cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    }
+
+    fn act(&mut self, act: impl FnOnce(&D, &mut Window, &mut App)) {
+        let dock = self.dock.clone();
+        self.cx.update(|window, cx| act(&dock, window, cx));
+        self.draw();
+    }
+
+    fn show(&mut self, which: &Entity<Probe>, shown: bool) {
+        let (which, dock) = (which.clone(), self.dock.clone());
+        self.cx.update(|_, cx| {
+            which.update(cx, |probe, cx| {
+                probe.shown = shown;
+                cx.notify();
+            });
+            dock.refresh(cx);
+        });
+        self.draw();
+    }
+
+    fn drag(&mut self, from: Point<Pixels>, through: &[Point<Pixels>]) {
+        let none = Modifiers::default();
+        self.cx.simulate_mouse_down(from, MouseButton::Left, none);
+        self.draw();
+        for &to in through {
+            self.cx
+                .simulate_mouse_move(to, Some(MouseButton::Left), none);
+            self.draw();
+        }
+        let end = *through.last().unwrap_or(&from);
+        self.cx.simulate_mouse_up(end, MouseButton::Left, none);
+        self.draw();
+    }
+
+    fn click(&mut self, at: Point<Pixels>) {
+        self.cx.simulate_click(at, Modifiers::default());
+        self.draw();
+    }
+
+    fn bounds(&mut self, name: &'static str) -> Option<Bounds<Pixels>> {
+        self.cx.debug_bounds(name)
+    }
+
+    fn seen(&mut self) -> Seen {
+        let dock = self.dock.clone();
+        let reads = self.cx.update(|_, cx| dock.reads(cx));
+        let boxes = ["chat", "workbench", "terminal"].map(|name| self.bounds(name));
+        let probes = [&self.chat, &self.workbench, &self.terminal].map(Clone::clone);
+        let focused = self.cx.update(|window, cx| {
+            probes
+                .iter()
+                .find(|probe| probe.read(cx).focus.is_focused(window))
+                .map(|probe| probe.read(cx).name)
+        });
+        Seen {
+            reads,
+            boxes,
+            changes: self.changes.get(),
+            focused,
+        }
+    }
+}
+
+fn rig<D: Api>(cx: &mut TestAppContext) -> Rig<'_, D> {
+    let made = |name: &'static str, cx: &mut App| {
+        cx.new(|cx| Probe {
+            name,
+            focus: cx.focus_handle(),
+            shown: true,
+            renders: Rc::default(),
+        })
+    };
+    let chat = cx.update(|cx| made("chat", cx));
+    let workbench = cx.update(|cx| made("workbench", cx));
+    let terminal = cx.update(|cx| made("terminal", cx));
+    let changes = Rc::new(Cell::new(0));
+    let chat_id = chat.entity_id();
+    let counted = changes.clone();
+    let (host, cx) = cx.add_window_view(move |window, cx| {
+        let dock = D::make(chat_id, window, cx);
+        let heard = dock.heard(cx, move |_: &mut Host<D>, _| counted.set(counted.get() + 1));
+        Host {
+            dock,
+            _heard: Some(heard),
+        }
+    });
+    let dock = cx.update(|_, cx| host.read(cx).dock.clone());
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    let (a, b, t) = (chat.clone(), workbench.clone(), terminal.clone());
+    cx.update(|window, cx| {
+        dock.mount_center(&a, &b, px(500.), window, cx);
+        dock.mount_bottom(&t, px(200.), window, cx);
+    });
+    let mut rig = Rig {
+        dock,
+        chat,
+        workbench,
+        terminal,
+        changes,
+        cx,
+    };
+    rig.draw();
+    rig
+}
+
+/// `play` on both docks, each in a window of its own; every step alike.
+fn both(cx: &mut TestAppContext, play: impl Fn(&mut dyn Player) -> Vec<Seen>) {
+    let ours = play(&mut rig::<super::Dock>(cx));
+    let theirs = play(&mut rig::<super::oracle::Dock>(cx));
+    assert_eq!(ours.len(), theirs.len());
+    for (step, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
+        assert_eq!(ours, theirs, "step {step}");
+    }
+}
+
+/// A rig of either dock, as `play` drives it.
+trait Player {
+    fn seen(&mut self) -> Seen;
+    fn act(&mut self, act: Act);
+}
+
+/// What a step does.
+enum Act {
+    Width(Pixels),
+    Height(Pixels),
+    Show(&'static str, bool),
+    /// The centre's divider dragged by `dx` in two moves.
+    DragDivider(Pixels),
+    /// The dock's edge dragged by `dy` in two moves.
+    DragEdge(Pixels),
+    Zoom(Side, &'static str),
+    ZoomOut,
+    Remove,
+    Mount(Pixels),
+    /// A click in the gap left of a panel's box.
+    ClickGap(&'static str),
+}
+
+impl<D: Api> Player for Rig<'_, D> {
+    fn seen(&mut self) -> Seen {
+        Rig::seen(self)
+    }
+
+    fn act(&mut self, act: Act) {
+        let probe = |rig: &Self, name: &str| match name {
+            "chat" => rig.chat.clone(),
+            "workbench" => rig.workbench.clone(),
+            _ => rig.terminal.clone(),
+        };
+        match act {
+            Act::Width(w) => self.act(|dock, window, cx| dock.set_workbench_width(w, window, cx)),
+            Act::Height(h) => self.act(|dock, window, cx| dock.set_size(h, window, cx)),
+            Act::Show(name, shown) => {
+                let which = probe(self, name);
+                self.show(&which, shown)
+            }
+            Act::DragDivider(dx) => {
+                let right = self.bounds("workbench").expect("drawn").left();
+                // The slot starts a gap and a hairline before its panel.
+                let seam = right - self.region_gap() - px(1.);
+                let at = |x| point(x, px(300.));
+                self.drag(at(seam - px(2.)), &[at(seam + dx / 2.), at(seam + dx)]);
+            }
+            Act::DragEdge(dy) => {
+                let top = self.bounds("terminal").expect("drawn").top();
+                let edge = top - self.region_gap() - px(1.);
+                let at = |y| point(px(700.), y);
+                self.drag(at(edge + px(2.)), &[at(edge + dy / 2.), at(edge + dy)]);
+            }
+            Act::Zoom(side, name) => {
+                let id = probe(self, name).entity_id();
+                self.act(|dock, window, cx| dock.zoom_in(side, id, window, cx))
+            }
+            Act::ZoomOut => self.act(|dock, window, cx| dock.zoom_out(window, cx)),
+            Act::Remove => self.act(|dock, window, cx| dock.remove_bottom(window, cx)),
+            Act::Mount(h) => {
+                let terminal = self.terminal.clone();
+                self.act(|dock, window, cx| dock.mount_bottom(&terminal, h, window, cx))
+            }
+            Act::ClickGap(name) => {
+                let left = self.bounds(name).expect("drawn");
+                let at = point(left.left() - px(2.), left.center().y);
+                self.click(at)
+            }
+        }
+    }
+}
+
+impl<D: Api> Rig<'_, D> {
+    fn region_gap(&mut self) -> Pixels {
+        self.cx
+            .update(|window, _| crate::tokens::REGION_GAP.to_pixels(window.rem_size()))
+    }
+}
+
+fn steps(rig: &mut dyn Player, acts: Vec<Act>) -> Vec<Seen> {
+    let mut seen = vec![rig.seen()];
+    for act in acts {
+        rig.act(act);
+        seen.push(rig.seen());
+    }
+    seen
+}
+
+#[gpui::test]
+fn the_centre_lays_out_and_hides_as_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    both(cx, |rig| {
+        steps(
+            rig,
+            vec![
+                Act::Width(px(600.)),
+                Act::Width(px(600.)),
+                Act::Show("workbench", false),
+                Act::Show("workbench", true),
+                Act::Show("chat", false),
+                Act::Show("chat", true),
+                Act::Width(px(380.)),
+            ],
+        )
+    });
+}
+
+#[gpui::test]
+fn the_dividers_and_the_dock_drag_as_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    both(cx, |rig| {
+        steps(
+            rig,
+            vec![
+                Act::Width(px(600.)),
+                Act::DragDivider(px(-80.)),
+                Act::DragDivider(px(200.)),
+                Act::DragDivider(px(-2000.)),
+                Act::DragEdge(px(-150.)),
+                Act::DragEdge(px(400.)),
+                Act::DragEdge(px(-2000.)),
+            ],
+        )
+    });
+}
+
+#[gpui::test]
+fn the_dock_sizes_and_remounts_as_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    both(cx, |rig| {
+        steps(
+            rig,
+            vec![
+                Act::Height(px(300.)),
+                Act::Height(px(300.)),
+                Act::Height(px(50.)),
+                Act::Remove,
+                Act::Remove,
+                Act::Mount(px(250.)),
+                Act::Mount(px(250.)),
+            ],
+        )
+    });
+}
+
+#[gpui::test]
+fn a_zoom_fills_the_area_as_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    both(cx, |rig| {
+        steps(
+            rig,
+            vec![
+                Act::Zoom(Side::Center, "chat"),
+                Act::ZoomOut,
+                Act::Zoom(Side::Bottom, "terminal"),
+                Act::Zoom(Side::Center, "terminal"),
+                Act::Remove,
+                Act::Mount(px(200.)),
+                Act::Show("chat", false),
+                Act::Zoom(Side::Center, "chat"),
+                Act::Show("chat", true),
+                Act::Zoom(Side::Center, "workbench"),
+                Act::Zoom(Side::Center, "chat"),
+                Act::ZoomOut,
+            ],
+        )
+    });
+}
+
+#[gpui::test]
+fn a_press_in_a_box_gap_focuses_its_panel_as_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    both(cx, |rig| {
+        steps(
+            rig,
+            vec![
+                Act::ClickGap("workbench"),
+                Act::ClickGap("terminal"),
+                Act::ClickGap("chat"),
+            ],
+        )
+    });
+}
+
+/// The dock drawn again draws the conversation again, and every other panel
+/// from its last frame, as the library's area did.
+#[gpui::test]
+fn only_the_conversation_is_drawn_live(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    fn redrawn<D: Api>(cx: &mut TestAppContext) -> [usize; 3] {
+        let rig = rig::<D>(cx);
+        let probes = [&rig.chat, &rig.workbench, &rig.terminal].map(Clone::clone);
+        let counts = |cx: &mut VisualTestContext| {
+            cx.update(|_, cx| probes.each_ref().map(|probe| probe.read(cx).renders.get()))
+        };
+        let before = counts(rig.cx);
+        let dock = rig.dock.clone();
+        rig.cx.update(|_, cx| dock.refresh(cx));
+        rig.cx.update(|window, cx| window.draw(cx).clear(cx));
+        let after = counts(rig.cx);
+        [0, 1, 2].map(|i| after[i] - before[i])
+    }
+    let ours = redrawn::<super::Dock>(cx);
+    assert!(ours[0] > 0 && ours[1..] == [0, 0], "{ours:?}");
+    assert_eq!(ours, redrawn::<super::oracle::Dock>(cx));
+}

@@ -26,8 +26,9 @@ use std::rc::Rc;
 mod handle;
 mod state;
 
-pub(crate) use handle::{Edge, Handle};
-use state::{PANEL_MIN, Sizes};
+pub(crate) use handle::Handle;
+pub(crate) use state::PANEL_MIN;
+use state::Sizes;
 
 /// How thick the held seam's line is: the hairline every other edge is.
 const SEAM_LINE: Pixels = px(1.);
@@ -46,6 +47,17 @@ impl SplitState {
     pub fn sizes(&self, cx: &App) -> Vec<Pixels> {
         self.0.read(cx).sizes()
     }
+
+    /// Draw the panels at `sizes`, as shares of the split's length once it
+    /// has one and every panel is given a size; a panel given none is laid
+    /// out by flex and measured again.
+    pub(crate) fn adopt(&self, sizes: &[Option<Pixels>], cx: &mut App) {
+        self.0.update(cx, |held, cx| {
+            if held.adopt(sizes) {
+                cx.notify();
+            }
+        });
+    }
 }
 
 type OnResize = Rc<dyn Fn(&SplitState, &mut Window, &mut App)>;
@@ -58,9 +70,16 @@ pub struct Split {
     state: Option<SplitState>,
     panels: Vec<SplitPanel>,
     on_resize: Option<OnResize>,
+    inset: gpui::DefiniteLength,
 }
 
 impl Split {
+    /// Its dividers' held lines drawn `inset` along from their bands' lines.
+    pub(crate) fn seam_inset(mut self, inset: impl Into<gpui::DefiniteLength>) -> Self {
+        self.inset = inset.into();
+        self
+    }
+
     /// Keeping its dividers in `state`.
     pub fn with_state(mut self, state: &SplitState) -> Self {
         self.state = Some(state.clone());
@@ -101,6 +120,7 @@ impl RenderOnce for Split {
             state,
             panels,
             on_resize,
+            inset,
         } = self;
         let state = state.unwrap_or_else(|| {
             SplitState(window.use_keyed_state(id.clone(), cx, |_, _| Sizes::default()))
@@ -124,7 +144,7 @@ impl RenderOnce for Split {
                 panels
                     .into_iter()
                     .enumerate()
-                    .map(|(ix, panel)| panel.laid(ix, axis, &state.0, cx)),
+                    .map(|(ix, panel)| panel.laid(ix, axis, inset, &state.0, cx)),
             )
             // The split's own box, heard after its panels have been measured.
             .child(
@@ -194,6 +214,7 @@ impl RenderOnce for Split {
 
 /// One panel of a split: what [`split_panel`] makes.
 pub struct SplitPanel {
+    shown: bool,
     start: Option<Pixels>,
     range: Range<Pixels>,
     fixed: bool,
@@ -204,6 +225,7 @@ pub struct SplitPanel {
 /// A panel for a split.
 pub fn split_panel() -> SplitPanel {
     SplitPanel {
+        shown: true,
         start: None,
         range: PANEL_MIN..Pixels::MAX,
         fixed: false,
@@ -231,17 +253,34 @@ impl SplitPanel {
         self
     }
 
+    /// Drawn, or taking no room and keeping its size for when it is again.
+    pub(crate) fn shown(mut self, shown: bool) -> Self {
+        self.shown = shown;
+        self
+    }
+
     /// Drawn as panel `ix` of a split along `axis` whose sizes `sizes` holds:
     /// flex till it has a size, then that size within its range, its caller's
     /// style between the two, and the divider before it when it has one.
-    fn laid(self, ix: usize, axis: Axis, sizes: &Entity<Sizes>, cx: &App) -> AnyElement {
+    fn laid(
+        self,
+        ix: usize,
+        axis: Axis,
+        inset: gpui::DefiniteLength,
+        sizes: &Entity<Sizes>,
+        cx: &App,
+    ) -> AnyElement {
         let SplitPanel {
+            shown,
             start,
             range,
             fixed,
             style,
             children,
         } = self;
+        if !shown {
+            return div().id(("resizable-panel", ix)).into_any_element();
+        }
         let size = sizes.read(cx).slot(ix).and_then(|slot| slot.size);
         // A fixed panel needs a size to keep; without one it lays out as usual.
         let fixed = fixed && start.is_some();
@@ -291,14 +330,12 @@ impl SplitPanel {
             .children(children)
             .when(ix > 0, |panel| {
                 let sizes = sizes.clone();
-                panel.child(Handle::new(("resizable-handle", ix - 1), axis).on_drag(
-                    Dragging,
-                    move |drag, _, _, cx| {
-                        cx.stop_propagation();
-                        sizes.update(cx, |sizes, _| sizes.resizing = Some(ix - 1));
-                        cx.new(|_| drag.clone())
-                    },
-                ))
+                let handle = Handle::new(("resizable-handle", ix - 1), axis).line_inset(inset);
+                panel.child(handle.on_drag(Dragging, move |drag, _, _, cx| {
+                    cx.stop_propagation();
+                    sizes.update(cx, |sizes, _| sizes.resizing = Some(ix - 1));
+                    cx.new(|_| drag.clone())
+                }))
             })
             .into_any_element()
     }
@@ -333,13 +370,14 @@ fn split(id: impl Into<ElementId>, axis: Axis) -> Split {
         state: None,
         panels: Vec::new(),
         on_resize: None,
+        inset: px(0.).into(),
     }
 }
 
-/// A lone handle hugging `edge` of its container, for an edge no split owns:
-/// a dock's. What the drag resizes is the caller's.
-pub(crate) fn edge_handle(id: impl Into<ElementId>, axis: Axis, edge: Edge) -> Handle {
-    Handle::new(id, axis).inside(edge)
+/// A lone handle hugging its container's leading edge, for an edge no split
+/// owns: a dock's. What the drag resizes is the caller's.
+pub(crate) fn edge_handle(id: impl Into<ElementId>, axis: Axis) -> Handle {
+    Handle::new(id, axis).hugging()
 }
 
 /// The painted part of a handle: nothing at rest or under the pointer, the

@@ -1,6 +1,6 @@
 //! The band a divider or a dock's edge is dragged by: nine pixels across a
-//! split's seam, half on either side, or five inside a box hugging its edge,
-//! its line on the box's outermost pixel. It occludes what is behind it, takes
+//! split's seam, half on either side, or five inside a box hugging its
+//! leading edge, its line on the box's outermost pixel. It occludes what is behind it, takes
 //! the resize cursor, and draws its line only while held.
 
 use super::seam_line;
@@ -17,15 +17,6 @@ use std::rc::Rc;
 
 /// The band's room either side of its line.
 const PAD: Pixels = px(4.);
-
-/// Which edge of its box a handle hugs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Edge {
-    /// The left of a box resized sideways, the top of one resized up and down.
-    Leading,
-    /// The right, or the bottom.
-    Trailing,
-}
 
 /// How far the pointer has gone with a handle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +54,9 @@ type Drag = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
 pub(crate) struct Handle {
     id: ElementId,
     axis: Axis,
-    edge: Option<Edge>,
+    /// Hugging its box's leading edge, the left or the top, rather than
+    /// straddling a seam.
+    hugs: bool,
     inset: DefiniteLength,
     drag: Option<Drag>,
 }
@@ -73,15 +66,16 @@ impl Handle {
         Self {
             id: id.into(),
             axis,
-            edge: None,
+            hugs: false,
             inset: px(0.).into(),
             drag: None,
         }
     }
 
-    /// Hugging `edge` of its box rather than straddling a seam.
-    pub(super) fn inside(mut self, edge: Edge) -> Self {
-        self.edge = Some(edge);
+    /// Hugging its box's leading edge, the left or the top, rather than
+    /// straddling a seam.
+    pub(super) fn hugging(mut self) -> Self {
+        self.hugs = true;
         self
     }
 
@@ -117,21 +111,11 @@ impl Handle {
             .absolute()
             .flex_shrink_0()
             .when_some(self.drag.take(), |band, drag| drag(band))
-            .map(|band| match (self.edge, axis) {
-                (Some(Edge::Trailing), Axis::Horizontal) => {
-                    band.top_0().right_0().h_full().w(hug).pl(PAD)
-                }
-                (Some(Edge::Leading), Axis::Horizontal) => {
-                    band.top_0().left_0().h_full().w(hug).pr(PAD)
-                }
-                (Some(Edge::Trailing), Axis::Vertical) => {
-                    band.bottom_0().left_0().w_full().h(hug).pt(PAD)
-                }
-                (Some(Edge::Leading), Axis::Vertical) => {
-                    band.top_0().left_0().w_full().h(hug).pb(PAD)
-                }
-                (None, Axis::Horizontal) => band.top_0().left(-PAD).h_full().w(across).px(PAD),
-                (None, Axis::Vertical) => band.top(-PAD).left_0().w_full().h(across).py(PAD),
+            .map(|band| match (self.hugs, axis) {
+                (true, Axis::Horizontal) => band.top_0().left_0().h_full().w(hug).pr(PAD),
+                (true, Axis::Vertical) => band.top_0().left_0().w_full().h(hug).pb(PAD),
+                (false, Axis::Horizontal) => band.top_0().left(-PAD).h_full().w(across).px(PAD),
+                (false, Axis::Vertical) => band.top(-PAD).left_0().w_full().h(across).py(PAD),
             })
             .map(|band| match axis {
                 Axis::Horizontal => band.cursor_col_resize(),

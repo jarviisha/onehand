@@ -10,7 +10,7 @@ use gpui::{Along as _, Axis, Bounds, Pixels, px};
 use std::ops::Range;
 
 /// The least a panel is laid out or dragged to when it names no range.
-pub(super) const PANEL_MIN: Pixels = px(100.);
+pub(crate) const PANEL_MIN: Pixels = px(100.);
 
 /// One panel as last laid out.
 #[derive(Clone, Debug, Default)]
@@ -63,6 +63,28 @@ impl Sizes {
             .get(ix)
             .map(|slot| slot.bounds.origin.along(self.axis))
             .unwrap_or_default()
+    }
+
+    /// Take `sizes` from an owner that keeps its own record of them; true when
+    /// that changed anything. Given every size and a length, they are shares
+    /// of it; a size given as none leaves the panel to be measured again.
+    pub(super) fn adopt(&mut self, sizes: &[Option<Pixels>]) -> bool {
+        if self.slots.len() < sizes.len() {
+            self.slots.resize_with(sizes.len(), Slot::default);
+        }
+        let total: f32 = sizes.iter().flatten().copied().map(f32::from).sum();
+        let room = f32::from(self.room());
+        let scale = match room > 0. && total > 0. && sizes.iter().all(Option::is_some) {
+            true => room / total,
+            false => 1.,
+        };
+        let mut changed = false;
+        for (slot, size) in self.slots.iter_mut().zip(sizes) {
+            let size = size.map(|size| px(f32::from(size) * scale));
+            changed |= slot.size != size;
+            slot.size = size;
+        }
+        changed
     }
 
     /// Whether the split was last laid out in `bounds`.
