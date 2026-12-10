@@ -627,7 +627,7 @@ fn a_board_task_tells_its_issue_before_its_board() {
     tasks.add(on_issue(
         "1",
         Some(Origin::Board { project, issue: 7 }),
-        None,
+        Some(7),
     ));
     ask(&mut tasks, "1", "/a");
     let fx = ended_done(&mut tasks, "1");
@@ -733,7 +733,7 @@ fn a_board_task_that_cannot_start_tells_its_issue_it_failed() {
     tasks.add(on_issue(
         "1",
         Some(Origin::Board { project, issue: 7 }),
-        None,
+        Some(7),
     ));
     ask(&mut tasks, "1", "/a");
     let fx = tasks.not_started("1", "no agent".into(), Failure::Other, crate::Now::read());
@@ -1253,6 +1253,7 @@ fn a_tasks_worktree_removed_is_forgotten_by_its_project() {
         from: None,
         made_by: MadeBy::Run,
         offload: None,
+        build_pin: None,
     });
     let mut projects = ProjectsDrive::new(Projects::from_iter([project.clone()]), "/data".into());
     let mut tasks = TasksDrive::<Win>::default();

@@ -380,6 +380,8 @@ fn perform_now(
             let declared = &Shared::global(cx).settings.hosts;
             let (entry, os) =
                 onehand_core::host::build::cli::entry_for(&name, &builds, &host, declared)?;
+            let spec = onehand_core::config::spec_for(declared, &entry.host);
+            let (reserve, unprotected) = (spec.reserve_bytes(), spec.unprotected);
             // Answered when the command ends, off the UI loop: a build is
             // minutes of another machine's work.
             let answer = answer.take();
@@ -399,6 +401,8 @@ fn perform_now(
                             command: &command,
                             asked_by: AskedBy::Person,
                             left_there: &[],
+                            reserve,
+                            unprotected,
                         };
                         // The tools have no way to call a build off: its own
                         // limit ends it.

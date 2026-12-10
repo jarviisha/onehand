@@ -48,7 +48,7 @@ of = "plan"
 [[steps]]
 id = "review"
 label = "Review"
-kind = "review"           # an agent judges an earlier step's work; written as schema_version 2
+kind = "review"           # an agent judges an earlier step's work
 of = "implement"          # the earlier agent step it judges
 on_reject = "implement"   # optional, where a send back goes; defaults to `of`
 agent = "Claude"          # optional: an agent of its own; else the run's
@@ -96,18 +96,15 @@ onehand ships four, read-only:
   and is not to be run again.
 
 The person's own are `<config_dir>/onehand/workflows/<slug>.toml`, made by duplicating a shipped
-one or from *New workflow*. A build from before the rename kept them in `pipelines/`; they move at
-boot ([tasks.md](tasks.md#on-disk) says how the move stays safe).
+one or from *New workflow*.
 
 **A file this build cannot read is never written over.** A `schema_version` above the build's was
 written by a newer onehand: it is listed as unreadable and a save aimed at it is refused. **A key
 onehand does not read** (`steps[2].gate`), most likely a typo a save would drop silently, makes the
 file unreadable too. Every read-check-write of a workflow goes through one lock.
 
-A file is written as `schema_version = 2` when it uses a step agent, a review or a `limit`, else 1,
-so a file nothing new touches still reads in an older onehand, which lists a version 2 file as
-unreadable. A run's snapshot carries the version too, so an older build refuses to resume it (*The
-workflow `<name>` no longer validates*) rather than run it without what it needs.
+A file is written at this build's `schema_version`, 2; one of version 1 still reads, as the shipped
+ones are.
 
 ### A step's agent
 
@@ -147,8 +144,8 @@ list; one the list no longer holds is shown marked *(not in the agent list)* and
 Code: `crates/app/src/workflows_page/step/settings.rs`, `crates/core/src/workflow/settings.rs`, `crates/app/src/agent_check.rs`
 
 An agent step may name `permissions`, `plan` and `options` (config option ids to values, by the
-agent's own ids as it sends them, never the names the composer shows). An old `mode` is read as its
-level on load (`plan` as `plan = true`); one no level maps stays a raw `mode`, sent as written. Nothing is judged at save, since a
+agent's own ids as it sends them, never the names the composer shows). A `mode` is the agent's own
+mode id, sent as written, never read as a level. Nothing is judged at save, since a
 workflow is not tied to an agent. **A value the agent does not offer blocks**, before the start
 when the offer is known, at the step when found only while running; it never runs on something
 else. **A setting a step does not name goes back to what the run started with**, never what the
@@ -182,11 +179,11 @@ muted line under the heading names it (*Choices … offers*).
 
 Only the store's save sets them, whatever it is handed. A new file (new, duplicate, import) takes
 its file name as `id` at version 1; an existing one keeps its `id`, and its `version` goes up by
-one when what it says changed (the version itself left out). A file from before ids takes its file
-name when read. No old version is kept: a run's snapshot holds the one it ran. *Retry with current
-settings* finds a task's workflow by the same `id`, so a rename still finds it, at the version on
-offer now; a snapshot from before ids falls back to the name. A file copied by hand keeps its id,
-and of two sharing one the first is taken.
+one when what it says changed (the version and schema left out). A file written by hand with no `id`
+takes its file name when read. No old version is kept: a run's snapshot holds the one it ran.
+*Retry with current settings* finds a task's workflow by the same `id`, so a rename still finds it,
+at the version on offer now; a snapshot with no `id` (a check's) finds none. A file copied by hand
+keeps its id, and of two sharing one the first is taken.
 
 ### Import and export
 
@@ -350,9 +347,7 @@ through the link that joins it with its session. The rules a contributor meets:
 - **The level.** A prompt asked for before the adapter is up waits for it. Each visit puts the
   step's level and plan, else the run's, else *Manual*, in force first; a level never fails the run
   (the agent falls back to its Manual mode, onehand answering cards at the level), and the prompt
-  waits for the agent to answer the mode it sends. A run an earlier build started reads the mode
-  it kept as the level it means. A raw mode the
-  setup names is put in force before the first prompt; an agent that does not offer or refuses it
+  waits for the agent to answer the mode it sends. A raw mode the setup names is put in force before the first prompt; an agent that does not offer or refuses it
   fails the run on its mode. A run resumed into a wait (approval,
   status checks, room) is put in its mode as soon as its session is up, not at its next prompt, so
   a person working there meanwhile meets the run's mode. Then the mode and every option value in
@@ -530,9 +525,6 @@ run before last answered as `{handover}`; a Retry of it keeps both. It is refuse
 works, once its worktree was removed, or while another branch is checked out than the one its last
 run worked on. [board.md](board.md) says when a board starts one.
 
-Runs an older build kept in `pipeline-runs/` become tasks at boot ([tasks.md](tasks.md#on-disk)).
-
-
 ## Checking it by hand
 
 The workflow mock agent plays an agent's part, so each case runs in seconds without an API key. Add
@@ -560,7 +552,7 @@ Use a scratch repository with one commit, open as a project, its check command
   Verify's `sleep 5` (no `sleep` left: `pgrep -f 'sleep 5'`); `git for-each-ref refs/onehand` after
   a run (a `start` and an `end` per visit).
 - **Restarts:** quit mid-Implement, then *Resume* (marks kept, done); quit at the approval, then
-  *Resume* (waits again); a run file from before tasks in `pipeline-runs/` (moved, interrupted).
+  *Resume* (waits again).
 - **Queue:** two tasks in one checkout (the second queued, named in the notification, starts by
   itself); *Stop* on the queued row (to *Finished*, no run kept); *Dismiss* (kept with
   `"dismissed": true`); *Run check* passing and with `false`.

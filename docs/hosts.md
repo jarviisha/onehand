@@ -42,7 +42,12 @@ A person declares a host once, for every workspace; a project then names it.
   and says why. A second ask while one runs starts nothing. No host is probed unasked.
 - **A host a project names that nobody declared is listed**, as Linux `x86_64`, marked *Not
   declared*; its *Check* declares it. Nothing it does changes.
-- **Only `git` and `tar` are required;** toolchains are told, never required.
+- **Only `git` and `tar` are required;** toolchains are told, never required. A Linux probe also
+  warns when the build folder shares `/`'s disk, and when `flock` is missing.
+- **How a Linux host builds** (*Builds…* on its row): *Builds at once*, 1 to 64, default 1, kept
+  on the host (`~/.onehand-build/.slots/max`) so every laptop reads one count, a failed write said
+  in a toast; *Keep free*, GiB, default 10 (`reserve_gib`), and *Unprotected* (`unprotected`), in
+  its `[[hosts]]` entry.
 - **Removing** touches nothing on the host, and is refused while a project of an open window runs
   or builds on it: *<host> is used by <projects>*.
 - **A build-only host is never offered where a session opens.** The host-project and offload forms
@@ -87,12 +92,22 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
 - **An artifact is written with `/`** on every system: *<path> is written with \; write it with /*.
 - **The command's output waits for its reader** (a bounded buffer, then ssh's pipe backs up); a stop
   still ends the run at once.
-- **One build per folder and host at a time**, by a lock file under `builds/` in the config
-  directory: *A build of <project> is already running on <host>*. A lock that cannot be made fails
-  the build, naming it, rather than reading as a build running.
-- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL) before the lock goes, so the next checkout never runs under a writing command. A
-  host without `setsid` loses only the command, not what it started; a Windows host's command is
-  left as ssh going leaves it.
+- **One build per folder at a time, whatever host it builds on**, this machine included, by a
+  lock file under `builds/` in the config directory: *A build of <project> is already running on
+  <host>*. A lock that cannot be made fails the build, naming it, rather than reading as a build
+  running.
+- **A Linux build is supervised on the host** (`build/supervise.sh`), after the push: it waits out
+  any other run of its folder there (one left by a lost connection included), takes one of `max` slots (admission under a lock, `max` read at each poll, so lowering it drains), saying
+  *waiting for a build slot on <host>*, then *waited <m>m <s>s for a build slot on <host>*; checks
+  the disk keeps its reserve (also checked before the push), else *<host> has <free> free, under
+  the <reserve> it keeps free; nothing was built*; checks out; runs the command under `nice` and
+  `ionice` in a group of its own, stopping it when the disk falls under the reserve (*the build on
+  <host> was stopped: its disk fell to <free> free*); stops what it left running as it ends. With no
+  `flock` it refuses, unless the host is unprotected, which builds with no slot.
+- **A stopped build, or one out of time, ends its command on the host** (TERM, then KILL) before
+  the lock goes, so the next checkout never runs under a writing command; one the host does not
+  confirm is *<host> did not confirm the build stopped: <why>*. A host without `setsid` loses only
+  the command, not what it started; a Windows host's command is left as ssh going leaves it.
 - **A command the host could not find** (exit 127) is *<program> is not on <host>'s PATH for
   ssh*, the program read from what the shell said (else the first word). onehand installs nothing
   on a host.
@@ -118,7 +133,7 @@ needs no host service, only the person's ssh, `git` and `tar`, so a build-only h
 
 ## Routed builds
 
-Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/drive.rs`, `crates/core/src/project/drive/routes.rs`, `crates/app/src/shell/routes.rs`, `crates/app/src/settings/projects/routes.rs`
+Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/drive.rs`, `crates/core/src/project/drive/routes.rs`, `crates/core/src/project/drive/pins.rs`, `crates/app/src/chat/pane/build_chip.rs`, `crates/app/src/shell/routes.rs`, `crates/app/src/settings/projects/routes.rs`
 
 An agent onehand started runs a project's build command on the project's build host without being
 told: its `cargo build` goes through a shim to the running onehand, which builds it on the host the
@@ -135,7 +150,15 @@ saying where it ran. A workflow's command step, the check command included, runs
   change to one removed meanwhile, *<words> was removed meanwhile*.
 - **The project's pick** is the build host its routes go to, or *This machine*, kept as
   `builds_on`; a host it does not build on is refused, *<project> does not build on <host>*.
-  Removing the picked host clears the pick in the same write. Worktrees follow it.
+- **A folder can be pinned** (`build_pin`, the project's own or a recorded worktree's): *Follow
+  project* (none), *This machine*, or one of its build hosts. A routed command goes where its
+  folder's pin says, else where the pick says; an unrecorded worktree follows the pick. Pinned
+  from the *Builds* chip's *Project folder* and each worktree row's *Builds:* picker.
+- **Removing a build host leaves the pick and pins naming it, marked removed** (`removed`,
+  `builds_on_removed`), in the same write: their commands are refused, *<folder> is pinned to
+  <host>, which <project> no longer builds on; nothing was built*, until another is picked. Adding
+  the host back revives none. An explicit host (`--build`, `build_on_host`, the check command)
+  keeps the host it names.
 - **Builds on hosts is one switch for the machine**, on unless `builds/hosts-off` stands in the
   config directory. Off, everything builds here and each pick is kept. Switch and pick are read at
   every command, so no session needs reopening.
@@ -148,9 +171,9 @@ Code: `crates/core/src/host/route/shim.rs`, `crates/core/src/host/route/bypass.r
 
 - **One script per routed program** under `route-shims/` in the config directory, naming this
   instance's own binary and socket, so a `make dev` build and the installed one never cross. A shim
-  whose binary is gone runs the real program here, never in silence: *onehand: <binary> is gone;
-  <program> runs on this machine, whatever its project routes*. Shims are rewritten at every agent
-  start and every route change, so a running agent reaches a new route at once.
+  whose binary is gone runs nothing, exit 1: *onehand: <binary> is gone; restart onehand. Nothing
+  was built* (it cannot tell whether its folder routes the program). Shims are rewritten at every
+  agent start and every route change, so a running agent reaches a new route at once.
 - **The shim folder goes first on the agent's `PATH`** and on every terminal it asks for over ACP,
   ahead of the agent's own configured `PATH`. Nothing else gets it: not the terminal dock, a check
   command or a host session. A shell profile that puts a toolchain first again defeats it for that
@@ -169,22 +192,30 @@ Code: `crates/core/src/host/route/shim.rs`, `crates/core/src/host/route/bypass.r
 - **`onehand --route`**, answered before the instance lock, sends the command to the socket
   ([control.md](control.md#a-routed-command)), prints the command's lines on stdout and onehand's
   own on stderr after `onehand: `, and exits with the host's code. Told to run here, it becomes the
-  real program; found nowhere, *onehand: <program>: command not found*, exit 127.
+  real program, or, for a routed command run here, runs it as a child under its folder's build
+  lock; found nowhere, *onehand: <program>: command not found*, exit 127.
 
 ### When a command goes to the host
 
 Code: `crates/core/src/host/route.rs`, `crates/core/src/host/route/call.rs`, `crates/io/src/socket.rs`
 
-Anything short of a clear route runs here, saying nothing (order in `crates/core/src/host/route.rs`):
-the folder belongs to a project onehand keeps, builds on hosts is on, the pick is still routable,
-and the command matches a route. Then:
+**A command runs here only when nothing routes it; one that routes and cannot reach its host is
+refused, never run here** (order in `crates/core/src/host/route.rs`). It runs here for a folder in
+no project onehand keeps (every project file read), builds on hosts off, a project whose sessions
+run on a host or offloaded, a machine that is not Linux, a command matching none of the project's
+routes, and a project picking *This machine*. It is refused, exit 1 and a line for the agent to
+stop on, when the folder's project cannot be told (a project file unread: *onehand could not tell
+where this builds: <why>; nothing was built*) and when the pick is not one of the project's
+routable hosts (the page's chip reads *Builds: <host> (cannot reach)*). Then:
 
-- **The host is asked whether it answers** before any snapshot. One that does not is a fall-back,
-  not a failure, *<host> did not answer; building here*, not asked again for 30 seconds, and the
-  page's chip says so until a routed run reaches it. One that answers is silent until the code is
+- **The host is asked whether it answers** before any snapshot. One that does not refuses the
+  command, *<host> did not answer; nothing was built. Ask the person to bring it back or pick
+  another build host*, is not asked again for 30 seconds, and the page's chip reads *Builds: <host>
+  (not answering)* until a routed run reaches it. One that answers is silent until the code is
   checked out: *running on <host>*.
-- **It waits its turn:** a build already running there is waited for, *waiting for the build already
-  running on <host>*, up to two hours; a person's `--build` still refuses.
+- **It waits its turn:** a build of the same folder already running, on any host or here, is
+  waited for, *waiting for the build of <folder> already running*, up to two hours; a person's
+  `--build` still refuses.
 - **What this run wrote comes back**, each where the command would have written it here (never
   under `into`), and a file whose host copy is newer than the one here. One the run did not write is
   left alone, so `cargo build` may name both `target/debug/app` and `target/release/app`.
@@ -193,13 +224,19 @@ and the command matches a route. Then:
   command names no artifacts to bring back*.
 - `--build`'s own lines follow (its hint, *brought back <paths>*, *the build did not finish*); any
   other step failure is the command's, exit 1.
-- **Settled here.** Builds on hosts off, a host that did not answer, *onehand is not reachable;
-  building here*, and *the agent's sandbox blocks onehand's socket; allow network in its sandbox;
-  building here* run the command here with `ONEHAND_ROUTED_HERE=1`, so a nested call (`make test`
-  calling `cargo test`) runs here without asking again.
+- **A routed command run here holds its folder's build lock** until it and what it waits on end,
+  so it never writes under artifacts a host build of it is still bringing back. A nested call for
+  the folder (`make test` calling `cargo test`) runs under the lock it inherits
+  (`ONEHAND_FOLDER_HELD`), never waiting on it. Builds on hosts off marks the command
+  `ONEHAND_ROUTED_HERE=1`, so a nested call runs here without asking again.
+- **onehand out of reach:** gone, or its socket blocked by the agent's sandbox, the shim decides
+  from the project files as onehand would. A command that routes nothing runs here; one that would
+  go to a host is refused: *onehand: onehand is not reachable, and this folder builds on <host>;
+  nothing was built. Ask the person to restart onehand, or switch builds on hosts off* (blocked:
+  *…the agent's sandbox blocks onehand's socket…allow network in the agent's sandbox*).
 - **Cut off once started, it fails:** *onehand: onehand went away during the build on <host>* or
-  *onehand: a reply line was too long*, exit 1, never run here a second time. Before it started, it
-  falls back.
+  *onehand: a reply line was too long*, exit 1, never run here a second time. Cut off before it
+  started, it is decided from the project files as above.
 - **The agent stopping the command** drops the connection, and the build on the host stops.
 - **Sandboxes:** Codex's `workspace-write` forbids the socket; routing needs
   `sandbox_workspace_write.network_access = true`. Claude Code's sandbox, when on, needs the socket
@@ -335,10 +372,9 @@ Code: `crates/app/src/dialogs/host_project.rs`, `crates/app/src/shell/host_proje
   carries *Add* on.
 - **Adding one already there selects it** (told apart by host and path; the path kept as typed).
 - **Kept in `onehand-workspace.toml`** as a `[[projects]]` record with `host`; `active` names it
-  `<host>:<path>`. An earlier build's `roots` strings still read, an IPv6 host (`fe80::1`,
-  `user@[fe80::1]`) keeping its colons. A window refuses a project whose folder another machine's
-  project in it has, since what it keeps per project is filed by folder; an older file holding both
-  still reads as two. It attaches when shown, as a session connects lazily.
+  `<host>:<path>`, an IPv6 host (`fe80::1`, `user@[fe80::1]`) keeping its colons. A window refuses
+  a project whose folder another machine's project in it has, since what it keeps per project is
+  filed by folder; a file holding both still reads as two. It attaches when shown, as a session connects lazily.
 
 ## Sessions
 

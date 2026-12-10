@@ -162,8 +162,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A project onehand keeps is never deleted**; removing it from a workspace leaves its folder
   under `projects/`.
 - **A project folder moved or renamed on disk is not followed**: it comes back as a new project.
-- **An issue renumbered when a project's issues were merged keeps nothing of its old number**;
-  what named it by the old number still does.
 - **Settings has no interface size**, no editor or terminal font size of its own, no density
   choice, no key recorder, no whole-configuration export or import, no MCP server management,
   and no search (none planned).
@@ -191,9 +189,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   an Issues view is on the file.
 - **A session holding an issue says nothing of its progress**, and its header does not lead back
   to the issue.
-- **An older build that rewrites an issues file drops every issue's state and hold**, and one that
-  rewrites the tasks file drops a task's choice to finish its issue. Neither file carries a
-  version an older build checks.
 - **A failing forge probe at a board's read reads as no forge**, so an issue entering Done is
   closed rather than held at *In review*.
 - **A *Hand on* written in the one frame between a refused renewal's take and re-take is
@@ -269,10 +264,20 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   and take a few seconds more; a Linux host whose login shell is not POSIX cannot be checked; a
   stopped build may leave what it started running; only the command has a limit; a build blocked
   on a full stderr pipe before checkout waits; no page lists builds.
+- **Build placement:** a folder is pinned by hand only; no host is picked for one by its load
+  (*Automatic*), and no list shows every folder with where it builds.
+- **Host protection:** Windows hosts have no slots and no supervisor; the supervisor watches the
+  command only (not the push, checkout or artifacts) and is no guarantee; a build waiting for a
+  slot has pushed already; a cache off the build folder's disk is unwatched; at most 64 slots;
+  daemons a command starts (sccache, Gradle) are stopped with it.
 - **Routed builds:** Linux to Linux only; an agent started while nothing was routed never reaches
   the shim, and a shell profile putting a toolchain first defeats it; the local build cache is
   left as it was; Settings' suggestions are read once per folder per window; `build_on_host`
   builds the project folder, never a worktree, returns the last 200 lines, and cannot be stopped.
+- **A shim killed outright** (SIGKILL) leaves a routed command it ran here under its folder's
+  build lock running unlocked. **A shim whose onehand binary is gone** refuses every command it
+  shims, routed or not, until onehand restarts. **A broken project file** refuses routed programs in
+  every folder no readable project claims, until it is mended.
 
 ## Offloaded projects
 

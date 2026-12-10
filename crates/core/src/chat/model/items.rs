@@ -980,8 +980,7 @@ impl NoticeLevel {
         }
     }
     /// The archived form. Info is the empty string so a quiet notice costs no
-    /// key on disk, and so an archive from before levels existed round-trips
-    /// to exactly the bytes it came in as.
+    /// key on disk.
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Info => "",

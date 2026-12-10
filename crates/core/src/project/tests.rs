@@ -11,6 +11,7 @@ fn wt(path: &str) -> Worktree {
         from: None,
         made_by: MadeBy::Added,
         offload: None,
+        build_pin: None,
     }
 }
 
@@ -25,6 +26,7 @@ fn a_project_round_trips_through_its_file() {
         from: Some("main".into()),
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     save_to(&p, &dir).unwrap();
     assert!(matches!(load_from(&dir), ProjectLoad::Found(back) if *back == p));
@@ -40,20 +42,27 @@ fn defaults_are_left_out_of_the_file() {
     assert!(!text.contains("offload"), "{text}");
 }
 
-/// A file an earlier build wrote keeps its level under the old name.
+/// Keys this build does not read are passed over, and gone at the next
+/// save: a level under another name, a board kept in the project.
 #[test]
-fn a_level_written_as_cards_is_read() {
-    let dir = scratch("cards");
-    let mut p = Project::new(ProjectId::mint(3), None, "/a".into());
+fn keys_not_read_are_dropped_at_the_next_save() {
+    let dir = scratch("unread-keys");
+    let p = Project::new(ProjectId::mint(3), None, "/a".into());
     save_to(&p, &dir).unwrap();
     let path = dir.join(FILE);
     let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::write(&path, format!("cards = \"allow-edits\"\n{text}")).unwrap();
-    p.permissions = crate::chat::Permissions::AllowEdits;
-    assert!(matches!(load_from(&dir), ProjectLoad::Found(back) if *back == p));
-    save_to(&p, &dir).unwrap();
+    std::fs::write(
+        &path,
+        format!("cards = \"allow-edits\"\n{text}\n[board]\nworkflow = \"w\"\n"),
+    )
+    .unwrap();
+    let ProjectLoad::Found(back) = load_from(&dir) else {
+        panic!("not read")
+    };
+    assert_eq!(*back, p);
+    save_to(&back, &dir).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("permissions = \"allow-edits\""), "{text}");
+    assert!(!text.contains("cards") && !text.contains("board"), "{text}");
 }
 
 #[test]

@@ -147,17 +147,6 @@ fn earlier_work_is_cut_at_the_cap_and_counted() {
 }
 
 #[test]
-fn a_board_task_from_before_is_found_by_its_origin() {
-    let mut task = task_on(p1(), 9, "t1", 1);
-    task.issue = None;
-    task.origin = Some(crate::task::Origin::Board {
-        project: p1(),
-        issue: 9,
-    });
-    assert_eq!(of(&[task])[&9].in_hand.as_ref().unwrap().task, "t1");
-}
-
-#[test]
 fn the_pull_request_a_run_kept_is_carried() {
     let mut task = task_on(p1(), 3, "t1", 1);
     task.runs[0].pull_request = Some(crate::workflow::PrOpened {

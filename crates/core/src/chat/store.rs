@@ -126,7 +126,7 @@ struct Meta {
     root: String,
     /// The project `root` is a folder of, by id: what lists the conversation
     /// under its project once that folder is no row of it any more. Absent
-    /// in what an older build wrote, and in a conversation of no project.
+    /// in a conversation of no project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     project: Option<crate::project::ProjectId>,
     agent: String,
@@ -159,15 +159,10 @@ struct Meta {
 /// re-applied.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 pub struct Prefs {
-    /// The agent's own mode an earlier build kept: read as the level and
-    /// plan it means, never written.
-    #[serde(default, skip_serializing)]
-    pub(crate) mode: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) config: Vec<ConfigPick>,
     /// What the conversation answered of its cards by itself.
     #[serde(default, skip_serializing_if = "is_manual")]
-    #[serde(alias = "cards")]
     pub(crate) permissions: crate::chat::Permissions,
     /// Whether the agent was planning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

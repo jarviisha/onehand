@@ -1,5 +1,4 @@
 use super::super::*;
-use super::Seen;
 use crate::project::ProjectId;
 use std::collections::HashSet;
 
@@ -14,27 +13,25 @@ fn id() -> ProjectId {
     ProjectId::mint(1)
 }
 
-/// A drive whose project's board holds `todo`, at version 1 when `old`.
-fn drive(todo: &[u64], old: bool) -> BoardDrive {
-    let board = Board::made("w".into(), 2, todo, 1);
-    let board = match old {
-        true => board.unadopted(),
-        false => board,
+/// A drive whose project's board holds `todo`, its work column `work` and
+/// Done `done`, as this build writes a board under way.
+fn drive(todo: &[u64], work: &[(&str, u64)], done: &[(&str, u64)]) -> BoardDrive {
+    let entry = |run: bool| {
+        move |&(task, issue): &(&str, u64)| crate::board::Entry {
+            issue,
+            task: Some(task.into()),
+            run: run.then(|| task.into()),
+            since: 1,
+            done: false,
+        }
     };
+    let board = Board::made("w".into(), 2, todo, 1).holding(
+        work.iter().map(entry(true)).collect(),
+        done.iter().map(entry(false)).collect(),
+    );
     let mut boards = HashMap::new();
     boards.insert(id(), board);
     BoardDrive::new(boards, HashMap::new(), "/data/projects".into())
-}
-
-fn seen(task: &str, issue: u64, standing: Option<bool>, at: u64) -> Seen {
-    Seen {
-        id: task.into(),
-        project: id(),
-        issue,
-        run: Some(task.into()),
-        standing,
-        recency: (at, 0),
-    }
 }
 
 fn held(fx: &[Effect]) -> Option<HashSet<String>> {
@@ -52,74 +49,28 @@ fn held(fx: &[Effect]) -> Option<HashSet<String>> {
     })
 }
 
-fn read(d: &mut BoardDrive, tasks: Vec<Seen>) -> Vec<Effect> {
-    d.handle(Input::TasksRead { tasks }, now())
+fn read(d: &mut BoardDrive) -> Vec<Effect> {
+    d.handle(Input::TasksRead, now())
 }
 
+/// The tasks read, a board says what its work column holds, and changes
+/// nothing: a board kept as this build writes it is read as it is.
 #[test]
-fn adoption_places_live_and_failed_tasks_in_work_and_done_ones_in_done() {
-    let mut d = drive(&[4, 9], true);
-    let fx = read(
-        &mut d,
-        vec![
-            seen("late", 6, Some(false), 30),
-            seen("early", 5, Some(false), 10),
-            seen("old", 7, Some(true), 1),
-            seen("new", 8, Some(true), 50),
-            seen("off", 9, None, 60),
-        ],
-    );
-    let board = d.board(&id()).unwrap();
-    assert!(!board.adopts());
-    let work: Vec<&str> = board
-        .work()
-        .iter()
-        .filter_map(|e| e.task.as_deref())
-        .collect();
-    assert_eq!(work, ["early", "late"], "oldest first");
-    let done: Vec<&str> = board
-        .done()
-        .iter()
-        .filter_map(|e| e.task.as_deref())
-        .collect();
-    assert_eq!(done, ["new", "old"], "newest first");
-    assert_eq!(
-        board.todo(),
-        [4, 9],
-        "an issue off the board stays in To do"
-    );
+fn held_names_work_entries_only_and_the_board_is_unchanged() {
+    let mut d = drive(&[4], &[("a", 5), ("b", 6)], &[("c", 7)]);
+    let before = d.board(&id()).cloned();
+    let fx = read(&mut d);
     assert_eq!(
         held(&fx),
-        Some(["early", "late"].map(String::from).into_iter().collect())
-    );
-}
-
-#[test]
-fn adoption_happens_once() {
-    let mut d = drive(&[], true);
-    let _ = read(&mut d, vec![seen("a", 5, Some(false), 1)]);
-    let before = d.board(&id()).cloned();
-    let _ = read(
-        &mut d,
-        vec![seen("a", 5, Some(false), 1), seen("b", 6, Some(false), 2)],
+        Some(["a", "b"].map(String::from).into_iter().collect())
     );
     assert_eq!(d.board(&id()).cloned(), before);
-}
-
-/// An entry whose task is not there stays, to read as a start that did not
-/// land: a person starts it again; nothing starts it by itself.
-#[test]
-fn an_entry_naming_a_lost_task_is_kept() {
-    let mut d = drive(&[], true);
-    let _ = read(&mut d, vec![seen("a", 5, Some(false), 1)]);
-    let fx = read(&mut d, Vec::new());
-    assert_eq!(d.board(&id()).unwrap().work().len(), 1);
-    assert_eq!(held(&fx), Some(["a".to_string()].into_iter().collect()));
+    assert_eq!(fx.len(), 1, "nothing written");
 }
 
 #[test]
 fn an_entry_whose_start_is_on_its_way_is_kept() {
-    let mut d = drive(&[4], false);
+    let mut d = drive(&[4], &[], &[]);
     d.starting.entry(id()).or_default().insert(4);
     let board = d
         .board(&id())
@@ -127,16 +78,6 @@ fn an_entry_whose_start_is_on_its_way_is_kept() {
         .placed(4, 1, None, 2)
         .begun(4, "t", "t");
     d.boards.boards.insert(id(), board);
-    let _ = read(&mut d, Vec::new());
+    let _ = read(&mut d);
     assert_eq!(d.board(&id()).unwrap().work().len(), 1);
-}
-
-#[test]
-fn held_names_work_entries_only() {
-    let mut d = drive(&[], true);
-    let fx = read(
-        &mut d,
-        vec![seen("a", 5, Some(false), 1), seen("b", 6, Some(true), 2)],
-    );
-    assert_eq!(held(&fx), Some(["a".to_string()].into_iter().collect()));
 }

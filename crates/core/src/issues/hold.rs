@@ -12,8 +12,7 @@
 //! never overwrites the newer word.
 //!
 //! **Kept beside everything else, absent while free**, so a free issue is
-//! written as it always was and an older build reads every issue rightly. One
-//! that rewrites the file drops the hold; that loss is accepted.
+//! written as it always was.
 
 use super::drive::Applied;
 use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};

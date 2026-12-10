@@ -170,13 +170,11 @@ A task holds its runs, a run its step visits: `Task` in `crates/core/src/task.rs
 - **A task's sessions are named for it**: every session a run starts takes the task's title unless
   it has a name, a step's own `<task title> · <step label>`
   ([workflows.md](workflows.md#a-steps-agent)).
-- **What a run keeps beyond its outcome is optional in its file**, beside the old fields: what a
-  failed run failed on, the pull request it opened, each command visit's result. The task file has
-  no version, so an older file reads with them absent: the failure as *other*, the rest drawn as
-  *not recorded for this run*, never a guess. An older run's check is the commit alone only where a
-  command visit says it passed; a visit cut off mid-command, and a retry carrying the last run's
-  commit, check nothing. An older run's pull request is read from a done pull request visit. An
-  older build reading a newer file drops them at its next save; the task is never lost.
+- **What a run keeps beyond its outcome is optional in its file**: what a failed run failed on, the
+  pull request it opened, each command visit's result. Absent, the failure reads as *other* and the
+  rest is drawn as *not recorded for this run*, never a guess; a visit cut off mid-command, and a
+  retry carrying the last run's commit, check nothing. A pull request opened but not read back is
+  known from its step's visit ending done on the forge, and found by its branch.
 - **A run is a list of step visits**: going back is a new visit, never a rewrite
   (`implement → verify (fails) → implement` is three). Visits are not capped: each ends on a miss or
   a person.
@@ -304,17 +302,10 @@ Code: `crates/core/src/instance.rs`, `crates/core/src/task/files.rs`, `crates/co
 ```
 <config_dir>/onehand/
   instance.lock              held for the process's life; one onehand per config directory
-  workflows/<slug>.toml      was pipelines/, moved at boot
-  tasks/<id>.json            one per task, unfinished or in the history; replaces pipeline-runs/
+  workflows/<slug>.toml      a person's own workflows
+  tasks/<id>.json            one per task, unfinished or in the history
 ```
 
-**Only one onehand runs on a config directory**: two would each keep their own place locks, both
-migrate and both write `tasks/`. More windows open in the one process; a second launch hands over
-to it ([control.md](control.md)). The lock is taken before the migration it protects.
-
-The move runs at every boot until nothing is left, and **is safe to stop at any point and run
-again**: each file is written in full before its old one goes, so a crash leaves both and the next
-boot finishes; ids are stable, so a file in both places becomes one task; a file this build cannot
-read stays, listed as unreadable; an old directory goes only once empty. Every old run becomes a
-task with one interrupted run. There is no way back to an older build, which this pre-release
-accepts; that does not excuse a move that can lose a file.
+**Only one onehand runs on a config directory**: two would each keep their own place locks and
+both write `tasks/`. More windows open in the one process; a second launch hands over to it
+([control.md](control.md)).

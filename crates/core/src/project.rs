@@ -23,7 +23,6 @@ use std::path::{Path, PathBuf};
 
 pub mod drive;
 pub mod file;
-pub(crate) mod migrate;
 mod place;
 pub mod worktrees;
 pub use drive::ProjectsDrive;
@@ -79,6 +78,20 @@ pub enum MadeBy {
     Added,
 }
 
+/// Where one folder of a project builds, in place of the project's pick.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "to", rename_all = "kebab-case")]
+pub enum BuildPin {
+    ThisMachine,
+    Host {
+        host: HostName,
+        /// The host left the project's build hosts: its builds are refused
+        /// until another is picked, even once it is added back.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        removed: bool,
+    },
+}
+
 /// A further checkout of the project folder's repository, as the project
 /// records it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -95,6 +108,9 @@ pub struct Worktree {
     /// of a project is offloaded on its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offload: Option<Offloaded>,
+    /// Where its routed commands build; none to follow the project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_pin: Option<BuildPin>,
 }
 
 /// One project. Everything but the id, the name and the folder is left out
@@ -125,6 +141,14 @@ pub struct Project {
     /// machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builds_on: Option<HostName>,
+    /// `builds_on` left the project's build hosts: its builds are refused
+    /// until another is picked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub builds_on_removed: bool,
+    /// Where the project folder's own routed commands build; none to follow
+    /// `builds_on`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_pin: Option<BuildPin>,
     /// The folder new worktrees go in; none for beside the repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_parent: Option<PathBuf>,
@@ -133,32 +157,7 @@ pub struct Project {
     /// What a session the person sends from the project's page answers of
     /// its cards by itself, until it is changed there.
     #[serde(default, skip_serializing_if = "is_manual")]
-    #[serde(alias = "cards")]
     pub permissions: crate::chat::Permissions,
-    /// The board an earlier build kept here, read only to move it into a
-    /// file of its own at start. Kept on every write while it is here, so a
-    /// move that failed is tried again.
-    #[serde(rename = "board", default, skip_serializing_if = "Option::is_none")]
-    pub(crate) old_board: Option<OldBoard>,
-}
-
-/// A board as an earlier build kept it with its project.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct OldBoard {
-    /// The id of the workflow a pulled issue's task runs.
-    pub workflow: String,
-    /// How many tasks work at once, 1 to 8.
-    #[serde(default = "OldBoard::default_team")]
-    pub team: u8,
-    /// Issue numbers waiting in To do; the first is pulled first.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub todo: Vec<u64>,
-}
-
-impl OldBoard {
-    fn default_team() -> u8 {
-        2
-    }
 }
 
 /// Which way an issue moves in a board's To do.
@@ -194,10 +193,11 @@ impl Project {
             builds: Vec::new(),
             routes: Vec::new(),
             builds_on: None,
+            builds_on_removed: false,
+            build_pin: None,
             worktree_parent: None,
             worktrees: Vec::new(),
             permissions: crate::chat::Permissions::Manual,
-            old_board: None,
         }
     }
 
@@ -213,6 +213,27 @@ impl Project {
             .iter()
             .position(|worktree| worktree.path == path)
             .map(Folder::Worktree)
+    }
+
+    /// The build pin of `folder`, the project's own or a recorded
+    /// worktree's: `None` when it is neither, `Some(None)` when it follows
+    /// the project.
+    pub fn pin_of(&self, folder: &Path) -> Option<Option<&BuildPin>> {
+        if self.path == folder {
+            return Some(self.build_pin.as_ref());
+        }
+        let worktree = self.worktrees.iter().find(|w| w.path == folder)?;
+        Some(worktree.build_pin.as_ref())
+    }
+
+    /// Each folder pinned to `host` and not yet marked removed.
+    pub(crate) fn folders_pinned_to(&self, host: &HostName) -> Vec<PathBuf> {
+        let live = |pin: &Option<BuildPin>| matches!(pin, Some(BuildPin::Host { host: on, removed: false }) if on == host);
+        std::iter::once((&self.path, &self.build_pin))
+            .chain(self.worktrees.iter().map(|w| (&w.path, &w.build_pin)))
+            .filter(|(_, pin)| live(pin))
+            .map(|(path, _)| path.clone())
+            .collect()
     }
 
     /// Where `folder`'s sessions run while it is offloaded.

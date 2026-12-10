@@ -17,8 +17,7 @@
 //! cannot drift apart: the front end tells only what it alone knows (queued,
 //! running or waiting), and otherwise a task not dismissed whose last run has
 //! no outcome or one that needs attention is ended, everything else
-//! finished. A file from before `source`, or one an earlier build wrote for
-//! an issue it worked unattended, reads as a workflow's.
+//! finished.
 
 pub mod drive;
 pub mod files;
@@ -42,30 +41,10 @@ use serde::{Deserialize, Serialize};
 /// What a task runs: a workflow a person picked, or the project's check
 /// command on its own, which needs no session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Kept")]
 pub enum Source {
     #[default]
     Workflow,
     Check,
-}
-
-/// [`Source`] as a task file may hold it. Builds that ran issues unattended
-/// wrote `Issue` with what they kept of it; such a task reads back as the
-/// workflow it ran, so its history stays listed.
-#[derive(Deserialize)]
-enum Kept {
-    Workflow,
-    Check,
-    Issue(serde::de::IgnoredAny),
-}
-
-impl From<Kept> for Source {
-    fn from(kept: Kept) -> Self {
-        match kept {
-            Kept::Workflow | Kept::Issue(_) => Self::Workflow,
-            Kept::Check => Self::Check,
-        }
-    }
 }
 
 /// A person's answer to the approval task `task`'s run waits on, drawn from
@@ -177,7 +156,6 @@ pub struct Task {
     /// merged: nothing of its work is left on disk to remove again.
     #[serde(default)]
     pub(crate) worktree_removed: bool,
-    /// A file from before checks were tasks reads as a workflow's.
     #[serde(default)]
     pub(crate) source: Source,
     /// What started it, when that was not a person: kept on the task, so it
@@ -350,16 +328,9 @@ impl Task {
         }
     }
 
-    /// The issue it was started on: the one kept for it, else the one a board
-    /// pulled it for, which a task from before the issue was kept names only
-    /// there.
+    /// The issue it was started on.
     pub fn issue(&self) -> Option<IssueRef> {
-        self.issue.clone().or_else(|| {
-            self.board_issue().map(|(project, number)| IssueRef {
-                project: project.clone(),
-                number,
-            })
-        })
+        self.issue.clone()
     }
 
     /// How a person names the issue it works: by the forge's reference
@@ -540,8 +511,8 @@ impl Task {
     }
 
     /// Whether one of its runs opened, or took up, a pull request: one kept
-    /// it, or, from before runs kept it, a pull request step's visit ended
-    /// with the forge having done it.
+    /// it, or a pull request step's visit ended with the forge having done
+    /// it, when what it opened was not read back.
     pub fn opened_pull_request(&self) -> bool {
         self.runs.iter().any(|run| {
             run.pull_request.is_some()

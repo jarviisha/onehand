@@ -83,6 +83,59 @@ fn enter_in_a_dialogs_field_presses_its_primary(cx: &mut gpui::TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A count the host builds form cannot take is said in the form, which
+/// stays, and nothing is written.
+#[gpui::test]
+fn the_host_builds_form_says_what_it_refuses(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, shell};
+    use crate::state::Shared;
+    use gpui::BorrowAppContext as _;
+    use onehand_core::config::drive::SettingsDrive;
+    use onehand_core::config::{Appearance, HostOs, HostSpec};
+    use onehand_core::workspace::HostName;
+    let dir = folder("host-builds-refuses");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let local = HostSpec {
+        os: HostOs::Linux,
+        arch: "x86_64".into(),
+        // Never reached: a test must not set this machine's count.
+        ..HostSpec::undeclared(HostName("onehand-test.invalid".into()))
+    };
+    let hosts = vec![local.clone()];
+    cx.update(|_, cx| {
+        cx.update_global::<Shared, _>(|shared, _| {
+            shared.settings = SettingsDrive::new(Vec::new(), Appearance::System, hosts);
+        })
+    });
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_host_builds(local.name.clone(), window, cx)
+        })
+    });
+    // The count is read from the host first.
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let max = shell.host_builds_draft().expect("the form").max.clone();
+            max.set_value("0", window, cx);
+            shell.save_host_builds(window, cx);
+        })
+    });
+    let error = cx.update(|_, cx| {
+        shell
+            .read(cx)
+            .host_builds_draft()
+            .and_then(|draft| draft.error.clone())
+    });
+    assert_eq!(
+        error.as_deref(),
+        Some("Builds at once is a whole number from 1 to 64")
+    );
+    let held = cx.update(|_, cx| Shared::global(cx).settings.hosts.clone());
+    assert_eq!(held, vec![local]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Every dialog the shell builds says what Enter does in it. One left to
 /// the library closes on Enter, and closing a shell dialog clears what was
 /// typed in it.
@@ -100,6 +153,7 @@ fn every_shell_dialog_says_what_enter_does() {
         ("dialogs/agent.rs", include_str!("agent.rs")),
         ("dialogs/branch.rs", include_str!("branch.rs")),
         ("dialogs/build_host.rs", include_str!("build_host.rs")),
+        ("dialogs/host_builds.rs", include_str!("host_builds.rs")),
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
         ("dialogs/column.rs", include_str!("column.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),
@@ -283,6 +337,7 @@ fn every_dialog_builds_its_content_through_form() {
         ("dialogs/agent.rs", include_str!("agent.rs")),
         ("dialogs/branch.rs", include_str!("branch.rs")),
         ("dialogs/build_host.rs", include_str!("build_host.rs")),
+        ("dialogs/host_builds.rs", include_str!("host_builds.rs")),
         ("dialogs/column.rs", include_str!("column.rs")),
         ("dialogs/host_project.rs", include_str!("host_project.rs")),
         ("dialogs/offload.rs", include_str!("offload.rs")),

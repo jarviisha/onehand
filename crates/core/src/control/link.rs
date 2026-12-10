@@ -42,6 +42,7 @@ mod tests {
                 Effect::Write { pending, edit } => write = Some((pending, edit)),
                 Effect::Probe { .. }
                 | Effect::ProbeHost { .. }
+                | Effect::SetMaxBuilds { .. }
                 | Effect::Look { .. }
                 | Effect::CallOff { .. }
                 | Effect::Changed
@@ -61,6 +62,7 @@ mod tests {
                 Effect::Write { .. }
                 | Effect::Probe { .. }
                 | Effect::ProbeHost { .. }
+                | Effect::SetMaxBuilds { .. }
                 | Effect::Look { .. }
                 | Effect::CallOff { .. }
                 | Effect::Changed

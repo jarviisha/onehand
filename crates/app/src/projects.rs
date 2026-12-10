@@ -430,6 +430,7 @@ pub(crate) fn record_cut(of: &Path, dir: &Path, branch: &str, cx: &mut App) -> O
         from: None,
         made_by: MadeBy::Run,
         offload: None,
+        build_pin: None,
     };
     record(of, worktree, cx)
 }

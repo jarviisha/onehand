@@ -449,64 +449,16 @@ fn issues_with(issues: Vec<LocalIssue>) -> Issues {
     }
 }
 
+/// A file that still names the files merged into it reads, and is written
+/// without them.
 #[test]
-fn a_forge_issue_kept_in_two_files_is_kept_once_the_newer() {
-    let mut into = issues_with(vec![linked(1, "gh", "42", 100, "old title")]);
-    let from = issues_with(vec![linked(7, "gh", "42", 200, "new title")]);
-    assert!(merge(&mut into, from, Path::new("/ws/issues/a-x.json")));
-    assert_eq!(into.issues.len(), 1);
-    assert_eq!(
-        (into.issues[0].number, into.issues[0].title.as_str()),
-        (1, "new title")
-    );
-    // The older copy coming second changes nothing.
-    let older = issues_with(vec![linked(3, "gh", "42", 50, "stale")]);
-    merge(&mut into, older, Path::new("/ws2/issues/a.json"));
-    assert_eq!(into.issues[0].title, "new title");
-}
-
-#[test]
-fn a_local_issue_keeps_its_number_where_free_and_takes_the_next_where_not() {
-    let mut into = issues_with(vec![local(1, "a"), local(2, "b")]);
-    let from = issues_with(vec![local(2, "c"), local(5, "d")]);
-    merge(&mut into, from, Path::new("/ws/issues/a-x.json"));
-    let numbers: Vec<_> = into
-        .issues
-        .iter()
-        .map(|i| (i.number, i.title.clone()))
-        .collect();
-    assert_eq!(
-        numbers,
-        vec![
-            (1, "a".to_string()),
-            (2, "b".to_string()),
-            (3, "c".to_string()),
-            (5, "d".to_string())
-        ]
-    );
-    assert_eq!(into.next, 6);
-}
-
-#[test]
-fn a_source_merged_once_is_not_merged_again() {
-    let mut into = Issues::default();
-    let source = Path::new("/ws/issues/a-x.json");
-    assert!(merge(&mut into, issues_with(vec![local(1, "a")]), source));
-    assert!(!merge(&mut into, issues_with(vec![local(1, "a")]), source));
-    assert_eq!(into.issues.len(), 1);
-}
-
-#[test]
-fn a_merge_keeps_the_forge_it_syncs_with() {
-    let mut into = Issues::default();
-    let mut from = issues_with(vec![]);
-    from.synced_with = Some("gh".into());
-    from.last_synced = 9;
-    merge(&mut into, from, Path::new("/ws/issues/a.json"));
-    assert_eq!(
-        (into.synced_with.as_deref(), into.last_synced),
-        (Some("gh"), 9)
-    );
+fn a_file_naming_merged_sources_reads_and_is_written_without_them() {
+    let mut json = serde_json::to_value(issues_with(vec![local(1, "a")])).unwrap();
+    json["merged_from"] = serde_json::json!(["/ws/issues/a.json"]);
+    let read: Issues = serde_json::from_value(json).unwrap();
+    assert_eq!(read.issues.len(), 1);
+    let written = serde_json::to_value(&read).unwrap();
+    assert!(written.get("merged_from").is_none(), "{written}");
 }
 
 #[test]
@@ -518,31 +470,6 @@ fn a_projects_issues_file_is_in_its_folder() {
         issues_file(&id),
         store_dir().join(id.as_str()).join("issues.json")
     );
-}
-
-#[test]
-fn a_forge_issue_kept_twice_keeps_the_notes_of_both() {
-    let note = |at: u64, text: &str| Note {
-        at,
-        text: text.into(),
-        session: Some(format!("s{at}")),
-    };
-    let mut old = linked(1, "gh", "42", 100, "old");
-    old.notes = vec![note(1, "taken up in the worktree")];
-    let mut new = linked(4, "gh", "42", 200, "new");
-    new.notes = vec![
-        note(2, "taken up here"),
-        note(1, "taken up in the worktree"),
-    ];
-    let mut into = issues_with(vec![old]);
-    merge(
-        &mut into,
-        issues_with(vec![new]),
-        Path::new("/ws/issues/a.json"),
-    );
-    let notes: Vec<_> = into.issues[0].notes.iter().map(|n| n.at).collect();
-    assert_eq!(notes, vec![1, 2], "each note once, in order");
-    assert_eq!(into.issues[0].title, "new");
 }
 
 #[test]

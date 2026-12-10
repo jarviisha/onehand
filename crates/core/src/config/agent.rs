@@ -7,9 +7,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// A global agent *definition* — the menu a new session spawns from. Each
-/// `Session` holds a clone of its chosen spec.
-/// Every agent is driven over the Agent Client Protocol (ACP); the legacy
-/// terminal session kind has been removed.
+/// `Session` holds a clone of its chosen spec. Every agent is driven over the
+/// Agent Client Protocol (ACP).
 ///
 /// Either a *built-in* agent, which names a [`Preset`] and leaves its command
 /// to the code, or a *declared* one, written out in full. Both may carry an
@@ -108,53 +107,6 @@ impl Native {
         Permissions::ALL
             .into_iter()
             .find(|level| self.mode(*level) == Some(mode_id))
-    }
-}
-
-/// What a mode id an earlier build kept means now.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ModeId {
-    /// A level's mode on some preset.
-    Level(Permissions),
-    /// A preset's plan mode.
-    Plan,
-    /// An id no preset maps: kept as written and sent as it is.
-    Raw(String),
-}
-
-/// Read `id` through every preset's modes.
-pub fn read_mode_id(id: &str) -> ModeId {
-    let natives = Preset::ALL.map(|p| &p.info().native);
-    if natives
-        .iter()
-        .any(|n| matches!(n.plan, PlanSwitch::Mode(plan) if plan == id))
-    {
-        return ModeId::Plan;
-    }
-    natives
-        .iter()
-        .find_map(|n| n.level_of(id))
-        .map_or_else(|| ModeId::Raw(id.to_string()), ModeId::Level)
-}
-
-/// Move a mode id an earlier build kept in `mode` into the level and plan
-/// it means, leaving `mode` only for an id no preset maps. A level or plan
-/// already named wins.
-pub fn take_mode_id(
-    mode: &mut Option<String>,
-    permissions: &mut Option<Permissions>,
-    plan: &mut Option<bool>,
-) {
-    match mode.as_deref().map(read_mode_id) {
-        Some(ModeId::Level(level)) => {
-            permissions.get_or_insert(level);
-            *mode = None;
-        }
-        Some(ModeId::Plan) => {
-            plan.get_or_insert(true);
-            *mode = None;
-        }
-        Some(ModeId::Raw(_)) | None => {}
     }
 }
 
@@ -472,9 +424,6 @@ impl AgentSpec {
     /// one in again. Any other entry has none, and the agent's own words, or
     /// its name, stand in.
     pub fn login_hint(&self) -> Option<String> {
-        // The preset itself, not the old default left declared: that one stays
-        // declared only where the agent's binary is missing, so no command of
-        // ours is any help there, and it is told what the agent says instead.
         let preset = self.preset()?;
         let info = preset.info();
         let account = self
@@ -490,13 +439,6 @@ impl AgentSpec {
             "{} is not logged in. Run {account}{} in a terminal, then restart the agent",
             self.name, info.login
         ))
-    }
-
-    /// The preset this agent is, counting the old Claude default left
-    /// declared (for want of `claude` on `PATH`) as the Claude it still runs.
-    pub fn claude_or_preset(&self) -> Option<Preset> {
-        self.preset()
-            .or_else(|| old_default_env(self).map(|_| Preset::ClaudeCode))
     }
 
     /// Whether this preset runs an adapter other than the one this release
@@ -550,48 +492,6 @@ fn home_expanded(value: &str) -> String {
         (Some(rest), Some(home)) => home.join(rest).display().to_string(),
         _ => value.to_string(),
     }
-}
-
-/// Turn every entry that is the old Claude default into the preset, keeping
-/// its name and moving any `env VAR=value` in front of it into `env`.
-pub(super) fn migrate(agents: &mut [AgentSpec]) {
-    for spec in agents.iter_mut() {
-        if let Some(env) = old_default_env(spec) {
-            *spec = AgentSpec {
-                name: std::mem::take(&mut spec.name),
-                preset: Some(Preset::ClaudeCode.into()),
-                env,
-                ..Default::default()
-            };
-        }
-    }
-}
-
-/// The environment of `spec` when it is the old default, written either as
-/// `npx <the default arguments>` or as `env VAR=value… npx <the same>`.
-/// An entry edited in any other way is the person's own, and is `None`.
-fn old_default_env(spec: &AgentSpec) -> Option<BTreeMap<String, String>> {
-    if spec.preset.is_some() {
-        return None;
-    }
-    let mut env = spec.env.clone();
-    let rest = match spec.command.as_str() {
-        "npx" => spec.args.as_slice(),
-        "env" => {
-            let pairs = spec
-                .args
-                .iter()
-                .map_while(|arg| arg.split_once('=').filter(|(key, _)| !key.is_empty()))
-                .collect::<Vec<_>>();
-            env.extend(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-            match spec.args.get(pairs.len()).map(String::as_str) {
-                Some("npx") => &spec.args[pairs.len() + 1..],
-                _ => return None,
-            }
-        }
-        _ => return None,
-    };
-    (rest == default_adapter_args().as_slice()).then_some(env)
 }
 
 /// Give a nameless preset its own name, and number every name already taken
@@ -812,14 +712,9 @@ pub fn default_adapter_args() -> Vec<String> {
     ]
 }
 
-/// Built-in default: Claude Code as an ACP agent.
+/// Built-in default: Claude Code.
 pub(crate) fn default_agents() -> Vec<AgentSpec> {
-    vec![AgentSpec {
-        name: "Claude Code".into(),
-        command: "npx".into(),
-        args: default_adapter_args(),
-        ..Default::default()
-    }]
+    vec![AgentSpec::of(Preset::ClaudeCode, &[])]
 }
 
 #[cfg(test)]

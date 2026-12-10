@@ -11,6 +11,17 @@ minor bump may break any of them.
 
 ### Breaking
 
+- Nothing an earlier build kept is moved or read in at launch any more: `pipelines/`,
+  `pipeline-runs/`, workspace folders named in `state.toml`, workspace entries not yet projects,
+  issues kept per workspace, and a board kept in `project.toml`. A workspace file's old `roots`
+  shape reads as no projects, and a board file of version 1 to 3 is unreadable until removed.
+- Nothing an earlier build wrote is renamed or filled in as it is read: an old `mode` in a step,
+  schedule, run or conversation is the agent's own mode, sent as written, never a level; `cards`
+  is no longer read as `permissions`; the written-out Claude default stays a declared agent, and
+  the built-in default is the Claude Code preset; a keymap override under a renamed or retired
+  id (`cycle_mode`, `run_pipeline`, `paste`) makes the keymap unreadable; a workflow is always
+  written at schema version 2; a host's `Hello` must say `take`; and a `<run>-<uid>` handle is
+  refused as any unknown handle is.
 - The agent's mode chip is gone: *Permissions* and *Plan* replace it, in a session, on a project's
   page, in a workflow step and in a schedule. A step or schedule names `permissions` and `plan`;
   an older file's `mode` is read as the level and plan it means, and one no level means is kept
@@ -213,6 +224,9 @@ minor bump may break any of them.
   that named it before, or a workspace file written by hand, is told why.
 - Putting the offload form away no longer stops a send of the code under way: it runs to its end,
   and what went is kept for the next offload.
+- A routed build whose host does not answer, or whose project file cannot be read, is refused with words saying why, instead of building on this machine unasked. One build of a folder runs at a time, a routed command run here included.
+- A Linux build host is protected from filling up and hanging: it runs a set number of builds at once (one unless changed), refuses a build while its disk is under what it keeps free (10 GiB unless changed), and stops a build whose disk falls under it. *Builds…* on a host's row in Settings sets both, and a host without `flock` is refused unless marked unprotected. Checking a host warns when its builds share the system disk.
+- Each folder of a project, its own or a worktree, can be pinned to one of its build hosts or to this machine, from the *Builds* chip and each worktree's row. Removing a build host leaves the pins naming it marked removed, and their builds refused, until another is picked.
 
 ### The window
 

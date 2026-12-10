@@ -795,13 +795,15 @@ async fn a_hello_left_alone_is_held_and_says_whether_it_takes() {
     assert!(matches!(said.await.unwrap(), Err(HostError::Held)));
 }
 
+/// A hello says whether it takes the host; one that does not is not read.
 #[test]
-fn a_hello_from_an_older_laptop_takes() {
-    let call: Call = serde_json::from_str(r#"{"hello":{"build":"b1"}}"#).unwrap();
+fn a_hello_says_whether_it_takes() {
+    assert!(serde_json::from_str::<Call>(r#"{"hello":{"build":"b1"}}"#).is_err());
+    let call: Call = serde_json::from_str(r#"{"hello":{"build":"b1","take":false}}"#).unwrap();
     assert!(matches!(
         call,
         Call::Hello {
-            take: true,
+            take: false,
             laptop: None,
             ..
         }

@@ -33,6 +33,7 @@
 mod bring;
 pub mod cli;
 pub(crate) mod shell;
+pub mod slots;
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -83,6 +84,12 @@ pub struct Job<'a> {
     /// For a routed command that names no artifacts, those its build host's
     /// entry names: said, when the run writes them, as left on the host.
     pub left_there: &'a [PathBuf],
+    /// What the build keeps free on the host's disk, in bytes: under it,
+    /// nothing is sent and a running command is stopped.
+    pub reserve: u64,
+    /// The host builds even with no `flock`, and then with no limit on
+    /// builds at once; with `flock` it takes slots as any host does.
+    pub unprotected: bool,
 }
 
 /// Who asked for a build, which says how it runs.
@@ -181,44 +188,32 @@ fn build_in(
     {
         return Err(why);
     }
-    let _held = match lock(job.top, &host.0)? {
-        Some(held) => held,
-        None if job.asked_by == AskedBy::Route => {
-            told(Told::Note(&format!(
-                "waiting for the build already running on {host}"
-            )));
-            let started = Instant::now();
-            loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Ok(Built {
-                        exit: None,
-                        brought: Vec::new(),
-                        hint: None,
-                        left: Vec::new(),
-                    });
-                }
-                if started.elapsed() >= BUILD_LIMIT {
-                    return Err(format!(
-                        "The build of {} already running on {host} did not end in time",
-                        folder_name(job.top)
-                    ));
-                }
-                std::thread::sleep(Duration::from_millis(100));
-                if let Some(held) = lock(job.top, &host.0)? {
-                    break held;
-                }
+    let _held = match job.asked_by {
+        AskedBy::Route => match hold_folder_blocking(job.top, cancel, told)? {
+            Some(held) => held,
+            None => {
+                return Ok(Built {
+                    exit: None,
+                    brought: Vec::new(),
+                    hint: None,
+                    left: Vec::new(),
+                })
             }
-        }
-        None => {
-            return Err(format!(
-                "A build of {} is already running on {host}",
-                folder_name(job.top)
-            ));
-        }
+        },
+        AskedBy::Person => match lock(job.top)? {
+            Some(held) => held,
+            None => {
+                return Err(format!(
+                    "A build of {} is already running on {host}",
+                    folder_name(job.top)
+                ))
+            }
+        },
     };
     refuse_unfit(job.top)?;
-    let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
     let place = Place::of(host, &job.os, &host_dir(laptop, job.top), local_home);
+    place.keeps(job.reserve)?;
+    let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
 
     place.receive(job.top, &snapshot)?;
     let (exit, hint) = place.run(job, &snapshot, line, told, cancel)?;
@@ -296,6 +291,17 @@ impl<'a> Place<'a> {
         bring::full(&self.host.0, &df.stdout)
     }
 
+    /// Refuse a build the host's disk has no room for: under `reserve`
+    /// bytes free, or a free space it did not say. Asked before anything is
+    /// sent.
+    fn keeps(&self, reserve: u64) -> Result<(), String> {
+        let out = self.ask(&self.shell.free(&self.dir)?)?;
+        match bring::under_reserve(&self.host.0, &out.stdout, reserve) {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
+    }
+
     /// `script` as the host is to run it.
     fn on_host(&self, script: &str) -> Command {
         on_host(&self.addr, self.shell, script)
@@ -354,9 +360,17 @@ impl<'a> Place<'a> {
             AskedBy::Route => Some(ROUTE_MARK),
             AskedBy::Person => None,
         };
-        let script = self
-            .shell
-            .run(&self.dir, snapshot, job.within, job.command, mark)?;
+        let script = self.shell.run(
+            &self.dir,
+            snapshot,
+            job.within,
+            job.command,
+            mark,
+            job.reserve / 1024,
+            job.unprotected,
+        )?;
+        let mut waited: Option<Instant> = None;
+        let mut disk_fell: Option<u64> = None;
         // The last lines printed are kept: they are where a shell says a
         // program was not there, and which.
         let mut last: Vec<String> = Vec::new();
@@ -372,9 +386,27 @@ impl<'a> Place<'a> {
                 }
                 line(text);
             },
-            &mut || told(Told::Running),
+            &mut |said| match said {
+                HostSaid::Waiting => {
+                    waited = Some(Instant::now());
+                    told(Told::Note(&format!("waiting for a build slot on {host}")));
+                }
+                HostSaid::Running => {
+                    if let Some(at) = waited {
+                        told(Told::Note(&waited_line(at.elapsed(), host)));
+                    }
+                    told(Told::Running);
+                }
+                HostSaid::DiskFell(kib) => disk_fell = Some(kib),
+            },
             cancel,
         )?;
+        if let Some(kib) = disk_fell {
+            return Err(format!(
+                "the build on {host} was stopped: its disk fell to {} free",
+                crate::attachment::size_label(kib.saturating_mul(1024))
+            ));
+        }
         let exit = match ran {
             Ran::Exited(code) => Some(code),
             Ran::Stopped => {
@@ -382,13 +414,27 @@ impl<'a> Place<'a> {
                 // build never checks out under a command still writing. ssh
                 // going does not end it there.
                 if let Some(stop) = self.shell.stop(&self.dir) {
-                    let _ = self.ask(&stop);
+                    self.ask(&stop).map_err(|why| {
+                        format!("{host} did not confirm the build stopped: {why}")
+                    })?;
                 }
                 None
             }
-            Ran::NeverStarted(why) => {
-                let why = self.full().unwrap_or(why);
-                return Err(format!("{host} could not check the code out: {why}"));
+            Ran::NeverStarted { code, why } => {
+                return Err(match code {
+                    Some(shell::NO_FLOCK) => format!(
+                        "{host} has no flock, so onehand cannot limit builds there; nothing was built. \
+                         Install util-linux, or mark the host unprotected"
+                    ),
+                    Some(shell::UNDER_RESERVE) => {
+                        let free = why.trim().parse::<u64>().ok().map(|kib| kib * 1024);
+                        bring::reserve_words(&host.0, free, job.reserve)
+                    }
+                    _ => {
+                        let why = self.full().unwrap_or(why);
+                        format!("{host} could not check the code out: {why}")
+                    }
+                });
             }
         };
         let hint = self
@@ -498,8 +544,8 @@ fn folder_name(top: &Path) -> String {
         .unwrap_or_else(|| top.display().to_string())
 }
 
-/// A folder's build on a host, held: let go when dropped.
-struct Held(std::fs::File);
+/// A folder's build, held: let go when dropped.
+pub(crate) struct Held(std::fs::File);
 
 impl Drop for Held {
     /// Unlocked in so many words, not left to the file closing: a process
@@ -511,16 +557,63 @@ impl Drop for Held {
     }
 }
 
-/// The lock that keeps a folder to one build on a host at a time; `None`
-/// while another holds it.
-fn lock(top: &Path, host: &str) -> Result<Option<Held>, String> {
-    lock_in(&crate::config::config_dir().join("builds"), top, host)
+/// The folder the build locks are kept in.
+pub(crate) fn locks_dir() -> PathBuf {
+    crate::config::config_dir().join("builds")
+}
+
+/// The lock that keeps a folder to one build at a time, whatever host it
+/// builds on, this machine included; `None` while another holds it.
+fn lock(top: &Path) -> Result<Option<Held>, String> {
+    lock_in(&locks_dir(), top)
+}
+
+/// Wait for the folder's lock under `dir`, saying once that it waits, until
+/// it is taken, [`BUILD_LIMIT`] passes, or `cancel` is set (`None`).
+pub(crate) fn hold_folder_in(
+    dir: &Path,
+    top: &Path,
+    cancel: &AtomicBool,
+    told: &mut dyn FnMut(Told),
+) -> Result<Option<Held>, String> {
+    if let Some(held) = lock_in(dir, top)? {
+        return Ok(Some(held));
+    }
+    told(Told::Note(&format!(
+        "waiting for the build of {} already running",
+        folder_name(top)
+    )));
+    let started = Instant::now();
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        if started.elapsed() >= BUILD_LIMIT {
+            return Err(format!(
+                "The build of {} already running did not end in time",
+                folder_name(top)
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(held) = lock_in(dir, top)? {
+            return Ok(Some(held));
+        }
+    }
+}
+
+/// [`hold_folder_in`] the build locks' own folder.
+pub(crate) fn hold_folder_blocking(
+    top: &Path,
+    cancel: &AtomicBool,
+    told: &mut dyn FnMut(Told),
+) -> Result<Option<Held>, String> {
+    hold_folder_in(&locks_dir(), top, cancel, told)
 }
 
 /// [`lock`], its file kept in `dir`. A file that cannot be made or locked
 /// is an error naming it, never taken for a build already running.
-fn lock_in(dir: &Path, top: &Path, host: &str) -> Result<Option<Held>, String> {
-    let key = format!("{}\0{host}", top.display());
+pub(crate) fn lock_in(dir: &Path, top: &Path) -> Result<Option<Held>, String> {
+    let key = top.display().to_string();
     let path = dir.join(format!(
         "{:016x}.lock",
         crate::chat::store::fnv1a(key.as_bytes())
@@ -589,8 +682,33 @@ enum Ran {
     Exited(i32),
     /// Stopped by the caller, or out of time.
     Stopped,
-    /// The host never reached the command, for why.
-    NeverStarted(String),
+    /// The host never reached the command: how its line ended, and why.
+    NeverStarted {
+        code: Option<i32>,
+        why: String,
+    },
+}
+
+/// What the host says of a run beside the command's lines.
+#[derive(Debug, PartialEq, Eq)]
+enum HostSaid {
+    /// It waits for one of the host's build slots.
+    Waiting,
+    /// The code is checked out and the command is about to run.
+    Running,
+    /// The disk fell under the reserve, to so many KiB free, and the
+    /// command was stopped.
+    DiskFell(u64),
+}
+
+/// What a build that waited for a slot says once it runs.
+fn waited_line(waited: Duration, host: &HostName) -> String {
+    let secs = waited.as_secs();
+    format!(
+        "waited {}m {}s for a build slot on {host}",
+        secs / 60,
+        secs % 60
+    )
 }
 
 /// How many of the command's lines wait to be handed on before the host's
@@ -608,7 +726,7 @@ fn run_streaming(
     mut on_host: Command,
     addr: &HostAddr,
     line: &mut dyn FnMut(&str),
-    running_now: &mut dyn FnMut(),
+    said: &mut dyn FnMut(HostSaid),
     cancel: &AtomicBool,
 ) -> Result<Ran, String> {
     let mut child = on_host
@@ -634,13 +752,18 @@ fn run_streaming(
     let started = Instant::now();
     let mut running = false;
     let mut take = |text: String, running: &mut bool| match *running {
-        true => line(&text),
-        false => {
-            *running = text.trim() == MARK;
-            if *running {
-                running_now();
+        true => match text.strip_prefix(shell::DISK).map(str::trim) {
+            Some(kib) => said(HostSaid::DiskFell(kib.parse().unwrap_or(0))),
+            None => line(&text),
+        },
+        false => match text.trim() {
+            shell::WAIT => said(HostSaid::Waiting),
+            MARK => {
+                *running = true;
+                said(HostSaid::Running);
             }
-        }
+            _ => {}
+        },
     };
     let status = loop {
         match rx.recv_timeout(Duration::from_millis(50)) {
@@ -666,7 +789,10 @@ fn run_streaming(
     }
     ssh::unreached(addr, &status, &stderr)?;
     if !running {
-        return Ok(Ran::NeverStarted(said(&stderr)));
+        return Ok(Ran::NeverStarted {
+            code: status.code(),
+            why: ssh::said(&stderr),
+        });
     }
     Ok(match status.code() {
         Some(code) => Ran::Exited(code),

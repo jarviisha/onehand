@@ -33,6 +33,25 @@ pub(super) const NEEDS: i32 = 4;
 /// stderr.
 pub(super) const NOT_BUILT: i32 = 3;
 
+/// The run's own script on a POSIX host: a build slot, the disk checked
+/// again, the checkout, the command watched (`supervise.sh`'s header).
+pub(super) const SUPERVISE: &str = include_str!("supervise.sh");
+
+/// The exit before the mark of a host with no `flock`, not marked unprotected.
+pub(super) const NO_FLOCK: i32 = 5;
+
+/// The exit before the mark of a host under its reserve, the KiB free on
+/// stderr.
+pub(super) const UNDER_RESERVE: i32 = 6;
+
+/// The line a run prints before the mark while it waits for a build slot, or
+/// for another run of its folder on the host to end.
+pub(super) const WAIT: &str = "__ONEHAND_WAIT__";
+
+/// The start of the line a run prints, with the KiB free, once it stopped
+/// the command for the disk falling under the reserve.
+pub(super) const DISK: &str = "__ONEHAND_DISK__";
+
 /// The start of a POSIX line printing, ended by a NUL, how many kilobytes
 /// the paths after it hold, as any POSIX `du` counts them; [`SIZE_END`]
 /// closes it.
@@ -107,14 +126,14 @@ impl Shell {
     /// found, and by a `cmd.exe` of its own on Windows, so the whole line's
     /// stderr is folded in, not its last command's.
     ///
-    /// On a POSIX host the command runs in a session of its own, in the
-    /// foreground so it keeps its stdin and its signals, and what a stop is
-    /// to end is written to [`RUN_PID`] ([`Shell::stop`]): the group, as
-    /// `-<id>`, or, on a host with no `setsid`, the command's own id, and
-    /// removed once a command under `setsid` ends. The subshell around
-    /// `setsid` keeps it from being a group's leader, which it would fork
-    /// away from. What follows the subshell keeps a shell from running the
-    /// subshell in place, as it may its last command.
+    /// On a POSIX host [`SUPERVISE`] runs it all: it takes one of the host's
+    /// build slots (waiting, said by [`WAIT`]), checks the disk keeps
+    /// `reserve_kib` free, checks out, prints the mark, and runs the command
+    /// in a session of its own, writing what a stop is to end to [`RUN_PID`]
+    /// ([`Shell::stop`]): the group, as `-<id>`, or, on a host with no
+    /// `setsid`, the command's own id. It stops the group when the disk falls
+    /// under the reserve (said by [`DISK`]) or its ssh goes, and lets the
+    /// slot go only once the group is gone.
     ///
     /// **On Windows the line is read twice**, by the `cmd.exe` ssh starts and
     /// by the one that runs the command, and quotes there toggle rather than
@@ -124,6 +143,7 @@ impl Shell {
     ///
     /// With `mark`, the file of that name in `dir` is touched just before
     /// the command, so what it writes is what is newer.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn run(
         self,
         dir: &str,
@@ -131,34 +151,34 @@ impl Shell {
         within: &Path,
         command: &str,
         mark: Option<&str>,
+        reserve_kib: u64,
+        unprotected: bool,
     ) -> Result<String, String> {
-        let touch = match (self, mark) {
-            (_, None) => String::new(),
-            (Self::Posix, Some(mark)) => format!("touch {} && ", self.word(mark)?),
-            (Self::Cmd, Some(_)) => return Err(ROUTED_ON_LINUX.to_string()),
-        };
         let dir = self.word(dir)?;
-        let within = match within.as_os_str().is_empty() {
-            true => String::new(),
-            false => format!("cd {} && ", self.word(&within.display().to_string())?),
-        };
         Ok(match self {
-            Self::Posix => {
-                let command = self.word(command)?;
-                let grouped =
-                    self.word(r#"echo "-$$" > "$1"; exec "${SHELL:-/bin/sh}" -lc "$2""#)?;
+            Self::Posix => format!(
+                "cd {dir} && exec sh -c {} onehand \"$PWD\" {} {} {} {reserve_kib} {} {}",
+                self.word(SUPERVISE)?,
+                self.word(sha)?,
+                self.word(&within.display().to_string())?,
+                self.word(mark.unwrap_or(""))?,
+                u8::from(unprotected),
+                self.word(command)?,
+            ),
+            Self::Cmd => {
+                if mark.is_some() {
+                    return Err(ROUTED_ON_LINUX.to_string());
+                }
+                let within = match within.as_os_str().is_empty() {
+                    true => String::new(),
+                    false => format!("cd {} && ", self.word(&within.display().to_string())?),
+                };
                 format!(
-                    "cd {dir} && r=$PWD && rm -f {RUN_PID} && git checkout -q -f --detach {sha} && \
-                     {touch}{within}echo {MARK} && if command -v setsid >/dev/null 2>&1; then \
-                     (exec setsid sh -c {grouped} onehand \"$r/{RUN_PID}\" {command}) 2>&1; s=$?; rm -f \"$r/{RUN_PID}\"; exit $s; \
-                     else echo $$ > \"$r/{RUN_PID}\"; exec \"${{SHELL:-/bin/sh}}\" -lc {command} 2>&1; fi"
+                    "cd /d {dir} && git checkout -q -f --detach {sha} && {within}echo {MARK} && \
+                     cmd /d /s /c ^\"{}^\" 2>&1",
+                    for_outer_cmd(command)
                 )
             }
-            Self::Cmd => format!(
-                "cd /d {dir} && git checkout -q -f --detach {sha} && {within}echo {MARK} && \
-                 cmd /d /s /c ^\"{}^\" 2>&1",
-                for_outer_cmd(command)
-            ),
         })
     }
 
@@ -243,6 +263,19 @@ impl Shell {
              test -n \"$(find \"./$p\" -newer {mark} -print -quit 2>/dev/null)\" && \
              printf '%s\\0' \"$p\"; done; printf '\\0'"
         ))
+    }
+
+    /// How much room the disk `dir` is on has: `df -Pk` on a POSIX host
+    /// (of the home, while `dir` is not made yet), the free bytes of the
+    /// current drive alone on Windows.
+    pub(crate) fn free(self, dir: &str) -> Result<String, String> {
+        Ok(match self {
+            Self::Posix => format!("df -Pk {} 2>/dev/null || df -Pk .", self.word(dir)?),
+            Self::Cmd => {
+                "powershell -NoProfile -Command \"(Get-PSDrive -Name (Get-Location).Drive.Name).Free\""
+                    .to_string()
+            }
+        })
     }
 
     /// What `df` says of the disk holding `dir`, or of the home when the

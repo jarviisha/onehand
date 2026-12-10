@@ -34,7 +34,7 @@ pub fn workbench_modes(
         .settings
         .agents
         .iter()
-        .any(|spec| spec.claude_or_preset() == Some(onehand_core::config::Preset::ClaudeCode));
+        .any(|spec| spec.preset() == Some(onehand_core::config::Preset::ClaudeCode));
     let mut modes: Vec<Box<dyn WorkbenchMode>> = vec![
         // The Editor is the file tree and the buffers together -- Files is
         // still its own crate and still its own mode, composed inside this one

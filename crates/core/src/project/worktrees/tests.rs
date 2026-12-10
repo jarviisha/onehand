@@ -10,6 +10,7 @@ fn recorded(path: &str) -> Worktree {
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     }
 }
 

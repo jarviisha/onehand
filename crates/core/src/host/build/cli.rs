@@ -22,6 +22,11 @@ pub(crate) struct Asked {
     pub entry: BuildHost,
     /// The system the host was declared with.
     pub os: HostOs,
+    /// What a build keeps free on the host's disk, in bytes.
+    pub reserve: u64,
+    /// The host builds even with no `flock`, then with no limit on builds
+    /// at once.
+    pub unprotected: bool,
 }
 
 /// The system `host` was declared with, or why nothing builds on it: a
@@ -78,37 +83,66 @@ pub(crate) struct Found {
     pub within: PathBuf,
 }
 
-/// Find the project `cwd` belongs to, as its own folder or a worktree of it,
-/// among the projects kept under the config root `root`.
-pub(crate) fn project_of_blocking(root: &Path, cwd: &Path) -> Result<Found, String> {
-    let repo = repo_of_blocking(cwd)?
-        .ok_or_else(|| format!("{} is not inside a git working tree", cwd.display()))?;
+/// What looking a folder's project up came to.
+#[derive(Debug)]
+pub(crate) enum Lookup {
+    /// The folder is in no project onehand keeps, and every project file
+    /// was read: nothing is routed for it.
+    NotKept,
+    Found(Box<Found>),
+    /// Whether it is in a project could not be told, and why: a project
+    /// file that could not be read may be the one.
+    Unknown(String),
+}
+
+/// Look up the project `cwd` belongs to, as its own folder or a worktree of
+/// it, among the projects kept under the config root `root`.
+pub(crate) fn lookup_blocking(root: &Path, cwd: &Path) -> Lookup {
+    let repo = match repo_of_blocking(cwd) {
+        Ok(Some(repo)) => repo,
+        Ok(None) => return Lookup::NotKept,
+        Err(why) => return Lookup::Unknown(why),
+    };
     // The checkout every worktree of the repository hangs off.
     let main = match repo.common.file_name() {
         Some(name) if name == ".git" => repo.common.parent().unwrap_or(&repo.common),
         _ => &repo.common,
     };
-    let (projects, _) = crate::project::file::load_all_blocking(&crate::config::projects_in(root));
+    let (projects, problems) =
+        crate::project::file::load_all_blocking(&crate::config::projects_in(root));
     let is_here = |path: &Path| path == repo.top || path == main;
     let Some(project) = projects.iter().find(|project| {
         project.host.is_none()
             && (is_here(&project.path) || project.worktrees.iter().any(|w| is_here(&w.path)))
     }) else {
-        return Err(format!(
-            "{} is not a project onehand keeps",
-            repo.top.display()
-        ));
+        return match problems.is_empty() {
+            true => Lookup::NotKept,
+            false => Lookup::Unknown(problems.join("; ")),
+        };
     };
     let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
     let within = cwd
         .strip_prefix(&repo.top)
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    Ok(Found {
+    Lookup::Found(Box::new(Found {
         project: project.clone(),
         top: repo.top,
         within,
-    })
+    }))
+}
+
+/// [`lookup_blocking`] for a person's build, which needs the project:
+/// anything else is refused in words.
+pub(crate) fn project_of_blocking(root: &Path, cwd: &Path) -> Result<Found, String> {
+    match lookup_blocking(root, cwd) {
+        Lookup::Found(found) => Ok(*found),
+        Lookup::Unknown(why) => Err(why),
+        Lookup::NotKept => Err(match repo_of_blocking(cwd) {
+            Ok(Some(repo)) => format!("{} is not a project onehand keeps", repo.top.display()),
+            _ => format!("{} is not inside a git working tree", cwd.display()),
+        }),
+    }
 }
 
 /// Find the project `cwd` belongs to and its entry for `host`.
@@ -124,11 +158,14 @@ pub(crate) fn asked_blocking(
         within,
     } = project_of_blocking(root, cwd)?;
     let (entry, os) = entry_for(&project.name, &project.builds, host, declared)?;
+    let spec = crate::config::spec_for(declared, &entry.host);
     Ok(Asked {
         top,
         within,
         entry,
         os,
+        reserve: spec.reserve_bytes(),
+        unprotected: spec.unprotected,
     })
 }
 
@@ -194,6 +231,8 @@ pub(crate) fn run_with(
         command: &command,
         asked_by: AskedBy::Person,
         left_there: &[],
+        reserve: asked.reserve,
+        unprotected: asked.unprotected,
     };
     // An interrupt at the terminal reaches this process and its ssh alike.
     let built = build(&job, &mut |line| {

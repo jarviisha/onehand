@@ -361,11 +361,9 @@ pub(crate) fn ended(
     handle(ended, cx);
 }
 
-/// Tell the boards the tasks as they now stand: each board takes its tasks
-/// up the first time, and lets go of what is gone.
+/// Tell the boards the tasks are read, so they say what they hold.
 pub(crate) fn tasks_read(cx: &mut App) {
-    let tasks = crate::task::board_seen(cx);
-    handle(Input::TasksRead { tasks }, cx);
+    handle(Input::TasksRead, cx);
 }
 
 /// Take `issue` off `project`'s board, from whatever entry holds it,

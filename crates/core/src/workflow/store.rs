@@ -39,25 +39,6 @@ pub fn parse(text: &str) -> Result<Template, String> {
     if let Some(key) = unread_key(&given, &read, "") {
         return Err(format!("it has a key `{key}` that onehand does not read"));
     }
-    let mut template = template;
-    // An earlier build named the agent's own mode where a level now goes.
-    for step in &mut template.steps {
-        if let super::StepKind::Agent {
-            permissions,
-            plan,
-            mode,
-            ..
-        }
-        | super::StepKind::Review {
-            permissions,
-            plan,
-            mode,
-            ..
-        } = &mut step.kind
-        {
-            crate::config::take_mode_id(mode, permissions, plan);
-        }
-    }
     Ok(template)
 }
 
@@ -86,8 +67,8 @@ fn unread_key(given: &toml::Value, read: &toml::Value, at: &str) -> Option<Strin
 }
 
 /// The template in the file `path`, its id the file's name when the file
-/// has none, as one written before ids does not, or names the id a
-/// schedule's prompt keeps for itself. Blocking.
+/// has none, as one written by hand may not, or names the id a schedule's
+/// prompt keeps for itself. Blocking.
 pub fn read_blocking(path: &Path) -> Result<Template, String> {
     let text = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let mut template = parse(&text)?;
@@ -236,26 +217,6 @@ pub fn delete_blocking(path: &Path) -> Result<(), String> {
         }
         _ => Ok(()),
     }
-}
-
-/// Move the templates a build from before the rename kept in `pipelines/`
-/// to [`dir`], and say what was left behind. Blocking.
-pub fn migrate_old_dir_blocking() -> Vec<String> {
-    migrate_blocking(&crate::config::config_dir().join("pipelines"), &dir())
-}
-
-/// Move every template file from `old` to `new`, and say what was left
-/// behind: a file this build cannot read stays, and a name already in `new`
-/// keeps the copy there, the old one going only when it is the same text.
-/// Blocking.
-pub(crate) fn migrate_blocking(old: &Path, new: &Path) -> Vec<String> {
-    crate::config::migrate_dir_blocking(
-        old,
-        new,
-        "toml",
-        |text| parse(text).map(|_| text.to_string()),
-        |there, text| there == text,
-    )
 }
 
 /// A file name from a template's name: lowercase ASCII letters, digits and

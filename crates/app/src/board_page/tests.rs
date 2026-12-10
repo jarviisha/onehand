@@ -498,21 +498,20 @@ mod backlog {
         panic!("{what} never came to pass");
     }
 
-    /// A board as a version 3 file holds it: To do holding issue 2, worked
-    /// by task `t-2`, and no Backlog.
-    fn third(dir: &std::path::Path) -> Board {
+    /// A board as its file holds it: To do holding issue 2, worked by task
+    /// `t-2`, and no Backlog.
+    fn under_way(dir: &std::path::Path) -> Board {
         let mut board = Board::made("w".into(), 2, &[], 0);
-        board.schema_version = 3;
         board.columns[0].entries.push(Entry {
             issue: 2,
             task: Some("t-2".into()),
             ..Entry::default()
         });
-        let at = dir.join("v3");
+        let at = dir.join("under-way");
         save_blocking(&at, Some(&board)).unwrap();
         match load_from(&at) {
             BoardLoad::Found(board) => board,
-            _ => panic!("a version 3 board is read"),
+            _ => panic!("the board is read back"),
         }
     }
 
@@ -549,8 +548,8 @@ mod backlog {
         // Held by the window, so a change to its board redraws it.
         cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(home, window, cx)));
         let id = project.id.clone();
-        let board = third(&dir);
-        assert!(board.backlog().is_empty(), "read up with an empty Backlog");
+        let board = under_way(&dir);
+        assert!(board.backlog().is_empty(), "read with an empty Backlog");
         cx.update(|_, cx| {
             let store = dir.join("projects");
             let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {

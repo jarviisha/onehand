@@ -545,7 +545,7 @@ fn adding_the_same_host_root_twice_selects_it() {
 
 #[test]
 fn a_workspace_file_without_hosts_still_reads() {
-    let cfg: WorkspaceConfig = toml::from_str("roots = [\"/a\"]\n").unwrap();
+    let cfg: WorkspaceConfig = toml::from_str("[[projects]]\npath = \"/a\"\n").unwrap();
     let ws = Workspace::from_config(cfg, PathBuf::from("/s"), &Default::default());
     assert!(ws.roots[0].on_host().is_none());
 }
@@ -751,15 +751,13 @@ fn seeded_is_kept_beside_the_other_workspaces() {
     );
 }
 
-/// Deleting a workspace removes what is its own and nothing else: a
-/// project's offload kept in the same folder by an earlier build stays.
+/// Deleting a workspace removes what is its own and nothing else: a folder
+/// holding anything more keeps it, and is kept.
 #[test]
 fn deleting_a_workspace_leaves_what_is_not_its_own() {
     let dir = std::env::temp_dir().join(format!("onehand-delete-ws-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     WorkspaceConfig::default().save_to(&dir).unwrap();
-    std::fs::create_dir_all(dir.join("issues")).unwrap();
-    std::fs::write(dir.join("issues").join("p-1.json"), "[]").unwrap();
     std::fs::create_dir_all(dir.join("coming-back")).unwrap();
     std::fs::write(dir.join("coming-back").join("f"), "f").unwrap();
     assert!(
@@ -767,7 +765,6 @@ fn deleting_a_workspace_leaves_what_is_not_its_own() {
         "says what it left"
     );
     assert!(!dir.join(WorkspaceConfig::FILE).exists());
-    assert!(!dir.join("issues").exists());
     assert!(dir.join("coming-back").join("f").is_file());
     std::fs::remove_dir_all(dir.join("coming-back")).unwrap();
     WorkspaceConfig::default().save_to(&dir).unwrap();
@@ -918,6 +915,7 @@ fn worktree(path: &str) -> crate::project::Worktree {
         from: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
+        build_pin: None,
     }
 }
 

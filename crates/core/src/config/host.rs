@@ -63,9 +63,32 @@ pub struct HostSpec {
     /// As the host names it: `x86_64`, `aarch64`, `AMD64`.
     #[serde(default = "x86_64")]
     pub arch: String,
+    /// What a build keeps free on the disk it builds on, in GiB; none for
+    /// [`DEFAULT_RESERVE_GIB`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserve_gib: Option<u32>,
+    /// Builds there are not limited: a host with no `flock` builds anyway.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unprotected: bool,
+}
+
+/// What a build keeps free on a host's disk unless the host says otherwise.
+pub const DEFAULT_RESERVE_GIB: u32 = 10;
+
+/// The host of that name as declared, or what one nobody declared is taken
+/// for.
+pub fn spec_for(declared: &[HostSpec], host: &HostName) -> HostSpec {
+    self::declared(declared, &host.0)
+        .cloned()
+        .unwrap_or_else(|| HostSpec::undeclared(host.clone()))
 }
 
 impl HostSpec {
+    /// What a build keeps free on the disk it builds on, in bytes.
+    pub fn reserve_bytes(&self) -> u64 {
+        u64::from(self.reserve_gib.unwrap_or(DEFAULT_RESERVE_GIB)) << 30
+    }
+
     /// Whether sessions can run on it: Linux on x86_64, the only machine the
     /// host service is built for. Every other host builds only.
     pub fn runs_sessions(&self) -> bool {
@@ -89,6 +112,8 @@ impl HostSpec {
             name,
             os: linux(),
             arch: x86_64(),
+            reserve_gib: None,
+            unprotected: false,
         }
     }
 

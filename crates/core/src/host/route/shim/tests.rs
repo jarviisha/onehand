@@ -37,9 +37,14 @@ fn missing_real_program_exits_127() {
         Path::new("/nonexistent.sock"),
         "onehand-no-such-program",
         &[],
-        true,
-        Some(&path),
+        &ShimEnv {
+            routed_here: true,
+            path: Some(&path),
+            held: None,
+            locks: &root.join("locks"),
+        },
         &root.join("shim"),
+        &|| unreachable!("settled here: never decided"),
     );
     assert_eq!(code, 127);
 }
@@ -64,10 +69,8 @@ fn shims_are_written_and_pruned() {
         format!(
             "#!/bin/sh\n\
              [ -x '/opt/onehand' ] && exec '/opt/onehand' --route '/run/onehand.sock' '{d}' cargo \"$@\"\n\
-             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone; cargo runs on this machine, whatever its project routes\" >&2\n\
-             set -f; IFS=:; p=; for d in $PATH; do [ \"$d\" = '{d}' ] || p=${{p:+$p:}}$d; done; \
-             unset IFS; set +f; PATH=$p; export PATH\n\
-             exec cargo \"$@\"\n",
+             printf '%s\\n' \"onehand: \"'/opt/onehand'\" is gone; restart onehand. Nothing was built\" >&2\n\
+             exit 1\n",
             d = dir.display()
         )
     );
@@ -120,9 +123,14 @@ fn a_shim_never_runs_itself() {
         Path::new("/nonexistent.sock"),
         "cargo",
         &[],
-        true,
-        Some(&path),
+        &ShimEnv {
+            routed_here: true,
+            path: Some(&path),
+            held: None,
+            locks: &root.join("locks"),
+        },
         &shim,
+        &|| unreachable!("settled here: never decided"),
     );
     assert_eq!(code, 127);
 }
@@ -148,10 +156,10 @@ fn an_agent_path_leads_with_the_shims() {
     assert_eq!(agent_path(Path::new("/s"), None), OsString::from("/s"));
 }
 
-/// A shim whose onehand is gone, its file replaced by a newer build or
-/// removed, runs the real program, never itself, and says so.
+/// A shim whose onehand is gone, its file removed, runs nothing: it cannot
+/// tell whether the folder routes the program, and says what to do.
 #[test]
-fn a_shim_without_its_onehand_runs_the_real_program() {
+fn a_shim_without_its_onehand_runs_nothing() {
     let root = scratch("orphan");
     let (shims, real) = (root.join("route-shims"), root.join("real"));
     std::fs::create_dir_all(&real).unwrap();
@@ -170,16 +178,64 @@ fn a_shim_without_its_onehand_runs_the_real_program() {
         .env("PATH", path)
         .output()
         .unwrap();
-    assert_eq!(ran.status.code(), Some(7));
-    // Never in silence: the build did not go where the project sends it.
+    assert_eq!(ran.status.code(), Some(1));
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains(&format!(
-            "onehand: {} is gone; {program} runs on this machine",
+            "onehand: {} is gone; restart onehand. Nothing was built",
             gone.display()
         )),
         "{said}"
     );
+}
+
+/// `route_in`, onehand unreachable at `socket`, the offline decision
+/// `offline`: the exit code. The program is found nowhere, so running it
+/// here is exit 127 rather than this test process replaced by it.
+fn unreached(name: &str, socket: &Path, offline: &dyn Fn() -> Decision) -> i32 {
+    let root = scratch(name);
+    let path = std::env::join_paths([root.join("nothing")]).unwrap();
+    let program = "onehand-no-such-program";
+    let env = ShimEnv {
+        routed_here: false,
+        path: Some(&path),
+        held: None,
+        locks: &root.join("locks"),
+    };
+    route_in(socket, program, &[], &env, &root.join("shim"), offline)
+}
+
+fn routed() -> Decision {
+    Decision::Refused("x builds on vps; nothing was built".into())
+}
+
+#[test]
+fn shim_unreached_runs_here_when_not_routed() {
+    let code = unreached("unreached-here", Path::new("/nonexistent.sock"), &|| {
+        Decision::Here {
+            settled: false,
+            lock: None,
+        }
+    });
+    // Tried here: not found, rather than refused.
+    assert_eq!(code, 127);
+}
+
+#[test]
+fn shim_unreached_refuses_when_routed() {
+    assert_eq!(
+        unreached("unreached-routed", Path::new("/nonexistent.sock"), &routed),
+        1
+    );
+}
+
+#[test]
+fn shim_blocked_refuses_when_routed() {
+    let root = scratch("blocked");
+    let socket = root.join("s.sock");
+    let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert_eq!(unreached("blocked-routed", &socket, &routed), 1);
 }
 
 #[test]
@@ -198,4 +254,82 @@ fn a_replaced_binary_is_named_as_its_file() {
 fn the_agent_is_told_every_routed_program() {
     let note = agent_note(&["cargo".into(), "dotnet".into()]);
     assert!(note.contains("`cargo`, `dotnet`"), "{note}");
+}
+
+/// A folder whose program exits 3 after `secs` seconds, on a PATH of its own.
+fn slow_program(root: &Path, secs: u32) -> std::ffi::OsString {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(
+        bin.join("slow"),
+        format!("#!/bin/sh\nsleep {secs}\nexit 3\n"),
+    )
+    .unwrap();
+    std::fs::set_permissions(bin.join("slow"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::join_paths([bin, PathBuf::from("/usr/bin"), PathBuf::from("/bin")]).unwrap()
+}
+
+fn here_locked(top: &Path) -> Decision {
+    Decision::Here {
+        settled: false,
+        lock: Some(top.to_path_buf()),
+    }
+}
+
+#[test]
+fn local_run_holds_lock_until_child_ends() {
+    let root = scratch("local-lock");
+    let (path, locks, top) = (slow_program(&root, 1), root.join("locks"), root.join("w1"));
+    let ran = std::thread::scope(|scope| {
+        let run = scope.spawn(|| {
+            let env = ShimEnv {
+                routed_here: false,
+                path: Some(&path),
+                held: None,
+                locks: &locks,
+            };
+            route_in(
+                Path::new("/nonexistent.sock"),
+                "slow",
+                &[],
+                &env,
+                &root.join("shim"),
+                &|| here_locked(&top),
+            )
+        });
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert!(crate::host::build::lock_in(&locks, &top).unwrap().is_none());
+        run.join().unwrap()
+    });
+    assert_eq!(ran, 3);
+    assert!(crate::host::build::lock_in(&locks, &top).unwrap().is_some());
+}
+
+#[test]
+fn nested_local_run_inherits_lock() {
+    let root = scratch("nested-lock");
+    let (path, locks, top) = (slow_program(&root, 0), root.join("locks"), root.join("w1"));
+    let _held = crate::host::build::lock_in(&locks, &top).unwrap().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let env = ShimEnv {
+                routed_here: false,
+                path: Some(&path),
+                held: Some(top.as_os_str()),
+                locks: &locks,
+            };
+            let code = route_in(
+                Path::new("/nonexistent.sock"),
+                "slow",
+                &[],
+                &env,
+                &root.join("shim"),
+                &|| here_locked(&top),
+            );
+            let _ = tx.send(code);
+        });
+        // Waiting on its own parent's lock would never end.
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok(3));
+    });
 }

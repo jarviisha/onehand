@@ -15,7 +15,7 @@
 //! (a check command typed, an offload's moves) is written once things have
 //! been still for [`SAVE_DEBOUNCE`].
 
-use super::{MadeBy, Placement, Project, ProjectId, Projects, Worktree};
+use super::{BuildPin, MadeBy, Placement, Project, ProjectId, Projects, Worktree};
 use crate::saving::{Pending, Saves};
 use crate::workspace::{BuildHost, HostName, Offloaded, RoutedCommand};
 use std::collections::{BTreeSet, HashMap};
@@ -40,6 +40,10 @@ pub enum Thing {
     WorktreeParent,
     /// The offload of one folder of the project, by its path here.
     Offload(PathBuf),
+    /// Whether the pick's host left the project's build hosts.
+    BuildsOnRemoved,
+    /// The build pin of one folder of the project, by its path here.
+    Pin(PathBuf),
 }
 
 /// A thing's value, as a failed write puts it back.
@@ -56,6 +60,11 @@ pub enum Value {
     Offload {
         folder: PathBuf,
         on: Option<Offloaded>,
+    },
+    BuildsOnRemoved(bool),
+    Pin {
+        folder: PathBuf,
+        pin: Option<BuildPin>,
     },
 }
 
@@ -199,6 +208,7 @@ impl ProjectsDrive {
                     from: None,
                     made_by: made,
                     offload: None,
+                    build_pin: None,
                 };
                 let fx = self.record_worktree(&project, worktree);
                 (project, fx)
@@ -313,6 +323,7 @@ impl ProjectsDrive {
             from: None,
             made_by: crate::project::MadeBy::Added,
             offload: None,
+            build_pin: None,
         };
         self.record_worktree(id, worktree)
     }
@@ -490,14 +501,54 @@ impl ProjectsDrive {
         if project.builds == builds {
             return Vec::new();
         }
-        // The pick goes with its host, in the same write.
-        if project.builds_on.as_ref() == Some(&entry.host) {
-            let project = self.projects.get_mut(id).expect("just read");
-            let before = project.builds_on.take();
-            self.saves.entry(id.clone()).or_default().change(
-                Thing::BuildsOn,
-                Value::BuildsOn(before),
-                Value::BuildsOn(None),
+        // The pick and each pin naming the host stay, marked, in the same
+        // write: their builds are refused until another is picked, rather
+        // than going elsewhere unasked.
+        let picked = project.builds_on.as_ref() == Some(&entry.host) && !project.builds_on_removed;
+        let pinned: Vec<PathBuf> = project.folders_pinned_to(&entry.host).into_iter().collect();
+        let saves = self.saves.entry(id.clone()).or_default();
+        if picked {
+            saves.change(
+                Thing::BuildsOnRemoved,
+                Value::BuildsOnRemoved(false),
+                Value::BuildsOnRemoved(true),
+            );
+        }
+        for folder in &pinned {
+            let live = Some(BuildPin::Host {
+                host: entry.host.clone(),
+                removed: false,
+            });
+            let marked = Some(BuildPin::Host {
+                host: entry.host.clone(),
+                removed: true,
+            });
+            saves.change(
+                Thing::Pin(folder.clone()),
+                Value::Pin {
+                    folder: folder.clone(),
+                    pin: live,
+                },
+                Value::Pin {
+                    folder: folder.clone(),
+                    pin: marked.clone(),
+                },
+            );
+        }
+        if picked {
+            self.put(id, Value::BuildsOnRemoved(true));
+        }
+        for folder in pinned {
+            let marked = Some(BuildPin::Host {
+                host: entry.host.clone(),
+                removed: true,
+            });
+            self.put(
+                id,
+                Value::Pin {
+                    folder,
+                    pin: marked,
+                },
             );
         }
         self.set_builds(id, builds)
@@ -564,8 +615,7 @@ impl ProjectsDrive {
 
     /// Take into project `id` the facts the row of `folder` carried before
     /// it was placed (a check command, build hosts, the folder's offload),
-    /// each only where the project has none: a row an older build wrote, or
-    /// one a migration that could not write left with its own. Written now.
+    /// each only where the project has none. Written now.
     #[must_use = "its effects are to be carried"]
     pub fn take_facts(
         &mut self,
@@ -683,6 +733,12 @@ impl ProjectsDrive {
     fn put(&mut self, id: &ProjectId, value: Value) {
         match value {
             Value::Offload { folder, on } => self.put_offload(id, &folder, on),
+            Value::Pin { folder, pin } => self.put_pin(id, &folder, pin),
+            Value::BuildsOnRemoved(removed) => {
+                if let Some(project) = self.projects.get_mut(id) {
+                    project.builds_on_removed = removed;
+                }
+            }
             Value::Name(name) => {
                 if let Some(project) = self.projects.get_mut(id) {
                     project.name = name;
@@ -720,13 +776,14 @@ impl ProjectsDrive {
             }
             Value::Worktrees(mut worktrees) => {
                 if let Some(project) = self.projects.get_mut(id) {
-                    // Each folder's offload is a thing of its own, and stays
+                    // Each folder's offload and pin are things of their own, and stay
                     // as it now is.
                     for worktree in &mut worktrees {
                         if let Some(now) =
                             project.worktrees.iter().find(|w| w.path == worktree.path)
                         {
                             worktree.offload = now.offload.clone();
+                            worktree.build_pin = now.build_pin.clone();
                         }
                     }
                     project.worktrees = worktrees;
@@ -783,6 +840,7 @@ impl ProjectsDrive {
     }
 }
 
+mod pins;
 mod routes;
 pub use routes::MOST_ROUTES;
 

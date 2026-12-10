@@ -21,13 +21,10 @@ pub(crate) use routed::plain_program;
 mod routed;
 pub use routed::RoutedCommand;
 pub mod drive;
-mod migrate;
 pub mod page_starts;
 mod root;
 use crate::config::{AgentSpec, PanelLayout, WorkspaceConfig};
 pub use drive::WorkspaceDrive;
-pub use migrate::migrate_storage_blocking;
-pub(crate) use migrate::OFFLOAD;
 pub use root::{Offloaded, ProjectRoot, RowFolder};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -182,24 +179,16 @@ pub fn launch_blocking(
     }
 }
 
-/// Remove the workspace kept in `dir`: its file, its issues and its note of
-/// where it was copied from, then the folder once nothing else is in it.
-/// Blocking.
+/// Remove the workspace kept in `dir`: its file, then the folder once
+/// nothing else is in it. Blocking.
 ///
-/// **Only what is its own.** An earlier build kept a project's offload in
-/// the folder of the workspace made from that project, and an offload can
-/// hold a whole checkout coming back; a folder holding anything else is left
-/// with it, and the answer says so.
+/// **Only what is its own.** A folder holding anything else is left with
+/// it, and the answer says so.
 pub fn remove_workspace_blocking(dir: &Path) -> Result<(), String> {
-    let gone = |result: std::io::Result<()>| match result {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-        _ => Ok(()),
-    };
-    gone(std::fs::remove_file(
-        dir.join(crate::config::WorkspaceConfig::FILE),
-    ))?;
-    gone(std::fs::remove_file(dir.join(migrate::FROM)))?;
-    gone(std::fs::remove_dir_all(crate::issues::issues_dir(dir)))?;
+    match std::fs::remove_file(dir.join(crate::config::WorkspaceConfig::FILE)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+        _ => {}
+    }
     std::fs::remove_dir(dir).map_err(|e| format!("{} kept: {e}", dir.display()))
 }
 
@@ -280,8 +269,8 @@ impl Workspace {
     /// in-bounds.
     ///
     /// Each entry draws its project's facts: the project its id names, else
-    /// the one holding its folder. An entry no project holds keeps the facts
-    /// it carries itself, as one an older build wrote does.
+    /// the one holding its folder. An entry no project holds yet keeps the
+    /// facts it carries itself.
     pub fn from_config(cfg: WorkspaceConfig, storage_dir: PathBuf, projects: &Projects) -> Self {
         // A host's folder means nothing here, so it is kept as typed; a local
         // one is normalized.
@@ -298,8 +287,8 @@ impl Workspace {
                 .and_then(|id| projects.get(id))
                 .filter(|p| p.folder(host.as_ref(), &path).is_some())
                 .or_else(|| projects.find(host.as_ref(), &path).map(|(p, _)| p));
-            // Every entry of one project, its own folder's or a worktree's
-            // an earlier build kept as a row of its own, folds into one row.
+            // Every entry of one project, its own folder's or a worktree's,
+            // folds into one row.
             let at = roots.iter().position(|r| match named {
                 Some(p) => r.project.as_ref() == Some(&p.id),
                 None => r.project.is_none() && r.host == host && r.path == path,

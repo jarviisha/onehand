@@ -292,7 +292,6 @@ fn the_board_team_workflow_reviews_one_task_at_a_time() {
     let t = builtin::all().remove(3);
     assert_eq!(t.id, "builtin:board");
     assert_eq!(validate(&t), []);
-    assert_eq!(t.schema_version_needed(), 2);
     assert_eq!(t.place, Place::Worktree);
     let review = t.steps.iter().find(|s| s.id == "review").unwrap();
     assert!(matches!(&review.kind, StepKind::Review { of, .. } if of == "implement"));
@@ -1106,7 +1105,7 @@ fn a_key_onehand_does_not_read_is_refused() {
 }
 
 /// A run's workflow is found again by its id, whatever it was renamed to;
-/// one kept before ids by its name.
+/// a snapshot with no id, as a check's run keeps, is no workflow on offer.
 #[test]
 fn a_workflow_is_found_again_by_its_id() {
     let mut snapshot = checkout();
@@ -1117,8 +1116,10 @@ fn a_workflow_is_found_again_by_its_id() {
     later.id = "other".into();
     assert!(!later.same_workflow(&snapshot));
     snapshot.id.clear();
-    assert!(checkout().same_workflow(&snapshot), "by name, before ids");
-    assert!(!later.same_workflow(&snapshot));
+    assert!(!checkout().same_workflow(&snapshot), "not by its name");
+    let mut unsaved = checkout();
+    unsaved.id.clear();
+    assert!(!unsaved.same_workflow(&snapshot), "nor by an empty id");
 }
 
 #[test]
@@ -1162,108 +1163,6 @@ fn gates_read_the_work_against_the_mark() {
     assert!(
         holds(GateKind::Uncommitted, &edited, "") && !holds(GateKind::Uncommitted, &committed, "")
     );
-}
-
-#[test]
-fn templates_move_to_the_new_directory_and_the_old_one_goes() {
-    let root = temp_dir("migrate");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    let text = toml::to_string_pretty(&checkout()).unwrap();
-    std::fs::write(old.join("plain.toml"), &text).unwrap();
-    assert!(store::migrate_blocking(&old, &new).is_empty());
-    assert_eq!(
-        std::fs::read_to_string(new.join("plain.toml")).unwrap(),
-        text
-    );
-    assert!(!old.exists());
-    // A missing `old` is nothing to do.
-    assert!(store::migrate_blocking(&old, &new).is_empty());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn a_crash_between_the_write_and_the_removal_ends_with_one_copy() {
-    let root = temp_dir("migrate-twice");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    std::fs::create_dir_all(&new).unwrap();
-    let text = toml::to_string_pretty(&checkout()).unwrap();
-    // As a crash between the write and the removal leaves it.
-    std::fs::write(old.join("same.toml"), &text).unwrap();
-    std::fs::write(new.join("same.toml"), &text).unwrap();
-    assert!(store::migrate_blocking(&old, &new).is_empty());
-    assert_eq!(
-        std::fs::read_to_string(new.join("same.toml")).unwrap(),
-        text
-    );
-    assert!(!old.exists());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn an_old_copy_that_differs_from_the_moved_one_is_kept_and_reported() {
-    let root = temp_dir("migrate-differs");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    std::fs::create_dir_all(&new).unwrap();
-    let moved = toml::to_string_pretty(&checkout()).unwrap();
-    // An older build, finding nothing in `old`, saved an edit there.
-    let mut edited = checkout();
-    edited.name = "Edited".into();
-    let edited = toml::to_string_pretty(&edited).unwrap();
-    std::fs::write(new.join("same.toml"), &moved).unwrap();
-    std::fs::write(old.join("same.toml"), &edited).unwrap();
-    let problems = store::migrate_blocking(&old, &new);
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert_eq!(
-        std::fs::read_to_string(old.join("same.toml")).unwrap(),
-        edited
-    );
-    assert_eq!(
-        std::fs::read_to_string(new.join("same.toml")).unwrap(),
-        moved
-    );
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn a_template_this_build_cannot_read_stays_where_it_is() {
-    let root = temp_dir("migrate-unreadable");
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::create_dir_all(&old).unwrap();
-    let future = format!("schema_version = {}\n", SCHEMA_VERSION + 1);
-    std::fs::write(old.join("future.toml"), &future).unwrap();
-    std::fs::write(old.join("notes.txt"), "mine").unwrap();
-    let problems = store::migrate_blocking(&old, &new);
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert_eq!(
-        std::fs::read_to_string(old.join("future.toml")).unwrap(),
-        future
-    );
-    assert!(old.join("notes.txt").exists());
-    assert!(!new.join("future.toml").exists());
-    // Nor is it removed when a file of the same name is already there.
-    std::fs::create_dir_all(&new).unwrap();
-    std::fs::write(new.join("future.toml"), "mine").unwrap();
-    assert_eq!(store::migrate_blocking(&old, &new).len(), 1);
-    assert_eq!(
-        std::fs::read_to_string(old.join("future.toml")).unwrap(),
-        future
-    );
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn an_old_directory_that_cannot_be_read_is_reported() {
-    let root = temp_dir("migrate-unlistable");
-    // Something is at `old`, but it cannot be listed.
-    let (old, new) = (root.join("old"), root.join("new"));
-    std::fs::write(&old, "not a directory").unwrap();
-    let problems = store::migrate_blocking(&old, &new);
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(old.exists());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -2091,16 +1990,16 @@ fn a_step_names_its_agent_round_trip() {
     assert!(t.steps[0].kind.does().contains("Codex"));
 }
 
+/// A new template is written at this build's version; a file of version 1
+/// still reads, as the shipped ones are.
 #[test]
-fn a_file_without_step_agents_stays_version_1() {
-    assert_eq!(checkout().schema_version_needed(), 1);
-    assert_eq!(Template::blank("x").schema_version, 1);
-    assert!(!toml::to_string(&checkout()).unwrap().contains("agent ="));
-}
-
-#[test]
-fn a_step_agent_needs_version_2() {
-    assert_eq!(naming("Codex").schema_version_needed(), 2);
+fn a_new_template_is_at_this_version_and_version_1_reads() {
+    assert_eq!(Template::blank("x").schema_version, SCHEMA_VERSION);
+    let old = checkout();
+    assert_eq!(old.schema_version, 1);
+    let text = toml::to_string_pretty(&old).unwrap();
+    assert_eq!(store::parse(&text).unwrap(), old);
+    assert!(validate(&old).is_empty());
 }
 
 #[test]
@@ -2133,7 +2032,7 @@ of = "implement"
 on_reject = "implement"
 agent = "Claude"
 prompt = "Review the change."
-mode = "plan"
+plan = true
 options = { model = "strong" }
 
 "#;
@@ -2193,11 +2092,6 @@ fn a_review_step_round_trips() {
     assert!(!text.contains("on_reject") && !text.contains("mode") && !text.contains("options"));
     assert!(bare_review().steps[3].is_review());
     assert!(!t.steps[2].is_review());
-}
-
-#[test]
-fn a_review_needs_version_2() {
-    assert_eq!(bare_review().schema_version_needed(), 2);
 }
 
 #[test]
@@ -2528,27 +2422,6 @@ fn a_step_limit_round_trips() {
 }
 
 #[test]
-fn a_step_limit_needs_version_2() {
-    let mut t = Template::blank("x");
-    t.steps.push(StepSpec {
-        limit: None,
-        id: "push".into(),
-        label: "Push".into(),
-        kind: StepKind::Push,
-    });
-    assert_eq!(t.schema_version_needed(), 1);
-    t.steps[0].limit = Some(1);
-    assert_eq!(t.schema_version_needed(), 2);
-}
-
-#[test]
-fn a_file_without_limits_stays_version_1() {
-    let t = Template::blank("x");
-    assert!(!toml::to_string(&checkout()).unwrap().contains("limit"));
-    assert_eq!(t.schema_version_needed(), 1);
-}
-
-#[test]
 fn a_zero_limit_is_a_problem() {
     let mut t = checkout();
     t.steps[1].limit = Some(0);
@@ -2596,17 +2469,6 @@ fn resume_at_a_limited_step_waits_for_room() {
     assert!(prompt_of(back.room_given(0)).contains("This step is the change"));
     assert!(back.visits.last().is_some_and(|v| v.ended_at.is_none()));
     assert_eq!(back.room_given(0), Action::Idle);
-}
-
-#[test]
-fn a_workflow_without_an_id_is_never_limited() {
-    let mut template = limited_implement();
-    template.steps[0].limit = Some(1);
-    let (_, first) = begin("1".into(), template.clone(), brief(), setup(None));
-    assert_eq!(first, Action::AwaitRoom);
-    template.id = String::new();
-    let (_, first) = begin("1".into(), template, brief(), setup(None));
-    assert_eq!(first, Action::Measure);
 }
 
 // Timeouts: a duration, or none.
@@ -2972,28 +2834,12 @@ fn levels_of(
     }
 }
 
+/// A step's `mode` is the agent's own, kept as written whatever it names: a
+/// level is `permissions`, the plan `plan`.
 #[test]
-fn an_old_step_mode_reads_as_its_level_on_any_agent() {
-    use crate::chat::Permissions;
-    let t = with_step(&agent_step("acceptEdits")).unwrap();
-    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
-    let t = with_step(&agent_step("workspace-write")).unwrap();
-    assert_eq!(levels_of(&t), (Some(Permissions::AllowEdits), None, None));
-    let t = with_step(&agent_step("plan")).unwrap();
-    assert_eq!(levels_of(&t), (None, Some(true), None));
-}
-
-#[test]
-fn an_unknown_step_mode_is_kept_raw() {
-    let t = with_step(&agent_step("code")).unwrap();
-    assert_eq!(levels_of(&t), (None, None, Some("code".into())));
-}
-
-#[test]
-fn a_saved_step_writes_its_level_not_a_mode() {
-    let t = with_step(&agent_step("bypassPermissions")).unwrap();
-    let text = toml::to_string_pretty(&t).unwrap();
-    assert!(text.contains("permissions = \"bypass\""), "{text}");
-    assert!(!text.contains("mode = "), "{text}");
-    assert_eq!(store::parse(&text).unwrap(), t);
+fn a_step_mode_is_kept_raw() {
+    for mode in ["code", "acceptEdits", "plan"] {
+        let t = with_step(&agent_step(mode)).unwrap();
+        assert_eq!(levels_of(&t), (None, None, Some(mode.into())));
+    }
 }

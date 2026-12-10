@@ -38,9 +38,7 @@ fn wanted(d: &RunDrive) -> (Settings, Vec<String>) {
         Lane::Run => d.run.started_with.clone(),
         Lane::Step(_) => d.here.baseline.clone(),
     };
-    let mut start = start.unwrap_or_default();
-    // A run an earlier build started kept the agent's mode, not a level.
-    crate::config::take_mode_id(&mut start.mode, &mut start.permissions, &mut start.plan);
+    let start = start.unwrap_or_default();
     d.run
         .current()
         .map(|step| {

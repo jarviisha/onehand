@@ -22,6 +22,7 @@ mod check_commands;
 mod cleanup;
 mod confirm;
 mod conversation;
+mod host_builds;
 mod routes;
 pub(crate) use confirm::{Confirm, confirm_on};
 mod dock_rules;
@@ -303,6 +304,8 @@ pub struct Shell {
     offload_draft: Option<offload::OffloadDraft>,
     /// The form that adds or changes one of a project's build hosts.
     build_host_draft: Option<build_hosts::BuildHostDraft>,
+    /// The form that sets how a declared host builds.
+    host_builds_draft: Option<host_builds::HostBuildsDraft>,
     /// The form that adds or changes one of a project's routed commands.
     route_draft: Option<routes::RouteDraft>,
     column_draft: Option<board_columns::ColumnDraft>,

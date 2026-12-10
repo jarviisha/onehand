@@ -55,33 +55,16 @@ fn rebound_keeps_team_and_to_do() {
     assert_eq!(board.team, 3);
 }
 
-/// A board of an earlier version is read only in the shape it had then.
+/// A board of any other version is refused, older or newer.
 #[test]
-fn shape_refuses_what_an_earlier_version_did_not_know() {
-    let old = || {
+fn shape_refuses_another_version() {
+    assert!(made().shape().is_ok());
+    for version in [1, 2, 3, SCHEMA_VERSION + 1] {
         let mut board = made();
-        board.schema_version = 2;
-        board
-    };
-    assert!(old().shape().is_ok());
-    let mut third = old();
-    third.columns.push(third.columns[0].clone());
-    assert!(third.shape().is_err());
-    let mut person = old();
-    person.columns[1].work = Work::Person;
-    assert!(person.shape().is_err());
-    let mut flow = old();
-    flow.columns[0].work = Work::Workflow { id: "w".into() };
-    assert!(flow.shape().is_err());
-    let mut done = old();
-    done.done.push(done.columns[0].entries[0].clone());
-    assert!(
-        done.shape().is_err(),
-        "an issue on the board twice, and done with no task"
-    );
-    let mut newer = made();
-    newer.schema_version = SCHEMA_VERSION + 1;
-    assert!(newer.shape().is_err());
+        board.schema_version = version;
+        let why = board.shape().unwrap_err();
+        assert!(why.contains(&format!("version {version}")), "{why}");
+    }
 }
 
 fn work(issue: u64, task: &str) -> Entry {
@@ -102,17 +85,8 @@ fn done(issue: u64, task: &str) -> Entry {
 }
 
 #[test]
-fn version_one_is_read_and_adopts() {
-    let mut board = made();
-    board.schema_version = 1;
-    assert!(board.shape().is_ok());
-    assert!(board.adopts());
-    assert!(!made().adopts());
-}
-
-#[test]
-fn version_two_with_work_and_done_is_read() {
-    let board = made().upgraded(vec![work(4, "a")], vec![done(7, "b")]);
+fn a_board_with_work_and_done_is_read() {
+    let board = made().holding(vec![work(4, "a")], vec![done(7, "b")]);
     assert_eq!(board.schema_version, SCHEMA_VERSION);
     assert!(board.shape().is_ok(), "{:?}", board.shape());
     assert_eq!(board.work().len(), 1);
@@ -120,35 +94,18 @@ fn version_two_with_work_and_done_is_read() {
 }
 
 #[test]
-fn a_work_entry_without_a_task_is_refused_at_version_two() {
-    let mut board = made();
-    board.schema_version = 2;
-    board.columns[1].entries.push(Entry {
-        issue: 3,
-        task: None,
-        run: None,
-        since: 0,
-        done: false,
-    });
-    assert!(board.shape().is_err());
-}
-
-#[test]
-fn upgraded_moves_to_do_issues_that_tasks_hold_and_caps_done() {
-    let mut old = made();
-    old.schema_version = 1;
+fn holding_moves_to_do_issues_that_tasks_hold_and_caps_done() {
     let many: Vec<Entry> = (100..160).map(|n| done(n, &n.to_string())).collect();
-    let board = old.upgraded(vec![work(4, "a")], many);
+    let board = made().holding(vec![work(4, "a")], many);
     assert_eq!(board.todo(), [9]);
     assert_eq!(board.done().len(), DONE_KEPT);
     assert_eq!(board.done()[0].issue, 100, "newest first, as handed");
-    assert_eq!(board.schema_version, SCHEMA_VERSION);
 }
 
 #[test]
 fn removed_leaves_no_trace() {
     let board = made()
-        .upgraded(vec![work(5, "a")], vec![done(7, "c")])
+        .holding(vec![work(5, "a")], vec![done(7, "c")])
         .removed(5)
         .removed(7)
         .removed(9);
@@ -158,64 +115,10 @@ fn removed_leaves_no_trace() {
 
 #[test]
 fn names_tells_work_from_done() {
-    let board = made().upgraded(vec![work(5, "a")], vec![done(7, "c")]);
+    let board = made().holding(vec![work(5, "a")], vec![done(7, "c")]);
     assert_eq!(board.names("a"), Some(Place::Work));
     assert_eq!(board.names("c"), Some(Place::Done));
     assert_eq!(board.names("z"), None);
-}
-
-#[test]
-fn a_version_three_board_reads_up_with_an_empty_backlog_and_all_else_as_it_was() {
-    let v3 = r#"
-schema_version = 3
-team = 3
-
-[[columns]]
-id = "todo"
-name = "To do"
-work = { kind = "person" }
-starts = "on_entry"
-moves_on = "by_itself"
-
-[[columns.entries]]
-issue = 4
-since = 10
-
-[[columns]]
-id = "work"
-name = "Work"
-work = { kind = "workflow", id = "w" }
-starts = "on_entry"
-moves_on = "by_itself"
-
-[[columns.entries]]
-issue = 5
-task = "a"
-run = "a"
-since = 11
-
-[[done]]
-issue = 7
-task = "b"
-since = 12
-
-[[done]]
-issue = 8
-task = "c"
-since = 13
-"#;
-    let board: Board = toml::from_str(v3).unwrap();
-    board.shape().unwrap();
-    let written = board.clone();
-    let board = board.read_up();
-    assert_eq!(board.schema_version, SCHEMA_VERSION);
-    assert_eq!(SCHEMA_VERSION, 4);
-    assert!(board.backlog().is_empty());
-    assert_eq!(board.columns, written.columns);
-    assert_eq!(board.done(), written.done());
-    assert_eq!(board.columns[1].entries[0].task.as_deref(), Some("a"));
-    assert_eq!(board.done().len(), 2);
-    assert_eq!(board.team, 3);
 }
 
 #[test]

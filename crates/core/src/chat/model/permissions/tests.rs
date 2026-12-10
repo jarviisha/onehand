@@ -124,11 +124,18 @@ fn the_level_is_kept_with_the_conversation() {
     assert_eq!(back.permissions(), Permissions::AllowEdits);
 }
 
-/// A conversation an earlier build kept reads its level under the old name.
+/// The level is read under its own name only.
 #[test]
-fn a_level_kept_as_cards_is_read() {
-    let prefs: crate::chat::store::Prefs = serde_json::from_str(r#"{"cards":"bypass"}"#).unwrap();
-    assert_eq!(prefs.permissions, Permissions::Bypass);
+fn a_level_is_read_under_its_own_name_only() {
+    let read = |text: &str| serde_json::from_str::<crate::chat::store::Prefs>(text).unwrap();
+    assert_eq!(
+        read(r#"{"permissions":"bypass"}"#).permissions,
+        Permissions::Bypass
+    );
+    assert_eq!(
+        read(r#"{"cards":"bypass"}"#).permissions,
+        Permissions::Manual
+    );
 }
 
 /// Allow edits allows only work inside the session's folder that it can
@@ -461,20 +468,6 @@ fn an_unknown_agent_is_left_in_its_mode_and_says_it() {
         chat.level_note().as_deref(),
         Some("Gemini runs in its own mode: Yolo")
     );
-}
-
-#[test]
-fn an_old_conversations_mode_resumes_as_its_level() {
-    let prefs: crate::chat::store::Prefs =
-        serde_json::from_str(r#"{"mode":"bypassPermissions"}"#).unwrap();
-    let mut chat = Chat::default();
-    chat.set_native(Some(claude()));
-    chat.take_prefs_permissions(&prefs);
-    assert_eq!(chat.permissions(), Permissions::Bypass);
-    let prefs: crate::chat::store::Prefs = serde_json::from_str(r#"{"mode":"plan"}"#).unwrap();
-    let mut chat = Chat::default();
-    chat.take_prefs_permissions(&prefs);
-    assert!(chat.plan());
 }
 
 /// An earlier build kept the agent's mode beside the level a person set:

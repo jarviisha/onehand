@@ -260,14 +260,13 @@ pub struct ApprovalAt {
 }
 
 /// Why a command step's visit ended when its command passed, and when it
-/// failed: what tells, in a run from before a visit kept its command's
-/// result, a command that came out from one cut off while it ran.
+/// failed.
 pub(crate) const COMMAND_PASSED: &str = "the command passed";
 pub(crate) const COMMAND_FAILED: &str = "the command failed";
 
 /// Why a forge step's visit ended when the forge did what it asked: on a
-/// pull request step, what tells a run from before the pull request was
-/// kept that it opened one.
+/// pull request step, what tells that it opened one whose pull request was
+/// not read back.
 pub(crate) const FORGE_DONE: &str = "done on the forge";
 
 /// How many transitions a run's history keeps, newest last.
@@ -320,8 +319,8 @@ pub struct Run {
     /// means it was cut off.
     #[serde(default)]
     pub outcome: Option<Outcome>,
-    /// What a failed run failed on. Beside the outcome rather than in it, so
-    /// a file from before it reads; absent reads as [`Failure::Other`].
+    /// What a failed run failed on, beside the outcome; absent reads as
+    /// [`Failure::Other`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
     /// The pull request its pull request step opened or took up.
@@ -396,8 +395,8 @@ impl Run {
         };
     }
 
-    /// What the run failed on, once it ended failed; a run from before the
-    /// kind was kept failed on something other.
+    /// What the run failed on, once it ended failed; with none kept, on
+    /// something other.
     pub(crate) fn failed_on(&self) -> Option<Failure> {
         match self.outcome {
             Some(Outcome::Failed(_)) => Some(self.failure.unwrap_or(Failure::Other)),

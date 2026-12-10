@@ -5,7 +5,7 @@
 use crate::connector::Connector;
 use crate::issues::{Issues, LocalIssue};
 use crate::project::{Project, ProjectId};
-use crate::task::{Task, Working};
+use crate::task::Task;
 use crate::workflow::{Outcome, Place, Stop, Template};
 use std::path::PathBuf;
 
@@ -168,34 +168,6 @@ pub fn extends_waiting<'a>(
         .collect();
     waiting.sort();
     waiting.into_iter().map(|(_, id)| id).collect()
-}
-
-/// Whether `task` stands on the board, and whether in Done: one working,
-/// ended needing attention or done does; one a person stopped or took over,
-/// or let go, does not.
-pub(crate) fn on_board(task: &Task, working: &dyn Fn(&str) -> Option<Working>) -> Option<bool> {
-    let ended = match working(task.id()) {
-        Some(Working::Queued | Working::Running | Working::Waiting) => None,
-        None => task.outcome(),
-    };
-    if task.dismissed() {
-        return None;
-    }
-    standing(ended.as_ref())
-}
-
-/// `task` as the boards see it, while it is a board's: `working` says what
-/// the app knows of whether it works.
-pub fn seen(task: &Task, working: Option<Working>) -> Option<drive::Seen> {
-    let (project, issue) = task.board_issue()?;
-    Some(drive::Seen {
-        id: task.id().to_string(),
-        project: project.clone(),
-        issue,
-        run: task.runs().last().map(|run| run.id.clone()),
-        standing: on_board(task, &|_| working),
-        recency: task.recency(),
-    })
 }
 
 #[cfg(test)]

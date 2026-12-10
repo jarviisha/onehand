@@ -15,7 +15,7 @@
 //! has been still for [`SAVE_DEBOUNCE`].
 //!
 //! **A board this build cannot read is never written**: every command on it
-//! changes nothing, so a newer onehand's file survives an older one.
+//! changes nothing, so the file survives as it is.
 
 use super::model::{Board, FIRST_TEAM};
 use crate::connector::Connector;
@@ -220,8 +220,9 @@ pub enum Input {
         run: Option<String>,
         outcome: Option<Outcome>,
     },
-    /// The tasks were read, each board task as the boards see it.
-    TasksRead { tasks: Vec<Seen> },
+    /// The tasks were read: what the boards hold is said, so the cap that
+    /// runs as they land lets none of it go.
+    TasksRead,
 }
 
 /// A start waiting for the write that names it: project, write, issue.
@@ -463,7 +464,7 @@ impl BoardDrive {
                 run: _,
                 outcome,
             } => self.ended(&id, issue, &task, outcome.as_ref()),
-            Input::TasksRead { tasks } => self.tasks_read(&tasks, now),
+            Input::TasksRead => vec![self.say_held()],
         }
     }
 
@@ -574,7 +575,6 @@ mod columns;
 mod look;
 mod seen;
 pub use look::Facts;
-pub use seen::Seen;
 
 #[cfg(test)]
 mod tests;

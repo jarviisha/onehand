@@ -9,9 +9,10 @@
 //! [`LINE_CAP`] as JSON) or `{"note":…}` for onehand's own, with
 //! `"started":<host>` on the note said once the code is checked out and the
 //! command starts there; then the answer, `{"exit":<code>}` for a command
-//! that ran on the host or `{"run":"here","settled":<bool>}` for one the shim
-//! runs itself. `settled` means a command it starts in turn runs here too
-//! without asking: builds on hosts are off, or the host did not answer.
+//! that ran on the host, or refused with exit 1 after a note saying why, or
+//! `{"run":"here","settled":<bool>}` for one the shim runs itself. `settled`
+//! means a command it starts in turn runs here too without asking: builds on
+//! hosts are off.
 //!
 //! **Cut off.** A connection that drops before the answer stops the build.
 //! To the shim, onehand gone before the command started is a fall-back and
@@ -30,7 +31,7 @@ use serde_json::{json, Value};
 use super::drive::{route_drive, RouteDrive};
 use super::{decide, Ask, Decision, Machine};
 use crate::config::HostOs;
-use crate::host::build::cli::{project_of_blocking, told};
+use crate::host::build::cli::{lookup_blocking, told};
 use crate::host::build::{build_cancellable, reachable_blocking, AskedBy, Job, Told};
 use crate::workspace::HostName;
 
@@ -144,16 +145,22 @@ fn escaped_len(c: char) -> usize {
 #[derive(Debug, PartialEq, Eq)]
 pub enum RouteEnd {
     /// The shim runs the command itself; `settled` when a command it starts
-    /// in turn runs here too without asking: builds on hosts are off, or the
-    /// host it was meant for did not answer.
-    Here { settled: bool },
+    /// in turn runs here too without asking: builds on hosts are off.
+    Here {
+        settled: bool,
+        /// The folder whose build lock the shim holds while the command
+        /// runs here.
+        lock: Option<PathBuf>,
+    },
     /// It ran on the host and came to this exit code.
     Exit(i32),
 }
 
 pub fn end_line(end: &RouteEnd) -> String {
     let result = match end {
-        RouteEnd::Here { settled } => json!({"run": "here", "settled": settled}),
+        RouteEnd::Here { settled, lock } => {
+            json!({"run": "here", "settled": settled, "lock": lock.as_ref().map(|top| top.to_string_lossy())})
+        }
         RouteEnd::Exit(code) => json!({"exit": code}),
     };
     json!({"jsonrpc": "2.0", "id": 1, "result": result}).to_string()
@@ -164,18 +171,26 @@ pub fn end_line(end: &RouteEnd) -> String {
 /// is set.
 pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool) -> RouteEnd {
     if !ask.cwd.is_absolute() {
-        return RouteEnd::Here { settled: false };
+        return RouteEnd::Here {
+            settled: false,
+            lock: None,
+        };
     }
-    let found = project_of_blocking(&crate::config::config_dir(), &ask.cwd);
+    let found = lookup_blocking(&crate::config::config_dir(), &ask.cwd);
     let declared = crate::config::AppConfig::load_resolved().0.hosts;
     let hosts_on = route_drive().hosts_on();
     let routed = match decide(found, hosts_on, &Machine::this(&declared), ask) {
-        Decision::Here { settled } => return RouteEnd::Here { settled },
+        Decision::Here { settled, lock } => return RouteEnd::Here { settled, lock },
+        Decision::Refused(why) => {
+            emit(Said::Note(why));
+            return RouteEnd::Exit(1);
+        }
         Decision::Host(routed) => routed,
     };
     if !take(&routed.host, route_drive, reachable_blocking, emit) {
-        return RouteEnd::Here { settled: true };
+        return RouteEnd::Exit(1);
     }
+    let spec = crate::config::spec_for(&declared, &routed.host);
     let job = Job {
         top: &routed.top,
         within: &routed.within,
@@ -184,6 +199,8 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
         command: &routed.command,
         asked_by: AskedBy::Route,
         left_there: &routed.left_there,
+        reserve: spec.reserve_bytes(),
+        unprotected: spec.unprotected,
     };
     // The command's lines and onehand's notes both go to the one `emit`.
     let emit = RefCell::new(emit);
@@ -208,7 +225,8 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
     }
 }
 
-/// Whether `host` takes the run, said when it does not: a host that did
+/// Whether `host` takes the run, said when it does not, and then nothing
+/// runs anywhere: a host that did
 /// not answer moments ago is not asked again yet, and one asked
 /// is `probe`d before any snapshot. `drive` is held only between asks, never
 /// across the probe's wait.
@@ -226,7 +244,9 @@ fn take<G: DerefMut<Target = RouteDrive>>(
         answered
     };
     if !answered {
-        emit(Said::Note(format!("{host} did not answer; building here")));
+        emit(Said::Note(format!(
+            "{host} did not answer; nothing was built. Ask the person to bring it back or pick another build host"
+        )));
     }
     answered
 }
@@ -301,7 +321,8 @@ pub(crate) fn client_blocking(
                 return Ok(RouteEnd::Exit(code as i32));
             }
             let settled = result["settled"].as_bool().unwrap_or(false);
-            return Ok(RouteEnd::Here { settled });
+            let lock = result["lock"].as_str().map(PathBuf::from);
+            return Ok(RouteEnd::Here { settled, lock });
         }
         // An answer with no result is an error: a onehand that does not
         // know the call, which would otherwise be waited on for ever.

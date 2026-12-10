@@ -360,6 +360,7 @@ fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     rig::keep_projects(handle, &shell, vec![project.clone()], cx);
     for folder in [&home, &worktree] {
@@ -425,6 +426,7 @@ fn open_session_on_a_worktree_folder_starts_there(cx: &mut TestAppContext) {
         from: None,
         made_by: MadeBy::Split,
         offload: None,
+        build_pin: None,
     });
     rig::keep_projects(handle, &shell, vec![project], cx);
     let at = home.clone();
@@ -483,6 +485,7 @@ fn a_recorded_worktree_with_no_row_keeps_its_projects_issues(cx: &mut TestAppCon
         from: None,
         made_by: MadeBy::Run,
         offload: None,
+        build_pin: None,
     });
     rig::keep_projects(handle, &shell, vec![project.clone()], cx);
     let kept = cx.update(|_, cx| shell.read(cx).issues_file(&worktree, cx));

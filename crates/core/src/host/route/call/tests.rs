@@ -33,7 +33,10 @@ fn lines_and_ends_are_json_rpc() {
     assert_eq!(out["params"]["out"], "hi");
     let note = parse(said_lines(&Said::Note("n".into())).remove(0));
     assert_eq!(note["params"]["note"], "n");
-    let here = parse(end_line(&RouteEnd::Here { settled: true }));
+    let here = parse(end_line(&RouteEnd::Here {
+        settled: true,
+        lock: None,
+    }));
     assert_eq!(here["id"], 1);
     assert_eq!(here["result"]["run"], "here");
     assert_eq!(here["result"]["settled"], true);
@@ -96,7 +99,13 @@ fn a_relative_folder_runs_here() {
         &mut |_| panic!("nothing said"),
         &AtomicBool::new(false),
     );
-    assert_eq!(end, RouteEnd::Here { settled: false });
+    assert_eq!(
+        end,
+        RouteEnd::Here {
+            settled: false,
+            lock: None
+        }
+    );
 }
 
 #[test]
@@ -128,6 +137,32 @@ fn client_ends_on_an_error_reply() {
 }
 
 #[test]
+fn client_reads_a_locked_end() {
+    let path = socket_path("locked-end");
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let served = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(&stream), &mut line).unwrap();
+        let end = RouteEnd::Here {
+            settled: false,
+            lock: Some("/w1".into()),
+        };
+        writeln!(stream, "{}", end_line(&end)).unwrap();
+    });
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let end = client_blocking(&path, "cargo", &[], Path::new("/w1"), &mut out, &mut err);
+    served.join().unwrap();
+    assert_eq!(
+        end,
+        Ok(RouteEnd::Here {
+            settled: false,
+            lock: Some("/w1".into())
+        })
+    );
+}
+
+#[test]
 fn client_reads_a_settled_end() {
     let path = socket_path("settled");
     let listener = UnixListener::bind(&path).unwrap();
@@ -137,7 +172,15 @@ fn client_reads_a_settled_end() {
         std::io::BufReader::new(&stream)
             .read_line(&mut first)
             .unwrap();
-        writeln!(stream, "{}", end_line(&RouteEnd::Here { settled: true })).unwrap();
+        writeln!(
+            stream,
+            "{}",
+            end_line(&RouteEnd::Here {
+                settled: true,
+                lock: None
+            })
+        )
+        .unwrap();
     });
     let end = client_blocking(
         &path,
@@ -147,7 +190,13 @@ fn client_reads_a_settled_end() {
         &mut Vec::new(),
         &mut Vec::new(),
     );
-    assert_eq!(end, Ok(RouteEnd::Here { settled: true }));
+    assert_eq!(
+        end,
+        Ok(RouteEnd::Here {
+            settled: true,
+            lock: None
+        })
+    );
     served.join().unwrap();
 }
 
@@ -164,7 +213,7 @@ fn where_a_run_goes_is_said_after_the_host_answers() {
     // One that answers says nothing yet: the build says when it runs.
     for (answers, said) in [
         (true, None),
-        (false, Some("h did not answer; building here")),
+        (false, Some("h did not answer; nothing was built. Ask the person to bring it back or pick another build host")),
     ] {
         let drive = drive_in(&format!("take-{answers}"));
         let mut notes = Vec::new();
@@ -201,7 +250,7 @@ fn a_host_just_down_is_not_asked() {
         },
     );
     assert!(!took);
-    assert_eq!(notes, ["h did not answer; building here"]);
+    assert_eq!(notes, ["h did not answer; nothing was built. Ask the person to bring it back or pick another build host"]);
 }
 
 /// A command's line too long for the socket goes as several, each under

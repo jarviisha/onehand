@@ -91,6 +91,8 @@ fn build(
         command,
         asked_by: AskedBy::Person,
         left_there: &[],
+        reserve: 0,
+        unprotected: false,
     };
     let built = build_in(
         &job,
@@ -451,6 +453,8 @@ fn a_stopped_build_ends_and_says_no_exit() {
             command: "sleep 30",
             asked_by: AskedBy::Person,
             left_there: &[],
+            reserve: 0,
+            unprotected: false,
         };
         build_in(&job, &home.0, "laptop", &mut |_| {}, &mut |_| {}, &cancel)
     });
@@ -499,6 +503,8 @@ fn routed_leaving(
         command,
         asked_by,
         left_there,
+        reserve: 0,
+        unprotected: false,
     };
     let built = build_in(
         &job,
@@ -683,7 +689,7 @@ fn waiting_job_waits_for_the_lock() {
     let top = repo(&scratch, "proj");
     let host = on_local(&[], None);
     let never = AtomicBool::new(false);
-    let held = lock(&top, "local").expect("no error").expect("the lock");
+    let held = lock(&top).expect("no error").expect("the lock");
     let (refused, said) = routed(&home, &top, &host, "true", AskedBy::Person, &never);
     assert!(said.is_empty(), "{said:?}");
     assert_eq!(
@@ -700,7 +706,7 @@ fn waiting_job_waits_for_the_lock() {
         // Running only once the lock is taken and the code checked out.
         assert_eq!(
             notes,
-            ["waiting for the build already running on local", "running"]
+            ["waiting for the build of proj already running", "running"]
         );
     });
 }
@@ -746,7 +752,7 @@ fn cancel_stops_a_running_command() {
     };
     assert!(!alive(), "the sleep {} is still running", pid.trim());
     // The folder's lock went with it.
-    assert!(matches!(lock(&top, "local"), Ok(Some(_))));
+    assert!(matches!(lock(&top), Ok(Some(_))));
 }
 
 /// The run line as this machine's `sh` runs it in `top`, `hi` on its stdin
@@ -763,6 +769,8 @@ fn run_line(top: &Path, command: &str, path: &std::ffi::OsStr) -> (String, Optio
             Path::new(""),
             &command,
             None,
+            0,
+            false,
         )
         .expect("a line");
     // Named whole: `PATH` may hold none of it.
@@ -803,7 +811,7 @@ fn interrupts_ignored(out: &str) -> bool {
 #[test]
 fn the_command_runs_in_its_own_group_with_stdin_and_its_exit_code() {
     let scratch = Scratch::new("work");
-    let top = repo(&scratch, "proj");
+    let top = repo_in(&scratch.0.join(".onehand-build/laptop"), "proj");
     let (out, code, pid) = run_line(&top, READS_AND_CHECKS, &std::env::var_os("PATH").unwrap());
     assert!(out.contains("got=hi"), "{out}");
     assert_eq!(code, Some(3));
@@ -820,11 +828,15 @@ fn the_command_runs_in_its_own_group_with_stdin_and_its_exit_code() {
 #[test]
 fn a_host_without_setsid_runs_the_command_as_before_and_writes_its_pid() {
     let scratch = Scratch::new("work");
-    let top = repo(&scratch, "proj");
+    let top = repo_in(&scratch.0.join(".onehand-build/laptop"), "proj");
     // Only what the line needs besides setsid.
     let bin = scratch.0.join("bin");
     std::fs::create_dir_all(&bin).expect("bin");
-    for tool in ["git", "rm", "touch", "grep", "cat"] {
+    // The supervisor's own, setsid left out.
+    for tool in [
+        "sh", "git", "rm", "touch", "grep", "cat", "df", "awk", "ps", "tr", "mkdir", "flock",
+        "sleep",
+    ] {
         let found = Command::new("sh")
             .args(["-c", &format!("command -v {tool}")])
             .output()
@@ -844,7 +856,7 @@ fn a_lock_that_cannot_be_made_is_an_error_not_a_build_running() {
     let scratch = Scratch::new("locks");
     write(&scratch.0, "file", "not a folder\n");
     let under_a_file = scratch.0.join("file").join("builds");
-    match lock_in(&under_a_file, Path::new("/work/proj"), "local") {
+    match lock_in(&under_a_file, Path::new("/work/proj")) {
         Err(why) => assert!(why.contains(&under_a_file.display().to_string()), "{why}"),
         Ok(_) => panic!("a lock under a file"),
     }
@@ -961,6 +973,8 @@ mod cli {
             name: HostName("win".into()),
             os: HostOs::Other("plan9".into()),
             arch: "x86_64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }];
         assert_eq!(
             refused(&other, &top, "win"),
@@ -970,6 +984,8 @@ mod cli {
             name: HostName("win".into()),
             os: HostOs::Windows,
             arch: "AMD64".into(),
+            reserve_gib: None,
+            unprotected: false,
         }];
         let asked = asked_blocking(&root.0, &windows, &top, "win").expect("a Windows host builds");
         assert_eq!(asked.os, HostOs::Windows);
@@ -1022,7 +1038,11 @@ mod cli {
         keep(&root.0, &top, &["local"]);
         let ran = |command: &str| {
             let (mut out, mut err) = (Vec::new(), Vec::new());
-            let asked = asked_blocking(&root.0, &[], &top, "local");
+            // What this machine's disk holds decides nothing here.
+            let asked = asked_blocking(&root.0, &[], &top, "local").map(|asked| Asked {
+                reserve: 0,
+                ..asked
+            });
             let code = run_with(
                 asked,
                 &[command.to_string()],
@@ -1253,6 +1273,8 @@ fn a_projects_entry_for_a_host_is_found_or_refused_in_words() {
         name: HostName("local".into()),
         os: HostOs::Windows,
         arch: "AMD64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     assert_eq!(
         super::cli::entry_for("proj", &builds, "local", &windows),
@@ -1263,6 +1285,8 @@ fn a_projects_entry_for_a_host_is_found_or_refused_in_words() {
         name: HostName("local".into()),
         os: HostOs::Other("plan9".into()),
         arch: "x86_64".into(),
+        reserve_gib: None,
+        unprotected: false,
     }];
     assert_eq!(
         super::cli::entry_for("proj", &builds, "local", &other),
@@ -1305,7 +1329,7 @@ mod shells {
         }
         // And so does every line built from such a word.
         assert!(Shell::Cmd
-            .run(DIR, SHA, Path::new("50%"), "dir", None)
+            .run(DIR, SHA, Path::new("50%"), "dir", None, 0, false)
             .is_err());
         assert!(Shell::Cmd.send(DIR, &[PathBuf::from("a\"b")]).is_err());
         assert_eq!(Shell::Posix.word("100%").as_deref(), Ok("'100%'"));
@@ -1322,11 +1346,11 @@ mod shells {
     #[test]
     fn cmd_run_is_the_line_checked_by_hand() {
         assert_eq!(
-            Shell::Cmd.run(DIR, SHA, Path::new("sub dir"), "dotnet build && dir", None).as_deref(),
+            Shell::Cmd.run(DIR, SHA, Path::new("sub dir"), "dotnet build && dir", None, 0, false).as_deref(),
             Ok("cd /d \".onehand-build/lap/my_proj-abc\" && git checkout -q -f --detach 2ab98d7259af09c62a806ff487818d931abf3b7e && cd \"sub dir\" && echo __ONEHAND_BUILD__ && cmd /d /s /c ^\"dotnet build ^&^& dir^\" 2>&1")
         );
         let top = Shell::Cmd
-            .run(DIR, SHA, Path::new(""), "dir", None)
+            .run(DIR, SHA, Path::new(""), "dir", None, 0, false)
             .expect("a line");
         assert!(!top.contains("cd \"\""), "{top}");
     }
@@ -1343,6 +1367,8 @@ mod shells {
                 Path::new(""),
                 r#"findstr "a|b" f.txt & echo (x) > o^ut"#,
                 None,
+                0,
+                false,
             )
             .expect("a line");
         assert!(
@@ -1505,12 +1531,11 @@ mod shells {
             )
         );
         assert_eq!(
-            Shell::Posix
-                .run(DIR, SHA, Path::new("sub dir"), "it's", None)
-                .as_deref(),
-            Ok(
-                r#"cd '.onehand-build/lap/my_proj-abc' && r=$PWD && rm -f .git/onehand-route-pid && git checkout -q -f --detach 2ab98d7259af09c62a806ff487818d931abf3b7e && cd 'sub dir' && echo __ONEHAND_BUILD__ && if command -v setsid >/dev/null 2>&1; then (exec setsid sh -c 'echo "-$$" > "$1"; exec "${SHELL:-/bin/sh}" -lc "$2"' onehand "$r/.git/onehand-route-pid" 'it'\''s') 2>&1; s=$?; rm -f "$r/.git/onehand-route-pid"; exit $s; else echo $$ > "$r/.git/onehand-route-pid"; exec "${SHELL:-/bin/sh}" -lc 'it'\''s' 2>&1; fi"#
-            )
+            Shell::Posix.run(DIR, SHA, Path::new("sub dir"), "it's", None, 0, false),
+            Ok(format!(
+                r#"cd '.onehand-build/lap/my_proj-abc' && exec sh -c {} onehand "$PWD" '2ab98d7259af09c62a806ff487818d931abf3b7e' 'sub dir' '' 0 0 'it'\''s'"#,
+                Shell::Posix.word(super::super::shell::SUPERVISE).unwrap()
+            ))
         );
         assert_eq!(
             Shell::Posix.send(DIR, &[PathBuf::from("a b")]).as_deref(),
@@ -1540,9 +1565,13 @@ fn a_stop_with_the_lines_held_full_ends_at_once() {
                 cancel.store(true, Ordering::Relaxed);
             }
         },
-        &mut || {},
+        &mut |_| {},
         &cancel,
     );
     assert!(matches!(ran, Ok(Ran::Stopped)));
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
+
+mod lock;
+mod reserve;
+mod slots;

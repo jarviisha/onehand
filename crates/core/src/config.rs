@@ -10,7 +10,7 @@
 //! Keys the file has and this build does not are covered by serde's own
 //! default of ignoring unknown fields — nothing here
 //! opts into `deny_unknown_fields`, which is the attribute that would turn a
-//! setting left over from an older build into a refusal to load at all.
+//! key it does not know into a refusal to load at all.
 
 use serde::{Deserialize, Serialize};
 use std::io::Write as _;
@@ -23,16 +23,16 @@ pub mod drive;
 pub mod recents;
 pub use agent::{
     agent_or_first, default_adapter_args, find_command, join_args, look_blocking, on_machine,
-    read_mode_id, split_args, take_mode_id, AgentEdit, AgentSpec, Launch, ModeId, Native,
-    PlanSwitch, Preset, PresetId, PresetInfo, Runs, DEFAULT_ACP_ADAPTER,
+    split_args, AgentEdit, AgentSpec, Launch, Native, PlanSwitch, Preset, PresetId, PresetInfo,
+    Runs, DEFAULT_ACP_ADAPTER,
 };
 pub(crate) use agent::{default_agents, found_agents, look_key};
 
 mod document;
 mod host;
 pub use host::{
-    add_refusal, builds_only, declared, listed, removal_refusal, this_machine_os, HostEdit, HostOs,
-    HostSpec,
+    add_refusal, builds_only, declared, listed, removal_refusal, spec_for, this_machine_os,
+    HostEdit, HostOs, HostSpec, DEFAULT_RESERVE_GIB,
 };
 
 mod font;
@@ -58,7 +58,7 @@ pub fn mode_set(mode: &str) -> Option<String> {
 /// permission levels to; none for an agent no preset describes.
 pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {
     agent_or_first(agents, Some(agent))
-        .and_then(AgentSpec::claude_or_preset)
+        .and_then(AgentSpec::preset)
         .map(|preset| &preset.info().native)
 }
 
@@ -191,8 +191,7 @@ pub struct ControlConfig {
     pub outside: bool,
 }
 
-/// The whole `onehand.toml`. (A legacy `[profile]`
-/// section in an existing file is an unknown key now — serde ignores it.)
+/// The whole `onehand.toml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -244,18 +243,10 @@ impl AppConfig {
     }
 
     /// Bring a config read from disk up to what this build writes. Idempotent,
-    /// and run on every read, so the list in memory is the list a save writes.
-    ///
-    /// - The old Claude default, written out in full by earlier builds (alone
-    ///   or behind `env VAR=value`), becomes the preset — **only when `claude`
-    ///   is on `path`**: that entry ran the agent bundled in its adapter, and
-    ///   the preset runs the machine's, so without one it would stop working.
-    /// - A preset with no name takes its own; a name already taken gets a
-    ///   number, so every entry stays and a name finds one agent.
-    pub(crate) fn settle(&mut self, path: Option<&std::ffi::OsStr>) {
-        if find_command(Preset::ClaudeCode.info().binary, path, None).is_some() {
-            agent::migrate(&mut self.agents);
-        }
+    /// and run on every read, so the list in memory is the list a save writes:
+    /// a preset with no name takes its own; a name already taken gets a
+    /// number, so every entry stays and a name finds one agent.
+    pub(crate) fn settle(&mut self) {
         agent::name_uniquely(&mut self.agents);
     }
 
@@ -303,7 +294,7 @@ impl AppConfig {
         if !names_agents {
             cfg.agents = found_agents(path);
         }
-        cfg.settle(path);
+        cfg.settle();
         Ok(cfg)
     }
 
@@ -479,81 +470,6 @@ pub(crate) fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = std::fs::File::create(path)?;
     file.write_all(bytes)?;
     file.sync_all()
-}
-
-/// Wait until the entries of `dir` (a rename into it, say) are on disk, for
-/// a caller about to remove the only other copy. Windows cannot open a
-/// directory to wait on, and there it does nothing.
-pub(crate) fn sync_dir(dir: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    std::fs::File::open(dir)?.sync_all()?;
-    #[cfg(not(unix))]
-    let _ = dir;
-    Ok(())
-}
-
-/// Move every `.<ext>` file from `old` to `new`, each turned into what `new`
-/// keeps by `convert`, and say what was left behind. Blocking.
-///
-/// Safe to run at every start and again after a crash part way: a file
-/// `convert` refuses stays where it is, a name already in `new` keeps the
-/// copy there (the old one goes only when `settled` says the copy there
-/// stands for it, as a crash between the write and the removal leaves it),
-/// and each file is written in full, and on disk, before its old one goes.
-/// Anything else is left alone, and `old` goes once empty. Only a missing
-/// `old` is nothing to report: one that cannot be listed is somebody's files
-/// out of sight.
-pub(crate) fn migrate_dir_blocking(
-    old: &Path,
-    new: &Path,
-    ext: &str,
-    convert: impl Fn(&str) -> Result<String, String>,
-    settled: impl Fn(&str, &str) -> bool,
-) -> Vec<String> {
-    let mut problems = Vec::new();
-    let entries = match std::fs::read_dir(old) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return problems,
-        Err(err) => {
-            problems.push(format!("{} could not be read: {err}", old.display()));
-            return problems;
-        }
-    };
-    for entry in entries {
-        let path = match entry {
-            Ok(entry) => entry.path(),
-            Err(err) => {
-                problems.push(format!("{} could not be read: {err}", old.display()));
-                continue;
-            }
-        };
-        if path.extension().is_none_or(|x| x != ext) {
-            continue;
-        }
-        let Some(name) = path.file_name() else {
-            continue;
-        };
-        let to = new.join(name);
-        let moved = std::fs::read_to_string(&path)
-            .map_err(|err| err.to_string())
-            .and_then(|text| convert(&text))
-            .and_then(|text| match std::fs::read_to_string(&to) {
-                Ok(there) if settled(&there, &text) => Ok(()),
-                Ok(_) => Err(format!("{} differs from it", to.display())),
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    write_atomic(&to, &text).map_err(|e| e.to_string())
-                }
-                Err(err) => Err(err.to_string()),
-            })
-            // The copy in `new` must be on disk before the only other one goes.
-            .and_then(|()| sync_dir(new).map_err(|e| e.to_string()))
-            .and_then(|()| std::fs::remove_file(&path).map_err(|e| e.to_string()));
-        if let Err(why) = moved {
-            problems.push(format!("{} was not moved: {why}", path.display()));
-        }
-    }
-    let _ = std::fs::remove_dir(old);
-    problems
 }
 
 /// Put the file or folder `from` at `to`, whole, in one step: the rename a
