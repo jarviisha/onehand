@@ -162,3 +162,21 @@ fn a_watched_box_is_released_when_dropped(cx: &mut TestAppContext) {
         "the box outlived every handle to it"
     );
 }
+
+/// A field drawn here takes the fill the library gives its own one-line
+/// field, in both modes, while the two still sit side by side.
+#[gpui::test]
+fn a_field_fills_as_the_library_field(cx: &mut TestAppContext) {
+    use gpui_component::ActiveTheme as _;
+    cx.update(|cx| {
+        crate::init(cx);
+        for mode in [crate::Mode::Light, crate::Mode::Dark] {
+            crate::set_mode(mode, None, cx);
+            assert_eq!(
+                super::field_fill(&crate::Paint::palette(&*cx)),
+                cx.theme().input_background(),
+                "{mode:?}"
+            );
+        }
+    });
+}
