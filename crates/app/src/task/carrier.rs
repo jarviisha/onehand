@@ -310,8 +310,17 @@ pub(crate) fn queue_approve(approval: Approval, cx: &mut App) {
     });
 }
 
-/// Task `task`'s Extend or Continue, waiting for a place, was given one: it
-/// goes on.
+/// Revise pressed on board task `approval.task` with `note`, its team full:
+/// it waits for a place.
+pub(crate) fn queue_revise(approval: Approval, note: String, cx: &mut App) {
+    let at = approval.at;
+    give(&approval.task, cx, move |run, now| {
+        run.queue_revise(at, note, now)
+    });
+}
+
+/// Task `task`'s Extend, Continue or Revise, waiting for a place, was given
+/// one: it goes on.
 pub(crate) fn give_place(task: &str, cx: &mut App) {
     give(task, cx, |run, now| run.give_place(now));
 }
@@ -610,26 +619,27 @@ pub(super) fn cap_lane(id: &str, session: &Entity<ChatSession>, cx: &mut App) {
 }
 
 /// The policy of project `project`'s board changed: every open session of
-/// the tasks it holds is held under the new one at once.
+/// the tasks it holds, and the workers they opened, is held under the new
+/// one at once.
 pub(crate) fn board_policy_changed(project: &onehand_core::project::ProjectId, cx: &mut App) {
     let Some(tasks) = cx.try_global::<Tasks>() else {
         return;
     };
-    let lanes: Vec<(String, Entity<ChatSession>)> = (tasks.live.iter())
+    let lanes: Vec<(String, u64, Entity<ChatSession>)> = (tasks.live.iter())
         .filter(|(id, _)| {
             (tasks.task(id)).is_some_and(|t| t.board_issue().is_some_and(|(p, _)| p == project))
         })
         .flat_map(|(id, driven)| {
-            let held = driven.sessions.values().map(|held| &held.session);
-            let forgot = driven.forgot.iter().map(|(_, session)| session);
+            let held = (driven.sessions.values()).map(|held| (held.uid, &held.session));
+            let forgot = driven.forgot.iter().map(|(uid, session)| (*uid, session));
             held.chain(forgot)
-                .filter_map(WeakEntity::upgrade)
-                .map(|session| (id.clone(), session))
+                .filter_map(|(uid, session)| Some((id.clone(), uid, session.upgrade()?)))
                 .collect::<Vec<_>>()
         })
         .collect();
-    for (id, session) in lanes {
+    for (id, uid, session) in lanes {
         cap_lane(&id, &session, cx);
+        crate::control::cap_workers(uid, cx);
     }
 }
 

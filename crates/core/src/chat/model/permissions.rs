@@ -223,6 +223,40 @@ impl Chat {
             )));
             self.set_permissions(level);
         }
+        self.hold_options();
+    }
+
+    /// Under a ceiling below the top, the value the option `id` is held at in
+    /// place of `value`: a permissions switch stays off.
+    pub(super) fn option_held(&self, id: &str, value: &str) -> Option<String> {
+        if self.takes_raw_modes() {
+            return None;
+        }
+        let off = self
+            .config_options
+            .iter()
+            .find(|o| o.id == id)?
+            .permissions_off()?;
+        (off != value).then_some(off)
+    }
+
+    /// Put each permissions switch that stands on under the ceiling back off.
+    pub(super) fn hold_options(&mut self) {
+        let held: Vec<(String, String, String)> = self
+            .config_options
+            .iter()
+            .filter(|o| !self.pick_waiting(&o.id))
+            .filter_map(|o| {
+                let off = self.option_held(&o.id, o.current.as_deref()?)?;
+                Some((o.id.clone(), o.name.clone(), off))
+            })
+            .collect();
+        for (id, name, off) in held {
+            self.items.push(ChatItem::notice(format!(
+                "{name} is off: this board allows no more"
+            )));
+            self.set_config_option(&id, &off);
+        }
     }
 
     /// The highest level this session may run at, if it has a ceiling.

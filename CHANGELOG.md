@@ -194,9 +194,12 @@ minor bump may break any of them.
   Each level's line says what it means for the project's agent. Every run on the board, a Resume,
   a Retry and a next run run at the board's level at that moment: a step, a saved session level or
   a pick above it is held down and said so, a raw mode above it fails the run, and a lowered level
-  is in force by the next step. A board run's questions always wait for a person.
-- A run coming back from review or a card waits for a team place like a new one, and goes first;
-  a run resting on a card gives its place up. A new workflow column's limit is twice the team.
+  is in force by the next step. A board run's questions always wait for a person. The workers a
+  board run opens are held at the board's level too, and a switch an agent files under
+  permissions (Copilot's *Allow All*) stays off below *Everything*.
+- A run coming back from review or a card (Continue, Revise or Extend) waits for a team place
+  like a new one, and goes first; in a column with a limit, a run resting on a card gives its place
+  up. A new workflow column's limit is twice the team.
 
 ### Hosts
 

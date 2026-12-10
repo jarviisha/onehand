@@ -129,6 +129,20 @@ pub fn running<'a>(
         .count()
 }
 
+/// Whether task `task`, working (`works`) and at rest waiting on a person or
+/// for a place (`gives`), holds a place on `board`'s team. Only a column with
+/// a limit lets a waiting run give its place up: one with none would take in
+/// a new run for each that waits, without end.
+pub fn holds_place(board: Option<&Board>, task: &str, works: bool, gives: bool) -> bool {
+    let unbounded = board.is_some_and(|board| {
+        (board.columns.iter()).any(|column| {
+            column.limit.is_none()
+                && (column.entries.iter()).any(|e| e.task.as_deref() == Some(task))
+        })
+    });
+    works && (!gives || unbounded)
+}
+
 /// How an answer putting a task back to work goes: an Extend on a task out
 /// of time, or a Continue on one at its approval.
 #[derive(Debug, Clone, PartialEq, Eq)]

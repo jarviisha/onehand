@@ -100,11 +100,21 @@ impl<'a> Joined<'a> {
         })
     }
 
-    /// The Extend or Continue waiting for a place, given one: carry it out.
+    /// Revise pressed on a board task at `at`, its approval, with `note`,
+    /// whose team has no place: it waits for one.
+    pub fn queue_revise(&mut self, at: ApprovalAt, note: String, now: Now) -> Out {
+        self.give(now, |run, _| {
+            run.queue_return(super::Return::Revise(at, note), now)
+        })
+    }
+
+    /// The Extend, Continue or Revise waiting for a place, given one: carry
+    /// it out.
     pub fn give_place(&mut self, now: Now) -> Out {
         self.give(now, |run, chat| match run.take_queued_return() {
             Some(super::Return::Extend(at)) => run.extend(at, chat, now),
             Some(super::Return::Approve(at)) => run.approve(at, chat, now),
+            Some(super::Return::Revise(at, note)) => run.revise(at, note, chat, now),
             None => Vec::new(),
         })
     }

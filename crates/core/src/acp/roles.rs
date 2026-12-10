@@ -98,6 +98,24 @@ impl ConfigOption {
             },
         })
     }
+
+    /// The value a switch the agent files under `permissions` stands off at:
+    /// its other side lets the agent past what it asks for (Copilot's *Allow
+    /// All*).
+    pub fn permissions_off(&self) -> Option<String> {
+        if self.category.as_deref() != Some("permissions") {
+            return None;
+        }
+        let switch = self.switch()?;
+        let on = match switch.on {
+            true => self.current.clone()?,
+            false => switch.flip_to,
+        };
+        self.choices
+            .iter()
+            .find(|choice| choice.value != on)
+            .map(|choice| choice.value.clone())
+    }
 }
 
 impl ConfigChoice {

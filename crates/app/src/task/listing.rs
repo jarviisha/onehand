@@ -177,7 +177,7 @@ pub(crate) fn board_running(project: &onehand_core::project::ProjectId, cx: &App
         return 0;
     };
     cx.try_global::<Tasks>().map_or(0, |t| {
-        onehand_core::board::running(t.tasks().iter(), board, &|id| t.holds_team(id))
+        onehand_core::board::running(t.tasks().iter(), board, &|id| t.holds_team(id, Some(board)))
     })
 }
 

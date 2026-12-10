@@ -1160,3 +1160,55 @@ fn a_wait_answers_when_the_workers_turn_ends(cx: &mut TestAppContext) {
     drop(token);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[gpui::test]
+fn a_board_lanes_worker_is_held_under_the_lanes_ceiling(cx: &mut TestAppContext) {
+    use onehand_core::chat::Permissions;
+    let dir = folder("worker-cap");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![agent()]);
+    let _lead_events = canned(cx);
+    let (lead, token) = lead(&shell, 917_001, cx);
+    let hold = |uid: u64, level: Permissions, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let session = crate::windows::session(uid, cx).expect("a session");
+            session.update(cx, |session, cx| {
+                session.drive(cx, |chat, _| ((), chat.set_board(Some(level), true)))
+            });
+        })
+    };
+    let cap_of = |uid: u64, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| crate::windows::session(uid, cx).and_then(|s| s.read(cx).chat().cap()))
+    };
+    // The lead is a board lane allowed edits.
+    hold(lead, Permissions::AllowEdits, cx);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let at = project.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let _worker_events = canned(cx);
+    let (peer, call) = open("project", &token);
+    let (tx, _answer) = oneshot::channel();
+    cx.update(|_, cx| cx.defer(move |cx| perform(peer, call, tx, cx)));
+    let mut worker = None;
+    until(cx, |_| {
+        worker = super::super::workers_of(lead).first().map(|w| w.uid);
+        worker.is_some()
+    });
+    let worker = worker.unwrap();
+    assert_eq!(
+        cap_of(worker, cx),
+        Some(Permissions::AllowEdits),
+        "opened under it"
+    );
+    // The board is lowered: the lane's worker follows.
+    hold(lead, Permissions::Manual, cx);
+    cx.update(|_, cx| crate::control::cap_workers(lead, cx));
+    assert_eq!(
+        cap_of(worker, cx),
+        Some(Permissions::Manual),
+        "lowered with it"
+    );
+    let _ = drive().forget(lead);
+    drop(token);
+    let _ = std::fs::remove_dir_all(dir);
+}

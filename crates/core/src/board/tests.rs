@@ -265,3 +265,32 @@ fn a_board_holds_only_its_work_columns_tasks() {
     assert!(!on.holds("2"));
     assert!(!on.holds("3"));
 }
+
+/// A run waiting on a person gives its place up only in a column with a
+/// limit; in one with none it keeps it, so the column never takes in a new
+/// run for each that waits.
+#[test]
+fn a_waiting_run_gives_its_place_up_only_in_a_column_with_a_limit() {
+    let mut bounded = holding(&[("1", 1)], &[]);
+    for column in &mut bounded.columns {
+        column.limit = Some(4);
+    }
+    let mut unbounded = bounded.clone();
+    for column in &mut unbounded.columns {
+        column.limit = None;
+    }
+    assert!(!holds_place(Some(&bounded), "1", true, true));
+    assert!(holds_place(Some(&unbounded), "1", true, true));
+    assert!(
+        holds_place(Some(&bounded), "1", true, false),
+        "at work it holds one"
+    );
+    assert!(
+        !holds_place(Some(&unbounded), "1", false, false),
+        "cut off it holds none"
+    );
+    assert!(
+        !holds_place(None, "1", true, true),
+        "off a board the run's own word"
+    );
+}

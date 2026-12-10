@@ -49,7 +49,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     });
     let limit_about = match (person, team) {
         (false, Some(team)) => format!(
-            "How many issues it holds at most; twice the team is {}. Empty for no limit: waiting runs are not bounded",
+            "How many issues it holds at most; twice the team is {}. Empty for no limit: a waiting run keeps its team place",
             u32::from(team) * 2
         ),
         (true, _) | (false, None) => {

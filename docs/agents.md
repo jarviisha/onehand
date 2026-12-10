@@ -162,4 +162,5 @@ Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
   What each level means per agent is `Native::meaning`, shown under a board's *Runs may*, read
   from runs of each mode: an edit, a read-only command, the network, a write outside the folder, a
   push. A lowered mode binds at the agent's next turn; Codex keeps a turn's mode to its end.
-- **Copilot offers an *Allow All* switch** (`allow_all`), and no effort or fast group.
+- **Copilot offers an *Allow All* switch** (`allow_all`), and no effort or fast group. A switch an
+  agent files under `permissions` stays off on a board below *Everything*.

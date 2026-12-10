@@ -150,6 +150,8 @@ pub(crate) enum Return {
     Extend(ApprovalAt),
     /// Continue, on a run at its approval.
     Approve(ApprovalAt),
+    /// Revise, with its note, on a run at its approval.
+    Revise(ApprovalAt, String),
 }
 
 impl RunDrive {
@@ -285,7 +287,7 @@ impl RunDrive {
         // The place is its own from here, before its answer is done.
         self.rested = false;
         self.given = match answer {
-            Return::Approve(_) => true,
+            Return::Approve(_) | Return::Revise(..) => true,
             Return::Extend(_) => false,
         };
         Some(answer)
@@ -382,7 +384,9 @@ impl RunDrive {
     pub(crate) fn queue_return(&mut self, answer: Return, now: Now) -> Vec<Effect> {
         let waits_there = match &answer {
             Return::Extend(at) => self.run.out_of_time_at().as_ref() == Some(at),
-            Return::Approve(at) => self.run.approval_at().as_ref() == Some(at),
+            Return::Approve(at) | Return::Revise(at, _) => {
+                self.run.approval_at().as_ref() == Some(at)
+            }
         };
         if self.over || self.queued_return.is_some() || !waits_there {
             return Vec::new();

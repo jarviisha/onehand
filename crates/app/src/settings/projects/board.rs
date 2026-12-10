@@ -188,7 +188,7 @@ fn column_line(column: &Column, templates: &[crate::workflow::Entry]) -> String 
     match column.limit {
         Some(n) => said.push(format!("holds {n}")),
         None if matches_workflow(&column.work) => {
-            said.push("no limit: waiting runs are not bounded".into());
+            said.push("no limit: a waiting run keeps its place".into());
         }
         None => {}
     }

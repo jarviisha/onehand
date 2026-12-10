@@ -2946,3 +2946,26 @@ fn a_steps_own_mode_under_a_ceiling_fails_the_run_at_its_visit() {
     );
     assert!(!rig.submitted());
 }
+
+/// Revise pressed with no place on the team waits for one with its note,
+/// then sends the work back; given its place, the run holds it.
+#[test]
+fn a_queued_revise_waits_for_a_place_then_goes_back() {
+    let (mut rig, _) = at_review();
+    let fx = rig.open(review());
+    rig.until(fx, |_, _| false);
+    let at = approval_at(&rig);
+    let fx = rig
+        .call(|drive, _, now| drive.queue_return(Return::Revise(at.clone(), "Again.".into()), now));
+    assert!(names(&fx).contains(&"Refresh"), "{fx:?}");
+    assert!(!rig.drive.waits_on_person(true), "it waits for a place");
+    assert!(rig.drive.gives_place());
+    assert_eq!(
+        rig.drive.take_queued_return(),
+        Some(Return::Revise(at.clone(), "Again.".into()))
+    );
+    assert!(!rig.drive.gives_place(), "its place is its own once given");
+    let fx = rig.call(|drive, chat, now| drive.revise(at, "Again.".into(), chat, now));
+    let fx = rig.until(fx, |rig, _| rig.chat.prompted_beyond(1));
+    assert!(rig.chat.prompted_beyond(1), "the work went back: {fx:?}");
+}

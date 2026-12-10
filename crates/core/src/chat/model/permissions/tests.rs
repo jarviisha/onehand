@@ -725,3 +725,60 @@ fn a_remote_pick_past_the_ceiling_says_what_it_runs_at() {
     );
     assert_eq!(chat.permissions(), Permissions::AllowEdits);
 }
+
+fn allow_all(current: &str) -> ConfigOption {
+    let choice = |value: &str, name: &str| ConfigChoice {
+        value: value.into(),
+        name: name.into(),
+        description: None,
+    };
+    ConfigOption {
+        id: "allow_all".into(),
+        name: "Allow All".into(),
+        category: Some("permissions".into()),
+        current: Some(current.into()),
+        choices: vec![choice("on", "On"), choice("off", "Off")],
+    }
+}
+
+fn sets_allow_all(chat: &mut Chat, to: &str) -> bool {
+    chat.take_requests().iter().any(|r| {
+        matches!(r, AcpRequest::SetConfigOption { config_id, value }
+            if config_id == "allow_all" && value == to)
+    })
+}
+
+#[test]
+fn a_board_below_everything_holds_a_permissions_switch_off() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.apply(AcpEvent::ConfigOptions(vec![allow_all("on")]));
+    chat.take_requests();
+    chat.set_board(Some(Permissions::Auto), true);
+    assert!(sets_allow_all(&mut chat, "off"), "the board turns it off");
+    chat.apply(AcpEvent::PickConfirmed {
+        group: "allow_all".into(),
+        value: "off".into(),
+    });
+    // On is refused, whichever way it is asked for.
+    chat.set_config_option("allow_all", "on");
+    assert!(chat.take_requests().is_empty(), "a step's pick is not sent");
+    assert_eq!(
+        chat.choose("allow_all", 0).as_deref(),
+        Some("Allow All stays off: this board allows no more")
+    );
+    assert!(
+        chat.take_requests().is_empty(),
+        "a person's pick is not sent"
+    );
+    // The agent turning it on by itself is turned back off.
+    chat.apply(AcpEvent::ConfigOptions(vec![allow_all("on")]));
+    assert!(sets_allow_all(&mut chat, "off"));
+    chat.apply(AcpEvent::PickConfirmed {
+        group: "allow_all".into(),
+        value: "off".into(),
+    });
+    // At Everything it may go on.
+    chat.set_board(Some(Permissions::Bypass), true);
+    chat.set_config_option("allow_all", "on");
+    assert!(sets_allow_all(&mut chat, "on"));
+}

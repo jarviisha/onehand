@@ -527,6 +527,12 @@ impl Chat {
                 }
             }
             PLAN_SELECTOR => self.set_plan(picked.value == "on"),
+            _ if self.option_held(group, &picked.value).is_some() => {
+                return Some(format!(
+                    "{} stays off: this board allows no more",
+                    selector.name
+                ));
+            }
             _ => self.set_config_option(group, &picked.value),
         }
         Some(format!("{} → {}", selector.name, picked.label))
@@ -571,7 +577,18 @@ impl Chat {
 
     /// Pick a config option (model / effort / sub-agent), same contract as
     /// [`Self::set_mode`].
+    /// A permissions switch a ceiling holds off is not turned on: said instead.
     pub(crate) fn set_config_option(&mut self, config_id: &str, value: &str) {
+        if self.option_held(config_id, value).is_some() {
+            let name = self
+                .config_options
+                .iter()
+                .find(|o| o.id == config_id)
+                .map_or(config_id, |o| o.name.as_str());
+            let said = format!("{name} stays off: this board allows no more");
+            self.items.push(ChatItem::notice(said));
+            return;
+        }
         self.send_pick(
             config_id,
             AcpRequest::SetConfigOption {

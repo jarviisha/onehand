@@ -93,18 +93,18 @@ start on its way counts as running, held in memory only.
 
 **The team** is how many of the board's runs work at once, 1 to 8. A run waiting for room counts:
 it holds a worktree and a place. Step limits only narrow a look, never raise the team. A run
-waiting on a person at an approval or a card gives its place up, its agent idle, and the board
-looks again; an answered card goes on at once, past the team if it must.
+waiting on a person at an approval or a card gives its place up in a column with a limit, its
+agent idle, and the board looks again; an answered card goes on at once, past the team if it must.
 
 - **A task out of time gives its place back** once its agent is at rest: the cancelled turn has
   ended and its leftover work (a background build, a subagent, what the agent says after) is over.
   Until then it counts. At rest it also lets go of a limited step's room, keeps its issue, worktree
   and column, stays under *Needs attention*, and the board looks again.
-- **Extend or Continue on a board task waits for a team place** when none is free: it reads
+- **Extend, Continue or Revise on a board task waits for a team place** when none is free: it reads
   *Waiting for a team place*, queued, not needing attention. Places go to waiting returns first,
   oldest first, and nothing the board starts by itself starts while one waits. Given a place it asks a limited step's
-  room again, then carries on in the same session. An Extend pressed before the run rests goes on at
-  once in the place and room it still holds, as does one whose task no column holds.
+  room again, then carries on in the same session. An Extend pressed before the run rests goes on in
+  the place and room it still holds, as does one whose task no column holds.
 
 ## When a run ends
 
@@ -216,7 +216,7 @@ Code: `crates/app/src/settings/projects/board.rs`, `crates/app/src/shell/board_s
 - **The column dialog**: *Name*; *Work*, *A person* or *A workflow* (with its *Workflow* menu);
   *Starts*, *When it enters* or *When Start is pressed*, with a workflow; *Moves on*, *By itself* or
   *A person moves it*; *Limit*, empty for none, offered twice the team for a workflow column (a
-  workflow column with none says *no limit: waiting runs are not bounded* on its row). *Add* or *Save* refuses in the form, which stays: no
+  workflow column with none says *no limit: a waiting run keeps its place* on its row). *Add* or *Save* refuses in the form, which stays: no
   name, a limit not a whole number of at least 1, no workflow, one not on offer or one a board
   cannot run, a name another column has, or turning a column to a person's while a task works there
   or a start is on its way. A column that stops running a workflow forgets what its issues did

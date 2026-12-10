@@ -40,9 +40,7 @@ mod carrier;
 pub(crate) mod facts;
 mod listing;
 mod place;
-pub(crate) use carrier::{
-    board_cap, board_policy_changed, give_place, revise, start, stop, verdict,
-};
+pub(crate) use carrier::{board_cap, board_policy_changed, give_place, start, stop, verdict};
 
 /// Session `uid`, just restarted, held under its board's policy again when
 /// it is a lane of a task a board holds.
@@ -152,9 +150,9 @@ impl Tasks {
         self.seen().working(id)
     }
 
-    /// Whether task `id` holds a place on its board's team.
-    fn holds_team(&self, id: &str) -> bool {
-        self.seen().holds_team(id)
+    /// Whether task `id` holds a place on `board`'s team, the board holding it.
+    fn holds_team(&self, id: &str, board: Option<&onehand_core::board::Board>) -> bool {
+        self.seen().holds_team(id, board)
     }
 
     /// When task `id`'s extend asked for a place, while it waits for one.
@@ -372,12 +370,13 @@ pub(crate) fn extend(approval: onehand_core::task::Approval, cx: &mut App) {
 /// How an answer putting task `id` back to work goes: at once, or once its
 /// board's team has a place for it.
 fn return_way_of(id: &str, cx: &App) -> onehand_core::board::ReturnWay {
-    let holds = cx.try_global::<Tasks>().is_some_and(|t| t.holds_team(id));
     let boards = &crate::state::Shared::global(cx).boards;
     task(id, cx).map_or(onehand_core::board::ReturnWay::Now, |task| {
         let board =
             (task.board_issue()).and_then(|(project, _)| Some((project, boards.board(project)?)));
         let on_board = board.is_some_and(|(_, board)| board.holds(task.id()));
+        let holds = (cx.try_global::<Tasks>())
+            .is_some_and(|t| t.holds_team(id, board.map(|(_, board)| board)));
         // A place is free when fewer than the team hold one and no return
         // waits for it first.
         let room = board.is_some_and(|(project, board)| {
@@ -417,6 +416,19 @@ pub(crate) fn approve(approval: onehand_core::task::Approval, cx: &mut App) {
             crate::board::look(&project, cx);
         }
         ReturnWay::Now => carrier::approve(approval, cx),
+    }
+}
+
+/// Revise task `approval.task`'s run with `note`; a board task waits for a
+/// team place first, as Continue does.
+pub(crate) fn revise(approval: onehand_core::task::Approval, note: String, cx: &mut App) {
+    use onehand_core::board::ReturnWay;
+    match return_way_of(&approval.task, cx) {
+        ReturnWay::WaitForPlace(project) => {
+            carrier::queue_revise(approval, note, cx);
+            crate::board::look(&project, cx);
+        }
+        ReturnWay::Now => carrier::revise(approval, note, cx),
     }
 }
 
