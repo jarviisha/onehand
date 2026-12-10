@@ -14,7 +14,6 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
-use gpui_component::{Icon, IconName, Sizable as _};
 use std::ops::Range;
 
 /// The least room a detail is still readable in beside its list.
@@ -171,7 +170,7 @@ pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>
                 .items_center()
                 .gap_1()
                 .min_w_0()
-                .child(Icon::new(IconName::ChevronRight).xsmall().text_color(muted))
+                .child(crate::glyph(crate::Icon::ChevronRight).beside_meta())
                 .child(
                     div()
                         .min_w_0()

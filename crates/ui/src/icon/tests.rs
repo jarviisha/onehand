@@ -39,7 +39,7 @@ fn registry_and_manifest_have_the_same_assets() {
         .collect::<Vec<_>>();
     let mut registered = Icon::ALL
         .iter()
-        .filter_map(|icon| icon.asset_name())
+        .map(|icon| icon.asset_name())
         .collect::<Vec<_>>();
     declared.sort_unstable();
     registered.sort_unstable();
@@ -73,7 +73,7 @@ fn every_stroke_override_names_a_fetched_icon_and_reached_its_file() {
         let icon = Icon::ALL
             .iter()
             .copied()
-            .find(|icon| icon.asset_name() == Some(name.as_str()))
+            .find(|icon| icon.asset_name() == name.as_str())
             .expect("registry and manifest agree, checked above");
         let svg = embedded(&format!("onehand/icons/{name}.svg")).expect("embedded");
         let svg = std::str::from_utf8(svg).expect("an SVG is text");
@@ -86,13 +86,108 @@ fn every_stroke_override_names_a_fetched_icon_and_reached_its_file() {
 
 #[test]
 fn every_icon_resolves_through_the_prefixed_path() {
-    for name in Icon::ALL.iter().filter_map(|icon| icon.asset_name()) {
+    for name in Icon::ALL.iter().map(|icon| icon.asset_name()) {
         let path = format!("onehand/icons/{name}.svg");
         assert!(
             embedded(&path).is_some_and(|bytes| !bytes.is_empty()),
             "{name} must be embedded at {path}"
         );
     }
-    // A bundled library path must fall through to gpui-kit-assets.
+    // The library's own path is not ours: it falls through to its bundle.
     assert!(embedded("icons/folder.svg").is_none());
+    assert!(Assets.load("icons/folder.svg").ok().flatten().is_some());
+}
+
+/// Every glyph draws as the library's catalog drew it: the same bytes, or
+/// for `close`, Lucide's `x` that the bundle repackaged, the same strokes.
+/// A `-light` fork is ours alone.
+#[test]
+fn every_icon_draws_the_library_bundles_shape() {
+    for icon in Icon::ALL.iter().copied() {
+        let name = icon.asset_name();
+        if name.ends_with("-light") {
+            continue;
+        }
+        let ours = embedded(&icon.path()).expect("embedded");
+        let theirs = gpui_kit_assets::AllAssets
+            .load(&format!("icons/{name}.svg"))
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| panic!("the bundle has {name}"));
+        match name {
+            "close" => {
+                for stroke in ["M18 6 6 18", "m6 6 12 12"] {
+                    let has = |svg: &[u8]| std::str::from_utf8(svg).unwrap().contains(stroke);
+                    assert!(has(ours) && has(&theirs), "close draws {stroke}");
+                }
+            }
+            _ => assert_eq!(ours, &*theirs, "{name}"),
+        }
+    }
+}
+
+mod glyph {
+    use crate::{Icon, glyph};
+    use gpui::{
+        Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
+        TestAppContext, VisualTestContext, Window, div, px,
+    };
+
+    /// Each way a glyph is sized, drawn by us and by the library side by side.
+    struct Pairs;
+
+    /// A way of sizing a glyph, and its name.
+    type Way = (&'static str, fn(crate::Glyph) -> crate::Glyph);
+
+    fn ways() -> Vec<Way> {
+        vec![
+            ("bare", |g| g),
+            ("meta", |g| g.beside_meta()),
+            ("chrome", |g| g.beside_chrome()),
+            ("sized", |g| g.size_4()),
+            ("sized meta", |g| g.size_4().beside_meta()),
+        ]
+    }
+
+    impl Render for Pairs {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            window.set_rem_size(px(16.));
+            let cell = |key: String, child: gpui::AnyElement| {
+                div()
+                    .flex_none()
+                    .debug_selector(move || key.clone())
+                    .child(child)
+            };
+            div()
+                .flex()
+                .items_start()
+                .text_size(px(13.))
+                .children(ways().into_iter().flat_map(|(name, way)| {
+                    let ours = way(glyph(Icon::Folder)).into_any_element();
+                    let theirs =
+                        gpui_component::Icon::from(way(glyph(Icon::Folder))).into_any_element();
+                    [
+                        cell(format!("ours {name}"), ours),
+                        cell(format!("theirs {name}"), theirs),
+                    ]
+                }))
+        }
+    }
+
+    /// A glyph stands as tall and as wide as the library's icon did, in each
+    /// way it is sized: as tall as its text, at a step, or at a set size.
+    #[gpui::test]
+    fn a_glyph_takes_the_room_the_library_icon_took(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
+        cx.run_until_parked();
+        for (name, _) in ways() {
+            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
+            let ours = cx.debug_bounds(key("ours")).expect("drawn");
+            let theirs = cx.debug_bounds(key("theirs")).expect("drawn");
+            assert_eq!(ours.size, theirs.size, "{name}");
+        }
+        let bare = cx.debug_bounds("ours bare").expect("drawn").size;
+        assert_eq!(bare.height, px(13.), "a bare glyph is as tall as its text");
+    }
 }
