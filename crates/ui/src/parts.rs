@@ -187,36 +187,73 @@ impl RenderOnce for Waiting {
     }
 }
 
-/// The bubble a person's prompt is drawn in: the library's muted bubble, its
-/// words at `text_size` and no wider than `max_w`.
+/// The bubble a person's prompt is drawn in: a muted, well-rounded surface,
+/// its words at `text_size` and no wider than `max_w`.
 #[derive(IntoElement)]
-pub struct PromptBubble(gpui_component::bubble::Bubble);
+pub struct PromptBubble {
+    max_w: gpui::Rems,
+    text_size: gpui::Rems,
+    style: StyleRefinement,
+    children: Vec<AnyElement>,
+}
 
 /// A prompt's bubble.
 pub fn prompt_bubble(max_w: gpui::Rems, text_size: gpui::Rems) -> PromptBubble {
-    use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
-    PromptBubble(
-        Bubble::new()
-            .with_variant(BubbleVariant::Muted)
-            .content(BubbleContent::new().max_w(max_w).text_size(text_size)),
-    )
+    PromptBubble {
+        max_w,
+        text_size,
+        style: StyleRefinement::default(),
+        children: Vec::new(),
+    }
 }
+
+/// How much rounder a prompt's bubble is than a control's corner.
+const BUBBLE_ROUNDING: f32 = 2.5;
 
 impl Styled for PromptBubble {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        &mut self.style
     }
 }
 
 impl ParentElement for PromptBubble {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
+        self.children.extend(elements)
     }
 }
 
 impl RenderOnce for PromptBubble {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+    /// A column at most four fifths of its parent, the caller's style over
+    /// it, holding the surface: clipped, a clear border, the words at a
+    /// loose leading.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::Refineable as _;
+        let palette = cx.palette();
+        let surface = gpui::div()
+            .min_w_0()
+            .max_w_full()
+            .overflow_hidden()
+            .rounded(palette.radius * BUBBLE_ROUNDING)
+            .border_1()
+            .border_color(palette.transparent)
+            .px_3()
+            .py_2()
+            .line_height(gpui::relative(1.625))
+            .bg(palette.bubble_fill)
+            .text_color(palette.foreground)
+            .max_w(self.max_w)
+            .text_size(self.text_size)
+            .children(self.children);
+        let mut column = gpui::div()
+            .relative()
+            .flex()
+            .min_w_0()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            .max_w(gpui::relative(0.8));
+        column.style().refine(&self.style);
+        column.child(surface)
     }
 }
 

@@ -220,15 +220,15 @@ impl RenderOnce for Prompt {
                     cx.notify();
                 });
             })
-            // The library's muted bubble: a grey surface, so the reader's
+            // The prompt's muted bubble: a grey surface, so the reader's
             // own words stand out of a column that is otherwise the agent's
             // without taking the primary's blue, which is for the one thing to
             // press.
             .child(
-                // The size on the surface itself: the library letters a
-                // bubble at its own control size, a step over the prose.
+                // The size on the surface itself, the prose's, so the
+                // bubble's words read at the transcript's size.
                 onehand_ui::prompt_bubble(BUBBLE_MAX, super::metrics::TEXT)
-                    // The library caps a bubble at four fifths of its parent;
+                    // A bubble caps itself at four fifths of its parent;
                     // the share above and the content's own cap already bound
                     // the width.
                     .max_w_full()

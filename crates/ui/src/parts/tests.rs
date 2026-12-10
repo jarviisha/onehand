@@ -307,3 +307,92 @@ mod waiting {
         }
     }
 }
+
+mod bubble {
+    use gpui::{
+        AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+        Styled as _, TestAppContext, VisualTestContext, Window, div, px, rems,
+    };
+
+    /// Long enough to wrap over many lines, so a width the bubble takes
+    /// shows in the height of the fixed-width parent it sits in.
+    const WORDS: &str = "Rename the storybook's views so each says what it shows, then run \
+                         the tests and tell me which of them still fail and why. Then read \
+                         each failure, find the change that broke it, and fix the cause, \
+                         not the symptom, keeping every assertion that held before; say \
+                         what you changed and what you could not check from here.";
+
+    /// A prompt's bubble, drawn by us and by the library side by side, each
+    /// in a parent of its own, capped by the parent and by its own width.
+    struct Pairs;
+
+    impl Render for Pairs {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
+            window.set_rem_size(px(16.));
+            let theirs = |max_w| {
+                Bubble::new()
+                    .with_variant(BubbleVariant::Muted)
+                    .content(BubbleContent::new().max_w(max_w).text_size(rems(0.8125)))
+                    .child(WORDS)
+            };
+            let ours = |max_w| crate::prompt_bubble(max_w, rems(0.8125)).child(WORDS);
+            let cell = |key: &'static str, child: AnyElement| {
+                div()
+                    .w(px(300.))
+                    .flex()
+                    .flex_col()
+                    .child(div().debug_selector(move || key.into()).child(child))
+            };
+            div()
+                .flex()
+                .items_start()
+                .child(cell("ours capped", ours(rems(40.)).into_any_element()))
+                .child(cell("theirs capped", theirs(rems(40.)).into_any_element()))
+                .child(cell(
+                    "ours full",
+                    ours(rems(40.)).max_w_full().into_any_element(),
+                ))
+                .child(cell(
+                    "theirs full",
+                    theirs(rems(40.)).max_w_full().into_any_element(),
+                ))
+                .child(cell("ours narrow", ours(rems(8.)).into_any_element()))
+                .child(cell("theirs narrow", theirs(rems(8.)).into_any_element()))
+        }
+    }
+
+    /// A prompt's bubble takes the room the library's muted bubble took,
+    /// capped by its parent, by the caller, or by its own width.
+    #[gpui::test]
+    fn a_prompt_bubble_takes_the_room_the_library_bubble_took(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
+        cx.run_until_parked();
+        for name in ["capped", "full", "narrow"] {
+            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
+            let ours = cx.debug_bounds(key("ours")).expect("drawn").size;
+            let theirs = cx.debug_bounds(key("theirs")).expect("drawn").size;
+            assert_eq!(ours, theirs, "{name}");
+        }
+    }
+
+    /// A prompt's bubble is as round as the library's, in the fill it read.
+    #[gpui::test]
+    fn a_prompt_bubble_is_as_round_as_the_library_bubble(cx: &mut TestAppContext) {
+        use crate::Paint as _;
+        use gpui_component::ActiveTheme as _;
+        cx.update(crate::init);
+        cx.update(|cx| {
+            let palette = cx.palette();
+            assert_eq!(
+                palette.radius * super::super::BUBBLE_ROUNDING,
+                cx.theme().radius_2xl()
+            );
+            assert_eq!(
+                palette.bubble_fill,
+                cx.theme().semantic_tokens().colors.muted
+            );
+        });
+    }
+}
