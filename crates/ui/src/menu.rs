@@ -638,8 +638,7 @@ impl MenuEntry {
 /// It must also differ from the trigger's own id, since the popover wraps the
 /// trigger and two nested elements under one id collide.
 ///
-/// The trigger is a button, or another of the library's pressable elements (a
-/// sidebar header); a trigger that has to fill its slot gets `flex_1` or
+/// The trigger is a button; one that has to fill its slot gets `flex_1` or
 /// `w_full` through the popover's `trigger_style`, which styles the wrapper
 /// its parent lays out.
 pub fn menu_below(
@@ -710,13 +709,13 @@ pub fn menu_below(
 /// than an edge on it, so no button gains an edge.
 ///
 /// The seam is drawn by a box around the caret half, not by the caret's own
-/// border: the library sets a button's border colour again on hover and on
-/// press, which would fill the seam in exactly when the pointer is on it.
-/// Outside the caret it also leaves the caret its whole square.
+/// border: a button sets its border colour again on hover and on press,
+/// which would fill the seam in exactly when the pointer is on it. Outside
+/// the caret it also leaves the caret its whole square.
 ///
-/// The caret half brings its own chevron as its icon. The library's dropdown
-/// caret is turned off here, whatever the caller asked: a second chevron
-/// crowds the square and pushes the first off centre.
+/// The caret half brings its own chevron as its icon. Its dropdown caret is
+/// turned off here, whatever the caller asked: a second chevron crowds the
+/// square and pushes the first off centre.
 ///
 /// It keeps its own width; a caller that wants it to fill a row widens the
 /// joined pair and grows `main`, so the caret stays square.

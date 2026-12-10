@@ -1,23 +1,24 @@
 //! The sizes a control takes, each the role it serves.
 //!
-//! What each size measures, as the pinned `gpui-component` draws it (its
-//! `sizing.rs`, `button/button.rs`, `icon.rs`, `tag.rs`, `checkbox.rs`,
-//! `kbd.rs`), in pixels at the 16px base. **px** marks a size the
-//! library holds in pixels, which per-panel zoom does not scale; everything
-//! else is in rems. Moving the library's version means checking these figures.
+//! What each size measures, in pixels at the 16px base: a button as
+//! [`Action`] draws it, on its extra-small, small and medium steps; a field
+//! and a checkbox as the pinned `gpui-component` draws them (its
+//! `sizing.rs`, `input`, `checkbox.rs`). **px** marks a size held in pixels,
+//! which per-panel zoom does not scale; everything else is in rems. Moving
+//! the library's version means checking a field's and a checkbox's figures.
 //!
 //! | Size | Button: height / words / icon / icon–label gap / inset | Input: height / words / inset | Icon alone |
 //! |---|---|---|---|
 //! | `.xsmall()`: an icon-only button inside a small object only | 20 / 12 / 12 / 4 / 4 | 20 / 12 / 4 **px** | 12 |
-//! | `.short()`: a button the library's extra small, a field its small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
-//! | `.short_icon()`: an icon-only button beside `.short()`, the library's small held square | 24 / – / 14 / – / 0 | – | 14 |
+//! | `.short()`: a button the extra-small step, a field the library's small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
+//! | `.short_icon()`: an icon-only button beside `.short()`, the small step held square | 24 / – / 14 / – / 0 | – | 14 |
 //! | `.short_icon()` in a tree row, held there by `tree_close` | 16 / – / 14 / – / 0 | – | 14 |
-//! | `.tall()`: the library's small, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
+//! | `.tall()`: the small step, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
 //!
-//! Their words, icons and insets are the library's, but for a tall button's
-//! words: the library letters a small button's label at 14 on a box a size
-//! on the button does not reach, so they go in through [`TallLabel`]. A field of several lines
-//! is the library's `Textarea`, which takes no size: its text sits at the
+//! Their words, icons and insets are the step's, but for a tall button's
+//! words: the small step letters a label at 14 on a box a size on the
+//! button does not reach, so they go in through [`TallLabel`]. A field of
+//! several lines is the library's `Textarea`, which takes no size: its text sits at the
 //! default's inset, 10 **px**, which no wrapper reaches, so it starts 2px
 //! inside a `.short()` field's above it.
 //!
@@ -38,7 +39,7 @@ use gpui::{ParentElement as _, SharedString, Styled as _, div};
 use gpui_component::Sizable as _;
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
-/// dialog's footer. Built on the library's small size; a button's words go
+/// dialog's footer. Built on the button's small step; a button's words go
 /// in through [`TallLabel`], at the chrome size, so a button and the row
 /// beside it letter alike.
 pub trait Tall {
@@ -60,7 +61,7 @@ impl Tall for Action {
 /// An icon alone at [`Tall`]'s height: square at [`tokens::FIELD_H`], with
 /// no padding of its own.
 ///
-/// Not [`Tall`] on an icon: the library sizes an icon alone by a box of its
+/// Not [`Tall`] on an icon: a button sizes an icon alone by a box of its
 /// own, and `Tall`'s padding, meant for words, taken inside that box left
 /// the icon a few pixels wide.
 pub trait TallIcon {
@@ -75,9 +76,9 @@ impl TallIcon for Action {
 }
 
 /// An icon alone beside [`Short`]: square at [`tokens::CONTROL_H`], its
-/// icon at the library's small size.
+/// icon at the small step's size.
 ///
-/// The library's small icon button is a box of its own a step taller than
+/// A small-step icon button is a box of its own a step taller than
 /// `CONTROL_H`, so beside a worded `short` peer it stood two pixels over it;
 /// and `Short` on an icon gave it the extra-small icon, which a chevron reads
 /// as a tick at, and padding meant for words that cut the icon's sides off.
@@ -95,9 +96,9 @@ impl ShortIcon for Action {
 /// A [`Tall`] button's words, at the chrome size: what `label` is for a
 /// shorter button.
 ///
-/// The library letters a button's label on a box of its own at its size's
+/// A button letters its label on a box of its own at its size's
 /// step, which a size set on the button does not reach, so a tall button
-/// labelled the library's way spoke a step over the fields beside it. Its
+/// labelled that way spoke a step over the fields beside it. Its
 /// words go in as a child lettered here instead, and name it to a screen
 /// reader as a label would.
 pub trait TallLabel {
@@ -108,7 +109,7 @@ pub trait TallLabel {
 impl TallLabel for Action {
     fn tall_label(self, label: impl Into<SharedString>) -> Self {
         let label = label.into();
-        // Cut as the library cuts its own label.
+        // Cut as the button cuts its own label.
         self.accessibility_label(label.clone()).child(
             div()
                 .min_w_0()
@@ -131,7 +132,7 @@ impl Tall for crate::Field {
 }
 
 /// A control in dense chrome: a page's head and filter bar, a strip, a row,
-/// a toolbar, the composer. [`tokens::CONTROL_H`] high, on the library's
+/// a toolbar, the composer. [`tokens::CONTROL_H`] high, on the button's
 /// extra-small words, icon and padding.
 pub trait Short {
     /// The small size.

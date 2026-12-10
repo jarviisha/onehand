@@ -144,8 +144,8 @@ impl RenderOnce for Prompt {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let key = self.key;
         let hovered = window.use_keyed_state(("prompt-hovered", key), cx, |_, _| false);
-        // The button's own focus handle, which the library keys by the button's
-        // id under the element that holds it: a control reached by the keyboard
+        // The button's own focus handle, which the button keys by its id
+        // under the element that holds it: a control reached by the keyboard
         // shows without the pointer.
         let copy_id = ("prompt-copy", key);
         let fork_id = ("prompt-fork", key);

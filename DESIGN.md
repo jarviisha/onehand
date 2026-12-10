@@ -434,7 +434,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-22 Hover is a fill, a neutral step from the surface under it
 
 - When: the pointer is over something pickable.
-- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost the library's hover; a
+- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost its own hover step; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
   changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.
