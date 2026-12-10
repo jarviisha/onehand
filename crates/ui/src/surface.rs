@@ -194,3 +194,6 @@ pub fn end_fade(cx: &App) -> gpui::Div {
             gpui::linear_color_stop(surface, 1.),
         ))
 }
+
+#[cfg(test)]
+mod tests;
