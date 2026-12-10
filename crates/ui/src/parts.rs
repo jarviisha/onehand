@@ -2,6 +2,7 @@
 //! tooltip, a waiting mark, a meter's ring, a prompt's bubble, a badge, the
 //! surface a popup floats on, and the scope a text selection keeps to.
 
+use crate::Paint as _;
 use gpui::{
     Action as GpuiAction, AnyElement, AnyView, App, ElementId, Hsla, IntoElement, KeyContext,
     Keystroke, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
@@ -204,13 +205,44 @@ impl RenderOnce for Badge {
     }
 }
 
-/// The surface a popup floats on: the library's popover fill, edge, corner
-/// and shadow.
+/// The surface a popup floats on: the popover's fill, ink and corner, and no
+/// border: its edge is the hairline ring in [`floating_lift`].
 pub trait FloatingSurface: Styled + Sized {
     /// On the popover's surface.
     fn floating_surface(self, cx: &App) -> Self {
-        gpui_component::ThemeStyled::popover_style(self, cx)
+        let palette = cx.palette();
+        self.bg(palette.popover)
+            .text_color(palette.popover_foreground)
+            .shadow(floating_lift(palette.foreground))
+            .rounded(palette.radius)
     }
+}
+
+/// How much of the ink the ring around a floating surface takes, and how much
+/// black its two shadows do.
+const FLOATING_RING_INK: f32 = 0.1;
+const FLOATING_SHADOW_INK: f32 = 0.1;
+
+/// A floating surface's lift: a crisp 1px ring of thinned `ink` drawn where a
+/// border would be, then a tight shadow and a tighter one under it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lift is black thinned, the one colour a shadow is made of"
+)]
+fn floating_lift(ink: Hsla) -> Vec<gpui::BoxShadow> {
+    let layer = |color: Hsla, y: f32, blur: f32, spread: f32| gpui::BoxShadow {
+        color,
+        offset: gpui::point(gpui::px(0.), gpui::px(y)),
+        blur_radius: gpui::px(blur),
+        spread_radius: gpui::px(spread),
+        inset: false,
+    };
+    let shade = gpui::black().alpha(FLOATING_SHADOW_INK);
+    vec![
+        layer(ink.alpha(FLOATING_RING_INK), 0., 0., 1.),
+        layer(shade, 4., 3., -1.),
+        layer(shade, 2., 2., -2.),
+    ]
 }
 
 impl<T: Styled> FloatingSurface for T {}

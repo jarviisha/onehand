@@ -31,3 +31,25 @@ fn a_key_cap_follows_a_rebinding(cx: &mut TestAppContext) {
     });
     assert_eq!(key.as_deref(), Some("j"));
 }
+
+/// A floating surface is drawn as the library's popover is, fill, ink,
+/// corner and lift, in both modes, while the library still draws popups of
+/// its own beside it.
+#[gpui::test]
+fn a_floating_surface_matches_the_library_popover(cx: &mut gpui::TestAppContext) {
+    use super::FloatingSurface as _;
+    use gpui::Styled as _;
+    cx.update(|cx| {
+        crate::init(cx);
+        for mode in [crate::Mode::Light, crate::Mode::Dark] {
+            crate::set_mode(mode, None, cx);
+            let mut ours = div().floating_surface(cx);
+            let mut theirs = gpui_component::ThemeStyled::popover_style(div(), cx);
+            assert_eq!(
+                format!("{:?}", ours.style()),
+                format!("{:?}", theirs.style()),
+                "{mode:?}"
+            );
+        }
+    });
+}
