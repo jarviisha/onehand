@@ -152,29 +152,80 @@ impl RenderOnce for PromptBubble {
 
 /// A small label: what [`crate::badge`] and its neighbours make.
 #[derive(IntoElement)]
-pub struct Badge(pub(crate) gpui_component::tag::Tag);
+pub struct Badge {
+    fill: Hsla,
+    ink: Hsla,
+    edge: Hsla,
+    small: bool,
+    style: StyleRefinement,
+    children: Vec<AnyElement>,
+}
 
-/// A tag in `fill` and `ink` edged in `edge`, at the library's small step,
-/// the caller shaping it: a pill answering a card.
+/// The line height a badge's words stand in, as a share of their size.
+const BADGE_LEADING: f32 = 1.25;
+/// A small badge's words.
+const BADGE_SMALL_TEXT: gpui::Rems = gpui::rems(0.625);
+
+impl Badge {
+    /// A badge in `fill` and `ink`, edged in `edge`, at the plain step.
+    pub(crate) fn new(fill: Hsla, ink: Hsla, edge: Hsla) -> Self {
+        Self {
+            fill,
+            ink,
+            edge,
+            small: false,
+            style: StyleRefinement::default(),
+            children: Vec::new(),
+        }
+    }
+}
+
+/// A tag in `fill` and `ink` edged in `edge`, at the small step, the caller
+/// shaping it: a pill answering a card.
 pub fn outlined_tag(fill: Hsla, ink: Hsla, edge: Hsla) -> Badge {
-    Badge(gpui_component::tag::Tag::custom(fill, ink, edge).small())
+    Badge {
+        small: true,
+        ..Badge::new(fill, ink, edge)
+    }
 }
 
 impl Styled for Badge {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        &mut self.style
     }
 }
 
 impl ParentElement for Badge {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
+        self.children.extend(elements)
     }
 }
 
 impl RenderOnce for Badge {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+    /// Words on the fill inside the edge, at the step's size and inset, its
+    /// corner half the theme's when small; the caller's style over all that.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::{InteractiveElement as _, Refineable as _, prelude::FluentBuilder as _};
+        let radius = cx.palette().radius;
+        let mut tag = gpui::div()
+            .flex()
+            .items_center()
+            .border_1()
+            .line_height(gpui::relative(BADGE_LEADING))
+            .map(|tag| match self.small {
+                true => tag.text_size(BADGE_SMALL_TEXT).px_1p5().py_0p5(),
+                false => tag.text_xs().px_2p5().py_1(),
+            })
+            .bg(self.fill)
+            .text_color(self.ink)
+            .border_color(self.edge)
+            .rounded(match self.small {
+                true => radius / 2.,
+                false => radius,
+            })
+            .hover(|tag| tag.opacity(0.9));
+        tag.style().refine(&self.style);
+        tag.children(self.children)
     }
 }
 
