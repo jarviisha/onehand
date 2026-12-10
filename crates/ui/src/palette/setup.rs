@@ -8,7 +8,7 @@
 //! modes. [`install`] keeps the two palettes in onehand's own global and lays
 //! them over the library's two shipped configs, so a library part and the
 //! app's own parts read one palette. What only a library part draws (its
-//! primary button, its switch, its scrollbar) is written in [`library`] and
+//! primary button's steps, its scrollbar) is written in [`library`] and
 //! leaves with the library. The steps no slot holds (the composer's lift, a
 //! well on a floating card, a hue tempered for ink, the chosen row's fill) are
 //! derived from the slots, here or in `onehand_ui`, never written as values of
@@ -161,6 +161,8 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         // The well, the step past it, and what rests under the pointer.
         muted: "#2b2b2b", "#f3f3f3";
         bubble_fill: "#2b2b2b", "#f3f3f3";
+        // A switch's track while off.
+        switch_track: "#4d4d4d", "#c4c4c4";
         secondary: "#313131", "#e5e5e5";
         accent: "#37373d", "#e4e4e4";
         list_hover: "#2a2d2e", "#f2f2f2";
@@ -292,6 +294,7 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     colors.tab_active_foreground = ink(p.tab_active_foreground);
     colors.primary = ink(p.primary);
     colors.primary_foreground = ink(p.primary_foreground);
+    colors.switch = ink(p.switch_track);
     colors.caret = ink(p.caret);
     colors.link = ink(p.link);
     colors.link_active = ink(p.link);
@@ -315,7 +318,6 @@ fn library(colors: &mut ThemeConfigColors, dark: bool) {
         list_head: "#1f1f1f66", "#f8f8f8";
         secondary_hover: "#3c3c3c", "#dcdcdc";
         secondary_active: "#2b2b2b", "#d0d0d0";
-        switch: "#4d4d4d", "#c4c4c4";
         scrollbar_thumb: "#79797966", "#64646466";
         scrollbar_thumb_hover: "#646464b3", "#646464b3";
         table_row_border: "#333333b3", "#e5e5e5b3";

@@ -23,6 +23,7 @@ mod field;
 mod fold_row;
 pub mod fonts;
 mod icon;
+mod inert;
 mod ink;
 mod layout;
 mod lead_row;

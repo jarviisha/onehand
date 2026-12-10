@@ -347,6 +347,7 @@ const PORTED: &[&str] = &[
     "crates/ui/src/choice_mark.rs",
     "crates/ui/src/control_size/tests.rs",
     "crates/ui/src/fold_row.rs",
+    "crates/ui/src/inert.rs",
     "crates/ui/src/ink.rs",
     "crates/ui/src/lead_row.rs",
     "crates/ui/src/lines.rs",
@@ -357,7 +358,7 @@ const PORTED: &[&str] = &[
     "crates/ui/src/pick_row.rs",
     "crates/ui/src/row.rs",
     "crates/ui/src/strip.rs",
-    "crates/ui/src/toggle/tests.rs",
+    "crates/ui/src/toggle.rs",
     "crates/ui/src/tokens.rs",
 ];
 

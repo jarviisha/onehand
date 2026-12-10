@@ -67,6 +67,8 @@ pub struct Palette {
     pub yellow_light: Hsla,
     /// The surface of the bubble a person's prompt is drawn in.
     pub bubble_fill: Hsla,
+    /// A switch's track while it is off; on, it takes the primary.
+    pub switch_track: Hsla,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -134,6 +136,7 @@ impl Palette {
             magenta_light: theme.magenta_light,
             yellow_light: theme.yellow_light,
             bubble_fill: theme.semantic_tokens().colors.muted,
+            switch_track: theme.switch,
             radius: theme.radius,
             radius_lg: theme.radius_lg,
             font_family: theme.font_family.clone(),

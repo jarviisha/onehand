@@ -2,7 +2,7 @@
 //!
 //! What each size measures, as the pinned `gpui-component` draws it (its
 //! `sizing.rs`, `button/button.rs`, `icon.rs`, `tag.rs`, `checkbox.rs`,
-//! `switch.rs`, `kbd.rs`), in pixels at the 16px base. **px** marks a size the
+//! `kbd.rs`), in pixels at the 16px base. **px** marks a size the
 //! library holds in pixels, which per-panel zoom does not scale; everything
 //! else is in rems. Moving the library's version means checking these figures.
 //!
@@ -28,7 +28,7 @@
 //! |---|---|
 //! | `Tag` through `badge` | words 11 at 1.25 and medium weight, inset 6 × 0; its height follows its line |
 //! | `Checkbox` | box 12 / 14 / 16 at `.xsmall()` / `.small()` / default; its label 12 / 14 / 16 |
-//! | `Switch` | track 28 × 16 **px** at `.xsmall()` and `.small()`, 36 × 20 **px** at the default; thumb 12 / 16 **px**; label 12 / 14 / 14, so [`labelled_toggle`](crate::labelled_toggle) draws its own |
+//! | [`toggle`](crate::toggle), drawn here | track 28 × 16 **px**, thumb 12 **px** inset 2; [`labelled_toggle`](crate::labelled_toggle)'s words at the chrome size |
 //! | `Kbd` | words 12, inset 4 × 2 |
 //! | The library's table rows | 26 / 30 / 32 **px** at `.xsmall()` / `.small()` / default; the app draws its own rows at [`tokens::ROW_H`] |
 
