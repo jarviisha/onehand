@@ -1,8 +1,9 @@
 //! The surfaces a dock, a page and a scrolling region are drawn on.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::tokens;
 use gpui::{App, Div, ElementId, Hsla, Styled as _, div};
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A sunk box of machine text: full width, the muted fill, the large corner,
 /// the mono family at [`tokens::CODE_TEXT`], clipped so a long line cannot push
@@ -12,7 +13,7 @@ use gpui_component::{ActiveTheme as _, StyledExt as _};
 /// draws the same well as the conversation's, and a second copy is a second
 /// place for its fill to drift.
 pub fn well(cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     div()
         .w_full()
         .min_w_0()
@@ -34,7 +35,7 @@ pub fn well(cx: &App) -> Div {
 /// second copy of this answer is visible as a rectangle of the wrong shade
 /// behind a running program.
 pub fn dock_surface(cx: &App) -> Hsla {
-    cx.theme().background
+    cx.palette().background
 }
 
 /// A region's box: the agent pane, the Workbench, the terminal. Filling what
@@ -45,7 +46,7 @@ pub fn dock_surface(cx: &App) -> Hsla {
 /// past it; the clip is square, so what touches a corner leaves its own fill
 /// off.
 pub fn region(cx: &App) -> Div {
-    let theme = cx.theme();
+    let theme = cx.palette();
     div()
         .size_full()
         .bg(theme.background)
@@ -62,34 +63,39 @@ impl Scrolled for gpui::ScrollHandle {}
 impl Scrolled for gpui::ListState {}
 
 mod private {
-    /// The library's handle under a [`super::Scrolled`]: sealed, so the
-    /// library's trait never stands in this crate's surface.
-    pub trait Handle: gpui_component::scroll::ScrollbarHandle + Clone + 'static {}
+    /// The handle under a [`super::Scrolled`]: sealed, so what a bar reads
+    /// stays this crate's.
+    pub trait Handle: super::bar::Handle + Clone {}
 
     impl Handle for gpui::ScrollHandle {}
     impl Handle for gpui::ListState {}
 }
 
 /// A scrollbar at the app's weight: what [`scrollbar`] and
-/// [`scrollbar_horizontal`] make.
+/// [`scrollbar_horizontal`] make. Its thumb shows while the pointer is on
+/// its strip and for a while after a scroll (only after a scroll where the
+/// system hides scrollbars), and widens under the pointer.
 #[derive(gpui::IntoElement)]
-pub struct Bar(gpui_component::scroll::Scrollbar);
+pub struct Bar(bar::Element);
 
 impl Bar {
     /// Shown at rest, not only while scrolling: a cut that could fall between
     /// two fields, where nothing else says more lies under it.
-    pub fn always_shown(self) -> Self {
-        Self(self.0.mode(gpui_component::scroll::ScrollbarMode::Always))
+    pub fn always_shown(mut self) -> Self {
+        self.0.always = true;
+        self
     }
 
     /// Following both axes, for a box that scrolls both ways.
-    pub fn both_ways(self) -> Self {
-        Self(self.0.axis(gpui_component::scroll::ScrollbarAxis::Both))
+    pub fn both_ways(mut self) -> Self {
+        self.0.axes = bar::Axes::Both;
+        self
     }
 
     /// Keyed `id`, for a bar beside others of its kind.
-    pub fn id(self, id: impl Into<ElementId>) -> Self {
-        Self(self.0.id(id))
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.0.id = id.into();
+        self
     }
 }
 
@@ -99,60 +105,72 @@ impl gpui::RenderOnce for Bar {
     }
 }
 
+/// A bar on `axes` following `handle`, at the app's weight, keyed `id`.
+fn bar(handle: &impl Scrolled, axes: bar::Axes, id: &'static str) -> Bar {
+    Bar(bar::Element {
+        id: id.into(),
+        handle: std::rc::Rc::new(handle.clone()),
+        axes,
+        always: false,
+        rest: tokens::SCROLLBAR_THUMB,
+        active: tokens::SCROLLBAR_THUMB_ACTIVE,
+        over_layout: false,
+    })
+}
+
 /// A vertical scrollbar at the app's weight: every scrolling region draws its
 /// thumb through this, so none of them is heavier than the next.
 pub fn scrollbar(handle: &impl Scrolled) -> Bar {
-    Bar(at_app_weight(gpui_component::scroll::Scrollbar::vertical(
-        handle,
-    )))
+    bar(handle, bar::Axes::Vertical, "scrollbar")
 }
 
 /// [`scrollbar`]'s sideways twin, at the same weight, for a region that
 /// scrolls on x alone.
 pub fn scrollbar_horizontal(handle: &impl Scrolled) -> Bar {
-    Bar(at_app_weight(
-        gpui_component::scroll::Scrollbar::horizontal(handle),
-    ))
-}
-
-/// A thumb at the app's weight: its width is its thickness, on either axis.
-fn at_app_weight(bar: gpui_component::scroll::Scrollbar) -> gpui_component::scroll::Scrollbar {
-    bar.styles(|styles| {
-        styles
-            .thumb(|thumb| thumb.width(tokens::SCROLLBAR_THUMB))
-            .thumb_hover(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
-            .thumb_active(|thumb| thumb.width(tokens::SCROLLBAR_THUMB_ACTIVE))
-    })
+    bar(handle, bar::Axes::Horizontal, "scrollbar-horizontal")
 }
 
 /// The mask over a box scrolling down that hands the wheel on to what holds
 /// it once the box is at an end, keyed `id`.
 pub fn scroll_mask(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpui::AnyElement {
     use gpui::IntoElement as _;
-    gpui_component::scroll::ScrollableMask::new(gpui::Axis::Vertical, handle)
-        .id(id)
-        .into_any_element()
+    mask::Mask {
+        id: id.into(),
+        handle: handle.clone(),
+    }
+    .into_any_element()
 }
 
 /// A box scrolling down with its bar.
 pub trait Scrolls {
-    /// Scrolling down, its bar at the library's weight.
+    /// Scrolling down, its bar at a box's own weight, a step heavier than
+    /// [`scrollbar`]'s; keeping the wheel while it has room to scroll.
     fn scroll_y_with_bar(self) -> gpui::AnyElement;
 }
 
 impl Scrolls for Div {
     fn scroll_y_with_bar(self) -> gpui::AnyElement {
+        use gpui::InteractiveElement as _;
         use gpui::IntoElement as _;
-        use gpui_component::scroll::ScrollableElement as _;
-        self.overflow_y_scrollbar().into_any_element()
+        let mut this = self;
+        let style = gpui::Styled::style(&mut this).clone();
+        scrolls::ScrollY {
+            content: this.id(scrolls::content_id()),
+            style,
+        }
+        .into_any_element()
     }
 }
 
 impl Scrolls for gpui::Stateful<Div> {
-    fn scroll_y_with_bar(self) -> gpui::AnyElement {
+    fn scroll_y_with_bar(mut self) -> gpui::AnyElement {
         use gpui::IntoElement as _;
-        use gpui_component::scroll::ScrollableElement as _;
-        self.overflow_y_scrollbar().into_any_element()
+        let style = gpui::Styled::style(&mut self).clone();
+        scrolls::ScrollY {
+            content: self,
+            style,
+        }
+        .into_any_element()
     }
 }
 
@@ -170,9 +188,9 @@ pub fn card_box(cx: &App) -> Div {
         .gap_2()
         .min_w_0()
         .p_3()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.theme().input)
+        .border_color(cx.palette().input)
 }
 
 /// The band over a field's trailing edge: nothing fading to the box's fill
@@ -193,3 +211,10 @@ pub fn end_fade(cx: &App) -> gpui::Div {
             gpui::linear_color_stop(surface, 1.),
         ))
 }
+
+mod bar;
+mod mask;
+mod scrolls;
+
+#[cfg(test)]
+mod tests;

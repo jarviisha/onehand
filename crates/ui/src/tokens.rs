@@ -5,8 +5,8 @@
 //! crate, which cannot reach into the binary hosting it — and two copies of
 //! one number are two places for it to drift.
 
+use crate::Paint as _;
 use gpui::{App, BoxShadow, Pixels, Rems, px, rems};
-use gpui_component::ActiveTheme as _;
 
 /// The height every bar along the top of a region shares: the conversation's
 /// header, the Workbench's mode strip and a page's column heads, so bars side
@@ -90,14 +90,14 @@ pub const TREE_ROW_FILL: Rems = rems(1.4375);
 pub const TREE_ROW_ABOVE: Rems = rems(0.0625);
 pub const TREE_ROW_BELOW: Rems = rems(0.125);
 
-/// The room held clear beside text the library's scrollbar scrolls, so the
-/// thumb never lies over the words. In pixels, as the library draws the thumb:
-/// its width and inset do not follow a panel's zoom, so neither does this.
+/// The room held clear beside text a scrollbar scrolls, so the thumb never
+/// lies over the words. In pixels, as the bar draws its thumb: its width and
+/// inset do not follow a panel's zoom, so neither does this.
 pub const SCROLLBAR_W: Pixels = px(16.);
 
 /// The scrollbar's thumb at rest, and under the pointer or dragged. A step
-/// thinner than the library's own, which drew a bar heavier than the text it
-/// scrolls; in pixels, as [`SCROLLBAR_W`] is, since the library draws it so.
+/// thinner than a box's own bar, which is heavier than the text it scrolls;
+/// in pixels, as [`SCROLLBAR_W`] is, since the bar draws it so.
 pub const SCROLLBAR_THUMB: Pixels = px(4.);
 pub const SCROLLBAR_THUMB_ACTIVE: Pixels = px(6.);
 
@@ -220,7 +220,7 @@ pub const DIALOG_FORM: Rems = rems(40.);
     reason = "the lift is black thinned, the one colour a shadow is made of"
 )]
 pub fn lift(cx: &App) -> Vec<BoxShadow> {
-    let alpha = lift_alpha(cx.theme().mode.is_dark());
+    let alpha = lift_alpha(cx.palette().dark);
     let shadow = |y: f32, blur: f32, spread: f32, alpha: f32| BoxShadow {
         color: gpui::black().alpha(alpha),
         offset: gpui::point(gpui::px(0.), gpui::px(y)),

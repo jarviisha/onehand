@@ -9,6 +9,8 @@
 //! cut before its facts, which keep their whole width, and the slot holding
 //! its width so nothing moves when it shows.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
 use crate::row_actions::{more_slot, with_menu};
 use crate::{OnDialogConfirm as _, Press, RowAct, tokens};
@@ -17,7 +19,7 @@ use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
+
 use std::rc::Rc;
 
 /// What a hover over the row says: the caller's words, or the name whole,
@@ -167,7 +169,7 @@ impl RenderOnce for LeadRow {
             .truncate()
             .when(code, |title| {
                 title
-                    .font_family(cx.theme().mono_font_family.clone())
+                    .font_family(cx.palette().mono_font_family.clone())
                     .text_size(tokens::CODE_TEXT)
             })
             .child(title);
@@ -210,7 +212,7 @@ impl RenderOnce for LeadRow {
                         .gap_1()
                         .whitespace_nowrap()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(facts),
                 ))
         });

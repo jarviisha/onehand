@@ -1,20 +1,15 @@
 # Icon assets
 
-`manifest.toml` is the source of truth for every checked-in SVG, and it holds
-**only what the bundled set cannot supply**.
+`manifest.toml` is the source of truth for every checked-in SVG, and every icon
+the app draws is checked in here and named in the registry in
+`crates/ui/src/icon.rs`. Three kinds of thing live here:
 
-Nearly every UI glyph comes from `gpui_component::IconName` instead — the enum
-naming the SVGs of `gpui-kit-assets`' default bundle, which the library's own
-components already draw from. A glyph that bundle holds no equivalent of is
-picked by name from the kit's complete Lucide catalog in
-`crates/ui/src/icon.rs`, with its reason beside it; nothing is fetched or
-checked in for it. Two kinds of thing live here instead:
-
+- the **UI glyphs**, Lucide shapes under their Lucide names (`close` is Lucide's
+  `x`, under the name the app has always drawn it by);
 - a **brand mark**, which belongs to the product it stands for rather than to a
-  general-purpose UI kit, and which no version of such a kit is going to start
-  shipping;
-- a **`-light` fork** of a shape the kit draws, rewritten to a lighter stroke
-  for the one place the app draws it oversized; `manifest.toml` names it.
+  general-purpose icon set;
+- a **`-light` fork** of a glyph, rewritten to a lighter stroke for the one place
+  the app draws it oversized; `manifest.toml` names it.
 
 Run the following command after changing a mapping or a pinned version:
 
@@ -26,25 +21,17 @@ The script downloads the pinned release into a temporary staging directory and
 publishes it only once the complete set is available. Builds never access the
 network; every SVG is committed.
 
-> Two earlier sets are gone. The first was Tabler, rewritten from 2px to 2.5px
-> on the way in — the thicker outline existed to survive a renderer that
-> rasterized small vectors badly. The second was a checked-in Lucide set of 48
-> UI glyphs, kept so that app icons did not depend on gpui-component's own
-> naming; the app now takes that dependency deliberately. A handful of
-> those 48 have since come back, one at a time and each because the bundled
-> set turned out to have no drawing of that shape at all; they are now picked
-> from the kit's catalog rather than checked in.
+> Earlier sets are gone. The first was Tabler, rewritten from 2px to 2.5px on
+> the way in, to survive a renderer that rasterized small vectors badly. Then
+> the app drew most glyphs from its UI library's bundled Lucide set and picked
+> the rest from the library's catalog. The glyphs here are the same Lucide
+> drawings, fetched from Lucide itself at the release that set was packaged
+> from.
 
 ## Sources and licenses
 
-- [Lucide](https://github.com/lucide-icons/lucide), ISC — the same upstream the
-  bundled set is packaged from, so a fork taken from here matches its
-  neighbours' drawing exactly. See `licenses/LUCIDE.txt`.
-
-The bundled UI set now comes from `gpui-kit-assets` (Apache-2.0), which is
-a normal cargo dependency rather than a checked-in asset. It is Lucide
-underneath, so `licenses/LUCIDE.txt` would have to travel with the binary even
-if nothing here were fetched from Lucide directly.
+- [Lucide](https://github.com/lucide-icons/lucide), ISC. See
+  `licenses/LUCIDE.txt`, which travels with the binary.
 
 Nothing here currently comes from
 [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0-1.0), but

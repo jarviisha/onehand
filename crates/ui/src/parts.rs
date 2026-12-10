@@ -1,12 +1,12 @@
 //! The small parts the app draws with, in onehand's own types: a key cap, a
-//! tooltip, a waiting mark, a meter's ring, a prompt's bubble, a badge, the
-//! surface a popup floats on, and the scope a text selection keeps to.
+//! waiting mark, a meter's ring, a prompt's bubble, a badge and the surface a
+//! popup floats on.
 
+use crate::Paint as _;
 use gpui::{
-    Action as GpuiAction, AnyElement, AnyView, App, ElementId, Hsla, IntoElement, KeyContext,
-    Keystroke, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    Action as GpuiAction, AnyElement, App, Hsla, IntoElement, KeyContext, Keystroke, ParentElement,
+    RenderOnce, StyleRefinement, Styled, Window,
 };
-use gpui_component::{Sizable as _, StyledExt as _};
 
 /// A key drawn as the app draws one: what a control or a row shows of the
 /// key that reaches it.
@@ -61,181 +61,327 @@ impl Styled for KeyCap {
 }
 
 impl RenderOnce for KeyCap {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        gpui_component::kbd::Kbd::new(self.stroke)
-            .appearance(!self.bare)
-            .refine_style(&self.style)
+    /// The key's words, bare as they are; or in a cap of the muted fill at
+    /// half the theme's corner, the caller's style over it.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::{InteractiveElement as _, Refineable as _};
+        let words = key_label(&self.stroke);
+        if self.bare {
+            return words.into_any_element();
+        }
+        let theme = cx.palette();
+        let named = self.stroke.unparse();
+        let mut cap = gpui::div()
+            .debug_selector(move || format!("kbd:{named}"))
+            .text_color(theme.muted_foreground)
+            .bg(theme.muted)
+            .py_0p5()
+            .px_1()
+            .min_w_5()
+            .text_center()
+            .rounded(theme.radius / 2.)
+            .line_height(gpui::relative(1.))
+            .text_xs()
+            .whitespace_normal()
+            .flex_shrink_0();
+        cap.style().refine(&self.style);
+        cap.child(words).into_any_element()
     }
 }
 
-/// A tooltip's words, and the key bound to what it names: built inside
-/// [`crate::tip`], for anything that is not a library control.
-pub struct Tip(gpui_component::tooltip::Tooltip);
+/// A key as words: its modifiers in the platform's order, then the key, each
+/// spelt as the platform spells it.
+pub(crate) fn key_label(stroke: &Keystroke) -> String {
+    let mac = cfg!(target_os = "macos");
+    let held = &stroke.modifiers;
+    let modifiers = [
+        (held.control, "\u{2303}", "Ctrl"),
+        (held.alt, "\u{2325}", "Alt"),
+        (held.shift, "\u{21e7}", "Shift"),
+        (held.platform, "\u{2318}", "Win"),
+    ];
+    let mut parts: Vec<String> = modifiers
+        .into_iter()
+        .filter(|(on, ..)| *on)
+        .map(|(_, on_mac, elsewhere)| if mac { on_mac } else { elsewhere }.to_string())
+        .collect();
+    parts.push(key_name(&stroke.key, mac));
+    parts.join(if mac { "" } else { "+" })
+}
 
-impl Tip {
-    /// A tooltip saying `words`.
-    pub fn new(words: impl Into<SharedString>) -> Self {
-        let words: SharedString = words.into();
-        Self(gpui_component::tooltip::Tooltip::new(words))
+/// One key's name: a named key as the platform spells it, a single letter in
+/// capitals, any other name with its first letter raised.
+fn key_name(key: &str, mac: bool) -> String {
+    let named = match key {
+        "ctrl" => Some(("\u{2303}", "Ctrl")),
+        "alt" => Some(("\u{2325}", "Alt")),
+        "shift" => Some(("\u{21e7}", "Shift")),
+        "cmd" => Some(("\u{2318}", "Win")),
+        "backspace" => Some(("\u{232b}", "Backspace")),
+        "delete" => Some(("\u{232b}", "Delete")),
+        "escape" => Some(("\u{238b}", "Esc")),
+        "enter" => Some(("\u{23ce}", "Enter")),
+        "left" => Some(("\u{2190}", "Left")),
+        "right" => Some(("\u{2192}", "Right")),
+        "up" => Some(("\u{2191}", "Up")),
+        "down" => Some(("\u{2193}", "Down")),
+        "pagedown" => Some(("Page Down", "Page Down")),
+        "pageup" => Some(("Page Up", "Page Up")),
+        _ => None,
+    };
+    if let Some((on_mac, elsewhere)) = named {
+        return if mac { on_mac } else { elsewhere }.to_string();
     }
-
-    /// A tooltip drawn by `render`.
-    pub fn element<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
-        Self(gpui_component::tooltip::Tooltip::element(render))
+    if key.len() == 1 {
+        return key.to_uppercase();
     }
-
-    /// With the key bound to `action` in `context` after its words.
-    pub fn action(self, action: &dyn GpuiAction, context: Option<&str>) -> Self {
-        Self(self.0.action(action, context))
-    }
-
-    /// The tooltip, as its window draws it.
-    pub fn build(self, window: &mut Window, cx: &mut App) -> AnyView {
-        self.0.build(window, cx)
-    }
+    let mut chars = key.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// A mark that turns while something runs.
 #[derive(IntoElement)]
-pub struct Waiting(gpui_component::spinner::Spinner);
+pub struct Waiting(crate::Glyph);
+
+/// How long the waiting mark takes to turn once.
+const SPIN_PERIOD: std::time::Duration = std::time::Duration::from_millis(800);
 
 /// What runs, said by a turning mark.
 pub fn spinner() -> Waiting {
-    Waiting(gpui_component::spinner::Spinner::new())
+    Waiting(crate::glyph(crate::Icon::Loader).size_4())
 }
 
 impl Waiting {
     /// As tall as a line of meta text.
     pub fn beside_meta(self) -> Self {
-        Self(self.0.xsmall())
+        Self(self.0.beside_meta())
     }
 
     /// As tall as a line of chrome text.
     pub fn beside_chrome(self) -> Self {
-        Self(self.0.small())
+        Self(self.0.beside_chrome())
+    }
+
+    /// At `size`: a button's spinner, at its icon's size.
+    pub(crate) fn at(self, size: gpui::Rems) -> Self {
+        Self(self.0.at(size))
     }
 
     /// In `ink`.
     pub fn ink(self, ink: Hsla) -> Self {
-        Self(self.0.color(ink))
+        Self(self.0.text_color(ink))
     }
 }
 
 impl RenderOnce for Waiting {
+    /// The loader turning once a period, easing in and out of each turn.
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+        use gpui::{Animation, AnimationExt as _};
+        gpui::div().child(
+            self.0.with_animation(
+                "circle",
+                Animation::new(SPIN_PERIOD)
+                    .repeat()
+                    .with_easing(gpui::ease_in_out),
+                |mark, turn| mark.turned(gpui::percentage(turn).into()),
+            ),
+        )
     }
 }
 
-/// A ring filled to `percent`, in `ink`, named `name` to a screen reader: how
-/// much of a budget a session has spent.
-pub fn progress_ring(
-    id: impl Into<ElementId>,
-    percent: f32,
-    ink: Hsla,
-    name: impl Into<SharedString>,
-) -> AnyElement {
-    gpui_component::progress::ProgressCircle::new(id)
-        .small()
-        .color(ink)
-        .value(percent)
-        .accessibility_label(name)
-        .into_any_element()
-}
-
-/// The bubble a person's prompt is drawn in: the library's muted bubble, its
-/// words at `text_size` and no wider than `max_w`.
+/// The bubble a person's prompt is drawn in: a muted, well-rounded surface,
+/// its words at `text_size` and no wider than `max_w`.
 #[derive(IntoElement)]
-pub struct PromptBubble(gpui_component::bubble::Bubble);
+pub struct PromptBubble {
+    max_w: gpui::Rems,
+    text_size: gpui::Rems,
+    style: StyleRefinement,
+    children: Vec<AnyElement>,
+}
 
 /// A prompt's bubble.
 pub fn prompt_bubble(max_w: gpui::Rems, text_size: gpui::Rems) -> PromptBubble {
-    use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
-    PromptBubble(
-        Bubble::new()
-            .with_variant(BubbleVariant::Muted)
-            .content(BubbleContent::new().max_w(max_w).text_size(text_size)),
-    )
+    PromptBubble {
+        max_w,
+        text_size,
+        style: StyleRefinement::default(),
+        children: Vec::new(),
+    }
 }
+
+/// How much rounder a prompt's bubble is than a control's corner.
+const BUBBLE_ROUNDING: f32 = 2.5;
 
 impl Styled for PromptBubble {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        &mut self.style
     }
 }
 
 impl ParentElement for PromptBubble {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
+        self.children.extend(elements)
     }
 }
 
 impl RenderOnce for PromptBubble {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+    /// A column at most four fifths of its parent, the caller's style over
+    /// it, holding the surface: clipped, a clear border, the words at a
+    /// loose leading.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::Refineable as _;
+        let palette = cx.palette();
+        let surface = gpui::div()
+            .min_w_0()
+            .max_w_full()
+            .overflow_hidden()
+            .rounded(palette.radius * BUBBLE_ROUNDING)
+            .border_1()
+            .border_color(palette.transparent)
+            .px_3()
+            .py_2()
+            .line_height(gpui::relative(1.625))
+            .bg(palette.bubble_fill)
+            .text_color(palette.foreground)
+            .max_w(self.max_w)
+            .text_size(self.text_size)
+            .children(self.children);
+        let mut column = gpui::div()
+            .relative()
+            .flex()
+            .min_w_0()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            .max_w(gpui::relative(0.8));
+        column.style().refine(&self.style);
+        column.child(surface)
     }
 }
 
 /// A small label: what [`crate::badge`] and its neighbours make.
 #[derive(IntoElement)]
-pub struct Badge(pub(crate) gpui_component::tag::Tag);
+pub struct Badge {
+    fill: Hsla,
+    ink: Hsla,
+    edge: Hsla,
+    small: bool,
+    style: StyleRefinement,
+    children: Vec<AnyElement>,
+}
 
-/// A tag in `fill` and `ink` edged in `edge`, at the library's small step,
-/// the caller shaping it: a pill answering a card.
+/// The line height a badge's words stand in, as a share of their size.
+const BADGE_LEADING: f32 = 1.25;
+/// A small badge's words.
+const BADGE_SMALL_TEXT: gpui::Rems = gpui::rems(0.625);
+
+impl Badge {
+    /// A badge in `fill` and `ink`, edged in `edge`, at the plain step.
+    pub(crate) fn new(fill: Hsla, ink: Hsla, edge: Hsla) -> Self {
+        Self {
+            fill,
+            ink,
+            edge,
+            small: false,
+            style: StyleRefinement::default(),
+            children: Vec::new(),
+        }
+    }
+}
+
+/// A tag in `fill` and `ink` edged in `edge`, at the small step, the caller
+/// shaping it: a pill answering a card.
 pub fn outlined_tag(fill: Hsla, ink: Hsla, edge: Hsla) -> Badge {
-    Badge(gpui_component::tag::Tag::custom(fill, ink, edge).small())
+    Badge {
+        small: true,
+        ..Badge::new(fill, ink, edge)
+    }
 }
 
 impl Styled for Badge {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        &mut self.style
     }
 }
 
 impl ParentElement for Badge {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
+        self.children.extend(elements)
     }
 }
 
 impl RenderOnce for Badge {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+    /// Words on the fill inside the edge, at the step's size and inset, its
+    /// corner half the theme's when small; the caller's style over all that.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::{InteractiveElement as _, Refineable as _, prelude::FluentBuilder as _};
+        let radius = cx.palette().radius;
+        let mut tag = gpui::div()
+            .flex()
+            .items_center()
+            .border_1()
+            .line_height(gpui::relative(BADGE_LEADING))
+            .map(|tag| match self.small {
+                true => tag.text_size(BADGE_SMALL_TEXT).px_1p5().py_0p5(),
+                false => tag.text_xs().px_2p5().py_1(),
+            })
+            .bg(self.fill)
+            .text_color(self.ink)
+            .border_color(self.edge)
+            .rounded(match self.small {
+                true => radius / 2.,
+                false => radius,
+            })
+            .hover(|tag| tag.opacity(0.9));
+        tag.style().refine(&self.style);
+        tag.children(self.children)
     }
 }
 
-/// The surface a popup floats on: the library's popover fill, edge, corner
-/// and shadow.
+/// The surface a popup floats on: the popover's fill, ink and corner, and no
+/// border: its edge is the hairline ring in [`floating_lift`].
 pub trait FloatingSurface: Styled + Sized {
     /// On the popover's surface.
     fn floating_surface(self, cx: &App) -> Self {
-        gpui_component::ThemeStyled::popover_style(self, cx)
+        let palette = cx.palette();
+        self.bg(palette.popover)
+            .text_color(palette.popover_foreground)
+            .shadow(floating_lift(palette.foreground))
+            .rounded(palette.radius)
     }
+}
+
+/// How much of the ink the ring around a floating surface takes, and how much
+/// black its two shadows do.
+const FLOATING_RING_INK: f32 = 0.1;
+const FLOATING_SHADOW_INK: f32 = 0.1;
+
+/// A floating surface's lift: a crisp 1px ring of thinned `ink` drawn where a
+/// border would be, then a tight shadow and a tighter one under it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lift is black thinned, the one colour a shadow is made of"
+)]
+fn floating_lift(ink: Hsla) -> Vec<gpui::BoxShadow> {
+    let layer = |color: Hsla, y: f32, blur: f32, spread: f32| gpui::BoxShadow {
+        color,
+        offset: gpui::point(gpui::px(0.), gpui::px(y)),
+        blur_radius: gpui::px(blur),
+        spread_radius: gpui::px(spread),
+        inset: false,
+    };
+    let shade = gpui::black().alpha(FLOATING_SHADOW_INK);
+    vec![
+        layer(ink.alpha(FLOATING_RING_INK), 0., 0., 1.),
+        layer(shade, 4., 3., -1.),
+        layer(shade, 2., 2., -2.),
+    ]
 }
 
 impl<T: Styled> FloatingSurface for T {}
-
-/// A scope a text selection keeps to: text drawn under one takes part in a
-/// selection only while that scope is the window's active one.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
-pub struct SelectionScope(gpui_base::TextSelectionScopeId);
-
-impl SelectionScope {
-    /// A scope of its own, never the window's active one unless made so.
-    pub fn new() -> Self {
-        Self(gpui_base::TextSelectionScopeId::new())
-    }
-}
-
-/// Drawing a part under a selection scope.
-pub trait InSelectionScope: ParentElement + IntoElement + Sized {
-    /// Drawn under `scope`.
-    fn in_selection_scope(self, scope: SelectionScope) -> AnyElement {
-        gpui_base::ElementExt::text_selection_scope(self, scope.0).into_any_element()
-    }
-}
-
-impl<T: ParentElement + IntoElement> InSelectionScope for T {}
 
 /// Hearing where a part lands, for a test that measures it.
 #[cfg(any(test, feature = "test-support"))]
@@ -245,12 +391,25 @@ pub trait OnLanded: ParentElement + Sized {
         self,
         landed: impl FnOnce(gpui::Bounds<gpui::Pixels>, &mut Window, &mut App) + 'static,
     ) -> Self {
-        gpui_base::ElementExt::on_prepaint(self, landed)
+        use gpui::Styled as _;
+        // A canvas over the whole part hears its bounds in prepaint and paints
+        // nothing.
+        self.child(
+            gpui::canvas(
+                move |bounds, window, cx| landed(bounds, window, cx),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
     }
 }
 
 #[cfg(any(test, feature = "test-support"))]
 impl<T: ParentElement> OnLanded for T {}
+
+mod ring;
+pub use ring::progress_ring;
 
 #[cfg(test)]
 mod tests;

@@ -20,7 +20,7 @@ impl Render for Two {
 /// says so through its state.
 #[gpui::test]
 fn a_split_keeps_its_sizes_across_renders(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (view, cx) = cx.add_window_view(|_, cx| Two(SplitState::new(cx)));
     cx.run_until_parked();
     let first = cx.update(|_, cx| view.read(cx).0.sizes(cx).first().copied());

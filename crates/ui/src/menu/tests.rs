@@ -8,7 +8,7 @@ use gpui::{Bounds, Pixels, Render, TestAppContext, VisualTestContext};
 #[gpui::test]
 fn a_menu_removal_is_drawn_in_the_danger_ink(cx: &mut gpui::TestAppContext) {
     use gpui::Styled as _;
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.update(|cx| {
         let mut words = super::removal_words("Delete…".into(), cx);
         assert_eq!(words.style().text.color, Some(crate::status_ink(cx).danger));
@@ -64,7 +64,7 @@ fn drawn_zoomed(
     rem: f32,
     build: impl Fn(Menu) -> Menu + 'static,
 ) -> &mut VisualTestContext {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let build: Build = Rc::new(move |menu, _, _| build(menu));
     let build = built(build);
     let (_, cx) = cx.add_window_view(move |window, cx| {
@@ -278,7 +278,7 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_row_is_one_line_cut_on_an_ellipsis(cx: &mut TestAppContext) {
     use gpui::{Overflow, Styled as _, TextOverflow, WhiteSpace};
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut row = row_box();
     let style = row.style();
     assert_eq!(style.overflow.x, Some(Overflow::Hidden), "a row clips");

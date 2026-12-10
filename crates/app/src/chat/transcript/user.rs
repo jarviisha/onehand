@@ -144,8 +144,8 @@ impl RenderOnce for Prompt {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let key = self.key;
         let hovered = window.use_keyed_state(("prompt-hovered", key), cx, |_, _| false);
-        // The button's own focus handle, which the library keys by the button's
-        // id under the element that holds it: a control reached by the keyboard
+        // The button's own focus handle, which the button keys by its id
+        // under the element that holds it: a control reached by the keyboard
         // shows without the pointer.
         let copy_id = ("prompt-copy", key);
         let fork_id = ("prompt-fork", key);
@@ -220,15 +220,15 @@ impl RenderOnce for Prompt {
                     cx.notify();
                 });
             })
-            // The library's muted bubble: a grey surface, so the reader's
+            // The prompt's muted bubble: a grey surface, so the reader's
             // own words stand out of a column that is otherwise the agent's
             // without taking the primary's blue, which is for the one thing to
             // press.
             .child(
-                // The size on the surface itself: the library letters a
-                // bubble at its own control size, a step over the prose.
+                // The size on the surface itself, the prose's, so the
+                // bubble's words read at the transcript's size.
                 onehand_ui::prompt_bubble(BUBBLE_MAX, super::metrics::TEXT)
-                    // The library caps a bubble at four fifths of its parent;
+                    // A bubble caps itself at four fifths of its parent;
                     // the share above and the content's own cap already bound
                     // the width.
                     .max_w_full()

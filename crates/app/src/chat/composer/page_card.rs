@@ -51,8 +51,7 @@ impl Composer {
             super::attachments::chip("page-add-trigger", false, cx)
                 .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
-                .tooltip("Attach a file, mention one or run a slash command")
-                .tip_below(),
+                .tooltip("Attach a file, mention one or run a slash command"),
             move |menu, _, _| {
                 let act = |what: fn(&mut Composer, &mut gpui::Window, &mut Context<Composer>)| {
                     let me = me.clone();

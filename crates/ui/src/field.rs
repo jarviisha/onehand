@@ -7,10 +7,12 @@ pub use boxes::{
     code_buffer_view,
 };
 
+use crate::Layout as _;
+use crate::Paint as _;
+use crate::palette::Mix as _;
 use crate::tokens;
 use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 use gpui_component::input::{Input, Textarea};
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A text field as the library draws it, edged in `input`, at the theme's
 /// corner: the corner [`action`](crate::action) gives a button, so a field and
@@ -23,7 +25,7 @@ use gpui_component::{ActiveTheme as _, StyledExt as _};
 pub fn text_input(field: &TextBox, cx: &App) -> Field {
     Field(
         Input::new(&field.0)
-            .rounded(cx.theme().radius)
+            .rounded(cx.palette().radius)
             .focus_bordered(false),
     )
 }
@@ -57,7 +59,7 @@ pub fn field(
                 .children(about.map(|about| {
                     div()
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.palette().muted_foreground)
                         .child(about)
                 })),
         )
@@ -73,7 +75,7 @@ pub fn search_input(field: &TextBox, cx: &App) -> Field {
             .prefix(
                 crate::glyph(crate::Icon::Search)
                     .beside_chrome()
-                    .text_color(cx.theme().muted_foreground),
+                    .text_color(cx.palette().muted_foreground),
             )
             .cleanable(true)
     })
@@ -88,11 +90,11 @@ pub fn search_input(field: &TextBox, cx: &App) -> Field {
 /// is the field takes them off with `.bg(transparent)` and `.border_0()`, and
 /// a disabled one takes [`disabled_field_fill`].
 pub fn text_area(field: &TextArea, cx: &App) -> AreaField {
-    let theme = cx.theme();
+    let theme = cx.palette();
     AreaField(
         Textarea::new(&field.0)
             .appearance(false)
-            .bg(theme.input_background())
+            .bg(field_fill(&theme))
             .border_1()
             .border_color(theme.input)
             .rounded(theme.radius),
@@ -139,7 +141,7 @@ impl Field {
 
     /// The key that reaches it, shown at its end.
     pub fn key_at_end(self, key: gpui::Keystroke) -> Self {
-        self.map(|input| input.suffix(gpui_component::kbd::Kbd::new(key)))
+        self.map(|input| input.suffix(crate::key_cap(key)))
     }
 
     /// A clear button at its end, for a box a person empties often.
@@ -204,11 +206,18 @@ impl gpui::RenderOnce for AreaField {
     }
 }
 
+/// A field's fill: the page's by day; by night the edge's grey, thinned.
+pub(crate) fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
+    match theme.dark {
+        true => theme.input.mix_oklab(theme.transparent, 0.3),
+        false => theme.background,
+    }
+}
+
 /// The fill the library gives a disabled field, for a [`text_area`], whose
 /// fill is drawn here rather than by the library.
 pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
-    use gpui_component::Colorize as _;
-    cx.theme().input.mix_oklab(cx.theme().transparent, 0.8)
+    cx.palette().input.mix_oklab(cx.palette().transparent, 0.8)
 }
 
 /// What a box holds at one moment, to tell whether it changed: cheap to keep

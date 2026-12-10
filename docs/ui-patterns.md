@@ -132,12 +132,12 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 | An icon-only button in a tree row: a shell's close | Button | built at `.short_icon()`, held by `tree_close` square at 16px, clear of the row's 23px fill |
 | Every other icon-only button: a strip's, a row's, a copy control, a split action's caret, a send button | Button | `.short_icon()`, square at `CONTROL_H` |
 | A field in a strip, the rail or the title bar | Input | `.short()`, as tall as the buttons beside it |
-| An icon in a button | Icon | the library's size for the button's size |
+| An icon in a button | Icon | the button's own, by its size |
 | An icon leading a label the app draws: a row, a menu item | Icon | `.small()` |
 | A state's mark leading a row's label; a mark in a line of meta text | Icon | `.xsmall()` |
 | A badge: a tag standing on its own | Tag | micro words on a slim inset, edged in its own hue ([`T-14`](../DESIGN.md#t-14-a-badge-is-the-shared-builders)) |
 | A label in a line of meta text | text | its kind's ink (`label_tint`), the line's one truncating part; the row's quieter ink on the selected fill |
-| A checkbox, a switch | Checkbox, Switch | `.small()` beside chrome text, at the library's geometry |
+| A checkbox, a switch | Checkbox, `toggle` | a checkbox `.small()` beside chrome text, at the library's geometry; a switch at its own |
 | A row: one line; two lines | drawn by the app | `ROW_H`; at least `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)) |
 | A strip along the top of a region | `strip` | `BAR_H` |
 | A mode's own bar under a dock's strip | `mode_strip` | `MODE_BAR_H` |

@@ -2,18 +2,22 @@
 //! its fill, line, ink, corner and family from, read afresh on every call so
 //! a switch of mode shows on the next frame everywhere.
 //!
-//! The values are written once, in [`setup`]; the mode is chosen with
-//! [`set_mode`].
+//! The values are written once, in [`setup`], and kept in onehand's own
+//! global; the mode is chosen with [`set_mode`]. The component library's theme
+//! is written from them, one way, for the parts the library still draws.
 
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
-use gpui_component::{ActiveTheme as _, Theme, ThemeMode};
+use gpui_component::{Theme, ThemeMode};
 
+mod mix;
 mod setup;
+
+pub(crate) use mix::Mix;
 
 pub use setup::{composer_lift, hue_ink, inset, install, raised};
 
 /// The slots of the palette in force, by the names the parts read them by.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
     /// Whether the dark palette is in force.
     pub dark: bool,
@@ -45,6 +49,12 @@ pub struct Palette {
     pub sidebar_accent: Hsla,
     pub sidebar_accent_foreground: Hsla,
     pub tab_foreground: Hsla,
+    /// The chosen tab's ink.
+    pub tab_active_foreground: Hsla,
+    /// The one blue: the action to press, and a step done.
+    pub primary: Hsla,
+    /// The word on the primary fill.
+    pub primary_foreground: Hsla,
     pub caret: Hsla,
     pub popover_foreground: Hsla,
     pub cyan: Hsla,
@@ -57,6 +67,19 @@ pub struct Palette {
     pub yellow_light: Hsla,
     /// The surface of the bubble a person's prompt is drawn in.
     pub bubble_fill: Hsla,
+    /// A switch's track while it is off; on, it takes the primary.
+    pub switch_track: Hsla,
+    /// The primary's fill under the pointer, and pressed or chosen.
+    pub primary_hover: Hsla,
+    pub primary_active: Hsla,
+    /// The secondary's fill under the pointer, and pressed or chosen.
+    pub secondary_hover: Hsla,
+    pub secondary_active: Hsla,
+    /// A link's ink under the pointer.
+    pub link_hover: Hsla,
+    /// A scrollbar's thumb at rest, and under the pointer or dragged.
+    pub scrollbar_thumb: Hsla,
+    pub scrollbar_thumb_hover: Hsla,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -65,7 +88,20 @@ pub struct Palette {
     pub mono_font_family: SharedString,
 }
 
+/// The two palettes [`install`] keeps, and the one in force.
+struct Palettes {
+    light: Palette,
+    dark: Palette,
+    now: Palette,
+}
+
+impl gpui::Global for Palettes {}
+
 impl Palette {
+    /// The library theme's projection onto the palette's slots: what
+    /// `cx.palette()` read before the palette was onehand's own, kept to
+    /// check that the library's theme still agrees with it.
+    #[cfg(test)]
     fn of(theme: &Theme) -> Self {
         Self {
             dark: theme.mode.is_dark(),
@@ -97,6 +133,9 @@ impl Palette {
             sidebar_accent: theme.sidebar_accent,
             sidebar_accent_foreground: theme.sidebar_accent_foreground,
             tab_foreground: theme.tab_foreground,
+            tab_active_foreground: theme.tab_active_foreground,
+            primary: theme.primary,
+            primary_foreground: theme.primary_foreground,
             caret: theme.caret,
             popover_foreground: theme.popover_foreground,
             cyan: theme.cyan,
@@ -108,6 +147,14 @@ impl Palette {
             magenta_light: theme.magenta_light,
             yellow_light: theme.yellow_light,
             bubble_fill: theme.semantic_tokens().colors.muted,
+            switch_track: theme.switch,
+            primary_hover: theme.primary_hover,
+            primary_active: theme.primary_active,
+            secondary_hover: theme.secondary_hover,
+            secondary_active: theme.secondary_active,
+            link_hover: theme.link_hover,
+            scrollbar_thumb: theme.scrollbar_thumb,
+            scrollbar_thumb_hover: theme.scrollbar_thumb_hover,
             radius: theme.radius,
             radius_lg: theme.radius_lg,
             font_family: theme.font_family.clone(),
@@ -124,7 +171,7 @@ pub trait Paint {
 
 impl Paint for App {
     fn palette(&self) -> Palette {
-        Palette::of(self.theme())
+        self.global::<Palettes>().now.clone()
     }
 }
 
@@ -151,6 +198,8 @@ impl Mode {
 /// theme before this call is gone after it: put it back with
 /// [`set_mono_family`].
 pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
+    let now = setup::kept(mode, cx);
+    cx.global_mut::<Palettes>().now = now;
     let mode = match mode {
         Mode::Light => ThemeMode::Light,
         Mode::Dark => ThemeMode::Dark,
@@ -163,6 +212,7 @@ pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
 /// the layer under the library, where Markdown reads its family.
 pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
     let family = family.into();
+    cx.global_mut::<Palettes>().now.mono_font_family = family.clone();
     Theme::update(cx, |theme| theme.mono_font_family = family);
 }
 

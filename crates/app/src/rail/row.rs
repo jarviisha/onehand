@@ -176,9 +176,9 @@ pub(super) fn covering(actions: Stateful<Div>, group: &SharedString) -> Stateful
 /// A tooltip built by `tip` for something row `group`'s hover actions lie
 /// over, drawn as nothing while the pointer is on those actions.
 ///
-/// Under them the pointer is on both: the covered text's tooltip is gpui's
-/// own and an action's is the library's, two kinds that neither replaces the
-/// other, so both stood side by side.
+/// Under them the pointer is on both the covered text and an action, each
+/// with a tooltip of its own; this keeps the text's from standing while the
+/// pointer is on an action.
 pub(super) fn covered_tip(
     group: &SharedString,
     tip: impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static,
@@ -206,22 +206,16 @@ impl Render for CoveredTip {
 }
 
 /// A control inside a row whose own click means something — opening a
-/// session, folding a project — named for assistive technology, which the
-/// library's button takes only from a text label.
+/// session, folding a project.
 ///
 /// A press on it stays on it: the row would otherwise take the same click on
 /// its way past. Stopped on the way up rather than by occluding the row, which
 /// would also take the pointer off the row and hide a control shown only
 /// while the row is hovered, under the pointer reaching for it.
-pub(super) fn labelled(
-    id: impl Into<ElementId>,
-    label: &'static str,
-    control: impl IntoElement,
-) -> Stateful<Div> {
+pub(super) fn keeps_press(id: impl Into<ElementId>, control: impl IntoElement) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
-        .aria_label(label)
         .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(control)
 }

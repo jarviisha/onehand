@@ -1,9 +1,10 @@
 //! The badge, and an issue's label drawn as one.
 
+use crate::Layout as _;
+use crate::Paint as _;
+use crate::palette::Mix as _;
 use crate::{Tint, tint};
 use gpui::{App, Hsla, ParentElement as _, SharedString, Styled as _};
-use gpui_component::StyledExt as _;
-use gpui_component::{ActiveTheme as _, Colorize as _};
 
 /// An issue's label as a badge, in its [`label_tint`]. Every badge of a label
 /// is drawn through this, so a label reads one way wherever it is.
@@ -20,7 +21,7 @@ pub fn label_badge(label: impl Into<SharedString>, cx: &App) -> crate::Badge {
 /// line of meta text takes only its ink, so both read the kind in one hue.
 pub fn label_tint(label: &str, cx: &App) -> Tint {
     use onehand_core::issues::LabelKind;
-    let theme = cx.theme();
+    let theme = cx.palette();
     match LabelKind::of(label) {
         LabelKind::Category => Tint {
             fill: theme.secondary,
@@ -34,20 +35,18 @@ pub fn label_tint(label: &str, cx: &App) -> Tint {
     }
 }
 
-/// A short state or label: the library's `Tag` at its corner, in the
+/// A short state or label: a tag at the theme's corner, in the
 /// `tint`'s fill and ink and an edge of its own ([`badge_edge`]) that parts it
 /// from whatever it stands on, lettered at the micro size a step heavier than
 /// the text around it and held to a slim inset, so it marks a row without
 /// outweighing it.
 pub fn badge(text: impl Into<SharedString>, tint: Tint) -> crate::Badge {
-    crate::Badge(
-        gpui_component::tag::Tag::custom(tint.fill, tint.ink, badge_edge(tint))
-            .text_size(crate::tokens::MICRO_TEXT)
-            .font_medium()
-            .px_1p5()
-            .py_0()
-            .child(text.into()),
-    )
+    crate::Badge::new(tint.fill, tint.ink, badge_edge(tint))
+        .text_size(crate::tokens::MICRO_TEXT)
+        .font_medium()
+        .px_1p5()
+        .py_0()
+        .child(text.into())
 }
 
 /// A badge's edge: halfway from its fill to its ink, in its own hue, so the

@@ -380,12 +380,13 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-18 The palette is written once
 
 - When: a palette value is added or changed.
-- Then: in `onehand_ui`'s `palette` (`crates/ui/src/palette/setup.rs`), laid over the library's
-  two theme configs by `onehand_ui::install`, so library parts and the app read one palette. A
-  slot it leaves alone (a status hue, the ring, a chart's series) stays the library's.
+- Then: in `onehand_ui`'s `palette` (`crates/ui/src/palette/setup.rs`), which writes every slot
+  of both modes, status hues and the ring included; `onehand_ui::install` writes it one way into
+  the library's theme, so library parts and the app read one palette.
 - Unless: a program's colours are its own: the terminal's sixteen stay VS Code's
   (`onehand_terminal_ui::ansi`). Chart series and label kinds take the library's base hues.
-- Checked by: test `the_sizes_are_the_listed_ones` (lists every slot); owner for the value.
+- Checked by: test `the_sizes_are_the_listed_ones` (lists every hex slot); test
+  `the_library_theme_agrees_with_the_palette`; owner for the value.
 
 #### T-19 Surfaces are neutral greys, a visible step apart
 
@@ -433,7 +434,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-22 Hover is a fill, a neutral step from the surface under it
 
 - When: the pointer is over something pickable.
-- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost the library's hover; a
+- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost its own hover step; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
   changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.

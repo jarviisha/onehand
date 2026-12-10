@@ -1,6 +1,6 @@
 use super::row::{
-    MAX_BRANCH_W, ProjectDrag, covered_tip, covering, fade_band, faded, hover_fill, key_ring,
-    labelled, menu_button, project_key, row_control, row_inks, row_surfaces,
+    MAX_BRANCH_W, ProjectDrag, covered_tip, covering, fade_band, faded, hover_fill, keeps_press,
+    key_ring, menu_button, project_key, row_control, row_inks, row_surfaces,
 };
 use super::session::{signal_hint, status_mark};
 use crate::chat::pane::{ProjectFacts, SessionSignal};
@@ -289,9 +289,8 @@ pub(super) fn project_row(
         // Folding and going to a project are two intentions, so the fold is
         // a target of its own and the row's click never folds. Its icon sits
         // on the marks' line; the control round it spills past the slot.
-        .child(mark_slot(labelled(
+        .child(mark_slot(keeps_press(
             ("project-fold-name", root_idx),
-            "Fold or unfold this project",
             row_control(
                 ("project-fold", root_idx),
                 match open {
@@ -483,18 +482,16 @@ pub(super) fn project_row(
                 // rather than ending on a cut glyph, and still answers the
                 // pointer.
                 .child(fade_band(key.clone(), rest, hovered).right_full())
-                .child(labelled(
+                .child(keeps_press(
                     ("project-new-name", root_idx),
-                    "New session in this project",
                     row_control(("project-new", root_idx), Icon::Plus, cx)
                         .named("New session in this project")
                         .on_click(cx.listener(move |shell: &mut Shell, _, window, cx| {
                             shell.new_session_in(root_idx, window, cx);
                         })),
                 ))
-                .child(labelled(
+                .child(keeps_press(
                     ("project-menu-name", root_idx),
-                    "Project actions",
                     menu_button(
                         row_control(("project-menu", root_idx), Icon::Ellipsis, cx),
                         "What can be done with this project",

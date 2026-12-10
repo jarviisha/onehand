@@ -102,7 +102,7 @@ const DRAWN: [(f32, f32); 4] = [(16., 16.), (16., 24.), (60., 16.), (60., 24.)];
 
 #[gpui::test]
 fn a_long_title_is_cut_and_the_rows_end_keeps_its_place(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     for (width, rem) in DRAWN {
         let [row, title, slot, control] = parts("Notes", 1, width, rem, cx);
         for name in [long(), unbroken()] {
@@ -132,7 +132,7 @@ fn a_long_title_is_cut_and_the_rows_end_keeps_its_place(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn a_row_grows_for_each_line_and_never_wraps_one(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     for (width, rem) in DRAWN {
         let drawn: Vec<[Bounds<Pixels>; 4]> = (0..3)
             .map(|lines| parts("Notes", lines, width, rem, cx))
@@ -239,7 +239,7 @@ fn waiting(
 
 #[gpui::test]
 fn answers_give_way_last_first_and_whole_before_the_title_does(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let least = f32::from(px(16.)) * crate::row::NAME_LEAST.0;
     let mut before = 0;
     let mut partly = false;
@@ -287,7 +287,7 @@ fn answers_give_way_last_first_and_whole_before_the_title_does(cx: &mut TestAppC
 
 #[gpui::test]
 fn a_row_scrolled_half_out_of_its_list_keeps_its_answers(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx, _) = waiting(60., Some(px(12.)), true, cx);
     for i in 0..ANSWERS.len() {
         let sel: &'static str = Box::leak(format!("waiting-answer-{i}").into_boxed_str());
@@ -300,7 +300,7 @@ fn a_row_scrolled_half_out_of_its_list_keeps_its_answers(cx: &mut TestAppContext
 
 #[gpui::test]
 fn enter_and_space_open_the_row_the_keyboard_holds(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (view, cx, opened) = waiting(60., None, true, cx);
     cx.update(|window, cx| view.read(cx).focus.clone().focus(window, cx));
     cx.run_until_parked();
@@ -322,7 +322,7 @@ fn enter_and_space_open_the_row_the_keyboard_holds(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_row_with_no_acts_draws_no_more(app: &mut TestAppContext) {
-    app.update(gpui_component::init);
+    app.update(crate::init);
     {
         let (_, cx, _) = waiting(60., None, false, app);
         assert!(
@@ -336,7 +336,7 @@ fn a_row_with_no_acts_draws_no_more(app: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_keyboard_on_an_answer_left_out_goes_back_to_its_row(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (view, cx, _) = waiting(60., None, true, cx);
     let focus = cx.update(|_, cx| view.read(cx).focus.clone());
     // The row, then its answers in order: the last of them holds the keys.
@@ -368,7 +368,7 @@ fn the_keyboard_on_an_answer_left_out_goes_back_to_its_row(cx: &mut TestAppConte
 
 #[gpui::test]
 fn the_keyboard_stays_on_its_act_when_the_acts_before_it_go(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (view, cx, _) = waiting(60., None, true, cx);
     let focus = cx.update(|_, cx| view.read(cx).focus.clone());
     // On the second answer, Retry.

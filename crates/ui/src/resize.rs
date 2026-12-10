@@ -11,13 +11,13 @@
 //! The band, its cursor and the drag are the library's; this is only what is
 //! painted inside it.
 
+use crate::Paint as _;
 use gpui::{
     Axis, ElementId, IntoElement, Pixels, Render, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{
     HandleEdge, ResizablePanelGroup, ResizeHandle, ResizeHandleContext, ResizeHandleRenderer,
 };
-use gpui_component::ActiveTheme as _;
 use std::rc::Rc;
 
 /// How thick the held seam's line is: the hairline every other edge is.
@@ -134,7 +134,7 @@ pub(crate) fn edge_handle<T: 'static, E: 'static + Render>(
 }
 
 fn seam() -> ResizeHandleRenderer {
-    Rc::new(|handle, _, cx| Some(seam_line(handle, cx.theme().ring).into_any_element()))
+    Rc::new(|handle, _, cx| Some(seam_line(handle, cx.palette().ring).into_any_element()))
 }
 
 /// The painted part of a handle: nothing at rest or under the pointer, the

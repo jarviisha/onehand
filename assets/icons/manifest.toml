@@ -1,33 +1,22 @@
 simple_icons_version = "16.21.0"
-lucide_version = "1.34.0"
+lucide_version = "1.43.0"
 
 # This table is the single source of truth for checked-in icon assets. Values
-# use "provider:upstream-slug".
+# use "provider:upstream-slug". Every icon the app draws is checked in here and
+# named in the registry in `crates/ui/src/icon.rs`; builds never reach the
+# network. An entry is added when a call site needs it, never in advance.
 #
-# Nearly every UI glyph comes from `gpui_component::IconName` instead — the enum
-# naming the SVGs of `gpui-kit-assets`' default bundle — and a glyph that set
-# lacks is picked by name from the kit's complete Lucide catalog, in
-# `crates/ui/src/icon.rs`, with its reason beside it. Only two kinds of thing
-# are checked in here, because the kit cannot supply them:
+# Two kinds of entry stand apart from the plain UI glyphs:
 #
-#   * a brand mark, which belongs to the product it stands for rather than to a
-#     general-purpose UI kit;
-#   * a shape the kit *does* draw, forked for its stroke weight alone, which is
-#     narrower than it looks. The weight lives in the file and no API reaches
-#     it, so an icon drawn much larger than the app draws icons anywhere else
-#     has no way to be lighter. Every such entry names the one place it is
-#     drawn, keeps the library's copy in use everywhere else, and is `-light` so
-#     nobody has to guess why two names exist for one drawing.
-# An entry is added when a call site needs it, never in advance. The registry
-# carries `allow(dead_code)` because it mirrors this table, so an abandoned
-# asset looks exactly like a curated one and nothing will ever ask about it —
-# a brand mark for the default agent sat here unused, in the binary, for
-# exactly that reason.
+#   * a brand mark, which belongs to the product it stands for;
+#   * a `-light` fork of a glyph, rewritten to a lighter stroke for the one
+#     place the app draws it oversized (the composer's action row). The weight
+#     lives in the file and no API reaches it, so the fork names the one place
+#     it is drawn and the plain glyph stays in use everywhere else.
 
 # Stroke weight to rewrite into a Lucide icon after it is fetched, where the
-# upstream 2 is wrong for the size the app draws it at. Absent means untouched,
-# which is every icon that stands beside the library's own at the library's own
-# size. Brand marks are filled rather than stroked and never appear here.
+# upstream 2 is wrong for the size the app draws it at. Absent means untouched.
+# Brand marks are filled rather than stroked and never appear here.
 #
 # It is a table and not a per-file edit because `sync-icons.sh` refetches every
 # checked-in SVG from upstream: a weight edited into the file by hand is one the
@@ -38,11 +27,90 @@ arrow-up-light = "1.5"
 
 [icons]
 # The composer's `+`, which opens the attach-or-mention menu, and its Send
-# arrow. Both are shapes `IconName` already draws, forked for one reason: the
+# arrow. Both are `plus` and `arrow-up` below, forked for one reason: the
 # composer's action row letters its icons at 1.25rem where the rest of the app
 # draws them at about 0.75rem, and Lucide's stroke of 2 reads as a marker pen at
-# that size. The library's own copies stay in use at every other call site --
+# that size. The plain copies stay in use at every other call site --
 # the rail's *New session*, the terminal's *New terminal* -- so the weight is
 # split by where a glyph is drawn rather than by which glyph it is.
 plus-light = "lucide:plus"
 arrow-up-light = "lucide:arrow-up"
+
+# The UI glyphs. `close` is Lucide's `x`, under the name the app has always
+# drawn it by; `delete` is Lucide's backspace key, not a waste bin.
+activity = "lucide:activity"
+archive = "lucide:archive"
+arrow-down = "lucide:arrow-down"
+arrow-left = "lucide:arrow-left"
+arrow-right = "lucide:arrow-right"
+arrow-up = "lucide:arrow-up"
+at-sign = "lucide:at-sign"
+bell = "lucide:bell"
+bot = "lucide:bot"
+building-2 = "lucide:building-2"
+calendar = "lucide:calendar"
+check = "lucide:check"
+chevron-down = "lucide:chevron-down"
+chevron-left = "lucide:chevron-left"
+chevron-right = "lucide:chevron-right"
+chevron-up = "lucide:chevron-up"
+circle = "lucide:circle"
+circle-check = "lucide:circle-check"
+circle-dot = "lucide:circle-dot"
+close = "lucide:x"
+copy = "lucide:copy"
+corner-down-right = "lucide:corner-down-right"
+delete = "lucide:delete"
+ellipsis = "lucide:ellipsis"
+ellipsis-vertical = "lucide:ellipsis-vertical"
+external-link = "lucide:external-link"
+file = "lucide:file"
+folder = "lucide:folder"
+gallery-vertical-end = "lucide:gallery-vertical-end"
+git-branch = "lucide:git-branch"
+git-fork = "lucide:git-fork"
+git-merge = "lucide:git-merge"
+globe = "lucide:globe"
+hand = "lucide:hand"
+hourglass = "lucide:hourglass"
+inbox = "lucide:inbox"
+info = "lucide:info"
+keyboard = "lucide:keyboard"
+layout-dashboard = "lucide:layout-dashboard"
+list-filter = "lucide:list-filter"
+loader = "lucide:loader"
+loader-circle = "lucide:loader-circle"
+lock = "lucide:lock"
+log-out = "lucide:log-out"
+maximize = "lucide:maximize"
+minimize = "lucide:minimize"
+minus = "lucide:minus"
+network = "lucide:network"
+palette = "lucide:palette"
+panel-bottom = "lucide:panel-bottom"
+panel-left = "lucide:panel-left"
+panel-right = "lucide:panel-right"
+panel-right-close = "lucide:panel-right-close"
+panel-right-open = "lucide:panel-right-open"
+paperclip = "lucide:paperclip"
+pause = "lucide:pause"
+pen-line = "lucide:pen-line"
+play = "lucide:play"
+plus = "lucide:plus"
+redo = "lucide:redo"
+refresh-cw = "lucide:refresh-cw"
+search = "lucide:search"
+server = "lucide:server"
+settings = "lucide:settings"
+settings-2 = "lucide:settings-2"
+shield = "lucide:shield"
+square = "lucide:square"
+square-pen = "lucide:square-pen"
+square-slash = "lucide:square-slash"
+square-terminal = "lucide:square-terminal"
+star = "lucide:star"
+triangle-alert = "lucide:triangle-alert"
+unplug = "lucide:unplug"
+user = "lucide:user"
+users = "lucide:users"
+zap = "lucide:zap"

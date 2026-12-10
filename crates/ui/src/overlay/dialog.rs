@@ -7,12 +7,12 @@
 //! from the rest.
 
 use super::{Alert, Dialog, DialogBody};
+use crate::Layout as _;
 use crate::{Action, Icon, Named as _, Quiet as _, ShortIcon as _, tokens};
 use gpui::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div,
 };
-use gpui_component::StyledExt as _;
 
 /// The room a dialog leaves the window on each side, in rems, where the
 /// window is narrower than the dialog's size.

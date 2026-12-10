@@ -336,3 +336,136 @@ fn rows_are_drawn_by_their_builders() {
         "these no longer draw a row from its parts: {stale:?}"
     );
 }
+
+/// The files the port to plain GPUI has finished, workspace-relative. A
+/// listed file, its tests and the modules nested under it name the library
+/// no more: once a part is drawn with GPUI alone, the library does not come
+/// back into it. A part can still delegate to a wrapper that reaches the
+/// library, so a listing says the file is clean, not that its part is done.
+const PORTED: &[&str] = &[
+    "crates/ui/src/badge.rs",
+    "crates/ui/src/boxes.rs",
+    "crates/ui/src/button/look.rs",
+    "crates/ui/src/choice.rs",
+    "crates/ui/src/choice_mark.rs",
+    "crates/ui/src/control_size/tests.rs",
+    "crates/ui/src/fold_row.rs",
+    "crates/ui/src/fonts.rs",
+    "crates/ui/src/inert.rs",
+    "crates/ui/src/ink.rs",
+    "crates/ui/src/layout.rs",
+    "crates/ui/src/lead_row.rs",
+    "crates/ui/src/lines.rs",
+    "crates/ui/src/list_detail.rs",
+    "crates/ui/src/named_row.rs",
+    "crates/ui/src/notice.rs",
+    "crates/ui/src/overlay/dialog.rs",
+    "crates/ui/src/page.rs",
+    "crates/ui/src/pick_row.rs",
+    "crates/ui/src/row.rs",
+    "crates/ui/src/row_actions.rs",
+    "crates/ui/src/stepper.rs",
+    "crates/ui/src/strip.rs",
+    "crates/ui/src/tabs.rs",
+    "crates/ui/src/toggle.rs",
+    "crates/ui/src/tokens.rs",
+    "crates/ui/src/wait.rs",
+    "crates/ui/src/whole.rs",
+    "crates/ui/src/zoom.rs",
+];
+
+/// The lines of code in `text` naming one of the library's crates, comments
+/// left out.
+fn library_lines(text: &str) -> Vec<String> {
+    const CRATES: &[&str] = &["gpui_component", "gpui_base", "gpui_kit_assets"];
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("//"))
+        .filter(|line| {
+            line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| CRATES.contains(&word))
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn the_library_scan_reads_code_not_comments() {
+    let text = "use gpui_component::{Icon, Sizable};\n\
+        // gpui_component's own icon, said in a comment\n\
+        let a = ::gpui_base::h_resizable(id);\n\
+        let b = my_gpui_component_shim();\n";
+    assert_eq!(
+        library_lines(text),
+        vec![
+            "use gpui_component::{Icon, Sizable};".to_string(),
+            "let a = ::gpui_base::h_resizable(id);".to_string(),
+        ]
+    );
+}
+
+/// Whether the source at `rel` is `listed` or lives under it: its tests and
+/// nested modules sit in the folder named for the file, and a `mod.rs` is
+/// its folder.
+fn covered(rel: &str, listed: &str) -> bool {
+    let folder = listed
+        .strip_suffix("/mod.rs")
+        .or_else(|| listed.strip_suffix(".rs"))
+        .unwrap_or(listed);
+    rel == listed || rel.starts_with(&format!("{folder}/"))
+}
+
+#[test]
+fn a_ported_file_covers_its_tests_and_nested_modules() {
+    let file = "crates/ui/src/toggle.rs";
+    assert!(covered("crates/ui/src/toggle.rs", file));
+    assert!(covered("crates/ui/src/toggle/tests.rs", file));
+    assert!(covered("crates/ui/src/toggle/inner/deep.rs", file));
+    assert!(!covered("crates/ui/src/toggles.rs", file));
+    assert!(!covered("crates/ui/src/toggle_row.rs", file));
+    let module = "crates/app/src/chat/mod.rs";
+    assert!(covered("crates/app/src/chat/mod.rs", module));
+    assert!(covered("crates/app/src/chat/composer.rs", module));
+    assert!(!covered("crates/app/src/chat_list.rs", module));
+}
+
+/// A file the port has finished names none of the library's crates, nor do
+/// its tests or nested modules; and every listed path is a source this guard
+/// reads, so a renamed file, or one outside the scanned crates, is not
+/// silently let go.
+#[test]
+fn a_ported_file_names_no_library() {
+    let root = workspace_root();
+    let sources: Vec<(String, String)> = ui_sources()
+        .into_iter()
+        .map(|(path, text)| {
+            let rel = std::path::Path::new(&path)
+                .strip_prefix(&root)
+                .map(|p| p.display().to_string())
+                .unwrap_or(path);
+            (rel, text)
+        })
+        .collect();
+    let unread: Vec<_> = PORTED
+        .iter()
+        .filter(|listed| !sources.iter().any(|(rel, _)| rel == *listed))
+        .collect();
+    assert!(
+        unread.is_empty(),
+        "these ported files are gone or outside the scanned crates: {unread:?}"
+    );
+    let offenders: Vec<String> = sources
+        .iter()
+        .filter(|(rel, _)| PORTED.iter().any(|listed| covered(rel, listed)))
+        .flat_map(|(rel, text)| {
+            library_lines(text)
+                .into_iter()
+                .map(move |line| format!("{rel}: {line}"))
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "a ported file names the component library again:\n{}",
+        offenders.join("\n")
+    );
+}

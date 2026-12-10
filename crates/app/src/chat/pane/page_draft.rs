@@ -40,8 +40,7 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 ///
 /// A picker inside the card (`above`) opens its menu above its chip, as the
 /// session composer's menus open; below, it stood over the chips under the
-/// card. Its tooltip stands below the chip, so it and the menu never meet.
-/// One under the card opens below, over the page.
+/// card. One under the card opens below, over the page.
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
     trigger: onehand_ui::Action,
@@ -53,7 +52,6 @@ pub(super) fn page_menu(
     let marked = id.to_string();
     let trigger = trigger
         .tooltip(whole)
-        .when(above, |chip| chip.tip_below())
         .debug_selector(move || marked)
         .flex_shrink_1()
         .min_w_0();
