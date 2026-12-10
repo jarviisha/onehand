@@ -137,6 +137,7 @@ fn a_held_set_reaches_the_tasks(cx: &mut TestAppContext) {
 fn next_run(
     mint: u64,
     by: Option<onehand_core::issues::Holder>,
+    policy: Option<onehand_core::chat::Permissions>,
     cx: &mut TestAppContext,
 ) -> (
     ProjectId,
@@ -177,6 +178,20 @@ fn next_run(
     cx.update(|_, cx| {
         crate::task::with_drive(cx, |d| ((), d.add(task)));
     });
+    if let Some(policy) = policy {
+        let (id, store) = (id.clone(), dir.join("boards"));
+        cx.update(|_, cx| {
+            let board = Board {
+                permissions: Some(policy),
+                ..Board::made("builtin:branch".into(), 2, &[], 0)
+            };
+            let fx = cx.update_global::<Shared, _>(|shared, _| {
+                shared.boards = BoardDrive::new(Default::default(), Default::default(), store);
+                shared.boards.set_board(&id, Some(board))
+            });
+            crate::board::carry(fx, cx);
+        });
+    }
     cx.update(|_, cx| {
         let next = Effect::NextRun {
             id: id.clone(),
@@ -195,7 +210,7 @@ fn next_run(
 /// the same task, as its second run, started in the column it entered.
 #[gpui::test]
 fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
-    let (_, _, file, cx) = next_run(65, None, cx);
+    let (_, _, file, cx) = next_run(65, None, None, cx);
     until(cx, |cx| {
         cx.update(|_, cx| crate::task::task("t1", cx).is_some_and(|t| t.runs().len() == 2))
     });
@@ -225,7 +240,7 @@ fn a_next_run_lands_on_the_same_task(cx: &mut TestAppContext) {
 fn a_next_run_on_an_issue_held_by_other_work_does_not_start(cx: &mut TestAppContext) {
     use crate::holds::tests::{holder, other};
     use onehand_core::board::Entry;
-    let (id, shell, file, cx) = next_run(72, Some(other()), cx);
+    let (id, shell, file, cx) = next_run(72, Some(other()), None, cx);
     until(cx, |cx| {
         cx.update(|_, cx| !shell.read(cx).refused.is_empty())
     });
@@ -572,4 +587,25 @@ fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
     let at = |text: &str| notes.iter().position(|n| n.contains(text));
     let (report, done) = (at("ended done"), at("on entering Done"));
     assert!(report.is_some() && report < done, "{notes:?}");
+}
+
+/// A board's next run starts at the board's policy now, not the level its
+/// last run started at: a policy raised since reaches it.
+#[gpui::test]
+fn a_next_run_starts_at_the_boards_policy_now(cx: &mut TestAppContext) {
+    use onehand_core::chat::Permissions;
+    let (_, _, _, cx) = next_run(84, None, Some(Permissions::Auto), cx);
+    until(cx, |cx| {
+        cx.update(|_, cx| crate::task::task("t1", cx).is_some_and(|t| t.runs().len() == 2))
+    });
+    let level = cx.update(|_, cx| {
+        crate::task::task("t1", cx)
+            .unwrap()
+            .runs()
+            .last()
+            .unwrap()
+            .setup
+            .permissions
+    });
+    assert_eq!(level, Some(Permissions::Auto));
 }

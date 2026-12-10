@@ -307,8 +307,14 @@ _Avoid_: queue (that is the places', `task/queue.rs`), ticket
 
 **Team size**:
 How many of a board's runs may work at once, 1 to 8. The board starts a run by itself only while
-fewer than that hold a place; a person's *Start* goes past it.
+fewer than that hold a place; a run waiting on a person holds none. A person's *Start*, an answered
+card, and an Extend or Continue given a place go past it.
 _Avoid_: concurrency, WIP limit
+
+**Runs may**:
+A board's policy: the most its runs may do, a permission level, never exceeded by any of its
+sessions.
+_Avoid_: ceiling (in the interface), autonomy
 
 ## Issues
 

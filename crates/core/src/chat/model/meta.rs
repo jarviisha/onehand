@@ -278,9 +278,10 @@ impl Chat {
         self.continued = Some(title);
     }
 
-    /// Take the level a saved conversation answered its cards at.
+    /// Take the level a saved conversation answered its cards at, held
+    /// under the session's ceiling.
     pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
-        self.permissions = prefs.permissions;
+        self.permissions = prefs.permissions.capped(self.cap);
         self.plan = prefs.plan;
         self.continued = prefs.continued.clone();
     }
@@ -514,9 +515,24 @@ impl Chat {
         let picked = selector.choices.get(choice)?.clone();
         match group {
             PERMISSIONS_SELECTOR => {
-                self.set_permissions(super::Permissions::from_id(&picked.value)?)
+                let asked = super::Permissions::from_id(&picked.value)?;
+                self.set_permissions(asked);
+                // A board's policy holds it lower: said as it is.
+                if self.permissions != asked {
+                    return Some(format!(
+                        "{} → {}: this board allows no more",
+                        selector.name,
+                        self.permissions.label()
+                    ));
+                }
             }
             PLAN_SELECTOR => self.set_plan(picked.value == "on"),
+            _ if self.option_held(group, &picked.value).is_some() => {
+                return Some(format!(
+                    "{} stays off: this board allows no more",
+                    selector.name
+                ));
+            }
             _ => self.set_config_option(group, &picked.value),
         }
         Some(format!("{} → {}", selector.name, picked.label))
@@ -561,7 +577,18 @@ impl Chat {
 
     /// Pick a config option (model / effort / sub-agent), same contract as
     /// [`Self::set_mode`].
+    /// A permissions switch a ceiling holds off is not turned on: said instead.
     pub(crate) fn set_config_option(&mut self, config_id: &str, value: &str) {
+        if self.option_held(config_id, value).is_some() {
+            let name = self
+                .config_options
+                .iter()
+                .find(|o| o.id == config_id)
+                .map_or(config_id, |o| o.name.as_str());
+            let said = format!("{name} stays off: this board allows no more");
+            self.items.push(ChatItem::notice(said));
+            return;
+        }
         self.send_pick(
             config_id,
             AcpRequest::SetConfigOption {

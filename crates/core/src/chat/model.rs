@@ -219,6 +219,12 @@ pub struct Chat {
     native: Option<&'static crate::config::Native>,
     /// A host answers this session's cards, not onehand.
     host_answers: bool,
+    /// The highest level this session may run at: a board's policy, for a
+    /// session a board's task works in. None for no ceiling.
+    cap: Option<permissions::Permissions>,
+    /// The agent's questions always wait for a person, at every level: a
+    /// board's session never decides for the person.
+    questions_wait: bool,
     /// The mode last sent for the level, until the agent answers it.
     native_sent: Option<String>,
     /// Modes the agent refused for a level: not asked for again.

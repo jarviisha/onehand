@@ -88,7 +88,7 @@ fn facts(running: usize) -> Facts {
             .into_iter()
             .collect(),
         running,
-        extends_waiting: Vec::new(),
+        returns_waiting: Vec::new(),
         first: HashMap::new(),
         window: true,
         ids: (0..8).map(|n| format!("id{n}")).collect(),
@@ -179,7 +179,7 @@ fn gone_issues_and_started_ones_leave_to_do_in_one_write() {
 fn places_go_to_extends_first() {
     let mut d = drive(2, &[4]);
     let mut f = facts(1);
-    f.extends_waiting = vec!["a".into(), "b".into()];
+    f.returns_waiting = vec!["a".into(), "b".into()];
     let fx = read(&mut d, issues(&[4], &[]), f);
     assert_eq!(said(&fx), ["give a"], "one place, the first extend's");
 }
@@ -189,7 +189,7 @@ fn no_window_starts_nothing_but_still_gives_places() {
     let mut d = drive(2, &[4]);
     let mut f = facts(0);
     f.window = false;
-    f.extends_waiting = vec!["a".into()];
+    f.returns_waiting = vec!["a".into()];
     assert_eq!(said(&read(&mut d, issues(&[4], &[]), f)), ["give a"]);
     assert_eq!(d.board(&id()).unwrap().todo(), [4]);
 }
@@ -198,7 +198,7 @@ fn no_window_starts_nothing_but_still_gives_places() {
 fn an_unreadable_read_only_gives_places() {
     let mut d = drive(2, &[4]);
     let mut f = facts(0);
-    f.extends_waiting = vec!["a".into()];
+    f.returns_waiting = vec!["a".into()];
     let fx = d.handle(
         Input::IssuesRead {
             id: id(),
@@ -668,4 +668,42 @@ fn a_done_end_closes_with_no_window() {
         "{:?}",
         said(&fx)
     );
+}
+
+/// Returns outnumbering the team: as many are given places as there is room
+/// for, oldest first, and nothing starts; the rest wait for a later look.
+#[test]
+fn returns_outnumbering_the_team_take_every_place_and_nothing_starts() {
+    let mut d = drive(2, &[4, 9]);
+    let mut f = facts(0);
+    f.returns_waiting = vec!["a".into(), "b".into(), "c".into()];
+    let fx = read(&mut d, issues(&[4, 9], &[]), f);
+    assert_eq!(said(&fx), ["give a", "give b"]);
+    assert_eq!(d.board(&id()).unwrap().todo(), [4, 9], "nothing starts");
+    // A place frees: the next look gives the third.
+    let mut f = facts(1);
+    f.returns_waiting = vec!["c".into()];
+    let fx = read(&mut d, issues(&[4, 9], &[]), f);
+    assert_eq!(said(&fx), ["give c"]);
+}
+
+/// People put more to work than the team holds: no place is given, nothing
+/// starts, and nothing underflows.
+#[test]
+fn people_oversubscribing_the_team_start_and_give_nothing() {
+    let mut d = drive(2, &[4]);
+    let mut f = facts(4);
+    f.returns_waiting = vec!["a".into()];
+    let fx = read(&mut d, issues(&[4], &[]), f);
+    assert!(said(&fx).is_empty(), "{:?}", said(&fx));
+    assert_eq!(d.board(&id()).unwrap().todo(), [4]);
+}
+
+/// One place and two returns in the same look: one is given.
+#[test]
+fn one_place_two_returns_gives_one() {
+    let mut d = drive(2, &[]);
+    let mut f = facts(1);
+    f.returns_waiting = vec!["a".into(), "b".into()];
+    assert_eq!(said(&read(&mut d, issues(&[], &[]), f)), ["give a"]);
 }

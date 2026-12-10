@@ -400,13 +400,19 @@ pub(super) fn permissions_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<R
     let chat = &session.read(cx).chat();
     let level = chat.permissions();
     let note = chat.level_note();
+    let cap = chat.cap();
     onehand_core::chat::Permissions::ALL
         .into_iter()
         .enumerate()
         .map(|(i, choice)| Row {
             label: SharedString::from(choice.label()),
-            detail: Some(SharedString::from(match (&note, choice == level) {
-                (Some(note), true) => note.clone(),
+            detail: Some(SharedString::from(match (&note, choice == level, cap) {
+                (Some(note), true, _) => note.clone(),
+                // Past a board's policy it runs at the policy, said before
+                // it is picked.
+                (_, _, Some(cap)) if choice.capped(Some(cap)) != choice => {
+                    format!("This board allows {}: it runs at that", cap.label())
+                }
                 _ => choice.about().to_string(),
             })),
             checked: choice == level,

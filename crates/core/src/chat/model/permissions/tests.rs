@@ -557,3 +557,228 @@ fn the_plan_option_is_offered_as_plan_alone() {
     assert!(!ids.iter().any(|id| id == "collaboration_mode"), "{ids:?}");
     assert_eq!(chat.plan_option(), Some("collaboration_mode"));
 }
+
+fn question() -> AcpEvent {
+    AcpEvent::Elicitation(Elicitation {
+        rpc_id: serde_json::json!(1),
+        tool_call_id: None,
+        child: None,
+        message: "which?".into(),
+        fields: vec![ElicitField {
+            key: "q".into(),
+            title: None,
+            description: None,
+            kind: ElicitKind::Text,
+            custom_key: None,
+        }],
+    })
+}
+
+/// The agent answers every mode pick still waiting.
+fn confirm_modes(chat: &mut Chat, value: &str) {
+    while chat.pick_waiting(crate::chat::MODE_SELECTOR) {
+        chat.apply(AcpEvent::PickConfirmed {
+            group: crate::chat::MODE_SELECTOR.into(),
+            value: value.into(),
+        });
+    }
+}
+
+fn answered_a_question(chat: &mut Chat) -> bool {
+    chat.take_requests()
+        .into_iter()
+        .any(|r| matches!(r, AcpRequest::ElicitationResponse { .. }))
+}
+
+#[test]
+fn a_board_session_never_rises_past_its_ceiling_by_any_path() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.set_board(Some(Permissions::Auto), true);
+    chat.take_requests();
+    // A step, the chip or a remote pick asking for more is held at the cap.
+    chat.set_permissions(Permissions::Bypass);
+    assert_eq!(chat.permissions(), Permissions::Auto);
+    assert_eq!(set_modes(&mut chat), vec!["auto".to_string()]);
+    chat.cycle_permissions();
+    assert_eq!(
+        chat.permissions(),
+        Permissions::Manual,
+        "the chip wraps, never past the cap"
+    );
+    chat.set_permissions(Permissions::Auto);
+    chat.take_requests();
+    confirm_modes(&mut chat, "auto");
+    // The agent switching itself past the cap is put back; the level stays.
+    chat.apply(AcpEvent::ModeChanged("bypassPermissions".into()));
+    assert_eq!(chat.permissions(), Permissions::Auto);
+    assert_eq!(set_modes(&mut chat), vec!["auto".to_string()]);
+    // A mode onehand cannot rank is put back under a cap below the top.
+    confirm_modes(&mut chat, "auto");
+    chat.apply(AcpEvent::ModeChanged("something-else".into()));
+    assert_eq!(set_modes(&mut chat), vec!["auto".to_string()]);
+    // Plan is not a level, and may be entered.
+    confirm_modes(&mut chat, "auto");
+    chat.apply(AcpEvent::ModeChanged("plan".into()));
+    assert!(chat.plan());
+    assert!(!chat.takes_raw_modes());
+}
+
+#[test]
+fn lowering_the_board_lowers_the_session_at_once_and_answers_no_more() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Auto);
+    chat.set_board(Some(Permissions::Auto), true);
+    chat.take_requests();
+    // Auto answers no card itself: an edit waits.
+    chat.apply(asks(ToolKind::Edit));
+    assert_eq!(granted(&mut chat), None);
+    let items = chat.items.len();
+    chat.set_board(Some(Permissions::Manual), true);
+    assert_eq!(chat.permissions(), Permissions::Manual);
+    let sent = chat.take_requests();
+    assert!(
+        sent.iter()
+            .any(|r| matches!(r, AcpRequest::SetMode(id) if id == "default")),
+        "the asking mode is sent at once"
+    );
+    assert!(
+        !sent
+            .iter()
+            .any(|r| matches!(r, AcpRequest::PermissionResponse { .. })),
+        "the card that waited still waits"
+    );
+    assert!(chat.items.len() > items, "the lowering is said");
+    // Until the agent answers, the mode is not known to be in force.
+    assert!(chat.pick_waiting(crate::chat::MODE_SELECTOR));
+}
+
+#[test]
+fn a_lowering_the_agent_refuses_falls_back_to_asking() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "auto", Permissions::Auto);
+    chat.set_board(Some(Permissions::Auto), true);
+    chat.take_requests();
+    chat.set_board(Some(Permissions::AllowEdits), true);
+    assert_eq!(set_modes(&mut chat), vec!["acceptEdits".to_string()]);
+    chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "not now".into(),
+    });
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
+}
+
+#[test]
+fn raising_the_board_leaves_a_running_session_where_it_is() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.set_board(Some(Permissions::Manual), true);
+    chat.take_requests();
+    chat.set_board(Some(Permissions::Bypass), true);
+    assert_eq!(chat.permissions(), Permissions::Manual);
+    assert!(set_modes(&mut chat).is_empty());
+}
+
+#[test]
+fn a_board_session_leaves_questions_for_the_person_even_at_bypass() {
+    let (mut chat, _rx) = up();
+    chat.set_board(Some(Permissions::Bypass), true);
+    chat.set_permissions(Permissions::Bypass);
+    chat.apply(question());
+    assert!(!answered_a_question(&mut chat));
+    // Its permission cards are still answered at the level.
+    chat.apply(asks(ToolKind::Execute));
+    assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
+    // A person's own session at Bypass answers as before.
+    let (mut own, _rx) = up();
+    own.set_permissions(Permissions::Bypass);
+    own.apply(question());
+    assert!(answered_a_question(&mut own));
+}
+
+/// A conversation saved at a level past the board's ceiling comes back at
+/// the ceiling.
+#[test]
+fn a_saved_level_past_the_ceiling_comes_back_at_it() {
+    let (mut saved, _rx) = up();
+    saved.set_permissions(Permissions::Bypass);
+    let prefs = saved.prefs();
+    let mut back = Chat::default();
+    back.set_board(Some(Permissions::AllowEdits), true);
+    back.take_prefs_permissions(&prefs);
+    assert_eq!(back.permissions(), Permissions::AllowEdits);
+}
+
+/// A remote pick past the board's policy says the level in force, not the
+/// one asked for.
+#[test]
+fn a_remote_pick_past_the_ceiling_says_what_it_runs_at() {
+    let (mut chat, _rx) = up();
+    chat.set_board(Some(Permissions::AllowEdits), true);
+    let bypass = Permissions::ALL
+        .iter()
+        .position(|l| *l == Permissions::Bypass)
+        .unwrap();
+    let said = chat
+        .choose(crate::chat::PERMISSIONS_SELECTOR, bypass)
+        .unwrap();
+    assert!(
+        said.ends_with("Allow edits: this board allows no more"),
+        "{said}"
+    );
+    assert_eq!(chat.permissions(), Permissions::AllowEdits);
+}
+
+fn allow_all(current: &str) -> ConfigOption {
+    let choice = |value: &str, name: &str| ConfigChoice {
+        value: value.into(),
+        name: name.into(),
+        description: None,
+    };
+    ConfigOption {
+        id: "allow_all".into(),
+        name: "Allow All".into(),
+        category: Some("permissions".into()),
+        current: Some(current.into()),
+        choices: vec![choice("on", "On"), choice("off", "Off")],
+    }
+}
+
+fn sets_allow_all(chat: &mut Chat, to: &str) -> bool {
+    chat.take_requests().iter().any(|r| {
+        matches!(r, AcpRequest::SetConfigOption { config_id, value }
+            if config_id == "allow_all" && value == to)
+    })
+}
+
+#[test]
+fn a_board_below_everything_holds_a_permissions_switch_off() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
+    chat.apply(AcpEvent::ConfigOptions(vec![allow_all("on")]));
+    chat.take_requests();
+    chat.set_board(Some(Permissions::Auto), true);
+    assert!(sets_allow_all(&mut chat, "off"), "the board turns it off");
+    chat.apply(AcpEvent::PickConfirmed {
+        group: "allow_all".into(),
+        value: "off".into(),
+    });
+    // On is refused, whichever way it is asked for.
+    chat.set_config_option("allow_all", "on");
+    assert!(chat.take_requests().is_empty(), "a step's pick is not sent");
+    assert_eq!(
+        chat.choose("allow_all", 0).as_deref(),
+        Some("Allow All stays off: this board allows no more")
+    );
+    assert!(
+        chat.take_requests().is_empty(),
+        "a person's pick is not sent"
+    );
+    // The agent turning it on by itself is turned back off.
+    chat.apply(AcpEvent::ConfigOptions(vec![allow_all("on")]));
+    assert!(sets_allow_all(&mut chat, "off"));
+    chat.apply(AcpEvent::PickConfirmed {
+        group: "allow_all".into(),
+        value: "off".into(),
+    });
+    // At Everything it may go on.
+    chat.set_board(Some(Permissions::Bypass), true);
+    chat.set_config_option("allow_all", "on");
+    assert!(sets_allow_all(&mut chat, "on"));
+}

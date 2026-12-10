@@ -75,6 +75,9 @@ pub struct Native {
     pub auto: Option<&'static str>,
     pub bypass: Option<&'static str>,
     pub plan: PlanSwitch,
+    /// What each level means for this agent, in [`Permissions::ALL`]'s
+    /// order: its mode's own behaviour, said in a line.
+    pub meaning: [&'static str; 4],
 }
 
 /// How an agent's plan is switched on and off.
@@ -99,6 +102,11 @@ impl Native {
             Permissions::Auto => self.auto,
             Permissions::Bypass => self.bypass,
         }
+    }
+
+    /// What `level` means for this agent, in a line.
+    pub fn meaning(&self, level: Permissions) -> &'static str {
+        self.meaning[level.rank()]
     }
 
     /// The level `mode_id` is the mode of; none for the plan mode and for a
@@ -141,6 +149,12 @@ static CLAUDE_CODE: PresetInfo = PresetInfo {
         auto: Some("auto"),
         bypass: Some("bypassPermissions"),
         plan: PlanSwitch::Mode("plan"),
+        meaning: [
+            "Asks before edits and commands; read-only commands run",
+            "Edits in the folder by itself; the network, outside writes and pushes ask",
+            "Its own reviewer decides: the network, outside writes and pushes went through",
+            "Asks nothing: no card is shown",
+        ],
     },
     runs: Runs::Adapter {
         package: "@agentclientprotocol/claude-agent-acp",
@@ -165,6 +179,12 @@ static CODEX: PresetInfo = PresetInfo {
             on: "plan",
             off: "default",
         },
+        meaning: [
+            "Reads only; asks before editing files or using the network",
+            "Works in the workspace by itself; asks for the network and a push",
+            "Its own reviewer decides: the network and outside writes went through",
+            "Asks nothing: no card is shown",
+        ],
     },
     runs: Runs::Adapter {
         package: "@agentclientprotocol/codex-acp",
@@ -206,6 +226,12 @@ static COPILOT: PresetInfo = PresetInfo {
         auto: None,
         bypass: Some("https://agentclientprotocol.com/protocol/session-modes#autopilot"),
         plan: PlanSwitch::Mode("https://agentclientprotocol.com/protocol/session-modes#plan"),
+        meaning: [
+            "Asks before edits and commands; read-only commands run",
+            "Asks; onehand allows edits in the folder",
+            "Not offered: asks before edits and commands",
+            "Asks nothing: no card is shown",
+        ],
     },
     runs: Runs::Native {
         args: &["--acp"],

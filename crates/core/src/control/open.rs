@@ -76,17 +76,14 @@ pub fn step(
 /// The level a lead's worker opens at: the one the lead `named`, refused
 /// above the `lead`'s own, else *Allow edits*, lowered to the lead's own.
 pub fn worker_level(named: Option<Permissions>, lead: Permissions) -> Result<Permissions, String> {
-    let rank = |level: Permissions| Permissions::ALL.iter().position(|at| *at == level);
     match named {
-        Some(level) if rank(level) > rank(lead) => Err(format!(
+        Some(level) if level.capped(Some(lead)) != level => Err(format!(
             "permissions {} reach past your own: {}",
             level.id(),
             lead.id()
         )),
         Some(level) => Ok(level),
-        None => Ok(std::cmp::min_by_key(Permissions::AllowEdits, lead, |l| {
-            rank(*l)
-        })),
+        None => Ok(Permissions::AllowEdits.capped(Some(lead))),
     }
 }
 

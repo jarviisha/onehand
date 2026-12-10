@@ -16,10 +16,10 @@ One page answering what is running, what needs me, and what has finished.
 
   | Group | Holds | Row actions |
   |---|---|---|
-  | *Needs attention*, waiting | a live run waiting for approval, out of time, or on a card its session parked; it keeps its place | Extend (out of time only), Open session, Stop |
+  | *Needs attention*, waiting | a live run waiting for approval, out of time, or on a card its session parked; it keeps its place, unless a board's (which gives it up) | Extend (out of time only), Open session, Stop |
   | *Needs attention*, ended | a run that ended exhausted, failed, timed out or interrupted; its place is free | Resume (interrupted only), Retry, Dismiss |
   | *Running* | the one run working in each place | Open session, Stop |
-  | *Queued* | tasks waiting for their place, and a board's task out of time whose Extend waits for a team place | Stop |
+  | *Queued* | tasks waiting for their place, and a board's task whose Extend or Continue waits for a team place | Stop |
   | *Finished* | done, stopped by a person, taken over, dismissed | none on its row; Retry in its detail |
 
 - **Every entry in *Needs attention* stays until a person acts**: a waiting run is answered in its
@@ -115,7 +115,7 @@ It opens in place of the boxes when a row's text is pressed, read as a page at t
   detail opens, and an answer is kept only while the detail still shows that task and run;
 - **Awaiting approval**, in a box with its mark and title in the warning ink: the answer (its last
   60 lines, said when cut, *Review…* opening all), *Revise…* and *Continue* each beside what it
-  starts, and *Open session*. It is answered as on the strip, through the same call;
+  starts, and *Open session*. It is answered as on the strip, through the same call; gone once Continue waits for a team place;
 - **Out of time**, in the same box and inks: how long it worked against what it was given, *Extend*
   beside what it gives, and *Open session*; gone once Extend waits for a team place, which the
   head's line says. *Stop* is the trail's;

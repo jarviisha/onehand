@@ -1,4 +1,5 @@
 use super::*;
+use crate::chat::Permissions;
 use crate::project::ProjectId;
 use crate::workflow::{Place, Template};
 
@@ -106,9 +107,15 @@ fn a_project_without_a_board_ignores_todo_changes() {
 fn bind_starts_small_and_keeps_what_a_rebind_had() {
     let mut d = drive();
     let flow = flow(Place::Worktree);
-    assert!(d.bind(&id(), Some(&flow), now()).is_ok());
+    assert!(d.bind(&id(), Some(&flow), Permissions::Auto, now()).is_ok());
     let bound = d.board(&id()).unwrap().clone();
     assert_eq!((bound.workflow(), bound.team), ("builtin:branch", 2));
+    assert_eq!(
+        bound.permissions,
+        Some(Permissions::Auto),
+        "the level chosen"
+    );
+    assert_eq!(bound.columns[1].limit, Some(4), "twice the team");
     assert!(bound.todo().is_empty());
     let _ = d.set_board(&id(), Some(board(&[4])));
     let mut copy = flow.clone();
@@ -125,10 +132,12 @@ fn bind_starts_small_and_keeps_what_a_rebind_had() {
 fn bind_refuses_what_a_board_cannot_run() {
     let mut d = drive();
     assert!(d
-        .bind(&id(), None, now())
+        .bind(&id(), None, Permissions::Auto, now())
         .is_err_and(|why| why.contains("gone")));
     let checkout = flow(Place::Checkout);
-    assert!(d.bind(&id(), Some(&checkout), now()).is_err());
+    assert!(d
+        .bind(&id(), Some(&checkout), Permissions::Auto, now())
+        .is_err());
     assert!(d.board(&id()).is_none());
     assert!(
         d.bind_copy(&id(), "mine", &checkout, now()).is_none(),
@@ -251,7 +260,7 @@ fn binding_an_unreadable_board_says_why() {
     let mut d = BoardDrive::new(HashMap::new(), unreadable, "/data/projects".into());
     let flow = flow(Place::Worktree);
     assert!(d
-        .bind(&id(), Some(&flow), now())
+        .bind(&id(), Some(&flow), Permissions::Auto, now())
         .is_err_and(|why| why.contains("too new")));
     assert!(d
         .bind_copy(&id(), "mine", &flow, now())
@@ -391,6 +400,30 @@ fn a_board_made_again_starts_with_an_empty_backlog() {
     let mut d = drive_with_todo(&[]);
     let _ = d.add(&id(), 7, Ok(()), now()).unwrap();
     let _ = d.unbind(&id());
-    let _ = d.bind(&id(), Some(&flow(Place::Worktree)), now()).unwrap();
+    let _ = d
+        .bind(
+            &id(),
+            Some(&flow(Place::Worktree)),
+            Permissions::Auto,
+            now(),
+        )
+        .unwrap();
     assert!(backlog_of(&d).is_empty());
+}
+
+/// The board's level is written at once and kept by a rebind.
+#[test]
+fn the_boards_level_is_set_and_kept_by_a_rebind() {
+    let mut d = drive();
+    let flow = flow(Place::Worktree);
+    let _ = d
+        .bind(&id(), Some(&flow), Permissions::AllowEdits, now())
+        .unwrap();
+    let fx = d.set_permissions(&id(), Permissions::Bypass);
+    assert!(!fx.is_empty());
+    assert_eq!(d.board(&id()).unwrap().runs_may(), Permissions::Bypass);
+    let _ = d
+        .bind(&id(), Some(&flow), Permissions::Manual, now())
+        .unwrap();
+    assert_eq!(d.board(&id()).unwrap().runs_may(), Permissions::Bypass);
 }

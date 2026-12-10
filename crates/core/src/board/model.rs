@@ -27,6 +27,9 @@ pub struct Board {
     pub schema_version: u32,
     /// How many of the board's tasks work at once, 1 to [`MOST_TEAM`].
     pub team: u8,
+    /// The highest level the board's runs may run at; none reads as Manual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<crate::chat::Permissions>,
     /// Between the Backlog and Done, in order.
     pub columns: Vec<Column>,
     /// The issues a person added that no column holds, in their order.
@@ -111,9 +114,11 @@ impl Board {
             since,
             ..Entry::default()
         };
+        let team = team.clamp(1, MOST_TEAM);
         Board {
             schema_version: SCHEMA_VERSION,
-            team: team.clamp(1, MOST_TEAM),
+            team,
+            permissions: None,
             columns: vec![
                 Column {
                     id: TODO.to_string(),
@@ -130,7 +135,8 @@ impl Board {
                     work: Work::Workflow { id: workflow },
                     starts: Starts::OnEntry,
                     moves_on: MovesOn::ByItself,
-                    limit: None,
+                    // Room for a team at work and as many waiting to return.
+                    limit: Some(u32::from(team) * 2),
                     entries: Vec::new(),
                 },
             ],
@@ -173,6 +179,19 @@ impl Board {
     pub(crate) fn with_team(&self, team: u8) -> Board {
         Board {
             team: team.clamp(1, MOST_TEAM),
+            ..self.clone()
+        }
+    }
+
+    /// The level the board's runs may run at: Manual when none was chosen.
+    pub fn runs_may(&self) -> crate::chat::Permissions {
+        self.permissions.unwrap_or_default()
+    }
+
+    /// The board whose runs may run at `level`.
+    pub(crate) fn with_permissions(&self, level: crate::chat::Permissions) -> Board {
+        Board {
+            permissions: Some(level),
             ..self.clone()
         }
     }

@@ -188,6 +188,18 @@ minor bump may break any of them.
   it. An issue in review whose pull request merged offers *Mark done*. A task a board, a schedule
   or a tool starts never closes its issue; an older build that rewrites the tasks file forgets the
   choice.
+- A board says what its runs may do: *Runs may* under Team in Settings ▸ Projects ▸ Board offers
+  three levels, and *Everything* under *More*, after a consent. A new board asks for it with
+  nothing chosen; a board an earlier build made runs at *Ask for everything* until one is chosen.
+  Each level's line says what it means for the project's agent. Every run on the board, a Resume,
+  a Retry and a next run run at the board's level at that moment: a step, a saved session level or
+  a pick above it is held down and said so, a raw mode above it fails the run, and a lowered level
+  is in force by the next step. A board run's questions always wait for a person. The workers a
+  board run opens are held at the board's level too, and a switch an agent files under
+  permissions (Copilot's *Allow All*) stays off below *Everything*.
+- A run coming back from review or a card (Continue, Revise or Extend) waits for a team place
+  like a new one, and goes first; in a column with a limit, a run resting on a card gives its place
+  up. A new workflow column's limit is twice the team.
 
 ### Hosts
 
@@ -508,6 +520,7 @@ minor bump may break any of them.
 
 ### Fixed
 
+- Two tasks started in the same instant no longer share an id, and so a hold.
 - A menu's words no longer run past its edge. Each row stays on one line and a long name ends on
   `…`, said whole in its tooltip; a menu is as wide as its rows need, up to a bound that follows
   the zoom, so a right-click menu in a zoomed panel holds its rows too. The words at a row's end

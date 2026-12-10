@@ -441,7 +441,7 @@ fn facts(id: &ProjectId, root: Option<&Path>, cx: &App) -> Facts {
     Facts {
         templates,
         running: crate::task::board_running(id, cx),
-        extends_waiting: crate::task::board_extends_waiting(id, cx),
+        returns_waiting: crate::task::board_returns_waiting(id, cx),
         first,
         window,
         ids: (0..usize::from(board::model::MOST_TEAM) + waiting)
@@ -471,6 +471,11 @@ fn start(
         return handle(landed, cx);
     };
     let root = (Shared::global(cx).projects.get(&project)).map(|p| p.path.clone());
+    // Its runs start at the board's policy, the most they may do.
+    let permissions = Shared::global(cx)
+        .boards
+        .board(&project)
+        .map(|b| b.runs_may());
     cx.spawn(async move |cx| {
         let id = task.clone();
         let started = async {
@@ -498,7 +503,7 @@ fn start(
                 }),
                 grant: Grant::default(),
                 agent: None,
-                permissions: None,
+                permissions,
                 plan: None,
                 mode: None,
                 column: Some(column),
@@ -596,7 +601,12 @@ fn next_run(
             return cx.update(|cx| handle(landed(Err(why), false), cx));
         }
         cx.update(|cx| {
-            let current = crate::task::facts::now_for(check, cx);
+            let mut current = crate::task::facts::now_for(check, cx);
+            // The board's policy now: a raised one reaches the next run.
+            current.permissions = Shared::global(cx)
+                .boards
+                .board(&project)
+                .map(|b| b.runs_may());
             let made = crate::task::with_drive(cx, |d| {
                 match d.next_run(&task, run, template, current, column, window) {
                     Ok(fx) => (Ok(()), fx),

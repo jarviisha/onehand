@@ -254,8 +254,8 @@ pub enum Effect {
     /// The run has left the step it held room at, for another step or for
     /// good: give that room up. Not answered.
     LeaveRoom,
-    /// The run, out of time, came to rest: its agent does nothing more, so
-    /// the place it held on a team is free. Not answered.
+    /// The run gave up the place it held on a team: out of time and at rest,
+    /// or waiting on a person at an approval or a card. Not answered.
     Rested,
     /// The run is over, as `outcome`: keep it and let its place go.
     Finish { outcome: Outcome },

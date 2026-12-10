@@ -90,7 +90,10 @@ pub(crate) fn lane_spec(agent: &str, cx: &App) -> Result<AgentSpec, String> {
 /// setup, never what Settings says now, since that is what will run.
 pub(crate) fn of_task(task: &Task, template: Template, cx: &App) -> Facts {
     let setup = task.runs().last().map_or(task.setup(), |run| &run.setup);
-    with_setup(setup, Ok(template), cx)
+    let mut facts = with_setup(setup, Ok(template), cx);
+    // A board's task runs under its board's policy now.
+    facts.ceiling = super::carrier::board_cap(task.id(), cx);
+    facts
 }
 
 /// A start on `workflow`, or why there is none, that runs with `setup`: a
@@ -119,6 +122,7 @@ pub(crate) fn with_setup(setup: &Setup, workflow: Result<Template, String>, cx: 
         queued_behind: None,
         shared_checkout: None,
         forge_read: true,
+        ceiling: None,
     }
 }
 

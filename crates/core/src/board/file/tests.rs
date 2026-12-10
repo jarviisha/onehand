@@ -142,3 +142,28 @@ fn a_backlog_round_trips() {
     assert_eq!(read, board);
     assert_eq!(read.backlog().len(), 2);
 }
+
+/// A board's level round-trips; a board written with none reads as Manual,
+/// and a board with none writes no line for it.
+#[test]
+fn a_boards_level_round_trips_and_none_reads_as_manual() {
+    use crate::chat::Permissions;
+    let dir = scratch("level");
+    let auto = made().with_permissions(Permissions::Auto);
+    save_blocking(&dir, Some(&auto)).unwrap();
+    match load_from(&dir) {
+        BoardLoad::Found(board) => assert_eq!(board.runs_may(), Permissions::Auto),
+        BoardLoad::Missing | BoardLoad::Unreadable(_) => panic!("not read back"),
+    }
+    save_blocking(&dir, Some(&made())).unwrap();
+    let written = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|e| std::fs::read_to_string(e.path()).unwrap_or_default())
+        .collect::<String>();
+    assert!(!written.contains("permissions"), "{written}");
+    match load_from(&dir) {
+        BoardLoad::Found(board) => assert_eq!(board.runs_may(), Permissions::Manual),
+        BoardLoad::Missing | BoardLoad::Unreadable(_) => panic!("not read back"),
+    }
+}

@@ -131,12 +131,27 @@ pub struct RunDrive {
     /// Out of time, its agent does nothing more: the cancelled turn ended and
     /// the work it left is done.
     rested: bool,
-    /// Extend pressed on a board task whose team was full, and when, waiting
-    /// for a place.
-    queued_extend: Option<(ApprovalAt, u64)>,
+    /// Extend or Continue pressed on a board task whose team had no place,
+    /// and when, waiting for one.
+    queued_return: Option<(Return, u64)>,
+    /// A Continue was given a place: the run holds it, though its answer may
+    /// still be held while a mark is pinned.
+    given: bool,
     /// The run never had a session: a check, which only runs a command.
     /// It has no timeout, and what needs no session is still done.
     sessionless: bool,
+}
+
+/// A person's answer that puts a board task back to work, waiting for a
+/// place on its team.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Return {
+    /// Extend, on a run out of time.
+    Extend(ApprovalAt),
+    /// Continue, on a run at its approval.
+    Approve(ApprovalAt),
+    /// Revise, with its note, on a run at its approval.
+    Revise(ApprovalAt, String),
 }
 
 impl RunDrive {
@@ -183,7 +198,8 @@ impl RunDrive {
             over: false,
             after_drain: None,
             rested: false,
-            queued_extend: None,
+            queued_return: None,
+            given: false,
             sessionless: chat.is_none(),
         };
         let mut fx = Vec::new();
@@ -232,8 +248,8 @@ impl RunDrive {
     /// lane's, or a card the agent parked, which is only in the current
     /// lane's (`current`).
     pub fn waits_on_person(&self, current: bool) -> bool {
-        self.run.awaiting_approval()
-            || (self.run.awaiting_extend() && self.queued_extend.is_none())
+        let answered = self.queued_return.is_some();
+        ((self.run.awaiting_approval() || self.run.awaiting_extend()) && !answered)
             || (current && self.here.card)
     }
 
@@ -250,22 +266,31 @@ impl RunDrive {
     }
 
     /// Whether the run holds no place on a team: out of time and at rest,
-    /// whether or not an extend waits for a place.
+    /// or waiting on a person at an approval or a card, whether or not its
+    /// answer waits for a place.
     pub(crate) fn gives_place(&self) -> bool {
-        self.run.awaiting_extend() && self.rested
+        (self.run.awaiting_extend() && self.rested)
+            || (self.run.awaiting_approval() && !self.given)
+            || self.here.card
     }
 
-    /// When an extend waiting for a team place asked for it, in seconds.
-    pub fn queued_extend_at(&self) -> Option<u64> {
-        self.queued_extend.as_ref().map(|(_, asked)| *asked)
+    /// When an Extend or a Continue waiting for a team place asked for it,
+    /// in seconds.
+    pub fn queued_return_at(&self) -> Option<u64> {
+        self.queued_return.as_ref().map(|(_, asked)| *asked)
     }
 
-    /// The extend waiting for a place, now given one: what it extends.
-    pub(crate) fn take_queued_extend(&mut self) -> Option<ApprovalAt> {
-        let (at, _) = self.queued_extend.take()?;
-        // The place is its own from here, before its extend is done.
+    /// The Extend or Continue waiting for a place, now given one: what it
+    /// answers.
+    pub(crate) fn take_queued_return(&mut self) -> Option<Return> {
+        let (answer, _) = self.queued_return.take()?;
+        // The place is its own from here, before its answer is done.
         self.rested = false;
-        Some(at)
+        self.given = match answer {
+            Return::Approve(_) | Return::Revise(..) => true,
+            Return::Extend(_) => false,
+        };
+        Some(answer)
     }
 
     /// The agent parked a card nobody has answered yet.
@@ -353,17 +378,20 @@ impl RunDrive {
         })
     }
 
-    /// A person pressed Extend on a board task out of time at `at` whose team
-    /// has no place: it waits for one, said so. Refused unless the run ran
-    /// out there.
-    pub(crate) fn queue_extend(&mut self, at: ApprovalAt, now: Now) -> Vec<Effect> {
-        if self.over
-            || self.queued_extend.is_some()
-            || self.run.out_of_time_at().as_ref() != Some(&at)
-        {
+    /// A person pressed Extend on a board task out of time, or Continue on
+    /// one at its approval, whose team has no place: it waits for one, said
+    /// so. Refused unless the run waits there.
+    pub(crate) fn queue_return(&mut self, answer: Return, now: Now) -> Vec<Effect> {
+        let waits_there = match &answer {
+            Return::Extend(at) => self.run.out_of_time_at().as_ref() == Some(at),
+            Return::Approve(at) | Return::Revise(at, _) => {
+                self.run.approval_at().as_ref() == Some(at)
+            }
+        };
+        if self.over || self.queued_return.is_some() || !waits_there {
             return Vec::new();
         }
-        self.queued_extend = Some((at, now.secs));
+        self.queued_return = Some((answer, now.secs));
         self.asked
             .push(Asked::Note("Waiting for a team place.".to_string()));
         vec![Effect::Refresh]
@@ -601,6 +629,10 @@ impl RunDrive {
             Input::TurnEnded => {}
             // A person answers the card; the clock waits for them.
             Input::AwaitingUser => {
+                // Waiting on a person, it gives its team place up.
+                if !self.here.card {
+                    fx.push(Effect::Rested);
+                }
                 self.here.card = true;
                 self.budget.pause(now.at);
             }
@@ -659,7 +691,7 @@ impl RunDrive {
                 if action != Action::Idle {
                     self.after_drain = None;
                     self.rested = false;
-                    self.queued_extend = None;
+                    self.queued_return = None;
                     self.budget.extend(by);
                     if let Some(after) = self.budget.left(now.at) {
                         fx.push(Effect::Arm {
@@ -671,6 +703,13 @@ impl RunDrive {
                 action
             }
         };
+        // Answered, the run no longer waits for a place; refused, a place
+        // given for it is not held.
+        if action == Action::Idle {
+            self.given = false;
+        } else {
+            self.queued_return = None;
+        }
         self.act(action, chat, now, fx);
     }
 

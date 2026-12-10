@@ -483,6 +483,7 @@ impl Task {
             agent: current.agent.clone(),
             mode: current.mode.clone(),
             check: current.check.clone(),
+            permissions: current.permissions.or(last.setup.permissions),
             ..last.setup.clone()
         };
         let handover = last.last_answer().map(str::to_string);
@@ -583,12 +584,24 @@ impl Task {
     }
 }
 
-/// An id no other task has.
+/// An id no other task of this process has: the time in nanoseconds, kept
+/// above the last one minted, so a clock that stands still or steps back
+/// never hands out an id twice. The id is also what a task's hold on an
+/// issue names, so two tasks sharing one would share that hold.
 pub fn new_id() -> String {
-    let nanos = std::time::SystemTime::now()
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    nanos.to_string()
+        .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX));
+    let mut last = LAST.load(Ordering::Relaxed);
+    loop {
+        let minted = now.max(last.saturating_add(1));
+        match LAST.compare_exchange_weak(last, minted, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return minted.to_string(),
+            Err(seen) => last = seen,
+        }
+    }
 }
 
 #[cfg(test)]

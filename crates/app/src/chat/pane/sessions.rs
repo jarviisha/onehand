@@ -322,6 +322,8 @@ impl ChatPane {
             on_host,
             cx,
         );
+        // A board task's lane comes back under its board's policy.
+        crate::task::cap_restarted(uid, &session, cx);
         if sent_before > 0 {
             session.update(cx, |session, cx| {
                 session.drive(cx, |chat, _| {

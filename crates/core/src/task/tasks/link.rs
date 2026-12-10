@@ -89,7 +89,7 @@ impl<'a, W: Copy> Seen<'a, W> {
     pub fn working(&self, id: &str) -> Option<Working> {
         match (self.tasks.working(id), self.run(id)) {
             // An extend waiting for a team place is queued, as a start is.
-            (Some(Working::Running), Some(run)) if run.queued_extend_at().is_some() => {
+            (Some(Working::Running), Some(run)) if run.queued_return_at().is_some() => {
                 Some(Working::Queued)
             }
             (Some(Working::Running), Some(run)) if run.waits_on_person(true) => {
@@ -101,10 +101,12 @@ impl<'a, W: Copy> Seen<'a, W> {
         }
     }
 
-    /// Whether task `id` holds a place on its board's team: it works, and
-    /// is neither at rest out of time nor waiting for a place.
-    pub fn holds_team(&self, id: &str) -> bool {
-        self.working(id).is_some() && !self.run(id).is_some_and(|run| run.gives_place())
+    /// Whether task `id` holds a place on `board`'s team, the board holding
+    /// it: it works, and is neither at rest nor waiting for a place in a
+    /// column with a limit.
+    pub fn holds_team(&self, id: &str, board: Option<&crate::board::Board>) -> bool {
+        let gives = self.run(id).is_some_and(|run| run.gives_place());
+        crate::board::holds_place(board, id, self.working(id).is_some(), gives)
     }
 
     /// Whether task `id` is queued, running or waiting on a person.
