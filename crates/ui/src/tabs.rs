@@ -13,7 +13,6 @@ use gpui::{
     App, ElementId, InteractiveElement as _, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, rems,
 };
-use gpui_component::tooltip::Tooltip;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -114,7 +113,7 @@ pub fn tab_chip(
         .when(chosen, |tab| tab.bg(crate::chosen_fill(cx)))
         .when(!chosen, |tab| tab.hover(|tab| tab.bg(theme.list_hover)))
         .tooltip(crate::tip(move |window, cx| {
-            Tooltip::new(hint.clone()).build(window, cx)
+            crate::Tip::new(hint.clone()).build(window, cx)
         }))
         // `min_w_0` lets the name shrink far enough to ellipsize at all.
         .child(gpui::div().min_w_0().truncate().child(label))
