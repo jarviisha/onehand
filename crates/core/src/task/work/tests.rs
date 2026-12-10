@@ -131,6 +131,7 @@ fn open() -> Around<'static> {
         held: Held::Free,
         pr: PrSeen::Unread,
         now: 1_000,
+        changed: false,
     }
 }
 
@@ -232,12 +233,20 @@ fn an_approval_is_reviewed_and_says_what_approving_starts() {
 #[test]
 fn a_card_is_answered_in_the_session() {
     let task = at(task("1", forge_flow(), None), 2, 900);
-    let work = Work::of(&task, Some(Working::Waiting), None);
+    let mut work = Work::of(&task, Some(Working::Waiting), None);
     let next = next_action(Some(&work), open());
     assert_eq!(
         acts(&next),
         (Some(Act::AnswerInSession), vec![Act::Stop, Act::Edit])
     );
+    assert_eq!(
+        next.said.as_deref(),
+        Some("The agent asks something in its session")
+    );
+    // Told what the card is about, it says so.
+    work.card = Some(crate::chat::CardAbout::Asks("Which database?".into()));
+    let next = next_action(Some(&work), open());
+    assert_eq!(next.said.as_deref(), Some("Asks: Which database?"));
 }
 
 #[test]
@@ -835,6 +844,26 @@ fn a_done_run_with_no_branch_is_never_left_reading_a_pull_request() {
     assert_eq!(next.said.as_deref(), Some("The branch is the result"));
 }
 
+/// Before the forge is read, a pull request the run recorded is said as
+/// opened, never as open, and offered to open; with none recorded, it is
+/// being read.
+#[test]
+fn a_recorded_pull_request_is_said_opened_until_it_is_read() {
+    let done = ended(
+        at(opened(Some("b"), Some("GitHub"), true), 6, 900),
+        Outcome::Done,
+        None,
+    );
+    let next = next_action(Some(&Work::of(&done, None, None)), open());
+    assert_eq!(next.said.as_deref(), Some("Pull request #1 opened"));
+    assert_eq!(next.primary, Some(Act::OpenPullRequest));
+    let mut unrecorded = done.clone();
+    unrecorded.runs[0].pull_request = None;
+    let next = next_action(Some(&Work::of(&unrecorded, None, None)), open());
+    assert_eq!(next.said.as_deref(), Some("Reading the pull request…"));
+    assert_eq!(next.primary, None);
+}
+
 /// A task whose run, driven by the engine, answered its plan and waits for
 /// approval, with the plan's visit pinned from `m1` to `m2`.
 fn plan_waiting() -> Task {
@@ -1225,7 +1254,7 @@ fn a_way_out_is_shown_for_an_ended_task_and_a_done_one_with_a_pull_request() {
     let work = Work::of(&done, None, None);
     assert_eq!(work.group, Group::Finished);
     let reading = way_out(&work, PrSeen::Unread, 1_000).unwrap();
-    assert_eq!(reading.said.as_deref(), Some("Reading the pull request…"));
+    assert_eq!(reading.said.as_deref(), Some("Pull request #1 opened"));
     let open_pr = pr(PrState::Open, false);
     let open = way_out(&work, PrSeen::Read(Some(&open_pr)), 1_000).unwrap();
     assert_eq!(open.said.as_deref(), Some("Review it on GitHub"));
@@ -1285,6 +1314,50 @@ fn a_held_issue_offers_hand_on_and_no_second_start() {
     let next = next_of(&stopped, None, held(Held::Task { at_work: false }));
     assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
     assert_eq!(next.refused(Act::HandOn), None);
+}
+
+/// An issue that reads otherwise than its holding task's brief is retried
+/// on its current text once that task is not at work; never while it is,
+/// on a closed issue, or on one that reads as it did.
+#[test]
+fn a_changed_issue_offers_retry_with_current_text_once_its_task_rests() {
+    let stopped = ended(
+        at(task("1", forge_flow(), None), 2, 900),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    let changed = |held: Held| Around {
+        held,
+        changed: true,
+        ..open()
+    };
+    let next = next_of(&stopped, None, changed(Held::Task { at_work: false }));
+    assert_eq!(
+        acts(&next),
+        (None, vec![Act::RetryWithText, Act::HandOn, Act::Edit])
+    );
+    let same = Around {
+        changed: false,
+        ..changed(Held::Task { at_work: false })
+    };
+    assert_eq!(
+        acts(&next_of(&stopped, None, same)).1,
+        [Act::HandOn, Act::Edit]
+    );
+    let running = at(task("1", forge_flow(), None), 2, 900);
+    let busy = next_of(
+        &running,
+        Some(Working::Running),
+        changed(Held::Task { at_work: true }),
+    );
+    assert!(!busy.secondary.contains(&Act::RetryWithText));
+    let shut = Around {
+        open: false,
+        ..changed(Held::Task { at_work: false })
+    };
+    assert!(!next_of(&stopped, None, shut)
+        .secondary
+        .contains(&Act::RetryWithText));
 }
 
 #[test]

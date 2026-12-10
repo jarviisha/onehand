@@ -194,6 +194,7 @@ impl List {
                         .host_of(&s.folder)
                         .map(|(host, _)| host.to_string()),
                     branch: model::branch_mark(&roots[root], &s.folder),
+                    task_lane: crate::task::lane_at_work(s.uid, cx),
                 }
             })
             .collect();

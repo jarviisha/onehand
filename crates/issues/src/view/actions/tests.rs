@@ -14,6 +14,7 @@ fn offered(held: Held) -> Next {
             held,
             pr: PrSeen::Unread,
             now: 0,
+            changed: false,
         },
     )
 }

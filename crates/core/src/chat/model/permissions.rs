@@ -222,8 +222,17 @@ impl Chat {
                 level.label()
             )));
             self.set_permissions(level);
+            self.lowering = (self.pick_waiting(super::MODE_SELECTOR)).then_some(level);
         }
         self.hold_options();
+    }
+
+    /// The level a board's lowered ceiling brought this session down to,
+    /// until the agent answers the mode sent for it: the lower level is not
+    /// sure to hold before then.
+    pub fn lowering(&self) -> Option<Permissions> {
+        self.lowering
+            .filter(|_| self.pick_waiting(super::MODE_SELECTOR))
     }
 
     /// Under a ceiling below the top, the value the option `id` is held at in

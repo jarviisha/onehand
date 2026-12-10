@@ -402,15 +402,12 @@ impl IssuesView {
             .iter()
             .take(LIST_CAP)
             .map(|issue| {
-                let mark = work
-                    .get(&issue.number())
-                    .and_then(|work| work.mark(issue.open()));
                 let choice =
                     (self.root.as_deref()).and_then(|root| self.choice_of(root, issue, cx));
                 self.row(
                     issue,
                     selected == Some(issue.number()),
-                    mark,
+                    work.get(&issue.number()),
                     choice,
                     now,
                     cx,

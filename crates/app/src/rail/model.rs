@@ -75,6 +75,8 @@ pub(super) struct Item {
     /// The branch of the worktree it runs in; none in the project's own
     /// folder.
     pub(super) branch: Option<gpui::SharedString>,
+    /// It runs a step of a task at work, whose row counts what it waits on.
+    pub(super) task_lane: bool,
 }
 
 /// The branch a session's line carries: its worktree's, when it runs in one
@@ -278,8 +280,13 @@ pub(super) fn emptied(items: &[Item]) -> Vec<usize> {
     roots
 }
 
+/// How many sessions wait on the person; one running a task at work and
+/// waiting on an answer is counted under Tasks, never here too.
 pub(super) fn attention_count(items: &[Item]) -> usize {
-    items.iter().filter(|s| needs_attention(s.signal)).count()
+    (items.iter())
+        .filter(|s| !(s.task_lane && s.signal == Some(SessionSignal::AwaitingUser)))
+        .filter(|s| needs_attention(s.signal))
+        .count()
 }
 
 /// What a folded project shows: the most urgent state that waits on the

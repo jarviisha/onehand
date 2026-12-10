@@ -332,6 +332,44 @@ fn a_retry_is_refused_while_the_task_is_at_work() {
     assert!(!tasks.retry("1", "2".into(), template, None, None, WINDOW).0);
 }
 
+/// A retry with the issue's current text starts from the first step on that
+/// text, and the task is named by it; one at work is refused and keeps its
+/// brief.
+#[test]
+fn a_retry_with_current_text_starts_over_on_it() {
+    let mut tasks = TasksDrive::default();
+    tasks.add(titled("1", "Old", "/a"));
+    let new = Brief {
+        title: "New".into(),
+        body: "Now this".into(),
+        instructions: None,
+        closes: None,
+    };
+    ask(&mut tasks, "1", "/a");
+    assert!(
+        !tasks
+            .retry_with_brief("1", "2".into(), new.clone(), WINDOW)
+            .0
+    );
+    assert_eq!(tasks.task("1").unwrap().brief().title, "Old");
+    // It failed past its first step: the retry still starts at the first.
+    let mut run = tasks.task("1").unwrap().runs[0].clone();
+    assert!(run.template.steps.len() > 1);
+    run.step = run.template.steps.len() - 1;
+    run.outcome = Some(Outcome::Failed("no".into()));
+    let _ = tasks.run_ended("1", run, usize::MAX, false, Vec::new(), WINDOW);
+    let _ = tasks.handle(Input::Free {
+        task: "1".into(),
+        from: usize::MAX,
+    });
+    let (made, fx) = tasks.retry_with_brief("1", "2".into(), new.clone(), WINDOW);
+    assert!(made && saves(&fx) == 1, "{fx:?}");
+    let task = tasks.task("1").unwrap();
+    assert_eq!(task.brief(), &new);
+    let run = task.runs.last().unwrap();
+    assert_eq!((run.id.as_str(), &run.brief, run.step), ("2", &new, 0));
+}
+
 /// A run that ends while its session's turn still goes holds its place until
 /// the turn is over, at most for the drain limit, then pins its last marks
 /// and lets the place go.

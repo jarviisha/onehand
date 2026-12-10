@@ -52,6 +52,7 @@ fn write_of(fx: Vec<Effect>) -> Box<BoardWrite> {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
@@ -187,6 +188,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Signal(_)
         | Effect::ReadIssues { .. }
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
@@ -201,6 +203,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Changed(_)
         | Effect::ReadIssues { .. }
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
@@ -222,6 +225,7 @@ fn set_team_waits_then_writes_once() {
                 | Effect::Signal(_)
                 | Effect::ReadIssues { .. }
                 | Effect::GivePlace { .. }
+                | Effect::Resume { .. }
                 | Effect::Start { .. }
                 | Effect::NextRun { .. }
                 | Effect::EnteredDone { .. }
@@ -282,6 +286,7 @@ fn a_change_says_changed() {
         | Effect::Signal(_)
         | Effect::ReadIssues { .. }
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
@@ -337,6 +342,7 @@ fn reads(fx: &[Effect]) -> bool {
         | Effect::Changed(_)
         | Effect::Signal(_)
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }

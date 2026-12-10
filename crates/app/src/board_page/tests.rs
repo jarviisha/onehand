@@ -10,6 +10,7 @@ fn row(group: Group, at: &str, waits: Option<&str>) -> Row {
         at: at.into(),
         waits: waits.map(str::to_string),
         waits_for_room: false,
+        opened: None,
         project: "/p".into(),
         group,
         session: None,

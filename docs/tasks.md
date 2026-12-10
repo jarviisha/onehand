@@ -10,8 +10,8 @@ Code: `crates/app/src/tasks_page.rs`, `crates/app/src/task/listing.rs`, `crates/
 One page answering what is running, what needs me, and what has finished.
 
 - **The Tasks page** opens in the agent pane from a rail row beside *Overview*, which counts the
-  tasks needing attention (nothing at zero), and from a keymap command with no default key. It
-  covers the window's workspace.
+  tasks needing attention (nothing at zero; a card in a task's session counts here, never under
+  Sessions too), and from a keymap command with no default key. It covers the window's workspace.
 - **Four groups**, in this order:
 
   | Group | Holds | Row actions |
@@ -25,6 +25,11 @@ One page answering what is running, what needs me, and what has finished.
 - **Every entry in *Needs attention* stays until a person acts**: a waiting run is answered in its
   session; an ended one is resumed, retried or dismissed. Dismiss moves it to *Finished*, keeping
   its outcome.
+- **What a run waits on is said**: a card by what it is about (*Asks: <its first line>*, *Wants
+  to: <what the permission is for>*), on its board row and its issue; on every row, a run its
+  board's lowered level reaches says *Lowering to <level>…* until the agent answers the mode, and a
+  done run that opened a pull request *Pull request #N opened*, what happened, never that it is
+  open.
 - **The project filter** is a picker in a filter bar above the boxes, kept while the page is left;
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
   are in its `⋯`, shown on hover and on a right-click; under *Needs attention* they also stay drawn
@@ -110,7 +115,7 @@ It opens in place of the boxes when a row's text is pressed, read as a page at t
   said in a notification instead;
 - **Way out**, on an ended task, and on a done one that opened a pull request, while it has
   something to say: why it ended or where its work stands, then the pull request it opened (pressed
-  to open it), then *Retry with current settings…* when that is a way out (first for a
+  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out (first for a
   configuration failure), or *Refresh* after a read that failed. The pull request is read when the
   detail opens, and an answer is kept only while the detail still shows that task and run;
 - **Awaiting approval**, in a box with its mark and title in the warning ink: the answer (its last
@@ -223,7 +228,10 @@ stays interrupted, and the place passes on.
 when room frees ([workflows.md](workflows.md#the-engine)).
 
 **After a restart nothing starts by itself**: a running or queued task comes back interrupted,
-under *Needs attention*, waiting for Resume.
+under *Needs attention*, waiting for Resume. A board's page offers *Resume all* while one of its
+tasks is cut off: each resumes, oldest started first, as team places free, after runs waiting to
+come back and before new starts; one resumed by hand meanwhile is skipped. Pressed again, it adds
+only what is not queued yet, and refuses when all are.
 
 ### Retry and Resume
 
@@ -294,6 +302,11 @@ on. A changed agent, mode or timeout moves no start. On changed work the start i
 **The dialog has a step menu**, *From …*, listing the first step up to where the retry would start,
 defaulting to that start, or to the first step when the last run got to the end. The description
 says where the pick starts, why, and how many answers it carries; only steps before it carry.
+
+**Retry with current text** is offered on an issue that reads otherwise than the brief of the task
+holding it, once that task is not at work (the issue's facts line and row say *Changed since its
+task started*): a new run from the first step on what the issue reads now, the issue taken for it
+whatever its state. The task is named by that text from then on.
 
 ## On disk
 

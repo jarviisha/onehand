@@ -3,8 +3,7 @@
 A project's board lays the issues of its own tracker out as work, across columns a person defines.
 A column is a person's or runs a workflow on each issue in it. One issue crosses the columns left
 to right with one task, so its worktree, runs and history go with it. A board is set up in the
-project's settings, and only for a project on this machine: a project on a host has none.
-Its rules are core's, decided by `BoardDrive`.
+project's settings, only for a project on this machine.
 
 ## Columns and entries
 
@@ -71,7 +70,7 @@ is starting: wait for it to start*); a refusal is said in a notification.
   the limit alone, so an issue moved into a column starting on entry then waits for the team.
   Within its column an issue keeps what it did; into another it starts afresh, its task kept; moved
   back into a workflow column it passed, it gets a next run on the same worktree, commits and pull
-  request as they are. Every move is followed by a look.
+  request as they are.
 - **Start**, on an entry of a column starting on a press, or one whose start did not land, goes
   past a full team and needs no acceptance. It makes a new task when none works the issue or its
   task was never kept, else a next run.
@@ -96,7 +95,7 @@ start on its way counts as running, held in memory only.
   with no second notification, and holds its issue in its column.
 - **An entry naming a missing task**, with no start on its way, reads as a start that did not land.
 
-**The team** is how many of the board's runs work at once, 1 to 8. A run waiting for room counts:
+**The team** is how many of the board's runs work at once. A run waiting for room counts:
 it holds a worktree and a place. Step limits only narrow a look, never raise the team. A run
 waiting on a person at an approval or a card gives its place up in a column with a limit, its
 agent idle, and the board looks again; an answered card goes on at once, past the team if it must.
@@ -139,7 +138,7 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive/look.rs`, `crates/
 When a column, an entry or the team changes or a board is made; an issue is accepted; a start lands, a board run ends
 done, or a person stops or takes one over; room frees at a step, whoever held it; a task out of
 time comes to rest, or Extend is pressed on one; the tasks are read at boot; and whenever the
-workflow library is read (boot, and each reload after a workflow is saved or deleted), since a
+workflow library is read (at boot and after a workflow is saved or deleted), since a
 column's workflow may only now be on offer.
 
 Moves into a person's column or Done need no window; a start goes only while a window holds the
@@ -150,9 +149,10 @@ project. Opening a window does not look ([known-gaps.md](known-gaps.md)).
 Code: `crates/app/src/board_page.rs`, `crates/app/src/board_page/`, `crates/core/src/board/line.rs`, `crates/core/src/board/offers.rs`
 
 *Board* in a project's dots menu, or the link on the project's page, opens it. Its head says the
-project and team, with *Edit columns* (the project's settings). Columns stand side by side:
-*Backlog*, the board's own, *Done*. They scroll sideways (wheel over the gaps or heads, or the
-scrollbar at the foot); each column scrolls its own rows. Each draws at most `BOARD_SHOWN` rows and
+project and team, with *Edit columns* (the project's settings) and, while a task is cut off,
+*Resume all* ([tasks.md](tasks.md#the-life-of-a-task)). Columns stand side by side: *Backlog*, the
+board's own, *Done*. They scroll sideways (wheel over the gaps or heads, or the scrollbar at the
+foot); each column scrolls its own rows. Each draws at most `BOARD_SHOWN` rows and
 says how many more it left out; every column is drawn. A column head is its name and count (*n of
 limit* with a limit); its `⋯` offers *Edit column…* and, while its workflow is on offer, *Edit
 workflow*.
@@ -174,7 +174,7 @@ while its project has a board. An empty Backlog says *No issues yet*. A Backlog 
 | Starts on entry, not started | *Waiting for a team place* |
 | Its start on its way | *Starting* |
 | Its run here under way, or ended | the Tasks page's words for its task |
-| Done here, moved on by a person | *Done here* |
+| Done here, moved on by a person | *Done here*, then *Pull request #N opened* if it opened one |
 | Done here, the next column full | *Waiting for room in <column>* |
 | Its start never landed | *Did not start*, warning ink |
 | Not started, its column unable to start it | why (*Its workflow, <id>, is gone*, or the workflow's reason), warning ink |
@@ -254,7 +254,7 @@ Code: `crates/core/src/board.rs`, `crates/core/src/task/history.rs`, `crates/app
 - **The project page's link** reads *Board · N running · M to do · K waiting for you*, each part left
   out at zero: N runs holding a team place, M first-column issues no task works yet, K other entries
   offering a person an act (an issue waiting for Start in a first column counted once, under M).
-  These are the board at rest by design: not *Needs attention*, not counted on the rail.
+  These are the board at rest: not *Needs attention*, not counted on the rail.
 - **A worktree is never removed unasked**: *Remove worktree…* after the merge, as for any task.
   Entering Done or leaving the board removes nothing.
 
@@ -270,6 +270,6 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
 - **A board task** is an ordinary task with `Origin::Board { project, issue }`. Where it stands is
   the board file's alone; its run keeps the column it started in and its hand-over.
 - **A restart** keeps every column and entry and looks again once tasks and library are read. A run
-  under way comes back cut off, under *Needs attention*, for the person's Resume, not counted as
+  under way comes back cut off, under *Needs attention*, for Resume or *Resume all*, not counted as
   running. Nothing resumes by itself.
 - **A `board` key left in `project.toml`** is no board.

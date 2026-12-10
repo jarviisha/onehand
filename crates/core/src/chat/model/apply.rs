@@ -547,6 +547,7 @@ impl Chat {
         self.tx = None;
         // Picks sent over the lost connection are answered by nothing.
         self.picks_out.clear();
+        self.lowering = None;
         self.link = Link::Lost;
         self.cut_off = self.busy;
         self.busy = false;

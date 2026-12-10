@@ -772,6 +772,27 @@ impl Chat {
         self.items.iter().rev().chain(self.history.iter().rev())
     }
 
+    /// What the first card waiting for a person is about, in its first
+    /// line: what a question asks, or what a permission is for.
+    pub fn card_waiting(&self) -> Option<CardAbout> {
+        // A row draws one line, so more is never kept.
+        let line = |text: &str| {
+            text.lines()
+                .map(str::trim)
+                .find(|l| !l.is_empty())
+                .map(|l| l.chars().take(CARD_SAID).collect::<String>())
+        };
+        self.items.iter().find_map(|it| match it {
+            ChatItem::Permission(p) if p.resolved.is_none() => {
+                Some(CardAbout::WantsTo(line(&p.req.title).unwrap_or_default()))
+            }
+            ChatItem::Ask(a) if a.resolved.is_none() => {
+                Some(CardAbout::Asks(line(&a.req.message).unwrap_or_default()))
+            }
+            _ => None,
+        })
+    }
+
     /// A parked permission prompt is waiting for the user's answer (it blocks
     /// the turn until they click an option). Also drives the rail session
     /// row's status dot.
@@ -1072,4 +1093,29 @@ fn ending(items: &[ChatItem]) -> super::TurnEnding {
         }
     }
     ending
+}
+
+/// The most characters of a card's words a row is given.
+const CARD_SAID: usize = 120;
+
+/// What a card waiting for a person is about, as a row says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardAbout {
+    /// A question, by its first line.
+    Asks(String),
+    /// A permission, by what it is for.
+    WantsTo(String),
+}
+
+impl CardAbout {
+    /// As a row says it: *Asks: …*, *Wants to: …*; the card alone when it
+    /// gave no words.
+    pub fn said(&self) -> String {
+        match self {
+            Self::Asks(what) if what.is_empty() => "Asks something".to_string(),
+            Self::WantsTo(what) if what.is_empty() => "Asks for a permission".to_string(),
+            Self::Asks(what) => format!("Asks: {what}"),
+            Self::WantsTo(what) => format!("Wants to: {what}"),
+        }
+    }
 }
