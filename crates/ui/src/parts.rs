@@ -145,33 +145,46 @@ fn key_name(key: &str, mac: bool) -> String {
 
 /// A mark that turns while something runs.
 #[derive(IntoElement)]
-pub struct Waiting(gpui_component::spinner::Spinner);
+pub struct Waiting(crate::Glyph);
+
+/// How long the waiting mark takes to turn once.
+const SPIN_PERIOD: std::time::Duration = std::time::Duration::from_millis(800);
 
 /// What runs, said by a turning mark.
 pub fn spinner() -> Waiting {
-    Waiting(gpui_component::spinner::Spinner::new())
+    Waiting(crate::glyph(crate::Icon::Loader).size_4())
 }
 
 impl Waiting {
     /// As tall as a line of meta text.
     pub fn beside_meta(self) -> Self {
-        Self(self.0.xsmall())
+        Self(self.0.beside_meta())
     }
 
     /// As tall as a line of chrome text.
     pub fn beside_chrome(self) -> Self {
-        Self(self.0.small())
+        Self(self.0.beside_chrome())
     }
 
     /// In `ink`.
     pub fn ink(self, ink: Hsla) -> Self {
-        Self(self.0.color(ink))
+        Self(self.0.text_color(ink))
     }
 }
 
 impl RenderOnce for Waiting {
+    /// The loader turning once a period, easing in and out of each turn.
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+        use gpui::{Animation, AnimationExt as _};
+        gpui::div().child(
+            self.0.with_animation(
+                "circle",
+                Animation::new(SPIN_PERIOD)
+                    .repeat()
+                    .with_easing(gpui::ease_in_out),
+                |mark, turn| mark.turned(gpui::percentage(turn).into()),
+            ),
+        )
     }
 }
 

@@ -246,3 +246,64 @@ mod key_cap {
         }
     }
 }
+
+mod waiting {
+    use gpui::{
+        AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+        Styled as _, TestAppContext, VisualTestContext, Window, div, px,
+    };
+
+    /// The waiting mark at each height, drawn by us and by the library.
+    struct Pairs;
+
+    impl Render for Pairs {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_component::Sizable as _;
+            use gpui_component::spinner::Spinner;
+            window.set_rem_size(px(16.));
+            let cell = |key: &'static str, child: AnyElement| {
+                div()
+                    .flex_none()
+                    .debug_selector(move || key.into())
+                    .child(child)
+            };
+            div()
+                .flex()
+                .items_start()
+                .text_size(px(13.))
+                .child(cell("ours plain", crate::spinner().into_any_element()))
+                .child(cell("theirs plain", Spinner::new().into_any_element()))
+                .child(cell(
+                    "ours meta",
+                    crate::spinner().beside_meta().into_any_element(),
+                ))
+                .child(cell(
+                    "theirs meta",
+                    Spinner::new().xsmall().into_any_element(),
+                ))
+                .child(cell(
+                    "ours chrome",
+                    crate::spinner().beside_chrome().into_any_element(),
+                ))
+                .child(cell(
+                    "theirs chrome",
+                    Spinner::new().small().into_any_element(),
+                ))
+        }
+    }
+
+    /// The waiting mark takes the room the library's spinner took at each
+    /// height.
+    #[gpui::test]
+    fn a_waiting_mark_takes_the_room_the_library_spinner_took(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
+        cx.run_until_parked();
+        for name in ["plain", "meta", "chrome"] {
+            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
+            let ours = cx.debug_bounds(key("ours")).expect("drawn").size;
+            let theirs = cx.debug_bounds(key("theirs")).expect("drawn").size;
+            assert_eq!(ours, theirs, "{name}");
+        }
+    }
+}
