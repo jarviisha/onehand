@@ -627,16 +627,13 @@ impl Render for ChatPane {
     /// than repeated: the pane has three shapes (picker, empty hint, live
     /// conversation) and all three answer to the same keys.
     ///
-    /// **The focus handle is tracked here.** A panel inside a tab group is
-    /// tracked by the group, which is why the Workbench and the terminal do not
-    /// do this; the conversation is mounted as a bare panel, so nothing above
-    /// it puts its handle in the dispatch tree, and without an entry there
+    /// **The focus handle is tracked here** as well as by the dock's frame
+    /// around the pane: without an entry in the dispatch tree
     /// `contains_focused` answers "no" however deep inside the pane the caret
     /// actually is. Everything that asks which panel a command belongs to reads
     /// that answer, so the whole three-state panel keymap would quietly address
-    /// the wrong panel. Clicking a blank part of the pane focusing the pane
-    /// itself is the same behaviour the tab group had, for the same reason: an
-    /// inner focusable takes the click first and stops it.
+    /// the wrong panel. Clicking a blank part of the pane focuses the pane
+    /// itself: an inner focusable takes the click first and stops it.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let zoom = self.zoom;
         self.track_turn(window, cx);

@@ -618,9 +618,7 @@ impl Render for Workbench {
                 self.width.clone(),
                 cx.entity().downgrade(),
             ))
-            // Mounted bare, so nothing else tracks this handle. A `TabPanel`
-            // calls `track_focus` on the panel it holds, which is what normally
-            // makes `contains_focused` answer for a dock panel at all -- and
+            // Tracked here as well as by the dock's frame around the panel:
             // without it the three-state panel keymap silently reads "the caret
             // is not in the Workbench" however deep inside it the caret is.
             .track_focus(&self.focus_handle)

@@ -83,7 +83,7 @@ impl DockAreaRenderer for DockSkin {
         };
         let resizing = self.resizing.clone();
         let handle = crate::resize::edge_handle(id, axis)
-            .line_inset(REGION_GAP / 2.)
+            .between_regions()
             .on_drag(ResizeDock, move |drag, _, _, cx| {
                 cx.stop_propagation();
                 resizing.set(Some(placement));
@@ -150,7 +150,7 @@ impl DockSkin {
 
 /// The held line of the centre's divider, drawn down the middle of the gap
 /// the later box leaves before it rather than against either box, as a dock
-/// edge's is ([`crate::resize::Handle::line_inset`]). The band starts its
+/// edge's is ([`crate::resize::Handle::between_regions`]). The band starts its
 /// line at the gap's leading edge, so half a gap in centres it. Nothing at
 /// rest, as every seam in the app.
 fn gap_seam(handle: &ResizeHandleContext, cx: &App) -> AnyElement {

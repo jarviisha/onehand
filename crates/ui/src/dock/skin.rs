@@ -94,7 +94,7 @@ impl Area {
             .fold(
                 h_resizable("dock-split")
                     .with_state(&centre.split)
-                    .seam_inset(REGION_GAP / 2.),
+                    .between_regions(),
                 |split, (ix, (each, size))| {
                     let panel = split_panel()
                         .shown(shown[ix])
@@ -128,7 +128,7 @@ impl Area {
         let bottom = self.bottom.as_ref()?;
         let resizing = self.resizing.clone();
         let edge = edge_handle("dock-edge-bottom", Axis::Vertical)
-            .line_inset(REGION_GAP / 2.)
+            .between_regions()
             .on_drag(ResizeDock, move |drag, _, _, cx| {
                 cx.stop_propagation();
                 resizing.set(true);

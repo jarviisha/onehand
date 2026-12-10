@@ -79,10 +79,15 @@ impl Handle {
         self
     }
 
-    /// Its held line drawn `inset` further along than the band's line: down
-    /// the middle of a gap that starts there.
-    pub(crate) fn line_inset(mut self, inset: impl Into<DefiniteLength>) -> Self {
-        self.inset = inset.into();
+    /// The box beyond it stands a region gap after its line, so its held
+    /// line is drawn down the middle of that gap.
+    pub(crate) fn between_regions(self) -> Self {
+        self.held_line_at((crate::tokens::REGION_GAP / 2.).into())
+    }
+
+    /// Its held line drawn `inset` further along than the band's line.
+    pub(super) fn held_line_at(mut self, inset: DefiniteLength) -> Self {
+        self.inset = inset;
         self
     }
 
@@ -123,7 +128,7 @@ impl Handle {
             })
             .child(
                 seam_line(axis, held, cx.palette().ring)
-                    .debug_selector(|| "seam".into())
+                    .debug_selector(move || if held { "seam-held" } else { "seam" }.into())
                     .map(|line| match axis {
                         Axis::Horizontal => line.ml(inset),
                         Axis::Vertical => line.mt(inset),

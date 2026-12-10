@@ -13,9 +13,9 @@
 //! away. A zoom draws one panel's box over the whole area.
 //!
 //! The layout is said to have changed when the shell has something to save:
-//! a mount or unmount, a size set, a divider or the dock's edge let go.
-//! Nothing else says so -- not the window resizing, a zoom, or a panel
-//! hiding.
+//! a mount or unmount, a size set or changed, a divider or the dock's edge let
+//! go. A zoom or a panel hiding never says so; a window resizing does only
+//! through a width the shell sets after it.
 
 use crate::resize::PANEL_MIN;
 use gpui::{

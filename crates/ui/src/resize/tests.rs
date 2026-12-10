@@ -413,3 +413,76 @@ fn a_hugging_handle_draws_its_line_on_the_edge(cx: &mut TestAppContext) {
         assert_eq!(thick, px(1.), "{axis:?}");
     }
 }
+
+/// A handle's line shows from the press until the button comes up, wherever
+/// the pointer has gone meanwhile, and not while the pointer only rests on it.
+#[gpui::test]
+fn a_handle_draws_its_line_only_while_held(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (_, cx) = cx.add_window_view(|_, _| Hugging(Axis::Horizontal));
+    cx.run_until_parked();
+    let held = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        let held = cx.debug_bounds("seam-held").is_some();
+        assert_ne!(held, cx.debug_bounds("seam").is_some());
+        held
+    };
+    let (on, away, none) = (
+        point(px(2.), px(50.)),
+        point(px(150.), px(50.)),
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_move(on, None, none);
+    assert!(!held(cx), "hovered");
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    assert!(held(cx), "pressed");
+    cx.simulate_mouse_move(away, Some(MouseButton::Left), none);
+    assert!(held(cx), "dragged away");
+    cx.simulate_mouse_up(away, MouseButton::Left, none);
+    assert!(!held(cx), "let go away");
+}
+
+struct Widening {
+    width: Pixels,
+    state: SplitState,
+}
+
+impl Render for Widening {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(self.width).h(px(100.)).child(
+            h_resizable("widening")
+                .with_state(&self.state)
+                .child(
+                    split_panel()
+                        .size(px(240.))
+                        .child(div().size_full().debug_selector(|| "sidebar".into())),
+                )
+                .child(split_panel().child(div().size_full())),
+        )
+    }
+}
+
+/// A split whose state the caller holds settles on a new length without
+/// waiting for the next input: the frame after the change draws what the
+/// next one would.
+#[gpui::test]
+fn a_held_split_settles_on_the_same_frame(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (view, cx) = cx.add_window_view(|_, cx| Widening {
+        width: px(800.),
+        state: SplitState::new(cx),
+    });
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        window.draw(cx).clear(cx);
+    });
+    view.update(cx, |view, cx| {
+        view.width = px(1200.);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let settled = cx.debug_bounds("sidebar").expect("drawn").size.width;
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let next = cx.debug_bounds("sidebar").expect("drawn").size.width;
+    assert_eq!(next, settled, "a settling frame is still owed");
+}

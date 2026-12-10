@@ -633,12 +633,11 @@ impl Render for TerminalPanel {
             // rather than a plate laid on it.
             .v_flex()
             .overflow_hidden()
-            // Tracked here because this panel is mounted bare. A `TabPanel` calls
-            // `track_focus` on the panel it holds, which is what normally puts
-            // that handle in the focus tree; without a tab group nothing does,
-            // and `contains_focused` would answer "no" however deep in the grid
-            // the caret is -- silently pointing the three-state panel keymap and
-            // every "which panel is this" question at some other panel.
+            // Tracked here as well as by the dock's frame around the panel:
+            // without it `contains_focused` would answer "no" however deep in
+            // the grid the caret is -- silently pointing the three-state panel
+            // keymap and every "which panel is this" question at some other
+            // panel.
             .track_focus(&self.focus_handle)
             .key_context("Terminal")
             .child(self.body(window, cx))

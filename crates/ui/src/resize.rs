@@ -74,9 +74,10 @@ pub struct Split {
 }
 
 impl Split {
-    /// Its dividers' held lines drawn `inset` along from their bands' lines.
-    pub(crate) fn seam_inset(mut self, inset: impl Into<gpui::DefiniteLength>) -> Self {
-        self.inset = inset.into();
+    /// Its panels' boxes stand a region gap after each divider, so a held
+    /// line is drawn down the middle of that gap.
+    pub(crate) fn between_regions(mut self) -> Self {
+        self.inset = (crate::tokens::REGION_GAP / 2.).into();
         self
     }
 
@@ -330,7 +331,7 @@ impl SplitPanel {
             .children(children)
             .when(ix > 0, |panel| {
                 let sizes = sizes.clone();
-                let handle = Handle::new(("resizable-handle", ix - 1), axis).line_inset(inset);
+                let handle = Handle::new(("resizable-handle", ix - 1), axis).held_line_at(inset);
                 panel.child(handle.on_drag(Dragging, move |drag, _, _, cx| {
                     cx.stop_propagation();
                     sizes.update(cx, |sizes, _| sizes.resizing = Some(ix - 1));

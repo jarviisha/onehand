@@ -89,8 +89,8 @@ impl Shell {
     /// How wide the rail is right now, as the split has it.
     ///
     /// The saved width is only ever the answer when the live one cannot be:
-    /// the split seeds every panel at its own floor before the first prepaint
-    /// measures anything, so a size outside the range the rail could have been
+    /// before the first prepaint measures anything the split holds no size
+    /// for the rail, so a size outside the range the rail could have been
     /// dragged to is that gap rather than a width the user chose.
     ///
     /// Read when a drag ends, as the width the person now wants; a drag never
