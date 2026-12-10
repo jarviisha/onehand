@@ -2,7 +2,7 @@
 
 use super::model::Item;
 use super::row::{
-    SessionDrag, covered_tip, covering, ellipsize, faded, hover_fill, key_ring, labelled,
+    SessionDrag, covered_tip, covering, ellipsize, faded, hover_fill, keeps_press, key_ring,
     menu_button, meta_control, on_hover, row_control, row_inks, row_surfaces,
 };
 use crate::chat::pane::SessionSignal;
@@ -384,9 +384,8 @@ pub(super) fn session_row(
                 .child(on_hover(
                     &group,
                     mark.shown || mark.at,
-                    labelled(
+                    keeps_press(
                         ("session-menu-name", uid),
-                        "Session actions",
                         menu_button(
                             row_control(("session-menu", uid), Icon::Ellipsis, cx),
                             "What can be done with this session",
@@ -504,9 +503,8 @@ fn actions(
         .when(!keyed, |d| d.invisible())
         .group_hover(group.clone(), move |s| s.visible().bg(hovered))
         .when(signal == Some(SessionSignal::Busy) && item.in_turn, |d| {
-            d.child(labelled(
+            d.child(keeps_press(
                 ("session-stop-name", uid),
-                "Stop the turn",
                 button(
                     "session-stop",
                     onehand_ui::glyph(onehand_ui::Icon::Square),
@@ -519,9 +517,8 @@ fn actions(
             ))
         })
         .when(resend, |d| {
-            d.child(labelled(
+            d.child(keeps_press(
                 ("session-again-name", uid),
-                RESEND,
                 button("session-again", onehand_ui::glyph(Icon::Redo), RESEND, cx).on_click(
                     cx.listener(move |shell: &mut Shell, _, _, cx| {
                         shell.resend_last_prompt(uid, cx);
@@ -529,9 +526,8 @@ fn actions(
                 ),
             ))
         })
-        .child(labelled(
+        .child(keeps_press(
             ("session-close-name", uid),
-            "Close the session",
             button(
                 "session-close",
                 onehand_ui::glyph(onehand_ui::Icon::Archive),

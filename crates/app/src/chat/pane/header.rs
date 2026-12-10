@@ -310,9 +310,8 @@ impl ChatPane {
     /// whatever width the name happened to be that frame -- and the name is
     /// free to give way: it truncates while the mark is `flex_none`, so
     /// narrowing the panel shortens the name and never takes the control.
-    /// The mark also carries a tooltip, which the name-as-button never could:
-    /// the library builds a button's accessible name from `label` alone, and
-    /// the name had to be a child to ellipsize at all.
+    /// The mark also carries a tooltip, which the name-as-button, a child so it
+    /// could ellipsize at all, never carried.
     ///
     /// **The project page gets the same control**, naming the project instead
     /// and holding what is done to a project. Same shape on purpose: on that

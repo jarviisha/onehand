@@ -4,8 +4,8 @@
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
+    div,
 };
 use onehand_core::task::work::list::{Filters, Listed};
 use onehand_ui::Icon;
@@ -165,23 +165,14 @@ impl IssuesView {
             .h_flex()
             .items_center()
             .gap_2()
-            // Named for assistive technology in a box of its own: the
-            // library's button takes a name only from a text label.
             .child(
-                div()
-                    .id("issues-page-refresh-named")
+                action("issues-page-refresh")
                     .flex_none()
-                    .aria_label("Refresh")
-                    .child(
-                        action("issues-page-refresh")
-                            .short_icon()
-                            .quiet_icon(false, cx)
-                            .icon(onehand_ui::glyph(Icon::RefreshCw))
-                            .named("Read the issues again")
-                            .on_click(
-                                cx.listener(|view, _: &ClickEvent, _, cx| view.mark_stale(cx)),
-                            ),
-                    ),
+                    .short_icon()
+                    .quiet_icon(false, cx)
+                    .icon(onehand_ui::glyph(Icon::RefreshCw))
+                    .named("Read the issues again")
+                    .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.mark_stale(cx))),
             )
             .child(
                 action("issues-page-new")
