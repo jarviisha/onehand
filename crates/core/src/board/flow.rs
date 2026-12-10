@@ -54,8 +54,9 @@ pub(crate) fn look(
 ) -> Decided {
     let mut room = room;
     let open = |issue: u64| issues.get(issue).is_some_and(|i| i.open());
-    let workable =
-        |issue: u64| (issues.get(issue)).is_some_and(|i| i.open() && issues.workable(i, forge));
+    // An issue no task works starts only once a person accepted it.
+    let admissible =
+        |issue: u64| (issues.get(issue)).is_some_and(|i| issues.workable(i, forge) && i.accepted());
     let mut board = board.clone();
     board.backlog.retain(|e| e.task.is_some() || open(e.issue));
     for column in &mut board.columns {
@@ -91,7 +92,7 @@ pub(crate) fn look(
                 if !usable(workflow) || !room.fits(workflow) {
                     break;
                 }
-                if entry.task.is_none() && !workable(entry.issue) {
+                if entry.task.is_none() && !admissible(entry.issue) {
                     continue;
                 }
                 room.take(workflow);
@@ -115,7 +116,7 @@ pub(crate) fn look(
             if !room.fits(workflow) {
                 break;
             }
-            if entry.task.is_none() && !workable(entry.issue) {
+            if entry.task.is_none() && !admissible(entry.issue) {
                 continue;
             }
             room.take(workflow);

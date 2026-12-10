@@ -17,17 +17,17 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-type Told = Rc<RefCell<Vec<IssuesEvent>>>;
+pub(crate) type Told = Rc<RefCell<Vec<IssuesEvent>>>;
 
-struct Rig {
-    view: Entity<IssuesView>,
-    project: PathBuf,
-    told: Told,
+pub(crate) struct Rig {
+    pub(crate) view: Entity<IssuesView>,
+    pub(crate) project: PathBuf,
+    pub(crate) told: Told,
 }
 
-const TWO_OPEN: &str = r#"{"next": 3, "issues": [
+pub(crate) const TWO_OPEN: &str = r#"{"next": 3, "issues": [
     {"number": 1, "title": "one"}, {"number": 2, "title": "two"}]}"#;
-const FIRST_CLOSED: &str = r#"{"next": 3, "issues": [
+pub(crate) const FIRST_CLOSED: &str = r#"{"next": 3, "issues": [
     {"number": 1, "title": "one", "open": false}, {"number": 2, "title": "two"}]}"#;
 
 fn on(worked: Worked) -> OnIssue {
@@ -50,15 +50,16 @@ fn rig(
 }
 
 /// A board holding `issues`, read.
-fn board_of(issues: &[u64]) -> Option<OnBoard> {
+pub(crate) fn board_of(issues: &[u64]) -> Option<OnBoard> {
     Some(OnBoard {
         issues: issues.iter().copied().collect(),
+        unqueued: Default::default(),
         refused: None,
     })
 }
 
 /// [`rig`], its project's board holding `board` when it has one.
-fn rig_on(
+pub(crate) fn rig_on(
     name: &str,
     issues: &str,
     work: ByNumber,
@@ -143,6 +144,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             tab: IssueTab::Description,
             nav: None,
             board: view.board_offer(&rig.project, number, cx),
+            queue: None,
         }
     })
 }
@@ -441,6 +443,7 @@ fn pressing_add_to_board_tells_the_shell_which_issue(cx: &mut TestAppContext) {
 fn a_board_that_cannot_be_read_refuses_add_to_board_saying_why(cx: &mut TestAppContext) {
     let board = Some(OnBoard {
         issues: Default::default(),
+        unqueued: Default::default(),
         refused: Some("Its board cannot be read: bad".into()),
     });
     let rig = rig_on("unread-board", TWO_OPEN, ByNumber::new(), board, &[], cx);

@@ -55,7 +55,8 @@ fn write_of(fx: Vec<Effect>) -> Box<BoardWrite> {
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
-            | Effect::Held { .. } => None,
+            | Effect::Held { .. }
+            | Effect::Accept { .. } => None,
         })
         .expect("a write")
 }
@@ -189,7 +190,8 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
-        | Effect::Held { .. } => false,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => false,
     });
     let said = fx.iter().any(|e| match e {
         Effect::Signal(Signal::SaveFailed { id: of, why }) => *of == id() && why == "disk full",
@@ -202,7 +204,8 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
-        | Effect::Held { .. } => false,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => false,
     });
     assert!(changed && said);
 }
@@ -222,7 +225,8 @@ fn set_team_waits_then_writes_once() {
                 | Effect::Start { .. }
                 | Effect::NextRun { .. }
                 | Effect::EnteredDone { .. }
-                | Effect::Held { .. } => None,
+                | Effect::Held { .. }
+                | Effect::Accept { .. } => None,
             })
             .expect("a wait")
     };
@@ -281,7 +285,8 @@ fn a_change_says_changed() {
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
-        | Effect::Held { .. } => false,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => false,
     }));
 }
 
@@ -335,7 +340,8 @@ fn reads(fx: &[Effect]) -> bool {
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
-        | Effect::Held { .. } => false,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => false,
     })
 }
 

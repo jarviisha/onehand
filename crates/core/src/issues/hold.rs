@@ -112,6 +112,24 @@ impl LocalIssue {
 }
 
 impl Issues {
+    /// Issue `number` admitted to run by `by` at `now`, then taken as
+    /// [`Self::take`] takes it: see [`super::drive::Change::Admit`]. Held by
+    /// `by`'s own task, it is that task's again; unheld, with `require_ready`
+    /// it must be *Ready*, or *In progress* after a start that failed.
+    pub(super) fn admit(
+        &mut self,
+        number: u64,
+        by: Holder,
+        require_ready: bool,
+        now: u64,
+    ) -> Result<Applied, String> {
+        let issue = self.find_mut(number)?;
+        if issue.open && issue.held.is_none() && require_ready && !issue.accepted() {
+            return Err(format!("#{number} is not accepted to run"));
+        }
+        self.take(number, by, now)
+    }
+
     /// Issue `number` taken by `by` at `now`: see [`super::drive::Change::Take`].
     pub(super) fn take(&mut self, number: u64, by: Holder, now: u64) -> Result<Applied, String> {
         let issue = self.find_mut(number)?;

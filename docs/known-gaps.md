@@ -195,6 +195,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   overwritten** (`holds::back_to_last_run`).
 - **A task pushed out of the history cap while holding its issue lets go only at the next boot**
   (`link::owed_at_boot`); *Hand on* frees it sooner.
+- **A board start's hold, left by a crash and a restart in the same second, stays until the next
+  boot** (`link::owed_at_boot` frees only a hold older than the boot).
 - **A run taken over before its agent named its conversation leaves a hold nothing names**, until
   a person uses *Hand on*.
 - **No Agent or Command columns.** A column is a person's or runs a saved workflow; no one-step

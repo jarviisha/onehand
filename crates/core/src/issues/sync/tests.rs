@@ -479,8 +479,8 @@ fn a_conflict_settled_with_theirs_keeps_the_state_marked_here() {
     let root = Path::new("/");
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
-    let in_progress = State::Open(OpenAs::InProgress);
-    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, false, 2))
+    let in_review = State::Open(OpenAs::InReview);
+    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_review, false, 2))
         .unwrap();
 
     edit(&file, 1, "mine");
@@ -489,11 +489,8 @@ fn a_conflict_settled_with_theirs_keeps_the_state_marked_here() {
     crate::issues::update_blocking(&file, |issues| issues.resolve(1, false, 4)).unwrap();
     let kept = load(&file);
     let issue = kept.get(1).unwrap();
-    assert_eq!(
-        (issue.title.as_str(), issue.state()),
-        ("theirs", in_progress)
-    );
+    assert_eq!((issue.title.as_str(), issue.state()), ("theirs", in_review));
     sync_blocking(&file, root, &forge, 5).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
+    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }

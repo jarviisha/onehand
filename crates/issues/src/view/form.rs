@@ -1,6 +1,7 @@
 //! The form a new issue or an edit is written in, and how it is drawn.
 
 use super::IssuesView;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
@@ -138,7 +139,9 @@ impl IssuesView {
         }
     }
 
-    pub(super) fn save_form(&mut self, cx: &mut Context<Self>) {
+    /// Save the form; a new issue then `queue`d to run, as the form says it,
+    /// asked in `window`.
+    pub(super) fn save_form(&mut self, queue: bool, window: &Window, cx: &mut Context<Self>) {
         let Some(form) = self.state_mut().and_then(|state| state.form.as_ref()) else {
             return;
         };
@@ -148,11 +151,13 @@ impl IssuesView {
             body: form.body.value(cx).to_string(),
             labels: issues::parse_labels(&form.labels.value(cx)),
         };
+        let seen = (draft.title.clone(), draft.body.clone());
         let change = match editing {
             Some(number) => Change::Edit { number, draft },
             None => Change::Create(draft),
         };
-        self.change(change, cx);
+        let queue = queue.then(|| (seen, window.window_handle()));
+        self.change_then(change, queue, cx);
     }
 }
 
@@ -194,6 +199,7 @@ pub(super) fn form_view(
     project: Option<SharedString>,
     templates: &[IssueTemplate],
     writing: bool,
+    queue: Option<Result<(), String>>,
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let muted = cx.palette().muted_foreground;
@@ -260,6 +266,27 @@ pub(super) fn form_view(
                         .label("Cancel")
                         .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.cancel_form(cx))),
                 )
+                .when_some(queue.filter(|_| form.editing.is_none()), |row, queue| {
+                    // The draft's problem first: the board's is no use until
+                    // there is an issue to queue.
+                    let refused = problem
+                        .map(SharedString::from)
+                        .or(queue.err().map(Into::into));
+                    row.child(
+                        action("issue-form-save-queue")
+                            .short()
+                            .secondary()
+                            .loading(writing)
+                            .label("Create and queue")
+                            .tooltip(
+                                "Create it, then put it in To do on the board, accepted to run",
+                            )
+                            .refuses(refused)
+                            .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
+                                view.save_form(true, window, cx)
+                            })),
+                    )
+                })
                 .child(
                     action("issue-form-save")
                         .short()
@@ -270,7 +297,9 @@ pub(super) fn form_view(
                             None => "Create issue",
                         })
                         .refuses(problem)
-                        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.save_form(cx))),
+                        .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
+                            view.save_form(false, window, cx)
+                        })),
                 ),
         )
         .into_any_element()

@@ -168,6 +168,7 @@ impl BoardDrive {
                         task: fresh,
                         template,
                         column: column.name.clone(),
+                        by_person: false,
                     }
                 }
                 flow::Begin::Next { task, .. } => {

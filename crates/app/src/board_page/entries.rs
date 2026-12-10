@@ -29,6 +29,10 @@ pub(super) struct EntryDrag {
 /// What an empty Backlog says.
 const BACKLOG_EMPTY: &str = "No issues yet";
 
+/// Why an issue is not accepted to run, and why its *Queue* refuses, when
+/// it does: as its issues were last read.
+type NotAccepted = (&'static str, Option<&'static str>);
+
 impl BoardPage {
     /// Every column, left to right: the Backlog, the board's own, Done.
     pub(super) fn columns(
@@ -47,6 +51,8 @@ impl BoardPage {
         let kept = self.issues.as_ref().map(|(_, held)| held.kept(cx));
         // Unread, the titles wait and *Add issue…* refuses saying why; the
         // page's foot says how the read stands.
+        // Why each issue on a column is not accepted to run, when it is not.
+        let mut unaccepted = std::collections::HashMap::<u64, NotAccepted>::new();
         let (titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
@@ -57,6 +63,12 @@ impl BoardPage {
                     .chain(board.columns.iter().flat_map(|c| c.entries.iter()))
                     .chain(board.done())
                     .filter_map(|e| Some((e.issue, issues.get(e.issue)?.title().to_string())))
+                    .collect();
+                unaccepted = (board.columns.iter().flat_map(|c| c.entries.iter()))
+                    .filter_map(|e| {
+                        let issue = issues.get(e.issue)?;
+                        Some((e.issue, (issue.not_accepted()?, issue.queue_refused())))
+                    })
                     .collect();
                 (titles, Ok(super::add::picks(issues, *forge, board)))
             }
@@ -92,7 +104,8 @@ impl BoardPage {
                 .map(|entry| {
                     let title = title_of(entry.issue);
                     let start = start.clone();
-                    self.entry_row(id, board, &col.id, entry, &view, title, now, start, cx)
+                    let why = unaccepted.get(&entry.issue).copied();
+                    self.entry_row(id, board, &col.id, entry, &view, title, now, start, why, cx)
                 })
                 .collect();
             let key = ColumnKey::Board(col.id.clone());
@@ -257,25 +270,25 @@ impl BoardPage {
         title: String,
         now: u64,
         start: Option<String>,
+        not_accepted: Option<NotAccepted>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let issue = entry.issue;
         let task = entry.task.as_deref();
         let row = task.and_then(|t| view.rows.get(t)).cloned();
-        let facts = crate::board::entry_facts(id, entry, start, cx);
+        let facts = onehand_core::board::line::Facts {
+            not_accepted: not_accepted.map(|(why, _)| why.to_string()),
+            ..crate::board::entry_facts(id, entry, start, cx)
+        };
         let (working, starting) = (facts.working, facts.starting);
-        let (line, act) = onehand_core::board::line::line(
-            board,
-            issue,
-            facts.run_here,
-            working,
-            starting,
-            facts.start.as_deref(),
-        );
+        let (line, act) = onehand_core::board::line::line(board, issue, &facts);
         let standing = Standing {
             working,
             starting,
             start: facts.start,
+            queue: not_accepted
+                .and_then(|(_, refused)| refused)
+                .map(str::to_string),
         };
         let offered = offers(board, issue, act.as_ref(), &standing);
         let page = cx.entity().downgrade();
@@ -289,7 +302,8 @@ impl BoardPage {
             | Line::DoneHere
             | Line::WaitingForRoom(_)
             | Line::DidNotStart
-            | Line::CannotStart(_) => Some(line.words()),
+            | Line::CannotStart(_)
+            | Line::NotAccepted(_) => Some(line.words()),
         };
         // A row whose task works stays where it is; any other drags, and
         // every row takes a dragged issue in just before itself.
@@ -331,7 +345,8 @@ impl BoardPage {
             | Line::WaitingForTeam
             | Line::Starting
             | Line::DoneHere
-            | Line::WaitingForRoom(_) => onehand_ui::LineInk::Facts,
+            | Line::WaitingForRoom(_)
+            | Line::NotAccepted(_) => onehand_ui::LineInk::Facts,
         };
         match row {
             Some(row) => {
@@ -416,17 +431,18 @@ impl BoardPage {
 /// Whether `offer` is what an entry's waiting `act` offers.
 fn is_act(offer: &Offer, act: &EntryAct) -> bool {
     match (offer, act) {
-        (Offer::Start, EntryAct::Start) => true,
+        (Offer::Start, EntryAct::Start) | (Offer::Queue, EntryAct::Queue) => true,
         (Offer::MoveTo { column, .. }, EntryAct::MoveTo(to)) => column == to,
         (
             Offer::ShowIssue
             | Offer::Start
+            | Offer::Queue
             | Offer::MoveTo { .. }
             | Offer::Up
             | Offer::Down
             | Offer::Back
             | Offer::Remove,
-            EntryAct::Start | EntryAct::MoveTo(_),
+            EntryAct::Start | EntryAct::Queue | EntryAct::MoveTo(_),
         ) => false,
     }
 }
@@ -451,6 +467,7 @@ fn row_acts(
                 Offer::Remove => act.danger(),
                 Offer::ShowIssue
                 | Offer::Start
+                | Offer::Queue
                 | Offer::MoveTo { .. }
                 | Offer::Up
                 | Offer::Down
@@ -484,6 +501,10 @@ pub(super) fn press(
         Offer::Start => {
             Rc::new(move |_, window, cx| crate::board::start_on_press(&id, issue, window, cx))
         }
+        // Accepted as the board shows it: the read the row's title is from.
+        Offer::Queue => {
+            Rc::new(move |_, window, cx| crate::board::queue(&id, issue, None, false, window, cx))
+        }
         Offer::MoveTo { column, .. } => place(&id, issue, column.clone(), None),
         Offer::Up | Offer::Down => {
             let column = board.at(issue).map(|(at, _)| &board.columns[at]);
@@ -495,6 +516,7 @@ pub(super) fn press(
                 Offer::Up => place_at.checked_sub(1).map(|i| entries[i].issue),
                 Offer::ShowIssue
                 | Offer::Start
+                | Offer::Queue
                 | Offer::MoveTo { .. }
                 | Offer::Back
                 | Offer::Remove

@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod actions;
+mod choose;
 mod detail;
 mod file;
 mod form;
@@ -217,6 +218,9 @@ pub(crate) struct IssuesView {
     asked: HashMap<(PathBuf, u64), file::Asked>,
     /// The issue this view asked to send to its forge, whose failure it says.
     publish_asked: Option<(PathBuf, u64)>,
+    /// The issues chosen to queue while the list is choosing; none while it
+    /// is not.
+    chosen: Option<choose::Chosen>,
 }
 
 /// One project's issues file, shared with every other view of it, and what
@@ -300,6 +304,7 @@ impl IssuesView {
             issue_tab: detail::IssueTab::default(),
             asked: HashMap::new(),
             publish_asked: None,
+            chosen: None,
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
             file_rows: detail::file_rows(cx),
@@ -692,7 +697,12 @@ impl IssuesView {
         if let Some(form) = &state.form {
             let project = self.page.as_ref().and_then(|page| page.label_of(root));
             let templates = state.file.read(cx).templates.clone();
-            return form_view(form, project, &templates, state.writing, cx);
+            // A new issue may be queued as it is made while its project has a
+            // board, refused while that board cannot be read.
+            let queue = (self.files.get(root))
+                .and_then(|kept| (self.board_of)(&kept.file, cx))
+                .map(|board| board.refused.map_or(Ok(()), Err));
+            return form_view(form, project, &templates, state.writing, queue, cx);
         }
         let Some(issue) = state.selected.and_then(|n| issues.get(n)).cloned() else {
             return hint("Pick an issue, or start a new one", cx);
@@ -733,6 +743,7 @@ impl IssuesView {
             tab: self.issue_tab,
             nav,
             board: self.board_offer(root, issue.number(), cx),
+            queue: self.queue_offer(root, &issue, cx),
         };
         issue_view(root, &issue, body, publish_to, doing, window, cx)
     }

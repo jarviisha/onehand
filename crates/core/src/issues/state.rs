@@ -125,6 +125,48 @@ impl LocalIssue {
         }
     }
 
+    /// Whether a person accepted it to run and no work holds it: open, at
+    /// *Ready*, or at *In progress* after a start that failed.
+    pub fn accepted(&self) -> bool {
+        let at = matches!(
+            self.state(),
+            State::Open(OpenAs::Ready | OpenAs::InProgress)
+        );
+        at && self.held.is_none()
+    }
+
+    /// Why a board would not start it, if it would not: the words a row says
+    /// after *Not accepted:*. None for one accepted, or closed.
+    pub fn not_accepted(&self) -> Option<&'static str> {
+        if !self.open || self.accepted() {
+            return None;
+        }
+        if self.held.is_some() {
+            return Some(NOT_ACCEPTED_HELD);
+        }
+        let changed = (self.notes.last()).is_some_and(|note| note.text.ends_with(UNACCEPTED));
+        match self.state() {
+            State::Open(OpenAs::New) if changed => Some(NOT_ACCEPTED_CHANGED),
+            State::Open(OpenAs::New) => Some("Queue to run"),
+            State::Open(OpenAs::InReview) => Some("in review"),
+            State::Open(OpenAs::Ready | OpenAs::InProgress) | State::Closed(_) => None,
+        }
+    }
+
+    /// Why a person's *Queue* would be refused by the issue itself: closed,
+    /// held by other work, or in review.
+    pub fn queue_refused(&self) -> Option<&'static str> {
+        if !self.open {
+            Some("It is closed")
+        } else if self.held.is_some() {
+            Some("It is being worked")
+        } else if self.state() == State::Open(OpenAs::InReview) {
+            Some("It is in review")
+        } else {
+            None
+        }
+    }
+
     /// Whether it stands at the open state `only`, or anywhere when none is
     /// named: what a list narrowed to one open state keeps.
     pub fn in_open_state(&self, only: Option<OpenAs>) -> bool {
@@ -253,6 +295,67 @@ impl Issues {
         true
     }
 }
+
+impl Issues {
+    /// Issue `number` accepted to run as a person saw it, `seen` its title
+    /// and body if they are known: *New* goes to *Ready*. Refused while it is
+    /// closed, held, in review, or says something other than `seen` now; one
+    /// at *Ready* or after a start that failed (*In progress*, unheld)
+    /// already is.
+    pub(crate) fn accept(
+        &mut self,
+        number: u64,
+        seen: Option<(String, String)>,
+        now: u64,
+    ) -> Result<super::drive::Applied, String> {
+        let issue = self.find_mut(number)?;
+        if !issue.open {
+            return Err(format!("#{number} is closed"));
+        }
+        // A task's hold took it to run, a board's own start among them, so
+        // an accept landing after that start has nothing to do; a session's
+        // is other work.
+        match issue.held.as_ref().map(|hold| &hold.by) {
+            Some(super::Holder::Task { .. }) => return Ok(super::drive::Applied::Already(number)),
+            Some(super::Holder::Session { .. }) => return Err(NOT_ACCEPTED_HELD.to_string()),
+            None => {}
+        }
+        let text = |title: String, body: String| {
+            let said = super::Snapshot {
+                title,
+                body,
+                ..super::Snapshot::default()
+            }
+            .normalized();
+            (said.title, said.body)
+        };
+        let stands = text(issue.title.clone(), issue.body.clone());
+        if seen.is_some_and(|(title, body)| stands != text(title, body)) {
+            return Err(NOT_ACCEPTED_CHANGED.to_string());
+        }
+        match issue.state() {
+            State::Open(OpenAs::New) => {
+                issue.mark(State::Open(OpenAs::Ready), "Accepted to run".into(), now);
+                Ok(super::drive::Applied::Named(number))
+            }
+            State::Open(OpenAs::Ready | OpenAs::InProgress) => {
+                Ok(super::drive::Applied::Already(number))
+            }
+            State::Open(OpenAs::InReview) => Err(format!("#{number} is in review")),
+            State::Closed(_) => Err(format!("#{number} is closed")),
+        }
+    }
+}
+
+/// How the note that takes an issue's acceptance back ends.
+pub(super) const UNACCEPTED: &str = "after it was accepted";
+
+/// Why an issue other work holds is not accepted.
+const NOT_ACCEPTED_HELD: &str = "being worked";
+
+/// Why an issue that says something other than what was queued is not
+/// accepted.
+const NOT_ACCEPTED_CHANGED: &str = "changed since you queued it";
 
 /// Whether issue `number` of `issues` closes by itself, on the forge the
 /// file is kept in step with, so no run of a task closes it.

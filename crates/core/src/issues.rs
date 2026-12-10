@@ -751,7 +751,39 @@ pub fn supervised_brief_blocking(
     number: u64,
 ) -> Result<crate::workflow::Brief, String> {
     let file = file.ok_or("that folder's project keeps no issues here")?;
-    let kept = load_blocking(&file)?;
+    brief_of(&load_blocking(&file)?, forge, number)
+}
+
+/// [`supervised_brief_blocking`], the issue admitted to run by `by` and taken
+/// in the same write: with `require_ready`, refused unless a person accepted
+/// it. The brief says what was admitted, read under that write's lock.
+pub fn admitted_brief_blocking(
+    file: Option<PathBuf>,
+    forge: Option<&'static dyn crate::connector::Connector>,
+    number: u64,
+    by: Holder,
+    require_ready: bool,
+) -> Result<crate::workflow::Brief, String> {
+    let file = file.ok_or("that folder's project keeps no issues here")?;
+    let (kept, _) = update_blocking(&file, |kept| {
+        brief_of(kept, forge, number)?;
+        let admit = drive::Change::Admit {
+            number,
+            by,
+            require_ready,
+        };
+        admit.apply(kept, now())
+    })?;
+    brief_of(&kept, forge, number)
+}
+
+/// The brief issue `number` of `kept` gives a supervised run, refused when
+/// it cannot be worked.
+fn brief_of(
+    kept: &Issues,
+    forge: Option<&'static dyn crate::connector::Connector>,
+    number: u64,
+) -> Result<crate::workflow::Brief, String> {
     let synced = forge.filter(|forge| kept.in_step_with(forge.name()));
     let issue = kept
         .get(number)

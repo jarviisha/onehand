@@ -54,6 +54,7 @@ The screen to build from for each pattern in UI patterns; it may need migrating 
 | List in a box | `list_box` of `named_row`s, `crates/app/src/tasks_page.rs` |
 | Grid of boxes | `grid_page`, `crates/app/src/workflows_page/grid.rs` |
 | List and detail | `list_detail`; the Markdown mode |
+| Choosing several rows | the Issues list's *Queue several*, `crates/issues/src/view/choose.rs` |
 | Form | `field` in `crates/app/src/settings.rs`; the Workflows form |
 | Dialog | `crates/app/src/dialogs.rs` |
 | Detail | the issue, `crates/issues/src/view/detail.rs` |

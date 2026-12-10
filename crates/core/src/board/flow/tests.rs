@@ -4,7 +4,11 @@ use crate::board::{Entry, MovesOn, Starts, Work};
 use crate::issues::Issues;
 
 fn issues(open: &[u64], closed: &[u64]) -> Issues {
-    let one = |n: &u64, open: bool| format!(r#"{{"number":{n},"title":"t{n}","open":{open}}}"#);
+    // An open one is accepted to run, as a person queued it.
+    let one = |n: &u64, open: bool| {
+        let at = if open { r#","open_as":"ready""# } else { "" };
+        format!(r#"{{"number":{n},"title":"t{n}","open":{open}{at}}}"#)
+    };
     let all: Vec<String> = (open.iter().map(|n| one(n, true)))
         .chain(closed.iter().map(|n| one(n, false)))
         .collect();
@@ -87,6 +91,25 @@ fn a_done_entry_moves_on_by_itself_and_its_next_run_starts() {
     assert_eq!(said(&got.starts), ["next 4 of t at 2"]);
     assert!(got.board.columns[1].entries.is_empty());
     assert_eq!(got.board.columns[2].entries[0].run, None);
+}
+
+/// Acceptance gates only an issue's first start: a task already working it
+/// moves on and runs again whatever the issue reads, In progress or New.
+#[test]
+fn a_task_moves_on_whether_or_not_its_issue_is_accepted() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.columns[1].entries.push(task(4, "t", true));
+    board
+        .columns
+        .push(column("ship", flow("b"), MovesOn::ByItself));
+    for open_as in ["in_progress", "new"] {
+        let read: Issues = serde_json::from_str(&format!(
+            r#"{{"next":99,"issues":[{{"number":4,"title":"t4","open":true,"open_as":"{open_as}"}}]}}"#
+        ))
+        .unwrap();
+        let got = look(&board, &read, None, room(2), &yes, 5);
+        assert_eq!(said(&got.starts), ["next 4 of t at 2"], "{open_as}");
+    }
 }
 
 #[test]
@@ -231,4 +254,20 @@ fn nothing_in_the_backlog_is_ever_started() {
     assert!(got.starts.is_empty(), "{:?}", said(&got.starts));
     assert_eq!(got.board.backlog().len(), 1);
     assert!(got.board.columns.iter().all(|c| c.entries.is_empty()));
+}
+
+/// What a person has not accepted waits in To do, the rest of the board
+/// going on: an entry an earlier build left there, or one whose requirement
+/// changed since.
+#[test]
+fn an_issue_nobody_accepted_waits_in_to_do() {
+    let board = Board::made("a".into(), 2, &[4, 9], 1);
+    let read: Issues = serde_json::from_str(
+        r#"{"next":99,"issues":[{"number":4,"title":"t4","open":true},
+        {"number":9,"title":"t9","open":true,"open_as":"ready"}]}"#,
+    )
+    .unwrap();
+    let got = look(&board, &read, None, room(2), &yes, 5);
+    assert_eq!(said(&got.starts), ["new 9 at 1"]);
+    assert_eq!(got.board.todo(), [4]);
 }

@@ -11,7 +11,7 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::work::ByNumber;
 use onehand_core::task::work::Act;
 use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -23,7 +23,10 @@ pub use view::testing;
 // The issue list's keys, which the app's keymap binds in the `Issues`
 // context the page and the Workbench tab both take: the row above, the row
 // below, and the innermost layer open over the list closed.
-gpui::actions!(issues_page, [IssuesUp, IssuesDown, IssuesClose]);
+gpui::actions!(
+    issues_page,
+    [IssuesUp, IssuesDown, IssuesClose, IssuesChoose]
+);
 
 /// What this mode declares about itself, which is what the panel reads
 /// instead of matching the ID against a list it has to know by heart.
@@ -51,6 +54,19 @@ pub enum IssuesEvent {
     Task { id: String, act: Act },
     /// Put issue `number` of project `root` last in its board's Backlog.
     AddToBoard { root: PathBuf, number: u64 },
+    /// Queue each issue named, by its project's root and its number, to run
+    /// as its title and body say: [`IssuesEvent::Queue`] for each, what
+    /// refuses them said once.
+    QueueAll(Vec<(PathBuf, u64, (String, String))>),
+    /// Queue issue `number` of project `root` to run: last in its board's To
+    /// do, accepted as `seen` (its title and body) says it. `saved` when the
+    /// form that wrote the issue asked, so a refusal says the issue was kept.
+    Queue {
+        root: PathBuf,
+        number: u64,
+        seen: (String, String),
+        saved: bool,
+    },
     /// Ask which workflow to start a task with on issue `number` of project
     /// `root`, called `title`, and start it. `closes_itself` when a forge
     /// closes the issue, so a run that succeeds leaves it in review.
@@ -90,6 +106,8 @@ pub struct OnBoard {
     pub issues: HashSet<u64>,
     /// Why nothing can be added to it, when it cannot be read.
     pub refused: Option<String>,
+    /// Why each issue on it that cannot be queued where it stands cannot.
+    pub unqueued: HashMap<u64, String>,
 }
 
 /// The Issues mode: a view and nothing else.

@@ -68,6 +68,9 @@ pub(super) struct Doing {
     /// *Add to board*, while the issue's project has a board: offered, or
     /// refused for the reason given.
     pub(super) board: Option<Result<(), String>>,
+    /// *Queue*, while the issue's project has a board and the issue is not
+    /// accepted on it: offered, or refused for the reason given.
+    pub(super) queue: Option<Result<(), String>>,
 }
 
 /// The sections an issue's head switches between: what it says, everything

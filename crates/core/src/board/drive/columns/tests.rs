@@ -52,7 +52,8 @@ fn starts(fx: &[Effect]) -> usize {
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
             | Effect::EnteredDone { .. }
-            | Effect::Held { .. } => false,
+            | Effect::Held { .. }
+            | Effect::Accept { .. } => false,
         })
         .count()
 }
@@ -83,7 +84,8 @@ fn land(d: &mut BoardDrive, fx: Vec<Effect>) -> Vec<Effect> {
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
-            | Effect::Held { .. }) => rest.push(other),
+            | Effect::Held { .. }
+            | Effect::Accept { .. }) => rest.push(other),
         }
     }
     rest
@@ -179,7 +181,8 @@ fn place_into_done_is_said_once_read() {
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
-        | Effect::Held { .. } => false,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => false,
     }));
     assert_eq!(d.board(&id()).unwrap().done[0].issue, 4);
     assert_eq!(d.entered[&id()].get(&4), Some(&None), "with no task");
@@ -300,4 +303,141 @@ fn start_refuses_while_its_task_works() {
     let got = d.start(&id(), 4, false, true, vec!["n".into()], Ok(flow));
     assert_eq!(got.err().as_deref(), Some("It is at work: Stop it first"));
     assert_eq!(d.board(&id()).unwrap().columns[1].entries[0].run, None);
+}
+
+fn accepted(fx: &[Effect]) -> Vec<(u64, Option<(String, String)>)> {
+    fx.iter()
+        .filter_map(|e| match e {
+            Effect::Accept { issue, seen, .. } => Some((*issue, seen.clone())),
+            Effect::Write(_)
+            | Effect::Arm { .. }
+            | Effect::Changed(_)
+            | Effect::Signal(_)
+            | Effect::ReadIssues { .. }
+            | Effect::GivePlace { .. }
+            | Effect::Start { .. }
+            | Effect::NextRun { .. }
+            | Effect::EnteredDone { .. }
+            | Effect::Held { .. } => None,
+        })
+        .collect()
+}
+
+#[test]
+fn queueing_puts_an_issue_last_in_to_do_and_accepts_it_as_seen() {
+    let mut board = Board::made("a".into(), 2, &[4], 1);
+    board.backlog.push(Entry {
+        issue: 5,
+        since: 1,
+        ..Entry::default()
+    });
+    board.columns[1].entries.push(Entry {
+        issue: 6,
+        task: Some("t".into()),
+        since: 1,
+        ..Entry::default()
+    });
+    let mut d = drive(board);
+    let seen = Some(("seven".to_string(), "body".to_string()));
+    let fx = d.queue(&id(), 7, Ok(()), seen.clone(), now()).unwrap();
+    assert_eq!(accepted(&fx), [(7, seen)]);
+    let fx = d.queue(&id(), 5, Ok(()), None, now()).unwrap();
+    assert_eq!(accepted(&fx), [(5, None)]);
+    assert_eq!(
+        d.board(&id()).unwrap().todo(),
+        [4, 7, 5],
+        "from the Backlog too"
+    );
+    // Already in To do: accepted where it stands, nothing written.
+    let fx = d.queue(&id(), 4, Ok(()), None, now()).unwrap();
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Write(_))));
+    assert_eq!(accepted(&fx), [(4, None)]);
+    assert_eq!(
+        d.queue(&id(), 6, Ok(()), None, now()).err().as_deref(),
+        Some("It is already past To do")
+    );
+    assert_eq!(
+        (d.queue(&id(), 8, Err("#8 is closed".into()), None, now()))
+            .err()
+            .as_deref(),
+        Some("#8 is closed")
+    );
+}
+
+#[test]
+fn moving_into_to_do_or_a_workflow_column_accepts_and_into_done_does_not() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.backlog.push(Entry {
+        issue: 5,
+        since: 1,
+        ..Entry::default()
+    });
+    let mut d = drive(board);
+    let fx = d.place(&id(), 5, Some("todo"), None, false, now()).unwrap();
+    assert_eq!(accepted(&fx), [(5, None)]);
+    let fx = d.place(&id(), 5, Some("work"), None, false, now()).unwrap();
+    assert_eq!(accepted(&fx), [(5, None)]);
+    let fx = d.place(&id(), 5, None, None, false, now()).unwrap();
+    assert!(accepted(&fx).is_empty());
+}
+
+/// Whether every accept among `fx` is said when it is refused.
+fn said(fx: &[Effect]) -> Vec<bool> {
+    (fx.iter())
+        .filter_map(|e| match e {
+            Effect::Accept { said, .. } => Some(*said),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Only entering a column accepts, and a move's accept is said nowhere: a
+/// reorder in To do accepts nothing, nor does a task's move, whose issue its
+/// task holds or left in review.
+#[test]
+fn a_reorder_or_a_tasks_move_accepts_nothing() {
+    let mut board = Board::made("a".into(), 2, &[4, 9], 1);
+    board.columns[1].entries.push(Entry {
+        issue: 6,
+        task: Some("t".into()),
+        done: true,
+        since: 1,
+        ..Entry::default()
+    });
+    let mut d = drive(board);
+    let fx = d
+        .place(&id(), 9, Some("todo"), Some(4), false, now())
+        .unwrap();
+    assert!(accepted(&fx).is_empty(), "a reorder");
+    let fx = d.place(&id(), 6, Some("todo"), None, false, now()).unwrap();
+    assert!(accepted(&fx).is_empty(), "a task's move");
+    let fx = d.place(&id(), 4, Some("work"), None, false, now()).unwrap();
+    assert_eq!(said(&fx), [false], "a move's accept is quiet");
+    let fx = d.queue(&id(), 7, Ok(()), None, now()).unwrap();
+    assert_eq!(said(&fx), [true], "a queue's is said");
+}
+
+/// An issue waiting with no task in a workflow column is accepted where it
+/// stands; one in Done is refused.
+#[test]
+fn queueing_accepts_in_place_where_it_waits_and_refuses_in_done() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.columns[1].entries.push(Entry {
+        issue: 5,
+        since: 1,
+        ..Entry::default()
+    });
+    board.done.push(Entry {
+        issue: 8,
+        since: 1,
+        ..Entry::default()
+    });
+    let mut d = drive(board);
+    let fx = d.queue(&id(), 5, Ok(()), None, now()).unwrap();
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Write(_))));
+    assert_eq!(accepted(&fx), [(5, None)]);
+    assert_eq!(
+        d.queue(&id(), 8, Ok(()), None, now()).err().as_deref(),
+        Some("It is already done on the board")
+    );
 }

@@ -3,9 +3,10 @@
 //! it takes what was written and syncs it.
 
 use super::IssuesView;
-use gpui::Context;
+use crate::IssuesEvent;
+use gpui::{AnyWindowHandle, Context};
 use onehand_core::issues::drive::{Change, Signal, moves_selection};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl IssuesView {
     /// Keep the active project in step with its forge, if it is kept in step
@@ -55,13 +56,23 @@ impl IssuesView {
 
     /// Make a change to the active project's issues and write it, then show
     /// what is now kept — selecting the issue the change names, if any. The
-    /// project's form waits on its *Save* meanwhile.
-    pub(super) fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+    /// project's form waits on its *Save* meanwhile. With `queue`, the issue
+    /// it names is then queued to run as its title and body say, asked in
+    /// the window given, once the write lands.
+    pub(super) fn change_then(
+        &mut self,
+        change: Change,
+        queue: Option<((String, String), AnyWindowHandle)>,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(state) = self.state_mut() {
             state.writing = true;
         }
         cx.notify();
-        self.write(change, true, cx);
+        let key = self.write(change, true, cx);
+        if let Some(asked) = key.and_then(|key| self.asked.get_mut(&key)) {
+            asked.queue = queue;
+        }
     }
 
     /// The whole read-change-write happens off the UI loop in one call, after
@@ -69,18 +80,24 @@ impl IssuesView {
     /// rather than against the copy on screen; on a project kept in step with
     /// its forge it is then synced straight away. What it came to is heard in
     /// [`Self::heard`].
-    fn write(&mut self, change: Change, waited: bool, cx: &mut Context<Self>) {
-        let Some((root, _)) = self.file() else {
-            return;
-        };
-        let Some((file, picked)) = self
+    fn write(
+        &mut self,
+        change: Change,
+        waited: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<(PathBuf, u64)> {
+        let (root, _) = self.file()?;
+        let (file, picked) = self
             .state_mut()
-            .map(|state| (state.file.clone(), state.selected))
-        else {
-            return;
-        };
+            .map(|state| (state.file.clone(), state.selected))?;
         let of = file.update(cx, |file, cx| file.write(change, cx));
-        self.asked.insert((root, of), Asked { waited, picked });
+        let asked = Asked {
+            waited,
+            picked,
+            queue: None,
+        };
+        self.asked.insert((root.clone(), of), asked);
+        Some((root, of))
     }
 
     /// What `root`'s file said.
@@ -119,6 +136,21 @@ impl IssuesView {
                             state.selected = Some(to);
                         }
                         self.status = None;
+                        if let (Some((seen, window)), Some(number)) = (asked.queue, number.issue())
+                        {
+                            let (tell, root) = (self.tell.clone(), root.to_path_buf());
+                            let event = IssuesEvent::Queue {
+                                root,
+                                number,
+                                seen,
+                                saved: true,
+                            };
+                            // Told once this view is no longer being updated:
+                            // the shell reaches back into it.
+                            cx.defer(move |cx| {
+                                let _ = window.update(cx, |_, window, cx| tell(event, window, cx));
+                            });
+                        }
                     }
                     Err(why) => self.failed = Some(("Saving the issue", why.clone())),
                 }
@@ -138,6 +170,8 @@ impl IssuesView {
 pub(super) struct Asked {
     waited: bool,
     picked: Option<u64>,
+    /// What to queue the issue it names as, and the window that asked.
+    queue: Option<((String, String), AnyWindowHandle)>,
 }
 
 #[cfg(test)]

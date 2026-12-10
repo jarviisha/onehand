@@ -13,11 +13,14 @@ impl IssuesView {
     /// One issue: its title, up to two lines of it, over a muted line saying
     /// how it is named, its first label and how many more, and when it last
     /// changed, and a mark while a task works it or waits on a person.
+    /// While the list chooses, `choice` says whether it is chosen and, on an
+    /// open issue, what keeps it from being; a press then chooses it.
     pub(super) fn row(
         &self,
         issue: &LocalIssue,
         selected: bool,
         mark: Option<Mark>,
+        choice: Option<(bool, Result<(), String>)>,
         now: u64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -25,6 +28,7 @@ impl IssuesView {
         let muted = onehand_ui::row_muted(selected, cx);
         let conflicted = issue.link().is_some_and(|l| l.conflict.is_some());
         let working = issue.working_in(&self.live).is_some();
+        let open = issue.open();
         let identity = match issue.reference() {
             Some(reference) => reference.to_string(),
             None => "Draft".to_string(),
@@ -45,13 +49,22 @@ impl IssuesView {
         .part(onehand_core::rel_time(now, issue.updated()), PartInk::Facts)
         .when(conflicted, |row| row.part("decide", PartInk::Warning))
         .when(working, |row| row.part("working", PartInk::Facts))
+        .when_some(choice, |row, (chosen, can)| {
+            row.choice(chosen)
+                .when_some(can.err().filter(|_| open), |row, why| {
+                    row.part(why, PartInk::Reason)
+                })
+        })
         .when_some(mark, |row, mark| {
             row.mark(work_mark(("issue-work-mark", number), mark, muted, cx))
         })
         .picks(std::rc::Rc::new(cx.listener(
             move |view, _: &ClickEvent, window, cx| {
                 window.focus(&view.tab_focus, cx);
-                view.select(number, window, cx)
+                match (view.root.clone()).filter(|_| view.choosing()) {
+                    Some(root) => view.choose(root, number, cx),
+                    None => view.select(number, window, cx),
+                }
             },
         )))
         .into_any_element()

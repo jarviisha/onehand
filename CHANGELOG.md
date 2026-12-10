@@ -200,6 +200,15 @@ minor bump may break any of them.
 - A run coming back from review or a card (Continue, Revise or Extend) waits for a team place
   like a new one, and goes first; in a column with a limit, a run resting on a card gives its place
   up. A new workflow column's limit is twice the team.
+- A board starts an issue only once a person accepted it. *Queue*, on an issue, in the new issue
+  form (*Create and queue*) or on a board row, puts it last in To do and marks it *Ready* as the
+  person saw it; moving it into To do or a workflow column accepts it too. An issue whose title or
+  body changes on its forge after that goes back to *New* and waits, its row saying *Not accepted:
+  changed since you queued it*. A person's *Start* needs no acceptance, and a task already working
+  an issue moves on whatever it reads. An issue an earlier build put in To do, or left waiting for a
+  team place, waits there, *Not accepted: Queue to run*, until it is queued. *Queue several*, on the
+  Issues list and page, chooses many and queues them at once, each row that cannot go saying why.
+  An issue's *Add to board* is now *Add to Backlog*.
 
 ### Hosts
 
