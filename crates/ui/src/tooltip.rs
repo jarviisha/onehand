@@ -5,7 +5,7 @@ use gpui::{
 };
 
 /// A tooltip's words, and the key bound to what it names: built inside
-/// [`crate::tip`], for anything that is not a library control.
+/// [`crate::tip`].
 pub struct Tip {
     words: Words,
     action: Option<Bound>,

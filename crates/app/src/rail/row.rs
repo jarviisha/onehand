@@ -176,9 +176,9 @@ pub(super) fn covering(actions: Stateful<Div>, group: &SharedString) -> Stateful
 /// A tooltip built by `tip` for something row `group`'s hover actions lie
 /// over, drawn as nothing while the pointer is on those actions.
 ///
-/// Under them the pointer is on both: the covered text's tooltip is gpui's
-/// own and an action's is the library's, two kinds that neither replaces the
-/// other, so both stood side by side.
+/// Under them the pointer is on both the covered text and an action, each
+/// with a tooltip of its own; this keeps the text's from standing while the
+/// pointer is on an action.
 pub(super) fn covered_tip(
     group: &SharedString,
     tip: impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static,
