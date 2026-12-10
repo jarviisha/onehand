@@ -84,16 +84,27 @@ impl<'a> Joined<'a> {
         self.give(now, |run, chat| run.extend(at, chat, now))
     }
 
-    /// Extend pressed on a board task at `at` whose team has no place: it
-    /// waits for one.
+    /// Extend pressed on a board task at `at`, out of time, whose team has
+    /// no place: it waits for one.
     pub fn queue_extend(&mut self, at: ApprovalAt, now: Now) -> Out {
-        self.give(now, |run, _| run.queue_extend(at, now))
+        self.give(now, |run, _| {
+            run.queue_return(super::Return::Extend(at), now)
+        })
     }
 
-    /// The extend waiting for a place, given one: extend it.
+    /// Continue pressed on a board task at `at`, its approval, whose team has
+    /// no place: it waits for one.
+    pub fn queue_approve(&mut self, at: ApprovalAt, now: Now) -> Out {
+        self.give(now, |run, _| {
+            run.queue_return(super::Return::Approve(at), now)
+        })
+    }
+
+    /// The Extend or Continue waiting for a place, given one: carry it out.
     pub fn give_place(&mut self, now: Now) -> Out {
-        self.give(now, |run, chat| match run.take_queued_extend() {
-            Some(at) => run.extend(at, chat, now),
+        self.give(now, |run, chat| match run.take_queued_return() {
+            Some(super::Return::Extend(at)) => run.extend(at, chat, now),
+            Some(super::Return::Approve(at)) => run.approve(at, chat, now),
             None => Vec::new(),
         })
     }

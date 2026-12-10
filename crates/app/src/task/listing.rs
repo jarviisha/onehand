@@ -84,7 +84,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
         .map_or_else(String::new, |step| step.label.clone());
     let waits_for_room = working.is_some() && t.drive.waits_for_room(task.id()).is_some();
     let at = match (working, task.ended_said()) {
-        (Some(_), _) if t.extend_asked(task.id()).is_some() => {
+        (Some(_), _) if t.return_asked(task.id()).is_some() => {
             "Waiting for a team place".to_string()
         }
         (Some(_), _) if waits_for_room => format!("Waiting for room at {step}"),
@@ -132,7 +132,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
         stoppable: live.is_some() || t.drive.queue().queued(task.id()),
         stopping: t.stopping(task.id()),
         extendable: live.is_some_and(|d| d.run().awaiting_extend())
-            && t.extend_asked(task.id()).is_none(),
+            && t.return_asked(task.id()).is_none(),
     }
 }
 
@@ -183,7 +183,7 @@ pub(crate) fn board_running(project: &onehand_core::project::ProjectId, cx: &App
 
 /// `project`'s board tasks whose extend waits for a team place, first
 /// asked first.
-pub(crate) fn board_extends_waiting(
+pub(crate) fn board_returns_waiting(
     project: &onehand_core::project::ProjectId,
     cx: &App,
 ) -> Vec<String> {
@@ -191,7 +191,7 @@ pub(crate) fn board_extends_waiting(
         return Vec::new();
     };
     cx.try_global::<Tasks>().map_or(Vec::new(), |t| {
-        onehand_core::board::extends_waiting(t.tasks().iter(), board, &|id| t.extend_asked(id))
+        onehand_core::board::returns_waiting(t.tasks().iter(), board, &|id| t.return_asked(id))
     })
 }
 

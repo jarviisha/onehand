@@ -35,6 +35,20 @@ pub enum Permissions {
 impl Permissions {
     pub const ALL: [Self; 4] = [Self::Manual, Self::AllowEdits, Self::Auto, Self::Bypass];
 
+    /// Where the level stands in [`Self::ALL`], lowest first: onehand's own
+    /// order, not a claim that every agent's modes nest the same way.
+    pub fn rank(self) -> usize {
+        Self::ALL.iter().position(|l| *l == self).unwrap_or(0)
+    }
+
+    /// The level, held at `cap` at most.
+    pub fn capped(self, cap: Option<Self>) -> Self {
+        match cap {
+            Some(cap) if self.rank() > cap.rank() => cap,
+            _ => self,
+        }
+    }
+
     /// What a host offers: its switch is on or off for a folder, so the
     /// folder's cards all wait or are all answered.
     pub const ON_A_HOST: [Self; 2] = [Self::Manual, Self::Bypass];
@@ -192,10 +206,41 @@ impl Chat {
         self.host_answers = !answers;
     }
 
-    /// Set the level, put the agent in its mode, and answer what already
-    /// waits that it answers.
+    /// Hold this session at `cap` at most, and keep its questions for a
+    /// person when `questions_wait`: what a board's session runs under. A
+    /// level above a lowered cap comes down at once, its mode sent and what
+    /// waits judged again at the lower level, so a lowering never answers
+    /// more than before.
+    pub fn set_board(&mut self, cap: Option<Permissions>, questions_wait: bool) {
+        self.questions_wait = questions_wait;
+        let lowered = cap.is_some_and(|cap| self.permissions.rank() > cap.rank());
+        self.cap = cap;
+        if lowered {
+            let level = self.permissions.capped(cap);
+            self.items.push(ChatItem::notice(format!(
+                "The board now allows {}: this session runs at it",
+                level.label()
+            )));
+            self.set_permissions(level);
+        }
+    }
+
+    /// The highest level this session may run at, if it has a ceiling.
+    pub fn cap(&self) -> Option<Permissions> {
+        self.cap
+    }
+
+    /// Whether a raw mode of the agent's own may be put in force: only with
+    /// no ceiling below the top, since onehand cannot rank a mode it does not
+    /// map to a level.
+    pub fn takes_raw_modes(&self) -> bool {
+        self.cap.is_none_or(|cap| cap == Permissions::Bypass)
+    }
+
+    /// Set the level, never above the ceiling, put the agent in its mode, and
+    /// answer what already waits that it answers.
     pub(crate) fn set_permissions(&mut self, level: Permissions) {
-        self.permissions = level;
+        self.permissions = level.capped(self.cap);
         self.send_native();
         for idx in 0..self.items.len() {
             self.answer_alone(idx);
@@ -210,7 +255,13 @@ impl Chat {
 
     /// Step to the next level, wrapping: the level now set.
     pub(crate) fn cycle_permissions(&mut self) -> Permissions {
-        self.set_permissions(self.permissions.next());
+        let next = self.permissions.next();
+        // Past a board's ceiling the chip wraps to the start.
+        let next = match next.capped(self.cap) == next {
+            true => next,
+            false => Permissions::Manual,
+        };
+        self.set_permissions(next);
         self.permissions
     }
 
@@ -376,8 +427,14 @@ impl Chat {
                 return;
             }
         }
-        if let Some(level) = native.level_of(id) {
-            self.permissions = level;
+        match native.level_of(id) {
+            // Within the ceiling: the level in force follows the agent.
+            Some(level) if level.capped(self.cap) == level => self.permissions = level,
+            // Past the ceiling, or a mode onehand cannot rank under one: the
+            // level stays, and its mode is asked for again.
+            Some(_) => self.send_native(),
+            None if !self.takes_raw_modes() => self.send_native(),
+            None => {}
         }
     }
 
@@ -395,7 +452,9 @@ impl Chat {
                 self.answer_permission(idx, &option);
                 true
             }
-            Some(ChatItem::Ask(_)) if self.permissions == Permissions::Bypass => {
+            Some(ChatItem::Ask(_))
+                if self.permissions == Permissions::Bypass && !self.questions_wait =>
+            {
                 // Written into every box that takes words, as a host writes
                 // it; a choice is never picked for the agent.
                 let Some(ask) = self.ask_at_mut(idx) else {

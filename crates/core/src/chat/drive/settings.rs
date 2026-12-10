@@ -30,6 +30,24 @@ impl SessionDrive {
         self.chat.set_answers_cards(answers);
     }
 
+    /// Hold this session under a board's `cap`, its questions always left
+    /// for a person while `questions_wait`: a level above the cap is lowered
+    /// to it at once, and the lower mode sent.
+    pub fn set_board(
+        &mut self,
+        cap: Option<crate::chat::Permissions>,
+        questions_wait: bool,
+    ) -> Vec<Effect> {
+        let before = self.chat.permissions();
+        self.chat.set_board(cap, questions_wait);
+        // Written once lowered: a resume must not bring back the level above.
+        let saved = match self.chat.permissions() == before {
+            true => Vec::new(),
+            false => self.save_meta(),
+        };
+        self.sent(saved)
+    }
+
     /// Put the agent in the modes the permission levels map to.
     pub fn set_native(&mut self, native: Option<&'static crate::config::Native>) {
         self.chat.set_native(native);

@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 mod board_columns;
 mod board_settings;
+pub(crate) use board_settings::CHOOSE_FIRST;
 mod boot;
 mod build_hosts;
 mod carry;
@@ -63,7 +64,7 @@ pub use crate::instance::hold_or_forward;
 pub use boot::{boot, open_or_focus, seed_workspace};
 pub use drafts::{BranchDraft, Draft, WorktreeDraft};
 pub use workflows::WorkflowLauncher;
-pub(crate) use workflows::{brief, first_agent};
+pub(crate) use workflows::{Asked, brief, first_agent};
 
 /// Whether the window may close now; it may ask first and close later itself.
 type CloseGuard = std::rc::Rc<dyn Fn(&mut gpui::Window, &mut gpui::App) -> bool>;
@@ -247,6 +248,9 @@ pub struct Shell {
     /// Why the workflow last picked as a project's board was refused, and
     /// for which project's folder.
     board_refused: Option<(PathBuf, String)>,
+    /// What the runs of a board not yet made may do, chosen before its
+    /// workflow, and for which project's folder.
+    board_level: Option<(PathBuf, onehand_core::chat::Permissions)>,
     /// Which of its pages Settings is showing: on the shell, with the drafts,
     /// so leaving Settings and coming back finds it where it was.
     ///

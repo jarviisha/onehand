@@ -210,6 +210,9 @@ pub(crate) fn start(
     cx: &mut App,
 ) {
     let Start { run, first, pinned } = start;
+    // Capped before the run takes it up: its first picks meet the board's
+    // policy, whatever level the run saved.
+    cap_lane(&task, session, cx);
     // The first session is the lane of the step the run starts at.
     let lane = Lane::at(&run);
     let held = Held {
@@ -298,7 +301,17 @@ pub(crate) fn queue_extend(approval: Approval, cx: &mut App) {
     });
 }
 
-/// Task `task`'s extend, waiting for a place, was given one: it goes on.
+/// Continue pressed on a board task at its approval, as `approval` names it,
+/// whose team has no place: it waits for one.
+pub(crate) fn queue_approve(approval: Approval, cx: &mut App) {
+    let at = approval.at;
+    give(&approval.task, cx, move |run, now| {
+        run.queue_approve(at, now)
+    });
+}
+
+/// Task `task`'s Extend or Continue, waiting for a place, was given one: it
+/// goes on.
 pub(crate) fn give_place(task: &str, cx: &mut App) {
     give(task, cx, |run, now| run.give_place(now));
 }
@@ -563,6 +576,7 @@ fn open_session(id: &str, lane: Lane, agent: String, cx: &mut App) {
             false => NotOpened::Failed,
         });
         let result = opened.map(|(uid, session)| {
+            cap_lane(&task, &session, cx);
             let held = Held {
                 uid,
                 session: session.downgrade(),
@@ -574,6 +588,49 @@ fn open_session(id: &str, lane: Lane, agent: String, cx: &mut App) {
         });
         feed(&task, Input::LaneOpened { lane, result }, cx);
     });
+}
+
+/// The highest level task `id`'s sessions may run at: its board's policy,
+/// while a board holds it; none for any other task.
+pub(crate) fn board_cap(id: &str, cx: &App) -> Option<onehand_core::chat::Permissions> {
+    let task = cx.try_global::<Tasks>()?.task(id)?;
+    let (project, _) = task.board_issue()?;
+    let board = crate::state::Shared::global(cx).boards.board(project)?;
+    board.holds(id).then(|| board.runs_may())
+}
+
+/// Hold `session`, a lane of task `id`, under its board's policy, its
+/// questions left for a person; nothing for a task no board holds.
+pub(super) fn cap_lane(id: &str, session: &Entity<ChatSession>, cx: &mut App) {
+    if let Some(cap) = board_cap(id, cx) {
+        session.update(cx, |session, cx| {
+            session.drive(cx, |chat, _| ((), chat.set_board(Some(cap), true)))
+        });
+    }
+}
+
+/// The policy of project `project`'s board changed: every open session of
+/// the tasks it holds is held under the new one at once.
+pub(crate) fn board_policy_changed(project: &onehand_core::project::ProjectId, cx: &mut App) {
+    let Some(tasks) = cx.try_global::<Tasks>() else {
+        return;
+    };
+    let lanes: Vec<(String, Entity<ChatSession>)> = (tasks.live.iter())
+        .filter(|(id, _)| {
+            (tasks.task(id)).is_some_and(|t| t.board_issue().is_some_and(|(p, _)| p == project))
+        })
+        .flat_map(|(id, driven)| {
+            let held = driven.sessions.values().map(|held| &held.session);
+            let forgot = driven.forgot.iter().map(|(_, session)| session);
+            held.chain(forgot)
+                .filter_map(WeakEntity::upgrade)
+                .map(|session| (id.clone(), session))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    for (id, session) in lanes {
+        cap_lane(&id, &session, cx);
+    }
 }
 
 /// Hold `session`, uid `uid`, as task `id`'s lane `lane` again, as a lane

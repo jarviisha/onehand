@@ -278,9 +278,10 @@ impl Chat {
         self.continued = Some(title);
     }
 
-    /// Take the level a saved conversation answered its cards at.
+    /// Take the level a saved conversation answered its cards at, held
+    /// under the session's ceiling.
     pub(super) fn take_prefs_permissions(&mut self, prefs: &Prefs) {
-        self.permissions = prefs.permissions;
+        self.permissions = prefs.permissions.capped(self.cap);
         self.plan = prefs.plan;
         self.continued = prefs.continued.clone();
     }
@@ -514,7 +515,16 @@ impl Chat {
         let picked = selector.choices.get(choice)?.clone();
         match group {
             PERMISSIONS_SELECTOR => {
-                self.set_permissions(super::Permissions::from_id(&picked.value)?)
+                let asked = super::Permissions::from_id(&picked.value)?;
+                self.set_permissions(asked);
+                // A board's policy holds it lower: said as it is.
+                if self.permissions != asked {
+                    return Some(format!(
+                        "{} → {}: this board allows no more",
+                        selector.name,
+                        self.permissions.label()
+                    ));
+                }
             }
             PLAN_SELECTOR => self.set_plan(picked.value == "on"),
             _ => self.set_config_option(group, &picked.value),

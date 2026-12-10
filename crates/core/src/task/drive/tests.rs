@@ -162,7 +162,11 @@ impl Rig {
     }
 
     fn queue_extend(&mut self, at: ApprovalAt) -> Vec<Effect> {
-        self.call(|drive, _, now| drive.queue_extend(at, now))
+        self.call(|drive, _, now| drive.queue_return(Return::Extend(at), now))
+    }
+
+    fn queue_approve(&mut self, at: ApprovalAt) -> Vec<Effect> {
+        self.call(|drive, _, now| drive.queue_return(Return::Approve(at), now))
     }
 
     /// What the app does to `lane`'s session for what the run asked of it.
@@ -2446,7 +2450,7 @@ fn a_queued_extend_waits_for_a_place_then_carries_on() {
     let at = rig.drive.run().out_of_time_at().unwrap();
     let fx = rig.queue_extend(at.clone());
     assert!(names(&fx).contains(&"Refresh"), "{fx:?}");
-    assert!(rig.drive.queued_extend_at().is_some());
+    assert!(rig.drive.queued_return_at().is_some());
     assert!(!rig.drive.waits_on_person(true));
     assert!(rig.drive.gives_place());
     assert!(
@@ -2454,10 +2458,13 @@ fn a_queued_extend_waits_for_a_place_then_carries_on() {
         "{:?}",
         rig.notes()
     );
-    assert_eq!(rig.drive.take_queued_extend(), Some(at.clone()));
+    assert_eq!(
+        rig.drive.take_queued_return(),
+        Some(Return::Extend(at.clone()))
+    );
     rig.extend(at);
     assert!(rig.submitted());
-    assert!(rig.drive.queued_extend_at().is_none());
+    assert!(rig.drive.queued_return_at().is_none());
     assert!(!rig.drive.gives_place());
 }
 
@@ -2478,7 +2485,7 @@ fn a_stale_queue_extend_is_refused() {
     let mut at = rig.drive.run().out_of_time_at().unwrap();
     at.visit += 7;
     assert!(rig.queue_extend(at).is_empty());
-    assert!(rig.drive.queued_extend_at().is_none());
+    assert!(rig.drive.queued_return_at().is_none());
 }
 
 /// An extend at a limited step whose room went at rest waits for it again,
@@ -2555,10 +2562,10 @@ fn a_second_queue_extend_keeps_the_first_ones_turn() {
     rig.turn_ends("");
     let at = rig.drive.run().out_of_time_at().unwrap();
     rig.queue_extend(at.clone());
-    let asked = rig.drive.queued_extend_at();
+    let asked = rig.drive.queued_return_at();
     rig.now += Duration::from_secs(60);
     assert!(rig.queue_extend(at).is_empty());
-    assert_eq!(rig.drive.queued_extend_at(), asked);
+    assert_eq!(rig.drive.queued_return_at(), asked);
 }
 
 /// Given its place, the run holds it at once, before its extend is done.
@@ -2568,7 +2575,7 @@ fn a_place_given_is_held_at_once() {
     rig.turn_ends("");
     let at = rig.drive.run().out_of_time_at().unwrap();
     rig.queue_extend(at);
-    rig.drive.take_queued_extend();
+    rig.drive.take_queued_return();
     assert!(!rig.drive.gives_place());
 }
 
@@ -2712,4 +2719,230 @@ fn a_run_prompts_once_its_levels_mode_is_answered() {
     rig.on(Input::Appended);
     let fx = rig.on(Input::PicksAnswered);
     assert!(rig.submitted(), "{fx:?}");
+}
+
+/// A run whose setup asks for `permissions`, in a session under a board's
+/// `cap`.
+fn under_cap(
+    permissions: Option<crate::chat::Permissions>,
+    mode: Option<&str>,
+    cap: crate::chat::Permissions,
+    (mut chat, rx): (Chat, RxOf),
+) -> (Rig, Vec<Effect>) {
+    chat.set_board(Some(cap), true);
+    let mut setup = setup(mode);
+    setup.permissions = permissions;
+    let task = Task::new("t1".into(), checkout(), brief(), setup);
+    let mut run = task.runs[0].clone();
+    let first = run.resume(0);
+    Rig::start_run(run, first, (chat, rx))
+}
+
+/// A step asking for more than the board allows runs at what it allows.
+#[test]
+fn a_step_past_the_boards_ceiling_runs_at_the_ceiling() {
+    use crate::chat::Permissions;
+    let (mut rig, _) = under_cap(
+        Some(Permissions::Bypass),
+        None,
+        Permissions::AllowEdits,
+        connected(),
+    );
+    rig.on(Input::Pinned(Ok("c0".into())));
+    let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert_eq!(rig.chat.permissions(), Permissions::AllowEdits, "{fx:?}");
+    assert!(failed(&fx).is_none(), "{fx:?}");
+}
+
+/// A step naming the agent's own mode under a ceiling below Everything fails
+/// as a setting the run cannot keep: onehand cannot judge the mode.
+#[test]
+fn a_raw_mode_under_a_ceiling_fails_the_run() {
+    use crate::chat::Permissions;
+    let (mut rig, _) = under_cap(
+        None,
+        Some("code"),
+        Permissions::Auto,
+        with_modes(&["default", "code"]),
+    );
+    rig.on(Input::Pinned(Ok("c0".into())));
+    let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert!(
+        failed(&fx).is_some_and(|why| why.contains("own mode `code`")),
+        "{fx:?}"
+    );
+    assert!(!rig.submitted());
+    assert!(
+        !rig.chat.pick_waiting(crate::chat::MODE_SELECTOR),
+        "the mode is never sent"
+    );
+}
+
+/// At Everything the agent's own modes run as before.
+#[test]
+fn a_raw_mode_under_an_everything_ceiling_is_set() {
+    use crate::chat::Permissions;
+    let (mut rig, _) = under_cap(
+        None,
+        Some("code"),
+        Permissions::Bypass,
+        with_modes(&["default", "code"]),
+    );
+    rig.on(Input::Pinned(Ok("c0".into())));
+    let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert!(failed(&fx).is_none(), "{fx:?}");
+    assert!(rig.notes().contains(&"Mode code set"), "{fx:?}");
+}
+
+/// A run resumed after its board was lowered meets the lower ceiling: a raw
+/// mode it once ran with fails it, at once.
+#[test]
+fn a_run_resumed_under_a_lowered_ceiling_refuses_its_raw_mode() {
+    let mut run = at_approval().drive.run().clone();
+    run.setup.mode = Some("code".into());
+    let first = run.resume(0);
+    let (mut chat, rx) = with_modes(&["default", "code"]);
+    chat.set_board(Some(crate::chat::Permissions::AllowEdits), true);
+    let (rig, fx) = Rig::start_run(run, first, (chat, rx));
+    let mut all = fx;
+    all.extend(rig.seen.iter().cloned());
+    assert!(
+        failed(&all).is_some_and(|why| why.contains("own mode `code`")),
+        "{all:?}"
+    );
+    assert!(!rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+}
+
+/// A run resumed after its board was lowered runs its steps at the new
+/// ceiling, whatever level it was started with.
+#[test]
+fn a_run_resumed_under_a_lowered_ceiling_runs_at_it() {
+    use crate::chat::Permissions;
+    let mut run = at_approval().drive.run().clone();
+    run.setup.permissions = Some(Permissions::Bypass);
+    let first = run.resume(0);
+    let (mut chat, rx) = connected();
+    chat.set_board(Some(Permissions::Manual), true);
+    let (mut rig, fx) = Rig::start_run(run, first, (chat, rx));
+    if names(&fx).contains(&"Pin") {
+        rig.on(Input::Pinned(Ok("c1".into())));
+    }
+    let at = approval_at(&rig);
+    let fx = rig.approve(at);
+    let fx = rig.until(fx, |rig, _| rig.submitted());
+    assert!(rig.submitted(), "{fx:?}");
+    assert_eq!(rig.chat.permissions(), Permissions::Manual);
+}
+
+/// A run waiting on a person at its approval gives its team place up, said
+/// to its board.
+#[test]
+fn an_approval_gives_its_place_up() {
+    let rig = at_approval();
+    assert!(rig.drive.gives_place());
+    assert!(
+        rig.seen.iter().any(|e| matches!(e, Effect::Rested)),
+        "{:?}",
+        rig.seen
+    );
+    assert!(rig.drive.waits_on_person(true));
+}
+
+/// Continue pressed with no place on the team waits for one, then carries
+/// on; given its place, the run holds it while its answer goes.
+#[test]
+fn a_queued_continue_waits_for_a_place_then_carries_on() {
+    let mut rig = at_approval();
+    let at = approval_at(&rig);
+    let fx = rig.queue_approve(at.clone());
+    assert!(names(&fx).contains(&"Refresh"), "{fx:?}");
+    assert!(rig.drive.queued_return_at().is_some());
+    assert!(
+        !rig.drive.waits_on_person(true),
+        "it waits for a place, not a person"
+    );
+    assert!(rig.drive.gives_place());
+    assert!(rig.notes().contains(&"Waiting for a team place."));
+    assert_eq!(
+        rig.drive.take_queued_return(),
+        Some(Return::Approve(at.clone()))
+    );
+    assert!(!rig.drive.gives_place(), "its place is its own once given");
+    let fx = rig.approve(at);
+    let fx = rig.until(fx, |rig, _| rig.submitted());
+    assert!(rig.submitted(), "{fx:?}");
+    assert!(!rig.drive.gives_place());
+}
+
+/// Continue on an approval already answered, or one another visit holds, is
+/// not queued.
+#[test]
+fn a_stale_queued_continue_is_refused() {
+    let mut rig = at_approval();
+    let mut at = approval_at(&rig);
+    at.visit += 7;
+    assert!(rig.queue_approve(at).is_empty());
+    assert!(rig.drive.queued_return_at().is_none());
+    let at = approval_at(&rig);
+    let _ = rig.queue_approve(at.clone());
+    assert!(
+        rig.queue_approve(at).is_empty(),
+        "one answer waits at a time"
+    );
+}
+
+/// A card the agent parked gives the place up until it is answered.
+#[test]
+fn a_card_gives_the_place_up_until_answered() {
+    let mut rig = in_turn();
+    assert!(!rig.drive.gives_place());
+    let fx = rig.on(Input::AwaitingUser);
+    assert!(rig.drive.gives_place());
+    assert!(names(&fx).contains(&"Rested"), "{fx:?}");
+    let fx = rig.on(Input::AwaitingUser);
+    assert!(!names(&fx).contains(&"Rested"), "said once: {fx:?}");
+}
+
+/// Continue waiting for a place, then the approval answered another way:
+/// the run no longer waits for a place.
+#[test]
+fn a_queued_continue_is_dropped_once_the_approval_is_answered() {
+    let mut rig = at_approval();
+    let at = approval_at(&rig);
+    let _ = rig.queue_approve(at.clone());
+    assert!(rig.drive.queued_return_at().is_some());
+    let fx = rig.approve(at);
+    let _ = rig.until(fx, |rig, _| rig.submitted());
+    assert!(rig.drive.queued_return_at().is_none());
+    assert!(!rig.drive.gives_place());
+}
+
+/// A step of the workflow naming the agent's own mode, under a ceiling
+/// below Everything, fails the run at its visit, before its prompt.
+#[test]
+fn a_steps_own_mode_under_a_ceiling_fails_the_run_at_its_visit() {
+    use crate::chat::Permissions;
+    let mut template = checkout();
+    match &mut template.steps[0].kind {
+        StepKind::Agent { mode, .. } => *mode = Some("code".into()),
+        other @ (StepKind::Review { .. }
+        | StepKind::Command { .. }
+        | StepKind::Approval { .. }
+        | StepKind::Push
+        | StepKind::PullRequest
+        | StepKind::StatusChecks { .. }) => panic!("an agent step first: {other:?}"),
+    }
+    let (mut chat, rx) = with_modes(&["default", "code"]);
+    chat.set_board(Some(Permissions::Auto), true);
+    let task = Task::new("t1".into(), template, brief(), setup(None));
+    let mut run = task.runs[0].clone();
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, (chat, rx));
+    rig.on(Input::Pinned(Ok("c0".into())));
+    let fx = rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert!(
+        failed(&fx).is_some_and(|why| why.contains("own mode `code`")),
+        "{fx:?}"
+    );
+    assert!(!rig.submitted());
 }

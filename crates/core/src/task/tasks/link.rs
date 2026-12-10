@@ -89,7 +89,7 @@ impl<'a, W: Copy> Seen<'a, W> {
     pub fn working(&self, id: &str) -> Option<Working> {
         match (self.tasks.working(id), self.run(id)) {
             // An extend waiting for a team place is queued, as a start is.
-            (Some(Working::Running), Some(run)) if run.queued_extend_at().is_some() => {
+            (Some(Working::Running), Some(run)) if run.queued_return_at().is_some() => {
                 Some(Working::Queued)
             }
             (Some(Working::Running), Some(run)) if run.waits_on_person(true) => {

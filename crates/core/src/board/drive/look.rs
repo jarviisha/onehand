@@ -3,7 +3,7 @@
 //! entered Done said.
 
 use super::{BoardDrive, Effect, Signal};
-use crate::board::{extends_given, flow, pulls_next, usable, Work};
+use crate::board::{flow, pulls_next, returns_given, usable, Work};
 use crate::connector::Connector;
 use crate::issues::Issues;
 use crate::project::ProjectId;
@@ -22,7 +22,7 @@ pub struct Facts {
     /// How many of the board's tasks hold a place on its team.
     pub running: usize,
     /// The board's tasks whose extend waits for a place, first asked first.
-    pub extends_waiting: Vec<String>,
+    pub returns_waiting: Vec<String>,
     /// The room at each workflow's first step, by its id, when that step is
     /// limited.
     pub first: HashMap<String, Option<Room>>,
@@ -62,7 +62,7 @@ impl BoardDrive {
         let mut fx = Vec::new();
         let starting = self.starting.get(id).map_or(0, BTreeSet::len);
         if let Some(board) = self.boards.board(id) {
-            let given = extends_given(board, facts.running + starting, &facts.extends_waiting);
+            let given = returns_given(board, facts.running + starting, &facts.returns_waiting);
             fx.extend(given.into_iter().map(|task| Effect::GivePlace { task }));
         }
         let Ok((issues, forge)) = read else {
@@ -113,7 +113,7 @@ impl BoardDrive {
         };
         // An extend waiting for a place is first in line: the look gets only
         // what is left after it.
-        let held = facts.running + starting + facts.extends_waiting.len();
+        let held = facts.running + starting + facts.returns_waiting.len();
         let room = flow::Room {
             // With no window to start a task in, nothing starts: moves into
             // a person's column or into Done still go.

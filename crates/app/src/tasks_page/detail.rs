@@ -249,7 +249,10 @@ pub(super) fn task_detail(
     let last = task.runs().last();
     // What waits on the person below holds the view's one primary while it
     // shows, so the trail's first action steps down beside it.
+    // Once Continue was pressed and waits for a team place, there is
+    // nothing left to press here.
     let review = last
+        .filter(|_| !crate::task::waits_for_place(task.id(), cx))
         .and_then(UnderReview::of)
         .map(|review| review_card(task.id(), row, &review, cx));
     // Once Extend was pressed and waits for a team place, the row's line

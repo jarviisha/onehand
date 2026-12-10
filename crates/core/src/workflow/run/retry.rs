@@ -25,6 +25,9 @@ pub struct Current {
     /// The timeout a new task of its kind is given; `None` keeps the
     /// workflow's own.
     pub timeout: Option<String>,
+    /// The level a board's next run starts at: its policy now. `None` keeps
+    /// the last run's.
+    pub permissions: Option<crate::chat::Permissions>,
 }
 
 /// One thing a retry with current settings runs differently, as it was and

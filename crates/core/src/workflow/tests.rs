@@ -1767,6 +1767,7 @@ fn same_now() -> Current {
         mode: None,
         check: Some("make check".into()),
         timeout: None,
+        permissions: None,
     }
 }
 

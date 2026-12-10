@@ -40,7 +40,21 @@ mod carrier;
 pub(crate) mod facts;
 mod listing;
 mod place;
-pub(crate) use carrier::{approve, give_place, revise, start, stop, verdict};
+pub(crate) use carrier::{
+    board_cap, board_policy_changed, give_place, revise, start, stop, verdict,
+};
+
+/// Session `uid`, just restarted, held under its board's policy again when
+/// it is a lane of a task a board holds.
+pub(crate) fn cap_restarted(
+    uid: u64,
+    session: &gpui::Entity<crate::chat::session::ChatSession>,
+    cx: &mut App,
+) {
+    if let Some(task) = cx.try_global::<Tasks>().and_then(|t| t.task_on(uid)) {
+        carrier::cap_lane(&task, session, cx);
+    }
+}
 pub(crate) use listing::*;
 pub(crate) use onehand_core::task::tasks::Placed;
 pub(crate) use place::{not_started, start_off_screen, submit};
@@ -144,8 +158,8 @@ impl Tasks {
     }
 
     /// When task `id`'s extend asked for a place, while it waits for one.
-    fn extend_asked(&self, id: &str) -> Option<u64> {
-        self.live.get(id)?.drive().queued_extend_at()
+    fn return_asked(&self, id: &str) -> Option<u64> {
+        self.live.get(id)?.drive().queued_return_at()
     }
 
     /// Every task and the runs under way, to read.
@@ -355,25 +369,54 @@ pub(crate) fn extend(approval: onehand_core::task::Approval, cx: &mut App) {
     );
 }
 
+/// How an answer putting task `id` back to work goes: at once, or once its
+/// board's team has a place for it.
+fn return_way_of(id: &str, cx: &App) -> onehand_core::board::ReturnWay {
+    let holds = cx.try_global::<Tasks>().is_some_and(|t| t.holds_team(id));
+    let boards = &crate::state::Shared::global(cx).boards;
+    task(id, cx).map_or(onehand_core::board::ReturnWay::Now, |task| {
+        let board =
+            (task.board_issue()).and_then(|(project, _)| Some((project, boards.board(project)?)));
+        let on_board = board.is_some_and(|(_, board)| board.holds(task.id()));
+        // A place is free when fewer than the team hold one and no return
+        // waits for it first.
+        let room = board.is_some_and(|(project, board)| {
+            let taken = board_running(project, cx) + board_returns_waiting(project, cx).len();
+            taken < usize::from(board.team)
+        });
+        onehand_core::board::return_way(&task, on_board, holds, room)
+    })
+}
+
+/// Whether task `id`'s Extend or Continue waits for a team place.
+pub(crate) fn waits_for_place(id: &str, cx: &App) -> bool {
+    cx.try_global::<Tasks>()
+        .is_some_and(|t| t.return_asked(id).is_some())
+}
+
 /// [`extend`], its issue, if it names one, held for the run it continues.
 fn extend_held(approval: onehand_core::task::Approval, cx: &mut App) {
-    use onehand_core::board::ExtendWay;
-    let holds = cx
-        .try_global::<Tasks>()
-        .is_some_and(|t| t.holds_team(&approval.task));
-    let boards = &crate::state::Shared::global(cx).boards;
-    let way = task(&approval.task, cx).map_or(ExtendWay::Now, |task| {
-        let on_board = (task.board_issue())
-            .and_then(|(project, _)| boards.board(project))
-            .is_some_and(|board| board.holds(task.id()));
-        onehand_core::board::extend_way(&task, on_board, holds)
-    });
-    match way {
-        ExtendWay::WaitForPlace(project) => {
+    use onehand_core::board::ReturnWay;
+    match return_way_of(&approval.task, cx) {
+        ReturnWay::WaitForPlace(project) => {
             carrier::queue_extend(approval, cx);
             crate::board::look(&project, cx);
         }
-        ExtendWay::Now => carrier::extend(approval, cx),
+        ReturnWay::Now => carrier::extend(approval, cx),
+    }
+}
+
+/// *Continue* on what `approval` names. A board's task gave its team place
+/// up while it waited: it takes a free one at once, or waits for one; any
+/// other goes on at once.
+pub(crate) fn approve(approval: onehand_core::task::Approval, cx: &mut App) {
+    use onehand_core::board::ReturnWay;
+    match return_way_of(&approval.task, cx) {
+        ReturnWay::WaitForPlace(project) => {
+            carrier::queue_approve(approval, cx);
+            crate::board::look(&project, cx);
+        }
+        ReturnWay::Now => carrier::approve(approval, cx),
     }
 }
 
@@ -421,11 +464,11 @@ pub(crate) fn shown(uid: u64, cx: &App) -> Option<Shown> {
                 .collect(),
         },
         at: run.step,
-        review: UnderReview::of(run),
-        // Pressed already, it waits for a team place.
+        // Pressed already, either waits for a team place.
+        review: UnderReview::of(run).filter(|_| driven.drive().queued_return_at().is_none()),
         out_of_time: run
             .out_of_time_at()
-            .filter(|_| driven.drive().queued_extend_at().is_none()),
+            .filter(|_| driven.drive().queued_return_at().is_none()),
         stopping: driven.stopping(),
     })
 }

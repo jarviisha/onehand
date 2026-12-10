@@ -39,6 +39,23 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
         crate::workflow::find(templates, id)
             .map_or_else(|| format!("{id} (gone)"), |t| t.name.clone())
     });
+    // A column that runs a workflow is offered twice the team: room for the
+    // team at work and as many waiting to come back.
+    let team = crate::projects::of(&draft.root, cx).and_then(|p| {
+        crate::state::Shared::global(cx)
+            .boards
+            .board(&p.id)
+            .map(|b| b.team)
+    });
+    let limit_about = match (person, team) {
+        (false, Some(team)) => format!(
+            "How many issues it holds at most; twice the team is {}. Empty for no limit: waiting runs are not bounded",
+            u32::from(team) * 2
+        ),
+        (true, _) | (false, None) => {
+            "How many issues it holds at most; empty for no limit".to_string()
+        }
+    };
     let weak = cx.entity().downgrade();
 
     Dialog::new(cx)
@@ -180,7 +197,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                 .child(moves)
                 .child(field(
                     "Limit",
-                    crate::settings::about("How many issues it holds at most; empty for no limit"),
+                    Some(gpui::IntoElement::into_any_element(limit_about.clone())),
                     text_input(&limit, cx).tall(),
                     cx,
                 ))

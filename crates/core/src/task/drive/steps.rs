@@ -55,6 +55,9 @@ impl RunDrive {
                 });
             }
             Action::AwaitApproval => {
+                // Waiting on a person, it gives its team place up.
+                self.given = false;
+                fx.push(Effect::Rested);
                 self.asked.push(Asked::Note(
                     "Waiting for approval: Continue or Revise… under the header".to_string(),
                 ));
@@ -194,7 +197,11 @@ impl RunDrive {
             return true;
         };
         let offered: Vec<String> = chat.modes.iter().map(|m| m.id.clone()).collect();
-        if let Some(why) = mode_refused(&mode, &offered) {
+        let refused = match chat.takes_raw_modes() {
+            true => mode_refused(&mode, &offered),
+            false => Some(super::settings::raw_mode_refused(&mode, chat)),
+        };
+        if let Some(why) = refused {
             self.advance(Some(chat), now, fx, move |run| {
                 run.failed(why, found_late(About::Mode), now.secs)
             });
