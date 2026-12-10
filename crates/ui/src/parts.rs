@@ -4,10 +4,9 @@
 
 use crate::Paint as _;
 use gpui::{
-    Action as GpuiAction, AnyElement, App, ElementId, Hsla, IntoElement, KeyContext, Keystroke,
-    ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    Action as GpuiAction, AnyElement, App, Hsla, IntoElement, KeyContext, Keystroke, ParentElement,
+    RenderOnce, StyleRefinement, Styled, Window,
 };
-use gpui_component::Sizable as _;
 
 /// A key drawn as the app draws one: what a control or a row shows of the
 /// key that reaches it.
@@ -188,22 +187,6 @@ impl RenderOnce for Waiting {
     }
 }
 
-/// A ring filled to `percent`, in `ink`, named `name` to a screen reader: how
-/// much of a budget a session has spent.
-pub fn progress_ring(
-    id: impl Into<ElementId>,
-    percent: f32,
-    ink: Hsla,
-    name: impl Into<SharedString>,
-) -> AnyElement {
-    gpui_component::progress::ProgressCircle::new(id)
-        .small()
-        .color(ink)
-        .value(percent)
-        .accessibility_label(name)
-        .into_any_element()
-}
-
 /// The bubble a person's prompt is drawn in: the library's muted bubble, its
 /// words at `text_size` and no wider than `max_w`.
 #[derive(IntoElement)]
@@ -382,6 +365,9 @@ pub trait OnLanded: ParentElement + Sized {
 
 #[cfg(any(test, feature = "test-support"))]
 impl<T: ParentElement> OnLanded for T {}
+
+mod ring;
+pub use ring::progress_ring;
 
 #[cfg(test)]
 mod tests;
