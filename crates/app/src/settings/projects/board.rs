@@ -12,6 +12,7 @@ use gpui::{
 };
 use onehand_core::board::model::Column;
 use onehand_core::board::{Board, MovesOn, Starts, Work};
+use onehand_core::chat::Permissions;
 use onehand_core::project::Toward;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -71,6 +72,8 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
             .into_any_element();
     }
     let Some(board) = bound else {
+        // What its runs may do is chosen first, with nothing preselected.
+        let level = shell.board_level_of(root);
         let workflow = onehand_ui::field(
             "Workflow",
             Some("Pick the workflow its tasks run to make the project a board".into_any_element()),
@@ -78,17 +81,21 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
                 .v_flex()
                 .gap_2()
                 .items_start()
-                .child(workflow_menu(handle, root, templates, cx))
+                .child(workflow_menu(handle, root, templates, level.is_none(), cx))
                 .children(refusal),
             cx,
         )
         .debug_selector(|| "board-workflow-field".into());
-        return section.child(workflow).into_any_element();
+        return section
+            .child(runs_may_field(handle, root, level, cx))
+            .child(workflow)
+            .into_any_element();
     };
     let team = team_field(handle, root, board.team, cx);
     section
         .child(columns_field(handle, root, &board, templates, refusal, cx))
         .child(team)
+        .child(runs_may_field(handle, root, Some(board.runs_may()), cx))
         .child(remove())
         .into_any_element()
 }
@@ -99,8 +106,21 @@ fn workflow_menu(
     handle: &Entity<Shell>,
     root: &Path,
     templates: &[crate::workflow::Entry],
+    unchosen: bool,
     cx: &App,
 ) -> AnyElement {
+    // Its runs' level is chosen before the workflow that makes the board.
+    if unchosen {
+        return onehand_ui::picker(
+            "board-workflow-trigger",
+            "No board",
+            false,
+            ControlSize::Tall,
+            cx,
+        )
+        .refuses(Some(crate::shell::CHOOSE_FIRST))
+        .into_any_element();
+    }
     let offered: Vec<(String, String)> = templates
         .iter()
         .filter_map(|entry| entry.template.as_ref().ok())
@@ -165,8 +185,12 @@ fn column_line(column: &Column, templates: &[crate::workflow::Entry]) -> String 
     if column.moves_on == MovesOn::ByPerson {
         said.push("moves on by a person".into());
     }
-    if let Some(n) = column.limit {
-        said.push(format!("holds {n}"));
+    match column.limit {
+        Some(n) => said.push(format!("holds {n}")),
+        None if matches_workflow(&column.work) => {
+            said.push("no limit: a waiting run keeps its place".into());
+        }
+        None => {}
     }
     said.join(" · ")
 }
@@ -339,4 +363,93 @@ fn team_field(handle: &Entity<Shell>, root: &Path, team: u8, cx: &App) -> gpui::
         onehand_ui::choice_track(segments, cx),
         cx,
     )
+}
+
+/// What a board's runs may do, as the *Runs may* picker says each level.
+pub(crate) fn runs_may_word(level: Permissions) -> &'static str {
+    match level {
+        Permissions::Manual => "Ask for everything",
+        Permissions::AllowEdits => "Edit files",
+        Permissions::Auto => "Decide with the agent's safeguards",
+        Permissions::Bypass => "Everything",
+    }
+}
+
+/// *Runs may*: the most the board's runs may do, `level`, none while a
+/// board not yet made has had none chosen. Three levels, then *Everything*
+/// under *More*, agreed to first. Under it, what the level means for the
+/// agent its runs start on.
+fn runs_may_field(
+    handle: &Entity<Shell>,
+    root: &Path,
+    level: Option<Permissions>,
+    cx: &App,
+) -> gpui::Div {
+    let agents = &crate::state::Shared::global(cx).settings.agents;
+    let agent = onehand_core::config::agent_or_first(agents, None);
+    let meaning = level.zip(agent).map(|(level, agent)| {
+        let native = agent.preset().map(|preset| &preset.info().native);
+        match native {
+            Some(native) => format!("{}: {}", agent.name, native.meaning(level)),
+            None => format!("{}: {}", agent.name, level.about()),
+        }
+    });
+    let about = match meaning {
+        Some(meaning) => format!("{meaning}. Questions always wait for you"),
+        None => "The most its runs may do without you. Questions always wait for you".to_string(),
+    };
+    let (handle, root) = (handle.clone(), root.to_path_buf());
+    // Unchosen, it is a choice the person still has to make.
+    let trigger = match level {
+        Some(level) => onehand_ui::picker(
+            "board-runs-may-trigger",
+            runs_may_word(level),
+            true,
+            ControlSize::Tall,
+            cx,
+        ),
+        None => {
+            onehand_ui::warned_picker("board-runs-may-trigger", "Choose…", ControlSize::Tall, cx)
+        }
+    };
+    let menu =
+        crate::controls::menu_below("board-runs-may", trigger, move |mut menu, window, cx| {
+            let pick = |to: Permissions| {
+                let (handle, root) = (handle.clone(), root.clone());
+                move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
+                    handle.update(cx, |shell, cx| {
+                        shell.set_board_permissions(root.clone(), to, window, cx)
+                    });
+                }
+            };
+            for to in [
+                Permissions::Manual,
+                Permissions::AllowEdits,
+                Permissions::Auto,
+            ] {
+                menu = menu.item(
+                    crate::controls::menu_item(runs_may_word(to))
+                        .checked(level == Some(to))
+                        .on_click(pick(to)),
+                );
+            }
+            let everything = pick(Permissions::Bypass);
+            let on = level == Some(Permissions::Bypass);
+            menu.separator()
+                .submenu("More", window, cx, move |menu, _, _| {
+                    let everything = everything.clone();
+                    menu.item(
+                        crate::controls::menu_item("Everything…")
+                            .checked(on)
+                            .on_click(move |e, w, cx| everything(e, w, cx)),
+                    )
+                })
+        });
+    onehand_ui::field(
+        "Runs may",
+        Some(about.into_any_element()),
+        div().h_flex().child(menu),
+        cx,
+    )
+    .debug_selector(|| "board-runs-may".into())
 }

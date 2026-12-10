@@ -861,3 +861,13 @@ fn a_pull_request_read_stands_only_for_the_task_and_run_it_was_asked_for() {
     assert!(read.land(&("t".into(), "r1".into()), Ok(None)));
     assert!(matches!(read.seen(), work::PrSeen::Read(None)));
 }
+
+#[test]
+fn ids_minted_in_a_burst_are_all_distinct_and_rising() {
+    // A tight loop outruns the clock's resolution on some machines; the ids
+    // must still differ, since a task's id is what its hold on an issue names.
+    let ids: Vec<u128> = (0..10_000)
+        .map(|_| new_id().parse().expect("an id is a number"))
+        .collect();
+    assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+}

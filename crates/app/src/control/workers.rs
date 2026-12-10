@@ -487,6 +487,9 @@ fn start(
             });
             uid
         });
+    if let Ok(uid) = started {
+        cap_as_lead(key.0, uid, cx);
+    }
     let fx = drive().handle(Input::Started { key, started });
     carry(fx, cx);
 }
@@ -525,6 +528,9 @@ fn come_back(key: Key, root: PathBuf, dirs: Vec<PathBuf>, conversation: String, 
                         })
                         .ok_or_else(|| "the session did not start".to_string())
                 });
+            if let Ok(uid) = started {
+                cap_as_lead(key.0, uid, cx);
+            }
             // No call waits on a worker coming back: what was asked goes now.
             cx.default_global::<Opens>().asked.remove(&key);
             let fx = drive().handle(Input::Started { key, started });
@@ -538,6 +544,24 @@ fn come_back(key: Key, root: PathBuf, dirs: Vec<PathBuf>, conversation: String, 
 fn asked_of(key: &Key, cx: &mut App) -> Option<(Entity<Shell>, Result<AgentSpec, String>)> {
     let asked = cx.default_global::<Opens>().asked.get(key)?;
     Some((asked.shell.upgrade()?, asked.spec.clone()))
+}
+
+/// Hold worker `uid` under its `lead`'s ceiling, if the lead has one: a
+/// board lane's worker may do no more than the board allows.
+fn cap_as_lead(lead: u64, uid: u64, cx: &mut App) {
+    let cap = session_of(lead, cx).and_then(|lead| lead.read(cx).chat().cap());
+    if let (Some(cap), Some(session)) = (cap, session_of(uid, cx)) {
+        session.update(cx, |session, cx| {
+            session.drive(cx, |chat, _| ((), chat.set_board(Some(cap), true)))
+        });
+    }
+}
+
+/// Hold the open workers of `lead` under its ceiling again, after it moved.
+pub(crate) fn cap_workers(lead: u64, cx: &mut App) {
+    for (uid, _) in still_open(lead, cx) {
+        cap_as_lead(lead, uid, cx);
+    }
 }
 
 /// Session `uid`, in whichever window holds it.

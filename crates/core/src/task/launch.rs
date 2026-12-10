@@ -261,6 +261,7 @@ pub fn now_for(first_agent: Option<String>, check: Option<String>) -> Current {
         mode: None,
         check,
         timeout: None,
+        permissions: None,
     }
 }
 

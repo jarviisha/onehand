@@ -31,6 +31,7 @@ fn healthy() -> Facts {
         queued_behind: None,
         shared_checkout: None,
         forge_read: true,
+        ceiling: None,
     }
 }
 
@@ -905,4 +906,81 @@ fn the_limits_say_no_time_limit_for_none() {
     template.timeout = "45m".into();
     let said = limits_line(&template);
     assert!(said.starts_with("Limits: 45m of agent work"), "{said}");
+}
+
+/// The first step of a worktree workflow asking for `permissions` and the
+/// agent's own `mode`.
+fn first_step_asking(
+    permissions: Option<crate::chat::Permissions>,
+    mode: Option<&str>,
+) -> Template {
+    let mut template = worktree();
+    if let crate::workflow::StepKind::Agent {
+        permissions: p,
+        mode: m,
+        ..
+    } = &mut template.steps[0].kind
+    {
+        *p = permissions;
+        *m = mode.map(str::to_string);
+    }
+    template
+}
+
+fn all(kind: Kind, facts: &Facts) -> Vec<Finding> {
+    preflight(kind, facts)
+}
+
+#[test]
+fn a_step_asking_past_the_boards_policy_is_said_to_run_at_it() {
+    use crate::chat::Permissions::{AllowEdits, Bypass};
+    let facts = Facts {
+        workflow: Ok(first_step_asking(Some(Bypass), None)),
+        ceiling: Some(AllowEdits),
+        ..healthy()
+    };
+    let said: Vec<_> = all(Kind::NewRun, &facts)
+        .into_iter()
+        .filter(|f| f.text.contains("this board allows"))
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(!said[0].blocks);
+    assert!(said[0].text.starts_with("Step 1 ("), "{}", said[0].text);
+    assert!(
+        said[0].text.ends_with("it runs at Allow edits."),
+        "{}",
+        said[0].text
+    );
+    // Under no board, nothing is said.
+    let free = Facts {
+        ceiling: None,
+        ..facts
+    };
+    assert!(!all(Kind::NewRun, &free)
+        .iter()
+        .any(|f| f.text.contains("this board allows")));
+}
+
+#[test]
+fn the_agents_own_mode_blocks_under_a_policy_below_everything() {
+    use crate::chat::Permissions::{Auto, Bypass};
+    let step = Facts {
+        workflow: Ok(first_step_asking(None, Some("code"))),
+        ceiling: Some(Auto),
+        ..healthy()
+    };
+    assert!(refusal(Kind::NewRun, &step).is_some_and(|why| why.contains("own mode `code`")));
+    let run = Facts {
+        mode: Some("code".into()),
+        offered: Some(modes(&["code"])),
+        ceiling: Some(Auto),
+        ..healthy()
+    };
+    assert!(refusal(Kind::Resume, &run).is_some_and(|why| why.contains("own mode `code`")));
+    // At Everything, the agent's own mode runs.
+    let everything = Facts {
+        ceiling: Some(Bypass),
+        ..step
+    };
+    assert!(refusal(Kind::NewRun, &everything).is_none());
 }

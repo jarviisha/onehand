@@ -251,3 +251,65 @@ fn a_copy_the_board_cannot_use_is_said_and_one_for_a_gone_board_binds_none(
     assert!(cx.update(|_, cx| { Shared::global(cx).boards.board(&ib).is_none() }));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A new board asks what its runs may do first: a workflow picked before is
+/// refused with why, and the level chosen is the one the board is made
+/// with. *Everything* is asked about first.
+#[gpui::test]
+fn a_new_board_is_made_only_at_a_level_chosen_first(cx: &mut TestAppContext) {
+    use onehand_core::chat::Permissions;
+    let dir = folder("board-level-first");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, root, _) = crate::holds::tests::project(85, &dir, None, handle, &shell, cx);
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        cx.update_global::<Shared, _>(|shared, _| {
+            shared.boards = onehand_core::board::drive::BoardDrive::new(
+                Default::default(),
+                Default::default(),
+                dir.join("boards"),
+            );
+        })
+    });
+    offer_branch(cx);
+    let bind = |cx: &mut VisualTestContext| {
+        let root = root.clone();
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.bind_board(root, Some(BRANCH.to_string()), window, cx)
+            })
+        });
+        cx.run_until_parked();
+    };
+    let level = |to: Permissions, cx: &mut VisualTestContext| {
+        let root = root.clone();
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.set_board_permissions(root, to, window, cx)
+            })
+        });
+        cx.run_until_parked();
+    };
+    bind(cx);
+    assert!(cx.update(|_, cx| Shared::global(cx).boards.board(&id).is_none()));
+    let refused = cx.update(|_, cx| shell.read(cx).board_refusal(&root).map(str::to_string));
+    assert_eq!(refused.as_deref(), Some(super::CHOOSE_FIRST));
+    // Everything waits for its answer: nothing is chosen meanwhile.
+    level(Permissions::Bypass, cx);
+    assert_eq!(
+        cx.update(|_, cx| shell.read(cx).board_level_of(&root)),
+        None
+    );
+    level(Permissions::Auto, cx);
+    assert!(cx.update(|_, cx| shell.read(cx).board_refusal(&root).is_none()));
+    bind(cx);
+    let made = cx.update(|_, cx| Shared::global(cx).boards.board(&id).map(Board::runs_may));
+    assert_eq!(made, Some(Permissions::Auto));
+    // Lowered on the board made: written at once.
+    level(Permissions::Manual, cx);
+    let now = cx.update(|_, cx| Shared::global(cx).boards.board(&id).map(Board::runs_may));
+    assert_eq!(now, Some(Permissions::Manual));
+    let _ = std::fs::remove_dir_all(dir);
+}

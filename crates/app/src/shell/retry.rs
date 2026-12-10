@@ -313,6 +313,7 @@ impl Shell {
             .map(|plan| plan.template.clone())
             .map_err(Clone::clone);
         let mut facts = crate::task::facts::with_setup(&setup, workflow, cx);
+        facts.ceiling = crate::task::board_cap(task.id(), cx);
         facts.queued_behind = crate::task::holder_at(&place, Some(task.id()), cx);
         let found = preflight::preflight(preflight::Kind::RetryCurrent, &facts);
         let ask = crate::agent_check::Ask::of(&facts, &setup.dir, cx);

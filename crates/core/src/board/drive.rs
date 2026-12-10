@@ -299,11 +299,13 @@ impl BoardDrive {
     /// Bind `template` as project `id`'s board, as read when it is on offer,
     /// or none when it is gone or cannot be read: refused, with why, when a
     /// board cannot run it. A board bound again keeps its team and its To
-    /// do; a new one starts with a small team and nothing to do.
+    /// do; a new one starts with a small team, nothing to do, and its runs
+    /// at `permissions`, the level the person chose for it.
     pub fn bind(
         &mut self,
         id: &ProjectId,
         template: Option<&Template>,
+        permissions: crate::chat::Permissions,
         now: Now,
     ) -> Result<Vec<Effect>, String> {
         if let Some(why) = self.boards.unreadable(id) {
@@ -314,7 +316,9 @@ impl BoardDrive {
         let workflow = super::usable(template)?.id.clone();
         Ok(self.edit(id, false, |board| match board {
             Some(kept) => Some(kept.rebound(workflow)),
-            None => Some(Board::made(workflow, FIRST_TEAM, &[], now.secs)),
+            None => {
+                Some(Board::made(workflow, FIRST_TEAM, &[], now.secs).with_permissions(permissions))
+            }
         }))
     }
 
@@ -385,6 +389,17 @@ impl BoardDrive {
     #[must_use = "its effects are to be carried"]
     pub fn set_team(&mut self, id: &ProjectId, team: u8) -> Vec<Effect> {
         self.edit(id, true, |b| b.map(|b| b.with_team(team)))
+    }
+
+    /// Let project `id`'s board's runs run at most at `level`; written at
+    /// once. A session working for it now is lowered by its carrier.
+    #[must_use = "its effects are to be carried"]
+    pub fn set_permissions(
+        &mut self,
+        id: &ProjectId,
+        level: crate::chat::Permissions,
+    ) -> Vec<Effect> {
+        self.edit(id, false, |b| b.map(|b| b.with_permissions(level)))
     }
 
     /// Put `issue` last in project `id`'s To do, unless it is on an entry

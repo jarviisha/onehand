@@ -184,7 +184,8 @@ impl Shell {
         let launcher = self.workflow_launcher.as_ref()?;
         let workflow = launcher_workflow(launcher, cx);
         let ground = launcher.ground.as_ref();
-        Some(self.run_preflight(&launcher.root, workflow, ground, None, None, cx))
+        let asked = Asked::default();
+        Some(self.run_preflight(&launcher.root, workflow, ground, &asked, cx))
     }
 
     /// What the preflight finds of a new task of `workflow` on `root`, with
@@ -195,10 +196,10 @@ impl Shell {
         root: &std::path::Path,
         workflow: Result<Template, String>,
         ground: Option<&Ground>,
-        agent: Option<&str>,
-        mode: Option<&str>,
+        asked: &Asked<'_>,
         cx: &gpui::App,
     ) -> Vec<preflight::Finding> {
+        let (agent, mode) = (asked.agent, asked.mode);
         let shared = Shared::global(cx);
         // Not known yet blocks nothing: the cut says so itself if it fails.
         let (in_git, forge) = ground.map_or((true, None), |g| (g.in_git, g.forge));
@@ -221,7 +222,7 @@ impl Shell {
                 .or(named.map(str::to_string)),
             agent_configured: agent.is_some(),
             mode: mode.map(str::to_string),
-            permissions: None,
+            permissions: asked.permissions,
             native: agent.and_then(|spec| {
                 onehand_core::config::native_of(&shared.settings.agents, &spec.name)
             }),
@@ -232,6 +233,7 @@ impl Shell {
             queued_behind,
             shared_checkout: self.own_session_in(root, cx),
             forge_read: ground.is_some(),
+            ceiling: asked.ceiling,
         };
         preflight::preflight(preflight::Kind::NewRun, &facts)
     }
@@ -473,6 +475,20 @@ impl Shell {
         let id = onehand_core::task::new_id();
         crate::task::submit(Task::check(id, check, setup), window.window_handle(), cx);
     }
+}
+
+/// What a start asks for beside its workflow, as its preflight judges it:
+/// all none for a run started from the launcher.
+#[derive(Default)]
+pub(crate) struct Asked<'a> {
+    /// The agent it names; none for the first configured.
+    pub(crate) agent: Option<&'a str>,
+    /// The agent's own mode it names.
+    pub(crate) mode: Option<&'a str>,
+    /// The level it starts at.
+    pub(crate) permissions: Option<onehand_core::chat::Permissions>,
+    /// The most its board lets it do, for a board's task.
+    pub(crate) ceiling: Option<onehand_core::chat::Permissions>,
 }
 
 /// What the tasks' drive is told of a task that did not start.

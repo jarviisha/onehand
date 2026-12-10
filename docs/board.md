@@ -20,7 +20,17 @@ own, not columns.
   workflow column took it, the run last asked for, when it entered, and whether its run there ended
   done. An issue is on one entry at most, Backlog and Done counted.
 - **A new board** has *To do* (a person's, moving on by itself) and *Work* (the workflow picked,
-  starting on entry, moving on by itself), and a team of 2.
+  starting on entry, moving on by itself, a limit of twice the team), and a team of 2.
+- **Runs may** is the most the board's runs may do, a permission level: *Ask for everything*
+  (Manual), *Edit files*, *Decide with the agent's safeguards* (Auto), *Everything* (Bypass). A
+  board kept without one reads as Manual. Its runs start at it; a step asking for more runs at it,
+  which the preflight says; a step naming the agent's own mode blocks below *Everything*, and fails
+  as a setting at its visit if the policy was lowered since. Every session of a board's task is held
+  under it (an agent of a known preset switching itself past it is put back), on start, Resume,
+  Retry and restart. Lowering it reaches open sessions at once: the lower mode is sent, cards
+  waiting are judged again, and it is in force by the next step. A board never answers an agent's
+  question, at any level. onehand sends modes and answers cards; what an agent does without a card,
+  and whether it honours its mode, is the agent's.
 - **The Backlog** holds issues a person added that no column holds, in their order. Only a person
   adds one: open, a brief can be made from it, on no entry. Being there holds nothing: the issue is
   free until a start takes it. The Backlog never starts anything, whatever the first column's
@@ -82,17 +92,19 @@ start on its way counts as running, held in memory only.
 - **An entry naming a missing task**, with no start on its way, reads as a start that did not land.
 
 **The team** is how many of the board's runs work at once, 1 to 8. A run waiting for room counts:
-it holds a worktree and a place. Step limits only narrow a look, never raise the team.
+it holds a worktree and a place. Step limits only narrow a look, never raise the team. A run
+waiting on a person at an approval or a card gives its place up in a column with a limit, its
+agent idle, and the board looks again; an answered card goes on at once, past the team if it must.
 
 - **A task out of time gives its place back** once its agent is at rest: the cancelled turn has
   ended and its leftover work (a background build, a subagent, what the agent says after) is over.
   Until then it counts. At rest it also lets go of a limited step's room, keeps its issue, worktree
   and column, stays under *Needs attention*, and the board looks again.
-- **Extend on a board task waits for a team place** when the team is full: it reads *Waiting for a
-  team place*, queued, not needing attention. Places go to waiting extends first, oldest first, and
-  nothing the board starts by itself starts while one waits. Given a place it asks a limited step's
-  room again, then carries on in the same session. An Extend pressed before the run rests goes on at
-  once in the place and room it still holds, as does one whose task no column holds.
+- **Extend, Continue or Revise on a board task waits for a team place** when none is free: it reads
+  *Waiting for a team place*, queued, not needing attention. Places go to waiting returns first,
+  oldest first, and nothing the board starts by itself starts while one waits. Given a place it asks a limited step's
+  room again, then carries on in the same session. An Extend pressed before the run rests goes on in
+  the place and room it still holds, as does one whose task no column holds.
 
 ## When a run ends
 
@@ -191,10 +203,10 @@ Code: `crates/app/src/settings/projects/board.rs`, `crates/app/src/shell/board_s
 
 *Settings ▸ Projects ▸ Board*:
 
-- **Making a board**: with none, a *Workflow* menu of the library (*Board team* is the built-in
-  made for a board); picking one makes To do plus a column running it. A workflow that works in the
-  checkout cannot run on a board (several tasks work at once; a checkout holds one): the reason is
-  said under the menu and nothing is made.
+- **Making a board**: with none, *Runs may* is chosen first, nothing preselected, then a *Workflow*
+  menu of the library (*Board team* is the built-in made for a board); picking one makes To do plus
+  a column running it. A workflow that works in the checkout cannot run on a board (several tasks
+  work at once; a checkout holds one): the reason is said under the menu and nothing is made.
 - **Its columns**, a row each, at most 20 listed: name over who works it (*A person*, *Runs
   <workflow>*, *(gone)* after a workflow no longer on offer) and how it starts, moves on and holds
   where that differs from the first choice. Each row has *Move up*, *Move down*, an edit mark (the
@@ -203,12 +215,16 @@ Code: `crates/app/src/settings/projects/board.rs`, `crates/app/src/shell/board_s
   dialog empty.
 - **The column dialog**: *Name*; *Work*, *A person* or *A workflow* (with its *Workflow* menu);
   *Starts*, *When it enters* or *When Start is pressed*, with a workflow; *Moves on*, *By itself* or
-  *A person moves it*; *Limit*, empty for none. *Add* or *Save* refuses in the form, which stays: no
+  *A person moves it*; *Limit*, empty for none, offered twice the team for a workflow column (a
+  workflow column with none says *no limit: a waiting run keeps its place* on its row). *Add* or *Save* refuses in the form, which stays: no
   name, a limit not a whole number of at least 1, no workflow, one not on offer or one a board
   cannot run, a name another column has, or turning a column to a person's while a task works there
   or a start is on its way. A column that stops running a workflow forgets what its issues did
   there. A workflow swapped for another reaches only runs that start after.
 - **Team**: 1 to 8. Lowering it stops none. Written once the changing stops, and at quit.
+- **Runs may**: three levels, then *Everything* under *More*, which asks first (*Allow
+  everything*, naming what runs with the person's account). Under it, what the level means for the
+  agent the runs start on (`Native::meaning`). Written at once.
 - **Removing it**: *Remove the board…* asks (*Remove the board from <project>?*); columns and
   entries go, the issues stay open in no list, started tasks run on as the person's own, and a board
   made later starts with none of them.

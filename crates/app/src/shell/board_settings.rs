@@ -55,12 +55,26 @@ impl Shell {
             });
             return;
         };
+        // A new board asks what its runs may do first, with nothing
+        // preselected; one bound already keeps its own.
+        let has_board = crate::state::Shared::global(cx).boards.board(&id).is_some();
+        let level = match (self.board_level_of(&root), has_board) {
+            (Some(level), _) => level,
+            (None, true) => onehand_core::chat::Permissions::default(),
+            (None, false) => {
+                self.board_refused = Some((root, CHOOSE_FIRST.to_string()));
+                return cx.notify();
+            }
+        };
         let template = crate::control::template(&workflow, cx).ok();
         let bound = cx.update_global::<crate::state::Shared, _>(|shared, _| {
             shared
                 .boards
-                .bind(&id, template.as_ref(), onehand_core::Now::read())
+                .bind(&id, template.as_ref(), level, onehand_core::Now::read())
         });
+        if bound.is_ok() {
+            self.board_level = None;
+        }
         self.bound(root, id, bound, cx);
     }
 
@@ -165,6 +179,80 @@ impl Shell {
         crate::board::carry(fx, cx);
         // A bigger team has room at once.
         crate::board::look(&id, cx);
+        cx.notify();
+    }
+}
+
+/// Why a workflow does not make a board before its runs' level is chosen.
+pub(crate) const CHOOSE_FIRST: &str = "Choose what its runs may do first";
+
+/// What choosing *Everything* asks the person to agree to, whole.
+const EVERYTHING_CONSENT: &str = "Runs act with your user account: any file it can read or \
+    write, your credentials (gh, git, cloud tools), the network, any git operation including \
+    pushing to other branches, and anything external those reach. No card is shown. A worktree \
+    is not a sandbox. onehand still never answers its questions and never merges. GitHub branch \
+    protection limits some git operations and nothing else.";
+
+impl Shell {
+    /// What the runs of the board not yet made at `root` may do, once
+    /// chosen.
+    pub(crate) fn board_level_of(&self, root: &Path) -> Option<onehand_core::chat::Permissions> {
+        (self.board_level.as_ref())
+            .filter(|(at, _)| at == root)
+            .map(|(_, level)| *level)
+    }
+
+    /// *Runs may*: let the runs of the board of the project at `root` run at
+    /// most at `level`, or choose it for the board about to be made.
+    /// *Everything* is agreed to first; a lower level reaches its sessions
+    /// at once.
+    pub(crate) fn set_board_permissions(
+        &mut self,
+        root: PathBuf,
+        level: onehand_core::chat::Permissions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use onehand_core::chat::Permissions;
+        if level == Permissions::Bypass {
+            let ask = Confirm {
+                id: "board-everything",
+                title: "Let this board's runs do everything?".into(),
+                description: EVERYTHING_CONSENT.into(),
+                act: "Allow everything",
+                ..Default::default()
+            };
+            self.confirm(ask, window, cx, move |shell, _, cx| {
+                shell.board_permissions_agreed(root.clone(), Permissions::Bypass, cx)
+            });
+            return;
+        }
+        self.board_permissions_agreed(root, level, cx);
+    }
+
+    fn board_permissions_agreed(
+        &mut self,
+        root: PathBuf,
+        level: onehand_core::chat::Permissions,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.project_of_row(&root) else {
+            return;
+        };
+        if crate::state::Shared::global(cx).boards.board(&id).is_none() {
+            if self.board_refusal(&root) == Some(CHOOSE_FIRST) {
+                self.board_refused = None;
+            }
+            self.board_level = Some((root, level));
+            return cx.notify();
+        }
+        let fx = cx.update_global::<crate::state::Shared, _>(|shared, _| {
+            shared.boards.set_permissions(&id, level)
+        });
+        crate::board::carry(fx, cx);
+        // Deferred: the sessions held are reached into, and one may be what
+        // this update came from.
+        cx.defer(move |cx| crate::task::board_policy_changed(&id, cx));
         cx.notify();
     }
 }

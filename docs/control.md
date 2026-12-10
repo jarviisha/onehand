@@ -201,7 +201,7 @@ none of this holds for it. An outside program is never offered `open_worker`.
 - **Ready within 120 seconds:** agent connected, its level then the model picked one at a
   time, each answered, then the prompt accepted. The level is the `permissions` named, refused
   above the lead's own, else *Allow edits* lowered to the lead's; a lead whose session is gone
-  counts as *Manual*. A `model`
+  counts as *Manual*. A board lane's worker is held under the board's level, and follows it down. A `model`
   not offered, or a pick refused, refuses the open naming what is offered; a worker never runs on
   another model. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good

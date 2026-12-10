@@ -143,12 +143,27 @@ async fn place(
 ) -> Result<Placed, String> {
     let told = cx.update(|cx| {
         let shell = shell.read(cx);
+        // A board's task is judged under its board's policy.
+        let ceiling = match &starting.origin {
+            Some(onehand_core::task::Origin::Board { project, .. }) => {
+                (crate::state::Shared::global(cx).boards.board(project)).map(|b| b.runs_may())
+            }
+            Some(
+                onehand_core::task::Origin::Schedule { .. } | onehand_core::task::Origin::Tool,
+            )
+            | None => None,
+        };
+        let asked = crate::shell::Asked {
+            agent: starting.agent.as_deref(),
+            mode: starting.mode.as_deref(),
+            permissions: starting.permissions,
+            ceiling,
+        };
         let found = shell.run_preflight(
             &starting.project,
             Ok(starting.template.clone()),
             None,
-            starting.agent.as_deref(),
-            starting.mode.as_deref(),
+            &asked,
             cx,
         );
         let check = shell.check_of(&starting.project);

@@ -503,6 +503,7 @@ impl Shell {
             dialog_return: None,
             check_inputs: HashMap::new(),
             board_refused: None,
+            board_level: None,
             workflow_launcher: None,
             branch_input,
             worktree_branch,

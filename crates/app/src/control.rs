@@ -26,7 +26,7 @@ mod workers;
 pub(crate) use keeping::watch as watch_conversation;
 use start::start;
 pub(crate) use start::{start_issue, start_task, start_task_as, template};
-pub(crate) use workers::bring_back;
+pub(crate) use workers::{bring_back, cap_workers};
 
 pub(crate) use workers::whose::{
     Worker, close_all, close_asks, give_back, give_back_offered, lead_of, workers_of,

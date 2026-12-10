@@ -414,6 +414,7 @@ impl Chat {
                 }
                 self.config_options = opts;
                 self.plan_option_seen();
+                self.hold_options();
             }
             // What is shown follows the newest pick: an older pick's answer
             // only moves what the agent is known to hold.

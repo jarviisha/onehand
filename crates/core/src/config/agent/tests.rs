@@ -390,6 +390,7 @@ fn a_native_preset_runs_its_own_binary_with_its_args() {
             auto: None,
             bypass: None,
             plan: PlanSwitch::Mode("plan"),
+            meaning: [""; 4],
         },
         runs: Runs::Native {
             args: &["--acp"],

@@ -187,6 +187,76 @@ pub struct Facts {
     /// A person's own session working in the checkout the start works in,
     /// by its name.
     pub shared_checkout: Option<String>,
+    /// The most a board lets the run do, for a run of a board's task: its
+    /// policy. `None` for any other run.
+    pub ceiling: Option<crate::chat::Permissions>,
+}
+
+/// What a board's policy (`facts.ceiling`) makes of the run: a step asking
+/// for more runs at the policy, said; the agent's own mode, which onehand
+/// cannot judge, blocks under any policy below the top.
+fn ceiling_findings(facts: &Facts, found: &mut Vec<Finding>) {
+    use crate::chat::Permissions::Bypass;
+    let Some(ceiling) = facts.ceiling else {
+        return;
+    };
+    let allows = ceiling.label();
+    let raw = |mode: &str| {
+        format!(
+            "names the agent's own mode `{mode}`, which this board's policy ({allows}) cannot \
+             judge: it runs only when the board's runs may do everything."
+        )
+    };
+    let change = Some(Change::At("Settings ▸ Projects ▸ Board"));
+    let judged = |mode: Option<&str>| {
+        mode.filter(|m| ceiling != Bypass && !m.trim().is_empty())
+            .map(str::to_string)
+    };
+    if let Some(mode) = judged(facts.mode.as_deref()) {
+        found.push(finding(
+            About::Mode,
+            true,
+            capital(&format!("the run {}", raw(&mode))),
+            change,
+        ));
+    }
+    if let Some(level) = facts.permissions.filter(|l| l.capped(Some(ceiling)) != *l) {
+        let text = format!(
+            "The run asks for {}; this board allows {allows}: it runs at {allows}.",
+            level.label()
+        );
+        found.push(finding(About::Mode, false, text, None));
+    }
+    let Ok(template) = &facts.workflow else {
+        return;
+    };
+    for (i, step) in template.steps.iter().enumerate() {
+        let (StepKind::Agent {
+            permissions, mode, ..
+        }
+        | StepKind::Review {
+            permissions, mode, ..
+        }) = &step.kind
+        else {
+            continue;
+        };
+        let at = format!("Step {} ({})", i + 1, step.label);
+        if let Some(mode) = judged(mode.as_deref()) {
+            found.push(finding(
+                About::Mode,
+                true,
+                format!("{at} {}", raw(&mode)),
+                change,
+            ));
+        }
+        if let Some(level) = permissions.filter(|l| l.capped(Some(ceiling)) != *l) {
+            let text = format!(
+                "{at} asks for {}; this board allows {allows}: it runs at {allows}.",
+                level.label()
+            );
+            found.push(finding(About::Mode, false, text, None));
+        }
+    }
 }
 
 /// The run, and each step on its agent, at *Auto* its agent has no mode
@@ -333,6 +403,7 @@ pub fn preflight(kind: Kind, facts: &Facts) -> Vec<Finding> {
     }
 
     auto_findings(facts, &mut found);
+    ceiling_findings(facts, &mut found);
 
     // Each agent step's own mode and options, for every kind: a Resume or a
     // Retry judges its run's own snapshot, the same as its starting mode.

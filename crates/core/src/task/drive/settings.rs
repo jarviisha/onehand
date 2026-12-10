@@ -50,6 +50,16 @@ fn wanted(d: &RunDrive) -> (Settings, Vec<String>) {
         .unwrap_or_default()
 }
 
+/// Why a raw `mode` cannot run under the session's ceiling: onehand cannot
+/// rank a mode of the agent's own against a board's policy below the top.
+pub(super) fn raw_mode_refused(mode: &str, chat: &Chat) -> String {
+    let cap = chat.cap().unwrap_or_default();
+    format!(
+        "the step names the agent's own mode `{mode}`, which this board's policy ({}) cannot judge",
+        cap.label()
+    )
+}
+
 /// Fail the run on a setting, `why`.
 fn fail(d: &mut RunDrive, why: String, chat: &Chat, now: Now, fx: &mut Vec<Effect>) {
     d.advance(Some(chat), now, fx, move |run| {
@@ -158,7 +168,10 @@ fn plan(
     now: Now,
     fx: &mut Vec<Effect>,
 ) -> Option<String> {
-    let (want, named) = wanted(d);
+    let (mut want, named) = wanted(d);
+    // Never past the session's ceiling: a board's policy holds a step that
+    // names more, and the visit records the level it really runs at.
+    want.permissions = want.permissions.map(|level| level.capped(chat.cap()));
     // Whatever was sent before has been answered.
     picking.sent = None;
     // A pick put in before this one (the run's mode, not yet answered or
@@ -190,6 +203,10 @@ fn plan(
     match next_pick {
         // Made on the session through the link once this call returns; the
         // agent answers it before the next is planned.
+        Next::Pick(Pick::Mode(mode)) if !chat.takes_raw_modes() => {
+            fail(d, raw_mode_refused(&mode, chat), chat, now, fx);
+            None
+        }
         Next::Pick(pick) => {
             d.picks.push(pick.clone());
             fx.push(Effect::SessionChanged);

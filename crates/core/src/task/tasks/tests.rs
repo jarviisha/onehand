@@ -1477,6 +1477,7 @@ fn current() -> crate::workflow::Current {
         mode: None,
         check: Some("make check".into()),
         timeout: None,
+        permissions: None,
     }
 }
 

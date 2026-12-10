@@ -141,16 +141,16 @@ fn running_counts_only_entries_tasks() {
 /// Places go to extends waiting, the one that asked first first, never past
 /// the team.
 #[test]
-fn extends_waiting_take_places_oldest_first() {
+fn returns_waiting_take_places_oldest_first() {
     let waiting = ["a".to_string(), "b".to_string()];
-    assert_eq!(extends_given(&board(2, &[]), 1, &waiting), ["a"]);
-    assert_eq!(extends_given(&board(3, &[]), 0, &waiting), ["a", "b"]);
-    assert!(extends_given(&board(2, &[]), 2, &waiting).is_empty());
+    assert_eq!(returns_given(&board(2, &[]), 1, &waiting), ["a"]);
+    assert_eq!(returns_given(&board(3, &[]), 0, &waiting), ["a", "b"]);
+    assert!(returns_given(&board(2, &[]), 2, &waiting).is_empty());
 }
 
 /// The waiting extends of a board, by when each asked.
 #[test]
-fn extends_waiting_are_listed_by_when_they_asked() {
+fn returns_waiting_are_listed_by_when_they_asked() {
     let tasks = [
         task("1", "p", 0, None),
         task("2", "p", 0, None),
@@ -164,7 +164,7 @@ fn extends_waiting_are_listed_by_when_they_asked() {
         _ => None,
     };
     let on = holding(&[("1", 1), ("2", 2), ("4", 4)], &[]);
-    assert_eq!(extends_waiting(tasks.iter(), &on, &asked), ["2", "1"]);
+    assert_eq!(returns_waiting(tasks.iter(), &on, &asked), ["2", "1"]);
 }
 
 #[test]
@@ -187,14 +187,19 @@ fn an_extend_waits_for_a_place_only_on_a_board_and_at_rest() {
     let on_board = task("1", "p", 0, None);
     let project: ProjectId = serde_json::from_str("\"p\"").unwrap();
     assert_eq!(
-        extend_way(&on_board, true, false),
-        ExtendWay::WaitForPlace(project)
+        return_way(&on_board, true, false, false),
+        ReturnWay::WaitForPlace(project)
     );
-    assert_eq!(extend_way(&on_board, true, true), ExtendWay::Now);
+    assert_eq!(return_way(&on_board, true, true, false), ReturnWay::Now);
     assert_eq!(
-        extend_way(&on_board, false, false),
-        ExtendWay::Now,
+        return_way(&on_board, false, false, false),
+        ReturnWay::Now,
         "off the board"
+    );
+    assert_eq!(
+        return_way(&on_board, true, false, true),
+        ReturnWay::Now,
+        "a free place is taken at once"
     );
 }
 
@@ -259,4 +264,33 @@ fn a_board_holds_only_its_work_columns_tasks() {
     assert!(on.holds("1"));
     assert!(!on.holds("2"));
     assert!(!on.holds("3"));
+}
+
+/// A run waiting on a person gives its place up only in a column with a
+/// limit; in one with none it keeps it, so the column never takes in a new
+/// run for each that waits.
+#[test]
+fn a_waiting_run_gives_its_place_up_only_in_a_column_with_a_limit() {
+    let mut bounded = holding(&[("1", 1)], &[]);
+    for column in &mut bounded.columns {
+        column.limit = Some(4);
+    }
+    let mut unbounded = bounded.clone();
+    for column in &mut unbounded.columns {
+        column.limit = None;
+    }
+    assert!(!holds_place(Some(&bounded), "1", true, true));
+    assert!(holds_place(Some(&unbounded), "1", true, true));
+    assert!(
+        holds_place(Some(&bounded), "1", true, false),
+        "at work it holds one"
+    );
+    assert!(
+        !holds_place(Some(&unbounded), "1", false, false),
+        "cut off it holds none"
+    );
+    assert!(
+        !holds_place(None, "1", true, true),
+        "off a board the run's own word"
+    );
 }

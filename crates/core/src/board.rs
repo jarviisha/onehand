@@ -129,35 +129,54 @@ pub fn running<'a>(
         .count()
 }
 
-/// How an Extend pressed on a task out of time goes.
+/// Whether task `task`, working (`works`) and at rest waiting on a person or
+/// for a place (`gives`), holds a place on `board`'s team. Only a column with
+/// a limit lets a waiting run give its place up: one with none would take in
+/// a new run for each that waits, without end.
+pub fn holds_place(board: Option<&Board>, task: &str, works: bool, gives: bool) -> bool {
+    let unbounded = board.is_some_and(|board| {
+        (board.columns.iter()).any(|column| {
+            column.limit.is_none()
+                && (column.entries.iter()).any(|e| e.task.as_deref() == Some(task))
+        })
+    });
+    works && (!gives || unbounded)
+}
+
+/// How an answer putting a task back to work goes: an Extend on a task out
+/// of time, or a Continue on one at its approval.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ExtendWay {
+pub enum ReturnWay {
     /// At once: it still holds its place, or it has no board's team.
     Now,
     /// Once this project's board has a place for it.
     WaitForPlace(ProjectId),
 }
 
-/// How an Extend on `task` goes: a board's task at rest (not `holds_team`)
-/// that its board still holds (`on_board`) waits for a place; any other goes
-/// on at once.
-pub fn extend_way(task: &Task, on_board: bool, holds_team: bool) -> ExtendWay {
+/// How an Extend or a Continue on `task` goes: a board's task that gave its
+/// place up (not `holds_team`), that its board still holds (`on_board`) and
+/// whose team has no place free now (`room`, none taken by a return already
+/// waiting) waits for one; any other goes on at once, taking a free place.
+pub fn return_way(task: &Task, on_board: bool, holds_team: bool, room: bool) -> ReturnWay {
     match task.board_issue() {
-        Some((project, _)) if !holds_team && on_board => ExtendWay::WaitForPlace(project.clone()),
-        Some(_) | None => ExtendWay::Now,
+        Some((project, _)) if !holds_team && on_board && !room => {
+            ReturnWay::WaitForPlace(project.clone())
+        }
+        Some(_) | None => ReturnWay::Now,
     }
 }
 
-/// Which of the extends `waiting` for a place on `board`'s team, oldest first,
+/// Which of the returns `waiting` for a place on `board`'s team, oldest first,
 /// are given one while `running` hold places: as many as there is room for.
-pub(crate) fn extends_given(board: &Board, running: usize, waiting: &[String]) -> Vec<String> {
+pub(crate) fn returns_given(board: &Board, running: usize, waiting: &[String]) -> Vec<String> {
     let room = usize::from(board.team).saturating_sub(running);
     waiting.iter().take(room).cloned().collect()
 }
 
-/// The tasks `board`'s work column names whose extend waits for a place, by
+/// The tasks `board`'s work column names whose Extend or Continue waits for
+/// a place, by
 /// when each asked (`asked`), first first.
-pub fn extends_waiting<'a>(
+pub fn returns_waiting<'a>(
     tasks: impl Iterator<Item = &'a Task>,
     board: &Board,
     asked: &dyn Fn(&str) -> Option<u64>,
