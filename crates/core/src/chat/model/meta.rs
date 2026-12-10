@@ -570,6 +570,9 @@ impl Chat {
             }
             _ => {
                 self.picks_out.remove(group);
+                if group == super::MODE_SELECTOR {
+                    self.lowering = None;
+                }
                 true
             }
         }

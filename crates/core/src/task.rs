@@ -340,6 +340,16 @@ impl Task {
         Some((self.brief.closes.clone()).unwrap_or_else(|| format!("#{}", issue.number)))
     }
 
+    /// The number of the pull request its last run recorded, once that run
+    /// ended done: said as opened, its state unread.
+    pub fn done_with_pull_request(&self) -> Option<u64> {
+        let run = self
+            .runs
+            .last()
+            .filter(|run| run.outcome == Some(Outcome::Done))?;
+        Some(run.pull_request.as_ref()?.number)
+    }
+
     /// What to read its pull request by: only for a task that opened one,
     /// on a branch a forge serves.
     pub fn pull_request_ask(&self) -> Option<PrAsk> {

@@ -496,6 +496,12 @@ pub(crate) fn waits_on_person(uid: u64, cx: &App) -> bool {
         .is_some_and(|d| d.waits_on_person(uid))
 }
 
+/// Whether session `uid` runs a step of a task at work.
+pub(crate) fn lane_at_work(uid: u64, cx: &App) -> bool {
+    cx.try_global::<Tasks>()
+        .is_some_and(|t| t.task_on(uid).is_some_and(|id| t.driven(&id).is_some()))
+}
+
 /// What `look` makes of each task, told whether it is working, oldest first.
 pub(crate) fn each<R>(cx: &App, look: impl Fn(&Task, bool) -> Option<R>) -> Vec<R> {
     let Some(t) = cx.try_global::<Tasks>() else {
@@ -516,12 +522,17 @@ pub(crate) fn work_of_file(
     let Some(t) = cx.try_global::<Tasks>() else {
         return Default::default();
     };
-    onehand_core::issues::work::of_file(
+    let mut by = onehand_core::issues::work::of_file(
         file,
         t.tasks().iter(),
         |task| t.working(task.id()),
         |number| onehand_issues::holder(file, number, cx),
-    )
+    );
+    // What the card the work in hand waits on is about, as its row says.
+    for worked in by.values_mut().filter_map(|on| on.in_hand.as_mut()) {
+        worked.work.card = card_of(&worked.task, cx);
+    }
+    by
 }
 
 /// The session task `id`'s run is on, with the window that holds it, if a
@@ -558,7 +569,19 @@ pub(crate) fn work_now(task: &Task, cx: &App) -> onehand_core::task::work::Work 
     let working = cx.try_global::<Tasks>().and_then(|t| t.working(task.id()));
     let mut work = onehand_core::task::work::Work::of(task, working, None);
     work.timeout_moved = facts::timeout_moved(task, cx);
+    work.card = card_of(task.id(), cx);
     work
+}
+
+/// The chat of the session task `id`'s run is on, while one is.
+pub(crate) fn session_chat<'a>(id: &str, cx: &'a App) -> Option<&'a onehand_core::chat::Chat> {
+    let session = cx.try_global::<Tasks>()?.live.get(id)?.session()?;
+    Some(session.read(cx).chat())
+}
+
+/// What the card task `id`'s run waits on is about, while one waits.
+pub(crate) fn card_of(id: &str, cx: &App) -> Option<onehand_core::chat::CardAbout> {
+    session_chat(id, cx)?.card_waiting()
 }
 
 /// Why Resume cannot carry `task` on now: the first thing the preflight of
@@ -612,6 +635,45 @@ pub(crate) fn retry(
     renew(id, run.clone(), window, cx, move |d| {
         d.retry(&made, run, template, from.as_deref(), None, window)
     });
+}
+
+/// *Retry with current text* pressed on task `id` in `window`: a new run
+/// from its first step on what its issue reads now, read and admitted for
+/// that run in one write off the UI thread, whatever the issue's state; a
+/// refusal, of the issue or of the task, is said in `window`.
+pub(crate) fn retry_with_text(id: &str, window: AnyWindowHandle, cx: &mut App) {
+    if let Some(why) = next_run_refused(id, cx) {
+        return crate::holds::refused(window, why, cx);
+    }
+    let Some(issue) = task(id, cx).and_then(|task| task.issue()) else {
+        return;
+    };
+    let Some((root, file)) = crate::board::local(&issue.project, cx) else {
+        return crate::holds::refused(window, "Its project is not kept here".into(), cx);
+    };
+    let (id, run) = (id.to_string(), onehand_core::task::new_id());
+    let by = onehand_core::issues::link::take_for(&id, &run);
+    let number = issue.number;
+    cx.spawn(async move |cx| {
+        let brief = cx
+            .background_executor()
+            .spawn(async move {
+                let forge = crate::board::serving(&root);
+                onehand_core::issues::admitted_brief_blocking(Some(file), forge, number, by, false)
+            })
+            .await;
+        cx.update(|cx| match brief {
+            Ok(brief) => {
+                let made = with_drive(cx, |d| d.retry_with_brief(&id, run, brief, window))
+                    .unwrap_or(false);
+                if !made {
+                    crate::holds::back_to_last_run(&issue, &id, cx);
+                }
+            }
+            Err(why) => crate::holds::refused(window, why, cx),
+        });
+    })
+    .detach();
 }
 
 /// A Retry pressed on task `id` in `window`: dealt with at once, or to be

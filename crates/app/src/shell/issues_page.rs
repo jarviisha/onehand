@@ -151,6 +151,12 @@ impl Shell {
             Act::Resume => T::ResumeTask(id),
             Act::Retry => T::RetryTask(id),
             Act::RetryCurrent => T::RetryTaskCurrent(id),
+            Act::RetryWithText => {
+                // Deferred: what refuses it is said in this window's shell.
+                let handle = window.window_handle();
+                cx.defer(move |cx| crate::task::retry_with_text(&id, handle, cx));
+                return;
+            }
             Act::RemoveWorktree => T::RemoveWorktree(id),
             Act::Stop => T::StopTask(id),
             Act::Extend => T::ExtendTask(id),

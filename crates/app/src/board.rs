@@ -82,6 +82,17 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
             }
             Effect::ReadIssues { id } => read_issues(id, cx),
             Effect::GivePlace { task } => crate::task::give_place(&task, cx),
+            // Resumed as a person's Resume is, unless it is no longer cut off:
+            // resumed by hand since, or let go.
+            Effect::Resume { id, task } => {
+                let still = crate::task::task(&task, cx).is_some_and(|t| cut_off(&t))
+                    && !crate::task::is_working(&task, cx);
+                match holding(&id, cx).filter(|_| still) {
+                    Some((window, _)) => crate::task::resume(&task, window, cx),
+                    // Its place goes to the next in line.
+                    None => look(&id, cx),
+                }
+            }
             Effect::Start {
                 id,
                 issue,
@@ -631,6 +642,10 @@ fn facts(id: &ProjectId, root: Option<&Path>, cx: &App) -> Facts {
         templates,
         running: crate::task::board_running(id, cx),
         returns_waiting: crate::task::board_returns_waiting(id, cx),
+        cut_off: cut_off_tasks(id, cx)
+            .into_iter()
+            .map(|(_, task)| task)
+            .collect(),
         first,
         window,
         ids: (0..usize::from(board::model::MOST_TEAM) + waiting)
@@ -856,6 +871,32 @@ fn entered_done(
     );
 }
 
+/// Whether `task` was cut off where it was, by an exit or a lost agent, and
+/// can go on from there: what *Resume all* resumes.
+fn cut_off(task: &onehand_core::task::Task) -> bool {
+    task.resumable() && task.outcome().is_none()
+}
+
+/// The tasks of `project`'s board cut off, not working, each with when its
+/// run started.
+pub(crate) fn cut_off_tasks(project: &ProjectId, cx: &App) -> Vec<(u64, String)> {
+    let Some(board) = Shared::global(cx).boards.board(project) else {
+        return Vec::new();
+    };
+    crate::task::each(cx, |task, busy| {
+        let started = (task.runs().last()?.visits().first()).map_or(0, |visit| visit.started_at);
+        (board.holds(task.id()) && !busy && cut_off(task)).then(|| (started, task.id().to_string()))
+    })
+}
+
+/// Resume each cut-off task of `project`'s board, oldest first, as places
+/// on its team free.
+pub(crate) fn resume_all(project: &ProjectId, cx: &mut App) {
+    let cut_off = cut_off_tasks(project, cx);
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.boards.resume_all(project, cut_off));
+    carry(fx, cx);
+}
+
 /// The first window holding `project`, and its shell.
 fn holding(
     project: &ProjectId,
@@ -871,7 +912,7 @@ pub(crate) fn local(project: &ProjectId, cx: &App) -> Option<(PathBuf, PathBuf)>
 }
 
 /// The forge serving `root`, if any.
-fn serving(root: &Path) -> Option<&'static dyn Connector> {
+pub(crate) fn serving(root: &Path) -> Option<&'static dyn Connector> {
     let all = crate::features::connectors();
     onehand_core::connector::serving(all, root)
         .ok()

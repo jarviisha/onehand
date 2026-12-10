@@ -15,6 +15,7 @@ use gpui::{
 use onehand_core::project::ProjectId;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::Refuses as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -214,20 +215,20 @@ impl BoardPage {
         let Some(id) = self.project.clone() else {
             not_reading(cx);
             return self.frame(
-                head("Board", String::new(), None, cx),
+                head("Board", String::new(), Vec::new(), cx),
                 onehand_ui::hint("No board shown", cx),
             );
         };
         let Some(project) = Shared::global(cx).projects.get(&id).cloned() else {
             not_reading(cx);
             return self.frame(
-                head("Board", String::new(), None, cx),
+                head("Board", String::new(), Vec::new(), cx),
                 onehand_ui::hint("This project is no longer kept", cx),
             );
         };
         let boards = &Shared::global(cx).boards;
         let Some(board) = boards.board(&id).cloned() else {
-            let head = head("Board", project.name.clone(), None, cx);
+            let head = head("Board", project.name.clone(), Vec::new(), cx);
             let Some(why) = boards.unreadable(&id).map(str::to_string) else {
                 not_reading(cx);
                 return self.frame(head, onehand_ui::hint("This project has no board", cx));
@@ -242,12 +243,11 @@ impl BoardPage {
             return self.frame(head, body);
         };
         let line = format!("{} · team of {}", project.name, board.team);
-        let head = head(
-            "Board",
-            line,
-            Some(edit_columns(project.path.clone(), cx)),
-            cx,
-        );
+        let acts = resume_all(&id, cx)
+            .into_iter()
+            .chain([edit_columns(project.path.clone(), cx)])
+            .collect();
+        let head = head("Board", line, acts, cx);
         if let Err(why) = onehand_core::board::local(&project) {
             let body = refusal(why, project.path.clone(), cx.entity().downgrade(), cx);
             not_reading(cx);
@@ -368,16 +368,45 @@ impl Render for BoardPage {
     }
 }
 
-/// The page's head: its name over the project and its team, and `edit` at
+/// The page's head: its name over the project and its team, and `acts` at
 /// its end.
 fn head(
     title: &'static str,
     line: String,
-    edit: Option<gpui::AnyElement>,
+    acts: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
     let line = (!line.is_empty()).then(|| line.into_any_element());
-    page_head(title, line, edit.into_iter().collect(), cx).into_any_element()
+    page_head(title, line, acts, cx).into_any_element()
+}
+
+/// *Resume all*, while board `id` has tasks cut off: each resumed, oldest
+/// first, as places on its team free. Refused once every one waits for its
+/// place.
+fn resume_all(id: &ProjectId, cx: &Context<BoardPage>) -> Option<gpui::AnyElement> {
+    let cut_off = crate::board::cut_off_tasks(id, cx);
+    if cut_off.is_empty() {
+        return None;
+    }
+    let queued: Vec<&str> = Shared::global(cx).boards.resuming(id).collect();
+    let waiting = cut_off
+        .iter()
+        .all(|(_, task)| queued.contains(&task.as_str()));
+    let id = id.clone();
+    let tasks = match cut_off.len() {
+        1 => "the task cut off".to_string(),
+        n => format!("the {n} tasks cut off, oldest first,"),
+    };
+    Some(
+        crate::controls::action("board-resume-all")
+            .short()
+            .secondary()
+            .label("Resume all")
+            .tooltip(format!("Resume {tasks} as places on the team free"))
+            .refuses(waiting.then_some("Each waits for a place on the team"))
+            .on_click(cx.listener(move |_, _, _, cx| crate::board::resume_all(&id, cx)))
+            .into_any_element(),
+    )
 }
 
 /// Why the board cannot run, in place of its columns, with the way to the

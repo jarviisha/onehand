@@ -63,6 +63,7 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
@@ -94,6 +95,7 @@ fn facts(running: usize) -> Facts {
             .collect(),
         running,
         returns_waiting: Vec::new(),
+        cut_off: Vec::new(),
         first: HashMap::new(),
         window: true,
         ids: (0..8).map(|n| format!("id{n}")).collect(),
@@ -127,6 +129,7 @@ fn said(fx: &[Effect]) -> Vec<String> {
             }
             Effect::ReadIssues { .. } => "read".into(),
             Effect::GivePlace { task } => format!("give {task}"),
+            Effect::Resume { task, .. } => format!("resume {task}"),
             Effect::Start { issue, task, .. } => format!("start {issue} as {task}"),
             Effect::NextRun {
                 issue, task, run, ..
@@ -188,6 +191,73 @@ fn places_go_to_extends_first() {
     f.returns_waiting = vec!["a".into(), "b".into()];
     let fx = read(&mut d, issues(&[4], &[]), f);
     assert_eq!(said(&fx), ["give a"], "one place, the first extend's");
+}
+
+/// *Resume all* queues the cut-off tasks oldest first, each once, and has
+/// the board looked at.
+#[test]
+fn resume_all_queues_the_oldest_first_once() {
+    let mut d = drive(2, &[]);
+    let fx = d.resume_all(&id(), vec![(30, "c".into()), (10, "a".into())]);
+    assert_eq!(said(&fx), ["read"]);
+    let _ = d.resume_all(&id(), vec![(20, "b".into()), (10, "a".into())]);
+    assert_eq!(d.resuming(&id()).collect::<Vec<_>>(), ["a", "c", "b"]);
+    let mut none = BoardDrive::new(HashMap::new(), HashMap::new(), "/x".into());
+    assert!(none.resume_all(&id(), vec![(1, "a".into())]).is_empty());
+    assert_eq!(none.resuming(&id()).count(), 0);
+}
+
+/// Places go to the returns first, then to the queued resumes, and only
+/// what is left to new starts: a resume waiting holds a place from them.
+#[test]
+fn places_go_to_returns_then_resumes_then_starts() {
+    let mut d = drive(2, &[4]);
+    let _ = d.resume_all(&id(), vec![(1, "a".into()), (2, "b".into())]);
+    let cut = |running, cut_off: &[&str]| Facts {
+        cut_off: cut_off.iter().map(|t| t.to_string()).collect(),
+        ..facts(running)
+    };
+    let mut f = cut(0, &["a", "b"]);
+    f.returns_waiting = vec!["r".into()];
+    let fx = read(&mut d, issues(&[4], &[]), f);
+    assert_eq!(
+        said(&fx),
+        ["give r", "resume a"],
+        "no start takes b's place"
+    );
+    assert_eq!(d.resuming(&id()).collect::<Vec<_>>(), ["b"]);
+    // Both at work: nothing more.
+    assert!(said(&read(&mut d, issues(&[4], &[]), cut(2, &["b"]))).is_empty());
+    // One ends: b goes on before 4 starts.
+    let fx = read(&mut d, issues(&[4], &[]), cut(1, &["b"]));
+    assert_eq!(said(&fx), ["resume b"]);
+    assert_eq!(d.resuming(&id()).count(), 0);
+    // None waiting now, 4 starts in the place left.
+    let fx = read(&mut d, issues(&[4], &[]), facts(1));
+    assert_eq!(said(&fx), ["write []", "changed", "held"]);
+}
+
+/// With no window to resume in, the queued resumes wait.
+#[test]
+fn no_window_resumes_nothing() {
+    let mut d = drive(2, &[]);
+    let _ = d.resume_all(&id(), vec![(1, "a".into())]);
+    let mut f = facts(0);
+    f.cut_off = vec!["a".into()];
+    f.window = false;
+    assert!(said(&read(&mut d, issues(&[], &[]), f)).is_empty());
+    assert_eq!(d.resuming(&id()).collect::<Vec<_>>(), ["a"]);
+}
+
+/// A queued task resumed by hand meanwhile, or gone from the board, is
+/// not resumed again and holds no place.
+#[test]
+fn a_task_no_longer_cut_off_leaves_the_queue() {
+    let mut d = drive(1, &[4]);
+    let _ = d.resume_all(&id(), vec![(1, "a".into())]);
+    let fx = read(&mut d, issues(&[4], &[]), facts(0));
+    assert_eq!(said(&fx), ["write []", "changed", "held"]);
+    assert_eq!(d.resuming(&id()).count(), 0);
 }
 
 #[test]
@@ -453,6 +523,7 @@ fn an_issue_kept_in_step_enters_done_once() {
         | Effect::Signal(_)
         | Effect::ReadIssues { .. }
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::Held { .. }
@@ -532,6 +603,7 @@ fn a_start_left_on_the_board_by_a_failed_write_waits_for_the_next() {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }

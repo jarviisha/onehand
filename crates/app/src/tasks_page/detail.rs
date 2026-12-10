@@ -510,12 +510,23 @@ fn way_out(
     let pr = seen(detail, task);
     let way = way_of(task, pr, cx)?;
     let reading = task.pull_request_ask().is_some();
-    let line = match pr {
-        PrSeen::Read(Some(pr)) => Some(pull_request_line(pr).into_any_element()),
+    let recorded = (task.runs().last()).and_then(|run| run.pull_request.as_ref());
+    let line = match (pr, recorded) {
+        (PrSeen::Read(Some(pr)), _) => {
+            let said = pull_request_said(pr);
+            let tip = format!("{said}: {}", Act::OpenPullRequest.label().to_lowercase());
+            Some(pull_request_line(said, tip, pr.url.clone()).into_any_element())
+        }
+        // While it is read: the one its run recorded, which the card's words
+        // already number, its state not claimed.
+        (PrSeen::Unread, Some(kept)) if reading => {
+            let said = Act::OpenPullRequest.label().to_string();
+            Some(pull_request_line(said, kept.url.clone(), kept.url.clone()).into_any_element())
+        }
         // Its place while the pull request is read: one line of the size the
         // pull request's takes.
-        PrSeen::Unread if reading => Some(div().text_xs().child("\u{a0}").into_any_element()),
-        PrSeen::Unread | PrSeen::Read(None) | PrSeen::Failed(_) => None,
+        (PrSeen::Unread, _) if reading => Some(div().text_xs().child("\u{a0}").into_any_element()),
+        (PrSeen::Unread | PrSeen::Read(None) | PrSeen::Failed(_), _) => None,
     };
     let primary = way.primary.is_some();
     let offers = !way.acts.is_empty();
@@ -567,6 +578,7 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
         | Act::ShowTask
         | Act::Resume
         | Act::Retry
+        | Act::RetryWithText
         | Act::RemoveWorktree
         | Act::MarkDone
         | Act::OpenPullRequest
@@ -574,20 +586,16 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
     }
 }
 
-/// The pull request `pr` in one line, pressed to open it; cut at the
-/// card's width, its words whole on hover, then what a press does.
-fn pull_request_line(pr: &onehand_core::connector::PullRequest) -> gpui::Div {
-    let (said, url) = (pull_request_said(pr), pr.url.clone());
+/// A pull request in one line, `said`, pressed to open `url`; cut at the
+/// card's width, `tip` on hover.
+fn pull_request_line(said: String, tip: String, url: String) -> gpui::Div {
     div().h_flex().min_w_0().child(
         crate::controls::action("task-pull-request")
             .link()
             .beside_meta()
             .max_w_full()
-            .label(said.clone())
-            .tooltip(format!(
-                "{said}: {}",
-                Act::OpenPullRequest.label().to_lowercase()
-            ))
+            .label(said)
+            .tooltip(tip)
             .on_click(move |_, _, cx| cx.open_url(&url)),
     )
 }
