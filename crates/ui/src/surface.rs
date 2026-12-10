@@ -143,23 +143,34 @@ pub fn scroll_mask(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpu
 
 /// A box scrolling down with its bar.
 pub trait Scrolls {
-    /// Scrolling down, its bar at the library's weight.
+    /// Scrolling down, its bar at a box's own weight, a step heavier than
+    /// [`scrollbar`]'s; keeping the wheel while it has room to scroll.
     fn scroll_y_with_bar(self) -> gpui::AnyElement;
 }
 
 impl Scrolls for Div {
     fn scroll_y_with_bar(self) -> gpui::AnyElement {
+        use gpui::InteractiveElement as _;
         use gpui::IntoElement as _;
-        use gpui_component::scroll::ScrollableElement as _;
-        self.overflow_y_scrollbar().into_any_element()
+        let mut this = self;
+        let style = gpui::Styled::style(&mut this).clone();
+        scrolls::ScrollY {
+            content: this.id(scrolls::content_id()),
+            style,
+        }
+        .into_any_element()
     }
 }
 
 impl Scrolls for gpui::Stateful<Div> {
-    fn scroll_y_with_bar(self) -> gpui::AnyElement {
+    fn scroll_y_with_bar(mut self) -> gpui::AnyElement {
         use gpui::IntoElement as _;
-        use gpui_component::scroll::ScrollableElement as _;
-        self.overflow_y_scrollbar().into_any_element()
+        let style = gpui::Styled::style(&mut self).clone();
+        scrolls::ScrollY {
+            content: self,
+            style,
+        }
+        .into_any_element()
     }
 }
 
@@ -203,6 +214,7 @@ pub fn end_fade(cx: &App) -> gpui::Div {
 
 mod bar;
 mod mask;
+mod scrolls;
 
 #[cfg(test)]
 mod tests;

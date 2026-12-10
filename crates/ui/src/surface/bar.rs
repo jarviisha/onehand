@@ -26,6 +26,11 @@ const INSET: Pixels = px(4.);
 /// The shortest a thumb is drawn, however long what it scrolls.
 const MIN_THUMB: Pixels = px(48.);
 
+/// A box's own bar's thumb, at rest and under the pointer or dragged, where
+/// no weight is set on it: [`crate::Scrolls`]' bar.
+pub(super) const THUMB_PLAIN: Pixels = px(6.);
+pub(super) const THUMB_PLAIN_ACTIVE: Pixels = px(8.);
+
 /// How long the bar stays after the last scroll, hover or drag.
 const IDLE: Duration = Duration::from_secs(2);
 /// How long it takes to come in, to go, and to change its thumb's width.
