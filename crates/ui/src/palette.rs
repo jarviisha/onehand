@@ -69,6 +69,14 @@ pub struct Palette {
     pub bubble_fill: Hsla,
     /// A switch's track while it is off; on, it takes the primary.
     pub switch_track: Hsla,
+    /// The primary's fill under the pointer, and pressed or chosen.
+    pub primary_hover: Hsla,
+    pub primary_active: Hsla,
+    /// The secondary's fill under the pointer, and pressed or chosen.
+    pub secondary_hover: Hsla,
+    pub secondary_active: Hsla,
+    /// A link's ink under the pointer.
+    pub link_hover: Hsla,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -137,6 +145,11 @@ impl Palette {
             yellow_light: theme.yellow_light,
             bubble_fill: theme.semantic_tokens().colors.muted,
             switch_track: theme.switch,
+            primary_hover: theme.primary_hover,
+            primary_active: theme.primary_active,
+            secondary_hover: theme.secondary_hover,
+            secondary_active: theme.secondary_active,
+            link_hover: theme.link_hover,
             radius: theme.radius,
             radius_lg: theme.radius_lg,
             font_family: theme.font_family.clone(),

@@ -8,7 +8,7 @@
 //! modes. [`install`] keeps the two palettes in onehand's own global and lays
 //! them over the library's two shipped configs, so a library part and the
 //! app's own parts read one palette. What only a library part draws (its
-//! primary button's steps, its scrollbar) is written in [`library`] and
+//! scrollbar, its zebra rows) is written in [`library`] and
 //! leaves with the library. The steps no slot holds (the composer's lift, a
 //! well on a floating card, a hue tempered for ink, the chosen row's fill) are
 //! derived from the slots, here or in `onehand_ui`, never written as values of
@@ -185,6 +185,15 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         // The one blue, and its word.
         primary: "#0078d4", "#005fb8";
         primary_foreground: "#ffffff", "#ffffff";
+        // The one blue's steps under the pointer and pressed, darker in
+        // either mode; its word reads on all three.
+        primary_hover: "#026ec1", "#0258a8";
+        primary_active: "#0264ad", "#014c91";
+        // The secondary's steps under the pointer and pressed.
+        secondary_hover: "#3c3c3c", "#dcdcdc";
+        secondary_active: "#2b2b2b", "#d0d0d0";
+        // A link under the pointer.
+        link_hover: "#ffffff", "#616161";
         // What a dialog dims the window with, and nothing at all.
         overlay: "#00000033", "#0000000d";
         transparent: "#00000000", "#00000000";
@@ -295,6 +304,11 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     colors.primary = ink(p.primary);
     colors.primary_foreground = ink(p.primary_foreground);
     colors.switch = ink(p.switch_track);
+    colors.primary_hover = ink(p.primary_hover);
+    colors.primary_active = ink(p.primary_active);
+    colors.secondary_hover = ink(p.secondary_hover);
+    colors.secondary_active = ink(p.secondary_active);
+    colors.link_hover = ink(p.link_hover);
     colors.caret = ink(p.caret);
     colors.link = ink(p.link);
     colors.link_active = ink(p.link);
@@ -316,16 +330,9 @@ fn library(colors: &mut ThemeConfigColors, dark: bool) {
         tab_bar_segmented: "#1f1f1f", "#f3f3f3";
         list_even: "#1f1f1f66", "#f8f8f8";
         list_head: "#1f1f1f66", "#f8f8f8";
-        secondary_hover: "#3c3c3c", "#dcdcdc";
-        secondary_active: "#2b2b2b", "#d0d0d0";
         scrollbar_thumb: "#79797966", "#64646466";
         scrollbar_thumb_hover: "#646464b3", "#646464b3";
         table_row_border: "#333333b3", "#e5e5e5b3";
-        link_hover: "#ffffff", "#616161";
-        // The one blue's steps under the pointer and pressed, darker in
-        // either mode; its word reads on all three.
-        primary_hover: "#026ec1", "#0258a8";
-        primary_active: "#0264ad", "#014c91";
     }
 }
 
