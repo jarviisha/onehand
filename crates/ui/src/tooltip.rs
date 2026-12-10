@@ -4,6 +4,33 @@ use gpui::{
     AnyView, App, AppContext as _, IntoElement, ParentElement as _, Render, Styled as _, Window,
 };
 
+/// A tooltip's words, and the key bound to what it names: built inside
+/// [`crate::tip`], for anything that is not a library control.
+pub struct Tip(gpui_component::tooltip::Tooltip);
+
+impl Tip {
+    /// A tooltip saying `words`.
+    pub fn new(words: impl Into<gpui::SharedString>) -> Self {
+        let words: gpui::SharedString = words.into();
+        Self(gpui_component::tooltip::Tooltip::new(words))
+    }
+
+    /// A tooltip drawn by `render`.
+    pub fn element<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        Self(gpui_component::tooltip::Tooltip::element(render))
+    }
+
+    /// With the key bound to `action` in `context` after its words.
+    pub fn action(self, action: &dyn gpui::Action, context: Option<&str>) -> Self {
+        Self(self.0.action(action, context))
+    }
+
+    /// The tooltip, as its window draws it.
+    pub fn build(self, window: &mut Window, cx: &mut App) -> AnyView {
+        self.0.build(window, cx)
+    }
+}
+
 /// Put every tooltip away whenever what it stood for may have gone: a key
 /// pressed, as gpui's own tooltips do, a press of the pointer, and one of the
 /// window's dialogs or sheets coming or going ([`tooltip_guard`]).

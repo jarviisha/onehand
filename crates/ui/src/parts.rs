@@ -1,11 +1,11 @@
 //! The small parts the app draws with, in onehand's own types: a key cap, a
-//! tooltip, a waiting mark, a meter's ring, a prompt's bubble, a badge, the
-//! surface a popup floats on, and the scope a text selection keeps to.
+//! waiting mark, a meter's ring, a prompt's bubble, a badge and the surface a
+//! popup floats on.
 
 use crate::Paint as _;
 use gpui::{
-    Action as GpuiAction, AnyElement, AnyView, App, ElementId, Hsla, IntoElement, KeyContext,
-    Keystroke, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    Action as GpuiAction, AnyElement, App, ElementId, Hsla, IntoElement, KeyContext, Keystroke,
+    ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
 };
 use gpui_component::{Sizable as _, StyledExt as _};
 
@@ -66,33 +66,6 @@ impl RenderOnce for KeyCap {
         gpui_component::kbd::Kbd::new(self.stroke)
             .appearance(!self.bare)
             .refine_style(&self.style)
-    }
-}
-
-/// A tooltip's words, and the key bound to what it names: built inside
-/// [`crate::tip`], for anything that is not a library control.
-pub struct Tip(gpui_component::tooltip::Tooltip);
-
-impl Tip {
-    /// A tooltip saying `words`.
-    pub fn new(words: impl Into<SharedString>) -> Self {
-        let words: SharedString = words.into();
-        Self(gpui_component::tooltip::Tooltip::new(words))
-    }
-
-    /// A tooltip drawn by `render`.
-    pub fn element<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
-        Self(gpui_component::tooltip::Tooltip::element(render))
-    }
-
-    /// With the key bound to `action` in `context` after its words.
-    pub fn action(self, action: &dyn GpuiAction, context: Option<&str>) -> Self {
-        Self(self.0.action(action, context))
-    }
-
-    /// The tooltip, as its window draws it.
-    pub fn build(self, window: &mut Window, cx: &mut App) -> AnyView {
-        self.0.build(window, cx)
     }
 }
 
@@ -246,28 +219,6 @@ fn floating_lift(ink: Hsla) -> Vec<gpui::BoxShadow> {
 }
 
 impl<T: Styled> FloatingSurface for T {}
-
-/// A scope a text selection keeps to: text drawn under one takes part in a
-/// selection only while that scope is the window's active one.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
-pub struct SelectionScope(gpui_base::TextSelectionScopeId);
-
-impl SelectionScope {
-    /// A scope of its own, never the window's active one unless made so.
-    pub fn new() -> Self {
-        Self(gpui_base::TextSelectionScopeId::new())
-    }
-}
-
-/// Drawing a part under a selection scope.
-pub trait InSelectionScope: ParentElement + IntoElement + Sized {
-    /// Drawn under `scope`.
-    fn in_selection_scope(self, scope: SelectionScope) -> AnyElement {
-        gpui_base::ElementExt::text_selection_scope(self, scope.0).into_any_element()
-    }
-}
-
-impl<T: ParentElement + IntoElement> InSelectionScope for T {}
 
 /// Hearing where a part lands, for a test that measures it.
 #[cfg(any(test, feature = "test-support"))]
