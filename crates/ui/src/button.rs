@@ -173,13 +173,6 @@ impl Action {
         self.variant(Variant::Link)
     }
 
-    /// Its tooltip under it rather than over it, for a control whose menu
-    /// opens upward over where the tooltip would stand. Every tooltip now
-    /// stands under the pointer, so this asks for nothing more.
-    pub fn tip_below(self) -> Self {
-        self
-    }
-
     /// Its words alone, with no fill, edge or padding of a button's: a tab's
     /// name, which its tab already frames.
     pub fn words_only(self) -> Self {
