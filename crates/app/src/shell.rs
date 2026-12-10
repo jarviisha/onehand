@@ -1,6 +1,6 @@
 //! The window's root view.
 //!
-//! The rail plus a `DockArea`: what the window is made of, and everything that
+//! The rail plus a `Dock`: what the window is made of, and everything that
 //! is about the window rather than about one panel.
 
 use crate::chat::ChatPane;

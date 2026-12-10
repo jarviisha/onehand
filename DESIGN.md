@@ -66,7 +66,7 @@ Code: `crates/app/src/shell.rs`, `crates/app/src/shell/render.rs`, `crates/app/s
 
 One window hosts one workspace. The title bar and the rail stand on the window's fill, unboxed.
 Every other region is a box of its own on that fill ([`T-15`](#t-15-regions-part-by-the-gap)): the agent pane and the Workbench side
-by side, the Workbench the right half of a split in the `DockArea`'s centre, and under both,
+by side, the Workbench the right half of a split in the dock's centre, and under both,
 across their whole width, the terminal, the bottom dock. The diagram is plain ASCII and
 box-drawing, so it stays aligned in any mono font.
 
@@ -124,7 +124,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
   stack where they do not fit (`docs/workflows.md`).
 - **Settings**: a page of its own, a nav column beside the sub-page it shows while there is room,
   else one at a time. It holds no primary.
-- **Persistence**: the layout saves `PanelLayout` alone, never the library's `DockAreaState`; the
+- **Persistence**: the layout saves `PanelLayout` alone, never the dock's own state; the
   terminal's shell list saves nothing.
 - **Nothing else in the title bar, nothing along the window's foot, and no right toolbar.**
   Transient status goes in a toast; modals are `Dialog`s.

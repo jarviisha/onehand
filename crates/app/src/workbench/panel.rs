@@ -533,7 +533,7 @@ onehand_ui::dock_panel!(Workbench);
 
 /// What this panel asks the shell for, having no way to do either itself.
 ///
-/// The `DockArea` is the shell's, and so is which panel is blown up to the
+/// The `Dock` is the shell's, and so is which panel is blown up to the
 /// frame. [`Self::Hide`] is not a toggle, because the control is drawn only
 /// where the panel already shows; [`Self::ToggleMaximize`] is, and it names
 /// *this* panel rather than the focused one -- the button sits in the

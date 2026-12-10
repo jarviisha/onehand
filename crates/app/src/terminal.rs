@@ -155,7 +155,7 @@ pub struct TerminalPanel {
     terminal_theme: TerminalThemeKey,
     /// Whether this panel is the one currently blown up to the whole frame.
     ///
-    /// Pushed down by the shell, which owns the `DockArea` and the fact. Here
+    /// Pushed down by the shell, which owns the `Dock` and the fact. Here
     /// only because the strip draws the control that toggles it, and a toggle
     /// that cannot see its own state draws the same icon in both — so pressing
     /// it to restore looks like pressing it to maximize again.
@@ -589,7 +589,7 @@ onehand_ui::dock_panel!(TerminalPanel);
 
 /// What this panel asks the shell for, having no way to do it itself.
 ///
-/// Taking the dock off screen is the shell's: it owns the `DockArea`, and it is
+/// Taking the dock off screen is the shell's: it owns the `Dock`, and it is
 /// the half that files the open state under the project being left. One variant,
 /// because there is exactly one thing the strip cannot do from in here.
 pub enum TerminalPanelEvent {

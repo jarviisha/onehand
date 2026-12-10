@@ -64,14 +64,9 @@ impl Shell {
 
     /// Read the dock's current geometry back out.
     ///
-    /// Four facts, not `DockArea::dump`. `dump` produces a whole
-    /// `DockAreaState`, but *restoring* one rebuilds every panel through
-    /// gpui-component's process-global `PanelRegistry` — and onehand's panels
-    /// are per window and held by the shell, so the shell would be left holding
-    /// handles to orphans, and one global registry could not tell two windows'
-    /// panels apart anyway. The arrangement here is fixed by design, so what a
-    /// user actually changes is these values (see
-    /// `onehand_core::config::PanelLayout`).
+    /// Four facts. The arrangement is fixed by design and the panels are the
+    /// shell's, per window, so what a user actually changes is these values
+    /// (see `onehand_core::config::PanelLayout`).
     ///
     /// The rail's width comes from the split it lives in rather than from the
     /// dock, because the rail is not in the dock -- but it is the same fact and
@@ -228,13 +223,10 @@ impl Shell {
 
     /// Put the terminal on screen, or take it off.
     ///
-    /// **Mounted and unmounted, not opened and closed.** A *closed* bottom dock
-    /// still draws a strip of title bar, on the library's own reasoning that the
-    /// button to reopen it lives there — and this terminal has no such button to
-    /// put on it. What was left was a bare band of chrome across the bottom of
-    /// every window, in every project, naming nothing and reopening nothing.
-    /// With no bottom dock at all there is nothing to draw, and the way back is
-    /// the key and the terminal button in the conversation's header.
+    /// **Mounted and unmounted, not opened and closed.** With no bottom dock
+    /// there is nothing to draw -- no strip left to reopen it by -- and the
+    /// way back is the key and the terminal button in the conversation's
+    /// header.
     pub(super) fn set_terminal_visible(
         &mut self,
         visible: bool,

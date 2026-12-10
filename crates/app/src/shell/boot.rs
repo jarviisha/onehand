@@ -337,7 +337,7 @@ impl Shell {
         })
         .detach();
         // The panel has one thing to ask for: its own dock taken off screen.
-        // It cannot do that itself -- the `DockArea` is here, and so is the
+        // It cannot do that itself -- the `Dock` is here, and so is the
         // rule that files the open state under the project being left.
         cx.subscribe_in(
             &terminal,
@@ -360,7 +360,7 @@ impl Shell {
 
         // The same two, from the Workbench's mode strip. It is mounted bare
         // too, so the library's own dock subscription never sees it -- and
-        // neither of these is the panel's to do: the `DockArea` is here.
+        // neither of these is the panel's to do: the `Dock` is here.
         cx.subscribe_in(
             &workbench,
             window,
