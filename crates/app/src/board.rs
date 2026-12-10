@@ -88,7 +88,27 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                 task,
                 template,
                 column,
-            } => start(id, issue, task, template, column, cx),
+                by_person,
+            } => start(id, issue, task, template, column, by_person, cx),
+            Effect::Accept {
+                id,
+                issue,
+                seen,
+                said,
+            } => {
+                let what = format!("Queueing #{issue}");
+                let change = onehand_core::issues::drive::Change::Accept {
+                    number: issue,
+                    seen,
+                };
+                if let Some((root, file)) = local(&id, cx) {
+                    // Looked at again once it lands: the look that placing it
+                    // asked for may have read the issue before.
+                    let then = move |cx: &mut App| look(&id, cx);
+                    let what = said.then_some(what);
+                    crate::holds::write_then(&root, file, change, what, then, cx);
+                }
+            }
             Effect::NextRun {
                 id,
                 issue,
@@ -165,11 +185,15 @@ pub(crate) fn on_board_of_file(
 ) -> Option<onehand_issues::OnBoard> {
     let id = project_of_file(file, cx)?;
     let boards = &Shared::global(cx).boards;
+    let board = boards.board(&id);
+    let issues = board.map(board::Board::on_board).unwrap_or_default();
+    let unqueued = (board.into_iter())
+        .flat_map(|board| (issues.iter()).filter_map(|&n| Some((n, board.queue_refused(n)?))))
+        .collect();
     boards.kept(&id).then(|| onehand_issues::OnBoard {
-        issues: (boards.board(&id))
-            .map(board::Board::on_board)
-            .unwrap_or_default(),
+        issues,
         refused: boards.refuses(&id),
+        unqueued,
     })
 }
 
@@ -206,6 +230,170 @@ pub(crate) fn add(project: &ProjectId, issue: u64, window: &mut gpui::Window, cx
         });
     })
     .detach();
+}
+
+/// Queue `issue` of `project` to run, accepted as a person saw it (`seen`,
+/// its title and body), once its issues are read off the UI thread to say
+/// whether it may go on a board; what refuses it is said in `window`, as a
+/// part done when the issue was `saved` by the press that queues it.
+pub(crate) fn queue(
+    project: &ProjectId,
+    issue: u64,
+    seen: Option<(String, String)>,
+    saved: bool,
+    window: &mut gpui::Window,
+    cx: &mut App,
+) {
+    let (project, handle) = (project.clone(), window.window_handle());
+    let local = (Shared::global(cx).projects.get(&project))
+        .ok_or_else(|| "The project is no longer kept".to_string())
+        .and_then(board::local);
+    cx.spawn(async move |cx| {
+        let can = match local {
+            Ok((root, file)) => cx
+                .background_executor()
+                .spawn(async move { read_blocking(&file, &root) })
+                .await
+                .and_then(|(issues, forge)| board::addable_issue(&issues, forge, issue)),
+            Err(why) => Err(why),
+        };
+        cx.update(|cx| {
+            let now = onehand_core::Now::read();
+            let queued = cx.update_global::<Shared, _>(|shared, _| {
+                shared.boards.queue(&project, issue, can, seen, now)
+            });
+            match queued {
+                Ok(fx) => carry(fx, cx),
+                Err(why) if saved => {
+                    let note = crate::toast::warning(format!("Saved #{issue}, not queued: {why}"));
+                    let _ = handle.update(cx, |_, window, cx| window.toast(note, cx));
+                }
+                Err(why) => {
+                    let note = crate::toast::failed(&format!("Queueing #{issue}"), why);
+                    let _ = handle.update(cx, |_, window, cx| window.toast(note, cx));
+                }
+            }
+        });
+    })
+    .detach();
+}
+
+/// Queue each of `items` (a project, an issue, and its title and body as the
+/// person saw them), its project's issues read once off the UI thread; the
+/// ones refused, and `lost` more whose project is not kept here, are said
+/// once in `window`.
+pub(crate) fn queue_all(
+    items: Vec<(ProjectId, u64, (String, String))>,
+    lost: Vec<u64>,
+    window: &mut gpui::Window,
+    cx: &mut App,
+) {
+    let handle = window.window_handle();
+    let mut projects: Vec<ProjectId> = Vec::new();
+    for (id, _, _) in &items {
+        if !projects.contains(id) {
+            projects.push(id.clone());
+        }
+    }
+    let locals: Vec<_> = (projects.into_iter())
+        .map(|id| {
+            let local = (Shared::global(cx).projects.get(&id))
+                .ok_or_else(|| "The project is no longer kept".to_string())
+                .and_then(board::local);
+            (id, local)
+        })
+        .collect();
+    cx.spawn(async move |cx| {
+        let read = cx
+            .background_executor()
+            .spawn(async move {
+                (locals.into_iter())
+                    .map(|(id, local)| {
+                        (
+                            id,
+                            local.and_then(|(root, file)| read_blocking(&file, &root)),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await;
+        cx.update(|cx| {
+            let now = onehand_core::Now::read();
+            let all = items.len() + lost.len();
+            let mut refused = Vec::new();
+            for (id, issue, seen) in items {
+                let can = match read.iter().find(|(project, _)| *project == id) {
+                    Some((_, Ok((issues, forge)))) => board::addable_issue(issues, *forge, issue),
+                    Some((_, Err(why))) => Err(why.clone()),
+                    None => Err("Its issues were not read".to_string()),
+                };
+                let queued = cx.update_global::<Shared, _>(|shared, _| {
+                    shared.boards.queue(&id, issue, can, Some(seen), now)
+                });
+                match queued {
+                    // Each accept quiet, so a file refusing them all is not a
+                    // toast each: an issue left unaccepted still offers its
+                    // *Queue* where it stands.
+                    Ok(fx) => carry(fx.into_iter().map(quiet).collect(), cx),
+                    Err(why) => refused.push(format!("#{issue} ({why})")),
+                }
+            }
+            let gone = "its project is not kept here";
+            refused.extend(lost.iter().map(|issue| format!("#{issue} ({gone})")));
+            if let Some((none_went, said)) = not_queued(all, &refused) {
+                let note = match none_went {
+                    true => crate::toast::failed("Queueing the issues", said),
+                    false => crate::toast::warning(said),
+                };
+                let _ = handle.update(cx, |_, window, cx| window.toast(note, cx));
+            }
+        });
+    })
+    .detach();
+}
+
+/// How many issues to name in what a queue of several refused, before the
+/// rest are counted.
+const REFUSED_NAMED: usize = 3;
+
+/// An accept that says nothing when it fails.
+fn quiet(effect: Effect) -> Effect {
+    match effect {
+        Effect::Accept {
+            id, issue, seen, ..
+        } => Effect::Accept {
+            id,
+            issue,
+            seen,
+            said: false,
+        },
+        other => other,
+    }
+}
+
+/// What a queue of `all` issues says when some were refused (`refused`, each
+/// its number and why): how many went, and why the first few did not:
+/// whether none went, and what to say. Nothing when every one went.
+fn not_queued(all: usize, refused: &[String]) -> Option<(bool, String)> {
+    let missed = refused.len();
+    if missed == 0 {
+        return None;
+    }
+    let mut why = refused
+        .iter()
+        .take(REFUSED_NAMED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    match missed - REFUSED_NAMED.min(missed) {
+        0 => {}
+        1 => why.push_str(" and 1 more issue"),
+        more => why.push_str(&format!(" and {more} more issues")),
+    }
+    Some(match all - missed {
+        0 => (true, why),
+        went => (false, format!("Queued {went} of {all}; not queued: {why}")),
+    })
 }
 
 /// Put `issue` of `project`'s board back in its Backlog, just before
@@ -308,6 +496,7 @@ pub(crate) fn entry_facts(
             .is_some_and(|t| t.runs().iter().any(|r| Some(&r.id) == entry.run.as_ref())),
         starting: (Shared::global(cx).boards.starting(project)).any(|n| n == entry.issue),
         start,
+        not_accepted: None,
     }
 }
 
@@ -451,13 +640,16 @@ fn facts(id: &ProjectId, root: Option<&Path>, cx: &App) -> Facts {
 }
 
 /// Start task `task` of `template` on `issue` of `project` in a window
-/// holding the project, and report where it landed.
+/// holding the project, and report where it landed: the issue admitted and
+/// taken first, in one write, and refused unless a person accepted it when
+/// the board starts it by itself (not `by_person`).
 fn start(
     project: ProjectId,
     issue: u64,
     task: String,
     template: Template,
     column: String,
+    by_person: bool,
     cx: &mut App,
 ) {
     let Some((window, shell)) = holding(&project, cx) else {
@@ -481,12 +673,14 @@ fn start(
         let started = async {
             let root = root.ok_or("the project is gone")?;
             let file = Some(onehand_core::project::file::issues_file(&project));
-            let at = root.clone();
+            let (at, by) = (root.clone(), onehand_core::issues::link::take_for(&id, &id));
             let brief = cx
                 .background_executor()
                 .spawn(async move {
                     let forge = serving(&at);
-                    onehand_core::issues::supervised_brief_blocking(file, forge, issue)
+                    onehand_core::issues::admitted_brief_blocking(
+                        file, forge, issue, by, !by_person,
+                    )
                 })
                 .await?;
             let starting = Starting {

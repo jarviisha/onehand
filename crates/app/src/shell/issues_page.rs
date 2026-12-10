@@ -102,6 +102,33 @@ impl Shell {
                     None => self.say_refused("Its project is not kept here".into(), window, cx),
                 }
             }
+            E::QueueAll(items) => {
+                // Each found by its issues file, as one issue's *Queue* is.
+                let (mut found, mut lost) = (Vec::new(), Vec::new());
+                for (root, number, seen) in items {
+                    let project = (self.issues_file(&root, cx))
+                        .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
+                    match project {
+                        Some(id) => found.push((id, number, seen)),
+                        None => lost.push(number),
+                    }
+                }
+                crate::board::queue_all(found, lost, window, cx);
+            }
+            E::Queue {
+                root,
+                number,
+                seen,
+                saved,
+            } => {
+                // Found as *Add to board*'s project is.
+                let project = (self.issues_file(&root, cx))
+                    .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
+                match project {
+                    Some(id) => crate::board::queue(&id, number, Some(seen), saved, window, cx),
+                    None => self.say_refused("Its project is not kept here".into(), window, cx),
+                }
+            }
         }
     }
 

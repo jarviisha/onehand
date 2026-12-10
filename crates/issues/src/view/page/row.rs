@@ -62,6 +62,9 @@ pub(super) struct Place {
     /// How the work on its issue stands, when a task works it or waits on
     /// a person.
     pub(super) mark: Option<Mark>,
+    /// While the list chooses: whether it is chosen, and what keeps it from
+    /// being. A press then chooses it.
+    pub(super) choice: Option<(bool, Result<(), String>)>,
 }
 
 /// One issue on one line: whether it is open, the reference, the title, the
@@ -141,11 +144,34 @@ pub(super) fn issue_row(
                     .text_color(muted),
             )
     });
-    // Where a row that stopped matching went, after the title.
-    let note = row
-        .left
-        .clone()
-        .map(|left| div().text_color(muted).child(left));
+    // Where a row that stopped matching went, after the title; else, while
+    // the list chooses, what keeps an open issue from being chosen, whole in
+    // its tooltip.
+    let refused = (place.choice.as_ref())
+        .filter(|_| issue.open())
+        .and_then(|(_, can)| can.clone().err());
+    let note = match (row.left.clone(), refused) {
+        (Some(left), _) => Some(
+            div()
+                .id(("issues-page-left", i))
+                .text_color(muted)
+                .child(left),
+        ),
+        (None, Some(why)) => {
+            let said = why.clone();
+            Some(
+                div()
+                    .id(("issues-page-unchosen", i))
+                    .text_color(muted)
+                    .tooltip(onehand_ui::tip(move |window, cx| {
+                        onehand_ui::Tip::new(said.clone()).build(window, cx)
+                    }))
+                    .child(why),
+            )
+        }
+        (None, None) => None,
+    };
+    let chosen = place.choice.as_ref().map(|(chosen, _)| *chosen);
     let changed = issue.changed();
     let age_ink = match place.picked {
         true => onehand_ui::chosen_ink(cx),
@@ -225,6 +251,11 @@ pub(super) fn issue_row(
                 .min_w_0()
                 .items_center()
                 .gap_2()
+                .children(chosen.map(|chosen| {
+                    div()
+                        .flex_none()
+                        .child(onehand_ui::choice_mark(chosen, false, cx))
+                }))
                 .child(div().flex_none().child(state))
                 .child(
                     div()
@@ -274,15 +305,21 @@ pub(super) fn issue_row(
             )
         })
         .child(line)
-        .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-            view.pick(root.clone(), number, window, cx)
-        }))
+        .on_click(cx.listener(
+            move |view, _: &ClickEvent, window, cx| match view.choosing() {
+                true => {
+                    view.focus_page(window, cx);
+                    view.choose(root.clone(), number, cx)
+                }
+                false => view.pick(root.clone(), number, window, cx),
+            },
+        ))
         .into_any_element()
 }
 
 /// The table's head over the rows: each column's name in the meta ink, in
 /// the slots the rows draw theirs in, so every name stands over its column.
-pub(super) fn head_row(columns: bool, cx: &mut Context<IssuesView>) -> AnyElement {
+pub(super) fn head_row(columns: bool, choosing: bool, cx: &mut Context<IssuesView>) -> AnyElement {
     let name = |text: &'static str| div().flex_none().child(text);
     div()
         // The row's own inset, so the names start where the rows' content does.
@@ -300,7 +337,16 @@ pub(super) fn head_row(columns: bool, cx: &mut Context<IssuesView>) -> AnyElemen
                 .min_w_0()
                 .items_center()
                 .gap_2()
-                // The state mark's slot, held empty.
+                // The choice's slot while choosing, and the state mark's,
+                // held empty.
+                .when(choosing, |head| {
+                    head.child(
+                        div()
+                            .flex_none()
+                            .invisible()
+                            .child(onehand_ui::choice_mark(false, false, cx)),
+                    )
+                })
                 .child(
                     div()
                         .flex_none()

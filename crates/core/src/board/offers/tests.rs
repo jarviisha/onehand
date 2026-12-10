@@ -36,6 +36,7 @@ fn standing(working: bool) -> Standing {
         working,
         starting: false,
         start: None,
+        queue: None,
     }
 }
 
@@ -82,7 +83,7 @@ fn every_move_refuses_while_it_works() {
     let got = offers(&board(), 4, None, &standing(true));
     assert!(got.iter().all(|(o, why)| match o {
         Offer::ShowIssue => why.is_none(),
-        Offer::Start => true,
+        Offer::Start | Offer::Queue => true,
         Offer::MoveTo { .. } | Offer::Up | Offer::Down | Offer::Back | Offer::Remove => {
             why.as_deref() == Some("It is at work: Stop it first")
         }
@@ -130,6 +131,16 @@ fn start_refuses_where_its_workflow_is_gone() {
 }
 
 #[test]
+fn queue_refuses_for_its_issues_reason() {
+    let held = Standing {
+        queue: Some("It is being worked".into()),
+        ..standing(false)
+    };
+    let got = offers(&board(), 4, Some(&EntryAct::Queue), &held);
+    assert_eq!(got[1], (Offer::Queue, Some("It is being worked".into())));
+}
+
+#[test]
 fn every_move_refuses_while_it_starts() {
     let starting = Standing {
         starting: true,
@@ -139,6 +150,7 @@ fn every_move_refuses_while_it_starts() {
     assert!(got.iter().all(|(o, why)| match o {
         Offer::ShowIssue => why.is_none(),
         Offer::Start
+        | Offer::Queue
         | Offer::MoveTo { .. }
         | Offer::Up
         | Offer::Down

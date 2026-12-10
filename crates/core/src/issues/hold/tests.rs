@@ -528,3 +528,165 @@ fn marking_ready_makes_a_finishing_report_stale() {
     assert_eq!(issues, before);
     assert!(issues.get(1).unwrap().open());
 }
+
+fn accept(issues: &mut Issues, title: &str, body: &str) -> Result<Applied, String> {
+    Change::Accept {
+        number: 1,
+        seen: Some((title.into(), body.into())),
+    }
+    .apply(issues, 5)
+}
+
+fn admit(issues: &mut Issues, by: Holder, require_ready: bool) -> Result<Applied, String> {
+    Change::Admit {
+        number: 1,
+        by,
+        require_ready,
+    }
+    .apply(issues, 6)
+}
+
+/// What a forge says of issue 1 changed to `title` and `body`, labels `labels`.
+fn synced(issues: &mut Issues, title: &str, body: &str, labels: &[&str]) {
+    let issue = issues.find_mut(1).unwrap();
+    let mut said = issue.snapshot();
+    said.title = title.into();
+    said.body = body.into();
+    said.labels = labels.iter().map(|l| l.to_string()).collect();
+    issue.apply(&said, "github", 8);
+}
+
+#[test]
+fn accepting_moves_a_new_issue_to_ready_as_it_was_seen() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    assert_eq!(
+        accept(&mut issues, "two", ""),
+        Err("changed since you queued it".into())
+    );
+    assert_eq!(issues.get(1).unwrap().state(), State::Open(OpenAs::New));
+    // Surrounding space and line endings are no change.
+    assert_eq!(accept(&mut issues, " one\r\n", ""), Ok(Applied::Named(1)));
+    assert_eq!(issues.get(1).unwrap().state(), State::Open(OpenAs::Ready));
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(accept(&mut issues, "one", ""), Ok(Applied::Already(1)));
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "no second note");
+}
+
+#[test]
+fn accepting_an_issue_a_session_holds_is_refused_and_keeps_the_hold() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    let session = Holder::Session {
+        conversation: Some("c1".into()),
+    };
+    take(&mut issues, session.clone(), 2).unwrap();
+    assert_eq!(accept(&mut issues, "one", ""), Err("being worked".into()));
+    assert_eq!(holder(&issues), Some(&session));
+    // A task's hold took it to run, as a board's start landing before its
+    // queue's accept does: nothing left to accept.
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    take(&mut issues, task("t1", "r1"), 2).unwrap();
+    assert_eq!(accept(&mut issues, "one", ""), Ok(Applied::Already(1)));
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+}
+
+#[test]
+fn admission_needs_acceptance_but_a_persons_start_does_not() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    assert!(admit(&mut issues, task("t1", "t1"), true).is_err());
+    assert_eq!(holder(&issues), None, "refused, nothing taken");
+    assert_eq!(
+        admit(&mut issues, task("t1", "t1"), false),
+        Ok(Applied::Named(1))
+    );
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+    // The same start again: one hold, no second note.
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(
+        admit(&mut issues, task("t1", "t1"), true),
+        Ok(Applied::Already(1))
+    );
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes);
+    let mut ready = one_issue(State::Open(OpenAs::Ready));
+    assert_eq!(
+        admit(&mut ready, task("t2", "t2"), true),
+        Ok(Applied::Named(1))
+    );
+}
+
+/// Approved as A, admitted, its start fails and gives it back; the forge
+/// then says B. B is not admitted until a person accepts it.
+#[test]
+fn a_requirement_changed_after_a_failed_start_waits_for_a_person() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    admit(&mut issues, task("t1", "t1"), true).unwrap();
+    release(&mut issues, Some("t1"), false).unwrap();
+    assert_eq!(holder(&issues), None);
+    assert!(
+        admit(&mut issues, task("t2", "t2"), true).is_ok(),
+        "unchanged, a later look admits it again"
+    );
+    release(&mut issues, Some("t2"), false).unwrap();
+    synced(&mut issues, "one", "now B", &[]);
+    assert_eq!(issues.get(1).unwrap().state(), State::Open(OpenAs::New));
+    assert_eq!(
+        last_note(&issues),
+        "Changed on github after it was accepted"
+    );
+    assert!(admit(&mut issues, task("t3", "t3"), true).is_err());
+    assert_eq!(holder(&issues), None);
+}
+
+#[test]
+fn only_a_forges_change_of_text_takes_acceptance_back() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    synced(&mut issues, "one", "", &["bug"]);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::Ready),
+        "labels never do"
+    );
+    let edit = Change::Edit {
+        number: 1,
+        draft: Draft {
+            title: "one, reworded".into(),
+            ..Draft::default()
+        },
+    };
+    edit.apply(&mut issues, 7).unwrap();
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::Ready),
+        "a person's edit keeps it"
+    );
+    // Held, the work goes on; the change is the work's to meet.
+    take(&mut issues, task("t1", "t1"), 7).unwrap();
+    synced(&mut issues, "two", "", &[]);
+    assert_eq!(
+        issues.get(1).unwrap().state(),
+        State::Open(OpenAs::InProgress)
+    );
+}
+
+#[test]
+fn a_row_says_why_its_issue_is_not_accepted() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    assert_eq!(issues.get(1).unwrap().not_accepted(), Some("Queue to run"));
+    accept(&mut issues, "one", "").unwrap();
+    assert_eq!(issues.get(1).unwrap().not_accepted(), None);
+    synced(&mut issues, "one", "changed", &[]);
+    assert_eq!(
+        issues.get(1).unwrap().not_accepted(),
+        Some("changed since you queued it")
+    );
+    // Taken by work, its *Queue* refused for it too.
+    let mut held = one_issue(State::Open(OpenAs::New));
+    take(&mut held, Holder::Session { conversation: None }, 9).unwrap();
+    assert_eq!(held.get(1).unwrap().not_accepted(), Some("being worked"));
+    assert_eq!(
+        held.get(1).unwrap().queue_refused(),
+        Some("It is being worked")
+    );
+}

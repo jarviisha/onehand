@@ -260,6 +260,20 @@ impl Board {
         &self.backlog
     }
 
+    /// Why `issue` cannot be queued where it stands: in Done, or past To do
+    /// with a task or in a person's column. Off the board or in the Backlog
+    /// it goes last in To do; waiting with no task in To do or a workflow
+    /// column, it is accepted where it stands.
+    pub fn queue_refused(&self, issue: u64) -> Option<String> {
+        if self.done.iter().any(|e| e.issue == issue) {
+            return Some("It is already done on the board".to_string());
+        }
+        let (at, entry) = self.at(issue)?;
+        let waits = at == 0 || matches_workflow(&self.columns[at].work);
+        (entry.task.is_some() || !waits)
+            .then(|| format!("It is already past {}", self.columns[0].name))
+    }
+
     /// Whether `issue` stands in the Backlog.
     pub(crate) fn in_backlog(&self, issue: u64) -> bool {
         self.backlog.iter().any(|e| e.issue == issue)

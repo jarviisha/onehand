@@ -154,6 +154,20 @@ pub enum Effect {
         template: Template,
         /// The name of the column it starts in.
         column: String,
+        /// A person pressed Start, which needs no acceptance: the board
+        /// starts by itself only what a person accepted.
+        by_person: bool,
+    },
+    /// Accept issue `issue` of project `id` to run, as a person saw it
+    /// (`seen`, its title and body) or as the board shows it (none): what
+    /// that comes to is the issues file's to say. Carried after the board's
+    /// write; a refusal leaves the entry waiting, not accepted, and is
+    /// `said` when a person asked for it by name (*Queue*), not by a move.
+    Accept {
+        id: ProjectId,
+        issue: u64,
+        seen: Option<(String, String)>,
+        said: bool,
     },
     /// Start run `run` of `template` on task `task`, which works issue
     /// `issue` of project `id` and entered column `column`, off screen, and

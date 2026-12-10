@@ -2,6 +2,25 @@ use super::*;
 use crate::board::model::Column;
 use crate::board::{Board, Entry, MovesOn, Starts, Work};
 
+/// [`line`] of `issue` on `b`, from what the front end knows, accepted.
+fn line_of(
+    b: &Board,
+    issue: u64,
+    run_here: bool,
+    working: bool,
+    starting: bool,
+    start: Option<&str>,
+) -> (Line, Option<EntryAct>) {
+    let facts = Facts {
+        run_here,
+        working,
+        starting,
+        start: start.map(str::to_string),
+        not_accepted: None,
+    };
+    line(b, issue, &facts)
+}
+
 fn column(id: &str, work: Work, starts: Starts, moves_on: MovesOn) -> Column {
     Column {
         id: id.into(),
@@ -47,7 +66,7 @@ fn a_person_column_says_since_when() {
         None,
     );
     assert_eq!(
-        line(&b, 4, false, false, false, None),
+        line_of(&b, 4, false, false, false, None),
         (Line::Since(77), None)
     );
 }
@@ -60,7 +79,7 @@ fn a_column_starting_on_a_press_waits_for_start() {
         None,
     );
     assert_eq!(
-        line(&b, 4, false, false, false, None),
+        line_of(&b, 4, false, false, false, None),
         (Line::WaitingForStart, Some(EntryAct::Start))
     );
 }
@@ -73,11 +92,11 @@ fn a_column_starting_on_entry_waits_for_the_team() {
         None,
     );
     assert_eq!(
-        line(&b, 4, false, false, false, None),
+        line_of(&b, 4, false, false, false, None),
         (Line::WaitingForTeam, None)
     );
     assert_eq!(
-        line(&b, 4, false, false, true, None),
+        line_of(&b, 4, false, false, true, None),
         (Line::Starting, None)
     );
 }
@@ -89,7 +108,7 @@ fn a_task_at_its_column_says_its_own_line() {
         entry(Some("t"), false),
         None,
     );
-    assert_eq!(line(&b, 4, true, true, false, None), (Line::Task, None));
+    assert_eq!(line_of(&b, 4, true, true, false, None), (Line::Task, None));
 }
 
 #[test]
@@ -100,7 +119,7 @@ fn a_start_that_never_landed_offers_start() {
         None,
     );
     assert_eq!(
-        line(&b, 4, false, false, false, None),
+        line_of(&b, 4, false, false, false, None),
         (Line::DidNotStart, Some(EntryAct::Start))
     );
 }
@@ -114,7 +133,7 @@ fn done_here_moves_on_by_a_person_or_waits_for_room() {
         Some(next.clone()),
     );
     assert_eq!(
-        line(&b, 4, true, false, false, None),
+        line_of(&b, 4, true, false, false, None),
         (Line::DoneHere, Some(EntryAct::MoveTo(Some("ship".into()))))
     );
     let mut full = next;
@@ -129,7 +148,7 @@ fn done_here_moves_on_by_a_person_or_waits_for_room() {
         Some(full),
     );
     assert_eq!(
-        line(&b, 4, true, false, false, None),
+        line_of(&b, 4, true, false, false, None),
         (Line::WaitingForRoom("SHIP".into()), None)
     );
 }
@@ -156,7 +175,7 @@ fn a_run_the_task_never_made_did_not_start() {
         None,
     );
     assert_eq!(
-        line(&b, 4, false, false, false, None),
+        line_of(&b, 4, false, false, false, None),
         (Line::DidNotStart, Some(EntryAct::Start)),
         "the run is not one of its task's"
     );
@@ -171,7 +190,7 @@ fn a_column_that_cannot_start_says_why_instead_of_waiting() {
             None,
         );
         assert_eq!(
-            line(&b, 4, false, false, false, Some("Its workflow, w, is gone")),
+            line_of(&b, 4, false, false, false, Some("Its workflow, w, is gone")),
             (Line::CannotStart("Its workflow, w, is gone".into()), None)
         );
     }
@@ -186,7 +205,7 @@ fn a_task_carried_in_at_work_is_its_task_not_waiting() {
         carried,
         None,
     );
-    assert_eq!(line(&b, 4, false, true, false, None), (Line::Task, None));
+    assert_eq!(line_of(&b, 4, false, true, false, None), (Line::Task, None));
 }
 
 #[test]
@@ -224,6 +243,7 @@ fn waiting_counts_what_waits_on_a_person() {
         working: e.issue == 7,
         starting: false,
         start: None,
+        not_accepted: None,
     };
     // 5 is done here, 6 did not start; 4 waits for Start but To do counts
     // it, 7 works, 8 is a person's column at rest.
@@ -248,4 +268,51 @@ fn waiting_leaves_out_what_to_do_counts() {
     );
     assert_eq!(b.todo(), vec![4]);
     assert_eq!(waiting(&b, |_, _| Facts::default()), 0);
+}
+
+#[test]
+fn an_issue_nobody_accepted_says_so_and_offers_queue_where_it_waits() {
+    let not_accepted = Facts {
+        not_accepted: Some("Queue to run".into()),
+        ..Facts::default()
+    };
+    let todo = column("todo", Work::Person, Starts::OnEntry, MovesOn::ByItself);
+    let b = board(todo, entry(None, false), None);
+    assert_eq!(
+        line(&b, 4, &not_accepted),
+        (
+            Line::NotAccepted("Queue to run".into()),
+            Some(EntryAct::Queue)
+        )
+    );
+    assert_eq!(
+        Line::NotAccepted("Queue to run".into()).words(),
+        "Not accepted: Queue to run"
+    );
+    // Its start on its way, it says that instead.
+    let starting = Facts {
+        starting: true,
+        ..not_accepted.clone()
+    };
+    let work = column("work", flow(), Starts::OnEntry, MovesOn::ByItself);
+    let b = board(work.clone(), entry(None, false), None);
+    assert_eq!(line(&b, 4, &starting).0, Line::Starting);
+    // Waiting where the board would start it: Queue accepts it there.
+    let b = board(work.clone(), entry(None, false), None);
+    assert_eq!(line(&b, 4, &not_accepted).1, Some(EntryAct::Queue));
+    // A task works it already: acceptance is behind it.
+    let b = board(work, entry(Some("t"), false), None);
+    assert_ne!(
+        line(&b, 4, &not_accepted).0,
+        Line::NotAccepted("Queue to run".into())
+    );
+    // A press's Start needs no acceptance: it still waits for one.
+    let press = column("press", flow(), Starts::OnPress, MovesOn::ByItself);
+    let mut b = board(press, entry(None, false), None);
+    let todo = column("todo", Work::Person, Starts::OnEntry, MovesOn::ByItself);
+    b.columns.insert(0, todo);
+    assert_eq!(
+        line(&b, 4, &not_accepted),
+        (Line::WaitingForStart, Some(EntryAct::Start))
+    );
 }

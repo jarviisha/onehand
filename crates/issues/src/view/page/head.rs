@@ -160,11 +160,18 @@ impl IssuesView {
                 }))
             };
         // The head names the page, its counts being on the open and closed
-        // choices under it; the way to read again and *New issue* end it.
+        // choices under it; *Queue several*, the way to read again and *New
+        // issue* end it. While the list chooses, its bar stands there instead.
+        let bar = self.choosing().then(|| {
+            let shown = (self.page.as_ref()).map_or_else(Vec::new, |page| page.shown.clone());
+            self.choose_bar(shown, cx)
+        });
+        let offer = bar.is_none() && projects.iter().any(|(root, _)| self.has_board(root, cx));
         let actions = div()
             .h_flex()
             .items_center()
             .gap_2()
+            .when(offer, |actions| actions.child(self.choose_button(cx)))
             // Named for assistive technology in a box of its own: the
             // library's button takes a name only from a text label.
             .child(
@@ -259,14 +266,16 @@ impl IssuesView {
                     .children(label)
                     .children(clear),
             );
+        let (said, actions) = match bar {
+            Some(bar) => ("Choose the issues to queue, here or across projects", bar),
+            None => (
+                "The issues of every project in this workspace",
+                actions.into_any_element(),
+            ),
+        };
         (
-            onehand_ui::page_head(
-                "Issues",
-                Some("The issues of every project in this workspace".into_any_element()),
-                vec![actions.into_any_element()],
-                cx,
-            )
-            .into_any_element(),
+            onehand_ui::page_head("Issues", Some(said.into_any_element()), vec![actions], cx)
+                .into_any_element(),
             filters.into_any_element(),
         )
     }

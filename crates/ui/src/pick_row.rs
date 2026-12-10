@@ -4,7 +4,8 @@
 //! What every such row repeats is decided here: no tab stop of its own, since
 //! the list holds the keyboard and its keys move the pick; the title cut at
 //! two lines; the meta line's parts parted by ` · `, only a thing's own
-//! words giving way where it runs short; and every quieter ink
+//! words and a reason giving way where it runs short, said whole in their
+//! tooltip; and every quieter ink
 //! taken once under the chosen fill, so it stays a step quieter there.
 
 use crate::Press;
@@ -24,6 +25,9 @@ pub enum PartInk {
     Warning,
     /// A thing's own colour (a label's tint), quietened under the pick.
     Own(Hsla),
+    /// Why a press on it is refused: the muted ink, giving way where the
+    /// line runs short.
+    Reason,
 }
 
 /// The muted ink as it stands on a list row: under the chosen fill's ink on
@@ -40,7 +44,7 @@ fn ink_of(part: PartInk, picked: bool, cx: &App) -> Hsla {
     match (part, picked) {
         (PartInk::Warning, _) => crate::status_ink(cx).warning,
         (PartInk::Own(ink), false) => ink,
-        (PartInk::Facts, _) | (PartInk::Own(_), true) => row_muted(picked, cx),
+        (PartInk::Facts | PartInk::Reason, _) | (PartInk::Own(_), true) => row_muted(picked, cx),
     }
 }
 
@@ -73,6 +77,7 @@ pub fn pick_row(
         parts: Vec::new(),
         mark: None,
         picks: None,
+        choice: None,
     }
 }
 
@@ -86,6 +91,7 @@ pub struct PickRow {
     parts: Vec<(SharedString, PartInk)>,
     mark: Option<AnyElement>,
     picks: Option<Press>,
+    choice: Option<bool>,
 }
 
 impl PickRow {
@@ -107,6 +113,13 @@ impl PickRow {
         self
     }
 
+    /// A multi-select's square mark before its title, chosen or not, while
+    /// its list chooses several rows at once: a press then chooses it.
+    pub fn choice(mut self, chosen: bool) -> Self {
+        self.choice = Some(chosen);
+        self
+    }
+
     /// What a press on it runs: picking it.
     pub fn picks(mut self, press: Press) -> Self {
         self.picks = Some(press);
@@ -124,6 +137,7 @@ impl RenderOnce for PickRow {
             parts,
             mark,
             picks,
+            choice,
         } = self;
         let muted = row_muted(picked, cx);
         let marked = |part: &'static str| {
@@ -139,7 +153,7 @@ impl RenderOnce for PickRow {
         // its facts, the dots and what needs the person stay whole.
         let gives: Vec<bool> = parts
             .iter()
-            .map(|(_, ink)| matches!(ink, PartInk::Own(_)))
+            .map(|(_, ink)| matches!(ink, PartInk::Own(_) | PartInk::Reason))
             .collect();
         let meta = div()
             .debug_selector(marked("meta"))
@@ -155,18 +169,29 @@ impl RenderOnce for PickRow {
                     0 => inks[i / 2],
                     _ => muted,
                 };
-                let name = name.clone();
                 let part = i % 2 == 0;
-                div()
+                let marked = name.clone();
+                let slot = div()
                     .when(part, |part| {
-                        part.debug_selector(move || format!("{name}-part-{}", i / 2))
+                        part.debug_selector(move || format!("{marked}-part-{}", i / 2))
                     })
-                    .map(|said| match part && gives[i / 2] {
-                        true => said.min_w_0().truncate(),
-                        false => said.flex_none(),
-                    })
-                    .text_color(ink)
-                    .child(said)
+                    .text_color(ink);
+                match part && gives[i / 2] {
+                    // Cut where the line runs short, so said whole in its
+                    // tooltip.
+                    true => {
+                        let whole = said.clone();
+                        slot.id(gpui::ElementId::NamedInteger(name.clone(), i as u64))
+                            .min_w_0()
+                            .truncate()
+                            .tooltip(crate::tip(move |window, cx| {
+                                crate::Tip::new(whole.clone()).build(window, cx)
+                            }))
+                            .child(said)
+                            .into_any_element()
+                    }
+                    false => slot.flex_none().child(said).into_any_element(),
+                }
             }))
             .children(mark.map(|mark| {
                 div()
@@ -184,11 +209,25 @@ impl RenderOnce for PickRow {
             .py_1p5()
             .child(
                 div()
-                    .debug_selector(marked("title"))
-                    .line_clamp(2)
-                    .text_ellipsis()
-                    .when(done, |title| title.text_color(muted).line_through())
-                    .child(title),
+                    .h_flex()
+                    .items_start()
+                    .gap_2()
+                    .children(choice.map(|chosen| {
+                        div()
+                            .debug_selector(marked("choice"))
+                            .flex_none()
+                            .child(crate::choice_mark(chosen, false, cx))
+                    }))
+                    .child(
+                        div()
+                            .debug_selector(marked("title"))
+                            .flex_1()
+                            .min_w_0()
+                            .line_clamp(2)
+                            .text_ellipsis()
+                            .when(done, |title| title.text_color(muted).line_through())
+                            .child(title),
+                    ),
             )
             .child(meta)
             .when_some(picks, |row, press| {

@@ -105,6 +105,24 @@ impl IssuesView {
         });
     }
 
+    /// Queue issue `number` of the project on screen to run, as `seen` says
+    /// it; `saved` when the form that wrote it asked.
+    pub(super) fn queue(
+        &mut self,
+        number: u64,
+        seen: (String, String),
+        saved: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tell_later(window, cx, move |root| IssuesEvent::Queue {
+            root: root.to_path_buf(),
+            number,
+            seen,
+            saved,
+        });
+    }
+
     /// Put the conversation the agent named `session` on screen.
     pub(super) fn open_session(
         &mut self,

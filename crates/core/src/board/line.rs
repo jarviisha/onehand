@@ -25,12 +25,17 @@ pub enum Line {
     DidNotStart,
     /// Not started, and its column cannot start it, for this reason.
     CannotStart(String),
+    /// Not started, as no person accepted its issue to run, for this
+    /// reason.
+    NotAccepted(String),
 }
 
 /// The one thing a row offers about its issue.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EntryAct {
     Start,
+    /// Queue it: accept its issue to run as it reads now.
+    Queue,
     /// Move it to the column with this id, or to Done with none.
     MoveTo(Option<String>),
 }
@@ -48,6 +53,7 @@ impl Line {
             Line::WaitingForRoom(column) => format!("Waiting for room in {column}"),
             Line::DidNotStart => "Did not start".into(),
             Line::CannotStart(why) => why.clone(),
+            Line::NotAccepted(why) => format!("Not accepted: {why}"),
         }
     }
 }
@@ -55,21 +61,34 @@ impl Line {
 /// What the row of `issue` on `board` says and offers: `run_here` says
 /// whether the run its entry asked for is one of its task's (no task kept,
 /// or a next run refused, and it is not), `working` whether that task works,
-/// `starting` whether a start of it is on its way, and `start` why its
-/// column cannot start it, when it cannot.
-pub fn line(
-    board: &Board,
-    issue: u64,
-    run_here: bool,
-    working: bool,
-    starting: bool,
-    start: Option<&str>,
-) -> (Line, Option<EntryAct>) {
+/// `starting` whether a start of it is on its way, `start` why its column
+/// cannot start it, when it cannot, and `not_accepted` why its issue is not
+/// accepted to run, when it is not.
+pub fn line(board: &Board, issue: u64, facts: &Facts) -> (Line, Option<EntryAct>) {
+    let Facts {
+        run_here,
+        working,
+        starting,
+        ..
+    } = *facts;
+    let start = facts.start.as_deref();
     let Some((at, entry)) = board.at(issue) else {
         return (Line::Task, None);
     };
     let column = &board.columns[at];
     let next = board.columns.get(at + 1);
+    // Waiting in To do, or for the board to start it where it stands, no
+    // task yet: the board takes it on only once a person accepted it. A
+    // press's Start needs no acceptance, so waiting for one says so.
+    let waits = at == 0
+        || (matches!(column.work, Work::Workflow { .. })
+            && column.starts == Starts::OnEntry
+            && entry.run.is_none());
+    if let Some(why) = (facts.not_accepted.as_ref()).filter(|_| waits && !starting) {
+        if entry.task.is_none() {
+            return (Line::NotAccepted(why.clone()), Some(EntryAct::Queue));
+        }
+    }
     match column.work {
         Work::Person => (Line::Since(entry.since), None),
         Work::Workflow { .. } => {
@@ -105,6 +124,8 @@ pub struct Facts {
     pub starting: bool,
     /// Why its column cannot start it, when it cannot.
     pub start: Option<String>,
+    /// Why its issue is not accepted to run, when it is not.
+    pub not_accepted: Option<String>,
 }
 
 /// How many entries of `board` wait on a person: those whose line offers
@@ -117,15 +138,7 @@ pub fn waiting(board: &Board, facts: impl Fn(&Column, &Entry) -> Facts) -> usize
         .flat_map(|column| column.entries.iter().map(move |entry| (column, entry)))
         .filter(|(_, entry)| !todo.contains(&entry.issue))
         .filter(|(column, entry)| {
-            let f = facts(column, entry);
-            let (_, act) = line(
-                board,
-                entry.issue,
-                f.run_here,
-                f.working,
-                f.starting,
-                f.start.as_deref(),
-            );
+            let (_, act) = line(board, entry.issue, &facts(column, entry));
             act.is_some()
         })
         .count()

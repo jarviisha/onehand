@@ -126,17 +126,19 @@ fn the_older_reader_reads_every_issue_open_as_meant() {
     );
 }
 
+/// In review is out of a forge's reach; *Ready* and an unheld *In
+/// progress* are not, as a changed text takes acceptance back.
 #[test]
 fn a_sync_that_changes_no_bit_keeps_the_state() {
     let mut issues = one_issue();
     issues
-        .set_state(1, State::Open(OpenAs::InProgress), false, 2)
+        .set_state(1, State::Open(OpenAs::InReview), false, 2)
         .unwrap();
     let title_only = said(&issues, "renamed there", true);
     issues.issues[0].apply(&title_only, "Forge", 3);
     assert_eq!(
         issues.get(1).unwrap().state(),
-        State::Open(OpenAs::InProgress)
+        State::Open(OpenAs::InReview)
     );
 
     issues

@@ -16,7 +16,7 @@
 //! until a person says otherwise, and an app that published notes on its own
 //! schedule would be one nobody could write drafts in.
 
-use super::{Issues, Link, LocalIssue, Note, Snapshot};
+use super::{Issues, Link, LocalIssue, Note, OpenAs, Snapshot, State};
 use crate::connector::{Connector, RemoteIssue, SyncListing};
 use std::collections::HashSet;
 use std::path::Path;
@@ -64,13 +64,31 @@ impl Field {
 impl LocalIssue {
     /// Take what `from` says of this issue, noting a change of state, since
     /// one made on the forge is as much a part of its history as one made here.
+    ///
+    /// **A changed title or body takes back its acceptance.** An unheld issue
+    /// at *Ready*, or at *In progress* after a start that failed, goes back to
+    /// *New*: what a person accepted to run is not what it says now. Labels
+    /// never do.
     pub(super) fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
         if self.open != said.open {
             self.landed(said.open, from, now);
         }
+        let text = |s: &Snapshot| {
+            let s = s.clone().normalized();
+            (s.title, s.body)
+        };
+        let changed = text(&self.snapshot()) != text(said);
         self.title = said.title.clone();
         self.body = said.body.clone();
         self.labels = said.labels.clone();
+        let accepted = matches!(
+            self.state(),
+            State::Open(OpenAs::Ready | OpenAs::InProgress)
+        );
+        if changed && accepted && self.held.is_none() {
+            let text = format!("Changed on {from} {}", super::state::UNACCEPTED);
+            self.mark(State::Open(OpenAs::New), text, now);
+        }
     }
 }
 

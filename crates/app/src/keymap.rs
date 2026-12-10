@@ -495,6 +495,10 @@ mod tests {
             Some(onehand_issues::IssuesUp.name().into())
         );
         assert_eq!(
+            action_at(&map, "x", &page),
+            Some(onehand_issues::IssuesChoose.name().into())
+        );
+        assert_eq!(
             action_at(&map, "up", &[&page[..], &["Input"]].concat()),
             None
         );

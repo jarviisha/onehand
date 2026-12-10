@@ -308,6 +308,17 @@ impl IssuesView {
             .and_then(|state| state.selected);
         let muted = cx.palette().muted_foreground;
 
+        // While choosing, the bar stands where the choices do, over the rows
+        // it chooses among.
+        let board = (self.root.as_deref()).is_some_and(|root| self.has_board(root, cx));
+        let choosing = (self.choosing()).then(|| {
+            let shown: Vec<(std::path::PathBuf, u64)> = (self.root.clone().into_iter())
+                .flat_map(|root| {
+                    (rows.iter().take(LIST_CAP)).map(move |issue| (root.clone(), issue.number()))
+                })
+                .collect();
+            self.choose_bar(shown, cx)
+        });
         let view = cx.entity();
         // The state narrows the open half only; it stands beside the switch,
         // at the row's end.
@@ -364,7 +375,18 @@ impl IssuesView {
                     .h_flex()
                     .justify_end()
                     .child(state),
-            );
+            )
+            .when(board, |choices| choices.child(self.choose_button(cx)));
+        let choices = match choosing {
+            Some(bar) => div()
+                .w_full()
+                .flex_none()
+                .px(onehand_ui::tokens::ROW_INSET)
+                .py_2()
+                .child(bar)
+                .into_any_element(),
+            None => choices.into_any_element(),
+        };
 
         let cut = rows.len().saturating_sub(LIST_CAP);
         let empty = if issues.listed().is_empty() {
@@ -383,7 +405,16 @@ impl IssuesView {
                 let mark = work
                     .get(&issue.number())
                     .and_then(|work| work.mark(issue.open()));
-                self.row(issue, selected == Some(issue.number()), mark, now, cx)
+                let choice =
+                    (self.root.as_deref()).and_then(|root| self.choice_of(root, issue, cx));
+                self.row(
+                    issue,
+                    selected == Some(issue.number()),
+                    mark,
+                    choice,
+                    now,
+                    cx,
+                )
             })
             .collect();
         let showing = showing_line(issues, &narrowing, self.showing, drawn.len());
