@@ -19,13 +19,14 @@
 //! it is the one that changes every frame, and caching it buys nothing.
 
 use crate::Paint as _;
+use crate::resize::Edge;
 use crate::tokens::REGION_GAP;
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Axis, Context, DispatchPhase, Empty, EntityId,
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, StyleRefinement,
     Styled as _, WeakEntity, Window, canvas, div, prelude::FluentBuilder as _,
 };
-use gpui_base::{HandleEdge, ResizeHandleContext};
+use gpui_base::ResizeHandleContext;
 use gpui_component::{
     dock::DockArea, dock::DockAreaRenderer, dock::DockContext, dock::DockEvent,
     dock::DockPlacement, dock::PanelId, dock::TabGroupContext, dock::TabGroupRenderer,
@@ -77,13 +78,13 @@ impl DockAreaRenderer for DockSkin {
         // same, since the docks render under one stateful ancestor and a
         // shared id would share the handles' state.
         let (id, edge, axis) = match placement {
-            DockPlacement::Bottom => ("dock-edge-bottom", HandleEdge::Leading, Axis::Vertical),
-            DockPlacement::Left => ("dock-edge-left", HandleEdge::Trailing, Axis::Horizontal),
-            _ => ("dock-edge-side", HandleEdge::Leading, Axis::Horizontal),
+            DockPlacement::Bottom => ("dock-edge-bottom", Edge::Leading, Axis::Vertical),
+            DockPlacement::Left => ("dock-edge-left", Edge::Trailing, Axis::Horizontal),
+            _ => ("dock-edge-side", Edge::Leading, Axis::Horizontal),
         };
         let resizing = self.resizing.clone();
         let handle = crate::resize::edge_handle(id, axis, edge)
-            .with_appearance(Rc::new(|handle, _, cx| Some(gap_seam(handle, cx))))
+            .line_inset(REGION_GAP / 2.)
             .on_drag(ResizeDock, move |drag, _, _, cx| {
                 cx.stop_propagation();
                 resizing.set(Some(placement));
@@ -148,13 +149,14 @@ impl DockSkin {
     }
 }
 
-/// The held line of a split's divider or a dock's edge, drawn down the middle
-/// of the gap the later box leaves before it rather than against either box.
-/// Both bands start their line at the gap's leading edge, so half a gap in
-/// centres it. Nothing at rest, as every seam in the app.
+/// The held line of the centre's divider, drawn down the middle of the gap
+/// the later box leaves before it rather than against either box, as a dock
+/// edge's is ([`crate::resize::Handle::line_inset`]). The band starts its
+/// line at the gap's leading edge, so half a gap in centres it. Nothing at
+/// rest, as every seam in the app.
 fn gap_seam(handle: &ResizeHandleContext, cx: &App) -> AnyElement {
     let mid = REGION_GAP / 2.;
-    crate::resize::seam_line(handle, cx.palette().ring)
+    crate::resize::seam_line(handle.axis(), handle.is_active(), cx.palette().ring)
         .map(|line| match handle.axis() {
             Axis::Horizontal => line.ml(mid),
             Axis::Vertical => line.mt(mid),
