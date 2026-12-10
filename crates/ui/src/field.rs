@@ -141,7 +141,7 @@ impl Field {
 
     /// The key that reaches it, shown at its end.
     pub fn key_at_end(self, key: gpui::Keystroke) -> Self {
-        self.map(|input| input.suffix(gpui_component::kbd::Kbd::new(key)))
+        self.map(|input| input.suffix(crate::key_cap(key)))
     }
 
     /// A clear button at its end, for a box a person empties often.

@@ -7,7 +7,7 @@ use gpui::{
     Action as GpuiAction, AnyElement, App, ElementId, Hsla, IntoElement, KeyContext, Keystroke,
     ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
 };
-use gpui_component::{Sizable as _, StyledExt as _};
+use gpui_component::Sizable as _;
 
 /// A key drawn as the app draws one: what a control or a row shows of the
 /// key that reaches it.
@@ -62,11 +62,85 @@ impl Styled for KeyCap {
 }
 
 impl RenderOnce for KeyCap {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        gpui_component::kbd::Kbd::new(self.stroke)
-            .appearance(!self.bare)
-            .refine_style(&self.style)
+    /// The key's words, bare as they are; or in a cap of the muted fill at
+    /// half the theme's corner, the caller's style over it.
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::{InteractiveElement as _, Refineable as _};
+        let words = key_label(&self.stroke);
+        if self.bare {
+            return words.into_any_element();
+        }
+        let theme = cx.palette();
+        let named = self.stroke.unparse();
+        let mut cap = gpui::div()
+            .debug_selector(move || format!("kbd:{named}"))
+            .text_color(theme.muted_foreground)
+            .bg(theme.muted)
+            .py_0p5()
+            .px_1()
+            .min_w_5()
+            .text_center()
+            .rounded(theme.radius / 2.)
+            .line_height(gpui::relative(1.))
+            .text_xs()
+            .whitespace_normal()
+            .flex_shrink_0();
+        cap.style().refine(&self.style);
+        cap.child(words).into_any_element()
     }
+}
+
+/// A key as words: its modifiers in the platform's order, then the key, each
+/// spelt as the platform spells it.
+pub(crate) fn key_label(stroke: &Keystroke) -> String {
+    let mac = cfg!(target_os = "macos");
+    let held = &stroke.modifiers;
+    let modifiers = [
+        (held.control, "\u{2303}", "Ctrl"),
+        (held.alt, "\u{2325}", "Alt"),
+        (held.shift, "\u{21e7}", "Shift"),
+        (held.platform, "\u{2318}", "Win"),
+    ];
+    let mut parts: Vec<String> = modifiers
+        .into_iter()
+        .filter(|(on, ..)| *on)
+        .map(|(_, on_mac, elsewhere)| if mac { on_mac } else { elsewhere }.to_string())
+        .collect();
+    parts.push(key_name(&stroke.key, mac));
+    parts.join(if mac { "" } else { "+" })
+}
+
+/// One key's name: a named key as the platform spells it, a single letter in
+/// capitals, any other name with its first letter raised.
+fn key_name(key: &str, mac: bool) -> String {
+    let named = match key {
+        "ctrl" => Some(("\u{2303}", "Ctrl")),
+        "alt" => Some(("\u{2325}", "Alt")),
+        "shift" => Some(("\u{21e7}", "Shift")),
+        "cmd" => Some(("\u{2318}", "Win")),
+        "backspace" => Some(("\u{232b}", "Backspace")),
+        "delete" => Some(("\u{232b}", "Delete")),
+        "escape" => Some(("\u{238b}", "Esc")),
+        "enter" => Some(("\u{23ce}", "Enter")),
+        "left" => Some(("\u{2190}", "Left")),
+        "right" => Some(("\u{2192}", "Right")),
+        "up" => Some(("\u{2191}", "Up")),
+        "down" => Some(("\u{2193}", "Down")),
+        "pagedown" => Some(("Page Down", "Page Down")),
+        "pageup" => Some(("Page Up", "Page Up")),
+        _ => None,
+    };
+    if let Some((on_mac, elsewhere)) = named {
+        return if mac { on_mac } else { elsewhere }.to_string();
+    }
+    if key.len() == 1 {
+        return key.to_uppercase();
+    }
+    let mut chars = key.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// A mark that turns while something runs.

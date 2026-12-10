@@ -124,3 +124,125 @@ mod badge {
         }
     }
 }
+
+mod key_cap {
+    use gpui::{
+        AnyElement, Context, InteractiveElement as _, IntoElement, Keystroke, ParentElement as _,
+        Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px,
+    };
+
+    const STROKES: &[&str] = &[
+        "a",
+        "ctrl-a",
+        "alt-shift-x",
+        "cmd-k",
+        "ctrl-alt-shift-cmd-z",
+        "enter",
+        "escape",
+        "backspace",
+        "delete",
+        "pagedown",
+        "pageup",
+        "left",
+        "right",
+        "up",
+        "down",
+        "space",
+        "tab",
+        "f12",
+        "ctrl--",
+        "shift-=",
+        "home",
+    ];
+
+    /// A key reads as the library's key cap read it, on this platform.
+    #[test]
+    fn a_key_reads_as_the_library_cap_read_it() {
+        for stroke in STROKES {
+            let stroke = Keystroke::parse(stroke).expect("a keystroke");
+            assert_eq!(
+                super::super::key_label(&stroke),
+                gpui_component::kbd::Kbd::format(&stroke),
+                "{stroke:?}"
+            );
+        }
+    }
+
+    /// A cap and a bare key, drawn by us and by the library side by side.
+    struct Pairs;
+
+    impl Render for Pairs {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            window.set_rem_size(px(16.));
+            let stroke = || Keystroke::parse("ctrl-shift-p").expect("a keystroke");
+            let cell = |key: &'static str, child: AnyElement| {
+                div()
+                    .flex_none()
+                    .debug_selector(move || key.into())
+                    .child(child)
+            };
+            div()
+                .flex()
+                .items_start()
+                .child(cell(
+                    "ours cap",
+                    crate::key_cap(stroke()).px_2().into_any_element(),
+                ))
+                .child(cell(
+                    "theirs cap",
+                    gpui_component::kbd::Kbd::new(stroke())
+                        .px_2()
+                        .into_any_element(),
+                ))
+                .child(cell(
+                    "ours short",
+                    crate::key_cap(Keystroke::parse("a").expect("a keystroke")).into_any_element(),
+                ))
+                .child(cell(
+                    "theirs short",
+                    gpui_component::kbd::Kbd::new(Keystroke::parse("a").expect("a keystroke"))
+                        .into_any_element(),
+                ))
+                .child(cell(
+                    "ours bare",
+                    crate::key_cap(stroke()).bare().into_any_element(),
+                ))
+                .child(cell(
+                    "theirs bare",
+                    gpui_component::kbd::Kbd::new(stroke())
+                        .appearance(false)
+                        .into_any_element(),
+                ))
+        }
+    }
+
+    /// A cap takes the room the library's took, bare or capped, and fills
+    /// with the muted fill the library's cap read.
+    #[gpui::test]
+    fn a_key_cap_takes_the_room_the_library_cap_took(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            for mode in [crate::Mode::Light, crate::Mode::Dark] {
+                crate::set_mode(mode, None, cx);
+                use gpui_component::ActiveTheme as _;
+                assert_eq!(
+                    crate::Paint::palette(&*cx).muted,
+                    cx.theme().tokens.muted.color,
+                    "{mode:?}"
+                );
+            }
+        });
+        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
+        cx.run_until_parked();
+        for (ours, theirs) in [
+            ("ours cap", "theirs cap"),
+            ("ours short", "theirs short"),
+            ("ours bare", "theirs bare"),
+        ] {
+            let ours = cx.debug_bounds(ours).expect("drawn").size;
+            let theirs = cx.debug_bounds(theirs).expect("drawn").size;
+            assert_eq!(ours, theirs);
+            assert!(ours.width > px(0.));
+        }
+    }
+}
