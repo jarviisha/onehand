@@ -165,6 +165,11 @@ impl Waiting {
         Self(self.0.beside_chrome())
     }
 
+    /// At `size`: a button's spinner, at its icon's size.
+    pub(crate) fn at(self, size: gpui::Rems) -> Self {
+        Self(self.0.at(size))
+    }
+
     /// In `ink`.
     pub fn ink(self, ink: Hsla) -> Self {
         Self(self.0.text_color(ink))

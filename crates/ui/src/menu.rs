@@ -183,7 +183,7 @@ pub fn popup<E: IntoElement + 'static>(
 ) -> Popup {
     Popup(
         Popover::new(id)
-            .trigger(trigger.into_inner())
+            .trigger(trigger)
             .content(move |_, window, cx| content(window, cx)),
     )
 }
@@ -654,7 +654,7 @@ pub fn menu_below(
         Popover::new(id)
             .appearance(false)
             .overlay_closable(false)
-            .trigger(trigger.into_inner())
+            .trigger(trigger)
             .content(move |_, window, cx| {
                 let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
                     None::<Entity<PopupMenu>>

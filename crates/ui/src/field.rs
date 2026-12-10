@@ -207,7 +207,7 @@ impl gpui::RenderOnce for AreaField {
 }
 
 /// A field's fill: the page's by day; by night the edge's grey, thinned.
-fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
+pub(crate) fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
     match theme.dark {
         true => theme.input.mix_oklab(theme.transparent, 0.3),
         false => theme.background,

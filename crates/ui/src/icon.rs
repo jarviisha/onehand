@@ -26,8 +26,8 @@
 //! the UI library's, which its own components still reach for.
 
 use gpui::{
-    AnyElement, App, Hsla, IntoElement, Radians, RenderOnce, SharedString, StyleRefinement, Styled,
-    Transformation, Window, prelude::FluentBuilder as _, svg,
+    AnyElement, App, Hsla, IntoElement, Radians, Rems, RenderOnce, SharedString, StyleRefinement,
+    Styled, Transformation, Window, prelude::FluentBuilder as _, svg,
 };
 
 mod assets;
@@ -291,6 +291,8 @@ pub fn glyph_at(path: impl Into<SharedString>) -> Glyph {
 enum Step {
     Meta,
     Chrome,
+    /// Held at a control's own icon size.
+    At(Rems),
 }
 
 /// What [`glyph`] draws.
@@ -314,6 +316,13 @@ impl Glyph {
     /// mark, a chip's mark.
     pub fn beside_chrome(mut self) -> Self {
         self.step = Some(Step::Chrome);
+        self
+    }
+
+    /// At `size` whatever else sized it: an icon inside a control, which the
+    /// control's size sets.
+    pub(crate) fn at(mut self, size: Rems) -> Self {
+        self.step = Some(Step::At(size));
         self
     }
 
@@ -347,6 +356,7 @@ impl RenderOnce for Glyph {
             .when_some(self.step, |this, step| match step {
                 Step::Meta => this.size_3(),
                 Step::Chrome => this.size_3p5(),
+                Step::At(size) => this.size(size),
             })
             .path(self.path)
             .when_some(self.turned, |this, angle| {
@@ -380,6 +390,7 @@ impl From<Glyph> for gpui_component::Icon {
         let icon = match glyph.step {
             Some(Step::Meta) => icon.xsmall(),
             Some(Step::Chrome) => icon.small(),
+            Some(Step::At(size)) => gpui::Styled::size(icon, size),
             None => icon,
         };
         match glyph.turned {

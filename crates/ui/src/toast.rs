@@ -39,15 +39,22 @@ pub fn failed_then(
             .0
             .id1::<WayOut>(gpui::SharedString::from(what.to_string()))
             .action(move |_, _, cx| {
+                use gpui::Styled as _;
+                use gpui_component::button::{Button, ButtonVariants as _};
                 let press = press.clone();
-                crate::action("toast-way-out")
-                    .secondary()
-                    .label(then.clone())
-                    .on_click(cx.listener(move |note: &mut Notification, _, window, cx| {
+                // The notification takes the library's own button, until
+                // toasts are drawn here.
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "the library's notification takes only its own button"
+                )]
+                let button = Button::new("toast-way-out").cursor_pointer();
+                button.secondary().label(then.clone()).on_click(cx.listener(
+                    move |note: &mut Notification, _, window, cx| {
                         press(window, cx);
                         note.dismiss(window, cx);
-                    }))
-                    .into_inner()
+                    },
+                ))
             }),
     )
 }

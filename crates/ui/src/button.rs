@@ -1,89 +1,163 @@
 //! The button every crate draws: the pointer it answers, the refusal that
 //! says why, the name an icon alone carries, and the quiet ghost.
 
-use crate::{Glyph, Icon, Short as _};
+mod look;
+
+pub(crate) use look::Colors;
+use look::Variant;
+
+use crate::{Glyph, Icon, Layout as _, Paint as _, Short as _};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement, Interactivity, IntoElement,
-    ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
+    MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div, px, relative,
 };
-use gpui_component::button::{Button, ButtonRounded, ButtonVariants as _};
-use gpui_component::{Selectable as _, Sizable as _};
+use std::rc::Rc;
+
+/// What a press runs.
+type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// A tooltip's words, and the key bound to an action in a context after them.
+type Tooltip = (
+    SharedString,
+    Option<(Rc<Box<dyn gpui::Action>>, Option<SharedString>)>,
+);
+
+/// How big a button stands: its height, inset, words, icon and gap.
+#[derive(Clone, Copy, PartialEq)]
+enum Size {
+    /// 20 high, words 12, icon 12.
+    XSmall,
+    /// 24 high, words 14, icon 14.
+    Small,
+    /// 32 high, words 14, icon 16.
+    Medium,
+}
+
+/// The icon of an extra-small, small and medium button: 12, 14 and 16.
+const ICON_XS: gpui::Rems = gpui::rems(0.75);
+const ICON_S: gpui::Rems = gpui::rems(0.875);
+const ICON_M: gpui::Rems = gpui::rems(1.);
+
+/// How far outside a keyboard-focused button its ring stands, and how
+/// strongly it shows.
+const RING_W: gpui::Pixels = px(3.);
+const RING_ALPHA: f32 = 0.5;
 
 /// A button Onehand draws, made by [`action`]: its words, its icon, what it
 /// says on a hover and what a press runs, and the role it plays, named for
 /// that role.
 #[derive(IntoElement)]
-pub struct Action(Button);
+pub struct Action {
+    id: ElementId,
+    base: Stateful<Div>,
+    style: StyleRefinement,
+    label: Option<SharedString>,
+    name: Option<SharedString>,
+    icon: Option<Glyph>,
+    children: Vec<AnyElement>,
+    tooltip: Option<Tooltip>,
+    press: Option<Press>,
+    variant: Variant,
+    size: Size,
+    caret: bool,
+    selected: bool,
+    open: bool,
+    refused: bool,
+    loading: bool,
+}
 
 impl Action {
-    fn map(self, f: impl FnOnce(Button) -> Button) -> Self {
-        Self(f(self.0))
+    fn variant(mut self, variant: Variant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    fn sized(mut self, size: Size) -> Self {
+        self.size = size;
+        self
     }
 
     /// Its words.
-    pub fn label(self, words: impl Into<SharedString>) -> Self {
-        self.map(|b| b.label(words))
+    pub fn label(mut self, words: impl Into<SharedString>) -> Self {
+        self.label = Some(words.into());
+        self
     }
 
     /// Its accessible name, where its words are its children.
-    pub fn accessibility_label(self, name: impl Into<SharedString>) -> Self {
-        self.map(|b| b.accessibility_label(name))
+    pub fn accessibility_label(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
     }
 
     /// Its icon, before its words.
-    pub fn icon(self, icon: impl Into<Glyph>) -> Self {
-        let glyph: Glyph = icon.into();
-        self.map(|b| b.icon(gpui_component::Icon::from(glyph)))
+    pub fn icon(mut self, icon: impl Into<Glyph>) -> Self {
+        self.icon = Some(icon.into());
+        self
     }
 
     /// What it says on a hover.
-    pub fn tooltip(self, words: impl Into<SharedString>) -> Self {
-        self.map(|b| b.tooltip(words))
+    pub fn tooltip(mut self, words: impl Into<SharedString>) -> Self {
+        self.tooltip = Some((words.into(), None));
+        self
     }
 
     /// What it says on a hover, with the keys bound to `action` in `context`.
     pub fn tooltip_with_action(
-        self,
+        mut self,
         words: impl Into<SharedString>,
         action: &dyn gpui::Action,
         context: Option<&str>,
     ) -> Self {
-        self.map(|b| b.tooltip_with_action(words, action, context))
+        let key = (
+            Rc::new(action.boxed_clone()),
+            context.map(|c| SharedString::from(c.to_string())),
+        );
+        self.tooltip = Some((words.into(), Some(key)));
+        self
     }
 
     /// Its work running: a spinner in place of its icon, presses refused.
-    pub fn loading(self, loading: bool) -> Self {
-        self.map(|b| b.loading(loading))
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
     }
 
     /// What a press runs.
-    pub fn on_click(self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
-        self.map(|b| b.on_click(press))
+    pub fn on_click(
+        mut self,
+        press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.press = Some(Rc::new(press));
+        self
     }
 
     /// A caret after its words, for a button that opens a menu.
-    pub fn dropdown_caret(self, caret: bool) -> Self {
-        self.map(|b| b.dropdown_caret(caret))
+    pub fn dropdown_caret(mut self, caret: bool) -> Self {
+        self.caret = caret;
+        self
     }
 
     /// Marked as the choice in force among its neighbours.
-    pub fn selected(self, selected: bool) -> Self {
-        self.map(|b| b.selected(selected))
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
     }
 
     /// The one action a view is for: the one blue.
     pub fn primary(self) -> Self {
-        self.map(|b| b.primary())
+        self.variant(Variant::Primary)
     }
 
     /// An action beside the primary one, on a fill of its own.
     pub fn secondary(self) -> Self {
-        self.map(|b| b.secondary())
+        self.variant(Variant::Secondary)
     }
 
     /// An action that removes or ends something.
     pub fn danger(self) -> Self {
-        self.map(|b| b.danger())
+        self.variant(Variant::Danger)
     }
 
     /// An action that removes something, offered beside others rather than
@@ -91,48 +165,49 @@ impl Action {
     /// ink.
     pub fn removes(self, cx: &App) -> Self {
         let danger = crate::status_ink(cx).danger;
-        self.secondary().map(|b| b.text_color(danger))
+        self.secondary().text_color(danger)
     }
 
     /// Words that read as a link in a line of text.
     pub fn link(self) -> Self {
-        self.map(|b| b.link())
+        self.variant(Variant::Link)
     }
 
     /// Its tooltip under it rather than over it, for a control whose menu
-    /// opens upward over where the tooltip would stand.
+    /// opens upward over where the tooltip would stand. Every tooltip now
+    /// stands under the pointer, so this asks for nothing more.
     pub fn tip_below(self) -> Self {
-        self.map(|b| b.tooltip_placement(gpui_component::Placement::Bottom))
+        self
     }
 
     /// Its words alone, with no fill, edge or padding of a button's: a tab's
     /// name, which its tab already frames.
     pub fn words_only(self) -> Self {
-        self.map(|b| b.text())
+        self.variant(Variant::Text)
     }
 
     /// An icon alone inside a fixed object smaller than a row of controls (an
     /// attachment's plate, a thumbnail), at a size that does not crowd it.
     pub fn on_plate(self) -> Self {
-        self.map(|b| b.xsmall())
+        self.sized(Size::XSmall)
     }
 
-    /// A row of a popup's list drawn as a button: the library's small step,
-    /// with the caller lettering its words and setting its geometry.
+    /// A row of a popup's list drawn as a button: the small step, with the
+    /// caller lettering its words and setting its geometry.
     pub fn popup_row(self) -> Self {
-        self.map(|b| b.small())
+        self.sized(Size::Small)
     }
 
     /// Words at the size of the meta text they stand in: a link in a line of
     /// facts.
     pub fn beside_meta(self) -> Self {
-        self.map(|b| b.xsmall())
+        self.sized(Size::XSmall)
     }
 
-    /// A variant of its own colours, for a builder in this crate that draws a
-    /// choice or a picker.
-    pub(crate) fn custom_step(self, variant: gpui_component::button::ButtonCustomVariant) -> Self {
-        self.map(|b| b.custom(variant))
+    /// Colours of its own, for a builder in this crate that draws a choice or
+    /// a picker.
+    pub(crate) fn custom_step(self, colors: Colors) -> Self {
+        self.variant(Variant::Own(colors))
     }
 
     /// A menu of `build`'s rows opened from its `anchor` corner when pressed.
@@ -142,88 +217,315 @@ impl Action {
         build: impl Fn(crate::Menu, &mut Window, &mut crate::MenuCx) -> crate::Menu + 'static,
     ) -> AnyElement {
         use gpui_component::menu::DropdownMenu as _;
-        let build: crate::menu::Build = std::rc::Rc::new(build);
-        self.0
-            .dropdown_menu_with_anchor(anchor, crate::menu::built(build))
+        let build: crate::menu::Build = Rc::new(build);
+        self.dropdown_menu_with_anchor(anchor, crate::menu::built(build))
             .into_any_element()
     }
 
-    /// The library's button inside, for a part of this crate the library
-    /// hands a button to.
-    pub(crate) fn into_inner(self) -> Button {
-        self.0
-    }
-
-    /// The library's extra-small step, which every short size builds on.
+    /// The extra-small step, which every short size builds on.
     pub(crate) fn xsmall_step(self) -> Self {
-        self.map(|b| b.xsmall())
+        self.sized(Size::XSmall)
     }
 
-    /// The library's small step, which the tall size and a short icon build on.
+    /// The small step, which the tall size and a short icon build on.
     pub(crate) fn small_step(self) -> Self {
-        self.map(|b| b.small())
+        self.sized(Size::Small)
+    }
+
+    /// Its icon alone, with no words or children.
+    fn icon_only(&self) -> bool {
+        self.label.is_none() && self.children.is_empty()
     }
 }
 
 impl Styled for Action {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        &mut self.style
     }
 }
 
 impl ParentElement for Action {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
+        self.children.extend(elements)
     }
 }
 
 impl InteractiveElement for Action {
     fn interactivity(&mut self) -> &mut Interactivity {
-        self.0.interactivity()
+        self.base.interactivity()
     }
 }
 
-impl RenderOnce for Action {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
+/// So a popup or a menu can open from it and mark it open while it stands.
+impl gpui_component::Selectable for Action {
+    fn selected(self, selected: bool) -> Self {
+        Action::selected(self, selected)
     }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+
+    fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    fn is_open(&self) -> bool {
+        self.open
+    }
+}
+
+impl gpui_component::menu::DropdownMenu for Action {}
+
+impl RenderOnce for Action {
+    /// The box at its size with its colours at rest, under the pointer and
+    /// pressed, the caller's style over them; chosen or refusing, that
+    /// step's colours over all of it, the caller's style still last. A press
+    /// neither focuses it nor starts a selection; a refusing one keeps the
+    /// press from what is under it, and a loading one too, keeping its
+    /// focus. Focused, a ring stands just outside it.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the button itself: words a step over chrome at its two larger sizes, the pointer on a link"
+    )]
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = cx.palette();
+        let variant = self.variant;
+        let (refused, loading) = (self.refused, self.loading);
+        let live = !(refused || loading);
+        let chosen = self.selected || self.open;
+        let rest = variant.rest(&p);
+        let hovered = variant.hovered(&p);
+        let pressed = variant.pressed(&p);
+        let icon_only = self.icon_only();
+        let size = self.size;
+        let focus = window
+            .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        let focused = focus.is_focused(window);
+        let caller = self.style;
+
+        let mut root = self
+            .base
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .cursor_default()
+            .when(live && variant.bare(), |root| root.cursor_pointer())
+            .when(!variant.bare(), |root| match (icon_only, size) {
+                (true, Size::XSmall) => root.size_5(),
+                (true, Size::Small) => root.size_6(),
+                (true, Size::Medium) => root.size_8(),
+                (false, Size::XSmall) => root.h_5().px_1(),
+                (false, Size::Small) => root.h_6().px_2(),
+                (false, Size::Medium) => root.h_8().px_2p5(),
+            })
+            .rounded(p.radius)
+            .when(variant.edged(), |root| root.border_1())
+            .when(!refused && !chosen, |root| {
+                root.border_color(rest.border)
+                    .bg(rest.bg)
+                    .text_color(rest.fg)
+                    .when(rest.underline, |root| root.text_decoration_1())
+                    .when(live, |root| {
+                        root.active(move |s| {
+                            s.bg(pressed.bg)
+                                .border_color(pressed.border)
+                                .text_color(pressed.fg)
+                        })
+                    })
+            })
+            // Registered even when it changes nothing: GPUI refreshes a hover
+            // only while there is one, and a chosen button let go would keep
+            // its hover colours.
+            .hover(move |s| match live && !chosen {
+                true => s
+                    .bg(hovered.bg)
+                    .border_color(hovered.border)
+                    .text_color(hovered.fg),
+                false => s,
+            })
+            .line_height(relative(1.25));
+        root.style().refine(&caller);
+
+        if focused {
+            root = root.border_color(p.ring);
+        }
+        let ring = focused.then(|| ring(root.style(), window, p.ring.alpha(RING_ALPHA)));
+        if chosen {
+            let step = variant.chosen(&p);
+            root = root
+                .bg(step.bg)
+                .border_color(step.border)
+                .text_color(step.fg);
+            root.style().refine(&caller);
+        }
+        if refused {
+            let step = variant.refusing(&p);
+            root = root
+                .bg(step.bg)
+                .text_color(step.fg)
+                .border_color(step.border)
+                .shadow_none();
+            root.style().refine(&caller);
+        }
+
+        let name = self.name.or_else(|| self.label.clone());
+        let icon_size = match size {
+            Size::XSmall => ICON_XS,
+            Size::Small => ICON_S,
+            Size::Medium => ICON_M,
+        };
+        let has_content = self.icon.is_some() || !icon_only;
+        let content = div()
+            .id("label")
+            .h_flex()
+            .size_full()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .justify_center()
+            .map(|content| match size {
+                Size::XSmall => content.text_xs().gap_1(),
+                Size::Small => content.text_sm().gap_1(),
+                Size::Medium => content.text_sm().gap_2(),
+            })
+            .when_some(self.icon, |content, icon| match loading {
+                true => content.child(crate::spinner().at(icon_size)),
+                false => content.child(icon.at(icon_size)),
+            })
+            .when_some(self.label, |content, label| {
+                content.child(
+                    div()
+                        .min_w_0()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(label),
+                )
+            })
+            .children(self.children)
+            .when(self.caret, |content| {
+                content.when(has_content, |c| c.justify_between()).child(
+                    crate::glyph(Icon::ChevronDown)
+                        .at(icon_size)
+                        .text_color(rest.fg.opacity(0.75)),
+                )
+            });
+
+        let root = root
+            .role(match variant {
+                Variant::Link => Role::Link,
+                _ => Role::Button,
+            })
+            .when_some(name, |root, name| root.aria_label(name))
+            .when(!refused, |root| {
+                root.track_focus(&focus.tab_index(0).tab_stop(true))
+            })
+            .child(content)
+            .children(ring)
+            .when(loading && !refused, |root| root.opacity(0.8))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                if !live {
+                    cx.stop_propagation();
+                    return;
+                }
+                // A press does not focus it, nor start a selection.
+                window.prevent_default();
+                gpui_base::GlobalState::suppress_text_selection(cx);
+            })
+            .map(|root| match (loading, self.press) {
+                (false, Some(press)) if !refused => {
+                    root.on_click(move |event, window, cx| press(event, window, cx))
+                }
+                (true, _) if !refused => root.on_click(|_, _, cx| cx.stop_propagation()),
+                _ => root,
+            })
+            .when_some(self.tooltip, |root, (words, key)| {
+                root.tooltip(crate::tip(move |window, cx| {
+                    let tip = crate::Tip::new(words.clone());
+                    match &key {
+                        Some((action, context)) => {
+                            tip.action(action.as_ref().as_ref(), context.as_deref())
+                        }
+                        None => tip,
+                    }
+                    .build(window, cx)
+                }))
+            });
+        crate::inert::inert(root, refused)
+    }
+}
+
+/// A focus ring for a box of `style`: a band [`RING_W`] wide just outside
+/// its edge, its corners grown to stay concentric.
+fn ring(style: &StyleRefinement, window: &Window, color: gpui::Hsla) -> Div {
+    let rem = window.rem_size();
+    let len = |l: Option<gpui::AbsoluteLength>| l.map(|l| l.to_pixels(rem)).unwrap_or_default();
+    let edge = &style.border_widths;
+    let corner = &style.corner_radii;
+    let mut band = div()
+        .when(cfg!(test), |band| {
+            band.debug_selector(|| "focus-ring".into())
+        })
+        .flex_none()
+        .absolute()
+        .top(-(RING_W + len(edge.top)))
+        .left(-(RING_W + len(edge.left)))
+        .right(-(RING_W + len(edge.right)))
+        .bottom(-(RING_W + len(edge.bottom)))
+        .border(RING_W)
+        .border_color(color);
+    band.style().corner_radii = gpui::CornersRefinement {
+        top_left: Some((len(corner.top_left) + RING_W).into()),
+        top_right: Some((len(corner.top_right) + RING_W).into()),
+        bottom_left: Some((len(corner.bottom_left) + RING_W).into()),
+        bottom_right: Some((len(corner.bottom_right) + RING_W).into()),
+    };
+    band
 }
 
 /// A button that answers the pointer, which is every button Onehand draws.
 ///
-/// The component library draws every button variant except `link` and `text`
-/// with the **arrow** cursor. That is the platform convention this app is not
-/// following: a session row, a completion candidate, a selector chip and an ask
+/// Every button answers the pointer, not the arrow most toolkits draw over a
+/// button: a session row, a completion candidate, a selector chip and an ask
 /// choice are all hand-made `div`s that show a pointer, because that is the one
 /// feedback a control gets *before* it is pressed. Half the actions on screen
 /// answering the pointer and half not is worse than either rule applied whole —
 /// the cursor stops meaning anything, and the only way left to find out whether
-/// something is clickable is to click it.
-///
-/// The library re-applies the caller's own style refinement last, after its
-/// `cursor_default`, so setting the cursor here wins — which is the whole reason
-/// this can be a wrapper rather than a fork of the control.
-///
-/// **It also sets the theme's corner**, the library's `radius`: the library's
-/// buttons default to it, but a size can change it, and every button passes
-/// through here and nowhere else.
+/// something is clickable is to click it. The pointer is set as the caller's
+/// own style, which is laid over the button's last, so [`Refuses`] can take it
+/// back.
 ///
 /// **It lives here rather than in the app** because a feature crate draws
-/// buttons too and cannot reach into the binary that hosts it. A second copy in
-/// each half is two places for the library's default to be let through, and the
-/// bypass is one line and looks exactly like ordinary code — which is why the
-/// library's constructor is banned everywhere but here, and why there must be
-/// only one of these to make it lawful.
+/// buttons too and cannot reach into the binary that hosts it.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wrapper every button is made through, which gives it the pointer"
+    reason = "the constructor every button is made through, which gives it the pointer"
 )]
 pub fn action(id: impl Into<ElementId>) -> Action {
-    Action(
-        Button::new(id)
-            .cursor_pointer()
-            .rounded(ButtonRounded::Medium),
-    )
+    let id = id.into();
+    Action {
+        base: div().id(id.clone()),
+        id,
+        style: StyleRefinement::default(),
+        label: None,
+        name: None,
+        icon: None,
+        children: Vec::new(),
+        tooltip: None,
+        press: None,
+        variant: Variant::Plain,
+        size: Size::Medium,
+        caret: false,
+        selected: false,
+        open: false,
+        refused: false,
+        loading: false,
+    }
+    .cursor_pointer()
 }
 
 /// The cursor for an action that is currently refusing.
@@ -242,8 +544,8 @@ fn resting(button: Action) -> Action {
 /// nothing chosen, an Unbind with nothing bound, a Cancel already cancelling.
 /// Every one of them sat under a pointer promising a press would do something.
 ///
-/// It has to be explicit because the library re-applies the caller's own style
-/// refinement *after* the cursor it picks, so [`action`]'s pointer outlives
+/// It has to be explicit because the caller's own style is laid over the
+/// button's *after* the cursor it picks, so [`action`]'s pointer outlives
 /// being disabled — the control goes quiet, refuses the click, and still
 /// beckons. Taking the pointer back in the same call that refuses is what stops
 /// the two halves drifting apart again.
@@ -263,22 +565,20 @@ pub trait Refuses: Sized {
 }
 
 impl Refuses for Action {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the refusal is the one way a button is disabled, and it says why"
-    )]
     fn refuses(self, why: Option<impl Into<SharedString>>) -> Self {
-        use gpui_component::Disableable as _;
-
         match why {
-            Some(why) => resting(self).map(|b| b.disabled(true)).tooltip(why.into()),
+            Some(why) => {
+                let mut refused = resting(self).tooltip(why.into());
+                refused.refused = true;
+                refused
+            }
             None => self,
         }
     }
 }
 
 /// An icon with no words named twice: in its tooltip, for the pointer, and as
-/// its accessible name, for a screen reader. The library names a button by its
+/// its accessible name, for a screen reader. A button is named by its
 /// label, and an icon alone has none, so a tooltip by itself left the button
 /// announced as nothing. Every icon-only button says what it does through this,
 /// never a bare `tooltip`.
@@ -293,7 +593,7 @@ pub trait Named: Sized {
     /// looked up as `action` is bound in `context` (for a window command,
     /// `Shell`).
     ///
-    /// Named, never left to the window: the library then reads the context
+    /// Named, never left to the window: the tooltip then reads the context
     /// stack the last frame's drawing left behind, which while a tooltip
     /// shows is the tooltip's own, outside every context the app binds in,
     /// so the key went missing.
@@ -323,7 +623,7 @@ impl Named for Action {
     }
 }
 
-/// The quiet button: the library's own ghost, with no fill or edge at rest
+/// The quiet button: the ghost, with no fill or edge at rest
 /// and its hover fill under the pointer, for familiar, low-emphasis commands
 /// in a toolbar, a strip or a row.
 ///
@@ -335,14 +635,14 @@ pub trait Quiet {
     fn quiet(self, cx: &App) -> Self;
 
     /// The ghost of an icon with no words, `on` while what it switches is
-    /// on: the library draws its mark in the ghost's ink, at rest as under the
-    /// pointer, and marks it selected on its own fill.
+    /// on: its mark in the ghost's ink, at rest as under the pointer, and
+    /// marked selected on its own fill.
     fn quiet_icon(self, on: bool, cx: &App) -> Self;
 }
 
 impl Quiet for Action {
     fn quiet(self, _: &App) -> Self {
-        self.map(|b| b.ghost())
+        self.variant(Variant::Ghost)
     }
 
     fn quiet_icon(self, on: bool, cx: &App) -> Self {

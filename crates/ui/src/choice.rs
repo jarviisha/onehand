@@ -10,7 +10,6 @@ use gpui::{
     AnyElement, App, BoxShadow, Div, ElementId, Hsla, IntoElement, ParentElement as _, Rems,
     SharedString, Styled as _, Window, div, point, px, rems,
 };
-use gpui_component::button::ButtonCustomVariant;
 use std::rc::Rc;
 
 /// A picker's trigger: a button naming what it is set to, then the caret that
@@ -46,11 +45,10 @@ pub fn warned_picker(
 }
 
 /// A picker's unset look in `ink`: the variant's own ink rather than one laid
-/// over it, so the caret, which the library inks from the variant, rests with
-/// the words.
+/// over it, so the caret, inked from the variant, rests with the words.
 fn unset(button: Action, ink: gpui::Hsla, cx: &App) -> Action {
     button.custom_step(
-        ButtonCustomVariant::new(cx)
+        crate::button::Colors::new(cx)
             .foreground(ink)
             .hover(control_fill(cx))
             .active(control_fill(cx)),
@@ -82,8 +80,8 @@ pub fn choice(
 /// on the track's sunk fill, a hover a step between the two fills, never the
 /// chosen look.
 ///
-/// A custom ghost through [`action`], so the cursor, the focus ring and a
-/// refusal stay the library's.
+/// Colours of its own through [`action`], so the cursor, the focus ring and a
+/// refusal stay every button's.
 pub fn segment(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -97,7 +95,7 @@ pub fn segment(
     let button = size.on(match on {
         true => button
             .custom_step(
-                ButtonCustomVariant::new(cx)
+                crate::button::Colors::new(cx)
                     .color(fills.pick)
                     .foreground(theme.foreground)
                     .hover(fills.pick)
@@ -107,7 +105,7 @@ pub fn segment(
         false => {
             let step = fills.track.mix_oklab(fills.pick, 0.5);
             button.custom_step(
-                ButtonCustomVariant::new(cx)
+                crate::button::Colors::new(cx)
                     .foreground(theme.muted_foreground)
                     .hover(step)
                     .active(step),
