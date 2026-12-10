@@ -15,7 +15,8 @@ use gpui::{
     Anchor, App, Axis, Bounds, ContentMask, CursorStyle, ElementId, EntityId, GlobalElementId,
     Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId, ListState,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Position, ScrollHandle,
-    ScrollWheelEvent, Size, Style, Window, fill, point, px, relative, size,
+    ScrollWheelEvent, Size, Style, TouchDragEvent, TouchPhase, Window, fill, point, px, relative,
+    size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -796,6 +797,48 @@ impl gpui::Element for Element {
                                 m.last_scroll = Some(Instant::now());
                             });
                             cx.notify(view);
+                        }
+                    }
+                });
+
+                // A finger on the thumb drags it, taken before the window
+                // turns the touch into a scroll the other way.
+                window.on_mouse_event({
+                    let (memory, handle) = (pre.memory.clone(), self.handle.clone());
+                    move |e: &TouchDragEvent, phase, window, cx| {
+                        if !phase.bubble() {
+                            return;
+                        }
+                        match e.phase {
+                            TouchPhase::Started => {
+                                if !visible
+                                    || window.default_prevented()
+                                    || !thumb_hit.contains(&e.start_position)
+                                {
+                                    return;
+                                }
+                                handle.drag_started();
+                                let grab = e.start_position - thumb_hit.origin;
+                                memory.change(|m| take_hold(m, axis, grab));
+                            }
+                            _ if memory.get().dragged != Some(axis) => return,
+                            _ => {}
+                        }
+                        if e.phase != TouchPhase::Cancelled {
+                            let grab = memory.get().grab;
+                            handle.set_offset(thumb.moved(axis, e.position, grab, handle.offset()));
+                        }
+                        if matches!(e.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                            handle.drag_ended();
+                            memory.change(let_go);
+                        }
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        match e.phase {
+                            TouchPhase::Moved => {
+                                memory.drag_frame(Instant::now(), view, window, cx)
+                            }
+                            _ => cx.notify(view),
                         }
                     }
                 });

@@ -5,8 +5,8 @@
 use super::{Axes, Element, Entrance, Handle, Mode, Showing, Thumb, wanted};
 use gpui::{
     Bounds, Context, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
-    ParentElement as _, Pixels, Point, Render, Size, Styled as _, TestAppContext,
-    VisualTestContext, Window, div, point, px, size,
+    ParentElement as _, Pixels, Point, Render, Size, Styled as _, TestAppContext, TouchDragEvent,
+    TouchPhase, VisualTestContext, Window, div, point, px, size,
 };
 use gpui_component::scroll::{Scrollbar, ScrollbarAxis, ScrollbarHandle, ScrollbarMode};
 use std::cell::Cell;
@@ -234,6 +234,54 @@ fn a_thumb_drags_as_the_librarys_does(cx: &mut TestAppContext) {
         });
         assert_eq!((ours.1, ours.2), (1, 1), "one drag begun and ended");
         assert_eq!(ours, theirs, "{from:?} to {to:?}");
+    }
+}
+
+/// A finger put on at `from`, moved through `through`, then lifted, or the
+/// touch cancelled where it last was.
+fn touch(cx: &mut VisualTestContext, from: Point<Pixels>, through: &[Point<Pixels>], lift: bool) {
+    let event = |phase, position| TouchDragEvent {
+        phase,
+        start_position: from,
+        position,
+    };
+    cx.simulate_event(event(TouchPhase::Started, from));
+    draw(cx);
+    let mut at = from;
+    for &to in through {
+        cx.simulate_event(event(TouchPhase::Moved, to));
+        draw(cx);
+        at = to;
+    }
+    let end = match lift {
+        true => TouchPhase::Ended,
+        false => TouchPhase::Cancelled,
+    };
+    cx.simulate_event(event(end, at));
+    draw(cx);
+}
+
+#[gpui::test]
+fn a_finger_drags_the_thumb_as_the_librarys_does(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let from = point(px(95.), px(20.));
+    let through = [point(px(95.), px(45.)), point(px(95.), px(70.))];
+    for lift in [true, false] {
+        let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, None, |cx| {
+            touch(cx, from, &through, lift)
+        });
+        assert!(ours.0.y < px(0.), "{ours:?}");
+        assert_eq!((ours.1, ours.2), (1, 1), "one drag begun and ended");
+        assert_eq!(ours, theirs, "lift {lift}");
+    }
+
+    // Hidden, or off the thumb, the finger is left to scroll the region.
+    for (always, from) in [(false, from), (true, point(px(95.), px(80.)))] {
+        let [ours, theirs] = both(cx, TALL, Axes::Vertical, always, None, |cx| {
+            touch(cx, from, &through, true)
+        });
+        assert_eq!(ours, (Point::default(), 0, 0));
+        assert_eq!(ours, theirs);
     }
 }
 
