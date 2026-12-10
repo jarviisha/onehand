@@ -16,7 +16,7 @@
 //! leaving the page for a session and picking it again finds it as it was.
 
 use super::IssuesView;
-use crate::{IssuesClose, IssuesDown, IssuesUp};
+use crate::{IssuesChoose, IssuesClose, IssuesDown, IssuesUp};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
@@ -128,12 +128,16 @@ impl IssuesView {
     ///
     /// A changed draft in that project is asked about first; cancelled,
     /// nothing in the list moves. The pin goes once another issue is picked.
-    fn pick(&mut self, root: PathBuf, number: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let key = self.key(&root, number);
-        // The page takes the keyboard, so the arrow keys and Esc work from here.
+    /// The page takes the keyboard, so the arrow keys and Esc work from here.
+    pub(super) fn focus_page(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(focus) = self.page.as_ref().and_then(|page| page.focus.clone()) {
             window.focus(&focus, cx);
         }
+    }
+
+    fn pick(&mut self, root: PathBuf, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let key = self.key(&root, number);
+        self.focus_page(window, cx);
         let arriving = self.root.as_deref() != Some(root.as_path());
         self.look_at(Some(root.clone()), cx);
         let drafting = self
@@ -234,6 +238,8 @@ impl IssuesView {
                 }
                 cx.notify();
             }
+            // Choosing is the outermost: what floats over the list goes first.
+            None if self.choosing() => self.stop_choosing(cx),
             None => return,
         }
         if let Some(focus) = self.page.as_ref().and_then(|page| page.focus.clone()) {
@@ -300,6 +306,7 @@ impl IssuesView {
                 cx.listener(|view, _: &IssuesDown, window, cx| view.page_step(1, window, cx)),
             )
             .on_action(cx.listener(|view, _: &IssuesClose, window, cx| view.page_close(window, cx)))
+            .on_action(cx.listener(|view, _: &IssuesChoose, _, cx| view.choose_picked(cx)))
             .size_full()
             .v_flex()
             // Chrome, as every page's body is: the rows and the head at the
@@ -443,6 +450,7 @@ impl IssuesView {
             .collect();
 
         let reading = items.is_empty() && self.reading_issues(projects, cx);
+        let choosing = self.choosing();
         let (head, filter_row) = self.page_head(&listed, &filters, projects, labels, &query, cx);
         let muted = cx.palette().muted_foreground;
         // The line shows once the read has run a moment, and stays its least
@@ -483,10 +491,12 @@ impl IssuesView {
                     .get(&row.item.key.file)
                     .and_then(|by| by.get(&row.item.key.number))
                     .and_then(|work| work.mark(row.item.issue.open()));
+                let choice = self.choice_of(row.item.root, row.item.issue, cx);
                 let place = row::Place {
                     picked,
                     columns,
                     mark,
+                    choice,
                 };
                 issue_row(i, place, row, project, cx)
             })
@@ -541,7 +551,7 @@ impl IssuesView {
             .pb_2()
             // The table's head over its rows, only while there are rows to
             // name the columns of.
-            .children((!held && !rows.is_empty()).then(|| head_row(columns, cx)))
+            .children((!held && !rows.is_empty()).then(|| head_row(columns, choosing, cx)))
             .children(if held { Vec::new() } else { rows })
             .children(empty.map(|empty| line(empty.to_string(), cx)))
             .into_any_element();

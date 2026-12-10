@@ -7,6 +7,7 @@
 use super::IssuesView;
 use super::detail::Doing;
 use super::work::PrRead;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
@@ -69,7 +70,48 @@ impl IssuesView {
             issues, file.forge, number,
         ))
     }
+
+    /// *Queue* for `issue` of `root`: none while its project has no board, it
+    /// is closed, or it is on the board accepted or worked; else offered,
+    /// or refused for what core says of the board, the issue, or where it
+    /// stands on the board.
+    pub(super) fn queue_offer(
+        &self,
+        root: &Path,
+        issue: &LocalIssue,
+        cx: &App,
+    ) -> Option<Result<(), String>> {
+        let board = (self.board_of)(&self.files.get(root)?.file, cx)?;
+        let on = board.issues.contains(&issue.number());
+        // On the board and accepted, or worked there: nothing to queue.
+        if !issue.open() || (on && (issue.accepted() || issue.held().is_some())) {
+            return None;
+        }
+        if let Some(why) = board.refused {
+            return Some(Err(why));
+        }
+        if let Some(why) = issue.queue_refused() {
+            return Some(Err(why.into()));
+        }
+        if let Some(why) = board.unqueued.get(&issue.number()) {
+            return Some(Err(why.clone()));
+        }
+        if on {
+            return Some(Ok(()));
+        }
+        let state = self.roots.get(root)?;
+        let file = state.file.read(cx);
+        let issues = file.issues.as_ref()?;
+        Some(onehand_core::board::addable_issue(
+            issues,
+            file.forge,
+            issue.number(),
+        ))
+    }
 }
+
+/// What *Queue* does, said where it is offered.
+const QUEUE: &str = "Accept it to run as it reads now, last in To do when no column holds it";
 
 /// The actions, at the end of the title's row: the first that has a button,
 /// then ⋯ for the rest, *Edit* among them.
@@ -90,13 +132,16 @@ pub(super) fn actions(
         .chain(next.secondary.clone())
         .filter(|act| *act != Act::OpenBranch)
         .collect();
+    // *Queue*, while offered, takes the one button: the rest go to ⋯.
+    let queue = doing.queue == Some(Ok(()));
     // *Edit* and *Hand on* live in ⋯, never in a button of their own.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
         .filter(|act| !matches!(act, Act::Edit | Act::HandOn))
-        .take(SHOWN)
+        .take(if queue { 0 } else { SHOWN })
         .collect();
+    let seen = (issue.title().to_string(), issue.body().to_string());
     rest.retain(|act| !shown.contains(act));
     div()
         .h_flex()
@@ -109,6 +154,18 @@ pub(super) fn actions(
                 .enumerate()
                 .map(|(i, act)| act_button(("issue-action", i), act, number, doing, cx).quiet(cx)),
         )
+        .when(queue, |row| {
+            row.child(
+                action("issue-queue")
+                    .short()
+                    .label("Queue")
+                    .tooltip(QUEUE)
+                    .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+                        view.queue(number, seen.clone(), false, window, cx)
+                    }))
+                    .quiet(cx),
+            )
+        })
         .child(more_menu(root, issue, doing, next, rest, publish_to, cx))
         .into_any_element()
 }
@@ -263,8 +320,10 @@ pub(super) enum MoreRow {
     /// An act that refuses, for the reason given.
     Refused(Act, &'static str),
     AddToBoard,
-    /// *Add to board*, refused for the reason given.
+    /// *Add to Backlog*, refused for the reason given.
     BoardRefused(String),
+    /// *Queue*, refused for the reason given; offered, it has a button.
+    QueueRefused(String),
     /// *Publish to* the forge named.
     Publish(&'static str),
     OpenInIssues,
@@ -282,7 +341,8 @@ impl MoreRow {
             // own words.
             MoreRow::Act(Act::WorkHere) => "Work here: a session on this checkout".into(),
             MoreRow::Act(act) | MoreRow::Refused(act, _) => act.label().into(),
-            MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to board".into(),
+            MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to Backlog".into(),
+            MoreRow::QueueRefused(_) => "Queue".into(),
             MoreRow::Publish(forge) => {
                 format!("Publish to {forge}: open it there and keep the two in step")
             }
@@ -294,13 +354,14 @@ impl MoreRow {
     }
 }
 
-/// What the ⋯ menu holds: the acts that got no button, *Add to board* while
-/// the project has a board, publishing, the way to the Issues page from the
+/// What the ⋯ menu holds: the acts that got no button, *Queue* while it
+/// refuses and *Add to Backlog* while the project has a board, publishing, the way to the Issues page from the
 /// tab, then where the issue lives on its forge, parted from what is above
 /// it. Its state is the state picker's to change, never this menu's.
 pub(super) fn more_rows(
     overflow: &[Act],
     next: &Next,
+    queue: Option<&Result<(), String>>,
     board: Option<&Result<(), String>>,
     publish_to: Option<&'static str>,
     in_tab: bool,
@@ -312,6 +373,9 @@ pub(super) fn more_rows(
             None => MoreRow::Act(act),
         })
         .collect();
+    if let Some(Err(why)) = queue {
+        rows.push(MoreRow::QueueRefused(why.clone()));
+    }
     match board {
         Some(Ok(())) => rows.push(MoreRow::AddToBoard),
         Some(Err(why)) => rows.push(MoreRow::BoardRefused(why.clone())),
@@ -348,6 +412,7 @@ fn more_menu(
     let rows = more_rows(
         &overflow,
         next,
+        doing.queue.as_ref(),
         doing.board.as_ref(),
         publish_to,
         !doing.page,
@@ -388,7 +453,9 @@ fn more_menu(
                             view.update(cx, |view, cx| view.add_to_board(number, window, cx))
                         }))
                     }
-                    MoreRow::BoardRefused(why) => menu.item(menu_refused(said, why.clone())),
+                    MoreRow::BoardRefused(why) | MoreRow::QueueRefused(why) => {
+                        menu.item(menu_refused(said, why.clone()))
+                    }
                     MoreRow::Refused(_, why) => menu.item(menu_refused(said, *why)),
                     MoreRow::Publish(_) => {
                         menu.item(menu_item(said).on_click(move |_, _, cx: &mut App| {

@@ -4,7 +4,7 @@
 //! closes the form or, one at a time, goes back to the list.
 
 use super::IssuesView;
-use crate::{IssuesClose, IssuesDown, IssuesUp};
+use crate::{IssuesChoose, IssuesClose, IssuesDown, IssuesUp};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, Window,
     div,
@@ -91,6 +91,7 @@ impl IssuesView {
             .on_action(cx.listener(|view, _: &IssuesUp, window, cx| view.tab_step(-1, window, cx)))
             .on_action(cx.listener(|view, _: &IssuesDown, window, cx| view.tab_step(1, window, cx)))
             .on_action(cx.listener(|view, _: &IssuesClose, window, cx| view.tab_close(window, cx)))
+            .on_action(cx.listener(|view, _: &IssuesChoose, _, cx| view.choose_picked(cx)))
             .flex_1()
             .min_h_0()
             .v_flex()
@@ -141,13 +142,16 @@ impl IssuesView {
     }
 
     /// Close the form, else, where the issue shows in place of the list, go
-    /// back to the list. With neither, Esc is left to whatever holds the tab.
+    /// back to the list, else stop choosing. With none, Esc is left to
+    /// whatever holds the tab.
     fn tab_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state_mut().is_some_and(|state| state.form.is_some()) {
             self.unless_drafting(window, cx, |view, _, cx| view.cancel_form(cx));
         } else if self.issue_alone(window, cx) {
             self.detail = false;
             cx.notify();
+        } else if self.choosing() {
+            self.stop_choosing(cx);
         } else {
             cx.propagate();
             return;

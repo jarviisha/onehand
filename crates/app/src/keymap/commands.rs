@@ -303,8 +303,16 @@ pub const COMMANDS: &[Command] = &[
         "Issues"
     ),
     command!(
+        "issues_choose",
+        "Choose the issue picked to queue, or let it go, while choosing",
+        ["x"],
+        onehand_issues::IssuesChoose,
+        "Issues && !Input",
+        "Issues"
+    ),
+    command!(
         "issues_close",
-        "Close the form, the review or the issue, or go back to the list",
+        "Close the form, the review or the issue, stop choosing, or go back to the list",
         ["escape"],
         onehand_issues::IssuesClose,
         "Issues && !Dialog && !Input",

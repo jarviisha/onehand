@@ -66,7 +66,8 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
-            | Effect::Held { .. }) => rest.push(other),
+            | Effect::Held { .. }
+            | Effect::Accept { .. }) => rest.push(other),
         }
     }
     rest
@@ -75,7 +76,11 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
 /// Open issues `open` and closed ones `closed`, of the project's own
 /// tracker.
 fn issues(open: &[u64], closed: &[u64]) -> Issues {
-    let one = |n: &u64, open: bool| format!(r#"{{"number":{n},"title":"t{n}","open":{open}}}"#);
+    // An open one is accepted to run, as a person queued it.
+    let one = |n: &u64, open: bool| {
+        let at = if open { r#","open_as":"ready""# } else { "" };
+        format!(r#"{{"number":{n},"title":"t{n}","open":{open}{at}}}"#)
+    };
     let all: Vec<String> = (open.iter().map(|n| one(n, true)))
         .chain(closed.iter().map(|n| one(n, false)))
         .collect();
@@ -128,6 +133,7 @@ fn said(fx: &[Effect]) -> Vec<String> {
             } => format!("next {issue} of {task} as {run}"),
             Effect::EnteredDone { issue, .. } => format!("entered {issue}"),
             Effect::Held { .. } => "held".into(),
+            Effect::Accept { issue, .. } => format!("accept {issue}"),
         })
         .collect()
 }
@@ -449,7 +455,8 @@ fn an_issue_kept_in_step_enters_done_once() {
         | Effect::GivePlace { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::Held { .. } => None,
+        | Effect::Held { .. }
+        | Effect::Accept { .. } => None,
     });
     assert_eq!(
         carried,
@@ -528,7 +535,8 @@ fn a_start_left_on_the_board_by_a_failed_write_waits_for_the_next() {
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
-            | Effect::Held { .. } => None,
+            | Effect::Held { .. }
+            | Effect::Accept { .. } => None,
         })
         .unwrap();
     let written = d.handle(Input::Elapsed { token }, now());
@@ -706,4 +714,44 @@ fn one_place_two_returns_gives_one() {
     let mut f = facts(1);
     f.returns_waiting = vec!["a".into(), "b".into()];
     assert_eq!(said(&read(&mut d, issues(&[], &[]), f)), ["give a"]);
+}
+
+/// Queueing writes the board before the issue is accepted: a look landing
+/// between the two, or after an accept that failed, starts nothing, and the
+/// row offers *Queue* again; once accepted, the next look starts it.
+#[test]
+fn a_queued_issue_starts_only_once_its_accept_lands() {
+    let mut d = drive(2, &[]);
+    let fx = d.queue(&id(), 7, Ok(()), None, now()).unwrap();
+    assert_eq!(
+        said(&land(&mut d, fx)),
+        ["changed", "held", "accept 7", "read"]
+    );
+    let unaccepted: Issues =
+        serde_json::from_str(r#"{"next":99,"issues":[{"number":7,"title":"t7","open":true}]}"#)
+            .unwrap();
+    let why = unaccepted.get(7).and_then(|i| i.not_accepted());
+    let fx = read(&mut d, unaccepted, facts(0));
+    let fx = land(&mut d, fx);
+    assert!(
+        !said(&fx).iter().any(|s| s.starts_with("start")),
+        "{:?}",
+        said(&fx)
+    );
+    let board = d.board(&id()).unwrap().clone();
+    assert_eq!(board.todo(), [7]);
+    let facts_7 = crate::board::line::Facts {
+        not_accepted: why.map(str::to_string),
+        ..crate::board::line::Facts::default()
+    };
+    let (line, act) = crate::board::line::line(&board, 7, &facts_7);
+    assert_eq!(line.words(), "Not accepted: Queue to run");
+    assert_eq!(act, Some(crate::board::line::EntryAct::Queue));
+    let fx = read(&mut d, issues(&[7], &[]), facts(0));
+    let fx = land(&mut d, fx);
+    assert!(
+        said(&fx).contains(&"start 7 as id0".to_string()),
+        "{:?}",
+        said(&fx)
+    );
 }

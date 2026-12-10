@@ -225,7 +225,9 @@ _Avoid_: template on its own (that is a workflow)
 Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
 *Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
 A forge speaks only open and closed: its close reads *Done* and its reopen *New*; a sync that
-leaves open or closed as it was keeps the state.
+leaves open or closed as it was keeps the state. *Ready* is accepted to run: a board starts an issue
+no task works only when it is *Ready*, or *In progress* and free; a title or body changed on the
+forge takes either back to *New*.
 _Avoid_: status
 
 **Hold**:
@@ -304,6 +306,12 @@ The first column a new board is made with: a person's, whose issues move on by t
 column that runs the board's workflow. A person puts issues in it in order; first moves on first.
 An issue there is not a task yet.
 _Avoid_: queue (that is the places', `task/queue.rs`), ticket
+
+**Queue** (an issue):
+Put it last in its board's To do, or leave it where it waits with no task, and accept it to run as
+the person saw it, marking it *Ready*.
+Not *Queued*, which is a task waiting for its place.
+_Avoid_: approve, schedule
 
 **Team size**:
 How many of a board's runs may work at once, 1 to 8. The board starts a run by itself only while

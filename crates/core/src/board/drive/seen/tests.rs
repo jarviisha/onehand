@@ -37,7 +37,8 @@ fn drive(todo: &[u64], work: &[(&str, u64)], done: &[(&str, u64)]) -> BoardDrive
 fn held(fx: &[Effect]) -> Option<HashSet<String>> {
     fx.iter().find_map(|e| match e {
         Effect::Held { tasks } => Some(tasks.clone()),
-        Effect::Write(_)
+        Effect::Accept { .. }
+        | Effect::Write(_)
         | Effect::Arm { .. }
         | Effect::Changed(_)
         | Effect::Signal(_)

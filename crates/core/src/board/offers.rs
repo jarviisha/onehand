@@ -14,6 +14,8 @@ pub struct Standing {
     pub working: bool,
     pub starting: bool,
     pub start: Option<String>,
+    /// Why *Queue* is refused, by its issue, when it is.
+    pub queue: Option<String>,
 }
 
 /// One thing a row offers.
@@ -22,6 +24,8 @@ pub enum Offer {
     /// Show the issue itself: never refused.
     ShowIssue,
     Start,
+    /// Accept its issue to run as it reads now.
+    Queue,
     /// Move the issue to the column with id `column`, named `name`, or to
     /// Done with none; `back` when that column comes just before its own.
     MoveTo {
@@ -44,6 +48,7 @@ impl Offer {
         match self {
             Offer::ShowIssue => "Show issue".into(),
             Offer::Start => "Start".into(),
+            Offer::Queue => "Queue".into(),
             Offer::MoveTo { column: None, .. } => "Move to Done".into(),
             Offer::MoveTo {
                 column: Some(_),
@@ -118,6 +123,7 @@ pub fn offers(
             let why = match &offer {
                 Offer::ShowIssue => None,
                 Offer::Start
+                | Offer::Queue
                 | Offer::MoveTo { .. }
                 | Offer::Up
                 | Offer::Down
@@ -128,6 +134,7 @@ pub fn offers(
                     Some("It is starting: wait for it to start".to_string())
                 }
                 Offer::Start
+                | Offer::Queue
                 | Offer::MoveTo { .. }
                 | Offer::Up
                 | Offer::Down
@@ -138,6 +145,7 @@ pub fn offers(
                     Some("It is at work: Stop it first".to_string())
                 }
                 Offer::Start => standing.start.clone(),
+                Offer::Queue => standing.queue.clone(),
                 Offer::MoveTo {
                     column: Some(id),
                     name,
@@ -168,6 +176,7 @@ fn moves(
     let mut wanted: Vec<Offer> = Vec::new();
     match act {
         Some(EntryAct::Start) => wanted.push(Offer::Start),
+        Some(EntryAct::Queue) => wanted.push(Offer::Queue),
         Some(EntryAct::MoveTo(column)) => {
             let index = column
                 .as_ref()

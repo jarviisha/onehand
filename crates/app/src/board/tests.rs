@@ -263,14 +263,7 @@ fn a_next_run_on_an_issue_held_by_other_work_does_not_start(cx: &mut TestAppCont
     board.columns[1].entries.push(entry.clone());
     let (line, _) = cx.update(|_, cx| {
         let facts = crate::board::entry_facts(&id, &entry, None, cx);
-        onehand_core::board::line::line(
-            &board,
-            4,
-            facts.run_here,
-            facts.working,
-            facts.starting,
-            facts.start.as_deref(),
-        )
+        onehand_core::board::line::line(&board, 4, &facts)
     });
     assert_eq!(line.words(), "Did not start");
 }
@@ -608,4 +601,143 @@ fn a_next_run_starts_at_the_boards_policy_now(cx: &mut TestAppContext) {
             .permissions
     });
     assert_eq!(level, Some(Permissions::Auto));
+}
+
+/// Issue 4 of the project of `board`, open in a window as `mint`, written
+/// `open_as`: the project, the issues file and the window's context.
+fn with_issue<'a>(
+    name: &str,
+    mint: u64,
+    board: Board,
+    open_as: &str,
+    cx: &'a mut TestAppContext,
+) -> (ProjectId, std::path::PathBuf, &'a mut VisualTestContext) {
+    let (id, _, _, cx) = open_board(name, mint, board, cx);
+    let file = onehand_core::project::file::issues_file(&id);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let issues = serde_json::json!({"next": 5, "issues": [
+        {"number": 4, "title": "Ship it", "open_as": open_as},
+    ]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    (id, file, cx)
+}
+
+/// What issue 4 of `file` was said to go through, as written.
+fn notes_of(file: &Path) -> Vec<String> {
+    (onehand_core::issues::load_blocking(file).ok())
+        .and_then(|kept| {
+            Some(
+                kept.get(4)?
+                    .notes()
+                    .iter()
+                    .map(|n| n.text.clone())
+                    .collect(),
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// Queueing an issue nobody accepted puts it on the board and accepts it as
+/// the person saw it.
+#[gpui::test]
+fn queueing_an_issue_puts_it_on_the_board_and_accepts_it(cx: &mut TestAppContext) {
+    let board = Board::made("builtin:branch".into(), 2, &[], 0);
+    let (id, file, cx) = with_issue("board-queue", 131, board, "new", cx);
+    let (i, seen) = (id.clone(), ("Ship it".to_string(), String::new()));
+    cx.update(|window, cx| crate::board::queue(&i, 4, Some(seen), false, window, cx));
+    until(cx, |_| {
+        notes_of(&file).iter().any(|n| n == "Accepted to run")
+    });
+    let on = cx.update(|_, cx| {
+        Shared::global(cx)
+            .boards
+            .board(&id)
+            .unwrap()
+            .at(4)
+            .is_some()
+    });
+    assert!(on, "on a column");
+}
+
+/// A person's Start needs no acceptance: an issue nobody queued, on a
+/// workflow column, is taken for the task the press starts.
+#[gpui::test]
+fn a_persons_start_takes_an_issue_nobody_accepted(cx: &mut TestAppContext) {
+    let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+    board.columns[1].entries.push(onehand_core::board::Entry {
+        issue: 4,
+        ..onehand_core::board::Entry::default()
+    });
+    let (id, file, cx) = with_issue("board-press-new", 132, board, "new", cx);
+    // As a press does, with the workflow the test app has no list of.
+    let template = (onehand_core::workflow::builtin::all().into_iter())
+        .find(|t| t.id == "builtin:branch")
+        .ok_or_else(|| "no builtin:branch".to_string());
+    cx.update(|_, cx| {
+        let ids = vec![onehand_core::task::new_id()];
+        let fx = cx.update_global::<Shared, _>(|shared, _| {
+            shared.boards.start(&id, 4, false, false, ids, template)
+        });
+        crate::board::carry(fx.unwrap(), cx);
+    });
+    until(cx, |_| {
+        notes_of(&file)
+            .iter()
+            .any(|n| n.starts_with("Taken by task"))
+    });
+}
+
+/// Queueing several at once queues each that can be, in the order chosen,
+/// and says once which could not.
+#[gpui::test]
+fn queueing_several_queues_each_and_says_the_refused_once(cx: &mut TestAppContext) {
+    let board = Board::made("builtin:branch".into(), 2, &[], 0);
+    let (id, file, cx) = with_issue("board-queue-all", 133, board, "new", cx);
+    let issues = serde_json::json!({"next": 8, "issues": [
+        {"number": 4, "title": "Ship it"},
+        {"number": 5, "title": "Test it"},
+        {"number": 7, "title": "Gone", "open": false},
+    ]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    let notes = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
+    let said = notes(cx);
+    let seen = |title: &str| (title.to_string(), String::new());
+    let items = vec![
+        (id.clone(), 4, seen("Ship it")),
+        (id.clone(), 5, seen("Test it")),
+        (id.clone(), 7, seen("Gone")),
+    ];
+    cx.update(|window, cx| crate::board::queue_all(items, Vec::new(), window, cx));
+    until(cx, |cx| notes(cx) == said + 1);
+    assert_eq!(todo(&id, cx).map(|t| t.len()), Some(2));
+    let accepted = || {
+        let kept = onehand_core::issues::load_blocking(&file).unwrap();
+        [4, 5].map(|n| {
+            kept.get(n)
+                .unwrap()
+                .notes()
+                .iter()
+                .any(|n| n.text == "Accepted to run")
+        })
+    };
+    until(cx, |_| accepted() == [true, true]);
+}
+
+#[test]
+fn a_queue_of_several_names_the_first_refused_and_counts_the_rest() {
+    let said = super::not_queued;
+    let refused: Vec<String> = (1..=5).map(|n| format!("#{n} (It is closed)")).collect();
+    assert_eq!(said(7, &[]), None);
+    let first = "#1 (It is closed), #2 (It is closed), #3 (It is closed)";
+    assert_eq!(
+        said(7, &refused[..4]),
+        Some((
+            false,
+            format!("Queued 3 of 7; not queued: {first} and 1 more issue")
+        ))
+    );
+    assert_eq!(
+        said(5, &refused),
+        Some((true, format!("{first} and 2 more issues")))
+    );
 }

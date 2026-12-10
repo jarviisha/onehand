@@ -112,8 +112,8 @@ fn only_the_newest_write_moves_the_selection(cx: &mut TestAppContext) {
     let (dir, project) = kept("newest");
     let view = view(cx, &dir, &project);
     view.update(cx, |view, cx| {
-        view.change(create("two"), cx);
-        view.change(create("three"), cx);
+        view.change_then(create("two"), None, cx);
+        view.change_then(create("three"), None, cx);
     });
     settle_writes(&view, cx);
     assert_eq!(selected(&view, &project, cx), Some(3));
@@ -126,7 +126,7 @@ fn a_write_landing_after_another_pick_leaves_it(cx: &mut TestAppContext) {
     let (dir, project) = kept("picked");
     let view = view(cx, &dir, &project);
     view.update(cx, |view, cx| {
-        view.change(create("two"), cx);
+        view.change_then(create("two"), None, cx);
         // The person picks issue 1 before the write lands.
         view.state_mut().unwrap().selected = Some(1);
     });

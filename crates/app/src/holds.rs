@@ -81,9 +81,25 @@ pub(crate) fn write(issue: &IssueRef, change: Change, what: &str, cx: &mut App) 
 
 /// [`write`], into the issues file `file` of the project at `root`.
 pub(crate) fn write_in(root: &Path, file: PathBuf, change: Change, what: &str, cx: &mut App) {
-    let (what, at) = (what.to_string(), root.to_path_buf());
+    write_then(root, file, change, Some(what.to_string()), |_| {}, cx);
+}
+
+/// [`write_in`], then `then` once the change is written; a refusal is said
+/// as failing `what`, or nowhere with none.
+pub(crate) fn write_then(
+    root: &Path,
+    file: PathBuf,
+    change: Change,
+    what: Option<String>,
+    then: impl FnOnce(&mut App) + 'static,
+    cx: &mut App,
+) {
+    let at = root.to_path_buf();
     let answer = move |done: Result<_, String>, cx: &mut App| {
         let Err(why) = done else {
+            return then(cx);
+        };
+        let Some(what) = what else {
             return;
         };
         let note = crate::toast::failed(&what, why);

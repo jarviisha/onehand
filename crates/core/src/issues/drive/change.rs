@@ -30,6 +30,21 @@ pub enum Change {
     /// Issue `number` taken by `by`, as its work starts: refused while it
     /// is closed or other work holds it.
     Take { number: u64, by: Holder },
+    /// Issue `number` accepted to run as a person saw it, `seen` its title
+    /// and body, or as it stands with none (a move on the board, which shows
+    /// it as read): *New* goes to *Ready*, without a hold let go. Refused
+    /// while it is closed, held, or changed since.
+    Accept {
+        number: u64,
+        seen: Option<(String, String)>,
+    },
+    /// Issue `number` admitted to run by `by` and taken, in one write: with
+    /// `require_ready`, refused unless it was accepted.
+    Admit {
+        number: u64,
+        by: Holder,
+        require_ready: bool,
+    },
     /// How run `run` of task `task`, holding issue `number`, ended, and the
     /// pull request it opened, if it did. Stale once the issue names
     /// another run, or none.
@@ -140,6 +155,12 @@ impl Change {
                 number,
             )),
             Self::Take { number, by } => kept.take(number, by, at),
+            Self::Accept { number, seen } => kept.accept(number, seen, at),
+            Self::Admit {
+                number,
+                by,
+                require_ready,
+            } => kept.admit(number, by, require_ready, at),
             Self::Report {
                 number,
                 task,
@@ -192,6 +213,8 @@ impl Change {
         match self {
             Self::CreateUnlessOpen(_)
             | Self::Take { .. }
+            | Self::Accept { .. }
+            | Self::Admit { .. }
             | Self::Report { .. }
             | Self::Release { .. }
             | Self::GiveBackUnnamed { .. }

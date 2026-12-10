@@ -200,7 +200,11 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - Its actions: the work in hand's; then *Open session* while a *Work here* session is on it, else
   *Work here* while it is free and no task works it, then *Start task…* while it is open. *In
   review* with a merged pull request puts *Mark done* first once no run works. *Hand on* is in ⋯
-  alone.
+  alone. While its board can take it and has not accepted it, *Queue* takes the one button (refused,
+  it is in ⋯ with why); *Add to Backlog* is in ⋯.
+- *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
+- A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
+  after the save says *Saved #N, not queued: <why>*.
 - *Start a task*: *Mark done when the run succeeds* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
 - The state picker, here and on the Issues page, is the one way to change the state: no *Close

@@ -117,6 +117,7 @@ impl BoardDrive {
             return Err("It is starting: wait for it to start".to_string());
         }
         let mut task = None;
+        let mut accepted = false;
         let mut fx = self.change(id, |board| match to {
             None => {
                 let done = board.to_done(issue, now.secs);
@@ -127,6 +128,15 @@ impl BoardDrive {
                 let at = (board.columns.iter())
                     .position(|c| c.id == to)
                     .ok_or_else(|| GONE.to_string())?;
+                // Entering To do or a column that runs it, with no task, it
+                // is accepted: a reorder or a task's move accepts nothing.
+                let from = (board.at(issue).map(|(from, e)| (Some(from), e))).or_else(|| {
+                    (board.backlog().iter().chain(board.done()))
+                        .find(|e| e.issue == issue)
+                        .map(|e| (None, e))
+                });
+                accepted = (at == 0 || workflow_of(&board.columns[at]).is_some())
+                    && from.is_none_or(|(from, e)| from != Some(at) && e.task.is_none());
                 let column = &board.columns[at];
                 let others = column.entries.iter().filter(|e| e.issue != issue).count();
                 if column.limit.is_some_and(|limit| others >= limit as usize) {
@@ -138,6 +148,55 @@ impl BoardDrive {
         if to.is_none() {
             (self.entered.entry(id.clone()).or_default()).insert(issue, task);
         }
+        if accepted {
+            fx.push(accept(id, issue, None, false));
+        }
+        fx.push(Effect::ReadIssues { id: id.clone() });
+        Ok(fx)
+    }
+
+    /// Queue `issue` of project `id` to run, accepted as a person saw it
+    /// (`seen`): put last in To do from off the board (refused with `can`'s
+    /// reason when it may not go on one) or from the Backlog; accepted where
+    /// it waits with no task; else refused as [`Board::queue_refused`] says.
+    /// The board is looked at again.
+    pub fn queue(
+        &mut self,
+        id: &ProjectId,
+        issue: u64,
+        can: Result<(), String>,
+        seen: Option<(String, String)>,
+        now: Now,
+    ) -> Result<Vec<Effect>, String> {
+        if let Some(why) = self.boards.refuses(id) {
+            return Err(why);
+        }
+        let board = self.boards.board(id).ok_or("There is no board here")?;
+        if board.columns.is_empty() {
+            return Err("The board has no column".to_string());
+        }
+        if let Some(why) = board.queue_refused(issue) {
+            return Err(why);
+        }
+        let mut fx = match board.at(issue) {
+            Some(_) => Vec::new(),
+            None => {
+                if !board.on_entry(issue) {
+                    can?;
+                }
+                self.change(id, |board| {
+                    let todo = &board.columns[0];
+                    if todo
+                        .limit
+                        .is_some_and(|limit| todo.entries.len() >= limit as usize)
+                    {
+                        return Err(format!("{} is full", todo.name));
+                    }
+                    Ok(board.placed(issue, 0, None, now.secs))
+                })?
+            }
+        };
+        fx.push(accept(id, issue, seen, true));
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)
     }
@@ -237,12 +296,15 @@ impl BoardDrive {
                     task: fresh,
                     template,
                     column: column.name.clone(),
+                    by_person: true,
                 },
             ),
         };
         let mut fx = self.edit(id, false, |_| Some(begun));
         self.hold(id, vec![(issue, start)]);
         fx.push(self.say_held());
+        // No accept: the start takes it, and In progress is accepted, a hold
+        // given back or not; one sent beside it would find it held.
         Ok(fx)
     }
 
@@ -262,6 +324,16 @@ impl BoardDrive {
         let mut fx = self.edit(id, false, |_| Some(changed));
         fx.push(self.say_held());
         Ok(fx)
+    }
+}
+
+/// Accept `issue` of project `id`, as `seen`.
+fn accept(id: &ProjectId, issue: u64, seen: Option<(String, String)>, said: bool) -> Effect {
+    Effect::Accept {
+        id: id.clone(),
+        issue,
+        seen,
+        said,
     }
 }
 

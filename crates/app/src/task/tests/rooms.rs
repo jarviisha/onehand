@@ -128,7 +128,9 @@ fn room_freed_by_any_task_makes_the_board_pull(cx: &mut TestAppContext) {
     let id = project.id.clone();
     let file = onehand_core::project::file::issues_file(&id);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(&file, r#"{"next":2,"issues":[{"number":1,"title":"one"}]}"#).unwrap();
+    // Accepted to run, as a person queued it.
+    let issues = r#"{"next":2,"issues":[{"number":1,"title":"one","open_as":"ready"}]}"#;
+    std::fs::write(&file, issues).unwrap();
     cx.update(|_, cx| {
         cx.update_global::<Shared, _>(|shared, _| {
             shared.projects =

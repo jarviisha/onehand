@@ -34,8 +34,8 @@ own, not columns.
 - **The Backlog** holds issues a person added that no column holds, in their order. Only a person
   adds one: open, a brief can be made from it, on no entry. Being there holds nothing: the issue is
   free until a start takes it. The Backlog never starts anything, whatever the first column's
-  start. A new or remade board starts with it empty.
-- **Done** holds finished issues, newest first, 50 at most (`DONE_KEPT`).
+  start.
+- **Done** holds finished issues, newest first (`DONE_KEPT`).
 - **What the board allows**: at least one column, unique ids, names given and unique whatever
   their case, limits of at least 1, an issue on one entry, and a run only in a workflow column. A
   change that would break this is refused.
@@ -55,7 +55,8 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`, `crates/core/
 - **A column takes an entry while it holds fewer than its limit.** A move by itself into a column
   starting on entry also needs a team place and, when the workflow's first step is limited, room
   there (a run waiting for room and a start on its way counted). Without them it waits, saying so.
-- **What waits in a column starting on entry is started**, within the same team and room.
+- **What waits in a column starting on entry is started**, within the same team and room. An issue
+  no task works leaves To do or starts only once accepted (*Ready*, or *In progress* and free).
 - **An issue entering a workflow column** gets a new task when none works it, else a next run of
   its task ([workflows.md](workflows.md#starting-queueing-and-resuming)): that column's workflow,
   from its first step, on the task's worktree.
@@ -72,8 +73,12 @@ is starting: wait for it to start*); a refusal is said in a notification.
   back into a workflow column it passed, it gets a next run on the same worktree, commits and pull
   request as they are. Every move is followed by a look.
 - **Start**, on an entry of a column starting on a press, or one whose start did not land, goes
-  past a full team (the team caps only what the board starts by itself). It makes a new task when
-  none works the issue or its task was never kept, else a next run.
+  past a full team and needs no acceptance. It makes a new task when none works the issue or its
+  task was never kept, else a next run.
+- **Queue** (on an issue, its form or a row) puts it last in To do from off the board or the
+  Backlog, or leaves it where it waits with no task, and accepts it as seen; refused in Done or
+  past To do. Entering To do or a workflow column with no task accepts too, quietly. A title or
+  body changed on the forge undoes it.
 - **Back to Backlog** puts it from a column or Done into the Backlog, before a row or last, its task
   kept and what it did in its column forgotten; within the Backlog it reorders.
 - **Remove from board** takes it off from anywhere; the task stays as history.
@@ -117,9 +122,8 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
 - **Entering Done closes the issue as *Done***, by itself or by a person, whether or not a run just
   ended. An issue kept in step with a forge and linked there is left open at *In review*: the pull
   request's merge closes it there, and the next sync brings *Done* (one never published there closes
-  as *Done*). The same rule as a task finishing its issue. Entering Done stands over any mark a
-  person made on the way; an issue already closed is left alone, and nothing closes it again later,
-  since a person may have reopened it.
+  as *Done*). Entering Done stands over any mark a person made on the way; an issue already closed
+  is left alone, and nothing closes it again later.
 - **A task a person stopped or took over stays in its column**, holding its issue; its team place
   frees and the board looks again. A task that ended unfinished (failed, ran out, timed out, lost
   its agent or session) stays too, under *Needs attention*, and the board does not look on its
@@ -132,7 +136,7 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
 
 Code: `crates/app/src/board.rs`, `crates/core/src/board/drive/look.rs`, `crates/core/src/board/drive/seen.rs`
 
-When a column, an entry or the team changes or a board is made; a start lands, a board run ends
+When a column, an entry or the team changes or a board is made; an issue is accepted; a start lands, a board run ends
 done, or a person stops or takes one over; room frees at a step, whoever held it; a task out of
 time comes to rest, or Extend is pressed on one; the tasks are read at boot; and whenever the
 workflow library is read (boot, and each reload after a workflow is saved or deleted), since a
@@ -153,12 +157,12 @@ says how many more it left out; every column is drawn. A column head is its name
 limit* with a limit); its `⋯` offers *Edit column…* and, while its workflow is on offer, *Edit
 workflow*.
 
-**The Backlog's head** ends in *Add issue…*: a menu of addable issues, the first `ADD_SHOWN` (50) as
+**The Backlog's head** ends in *Add issue…*: a menu of addable issues, the first `ADD_SHOWN` as
 `#N` and title (cut to width, whole in the tooltip), then *N more: add them from the issue*, or *No
 open issue to add*. While the issues are read, or could not be, it refuses with why in its tooltip,
 and a line at the page's foot says *Reading the issues…* or why it failed, in the danger ink.
-Picking one adds it last; it needs no page open. An issue's own `⋯` offers *Add to board* too while
-its project has a board. An empty Backlog says *No issues yet*. A Backlog row is always its issue's
+Picking one adds it last; it needs no page open. An issue's own `⋯` offers *Add to Backlog* too
+while its project has a board. An empty Backlog says *No issues yet*. A Backlog row is always its issue's
 (no task acts there); a task its entry names goes with the issue to its next column.
 
 **A row** is an issue's until a task works it, then the task's, which it opens. Its line:
@@ -174,12 +178,13 @@ its project has a board. An empty Backlog says *No issues yet*. A Backlog row is
 | Done here, the next column full | *Waiting for room in <column>* |
 | Its start never landed | *Did not start*, warning ink |
 | Not started, its column unable to start it | why (*Its workflow, <id>, is gone*, or the workflow's reason), warning ink |
+| Not accepted, in To do or starting on entry | *Not accepted: <why>* |
 
 It offers, each with why it refuses:
 
 - **Show issue**, first, never refused: the issue in the Workbench's Issues mode.
 - **The act its line names**, a quiet button beside its `⋯` and first among its moves: *Start*
-  (waiting for Start, or did not start), or *Move to <column>* / *Move to Done* (done here, moved on
+  (waiting for Start, or did not start), *Queue* (not accepted), or *Move to <column>* / *Move to Done* (done here, moved on
   by a person).
 - **The moves**: next column, previous, Done, each other column, then *Move up* and *Move down*,
   refusing at the ends.
@@ -192,10 +197,9 @@ keeps its shape. A Backlog row offers *Show issue*, *Move to <first column>*, *M
 and *Remove from board*; a Done row *Show issue*, *Back to Backlog* and *Remove from board*, after
 *Show task* on a task's row.
 
-**Dragging** does what the menus do (they stay for the keyboard). Every row drags but one whose task
+**Dragging** does what the menus do. Every row drags but one whose task
 works: onto a row it lands just before it, elsewhere on a column last, on the Backlog back there
-(before the row it lands on, else last, task kept), on Done into Done. A drop that changes nothing
-writes nothing; a refused drop says why in a notification.
+(before the row it lands on, else last, task kept), on Done into Done. A refused drop says why in a notification.
 
 ## Setting it up
 
@@ -233,8 +237,7 @@ Code: `crates/app/src/settings/projects/board.rs`, `crates/app/src/shell/board_s
   *Duplicate to edit*; that duplicate, saved the first time, replaces the built-in in every column of
   that board running it, all else kept, and a toast says *<project>'s board now uses <copy name>*.
   Only a copy of a built-in does: a person's own workflow is edited in place, and a copy of it
-  leaves the board alone. No other board changes, and the page forgets the board on any save, once
-  another workflow is opened, or when the form closes.
+  leaves the board alone. No other board changes.
 
 ## Across the columns
 
@@ -247,7 +250,7 @@ Code: `crates/core/src/board.rs`, `crates/core/src/task/history.rs`, `crates/app
   between columns is seen as a retry sees it: the new run's first mark records the work as it is.
 - **The task detail** labels each run *Run N · <column>*, and its line, like its Tasks page row,
   starts *on the board at <column> · <workflow>* in place of *from the board* while it is not at
-  work, so a long ending cut short never hides it.
+  work.
 - **The project page's link** reads *Board · N running · M to do · K waiting for you*, each part left
   out at zero: N runs holding a team place, M first-column issues no task works yet, K other entries
   offering a person an act (an issue waiting for Start in a first column counted once, under M).
@@ -261,7 +264,7 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
 
 - **`board.toml`**, beside the project's `project.toml`, holds the board whole: `schema_version`,
   `team`, columns with their entries in order, the Backlog, and Done. *Remove the board…*
-  removes it. Starts on their way and the drive's view of the tasks are memory only.
+  removes it.
 - **A file of another version, or of an unknown shape**, is not read: the page and Settings say
   why, and nothing writes over it.
 - **A board task** is an ordinary task with `Origin::Board { project, issue }`. Where it stands is
@@ -269,5 +272,4 @@ Code: `crates/core/src/board/file.rs`, `crates/core/src/board/model.rs`, `crates
 - **A restart** keeps every column and entry and looks again once tasks and library are read. A run
   under way comes back cut off, under *Needs attention*, for the person's Resume, not counted as
   running. Nothing resumes by itself.
-- **Only this version is read**: a board file of an earlier version is unreadable, and a `board`
-  key left in `project.toml` is no board.
+- **A `board` key left in `project.toml`** is no board.
