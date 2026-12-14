@@ -143,8 +143,9 @@ pub(super) fn issue_view(
         .line_height(gpui::relative(LEADING_TIGHT))
         .child(issue.title().to_string());
 
-    // Its facts on one line: when it changed, how urgent the body says it is,
-    // and what a template-written body left out.
+    // Its facts on one line: when it changed, and that it changed since the
+    // task holding it started, how urgent the body says it is, and what a
+    // template-written body left out.
     // The reference and the project are not among them: the trail names both.
     let fact = |text: String| div().flex_none().child(text).into_any_element();
     let mut said: Vec<AnyElement> = Vec::new();
@@ -154,6 +155,19 @@ pub(super) fn issue_view(
             "Updated {}",
             onehand_core::rel_time(onehand_core::issues::now(), changed)
         )));
+    }
+    // Its task works on the text it started from, not on this: in the
+    // warning ink, as its *Retry with current text* waits on a person.
+    // A closed issue's text no longer asks for a retry.
+    if issue.open() && (doing.work).changed_since_started(issue.held(), issue.title(), issue.body())
+    {
+        said.push(
+            div()
+                .flex_none()
+                .text_color(onehand_ui::status_ink(cx).warning)
+                .child("Changed since its task started")
+                .into_any_element(),
+        );
     }
     // Its mark and its word, in the line's own muted ink: the arrow says
     // which way it presses without a hue shouting it.

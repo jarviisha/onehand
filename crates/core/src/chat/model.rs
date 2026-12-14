@@ -33,7 +33,7 @@ pub(crate) use meta::summarize_title;
 pub use meta::{Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR};
 pub use permissions::Permissions;
 pub use subagent::{Standing, SubagentItem, SubagentState};
-pub use turn::{draft_blocker, QueuedPrompt, SubmitBlock, TurnActivity};
+pub use turn::{draft_blocker, CardAbout, QueuedPrompt, SubmitBlock, TurnActivity};
 
 /// Where a conversation's adapter is in its life.
 ///
@@ -200,6 +200,9 @@ pub struct Chat {
     /// refusal while a newer pick waits is superseded by it, so only the
     /// newest pick's refusal puts back what is shown.
     picks_out: HashMap<String, u32>,
+    /// The level a board's lowered ceiling brought it down to, while the
+    /// mode sent for it waits for the agent's answer.
+    lowering: Option<Permissions>,
     /// The config picks a *resumed* conversation was last using, armed from
     /// the archive on load and replayed once the adapter reconnects
     /// (`reapply_prefs`). The adapter rebuilds effort/agent from static

@@ -135,8 +135,10 @@ impl Driven {
         self.drive.stopping()
     }
 
-    /// The session of the lane the run works in now.
-    fn session(&self) -> Option<Entity<ChatSession>> {
+    /// The session of the lane the run works in now: read through the run,
+    /// never through a window's shell, so a row may ask it from inside a
+    /// shell's update.
+    pub(super) fn session(&self) -> Option<Entity<ChatSession>> {
         self.session_of(self.drive.current_lane())
     }
 

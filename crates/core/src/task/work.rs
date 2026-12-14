@@ -95,11 +95,17 @@ pub struct Work {
     pull_request: PrStep,
     /// It opened a pull request on a forge, which can be read.
     opened_pull_request: bool,
+    /// The number of the pull request its last run recorded opening or
+    /// taking up, said as opened until the forge is read.
+    opened: Option<u64>,
     stand: Stand,
     /// The timeout a retry with current settings would run with differs
     /// from the one its last run ran with. Told by the app, which knows
     /// Settings; `false` until it does.
     pub timeout_moved: bool,
+    /// What the card it waits on is about, told by the app, which holds its
+    /// session; `None` until it does.
+    pub card: Option<crate::chat::CardAbout>,
 }
 
 impl Work {
@@ -123,6 +129,7 @@ impl Work {
             .map(|visit| visit.started_at);
         Self {
             timeout_moved: false,
+            card: None,
             group: task.group(working),
             step,
             since,
@@ -132,6 +139,7 @@ impl Work {
             forge: task.setup.forge.clone(),
             pull_request: run.map_or(PrStep::Absent, pr_step),
             opened_pull_request: task.pull_request_ask().is_some(),
+            opened: run.and_then(|run| Some(run.pull_request.as_ref()?.number)),
             stand,
         }
     }
@@ -372,6 +380,9 @@ pub enum Act {
     /// Retry with what Settings say now, rather than what the last run ran
     /// with.
     RetryCurrent,
+    /// Retry from the first step on what the issue reads now, rather than on
+    /// the text its task started from.
+    RetryWithText,
     /// Remove the worktree and its branch, once its pull request merged:
     /// judged first, and asked in a modal.
     RemoveWorktree,
@@ -401,6 +412,7 @@ impl Act {
             Self::Resume => "Resume",
             Self::Retry => "Retry…",
             Self::RetryCurrent => "Retry with current settings…",
+            Self::RetryWithText => "Retry with current text",
             Self::RemoveWorktree => "Remove worktree…",
             Self::MarkDone => "Mark done",
             Self::OpenPullRequest => "Open pull request",
@@ -447,6 +459,9 @@ pub struct Around<'a> {
     pub pr: PrSeen<'a>,
     /// Seconds past the epoch, for how long a step has worked.
     pub now: u64,
+    /// The issue reads otherwise than the brief the task holding it works
+    /// on.
+    pub changed: bool,
 }
 
 /// What a task's own detail says as its way out: what its work waits on
@@ -482,6 +497,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
         held: Held::Free,
         pr,
         now,
+        changed: false,
     };
     let next = next_action(Some(work), around);
     if next.said.is_none() && !read {
@@ -505,6 +521,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::ShowTask
             | Act::Resume
             | Act::Retry
+            | Act::RetryWithText
             | Act::RemoveWorktree
             | Act::MarkDone
             | Act::OpenPullRequest

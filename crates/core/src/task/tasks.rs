@@ -604,6 +604,39 @@ impl<W: Copy> TasksDrive<W> {
         self.renew(id, window, |task| task.retry_with(run_id, plan).is_some())
     }
 
+    /// Give task `id` a new run `run_id` of its last run's workflow on
+    /// `brief`, what its issue reads now, from the first step: nothing an
+    /// earlier step answered on the old text is carried over. As
+    /// [`Self::retry`].
+    #[must_use]
+    pub fn retry_with_brief(
+        &mut self,
+        id: &str,
+        run_id: String,
+        brief: crate::workflow::Brief,
+        window: W,
+    ) -> (bool, Vec<Effect<W>>) {
+        self.renew(id, window, |task| {
+            let Some(template) = task.runs.last().map(|run| run.template.clone()) else {
+                return false;
+            };
+            let first = template.steps.first().map(|step| step.id.clone());
+            if task
+                .retry(run_id, template, first.as_deref(), None)
+                .is_none()
+            {
+                return false;
+            }
+            // The new run works on the text it was given, as the task is
+            // named by it from here on.
+            if let Some(run) = task.runs.last_mut() {
+                run.brief = brief.clone();
+            }
+            task.brief = brief;
+            true
+        })
+    }
+
     /// Why task `id` can have no next run now, if it cannot: gone, its
     /// worktree removed, or at work. Read alone, so a caller can ask it
     /// before it takes anything for that run.

@@ -42,6 +42,7 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
             session: doing.session.is_some(),
             held: doing.held,
             now: onehand_core::issues::now(),
+            changed: (doing.work).changed_since_started(issue.held(), issue.title(), issue.body()),
         },
     )
 }
@@ -175,6 +176,9 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::OpenWorkingSession => Some("A session is working this issue; show it"),
         Act::WorkHere => Some(WORK_HERE),
         Act::StartTask => Some("Start a task on this issue with a workflow you pick"),
+        Act::RetryWithText => Some(
+            "It changed since its task started: run the task again from its first step on the text it reads now",
+        ),
         Act::Edit | Act::HandOn => None,
         Act::OpenSession
         | Act::AnswerInSession
@@ -287,6 +291,7 @@ impl Pressed {
             | Act::Resume
             | Act::Retry
             | Act::RetryCurrent
+            | Act::RetryWithText
             | Act::RemoveWorktree => {
                 if let Some(id) = self.task {
                     view.tell_task(id, self.act, window, cx);

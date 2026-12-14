@@ -19,7 +19,10 @@ pub struct Worked {
     pub task: String,
     /// The id of its last run.
     pub run: String,
+    /// The title of the brief it works on.
     pub title: String,
+    /// The body of the brief it works on, as the brief keeps an issue's.
+    pub body: String,
     pub workflow: String,
     pub work: Work,
     pub pull_request: Option<PrAsk>,
@@ -66,6 +69,18 @@ impl OnIssue {
                     .is_some_and(|worked| &worked.task == task && worked.work.active()),
             },
         }
+    }
+
+    /// Whether an issue reading `title` and `body` now reads otherwise than
+    /// the brief the task holding it (`hold`) works on: never for a hold of
+    /// a session, or of a task not in hand.
+    pub fn changed_since_started(&self, hold: Option<&Hold>, title: &str, body: &str) -> bool {
+        let Some(Holder::Task { task, .. }) = hold.map(|hold| &hold.by) else {
+            return false;
+        };
+        (self.in_hand.as_ref())
+            .filter(|worked| &worked.task == task)
+            .is_some_and(|worked| worked.title != title || worked.body != body.trim())
     }
 
     /// The mark on the row of an issue, `open` or closed, by its work in
@@ -139,6 +154,7 @@ pub fn of_file<'a>(
                 task: task.id.clone(),
                 run: task.runs.last().map(|r| r.id.clone()).unwrap_or_default(),
                 title: task.brief.title.clone(),
+                body: task.brief.body.clone(),
                 workflow: task
                     .runs
                     .last()
@@ -209,6 +225,7 @@ pub mod fixture {
             task: task.id.clone(),
             run: task.runs[0].id.clone(),
             title: task.brief.title.clone(),
+            body: task.brief.body.clone(),
             workflow: task.runs[0].template.name.clone(),
             work: Work::of(task, working, None),
             pull_request: task.pull_request_ask(),

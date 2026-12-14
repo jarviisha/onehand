@@ -25,7 +25,7 @@ use crate::saving::{Pending, Saves};
 use crate::workflow::Outcome;
 use crate::workflow::Template;
 use crate::Now;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -142,6 +142,13 @@ pub enum Effect {
     /// Give task `task`, an extend waiting for a place on its board's team,
     /// that place.
     GivePlace {
+        task: String,
+    },
+    /// Resume task `task` of project `id`'s board, cut off, where it was:
+    /// what *Resume all* queued, given its place on the team. A refusal
+    /// leaves it cut off, and is said as a Resume's is.
+    Resume {
+        id: ProjectId,
         task: String,
     },
     /// Start a task `task` of `template` on issue `issue` of project `id`,
@@ -261,6 +268,10 @@ pub struct BoardDrive {
     /// Each board's issues taken out of To do to start whose task has not
     /// landed yet. Never written: a start cut off by an exit is just gone.
     starting: HashMap<ProjectId, BTreeSet<u64>>,
+    /// Each board's cut-off tasks *Resume all* queued, first first, each
+    /// resumed once a place on the team is free. Never written: an exit
+    /// cuts them off again, and *Resume all* queues them again.
+    resuming: HashMap<ProjectId, VecDeque<String>>,
     /// The issues whose entry entered Done, said once their tracker is read,
     /// as a look there may add to them, with the task each entry named.
     entered: HashMap<ProjectId, BTreeMap<u64, Option<String>>>,
@@ -296,6 +307,7 @@ impl BoardDrive {
             soon: None,
             minted: 0,
             starting: HashMap::new(),
+            resuming: HashMap::new(),
             entered: HashMap::new(),
             seq: 0,
             newest: HashMap::new(),

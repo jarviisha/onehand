@@ -209,6 +209,14 @@ minor bump may break any of them.
   team place, waits there, *Not accepted: Queue to run*, until it is queued. *Queue several*, on the
   Issues list and page, chooses many and queues them at once, each row that cannot go saying why.
   An issue's *Add to board* is now *Add to Backlog*.
+- What a board needs from you is said where you look. A run waiting on a card says what it is
+  about on its board row and issue, *Asks: …* or *Wants to: …*; one whose board lowered its level
+  says *Lowering to …* until the agent takes the mode; a done run that opened a pull request says
+  *Pull request #N opened*, and the task's detail links it before the forge is read. A card in a task's session is counted once on the
+  rail, under Tasks. The board page offers *Resume all* while tasks are cut off: each resumes,
+  oldest first, as team places free, after runs coming back and before new starts.
+- An issue whose text changed since the task holding it started says so on its facts line and row,
+  and offers *Retry with current text*: a new run from the first step on what it reads now.
 
 ### Hosts
 

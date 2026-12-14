@@ -69,6 +69,11 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
         }
         (Held::Free | Held::Task { .. }, Some(work)) => with_work(work, around),
     };
+    // The issue reads otherwise than the text its holding task started
+    // from: once that task is not at work, it is retried on what it reads.
+    if around.open && around.changed && around.held == (Held::Task { at_work: false }) {
+        next.secondary.insert(0, Act::RetryWithText);
+    }
     let startable =
         around.open && around.held == Held::Free && work.is_none_or(|work| !work.active());
     if startable {
@@ -174,7 +179,10 @@ fn by_stand(work: &Work, around: Around<'_>) -> Next {
             &[Act::OpenSession],
         ),
         Stand::Card => row(
-            Some("The agent asks something in its session".into()),
+            Some(match &work.card {
+                Some(card) => card.said(),
+                None => "The agent asks something in its session".into(),
+            }),
             Some(Act::AnswerInSession),
             &[Act::Stop],
         ),
@@ -236,11 +244,19 @@ fn done(work: &Work, pr: PrSeen<'_>) -> Next {
         );
     }
     match pr {
-        PrSeen::Unread => row(
-            Some("Reading the pull request…".into()),
-            None,
-            &[Act::ShowTask],
-        ),
+        // Its state is not claimed before it is read.
+        PrSeen::Unread => match work.opened {
+            Some(number) => row(
+                Some(format!("Pull request #{number} opened")),
+                Some(Act::OpenPullRequest),
+                &[Act::ShowTask],
+            ),
+            None => row(
+                Some("Reading the pull request…".into()),
+                None,
+                &[Act::ShowTask],
+            ),
+        },
         PrSeen::Failed(why) => row(
             Some(format!("The pull request could not be read: {why}")),
             Some(Act::Refresh),

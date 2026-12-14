@@ -296,10 +296,14 @@ impl BoardPage {
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
+            // Done here, and where its work went, its state not yet read.
+            Line::DoneHere => Some(match row.as_ref().and_then(|row| row.opened) {
+                Some(number) => format!("{} · {}", line.words(), crate::task::opened_said(number)),
+                None => line.words(),
+            }),
             Line::WaitingForStart
             | Line::WaitingForTeam
             | Line::Starting
-            | Line::DoneHere
             | Line::WaitingForRoom(_)
             | Line::DidNotStart
             | Line::CannotStart(_)

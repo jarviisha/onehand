@@ -651,6 +651,45 @@ fn lowering_the_board_lowers_the_session_at_once_and_answers_no_more() {
     assert!(chat.pick_waiting(crate::chat::MODE_SELECTOR));
 }
 
+/// A lowering is said until the agent answers the mode sent for it, and
+/// no longer.
+#[test]
+fn a_lowering_is_said_until_the_agent_answers_its_mode() {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "auto", Permissions::Auto);
+    chat.set_board(Some(Permissions::Auto), true);
+    assert_eq!(chat.lowering(), None, "nothing lowered");
+    chat.set_board(Some(Permissions::AllowEdits), true);
+    assert_eq!(chat.lowering(), Some(Permissions::AllowEdits));
+    chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "acceptEdits".into(),
+    });
+    assert_eq!(chat.lowering(), None);
+    // A person's own pick later is not a lowering.
+    chat.set_permissions(Permissions::Manual);
+    assert!(chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert_eq!(chat.lowering(), None);
+}
+
+/// A row says what the first card waiting is about: a question by its
+/// first line, a permission by what it is for.
+#[test]
+fn the_card_waiting_is_said_by_what_it_is_about() {
+    use crate::chat::CardAbout;
+    let (mut chat, _rx) = up();
+    assert_eq!(chat.card_waiting(), None);
+    chat.apply(asks(ToolKind::Execute));
+    assert_eq!(
+        chat.card_waiting(),
+        Some(CardAbout::WantsTo("do it".into()))
+    );
+    assert_eq!(chat.card_waiting().unwrap().said(), "Wants to: do it");
+    let (mut asked, _rx) = up();
+    asked.apply(question());
+    assert_eq!(asked.card_waiting().unwrap().said(), "Asks: which?");
+    assert_eq!(CardAbout::Asks(String::new()).said(), "Asks something");
+}
+
 #[test]
 fn a_lowering_the_agent_refuses_falls_back_to_asking() {
     let mut chat = connected(claude(), &CLAUDE_MODES, "auto", Permissions::Auto);
