@@ -576,10 +576,22 @@ fn a_move_with_no_button_lets_go_of_the_dock_edge(cx: &mut TestAppContext) {
     }
     assert_eq!(rig.bounds("terminal"), dragged);
     assert_eq!(rig.changes.get(), changes + 1);
+    // GPUI's drag let go too: the next press drags at once, no click first.
+    assert!(!rig.cx.update(|_, cx| cx.has_active_drag()));
+    let edge = dragged.expect("drawn").top() - rig.region_gap() - px(1.);
     rig.cx
-        .simulate_mouse_up(at(edge - px(300.)), MouseButton::Left, none);
+        .simulate_mouse_down(at(edge + px(2.)), MouseButton::Left, none);
     rig.draw();
-    assert_eq!(rig.changes.get(), changes + 1);
+    for dy in [px(30.), px(60.)] {
+        rig.cx
+            .simulate_mouse_move(at(edge + dy), Some(MouseButton::Left), none);
+        rig.draw();
+    }
+    assert_ne!(rig.bounds("terminal"), dragged, "the edge moved again");
+    rig.cx
+        .simulate_mouse_up(at(edge + px(60.)), MouseButton::Left, none);
+    rig.draw();
+    assert_eq!(rig.changes.get(), changes + 2);
 }
 
 /// The shell beside its rail: every frame it asks for the Workbench's slot

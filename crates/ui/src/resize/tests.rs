@@ -357,7 +357,7 @@ fn a_move_with_no_button_lets_go_of_a_divider(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let mut rig = rig(cx, Case::Bare, true);
     rig.resize(px(400.));
-    let end = rig.press_through(&[px(210.), px(220.)]);
+    rig.press_through(&[px(210.), px(220.)]);
     assert_eq!(rig.sizes(), vec![px(220.), px(180.)]);
     for to in [px(260.), px(300.)] {
         let at = rig.at(to);
@@ -366,10 +366,14 @@ fn a_move_with_no_button_lets_go_of_a_divider(cx: &mut TestAppContext) {
     }
     assert_eq!(rig.sizes(), vec![px(220.), px(180.)]);
     assert_eq!(rig.resized(), 1);
+    // GPUI's drag let go too: the next press drags at once, no click first.
+    assert!(!rig.cx.update(|_, cx| cx.has_active_drag()));
+    let end = rig.press_through(&[px(230.), px(240.)]);
+    assert_eq!(rig.sizes(), vec![px(240.), px(160.)]);
     let at = rig.at(end);
     rig.cx.simulate_mouse_up(at, MouseButton::Left, none());
     rig.draw();
-    assert_eq!(rig.resized(), 1);
+    assert_eq!(rig.resized(), 2);
 }
 
 struct Covered(SplitState);

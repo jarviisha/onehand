@@ -157,12 +157,17 @@ impl Area {
             move |_, _, window, _| {
                 window.on_mouse_event({
                     let let_go = let_go.clone();
-                    move |e: &MouseMoveEvent, phase, _, cx| {
+                    move |e: &MouseMoveEvent, phase, window, cx| {
                         if !phase.bubble() || !resizing.get() {
                             return;
                         }
                         match e.pressed_button {
-                            None => let_go(cx),
+                            None => {
+                                // GPUI's own drag missed the release too, and
+                                // would refuse the next one.
+                                cx.stop_active_drag(window);
+                                let_go(cx)
+                            }
                             Some(_) => {
                                 _ = area.update(cx, |area, cx| area.drag_bottom(e.position, cx))
                             }

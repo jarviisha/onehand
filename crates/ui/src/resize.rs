@@ -201,6 +201,9 @@ impl RenderOnce for Split {
                                     return;
                                 }
                                 if e.pressed_button.is_none() {
+                                    // GPUI's own drag missed the release too,
+                                    // and would refuse the next one.
+                                    cx.stop_active_drag(window);
                                     return let_go(window, cx);
                                 }
                                 sizes.update(cx, |sizes, cx| {
