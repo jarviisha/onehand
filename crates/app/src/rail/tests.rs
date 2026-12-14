@@ -34,6 +34,7 @@ fn seed() -> Vec<Item> {
         under: None,
         host: None,
         branch: None,
+        task_lane: false,
     };
     vec![
         s(0, 0, 1, "Inspect dashboard", Some(AwaitingUser), 4),
@@ -86,6 +87,17 @@ fn attention_counts_input_failures_and_lost_agents() {
     assert_eq!(attention_count(&s), 2);
     s[1].signal = Some(SessionSignal::Lost);
     assert_eq!(attention_count(&s), 3);
+}
+
+/// A task at work's session waiting on an answer is the task's to count:
+/// the rail's Sessions count leaves it out, yet still counts it lost.
+#[test]
+fn a_task_lanes_card_is_counted_once() {
+    let mut s = seed();
+    s[0].task_lane = true;
+    assert_eq!(attention_count(&s), 1);
+    s[0].signal = Some(SessionSignal::Lost);
+    assert_eq!(attention_count(&s), 2);
 }
 
 #[test]
@@ -265,6 +277,7 @@ fn a_group_past_the_cap_says_how_many_more_until_shown_whole() {
             under: None,
             host: None,
             branch: None,
+            task_lane: false,
         })
         .collect();
     let capped = rows(&many, &shape(Filter::ByProject, &|_| true, &|_| false));
@@ -483,6 +496,7 @@ fn with_workers() -> Vec<Item> {
         under: None,
         host: None,
         branch: None,
+        task_lane: false,
     });
     items
 }

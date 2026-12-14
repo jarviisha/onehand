@@ -191,6 +191,31 @@ mod hold {
         let _ = std::fs::remove_dir_all(k.dir);
     }
 
+    /// *Retry with current text* makes a new run from the first step on
+    /// what the issue reads now, the issue held for that run: its task was
+    /// briefed on *Issue*, the issue reads *Ship it*.
+    #[gpui::test]
+    fn a_retry_with_current_text_runs_on_what_the_issue_reads(cx: &mut TestAppContext) {
+        let held = Holder::Task {
+            task: "t1".into(),
+            run: "t1".into(),
+        };
+        let k = kept(918_001, Some(held), cx);
+        let window = k.window;
+        k.cx.update(|_, cx| crate::task::retry_with_text("t1", window, cx));
+        until(k.cx, |cx| runs(cx).0 == 2);
+        let task = k.cx.update(|_, cx| crate::task::task("t1", cx).unwrap());
+        assert_eq!(task.brief().title, "Ship it");
+        let run = task.runs().last().unwrap();
+        assert_eq!((run.brief.title.as_str(), run.step), ("Ship it", 0));
+        let by = Holder::Task {
+            task: "t1".into(),
+            run: run.id.clone(),
+        };
+        assert_eq!(holder(&k.file), Some(by));
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
     /// The task set to work while the take was on its way: the tasks refuse
     /// the retry, the hold names the run the task last made, and that run's
     /// report lets the issue go.
@@ -255,6 +280,44 @@ mod hold {
         };
         until(k.cx, |_| holder(&k.file) == Some(last.clone()));
         assert_eq!(runs(k.cx).0, 1, "a Resume makes no run");
+        let _ = std::fs::remove_dir_all(k.dir);
+    }
+
+    /// *Resume all* on a board whose task was cut off resumes it once the
+    /// board gives it a place: its issue is taken for the run it continues.
+    #[gpui::test]
+    fn resume_all_resumes_a_boards_cut_off_task(cx: &mut TestAppContext) {
+        use crate::state::Shared;
+        use gpui::BorrowAppContext as _;
+        use onehand_core::board::{Board, Entry};
+        let k = kept_as(918_002, None, true, cx);
+        let id = k.issue.project.clone();
+        let mut board = Board::made("builtin:branch".into(), 2, &[], 0);
+        board.columns[1].entries.push(Entry {
+            issue: 4,
+            task: Some("t1".into()),
+            run: Some("t1".into()),
+            ..Entry::default()
+        });
+        k.cx.update(|_, cx| {
+            let fx = cx.update_global::<Shared, _>(|s, _| s.boards.set_board(&id, Some(board)));
+            crate::board::carry(fx, cx);
+        });
+        k.cx.run_until_parked();
+        let cut_off = k.cx.update(|_, cx| crate::board::cut_off_tasks(&id, cx));
+        assert_eq!(
+            cut_off.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>(),
+            ["t1"]
+        );
+        k.cx.update(|_, cx| crate::board::resume_all(&id, cx));
+        let last = Holder::Task {
+            task: "t1".into(),
+            run: runs(k.cx).1,
+        };
+        until(k.cx, |_| holder(&k.file) == Some(last.clone()));
+        let queued =
+            k.cx.update(|_, cx| Shared::global(cx).boards.resuming(&id).count());
+        assert_eq!(queued, 0, "given its place");
         let _ = std::fs::remove_dir_all(k.dir);
     }
 

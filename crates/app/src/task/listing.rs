@@ -22,6 +22,9 @@ pub(crate) struct Row {
     pub(crate) waits: Option<String>,
     /// It works, but waits for room at a full step before going on there.
     pub(crate) waits_for_room: bool,
+    /// Its run ended done, having opened the pull request of this number,
+    /// whose state nothing here has read.
+    pub(crate) opened: Option<u64>,
     /// The project it was started from.
     pub(crate) project: PathBuf,
     pub(crate) group: Group,
@@ -65,7 +68,7 @@ pub(crate) fn rows(roots: &[PathBuf], cx: &App) -> Vec<Row> {
     let boards = &crate::state::Shared::global(cx).boards;
     for task in tasks {
         let held_at = boards.column_holding(task.id());
-        rows.push((Some(task), row_of(t, task, held_at)));
+        rows.push((Some(task), row_of(t, task, held_at, cx)));
     }
     sort_listed(&mut rows, |(task, row)| (row.group, *task));
     rows.into_iter().map(|(_, row)| row).collect()
@@ -73,7 +76,7 @@ pub(crate) fn rows(roots: &[PathBuf], cx: &App) -> Vec<Row> {
 
 /// Task `task` as the pages list it; `held_at`, the board's column holding
 /// it, is said while it is not at work.
-fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
+fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
     let working = t.working(task.id());
     let run = task.runs().last();
     // A prompt's one step is the task itself: naming it would only say
@@ -83,20 +86,31 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
         .and_then(Run::current)
         .map_or_else(String::new, |step| step.label.clone());
     let waits_for_room = working.is_some() && t.drive.waits_for_room(task.id()).is_some();
+    let opened = task.done_with_pull_request().filter(|_| working.is_none());
     let at = match (working, task.ended_said()) {
+        (None, Some(said)) => opened.map_or(said, opened_said),
         (Some(_), _) if t.return_asked(task.id()).is_some() => {
             "Waiting for a team place".to_string()
         }
         (Some(_), _) if waits_for_room => format!("Waiting for room at {step}"),
-        (Some(_), _) => step,
+        // Its session's level comes down to the board's: not sure to hold
+        // until the agent answers.
+        (Some(_), _) => match super::session_chat(task.id(), cx).and_then(|chat| chat.lowering()) {
+            Some(level) => [step, format!("Lowering to {}…", level.label())]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · "),
+            None => step,
+        },
         (None, None) if step.is_empty() => "cut off".to_string(),
         (None, None) => format!("cut off at {step}"),
-        (None, Some(said)) => said,
     };
     let group = task.group(working);
     let waits = match group {
         Group::Waiting | Group::Ended => {
-            let work = Work::of(task, working, None);
+            let mut work = Work::of(task, working, None);
+            work.card = super::card_of(task.id(), cx);
             let around = Around {
                 open: true,
                 in_review: false,
@@ -104,6 +118,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
                 held: onehand_core::task::work::Held::Free,
                 pr: PrSeen::Unread,
                 now: onehand_core::Now::read().secs,
+                changed: false,
             };
             next_action(Some(&work), around).said
         }
@@ -125,6 +140,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
         at,
         waits,
         waits_for_room,
+        opened,
         project: task.setup().repo.clone(),
         group,
         session: live.and_then(|d| Some((d.uid()?, d.window))),
@@ -134,6 +150,11 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>) -> Row {
         extendable: live.is_some_and(|d| d.run().awaiting_extend())
             && t.return_asked(task.id()).is_none(),
     }
+}
+
+/// A pull request a done run opened, its state unread: never said open.
+pub(crate) fn opened_said(number: u64) -> String {
+    format!("Pull request #{number} opened")
 }
 
 /// How many tasks of the projects at `roots` need a person: waiting on one,
@@ -229,7 +250,7 @@ pub(crate) fn board_view(project: &onehand_core::project::ProjectId, cx: &App) -
         rows: (t.tasks().iter())
             .filter(|task| named(task))
             // The board's own rows stand in their column already.
-            .map(|task| (task.id().to_string(), row_of(t, task, None)))
+            .map(|task| (task.id().to_string(), row_of(t, task, None, cx)))
             .collect(),
     }
 }

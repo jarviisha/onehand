@@ -127,6 +127,23 @@ fn a_task_reads_as_its_last_run() {
     assert!(!t.resumable());
 }
 
+/// Only a last run that ended done says the pull request it recorded.
+#[test]
+fn a_done_run_says_the_pull_request_it_recorded() {
+    let mut t = task("1");
+    t.runs[0].pull_request = Some(crate::workflow::PrOpened {
+        number: 81,
+        url: String::new(),
+    });
+    assert_eq!(t.done_with_pull_request(), None, "not ended");
+    t.runs[0].outcome = Some(Outcome::Failed("boom".into()));
+    assert_eq!(t.done_with_pull_request(), None, "failed after it");
+    t.runs[0].outcome = Some(Outcome::Done);
+    assert_eq!(t.done_with_pull_request(), Some(81));
+    t.runs[0].pull_request = None;
+    assert_eq!(t.done_with_pull_request(), None, "none recorded");
+}
+
 /// Stop on a task that never ran gives its empty run up, whatever its
 /// place; one that ran a step keeps it.
 #[test]

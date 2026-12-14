@@ -182,7 +182,6 @@ impl TerminalPanel {
             theme.info,
             theme.muted_foreground,
         );
-        let chosen_ink = onehand_ui::chosen_ink(cx);
         let mut list = div()
             .id("terminal-shell-list")
             .track_scroll(&self.tab_scroll)
@@ -206,7 +205,7 @@ impl TerminalPanel {
                 ),
             );
             list = list.child(
-                onehand_ui::tree_row(("terminal-shell", i), 0, false, cx)
+                onehand_ui::tree_row(("terminal-shell", i), 0, row.chosen, cx)
                     // The list stacks its rows as a plain box, so they can be
                     // scrolled to, and a plain box merges the margins two rows
                     // meet at into the larger one: the margin under a row
@@ -219,11 +218,9 @@ impl TerminalPanel {
                     .border_1()
                     .border_color(gpui::transparent_black())
                     .focus_visible(move |el| el.border_color(ring))
-                    .when(row.chosen, |el| {
-                        el.bg(secondary)
-                            .text_color(chosen_ink)
-                            .hover(move |el| el.bg(secondary))
-                    })
+                    // Chosen, the row is on the open tab's fill rather than
+                    // the tree's, and a chosen row takes no hover fill.
+                    .when(row.chosen, |el| el.bg(secondary))
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         onehand_ui::Tip::new(name.clone()).build(window, cx)
                     }))

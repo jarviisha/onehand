@@ -255,3 +255,43 @@ fn a_task_on_an_issue_is_offered_work_an_issue_first_and_no_checkout_workflow() 
     let ids: Vec<&str> = start_offers(&all).iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, ["builtin:issue", "mine", "builtin:branch"]);
 }
+
+/// An issue whose title or body reads otherwise than the brief its holding
+/// task works on has changed since that task started; a body differing only
+/// in the blank lines a brief trims has not, and no other hold says so.
+#[test]
+fn an_issue_changed_since_its_task_started_is_told_by_its_holder() {
+    use crate::issues::Hold;
+    let tasks = [task_on(p1(), 5, "t10", 10)];
+    let by = |task: &str| Hold {
+        by: Holder::Task {
+            task: task.into(),
+            run: "r".into(),
+        },
+        since: 1,
+    };
+    let held = by("t10");
+    let holder = held.by.clone();
+    let on = of_file(
+        &issues_file(&p1()),
+        tasks.iter(),
+        |_| None,
+        move |n| (n == 5).then(|| holder.clone()),
+    )
+    .remove(&5)
+    .unwrap();
+    assert!(!on.changed_since_started(Some(&held), "Work t10", "\n"));
+    assert!(on.changed_since_started(Some(&held), "Work t10, better", ""));
+    assert!(on.changed_since_started(Some(&held), "Work t10", "More"));
+    let other = by("t30");
+    assert!(
+        !on.changed_since_started(Some(&other), "Else", ""),
+        "not in hand"
+    );
+    let session = Hold {
+        by: Holder::Session { conversation: None },
+        since: 1,
+    };
+    assert!(!on.changed_since_started(Some(&session), "Else", ""));
+    assert!(!on.changed_since_started(None, "Else", ""));
+}

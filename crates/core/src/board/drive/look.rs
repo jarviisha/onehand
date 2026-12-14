@@ -1,6 +1,6 @@
 //! A look at a board: its tracker read, the extends waiting for a place given
-//! one, the issues of its To do that fit started, and every issue whose entry
-//! entered Done said.
+//! one, then the cut-off tasks *Resume all* queued, the issues of its To do
+//! that fit started, and every issue whose entry entered Done said.
 
 use super::{BoardDrive, Effect, Signal};
 use crate::board::{flow, pulls_next, returns_given, usable, Work};
@@ -10,7 +10,7 @@ use crate::project::ProjectId;
 use crate::task::rooms::Room;
 use crate::workflow::{Outcome, Template};
 use crate::Now;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 
 /// What the front end read beside a board's issues, deciding nothing: the
 /// workflows its columns run, from the library, how the tasks stand, and
@@ -23,6 +23,9 @@ pub struct Facts {
     pub running: usize,
     /// The board's tasks whose extend waits for a place, first asked first.
     pub returns_waiting: Vec<String>,
+    /// The board's tasks cut off and not working now: what *Resume all*
+    /// queued and is still to resume.
+    pub cut_off: Vec<String>,
     /// The room at each workflow's first step, by its id, when that step is
     /// limited.
     pub first: HashMap<String, Option<Room>>,
@@ -42,6 +45,34 @@ impl BoardDrive {
         }
     }
 
+    /// Queue project `id`'s cut-off board tasks, `cut_off`, each with when
+    /// its run started, to resume oldest first as places on the team free;
+    /// one queued already keeps its place. A look follows.
+    #[must_use = "its effects are to be carried"]
+    pub fn resume_all(&mut self, id: &ProjectId, mut cut_off: Vec<(u64, String)>) -> Vec<Effect> {
+        if self.boards.board(id).is_none() {
+            return Vec::new();
+        }
+        cut_off.sort();
+        let queue = self.resuming.entry(id.clone()).or_default();
+        for (_, task) in cut_off {
+            if !queue.contains(&task) {
+                queue.push_back(task);
+            }
+        }
+        self.look(id)
+    }
+
+    /// The cut-off tasks of project `id`'s board waiting for a place to
+    /// resume, first first.
+    pub fn resuming(&self, id: &ProjectId) -> impl Iterator<Item = &str> + '_ {
+        self.resuming
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+    }
+
     /// The issues of project `id`'s board whose start is on its way: in no
     /// list until their task is kept.
     pub fn starting(&self, id: &ProjectId) -> impl Iterator<Item = u64> + '_ {
@@ -49,7 +80,8 @@ impl BoardDrive {
     }
 
     /// What [`super::Input::IssuesRead`] brought: places to the extends
-    /// waiting, first; then, with the issues read, every issue that
+    /// waiting, first, then, with a window to resume in, to the tasks
+    /// *Resume all* queued; then, with the issues read, every issue that
     /// entered Done, and, with a window to start in, what a look decides
     /// (`flow::look`), written whole and its starts held for that write.
     pub(super) fn issues_read(
@@ -61,10 +93,31 @@ impl BoardDrive {
     ) -> Vec<Effect> {
         let mut fx = Vec::new();
         let starting = self.starting.get(id).map_or(0, BTreeSet::len);
+        let mut resumed = Vec::new();
+        // One resumed by hand since, or gone from the board, is not resumed
+        // again, nor holds a place.
+        if let Some(queue) = self.resuming.get_mut(id) {
+            queue.retain(|task| facts.cut_off.contains(task));
+        }
         if let Some(board) = self.boards.board(id) {
             let given = returns_given(board, facts.running + starting, &facts.returns_waiting);
+            let room =
+                usize::from(board.team).saturating_sub(facts.running + starting + given.len());
             fx.extend(given.into_iter().map(|task| Effect::GivePlace { task }));
+            if let Some(queue) = self.resuming.get_mut(id).filter(|_| facts.window) {
+                resumed.extend(std::iter::from_fn(|| queue.pop_front()).take(room));
+            }
         }
+        // A task given its place to resume, and one still waiting for its
+        // place, holds it in this look, so no start takes it.
+        // ponytail: once resumed, a task counts nowhere until it works, so a
+        // look landing while its issue is taken may start one too many, as a
+        // start on its way may; count a resume until it works if that bites.
+        let resuming = resumed.len() + self.resuming.get(id).map_or(0, VecDeque::len);
+        fx.extend(resumed.into_iter().map(|task| Effect::Resume {
+            id: id.clone(),
+            task,
+        }));
         let Ok((issues, forge)) = read else {
             return fx;
         };
@@ -75,7 +128,8 @@ impl BoardDrive {
             .into_iter()
             .collect();
         if self.boards.board(id).is_some() {
-            fx.extend(self.decide(id, &issues, forge, facts, starting, now, &mut entered));
+            let held = (starting, resuming);
+            fx.extend(self.decide(id, &issues, forge, facts, held, now, &mut entered));
         }
         let forge = forge.map(|forge| forge.name().to_string());
         fx.extend(
@@ -100,7 +154,7 @@ impl BoardDrive {
         issues: &Issues,
         forge: Option<&'static dyn Connector>,
         facts: Facts,
-        starting: usize,
+        (starting, resuming): (usize, usize),
         now: Now,
         entered: &mut Vec<(u64, Option<String>)>,
     ) -> Vec<Effect> {
@@ -113,7 +167,7 @@ impl BoardDrive {
         };
         // An extend waiting for a place is first in line: the look gets only
         // what is left after it.
-        let held = facts.running + starting + facts.returns_waiting.len();
+        let held = facts.running + starting + facts.returns_waiting.len() + resuming;
         let room = flow::Room {
             // With no window to start a task in, nothing starts: moves into
             // a person's column or into Done still go.

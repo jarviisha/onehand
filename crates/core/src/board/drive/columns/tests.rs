@@ -51,6 +51,7 @@ fn starts(fx: &[Effect]) -> usize {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. } => false,
@@ -81,6 +82,7 @@ fn land(d: &mut BoardDrive, fx: Vec<Effect>) -> Vec<Effect> {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }
@@ -178,6 +180,7 @@ fn place_into_done_is_said_once_read() {
         | Effect::Changed(_)
         | Effect::Signal(_)
         | Effect::GivePlace { .. }
+        | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
         | Effect::EnteredDone { .. }
@@ -315,6 +318,7 @@ fn accepted(fx: &[Effect]) -> Vec<(u64, Option<(String, String)>)> {
             | Effect::Signal(_)
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
+            | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
             | Effect::EnteredDone { .. }

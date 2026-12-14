@@ -29,8 +29,8 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
 - Top to bottom: *New session*; *Overview*, *Tasks* (counting tasks that need attention, nothing at
-  zero), *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention*, its search and its
-  filter menu; the list, ending on *Add project…* and *Add a project on a host…*. Settings is the
+  zero), *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card
+  counted under *Tasks* alone), its search and its filter menu; the list, ending on *Add project…* and *Add a project on a host…*. Settings is the
   title bar's.
 - *New session* shows the page of the keyboard's project, else the one on screen, ready to start
   in the folder of the session on screen. Its menu: *Start in*, each project and, under the one it
