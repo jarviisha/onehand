@@ -94,7 +94,7 @@ fn a_folder_suggests_the_builds_its_top_names() {
     let names = |n: &[&str]| n.iter().map(|n| n.to_string()).collect::<Vec<_>>();
     assert_eq!(
         RoutedCommand::suggested(&names(&["Cargo.toml", "src"])),
-        ["cargo build", "cargo test", "cargo clippy"]
+        ["cargo build", "cargo test", "cargo check", "cargo clippy"]
     );
     assert_eq!(
         RoutedCommand::suggested(&names(&["App.sln"])),

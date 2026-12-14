@@ -237,6 +237,7 @@ async fn run(
         forkable: false,
         appends_system_prompt: false,
         unsaid: HashSet::new(),
+        slipped: None,
         muted: false,
         auth_advice: None,
         opts,
@@ -364,6 +365,9 @@ struct Conn {
     /// The commands the agent runs, by call id, not yet ended nor said to
     /// name a routed program by its path.
     unsaid: HashSet<String>,
+    /// What the agent's next prompt tells it of a routed program it ran by
+    /// its path since the last one; the last such, once.
+    slipped: Option<String>,
     /// A fork's history is being loaded: the transcript already shows it, so
     /// the conversation the agent replays meanwhile is not said again.
     muted: bool,
@@ -387,7 +391,10 @@ impl Conn {
         match req {
             AcpRequest::Prompt { text, attachments } => {
                 let sid = self.session_id.clone().unwrap_or_default();
-                let blocks = build_prompt_blocks(&text, &attachments, self.images).await;
+                let mut blocks = build_prompt_blocks(&text, &attachments, self.images).await;
+                if let (Some(note), Some(list)) = (self.slipped.take(), blocks.as_array_mut()) {
+                    list.push(json!({ "type": "text", "text": note }));
+                }
                 let params = json!({ "sessionId": sid, "prompt": blocks });
                 self.send("session/prompt", params, Pending::PromptTurn)
                     .await?;
@@ -529,7 +536,10 @@ impl Conn {
                                 AcpEvent::AgentChunk { text, message }
                             }
                             parse::Update::Thought(s) => AcpEvent::ThoughtChunk(s),
-                            parse::Update::User(s) => AcpEvent::UserChunk(s),
+                            parse::Update::User(s) => match bypass::without_note(s) {
+                                Some(s) => AcpEvent::UserChunk(s),
+                                None => continue,
+                            },
                             parse::Update::Interrupted => AcpEvent::Interrupted,
                             parse::Update::ToolCall(tc) => AcpEvent::ToolCall(tc),
                             parse::Update::ToolUpdate(tu) => AcpEvent::ToolUpdate(tu),
@@ -570,7 +580,8 @@ impl Conn {
                         Some((bypass, host_of)) => bypass::notice(bypass, host_of).await,
                         None => None,
                     };
-                    if let Some(notice) = notice {
+                    if let Some((notice, note)) = notice {
+                        self.slipped = Some(note);
                         let _ = self.output.send(AcpEvent::Notice(notice)).await;
                     }
                 }

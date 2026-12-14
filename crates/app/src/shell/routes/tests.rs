@@ -28,7 +28,10 @@ fn the_form_adds_a_route_and_says_what_refuses_one(cx: &mut gpui::TestAppContext
     });
     cx.run_until_parked();
     let offered = cx.update(|_, cx| shell.read(cx).route_suggestions(&root).to_vec());
-    assert_eq!(offered, ["cargo build", "cargo test", "cargo clippy"]);
+    assert_eq!(
+        offered,
+        ["cargo build", "cargo test", "cargo check", "cargo clippy"]
+    );
     let add = |cx: &mut gpui::VisualTestContext| {
         cx.update(|window, cx| {
             shell.update(cx, |shell, cx| {
