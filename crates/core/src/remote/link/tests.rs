@@ -54,6 +54,9 @@ fn requests(fx: Vec<Effect>) -> Vec<AcpRequest> {
             | Effect::Save(_)
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)

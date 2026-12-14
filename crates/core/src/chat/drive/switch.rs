@@ -1,6 +1,27 @@
 //! Switching the agent a live session runs on.
+//!
+//! **One drive keeps the conversation; only the adapter is replaced.** The
+//! order is the whole of the rule:
+//!
+//! 1. refuse what cannot switch, before anything stops;
+//! 2. let go of the old adapter ([`Effect::Disconnect`]), its running turn
+//!    lost and its working cards settled as interrupted;
+//! 3. wait for any save on its way, then save everything unsaved;
+//! 4. only once that save landed, start the target ([`Effect::Connect`]);
+//! 5. hold every event of the target until its handshake decides how the
+//!    conversation carries over, then commit that ([`Effect::CommitSwitch`]);
+//! 6. only once the commit landed, hand the conversation to the target and
+//!    apply what was held.
+//!
+//! A failure before the commit lands rolls back: the old entry reconnects on
+//! the session it had. While a switch is under way every prompt and every
+//! other switch is refused, so nothing cuts into the commit.
 
+use super::{Effect, Input, SessionDrive, Signal};
+use crate::acp::{AcpEvent, Opening};
+use crate::chat::model::{ChatItem, SwitchKind, SwitchNote};
 use crate::config::AgentSpec;
+use crate::Now;
 use std::path::PathBuf;
 
 /// Where each side of a switch keeps its sessions, resolved to real paths by
@@ -18,6 +39,326 @@ pub fn continues_natively(from: &AgentSpec, to: &AgentSpec, storage: &Storage) -
     match (&storage.from, &storage.to) {
         (Ok(a), Ok(b)) => same_agent && a == b,
         (Err(_), _) | (_, Err(_)) => false,
+    }
+}
+
+/// What a switch is asked with: the facts the carrier read for it.
+#[derive(Clone, Debug)]
+pub struct SwitchAsk {
+    /// The entry the session runs on now.
+    pub from: AgentSpec,
+    /// The entry it is to run on.
+    pub to: AgentSpec,
+    /// Whether a workflow run works in the session.
+    pub run: bool,
+    /// Whether the session runs on a build host.
+    pub on_host: bool,
+    /// Whether `to` would start here, or why not.
+    pub starts: Result<(), String>,
+    pub storage: Storage,
+}
+
+/// What became of a switch, at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Switching {
+    /// Under way, meaning to carry the conversation over as this.
+    Started(SwitchKind),
+    Refused(SwitchRefusal),
+}
+
+/// Why a switch was refused, before anything stopped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SwitchRefusal {
+    /// A workflow run works in the session.
+    RunWorks,
+    /// The session runs on a build host.
+    OnHost,
+    /// The target would not start: why.
+    WontStart(String),
+    /// Another switch is under way.
+    UnderWay,
+    /// It already runs on that entry.
+    SameEntry,
+}
+
+impl SwitchRefusal {
+    /// What to tell the person who asked.
+    pub fn hint(&self) -> String {
+        match self {
+            Self::RunWorks => "A run works in this session: stop it first".to_string(),
+            Self::OnHost => "A session on a build host cannot switch its agent".to_string(),
+            Self::WontStart(why) => why.clone(),
+            Self::UnderWay => "The session is already switching".to_string(),
+            Self::SameEntry => "The session already runs on that agent".to_string(),
+        }
+    }
+}
+
+/// A switch under way.
+pub(super) struct Phase {
+    ask: Box<SwitchAsk>,
+    native: bool,
+    step: Step,
+}
+
+enum Step {
+    /// Waiting for the saves on their way; `freeze` once the save of
+    /// everything unsaved went.
+    Saving { freeze: bool },
+    /// The target starting: its events held until its handshake.
+    Starting { held: Vec<AcpEvent>, ended: bool },
+    /// The commit written, not answered yet: still holding.
+    Committing {
+        note: SwitchNote,
+        owed: bool,
+        held: Vec<AcpEvent>,
+        ended: bool,
+    },
+}
+
+impl SessionDrive {
+    /// Switch this session to the entry `ask.to`. See the module header.
+    pub fn switch(&mut self, ask: SwitchAsk, now: Now) -> (Switching, Vec<Effect>) {
+        self.chat.tell_time(now);
+        let refused = match &ask {
+            _ if self.switch.is_some() => Some(SwitchRefusal::UnderWay),
+            SwitchAsk { run: true, .. } => Some(SwitchRefusal::RunWorks),
+            SwitchAsk { on_host: true, .. } => Some(SwitchRefusal::OnHost),
+            SwitchAsk {
+                starts: Err(why), ..
+            } => Some(SwitchRefusal::WontStart(why.clone())),
+            SwitchAsk { from, to, .. } if from.name == to.name => Some(SwitchRefusal::SameEntry),
+            SwitchAsk { .. } => None,
+        };
+        if let Some(why) = refused {
+            return (Switching::Refused(why), Vec::new());
+        }
+        let native = continues_natively(&ask.from, &ask.to, &ask.storage);
+        let mut fx = self.disarm();
+        fx.push(Effect::Disconnect);
+        self.chat.detach_for_switch();
+        self.chat.settle_interrupted();
+        self.switch = Some(Phase {
+            ask: Box::new(ask),
+            native,
+            step: Step::Saving { freeze: false },
+        });
+        fx.extend(self.after_saves());
+        fx.push(Effect::Changed);
+        let kind = match native {
+            true => SwitchKind::Resume,
+            false => SwitchKind::Handoff,
+        };
+        (Switching::Started(kind), fx)
+    }
+
+    /// Whether a switch is under way.
+    pub fn switching(&self) -> bool {
+        self.switch.is_some()
+    }
+
+    /// Once no save is on its way: the save of everything unsaved, else the
+    /// target's start.
+    fn after_saves(&mut self) -> Vec<Effect> {
+        if self.saving > 0 {
+            return Vec::new();
+        }
+        let Some(phase) = self.switch.as_mut() else {
+            return Vec::new();
+        };
+        if let Step::Saving { freeze: false } = phase.step {
+            phase.step = Step::Saving { freeze: true };
+            if let Some(save) = self.save() {
+                return vec![save];
+            }
+        }
+        self.start_target()
+    }
+
+    fn start_target(&mut self) -> Vec<Effect> {
+        let current = self.chat.session_id.clone();
+        let Some(phase) = self.switch.as_mut() else {
+            return Vec::new();
+        };
+        let opening = match (phase.native, current) {
+            (true, Some(id)) => Opening::Resume(id),
+            (true, None) | (false, _) => Opening::Fresh,
+        };
+        phase.step = Step::Starting {
+            held: Vec::new(),
+            ended: false,
+        };
+        vec![Effect::Connect {
+            spec: phase.ask.to.clone(),
+            opening,
+        }]
+    }
+
+    /// A save answered while a switch is under way: a failure rolls back,
+    /// as what the old agent said is not safe on disk.
+    pub(super) fn switch_saved(&mut self, result: &Result<(), String>) -> Vec<Effect> {
+        let saving = matches!(
+            self.switch.as_ref().map(|phase| &phase.step),
+            Some(Step::Saving { .. })
+        );
+        match (saving, result) {
+            (false, _) => Vec::new(),
+            (true, Err(why)) => {
+                self.roll_back(format!("the conversation could not be saved: {why}"))
+            }
+            (true, Ok(())) => self.after_saves(),
+        }
+    }
+
+    /// Fold one event of the target in while a switch is under way: `None`
+    /// when no switch holds it, and it is applied as any other.
+    pub(super) fn switch_event(&mut self, event: AcpEvent, now: Now) -> Option<Vec<Effect>> {
+        let phase = self.switch.as_mut()?;
+        let native = phase.native;
+        let held = match &mut phase.step {
+            // The old adapter is gone; anything still arriving from it is
+            // part of the turn the switch already said is lost.
+            Step::Saving { .. } => return Some(Vec::new()),
+            Step::Committing { held, .. } => {
+                held.push(event);
+                return Some(Vec::new());
+            }
+            Step::Starting { held, .. } => held,
+        };
+        match event {
+            AcpEvent::Connected { resumed, .. } => {
+                let kind = match native && resumed {
+                    true => SwitchKind::Resume,
+                    false => SwitchKind::Handoff,
+                };
+                held.push(event);
+                Some(self.commit(kind, now))
+            }
+            AcpEvent::LoginRequired { advice } => {
+                let why = advice.unwrap_or_else(|| "it is not logged in".to_string());
+                Some(self.roll_back(why))
+            }
+            AcpEvent::Disconnected(why) => Some(self.roll_back(why)),
+            event => {
+                held.push(event);
+                Some(Vec::new())
+            }
+        }
+    }
+
+    /// The target's stream ended while a switch is under way: `None` when no
+    /// switch holds it.
+    pub(super) fn switch_stream_ended(&mut self) -> Option<Vec<Effect>> {
+        let phase = self.switch.as_mut()?;
+        match &mut phase.step {
+            Step::Saving { .. } => Some(Vec::new()),
+            Step::Starting { .. } => Some(self.roll_back("it stopped as it started".to_string())),
+            // The commit is not overtaken: the end is said once it lands.
+            Step::Committing { ended, .. } => {
+                *ended = true;
+                Some(Vec::new())
+            }
+        }
+    }
+
+    fn commit(&mut self, kind: SwitchKind, now: Now) -> Vec<Effect> {
+        let Some(phase) = self.switch.as_mut() else {
+            return Vec::new();
+        };
+        let Step::Starting { held, ended } = &mut phase.step else {
+            return Vec::new();
+        };
+        let held = std::mem::take(held);
+        let ended = *ended;
+        let owed = kind == SwitchKind::Handoff;
+        let note = SwitchNote {
+            n: self.chat.next_switch(),
+            from: phase.ask.from.name.clone(),
+            to: phase.ask.to.name.clone(),
+            kind,
+            anchor: self.chat.segment_prompts(),
+        };
+        let current = held.iter().rev().find_map(|event| match event {
+            AcpEvent::SessionId(id) => Some(id.clone()),
+            _ => None,
+        });
+        let to = phase.ask.to.name.clone();
+        phase.step = Step::Committing {
+            note: note.clone(),
+            owed,
+            held,
+            ended,
+        };
+        match self.chat.switch_write(note, owed, &to, current) {
+            Some(write) => vec![Effect::CommitSwitch(Box::new(write))],
+            // A conversation with nowhere to write commits at once.
+            None => self.committed(Ok(()), now),
+        }
+    }
+
+    /// The commit answered.
+    pub(super) fn committed(&mut self, result: Result<(), String>, now: Now) -> Vec<Effect> {
+        let Some(Phase {
+            ask,
+            step:
+                Step::Committing {
+                    note,
+                    owed,
+                    held,
+                    ended,
+                },
+            ..
+        }) = self.switch.take()
+        else {
+            return Vec::new();
+        };
+        if let Err(why) = result {
+            let mut fx = vec![Effect::Disconnect];
+            fx.extend(self.roll_back_from(&ask, format!("the switch could not be saved: {why}")));
+            return fx;
+        }
+        let native = ask.to.preset().map(|preset| &preset.info().native);
+        let kind = note.kind;
+        self.chat
+            .adopt_switch(note, native, ask.to.login_hint(), owed);
+        let mut fx = vec![Effect::Signal(Signal::Switched {
+            to: ask.to.clone(),
+            kind,
+        })];
+        for event in held {
+            fx.extend(self.apply(event, now).0);
+        }
+        if ended {
+            fx.extend(self.handle(Input::StreamEnded, now));
+        }
+        fx.extend(self.end_batch());
+        fx
+    }
+
+    /// Back to the entry the switch started from, on the session it had,
+    /// saying why.
+    fn roll_back(&mut self, why: String) -> Vec<Effect> {
+        match self.switch.take() {
+            Some(phase) => self.roll_back_from(&phase.ask, why),
+            None => Vec::new(),
+        }
+    }
+
+    fn roll_back_from(&mut self, ask: &SwitchAsk, why: String) -> Vec<Effect> {
+        let opening = match self.chat.session_id.clone() {
+            Some(id) => Opening::Resume(id),
+            None => Opening::Fresh,
+        };
+        let line = format!("Couldn't switch to {}: {why}", ask.to.name);
+        self.chat.items.push(ChatItem::notice(line.clone()));
+        vec![
+            Effect::Connect {
+                spec: ask.from.clone(),
+                opening,
+            },
+            Effect::Signal(Signal::SwitchFailed(line)),
+            Effect::Changed,
+        ]
     }
 }
 

@@ -72,6 +72,9 @@ impl Front {
                 | Effect::Save(_)
                 | Effect::Arm { .. }
                 | Effect::Disarm
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_)
                 | Effect::SendCode { .. }
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
@@ -252,6 +255,9 @@ fn names(fx: &[Effect]) -> Vec<String> {
             Effect::Save(_) => Some("Save".into()),
             Effect::Arm { .. } => Some("Arm".into()),
             Effect::Disarm => Some("Disarm".into()),
+            Effect::Disconnect => Some("Disconnect".into()),
+            Effect::Connect { .. } => Some("Connect".into()),
+            Effect::CommitSwitch(_) => Some("CommitSwitch".into()),
             Effect::SendCode { .. } => Some("SendCode".into()),
             Effect::PromptAgain => Some("PromptAgain".into()),
             Effect::Unsent(_) => Some("Unsent".into()),
@@ -299,6 +305,9 @@ fn armed(fx: &[Effect]) -> Option<u64> {
         | Effect::OfferChanged
         | Effect::Save(_)
         | Effect::Disarm
+        | Effect::Disconnect
+        | Effect::Connect { .. }
+        | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
@@ -318,6 +327,9 @@ fn take_save(fx: Vec<Effect>) -> Box<PendingWrite> {
             | Effect::OfferChanged
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
@@ -340,6 +352,9 @@ fn code_token(fx: &[Effect]) -> u64 {
             | Effect::Save(_)
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -1203,6 +1218,9 @@ fn title_write(fx: &[Effect]) -> Option<(u64, Option<String>)> {
         | Effect::Save(_)
         | Effect::Arm { .. }
         | Effect::Disarm
+        | Effect::Disconnect
+        | Effect::Connect { .. }
+        | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
@@ -1770,6 +1788,9 @@ fn tells(fx: &[Effect]) -> Vec<(Away, bool, bool)> {
             | Effect::Save(_)
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)

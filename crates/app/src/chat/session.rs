@@ -748,9 +748,31 @@ impl ChatSession {
                 }
                 Effect::Look(what) => cx.emit(ChatEvent::Look(what)),
                 Effect::Unsent(back) => cx.emit(ChatEvent::Unsent(back)),
-                Effect::SendCode { .. } | Effect::PromptAgain | Effect::Tell { .. } => {
-                    left.push(effect)
+                // The switch's commit, written off the UI loop as a save is.
+                Effect::CommitSwitch(write) => {
+                    cx.spawn(async move |session, cx| {
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                onehand_core::chat::commit_switch(&write).map_err(|e| e.to_string())
+                            })
+                            .await;
+                        let _ = session.update(cx, |session: &mut Self, cx| {
+                            let fx = session.chat.handle(
+                                Input::SwitchCommitted { result },
+                                onehand_core::Now::read(),
+                            );
+                            session.carry(fx, cx);
+                            cx.notify();
+                        });
+                    })
+                    .detach();
                 }
+                Effect::SendCode { .. }
+                | Effect::PromptAgain
+                | Effect::Tell { .. }
+                | Effect::Disconnect
+                | Effect::Connect { .. } => left.push(effect),
             }
         }
         left
@@ -783,7 +805,10 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
-                | Effect::Tell { .. } => {
+                | Effect::Tell { .. }
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a prompt's to hand back")
                 }
             }
@@ -824,7 +849,10 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
                 | Effect::Unsent(_)
-                | Effect::Tell { .. } => {
+                | Effect::Tell { .. }
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a code send's to hand back")
                 }
             }
@@ -868,7 +896,10 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
                 | Effect::Unsent(_)
-                | Effect::PromptAgain => {
+                | Effect::PromptAgain
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a look's to hand back")
                 }
             }

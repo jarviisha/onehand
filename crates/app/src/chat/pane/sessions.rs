@@ -465,6 +465,9 @@ impl ChatPane {
                         cx.emit(ChatPaneEvent::RenameFailed(why.clone()));
                         cx.notify();
                     }
+                    ChatEvent::Session(Signal::Switched { .. } | Signal::SwitchFailed(_)) => {
+                        cx.notify();
+                    }
                     ChatEvent::HostSession(id) => {
                         cx.emit(ChatPaneEvent::Watching {
                             uid,

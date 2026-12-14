@@ -129,6 +129,9 @@ impl Pair {
                 | SessionEffect::Save(_)
                 | SessionEffect::Arm { .. }
                 | SessionEffect::Disarm
+                | SessionEffect::Disconnect
+                | SessionEffect::Connect { .. }
+                | SessionEffect::CommitSwitch(_)
                 | SessionEffect::SendCode { .. }
                 | SessionEffect::PromptAgain
                 | SessionEffect::Unsent(_)
@@ -158,6 +161,9 @@ fn send(session: &SessionDrive, fx: Vec<SessionEffect>) {
             | SessionEffect::Save(_)
             | SessionEffect::Arm { .. }
             | SessionEffect::Disarm
+            | SessionEffect::Disconnect
+            | SessionEffect::Connect { .. }
+            | SessionEffect::CommitSwitch(_)
             | SessionEffect::SendCode { .. }
             | SessionEffect::PromptAgain
             | SessionEffect::Unsent(_)
@@ -208,6 +214,9 @@ fn session_name(e: &SessionEffect) -> &'static str {
         SessionEffect::Save(_) => "Save",
         SessionEffect::Arm { .. } => "Arm",
         SessionEffect::Disarm => "Disarm",
+        SessionEffect::Disconnect => "Disconnect",
+        SessionEffect::Connect { .. } => "Connect",
+        SessionEffect::CommitSwitch(_) => "CommitSwitch",
         SessionEffect::SendCode { .. } => "SendCode",
         SessionEffect::PromptAgain => "PromptAgain",
         SessionEffect::Unsent(_) => "Unsent",

@@ -45,7 +45,9 @@ impl SessionDrive {
             | Signal::StopRefused(_)
             | Signal::SaveFailed(_)
             | Signal::CodeFailed(_)
-            | Signal::RenameFailed(_) => None,
+            | Signal::RenameFailed(_)
+            | Signal::Switched { .. }
+            | Signal::SwitchFailed(_) => None,
         }
     }
 

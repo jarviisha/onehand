@@ -50,6 +50,65 @@ impl Chat {
     pub(crate) fn settle_interrupted(&mut self) {
         self.forget_activity();
     }
+
+    /// Let go of the adapter for a switch: no channel to it, a turn running
+    /// lost, its cards that ask a question gone, as nobody would hear the
+    /// answer. The next agent's handshake connects it again.
+    pub(crate) fn detach_for_switch(&mut self) {
+        self.tx = None;
+        self.busy = false;
+        self.link = super::Link::Connecting;
+        self.settle_lost_link();
+        let before = self.persisted.saturating_sub(self.history.len());
+        let mut dropped_before = 0;
+        let mut at = 0;
+        self.items.retain(|item| {
+            let question = matches!(item, ChatItem::Permission(_) | ChatItem::Ask(_));
+            if question && at < before {
+                dropped_before += 1;
+            }
+            at += 1;
+            !question
+        });
+        self.persisted -= dropped_before;
+        self.touch();
+    }
+
+    /// The prompts of the current segment, which anchor a native divider.
+    pub(crate) fn segment_prompts(&self) -> usize {
+        self.history
+            .iter()
+            .chain(&self.items)
+            .skip(self.segment_start())
+            .filter(|item| matches!(item, ChatItem::User(_)))
+            .count()
+    }
+
+    /// The number the next switch of this conversation takes.
+    pub(crate) fn next_switch(&self) -> u32 {
+        self.switched.as_ref().map_or(1, |note| note.n + 1)
+    }
+
+    /// The switch `note` committed: the conversation is the new agent's, its
+    /// divider already on disk.
+    pub(crate) fn adopt_switch(
+        &mut self,
+        note: SwitchNote,
+        native: Option<&'static crate::config::Native>,
+        login_hint: Option<String>,
+        handoff_owed: bool,
+    ) {
+        self.rebind(&note.to, native, login_hint);
+        // The commit wrote the divider's line; with nothing else unwritten,
+        // the mark takes it in, or the next save would write it again.
+        let whole = self.persisted == self.history.len() + self.items.len();
+        self.items.push(ChatItem::Switched(note.clone()));
+        if whole {
+            self.persisted += 1;
+        }
+        self.switched = Some(note);
+        self.handoff_owed |= handoff_owed;
+    }
 }
 
 /// [`Chat::segment_start`] of `items`.

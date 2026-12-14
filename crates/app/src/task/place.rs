@@ -401,7 +401,9 @@ fn watch_drain(
                 | S::StopRefused(_)
                 | S::SaveFailed(_)
                 | S::CodeFailed(_)
-                | S::RenameFailed(_),
+                | S::RenameFailed(_)
+                | S::Switched { .. }
+                | S::SwitchFailed(_),
             )
             | ChatEvent::OpenFile(_)
             | ChatEvent::Fork(_)

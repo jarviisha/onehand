@@ -115,8 +115,14 @@ impl Chat {
         &self,
         note: super::SwitchNote,
         handoff_owed: bool,
+        agent: &str,
+        current_id: Option<String>,
     ) -> Option<store::SwitchWrite> {
         let mut pending = self.meta_write(self.persisted)?;
+        pending.meta.agent = agent.to_string();
+        if let Some(current) = current_id {
+            pending.meta.current_id = Some(current).filter(|id| *id != pending.meta.session_id);
+        }
         pending.meta.switched = Some(note.clone());
         pending.meta.handoff_owed = handoff_owed;
         let (line, _) = store::line_of(self, &ChatItem::Switched(note))?;

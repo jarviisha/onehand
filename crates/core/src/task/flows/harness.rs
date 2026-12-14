@@ -442,6 +442,9 @@ impl Flow {
             // A transcript's writes, its clocks, and what a person is told
             // of the session are the session's carrier's, not a flow's.
             SessionEffect::OfferChanged
+            | SessionEffect::Disconnect
+            | SessionEffect::Connect { .. }
+            | SessionEffect::CommitSwitch(_)
             | SessionEffect::Save(_)
             | SessionEffect::Arm { .. }
             | SessionEffect::Disarm

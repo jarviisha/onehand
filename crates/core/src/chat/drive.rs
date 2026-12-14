@@ -158,6 +158,14 @@ pub enum Signal {
     /// The conversation's newest name could not be written, and the last
     /// one written is back: why.
     RenameFailed(String),
+    /// The session runs on another agent entry now, carried over as `kind`:
+    /// the carrier keeps `to` as the session's entry.
+    Switched {
+        to: crate::config::AgentSpec,
+        kind: crate::chat::model::SwitchKind,
+    },
+    /// A switch rolled back to the entry it started from: the line said.
+    SwitchFailed(String),
 }
 
 /// One thing the drive asks its front end to do, in the order given.
@@ -198,6 +206,20 @@ pub enum Effect {
     /// queued, and a channel that closed as it went is the agent's stream
     /// ending, which the stream says itself.
     Request(AcpRequest),
+    /// Let go of the agent's adapter now: its stream is dropped, and with it
+    /// the process. Not answered.
+    Disconnect,
+    /// Start the adapter of `spec` and open the session as `opening`.
+    /// Answered by the new stream's own events, then its end.
+    Connect {
+        spec: crate::config::AgentSpec,
+        opening: crate::acp::Opening,
+    },
+    /// Write a switch's commit, then report [`Input::SwitchCommitted`].
+    ///
+    /// A late answer is **recorded**: the commit landed or it did not, and
+    /// nothing overtakes a switch while it is written.
+    CommitSwitch(Box<crate::chat::store::SwitchWrite>),
     /// Write the conversation's name and settings, after every name written
     /// before it, and report [`Input::TitleSaved`] with `change` and `title`.
     ///
@@ -254,6 +276,8 @@ pub enum Input {
     /// The person is looking at this session's conversation: its news is
     /// read.
     Shown,
+    /// A [`Effect::CommitSwitch`] landed, or why not.
+    SwitchCommitted { result: Result<(), String> },
 }
 
 /// Whether a batch of events may take another.
@@ -312,6 +336,8 @@ pub struct SessionDrive {
     /// onehand's notes for the agent not sent yet, oldest first
     /// ([`Self::tell_agent`]).
     notes: Vec<String>,
+    /// A switch of its agent under way ([`Self::switch`]).
+    switch: Option<switch::Phase>,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -349,6 +375,7 @@ impl SessionDrive {
             hold: None,
             unseen: false,
             notes: Vec::new(),
+            switch: None,
         }
     }
 
@@ -388,6 +415,12 @@ impl SessionDrive {
         origin: Origin,
         code: Code,
     ) -> (Intake, Vec<Effect>) {
+        if self.switch.is_some() {
+            return (
+                Intake::Refused(Refusal::Blocked(SubmitBlock::Switching)),
+                Vec::new(),
+            );
+        }
         // Read before sending: a send that went clears what refused it.
         let blocker = self.chat.submit_blocker(text, staged);
         if origin == Origin::Person {
@@ -486,6 +519,12 @@ impl SessionDrive {
         now: Now,
     ) -> (Intake, Vec<Effect>) {
         self.chat.tell_time(now);
+        if self.switch.is_some() {
+            return (
+                Intake::Refused(Refusal::Blocked(SubmitBlock::Switching)),
+                Vec::new(),
+            );
+        }
         match self.chat.link {
             Link::Connected => self.prompt_held(
                 Held {
@@ -586,6 +625,10 @@ impl SessionDrive {
     /// Fold one event in.
     pub fn apply(&mut self, event: AcpEvent, now: Now) -> (Vec<Effect>, Next) {
         self.chat.tell_time(now);
+        if self.switch.is_some() {
+            let fx = self.switch_event(event, now).unwrap_or_default();
+            return (self.sent(fx), Next::Stop);
+        }
         let outcome = self.chat.apply(event);
         let mut fx = vec![Effect::Signal(Signal::Appended)];
         // The turn's save is built before what waited behind it goes: built
@@ -694,7 +737,11 @@ impl SessionDrive {
     pub fn handle(&mut self, input: Input, now: Now) -> Vec<Effect> {
         self.chat.tell_time(now);
         match input {
-            Input::Saved { write, result } => self.saved(&write, result),
+            Input::Saved { write, result } => {
+                let mut fx = self.saved(&write, result.clone());
+                fx.extend(self.switch_saved(&result));
+                fx
+            }
             Input::Elapsed { token } => self.elapsed(token),
             Input::CodeSent {
                 token,
@@ -702,6 +749,9 @@ impl SessionDrive {
                 still,
             } => self.code_sent(token, result, still),
             Input::StreamEnded => {
+                if let Some(fx) = self.switch_stream_ended() {
+                    return fx;
+                }
                 self.chat.stream_ended();
                 let mut fx = self.disarm();
                 let ended = self.ended();
@@ -715,6 +765,7 @@ impl SessionDrive {
             } => self.title_saved(change, title, result),
             Input::Seen { what, attention } => self.seen(what, attention),
             Input::Shown => self.shown(),
+            Input::SwitchCommitted { result } => self.committed(result, now),
         }
     }
 
@@ -825,6 +876,7 @@ mod life;
 pub use life::{Closing, Restarting};
 mod settings;
 mod switch;
+pub use switch::{continues_natively, Storage, SwitchAsk, SwitchRefusal, Switching};
 mod telling;
 mod titles;
 

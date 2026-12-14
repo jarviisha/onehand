@@ -1297,7 +1297,7 @@ fn a_switch_commit_writes_meta_then_line() {
     save(&mut chat);
 
     let write = chat
-        .switch_write(note(1, SwitchKind::Handoff), true)
+        .switch_write(note(1, SwitchKind::Handoff), true, "Codex", None)
         .unwrap();
     commit_switch(&write).unwrap();
 

@@ -24,6 +24,8 @@ pub enum SubmitBlock {
     /// The prompt waits on something the front end is doing first, said in
     /// a person's words: an offloaded project's code on its way to its host.
     Waiting(String),
+    /// The session is moving to another agent entry.
+    Switching,
 }
 
 impl SubmitBlock {
@@ -35,6 +37,7 @@ impl SubmitBlock {
             Self::UnreadableAttachment(name) => format!("{name} could not be read; remove it"),
             Self::NotConnected => "The agent is not connected".to_string(),
             Self::Waiting(why) => why.clone(),
+            Self::Switching => "The session is switching to another agent".to_string(),
         }
     }
 }
