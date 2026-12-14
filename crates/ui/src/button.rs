@@ -215,6 +215,12 @@ impl Action {
             .into_any_element()
     }
 
+    /// Drawn as chosen while what it opens is open, whatever else marks it.
+    pub(crate) fn opened(mut self, open: bool) -> Self {
+        self.open = self.open || open;
+        self
+    }
+
     /// The extra-small step, which every short size builds on.
     pub(crate) fn xsmall_step(self) -> Self {
         self.sized(Size::XSmall)
@@ -246,26 +252,6 @@ impl ParentElement for Action {
 impl InteractiveElement for Action {
     fn interactivity(&mut self) -> &mut Interactivity {
         self.base.interactivity()
-    }
-}
-
-/// So a popup or a menu can open from it and mark it open while it stands.
-impl gpui_component::Selectable for Action {
-    fn selected(self, selected: bool) -> Self {
-        Action::selected(self, selected)
-    }
-
-    fn is_selected(&self) -> bool {
-        self.selected
-    }
-
-    fn open(mut self, open: bool) -> Self {
-        self.open = open;
-        self
-    }
-
-    fn is_open(&self) -> bool {
-        self.open
     }
 }
 

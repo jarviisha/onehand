@@ -23,7 +23,7 @@ use std::time::Duration;
 
 mod dialog;
 mod layer;
-mod place;
+pub(crate) mod place;
 mod sheet;
 
 pub use sheet::Sheet;

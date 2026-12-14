@@ -8,14 +8,22 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
-use gpui_component::popover::Popover;
 use std::rc::Rc;
 
 mod context;
+mod popover;
 mod view;
 
+use popover::Popover;
+
 pub use context::ContextMenu;
-pub(crate) use view::{MenuView, bind_keys};
+pub(crate) use view::MenuView;
+
+/// Bind the keys a menu and a box opened from a button hear.
+pub(crate) fn bind_keys(cx: &mut App) {
+    view::bind_keys(cx);
+    popover::bind_keys(cx);
+}
 
 /// A popup menu being built: its rows, top to bottom.
 pub struct Menu {
@@ -219,15 +227,15 @@ impl MenuRow {
 pub struct MenuBelow(Popover);
 
 impl MenuBelow {
-    /// Opened from `anchor`, the trigger's corner it hangs from.
+    /// Hung by its `anchor` corner from the trigger's opposite edge.
     pub fn anchor(self, anchor: Anchor) -> Self {
-        Self(self.0.anchor(anchor))
+        Self(self.0.corner(anchor))
     }
 
     /// How the box holding the trigger is laid out by its parent: a trigger
     /// that fills its slot or gives way takes `flex_1` or `min_w_0` here.
     pub fn trigger_style(self, style: gpui::StyleRefinement) -> Self {
-        Self(self.0.trigger_style(style))
+        Self(self.0.button_style(style))
     }
 
     /// What opening or closing it runs, with whether it is now open.
@@ -240,18 +248,18 @@ impl MenuBelow {
 #[derive(IntoElement)]
 pub struct Popup(Popover);
 
-/// `trigger`, opening `content` under it on a press, its open state and
-/// focus hand-off the library's.
+/// `trigger`, opening `content` under it on a press, on a floating surface:
+/// it takes the keyboard, and Escape or a press outside closes it.
 pub fn popup<E: IntoElement + 'static>(
     id: impl Into<ElementId>,
     trigger: crate::Action,
     content: impl Fn(&mut Window, &mut App) -> E + 'static,
 ) -> Popup {
-    Popup(
-        Popover::new(id)
-            .trigger(trigger)
-            .content(move |_, window, cx| content(window, cx)),
-    )
+    Popup(Popover::new(
+        id,
+        trigger,
+        Rc::new(move |window, cx| content(window, cx).into_any_element()),
+    ))
 }
 
 impl Popup {
@@ -630,21 +638,10 @@ impl MenuEntry {
 
 /// A menu that opens *below* its trigger, left-aligned to it.
 ///
-/// **Below is where the library's top-left anchor already puts it**, with
-/// its own quarter-rem nudge between the two, so this adds no offset. The
-/// anchor names the trigger's top-left corner, but the positioner holding the
-/// menu is an absolutely placed child of the block that also holds the
-/// trigger, and its place in that block is under the trigger. An inset of a
-/// trigger's height on top of that, written when the menu still landed over
-/// its trigger, left every menu a whole button's height away from it.
-/// The open state, the second-press close and the focus hand-off stay the
-/// library's, and the click-out dismiss is the menu's own mouse-down-out.
-///
-/// **This mirrors the popover wiring inside
-/// [`gpui_component::menu::DropdownMenu`]** -- the slot, the build-on-open,
-/// the focus, the dismiss subscription -- and has to, because that wiring is
-/// private to the library. Bumping the `gpui-component` rev means diffing
-/// this function against it.
+/// **Below is where the top-left anchor already puts it**: the menu's
+/// top-left corner hangs from the trigger's bottom-left, a quarter rem off.
+/// A second press on the trigger closes it, the keyboard goes to the menu
+/// and back to what held it, and the click-out dismiss is the menu's own.
 ///
 /// The menu entity is kept in window state and built once per open, not once
 /// per frame: the content closure runs on every render while the popup is up,
@@ -663,7 +660,7 @@ impl MenuEntry {
 /// thing underneath changes is a menu that survives the change with its old
 /// rows and its old captures, now aimed at something else -- which for a row
 /// that deletes is the wrong thing deleted. Nothing here can detect that, and
-/// closing on any change is not the library's behaviour to give: what an `id`
+/// closing on any change is not a menu's behaviour to give: what an `id`
 /// carrying the session's or the project's identity buys instead is that the
 /// key stops being accessed, so the window collects the state and the menu is
 /// simply gone.
@@ -682,40 +679,36 @@ pub fn menu_below(
     let build: Build = Rc::new(build);
     let id = id.into();
     let slot_key = id.clone();
-    MenuBelow(
-        Popover::new(id)
-            .appearance(false)
-            .overlay_closable(false)
-            .trigger(trigger)
-            .content(move |_, window, cx| {
-                let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
-                    None::<Entity<MenuView>>
-                });
-                match slot.read(cx).clone() {
-                    Some(menu) => menu,
-                    None => {
-                        let menu = view::build(&build, window, cx);
-                        slot.update(cx, |state, _| *state = Some(menu.clone()));
-                        menu.read(cx).focus_handle().clone().focus(window, cx);
-                        // Weak, both: the listener lives as long as the menu,
-                        // which the slot holds, so a strong capture of the slot
-                        // is a cycle that keeps a menu open on a trigger that
-                        // has gone from the frame alive for good.
-                        let popover = cx.entity().downgrade();
-                        window
-                            .subscribe(&menu, cx, {
-                                let slot = slot.downgrade();
-                                move |_, _: &DismissEvent, window, cx| {
-                                    _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
-                                    _ = slot.update(cx, |state, _| *state = None);
-                                }
-                            })
-                            .detach();
-                        menu
-                    }
-                }
-            }),
-    )
+    let content: popover::Content = Rc::new(move |window, cx| {
+        let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
+            None::<Entity<MenuView>>
+        });
+        let menu = match slot.read(cx).clone() {
+            Some(menu) => menu,
+            None => {
+                let menu = view::build(&build, window, cx);
+                slot.update(cx, |state, _| *state = Some(menu.clone()));
+                menu.read(cx).focus_handle().clone().focus(window, cx);
+                // Weak, both: the listener lives as long as the menu, which
+                // the slot holds, so a strong capture of the slot is a cycle
+                // that keeps a menu open on a trigger that has gone from the
+                // frame alive for good.
+                let popover = cx.entity().downgrade();
+                window
+                    .subscribe(&menu, cx, {
+                        let slot = slot.downgrade();
+                        move |_, _: &DismissEvent, window, cx| {
+                            _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
+                            _ = slot.update(cx, |state, _| *state = None);
+                        }
+                    })
+                    .detach();
+                menu
+            }
+        };
+        menu.into_any_element()
+    });
+    MenuBelow(Popover::new(id, trigger, content).for_menu())
 }
 
 /// An action and the menu of its alternatives as one control: `main` and a

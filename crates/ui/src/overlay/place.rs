@@ -1,21 +1,28 @@
-//! A popup placed by its top-left corner and held inside the window, a
+//! A popup placed by one of its corners and held inside the window, a
 //! margin clear of the window's frame on every side: moved back in from the
 //! right and the foot, and from the left and the top last, so a popup larger
-//! than the room keeps its top-left in view.
+//! than the room keeps its top-left in view. It never flips to the other
+//! side of what it hangs from.
 //!
 //! GPUI's own `anchored` moves a popup back only once it leaves the window,
 //! so a margin there is kept only by a popup already past the edge.
 
 use gpui::{
-    AnyElement, App, Bounds, Display, Edges, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, Point, Position, Size, Style,
-    Window, point, px,
+    Anchor, AnyElement, App, Bounds, Display, Edges, Element, ElementId, GlobalElementId,
+    HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, Point,
+    Position, Size, Style, Window, point, px,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// What [`placed`] makes.
 pub(crate) struct Placed {
     at: Point<Pixels>,
+    corner: Anchor,
+    /// Where `at` is this frame, for a popup following what it hangs from.
+    following: Option<Rc<Cell<Point<Pixels>>>>,
     margin: Pixels,
+    blocks: bool,
     children: Vec<AnyElement>,
 }
 
@@ -23,7 +30,10 @@ pub(crate) struct Placed {
 pub(crate) fn placed(at: Point<Pixels>, margin: Pixels) -> Placed {
     Placed {
         at,
+        corner: Anchor::TopLeft,
+        following: None,
         margin,
+        blocks: false,
         children: Vec::new(),
     }
 }
@@ -32,6 +42,25 @@ impl Placed {
     /// Its corner at `at`, as an entrance moves it.
     pub(crate) fn at(mut self, at: Point<Pixels>) -> Self {
         self.at = at;
+        self
+    }
+
+    /// Placed by its `corner` rather than its top-left.
+    pub(crate) fn by(mut self, corner: Anchor) -> Self {
+        self.corner = corner;
+        self
+    }
+
+    /// At the point `at` holds when it is laid out, set earlier in the same
+    /// frame by what it hangs from.
+    pub(crate) fn following(mut self, at: Rc<Cell<Point<Pixels>>>) -> Self {
+        self.following = Some(at);
+        self
+    }
+
+    /// Keeping the pointer from what it covers.
+    pub(crate) fn blocks(mut self) -> Self {
+        self.blocks = true;
         self
     }
 }
@@ -148,7 +177,16 @@ impl Element for Placed {
             reason = "a popup is held inside the whole window"
         )]
         let room = window.viewport_size();
-        let to = clamp(Bounds::new(self.at, size), room, margin);
+        let at = self.following.as_ref().map_or(self.at, |at| at.get());
+        let to = clamp(
+            Bounds::from_anchor_and_size(self.corner, at, size),
+            room,
+            margin,
+        );
+        // Before its content, so it blocks what is behind it, not its own.
+        if self.blocks {
+            window.insert_hitbox(to, HitboxBehavior::BlockMouse);
+        }
         let offset = to.origin - bounds.origin;
         window.with_element_offset(point(offset.x.round(), offset.y.round()), |window| {
             for child in &mut self.children {
