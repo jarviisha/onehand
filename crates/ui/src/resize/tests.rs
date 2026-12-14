@@ -415,10 +415,12 @@ fn a_covered_divider_takes_no_drag(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| view.read(cx).0.sizes(cx)), before);
 }
 
-struct Hugging(Axis);
+/// A box with a handle on its leading edge, counting the times it is drawn.
+struct Hugging(Axis, Rc<Cell<usize>>);
 
 impl Render for Hugging {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.1.set(self.1.get() + 1);
         div()
             .relative()
             .debug_selector(|| "box".into())
@@ -433,7 +435,7 @@ impl Render for Hugging {
 fn a_hugging_handle_draws_its_line_on_the_edge(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for axis in [Axis::Horizontal, Axis::Vertical] {
-        let (_, cx) = cx.add_window_view(|_, _| Hugging(axis));
+        let (_, cx) = cx.add_window_view(|_, _| Hugging(axis, Rc::default()));
         cx.run_until_parked();
         let frame = cx.debug_bounds("box").expect("the box is drawn");
         let line = cx.debug_bounds("seam").expect("the line is drawn");
@@ -451,7 +453,7 @@ fn a_hugging_handle_draws_its_line_on_the_edge(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_handle_draws_its_line_only_while_held(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let (_, cx) = cx.add_window_view(|_, _| Hugging(Axis::Horizontal));
+    let (_, cx) = cx.add_window_view(|_, _| Hugging(Axis::Horizontal, Rc::default()));
     cx.run_until_parked();
     let held = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
@@ -479,6 +481,37 @@ fn a_handle_draws_its_line_only_while_held(cx: &mut TestAppContext) {
     assert!(held(cx), "dragged away again");
     cx.simulate_mouse_move(on, None, none);
     assert!(!held(cx), "a move with no button");
+}
+
+/// The pointer coming over a handle and leaving it changes nothing drawn, so
+/// the window is not drawn again for it; a press is, and so is its release.
+#[gpui::test]
+fn a_handle_redraws_only_when_its_hold_changes(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let renders = Rc::new(Cell::new(0));
+    let counted = renders.clone();
+    let (_, cx) = cx.add_window_view(move |_, _| Hugging(Axis::Horizontal, counted));
+    let drawn = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        renders.get()
+    };
+    let rest = drawn(cx);
+    let (on, away, none) = (
+        point(px(2.), px(50.)),
+        point(px(150.), px(50.)),
+        Modifiers::default(),
+    );
+    for at in [on, away, on] {
+        cx.simulate_mouse_move(at, None, none);
+    }
+    assert_eq!(drawn(cx), rest, "hovered and left");
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    let pressed = drawn(cx);
+    assert!(pressed > rest, "pressed");
+    cx.simulate_mouse_move(away, Some(MouseButton::Left), none);
+    assert_eq!(drawn(cx), pressed, "dragged");
+    cx.simulate_mouse_up(away, MouseButton::Left, none);
+    assert!(drawn(cx) > pressed, "let go");
 }
 
 struct Widening {

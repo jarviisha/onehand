@@ -18,32 +18,17 @@ use std::rc::Rc;
 /// The band's room either side of its line.
 const PAD: Pixels = px(4.);
 
-/// How far the pointer has gone with a handle.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Hold {
-    #[default]
-    Idle,
-    Hovered,
-    Pressed,
-    Dragging,
-}
-
-impl Hold {
-    /// Held: pressed on, or dragged.
-    pub(super) fn active(self) -> bool {
-        matches!(self, Self::Pressed | Self::Dragging)
-    }
-}
-
-/// A handle's hold, shared by the element and its listeners: a bare `Cell`
-/// would be copied into each listener and the stored hold never move.
+/// Whether a handle is held, shared by the element and its listeners: a bare
+/// `Cell` would be copied into each listener and the stored hold never move.
 #[derive(Clone, Default)]
-struct Shared(Rc<Cell<Hold>>);
+struct Held(Rc<Cell<bool>>);
 
-impl Shared {
-    /// True when it changed, so a listener redraws only for news.
-    fn set(&self, hold: Hold) -> bool {
-        self.0.replace(hold) != hold
+impl Held {
+    /// True when it changed, so a listener redraws only for news: the line is
+    /// all a hold draws, and the pointer merely resting on the band draws
+    /// nothing (GPUI sets the cursor as the pointer comes over it).
+    fn set(&self, held: bool) -> bool {
+        self.0.replace(held) != held
     }
 }
 
@@ -168,9 +153,9 @@ impl Element for Handle {
         cx: &mut App,
     ) -> (LayoutId, AnyElement) {
         let id = id.expect("a handle has an id");
-        window.with_element_state(id, |hold: Option<Shared>, window| {
+        window.with_element_state(id, |hold: Option<Held>, window| {
             let hold = hold.unwrap_or_default();
-            let mut band = self.band(hold.0.get().active(), cx);
+            let mut band = self.band(hold.0.get(), cx);
             let layout = band.request_layout(window, cx);
             ((layout, band), hold)
         })
@@ -204,50 +189,33 @@ impl Element for Handle {
         band.paint(window, cx);
         let id = id.expect("a handle has an id");
         let hitbox = hitbox.clone();
-        window.with_element_state(id, |hold: Option<Shared>, window| {
+        window.with_element_state(id, |hold: Option<Held>, window| {
             let hold = hold.unwrap_or_default();
             window.on_mouse_event({
-                let (hold, hitbox) = (hold.clone(), hitbox.clone());
+                let hold = hold.clone();
                 move |e: &MouseDownEvent, phase, window, _| {
-                    if phase.bubble()
-                        && hitbox.is_hovered_at(e.position, window)
-                        && hold.set(Hold::Pressed)
+                    if phase.bubble() && hitbox.is_hovered_at(e.position, window) && hold.set(true)
                     {
                         window.refresh();
                     }
                 }
             });
+            // Held, it stays held till the button comes up, wherever the
+            // pointer goes: a drag leaves the band within a frame or two. A
+            // move with no button pressed is a release this band never heard,
+            // as when it was not drawn at the time.
             window.on_mouse_event({
-                let (hold, hitbox) = (hold.clone(), hitbox.clone());
+                let hold = hold.clone();
                 move |e: &MouseMoveEvent, phase, window, _| {
-                    if !phase.bubble() {
-                        return;
-                    }
-                    // Held, it stays held till the button comes up: a drag
-                    // leaves the band within a frame or two. A move with no
-                    // button pressed is a release this band never heard, as
-                    // when it was not drawn at the time.
-                    let next = match hold.0.get() {
-                        held if held.active() && e.pressed_button.is_some() => Hold::Dragging,
-                        _ if hitbox.is_hovered_at(e.position, window) => Hold::Hovered,
-                        _ => Hold::Idle,
-                    };
-                    if hold.set(next) {
+                    if phase.bubble() && e.pressed_button.is_none() && hold.set(false) {
                         window.refresh();
                     }
                 }
             });
             window.on_mouse_event({
                 let hold = hold.clone();
-                move |e: &MouseUpEvent, _, window, _| {
-                    if !hold.0.get().active() {
-                        return;
-                    }
-                    let next = match hitbox.is_hovered_at(e.position, window) {
-                        true => Hold::Hovered,
-                        false => Hold::Idle,
-                    };
-                    if hold.set(next) {
+                move |_: &MouseUpEvent, _, window, _| {
+                    if hold.set(false) {
                         window.refresh();
                     }
                 }
