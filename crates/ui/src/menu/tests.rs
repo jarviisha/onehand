@@ -29,7 +29,7 @@ fn unbroken() -> String {
 
 /// A menu drawn open, in place, at a rem size, so its rows can be measured.
 struct Host {
-    menu: Entity<PopupMenu>,
+    menu: Entity<MenuView>,
     rem: Pixels,
 }
 
@@ -66,11 +66,10 @@ fn drawn_zoomed(
 ) -> &mut VisualTestContext {
     cx.update(crate::init);
     let build: Build = Rc::new(move |menu, _, _| build(menu));
-    let build = built(build);
     let (_, cx) = cx.add_window_view(move |window, cx| {
         window.set_rem_size(px(built_at));
         Host {
-            menu: PopupMenu::build(window, cx, |menu, window, cx| build(menu, window, cx)),
+            menu: view::build(&build, window, cx),
             rem: px(rem),
         }
     });

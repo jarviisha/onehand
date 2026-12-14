@@ -296,7 +296,7 @@ enum Step {
 }
 
 /// What [`glyph`] draws.
-#[derive(IntoElement)]
+#[derive(Clone, IntoElement)]
 pub struct Glyph {
     path: SharedString,
     style: StyleRefinement,

@@ -118,6 +118,24 @@ fn bar(handle: &impl Scrolled, axes: bar::Axes, id: &'static str) -> Bar {
     })
 }
 
+/// A vertical bar laid over the box it stands in, over its whole layout
+/// box, at the plain weight a scrolling box without a bar of its own takes:
+/// the bar a scrolling box draws over its rows' ends, keyed `id`.
+pub(crate) fn overlaid_bar(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpui::Div {
+    gpui::ParentElement::child(
+        div().absolute().inset_0(),
+        bar::Element {
+            id: id.into(),
+            handle: std::rc::Rc::new(handle.clone()),
+            axes: bar::Axes::Vertical,
+            always: false,
+            rest: bar::THUMB_PLAIN,
+            active: bar::THUMB_PLAIN_ACTIVE,
+            over_layout: true,
+        },
+    )
+}
+
 /// A vertical scrollbar at the app's weight: every scrolling region draws its
 /// thumb through this, so none of them is heavier than the next.
 pub fn scrollbar(handle: &impl Scrolled) -> Bar {

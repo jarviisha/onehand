@@ -209,9 +209,9 @@ impl Action {
         anchor: gpui::Anchor,
         build: impl Fn(crate::Menu, &mut Window, &mut crate::MenuCx) -> crate::Menu + 'static,
     ) -> AnyElement {
-        use gpui_component::menu::DropdownMenu as _;
-        let build: crate::menu::Build = Rc::new(build);
-        self.dropdown_menu_with_anchor(anchor, crate::menu::built(build))
+        let id = ElementId::Name(format!("dropdown-menu:{:?}", self.id).into());
+        crate::menu_below(id, self, build)
+            .anchor(anchor)
             .into_any_element()
     }
 
@@ -268,8 +268,6 @@ impl gpui_component::Selectable for Action {
         self.open
     }
 }
-
-impl gpui_component::menu::DropdownMenu for Action {}
 
 impl RenderOnce for Action {
     /// The box at its size with its colours at rest, under the pointer and

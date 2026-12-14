@@ -36,6 +36,7 @@ pub use dialog::{DialogActions, DialogSize, dialog_actions};
 pub fn init(cx: &mut App) {
     gpui_component::init(cx);
     layer::bind_keys(cx);
+    crate::menu::bind_keys(cx);
     layer::register(cx);
     let theme = gpui_component::Theme::global(cx);
     let (ui, mono) = (theme.font_family.clone(), theme.mono_font_family.clone());

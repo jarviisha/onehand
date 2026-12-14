@@ -12,7 +12,7 @@
 //! moves under a pointer resting on it. A box like it inside it acts first,
 //! and keeps the wheel in turn.
 
-use super::bar::{self, Axes};
+use super::bar;
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, Hitbox, HitboxBehavior, InteractiveElement as _,
     IntoElement, OngoingScroll, Overflow, ParentElement as _, Pixels, PointRefinement,
@@ -96,15 +96,7 @@ fn scrolls(
     root.relative()
         .child(area)
         .child(keeps_the_wheel(handle.clone(), swipe))
-        .child(div().absolute().inset_0().child(bar::Element {
-            id: (id, "scrollbar").into(),
-            handle: Rc::new(handle),
-            axes: Axes::Vertical,
-            always: false,
-            rest: bar::THUMB_PLAIN,
-            active: bar::THUMB_PLAIN_ACTIVE,
-            over_layout: true,
-        }))
+        .child(super::overlaid_bar((id, "scrollbar"), &handle))
         .into_any_element()
 }
 
