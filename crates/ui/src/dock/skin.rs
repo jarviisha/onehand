@@ -84,7 +84,10 @@ impl Area {
     /// drawn takes what the others leave, so the split always fills. When the
     /// area itself grows or shrinks, as when the rail's divider is dragged,
     /// that first slot, the conversation, takes the change on the frame it
-    /// happens, and the Workbench keeps the width it was asked for.
+    /// happens. The split then shares its new length out in proportion, and
+    /// the Workbench is back at the width wanted only because its owner asks
+    /// for that width again before the next frame is drawn, as the shell does
+    /// every frame.
     fn centre(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let centre = self.centre.as_ref()?;
         let shown = centre.groups.each_ref().map(|group| group.panel.shown(cx));
