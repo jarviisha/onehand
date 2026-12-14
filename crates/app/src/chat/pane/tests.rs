@@ -508,6 +508,7 @@ mod lifecycle {
         vec![onehand_core::chat::ConvMeta {
             dir: PathBuf::from("/nonexistent/onehand-past"),
             session_id: "past".into(),
+            current_id: "past".into(),
             root: PathBuf::from("/tmp"),
             agent: "nowhere".into(),
             updated: 0,
@@ -554,6 +555,7 @@ fn a_past_conversation_resumes_where_it_ran() {
     let meta = |root: &str| onehand_core::chat::ConvMeta {
         dir: PathBuf::from("/store/s"),
         session_id: "s".into(),
+        current_id: "s".into(),
         root: PathBuf::from(root),
         agent: "a".into(),
         updated: 0,

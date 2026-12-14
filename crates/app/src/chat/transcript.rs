@@ -190,6 +190,10 @@ pub fn item(
         }
         ChatItem::Ask(a) => ask(session, a, target, 0, cx).into_any_element(),
         ChatItem::Subagent(card) => subagent::subagent(session, card, cx),
+        ChatItem::Switched(note) => {
+            let text = format!("Switched from {} to {}", note.from, note.to);
+            notice(&text, NoticeLevel::Info, false, None, None, None, cx).into_any_element()
+        }
         ChatItem::Notice {
             text,
             level,

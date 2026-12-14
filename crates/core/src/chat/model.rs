@@ -27,7 +27,8 @@ pub use fork::{fork_seed, ForkPoint, ForkSeed};
 pub(crate) use items::line_change_counts;
 pub use items::{
     AskItem, AskPlace, AskRow, ChatItem, CutShort, Md, MdId, NoticeLevel, PermItem, PlanItem,
-    Thought, ToolItem, TranscriptItemId, TurnAnswer, TurnEnding, UserMsg, MAX_TERM_BYTES,
+    SwitchKind, SwitchNote, Thought, ToolItem, TranscriptItemId, TurnAnswer, TurnEnding, UserMsg,
+    MAX_TERM_BYTES,
 };
 pub(crate) use meta::summarize_title;
 pub use meta::{Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR};
@@ -101,7 +102,17 @@ pub struct Chat {
     /// Read-only transcript loaded on resume; dropped once a real replay
     /// delivers agent content.
     pub history: Vec<ChatItem>,
+    /// The ACP id of the agent serving the conversation now.
     pub session_id: Option<String>,
+    /// The conversation's folder key: the first agent's id, which a switch
+    /// to another agent's session does not move. Set from the first
+    /// `SessionId`, or from the conversation it was adopted from.
+    pub(crate) conv_id: Option<String>,
+    /// The last switch of its agent, committed.
+    pub(crate) switched: Option<SwitchNote>,
+    /// Whether the agent serving it still has to be handed what came before
+    /// its own session.
+    pub(crate) handoff_owed: bool,
     /// Whether the agent serving this conversation forks sessions, as its
     /// last handshake said.
     pub(crate) forkable: bool,

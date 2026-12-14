@@ -285,7 +285,8 @@ fn lines(session: &SessionDrive) -> Vec<String> {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Subagent(_) => None,
+            | ChatItem::Subagent(_)
+            | ChatItem::Switched(_) => None,
         })
         .collect()
 }

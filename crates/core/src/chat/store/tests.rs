@@ -1,6 +1,6 @@
 use super::*;
 use crate::acp::{ToolCall, ToolContent, ToolKind, ToolStatus};
-use crate::chat::model::{Chat, Md, SubagentItem, SubagentState, ToolItem};
+use crate::chat::model::{Chat, Md, SubagentItem, SubagentState, SwitchKind, SwitchNote, ToolItem};
 use crate::project::ProjectId;
 use std::sync::Arc;
 
@@ -1227,5 +1227,125 @@ fn a_note_round_trips_and_a_prompt_writes_no_key() {
         .map(|item| matches!(item, ChatItem::User(user) if user.note))
         .collect();
     assert_eq!(notes, [false, true]);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+// ── switching a session's agent ─────────────────────────────────────────────
+
+fn note(n: u32, kind: SwitchKind) -> SwitchNote {
+    SwitchNote {
+        n,
+        from: "Claude".into(),
+        to: "Codex".into(),
+        kind,
+        anchor: 1,
+    }
+}
+
+/// A conversation written before a session could change agent: its meta has
+/// none of the new fields.
+#[test]
+fn an_old_meta_reads_as_before() {
+    let store = scratch("old-meta");
+    let dir = conv_dir(&store, "s1");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("meta.json"),
+        r#"{"format":2,"session_id":"s1","root":"/r","agent":"Claude","created":1,
+            "updated":2,"items":1,"title":null,"preview":"hi","prefs":{}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("items.jsonl"),
+        "{\"t\":\"user\",\"text\":\"hi\"}\n",
+    )
+    .unwrap();
+
+    let snapshot = load(&dir).unwrap();
+    assert_eq!(snapshot.session_id, "s1");
+    assert_eq!(snapshot.current_id.as_deref(), Some("s1"));
+    assert_eq!(snapshot.switched, None);
+    assert!(!snapshot.handoff_owed);
+    let (_, found) = find_conversation(&store, "s1").unwrap();
+    assert_eq!(found.current_id, "s1");
+    let listed = list_conversations(&store, &Scope::folder("/r"), None);
+    assert_eq!(listed, vec![found]);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// The folder is the first agent's id; a later agent's id is only recorded.
+#[test]
+fn the_folder_key_outlives_a_new_acp_id() {
+    let store = scratch("folder-key");
+    let mut chat = chat_in(&store, "b");
+    chat.conv_id = Some("a".into());
+    chat.push_user("first".into(), Vec::new(), now_secs());
+    save(&mut chat);
+
+    let meta = meta_at(&conv_dir(&store, "a")).expect("kept under the first id");
+    assert_eq!(meta.session_id, "a");
+    assert_eq!(meta.current_id.as_deref(), Some("b"));
+    assert!(!conv_dir(&store, "b").exists());
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+#[test]
+fn a_switch_commit_writes_meta_then_line() {
+    let store = scratch("commit-switch");
+    let mut chat = chat_in(&store, "a");
+    chat.push_user("first".into(), Vec::new(), now_secs());
+    save(&mut chat);
+
+    let write = chat
+        .switch_write(note(1, SwitchKind::Handoff), true)
+        .unwrap();
+    commit_switch(&write).unwrap();
+
+    let dir = conv_dir(&store, "a");
+    let meta = meta_at(&dir).unwrap();
+    assert_eq!(meta.switched.map(|s| s.n), Some(1));
+    assert!(meta.handoff_owed);
+    let text = std::fs::read_to_string(dir.join("items.jsonl")).unwrap();
+    let last: Line = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    assert!(matches!(last, Line::Switched { n: 1, .. }));
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A crash between the meta and the line: the record says what the line
+/// would have.
+#[test]
+fn a_record_without_its_line_gets_the_line_on_read() {
+    let store = scratch("divider-rebuilt");
+    let mut chat = chat_in(&store, "a");
+    chat.push_user("first".into(), Vec::new(), now_secs());
+    chat.items
+        .push(ChatItem::Switched(note(1, SwitchKind::Resume)));
+    save(&mut chat);
+    let dir = conv_dir(&store, "a");
+    let path = dir.join("meta.json");
+    let mut meta: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    meta["switched"] = serde_json::to_value(note(2, SwitchKind::Handoff)).unwrap();
+    std::fs::write(&path, meta.to_string()).unwrap();
+
+    let snapshot = load(&dir).unwrap();
+    match snapshot.items.last() {
+        Some(ChatItem::Switched(last)) => assert_eq!(last.n, 2),
+        _ => panic!("the divider was not rebuilt"),
+    }
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// The freeze save landed and the commit never did: no switch happened.
+#[test]
+fn a_switch_never_committed_reads_as_none() {
+    let store = scratch("never-committed");
+    let mut chat = chat_in(&store, "a");
+    chat.push_user("first".into(), Vec::new(), now_secs());
+    save(&mut chat);
+
+    let snapshot = load(&conv_dir(&store, "a")).unwrap();
+    assert_eq!(snapshot.switched, None);
+    assert_eq!(snapshot.current_id.as_deref(), Some("a"));
     let _ = std::fs::remove_dir_all(&store);
 }

@@ -644,6 +644,7 @@ fn resumed_chat(n: usize) -> Chat {
         written: n,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     chat
 }
@@ -1629,6 +1630,7 @@ fn resuming_adopts_transcript_title_prefs_and_date() {
         written: 0,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
 
     assert_eq!(chat.session_id.as_deref(), Some("sess-9"));
@@ -2364,6 +2366,7 @@ fn a_failed_turn_survives_a_replay_that_replaces_the_file() {
         written: 2,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     assert!(chat.failed());
     chat.apply(AcpEvent::UserChunk("go".into()));
@@ -2406,6 +2409,7 @@ fn a_message_the_agent_delivers_does_not_answer_a_failure() {
         written: 2,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     chat.apply(AcpEvent::UserChunk("go".into()));
     assert!(
@@ -3333,6 +3337,7 @@ fn a_resume_onto_a_failed_conversation_says_its_failure_once() {
         written: 3,
         complete: true,
         rewrite: false,
+        ..Default::default()
     };
     // A replay that delivers all of it, and one that comes up short; each
     // with and without the failure said again on the way.
@@ -3398,6 +3403,7 @@ fn a_resume_that_fails_again_keeps_its_own_notice() {
         written: 3,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     chat.apply(AcpEvent::UserChunk("go".into()));
     chat.apply(AcpEvent::Error {

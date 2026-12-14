@@ -51,7 +51,8 @@ fn is_activity(item: &ChatItem) -> bool {
         | ChatItem::Permission(_)
         | ChatItem::Ask(_)
         | ChatItem::Subagent(_)
-        | ChatItem::Notice { .. } => false,
+        | ChatItem::Notice { .. }
+        | ChatItem::Switched(_) => false,
     }
 }
 

@@ -364,7 +364,8 @@ fn notice(item: Option<&crate::chat::ChatItem>) -> &str {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Subagent(_),
+            | ChatItem::Subagent(_)
+            | ChatItem::Switched(_),
         )
         | None => panic!("not a notice"),
     }
@@ -1706,7 +1707,8 @@ fn a_session_stamps_and_times_by_the_time_it_is_told() {
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Subagent(_)
-            | ChatItem::Notice { .. },
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_),
         )
         | None => panic!("no prompt"),
     };
@@ -1743,7 +1745,8 @@ fn a_session_stamps_and_times_by_the_time_it_is_told() {
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Subagent(_)
-            | ChatItem::Notice { .. },
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_),
         )
         | None => panic!("no step"),
     };

@@ -1069,7 +1069,8 @@ fn sources_of<'a>(items: &'a [ChatItem], out: &mut Vec<&'a Md>) {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Notice { .. } => {}
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_) => {}
         }
     }
 }

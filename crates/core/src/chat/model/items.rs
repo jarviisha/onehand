@@ -881,6 +881,33 @@ pub enum ChatItem {
         level: NoticeLevel,
         detail: Option<String>,
     },
+    /// Where the session moved to another agent entry.
+    Switched(SwitchNote),
+}
+
+/// How a switch carried the conversation to its new agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SwitchKind {
+    /// The new agent loaded the same session: nothing was lost.
+    Resume,
+    /// The new agent started a session of its own and is handed the
+    /// conversation before it.
+    Handoff,
+}
+
+/// One switch of a session's agent: the divider in the transcript, and the
+/// record of it in the conversation's metadata.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SwitchNote {
+    /// Which switch of the conversation this is, from 1.
+    pub n: u32,
+    pub from: String,
+    pub to: String,
+    pub kind: SwitchKind,
+    /// How many prompts of the current segment came before it; read only for
+    /// a [`SwitchKind::Resume`], whose divider a replay puts back by it.
+    pub anchor: usize,
 }
 
 /// How loudly a notice draws.

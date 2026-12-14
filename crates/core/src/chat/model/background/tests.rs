@@ -521,6 +521,7 @@ fn a_pending_rewrite_is_not_work_between_turns() {
         written: 1,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     chat.apply(AcpEvent::UserChunk("message 0".into()));
     chat.apply(AcpEvent::AgentChunk {
