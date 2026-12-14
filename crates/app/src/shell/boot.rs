@@ -249,6 +249,10 @@ impl Shell {
                     E::RenameFailed(why) => {
                         window.toast(crate::toast::failed("Renaming the session", why), cx)
                     }
+                    E::AgentSwitched { uid, spec } => {
+                        let fx = shell.window.workspace.switch_agent(*uid, spec.clone());
+                        shell.carry_workspace(fx, window, cx);
+                    }
                     E::ConversationNotDeleted(why) => {
                         window.toast(crate::toast::failed("Deleting the conversation", why), cx)
                     }

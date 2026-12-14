@@ -231,6 +231,11 @@ pub enum ChatPaneEvent {
     SwitchRefused(String),
     /// A rename's write failed, its name put back: why.
     RenameFailed(String),
+    /// Session `uid` runs on the entry `spec` now: its row follows.
+    AgentSwitched {
+        uid: u64,
+        spec: onehand_core::config::AgentSpec,
+    },
     /// The agent refused a pick, put back to what it last confirmed: why.
     PickRefused(String),
     /// The adapter would not stop a background item: why.

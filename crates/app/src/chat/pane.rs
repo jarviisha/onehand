@@ -49,6 +49,7 @@ mod resume_picker;
 mod runs;
 mod sessions;
 mod step_strip;
+mod switch;
 mod titles;
 mod turns;
 mod unshown;

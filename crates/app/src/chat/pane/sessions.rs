@@ -465,11 +465,17 @@ impl ChatPane {
                         cx.emit(ChatPaneEvent::RenameFailed(why.clone()));
                         cx.notify();
                     }
-                    ChatEvent::Session(
-                        Signal::Switched { .. }
-                        | Signal::SwitchFailed(_)
-                        | Signal::HandoffFailed(_),
-                    ) => {
+                    ChatEvent::Session(Signal::Switched { to, .. }) => {
+                        if let Some(conv) = pane.conversations.get_mut(&uid) {
+                            conv.spec = to.clone();
+                        }
+                        cx.emit(ChatPaneEvent::AgentSwitched {
+                            uid,
+                            spec: to.clone(),
+                        });
+                        cx.notify();
+                    }
+                    ChatEvent::Session(Signal::SwitchFailed(_) | Signal::HandoffFailed(_)) => {
                         cx.notify();
                     }
                     ChatEvent::HostSession(id) => {
