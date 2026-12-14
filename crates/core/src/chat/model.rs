@@ -20,6 +20,7 @@ mod meta;
 mod permissions;
 mod persist;
 mod subagent;
+mod switch;
 mod turn;
 pub use apply::{ApplyOutcome, Away, UserAsk};
 pub use background::{BackgroundItem, Level, Meter};
