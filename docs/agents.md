@@ -122,9 +122,20 @@ Logging in inside onehand (ACP `authenticate`) is not built.
 
 Code: `crates/core/src/chat/drive/switch.rs`, `crates/app/src/chat/session/switch.rs`
 
-*Switch agent…* keeps the conversation: loaded for one preset on one session store, else handed
-off by the next person's prompt, others refused until then. A failing target rolls back; a
-restart stops one starting and waits out the commit.
+*Switch agent…* (the header menu, `/agent <name>`, the limit line) replaces a session's adapter
+and keeps its conversation. It is refused while a run works in the session, on a build host, for
+the entry already running, and when the session's agent changed since the ask was read.
+
+The old adapter is let go of first: a running turn is lost, its working cards settle as
+interrupted, and everything unsaved is saved before the target starts. The same preset keeping
+its sessions in the same place loads the session, its replay unheard; any other target starts
+fresh and is owed a hand-off. The next person's prompt carries it, the transcript written to a
+file of its own beside the conversation; Retry and Continue are refused until then, and a failed
+write keeps it owed.
+
+The switch is committed once the conversation's meta lands; a rename or settings change meanwhile
+waits for it. Until then a failing target rolls back to the old entry, which loads its session
+again. A restart stops a target still starting and waits out the commit.
 
 ## Reading an agent
 
