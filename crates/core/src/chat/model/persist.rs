@@ -105,7 +105,7 @@ impl Chat {
 
     /// What names the conversation's folder: its first agent's id, or, on a
     /// chat that was never told one apart, the id it has.
-    fn conv_key(&self) -> Option<&String> {
+    pub(super) fn conv_key(&self) -> Option<&String> {
         self.conv_id.as_ref().or(self.session_id.as_ref())
     }
 
