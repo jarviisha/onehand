@@ -11,15 +11,13 @@
 //! crate removes things too, and has to ask the way the window does.
 
 use crate::Layout as _;
+use crate::Overlays as _;
 use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use crate::{Refuses as _, action, status_ink};
 use gpui::Styled as _;
-use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Window};
-use gpui_component::WindowExt as _;
-use gpui_component::dialog::DialogFooter;
 use std::rc::Rc;
 
 /// What the modal says, and what its two buttons read.
@@ -76,7 +74,7 @@ pub fn confirm_either_on<T: 'static>(
 ) {
     let then = Rc::new(then);
     let ask = Rc::new(ask);
-    window.open_alert_dialog(cx, move |alert, _, cx| {
+    window.open_alert(cx, move |alert, _, cx| {
         // Cloned per build: a dialog's builder runs again on every frame it
         // is on screen, so nothing captured here can be consumed by one.
         let (on, then) = (on.clone(), then.clone());
@@ -112,42 +110,46 @@ pub fn confirm_either_on<T: 'static>(
                 on.update(cx, |on: &mut T, cx| then(on, Answer::Act, window, cx));
             }),
         };
-        alert
-            .when_some(enter, |alert, (on, then)| {
-                alert.on_ok(move |_, window: &mut Window, cx: &mut App| {
-                    let then = then.clone();
-                    on.update(cx, |on: &mut T, cx| then(on, Answer::Act, window, cx));
-                    true
-                })
-            })
-            .title(crate::surface_title(ask.title.clone()))
-            .description(ask.description.clone())
-            .when(!ask.lines.is_empty(), |alert| {
-                alert.child(
-                    gpui::div().v_flex().gap_1().w_full().children(
-                        ask.lines
-                            .iter()
-                            .map(|line| gpui::div().text_xs().text_color(ink).child(line.clone())),
-                    ),
+        let mut alert = alert
+            .title(ask.title.clone())
+            .description(ask.description.clone());
+        if let Some((on, then)) = enter {
+            alert = alert.on_ok(move |_, window: &mut Window, cx: &mut App| {
+                let then = then.clone();
+                on.update(cx, |on: &mut T, cx| then(on, Answer::Act, window, cx));
+                true
+            });
+        }
+        if !ask.lines.is_empty() {
+            alert = alert.child(
+                gpui::div().v_flex().gap_1().w_full().children(
+                    ask.lines
+                        .iter()
+                        .map(|line| gpui::div().text_xs().text_color(ink).child(line.clone())),
+                ),
+            );
+        }
+        // *Keep* closes the dialog itself rather than through the close
+        // mark's box, which takes the whole foot and so stood it apart from
+        // the act beside it.
+        alert.footer(
+            gpui::div()
+                .h_flex()
+                .gap_2()
+                .justify_end()
+                .line_height(gpui::relative(1.25))
+                .rounded_b(cx.palette().radius_lg)
+                .child(
+                    action(SharedString::from(format!("{}-keep", ask.id)))
+                        .short()
+                        .quiet(cx)
+                        .label("Keep")
+                        .on_click(|_, window: &mut Window, cx: &mut App| {
+                            window.close_dialog(cx);
+                        }),
                 )
-            })
-            // Ours rather than the library's default pair: the library
-            // draws its own with the arrow cursor. *Keep* closes the dialog
-            // itself rather than through `DialogClose`, whose box takes the
-            // whole footer and so stood it apart from the act beside it.
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        action(SharedString::from(format!("{}-keep", ask.id)))
-                            .short()
-                            .quiet(cx)
-                            .label("Keep")
-                            .on_click(|_, window: &mut Window, cx: &mut App| {
-                                window.close_dialog(cx);
-                            }),
-                    )
-                    .children(alt)
-                    .child(go),
-            )
+                .children(alt)
+                .child(go),
+        )
     });
 }

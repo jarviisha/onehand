@@ -1,4 +1,4 @@
-//! What a dialog is made of beyond the library's frame: the size its role
+//! What a dialog is made of beyond its frame: the size its role
 //! takes, its title row with the close mark, a form's body that scrolls, and
 //! its actions in their one order.
 //!
@@ -28,7 +28,7 @@ const TABLE_W: gpui::Rems = gpui::rems(96.);
 /// How wide a dialog stands, by what it is for.
 #[derive(Clone, Copy, Debug)]
 pub enum DialogSize {
-    /// One question: the library's own width, its controls short.
+    /// One question: a question's width, its controls short.
     Question,
     /// A form: its fields at a form's width, its controls tall.
     Form,
@@ -39,7 +39,7 @@ pub enum DialogSize {
 }
 
 /// `width`, or the window less a dialog's margin on each side when that is
-/// narrower: the library centres a dialog by its width and never shrinks it.
+/// narrower: a dialog is centred by its width and never shrunk below it.
 fn width_in(window: &Window, width: gpui::Rems) -> gpui::Pixels {
     let rem = window.rem_size();
     let frame = super::window_frame(window);
@@ -61,12 +61,12 @@ impl Dialog {
             DialogSize::Table => TABLE_W,
         };
         let width = width_in(window, width);
-        self.map(|d| d.w(width))
+        self.width(width)
     }
 
     /// Its actions, in their one order, along its foot.
     pub fn actions(self, actions: DialogActions) -> Self {
-        self.map(|d| d.footer(actions))
+        self.footer(actions)
     }
 
     /// Its title row, as [`DialogBody::titled`] draws it, for a dialog that
@@ -79,7 +79,7 @@ impl Dialog {
 impl Alert {
     /// Its actions, in their one order, along its foot.
     pub fn actions(self, actions: DialogActions) -> Self {
-        self.map(|a| a.footer(actions))
+        self.footer(actions)
     }
 }
 
@@ -87,10 +87,8 @@ impl DialogBody {
     /// Its title row: the name a step over the chrome, as a page's title is,
     /// and the close mark, muted and named, at its end.
     ///
-    /// In the body rather than the library's title slot: a dialog opened from
-    /// a trigger is rebuilt from its body, and an element in the slot is lost
-    /// on the way. The close goes through the library's own close, which runs
-    /// the dialog's cancel, so what clears a half-finished form still runs.
+    /// The close sends the dialog's cancel, as Escape does, so what clears a
+    /// half-finished form still runs.
     pub fn titled(self, name: impl Into<SharedString>, cx: &App) -> Self {
         self.child(title_row(name.into(), cx))
     }
@@ -98,9 +96,9 @@ impl DialogBody {
     /// A form's body: its title row, then `body`, which scrolls when the
     /// window is too short to hold it, the title and the foot kept in view.
     ///
-    /// The library holds the dialog inside the window, but the content it is
-    /// handed is a column that never shrinks, so a long form was cut off at
-    /// the window's foot. Here what shrinks is a box that scrolls with a bar,
+    /// The dialog is held inside the window, but its body is a column that
+    /// never shrinks, so a long form would be cut off at the window's foot.
+    /// Here what shrinks is a box that scrolls with a bar,
     /// `body` inside it at its own height; the box reaches back through the
     /// dialog's padding on the right, so the thumb runs in the padding and
     /// over none of the fields.

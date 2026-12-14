@@ -23,3 +23,9 @@ pub trait InSelectionScope: ParentElement + IntoElement + Sized {
 }
 
 impl<T: ParentElement + IntoElement> InSelectionScope for T {}
+
+/// Make `scope` the window's active one: text under any other takes no part
+/// in a selection till another is made so.
+pub(crate) fn activate(scope: SelectionScope, window: &mut gpui::Window, cx: &mut gpui::App) {
+    gpui_base::TextSelection::activate_scope(scope.0, window, cx);
+}
