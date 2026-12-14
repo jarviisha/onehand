@@ -16,8 +16,6 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement, Render, RenderOnce, StyleRefinement,
     Styled, Window, div,
 };
-use gpui_component::WindowExt as _;
-use gpui_component::notification::Notification;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -25,8 +23,11 @@ mod dialog;
 mod layer;
 pub(crate) mod place;
 mod sheet;
+mod toasts;
 
 pub use sheet::Sheet;
+pub(crate) use toasts::Kind as ToastKind;
+pub use toasts::Toast;
 
 pub use dialog::{DialogActions, DialogSize, dialog_actions};
 
@@ -38,6 +39,8 @@ pub fn init(cx: &mut App) {
     layer::bind_keys(cx);
     crate::menu::bind_keys(cx);
     layer::register(cx);
+    // After the dialogs' layer, so toasts are drawn over them.
+    toasts::register(cx);
     let theme = gpui_component::Theme::global(cx);
     let (ui, mono) = (theme.font_family.clone(), theme.mono_font_family.clone());
     crate::install(&ui, &mono, cx);
@@ -170,9 +173,6 @@ pub fn hear_key_up(cx: &mut App, heard: fn(&AnyView, &gpui::KeyUpEvent, &mut App
     cx.set_global(KeyUpHook(heard));
     gpui_base::Root::register_plugin::<KeyUpLayer>(cx, |_, _| KeyUpLayer);
 }
-
-/// A toast: what [`crate::toast`] makes.
-pub struct Toast(pub(crate) Notification);
 
 /// A dialog: a modal question or form.
 #[derive(IntoElement)]
@@ -804,12 +804,12 @@ pub trait Overlays {
 /// something in one.
 #[cfg(any(test, feature = "test-support"))]
 pub fn toasts_shown(window: &mut Window, cx: &mut App) -> usize {
-    window.notifications(cx).len()
+    toasts::Toasts::shown(window, cx)
 }
 
 impl Overlays for Window {
     fn toast(&mut self, toast: Toast, cx: &mut App) {
-        self.push_notification(toast.0, cx);
+        toasts::Toasts::push(toast, self, cx);
     }
 
     fn open_dialog(

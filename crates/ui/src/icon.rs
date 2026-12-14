@@ -107,6 +107,7 @@ icons! {
         ChevronRight => "chevron-right",
         ChevronUp => "chevron-up",
         CircleCheck => "circle-check",
+        CircleX => "circle-x",
         Close => "close",
         Copy => "copy",
         Delete => "delete",

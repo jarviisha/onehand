@@ -56,8 +56,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Most failure toasts give their way out in words.** Only opening a local shell, opening a
   document, exporting a conversation and restarting a host's service offer *Try again*; a
   document too large or not text offers one that fails the same way.
-- **A toast that waits on its button cannot be reached from the keyboard**: its button and close
-  mark take no tab stop.
+- **A toast's close mark takes no tab stop**: it shows only under the pointer.
 - **An icon button's spinner shows the moment its work starts**; a worded button draws none and
   refuses at once.
 - **A waiting line that showed and then left the screen with its view shows at once** if that view

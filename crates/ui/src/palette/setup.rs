@@ -203,6 +203,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
     } {
         ring: hsl(0., 0., 45.1), hsl(0., 0., 63.9);
         info: hsl(187.9, 85.7, 53.3), hsl(188.7, 94.5, 42.7);
+        success: hsl(141.9, 69.2, 58.), hsl(142.1, 70.6, 45.3);
         warning: hsl(47.9, 95.8, 53.1), hsl(45.4, 93.4, 47.5);
         danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
         red: hsl(0., 90.6, 70.8), hsl(0., 72.2, 50.6);

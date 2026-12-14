@@ -38,6 +38,8 @@ pub struct Palette {
     pub transparent: Hsla,
     pub link: Hsla,
     pub info: Hsla,
+    /// A long or background action finished well: a toast's mark.
+    pub success: Hsla,
     pub warning: Hsla,
     pub danger: Hsla,
     pub red: Hsla,
@@ -122,6 +124,7 @@ impl Palette {
             transparent: theme.transparent,
             link: theme.link,
             info: theme.info,
+            success: theme.success,
             warning: theme.warning,
             danger: theme.danger,
             red: theme.red,

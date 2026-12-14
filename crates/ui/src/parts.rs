@@ -408,7 +408,7 @@ pub trait OnLanded: ParentElement + Sized {
 #[cfg(any(test, feature = "test-support"))]
 impl<T: ParentElement> OnLanded for T {}
 
-mod ring;
+pub(crate) mod ring;
 pub use ring::progress_ring;
 
 #[cfg(test)]

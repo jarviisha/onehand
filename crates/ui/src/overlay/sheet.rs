@@ -21,7 +21,7 @@ pub struct Sheet {
     focus: FocusHandle,
     scope: SelectionScope,
     title: Option<AnyElement>,
-    size: gpui::DefiniteLength,
+    pub(super) size: gpui::DefiniteLength,
     children: Vec<AnyElement>,
 }
 

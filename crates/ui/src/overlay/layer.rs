@@ -75,6 +75,8 @@ struct SheetUp {
 pub(crate) struct Layer {
     dialogs: Vec<Up>,
     sheet: Option<SheetUp>,
+    /// How wide the sheet up was drawn, for the toasts to stand beside it.
+    sheet_width: Option<gpui::DefiniteLength>,
 }
 
 impl Layer {
@@ -82,6 +84,7 @@ impl Layer {
         Self {
             dialogs: Vec::new(),
             sheet: None,
+            sheet_width: None,
         }
     }
 
@@ -100,6 +103,13 @@ impl Layer {
 
     pub(super) fn has_sheet(window: &Window, cx: &App) -> bool {
         Self::of(window, cx).is_some_and(|layer| layer.read(cx).sheet.is_some())
+    }
+
+    /// How wide the sheet up was last drawn; none with no sheet up.
+    pub(super) fn sheet_width(window: &Window, cx: &App) -> Option<gpui::DefiniteLength> {
+        let layer = Self::of(window, cx)?;
+        let layer = layer.read(cx);
+        layer.sheet.as_ref().and(layer.sheet_width)
     }
 
     /// How many dialogs are up, for a dialog asking whether it is on top.
@@ -204,8 +214,10 @@ impl Render for Layer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sheet = self.sheet.as_ref().map(|up| {
             let sheet = Sheet::new(up.focus.clone(), up.scope);
-            (up.build)(sheet, window, cx).into_any_element()
+            (up.build)(sheet, window, cx)
         });
+        self.sheet_width = sheet.as_ref().map(|sheet| sheet.size);
+        let sheet = sheet.map(IntoElement::into_any_element);
         let dialogs = self.dialogs.iter().enumerate().map(|(ix, up)| {
             let dialog = Dialog::opened(up.focus.clone(), up.scope, ix, up.alert);
             (up.build)(dialog, window, cx).into_any_element()

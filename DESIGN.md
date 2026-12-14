@@ -330,7 +330,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - When: a part wraps information or several actions: a well, a box on a page (`card_box`), a
   card, the input surface and what is pinned or waiting on it, a popup, a floating panel, a
   dialog, a toast, a settings group, a region's box.
-- Then: `radius_lg`. The library's dialogs and toasts follow.
+- Then: `radius_lg`.
 - Checked by: test `corners_are_four_for_controls_and_six_for_containers`; review.
 
 #### T-13 Only a dot or a status mark is `rounded_full`

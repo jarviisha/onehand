@@ -136,21 +136,28 @@ fn eased(id: &ElementId, target: f32, window: &mut Window, cx: &mut App) -> f32 
 /// The move curve, CSS's `cubic-bezier(0.2, 0, 0, 1)`: quick out of the old
 /// value, settling into the new one. `done` runs 0 to 1.
 fn settle(done: f32) -> f32 {
+    cubic_bezier(0.2, 0., 0., 1.)(done)
+}
+
+/// CSS's `cubic-bezier(x1, y1, x2, y2)`, its time running 0 to 1.
+pub(crate) fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 {
     let bezier = |a: f32, b: f32, t: f32| {
         let u = 1. - t;
         3. * u * u * t * a + 3. * u * t * t * b + t * t * t
     };
-    // x rises with t, so halving finds the t at `done`.
-    let (mut low, mut high) = (0f32, 1f32);
-    for _ in 0..24 {
-        let mid = (low + high) / 2.;
-        if bezier(0.2, 0., mid) < done {
-            low = mid;
-        } else {
-            high = mid;
+    move |done| {
+        // x rises with t, so halving finds the t at `done`.
+        let (mut low, mut high) = (0f32, 1f32);
+        for _ in 0..24 {
+            let mid = (low + high) / 2.;
+            if bezier(x1, x2, mid) < done {
+                low = mid;
+            } else {
+                high = mid;
+            }
         }
+        bezier(y1, y2, (low + high) / 2.)
     }
-    bezier(0., 1., (low + high) / 2.)
 }
 
 /// The track in a fifth of `ink`, then the share filled clockwise from the

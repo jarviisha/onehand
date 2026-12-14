@@ -725,7 +725,7 @@ large or its list overfull. Each came from a fault seen in the app.
 #### S-12 A toast's kind is what it means
 
 - When: transient news is shown.
-- Then: `window.push_notification` with the UI crate's `toast` (`crate::toast` in the app,
+- Then: `window.toast` with the UI crate's `toast` (`crate::toast` in the app,
   which forms a failure and trims the period), one sentence, no trailing period: `error` when
   an action failed; `warning` when done only in part, or something now needs the person;
   `success` when a long or background action finished that the screen does not show; `info`
