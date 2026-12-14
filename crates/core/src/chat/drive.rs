@@ -824,6 +824,7 @@ pub use host::HostLink;
 mod life;
 pub use life::{Closing, Restarting};
 mod settings;
+mod switch;
 mod telling;
 mod titles;
 

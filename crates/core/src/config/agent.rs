@@ -59,6 +59,10 @@ pub struct PresetInfo {
     /// The variable that points this agent at one account's directory, which
     /// a login must be run under to log that account in.
     pub account_var: &'static str,
+    /// Where the agent keeps its sessions: the account directory's default
+    /// under the home directory, and the folder inside it. `None` where
+    /// onehand does not know, so no entry of it resumes another's session.
+    pub history: Option<(&'static str, &'static str)>,
     /// The agent's own modes each permission level puts it in, and how its
     /// plan is switched.
     pub native: Native,
@@ -143,6 +147,7 @@ static CLAUDE_CODE: PresetInfo = PresetInfo {
     install: "npm install -g @anthropic-ai/claude-code",
     login: "claude auth login",
     account_var: "CLAUDE_CONFIG_DIR",
+    history: Some((".claude", "projects")),
     native: Native {
         manual: "default",
         allow_edits: Some("acceptEdits"),
@@ -169,6 +174,7 @@ static CODEX: PresetInfo = PresetInfo {
     install: "npm install -g @openai/codex",
     login: "codex login",
     account_var: "CODEX_HOME",
+    history: Some((".codex", "sessions")),
     native: Native {
         manual: "read-only",
         allow_edits: Some("workspace-write"),
@@ -218,6 +224,7 @@ static COPILOT: PresetInfo = PresetInfo {
     install: "npm install -g @github/copilot",
     login: "copilot login",
     account_var: "COPILOT_HOME",
+    history: None,
     // No mode of its own allows edits alone or reviews by itself: those
     // levels put it in its asking mode and onehand answers its cards.
     native: Native {
@@ -433,6 +440,20 @@ impl AgentSpec {
             Some(PresetId::Known(preset)) => Some(preset),
             Some(PresetId::Unknown(_)) | None => None,
         }
+    }
+
+    /// The folder this entry's agent keeps its sessions in, under `home`
+    /// unless its environment names the account's directory. Not resolved
+    /// further: two entries share a store when the real paths agree.
+    pub fn session_store(&self, home: &Path) -> Option<PathBuf> {
+        let info = self.preset()?.info();
+        let (default, sub) = info.history?;
+        let account = self
+            .env
+            .get(info.account_var)
+            .map(|dir| PathBuf::from(home_expanded(dir)))
+            .unwrap_or_else(|| home.join(default));
+        Some(account.join(sub))
     }
 
     /// The id of a preset this build does not know, when the entry names one.
