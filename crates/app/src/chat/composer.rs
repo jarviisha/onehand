@@ -191,6 +191,9 @@ pub struct Composer {
     /// What the composer last put in the box itself, so the box changing to
     /// it is not read as typing.
     written: Option<String>,
+    /// Counts the drafts the box has held: one per draft set aside or put
+    /// back.
+    drafts: u64,
     /// The open picker, if any.
     overlay: Option<Overlay>,
     /// Row highlighted in the popup. Reset whenever the trigger changes so a
@@ -289,6 +292,7 @@ impl Composer {
             state,
             trigger: None,
             written: None,
+            drafts: 0,
             overlay: None,
             selected: 0,
             opened_rows: None,
@@ -339,12 +343,19 @@ impl Composer {
     /// The popup and its selection go too, via [`Self::clear`]: a candidate list
     /// is computed against one session's files and commands, so carrying it to
     /// the next one would offer paths that are not there.
+    /// Which draft the box holds and its words: a draft set aside or put
+    /// back is another, whatever its words.
+    pub fn mark(&self, cx: &App) -> (u64, String) {
+        (self.drafts, self.text(cx))
+    }
+
     pub fn take_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Draft {
         let draft = Draft {
             text: self.text(cx),
             attachments: self.attachments.clone(),
         };
         self.clear(window, cx);
+        self.drafts += 1;
         draft
     }
 
@@ -357,6 +368,7 @@ impl Composer {
         self.state.set_cursor(end.0, end.1, window, cx);
         self.wrote(cx);
         self.attachments = draft.attachments;
+        self.drafts += 1;
         cx.notify();
     }
 

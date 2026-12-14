@@ -109,17 +109,21 @@ pub struct SwitchWrite {
 /// **The metadata is the commit.** A crash after it and before the line
 /// leaves a record the read rebuilds the divider from; a crash before it
 /// leaves the conversation as if no switch happened.
-pub fn commit_switch(write: &SwitchWrite) -> std::io::Result<()> {
+/// Whether the divider's line landed too.
+pub fn commit_switch(write: &SwitchWrite) -> std::io::Result<bool> {
     let lock = writer_for(&write.dir);
     let mut landed = lock.lock().unwrap_or_else(|e| e.into_inner());
     std::fs::create_dir_all(&write.dir)?;
     write_meta(&write.dir, &write.meta, false)?;
     landed.meta = landed.meta.max(write.meta.read_at);
     // Committed: a line that does not land is rebuilt from the record.
-    if let Err(e) = append_line(&write.dir, &write.line) {
-        eprintln!("onehand: the switch's divider was not written: {e}");
+    match append_line(&write.dir, &write.line) {
+        Ok(()) => Ok(true),
+        Err(e) => {
+            eprintln!("onehand: the switch's divider was not written: {e}");
+            Ok(false)
+        }
     }
-    Ok(())
 }
 
 /// Add `line` to the end of `dir`'s `items.jsonl`, on a line of its own.

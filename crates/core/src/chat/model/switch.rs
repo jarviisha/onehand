@@ -133,13 +133,15 @@ impl Chat {
         native: Option<&'static crate::config::Native>,
         login_hint: Option<String>,
         handoff_owed: bool,
+        line: bool,
     ) {
         self.rebind(&note.to, native, login_hint);
         // The commit wrote the divider's line; with nothing else unwritten,
-        // the mark takes it in, or the next save would write it again.
+        // the mark takes it in, or the next save would write it again. A
+        // line the commit could not write goes with that save.
         let whole = self.persisted == self.history.len() + self.items.len();
         self.items.push(ChatItem::Switched(note.clone()));
-        if whole {
+        if whole && line {
             self.persisted += 1;
         }
         self.switched = Some(note);

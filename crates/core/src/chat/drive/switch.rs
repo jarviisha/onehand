@@ -307,12 +307,12 @@ impl SessionDrive {
         match self.chat.switch_write(note, owed, &to, current) {
             Some(write) => vec![Effect::CommitSwitch(Box::new(write))],
             // A conversation with nowhere to write commits at once.
-            None => self.committed(Ok(()), now),
+            None => self.committed(Ok(true), now),
         }
     }
 
     /// The commit answered.
-    pub(super) fn committed(&mut self, result: Result<(), String>, now: Now) -> Vec<Effect> {
+    pub(super) fn committed(&mut self, result: Result<bool, String>, now: Now) -> Vec<Effect> {
         let Some(Phase {
             ask,
             step:
@@ -327,24 +327,25 @@ impl SessionDrive {
         else {
             return Vec::new();
         };
-        // A name given meanwhile goes once the chat names the agent the
+        // What was held meanwhile goes once the chat names the agent the
         // disk has.
         let renamed = self.title_held.take();
-        if let Err(why) = result {
-            let mut fx = vec![Effect::Disconnect];
-            fx.extend(self.roll_back_from(&ask, format!("the switch could not be saved: {why}")));
-            fx.extend(
-                renamed
-                    .map(|before| self.save_title(before))
-                    .into_iter()
-                    .flatten(),
-            );
-            return fx;
-        }
+        let resave = std::mem::take(&mut self.meta_held);
+        let line = match result {
+            Ok(line) => line,
+            Err(why) => {
+                let mut fx = vec![Effect::Disconnect];
+                fx.extend(
+                    self.roll_back_from(&ask, format!("the switch could not be saved: {why}")),
+                );
+                fx.extend(self.held_writes(renamed, resave));
+                return fx;
+            }
+        };
         let native = ask.to.preset().map(|preset| &preset.info().native);
         let kind = note.kind;
         self.chat
-            .adopt_switch(note, native, ask.to.login_hint(), owed);
+            .adopt_switch(note, native, ask.to.login_hint(), owed, line);
         // A file written for an earlier hand-off is not this one's.
         self.carry = Carry::Idle;
         let mut fx = vec![Effect::Signal(Signal::Switched {
@@ -357,13 +358,22 @@ impl SessionDrive {
         if ended {
             fx.extend(self.handle(Input::StreamEnded, now));
         }
-        fx.extend(
-            renamed
-                .map(|before| self.save_title(before))
-                .into_iter()
-                .flatten(),
-        );
+        fx.extend(self.held_writes(renamed, resave));
         fx.extend(self.end_batch());
+        fx
+    }
+
+    /// What waited for the commit: the name given meanwhile, the settings
+    /// changed meanwhile.
+    fn held_writes(&mut self, renamed: Option<(u64, Option<String>)>, resave: bool) -> Vec<Effect> {
+        let mut fx = match renamed {
+            Some((change, title)) => self.write_title(change, title),
+            None => Vec::new(),
+        };
+        // A name's write carries the settings too.
+        if resave && fx.is_empty() {
+            fx.extend(self.save_meta());
+        }
         fx
     }
 
@@ -439,12 +449,14 @@ impl SessionDrive {
             Carry::InHand(file) => Ok(Some(self.lead_in(text, file))),
             // Read off the disk, it would miss what a save on its way holds
             // (a fallback's divider): the words wait, for a moment.
+            // One that failed is asked again, by the prompt that needs it.
             Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) if self.divider_saving => {
                 let why = crate::chat::model::SubmitBlock::Waiting(SAVING.to_string());
-                Err((
-                    super::Intake::Refused(super::Refusal::Blocked(why)),
-                    Vec::new(),
-                ))
+                let again = match self.saving {
+                    0 => self.save().into_iter().collect(),
+                    _ => Vec::new(),
+                };
+                Err((super::Intake::Refused(super::Refusal::Blocked(why)), again))
             }
             Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) => {
                 let token = self.mint();

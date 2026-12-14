@@ -43,16 +43,23 @@ impl SessionDrive {
         self.chat.custom_title = given;
     }
 
-    pub(super) fn save_title(&mut self, before: Option<String>) -> Vec<Effect> {
-        if self.committing() {
-            self.title_held.get_or_insert(before);
-            return Vec::new();
-        }
+    fn save_title(&mut self, before: Option<String>) -> Vec<Effect> {
         let title = self.chat.custom_title.clone();
         let change = self
             .title
             .get_or_insert_with(|| Saving::new(before))
             .change(title.clone());
+        // Counted now, so an earlier name failing meanwhile is not the
+        // newest; written once a switch's commit is in, never over it.
+        if self.committing() {
+            self.title_held = Some((change, title));
+            return Vec::new();
+        }
+        self.write_title(change, title)
+    }
+
+    /// The name `title`, as change `change`, written with the settings.
+    pub(super) fn write_title(&mut self, change: u64, title: Option<String>) -> Vec<Effect> {
         self.chat
             .flush_meta()
             .map(|write| Effect::SaveTitle {

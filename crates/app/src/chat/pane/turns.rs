@@ -126,6 +126,8 @@ impl ChatPane {
         let (kept, folder) = (chat.conversation_dir(), chat.root.clone());
         // Held weakly: a session closed or restarted meanwhile is let go of,
         // and its words are never sent to it.
+        // The draft it was written for, not words alike in another's.
+        let mark = (composer.read(cx).mark(cx).0, text);
         let (session, composer) = (session.downgrade(), composer.downgrade());
         window
             .spawn(cx, async move |cx| {
@@ -144,7 +146,7 @@ impl ChatPane {
                     else {
                         return;
                     };
-                    let still = composer.read(cx).text(cx) == text;
+                    let still = composer.read(cx).mark(cx) == mark;
                     let again = session.update(cx, |session, cx| {
                         session.handoff_written(token, result, still, cx)
                     });

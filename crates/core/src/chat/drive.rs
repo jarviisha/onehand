@@ -289,7 +289,8 @@ pub enum Input {
     /// read.
     Shown,
     /// A [`Effect::CommitSwitch`] landed, or why not.
-    SwitchCommitted { result: Result<(), String> },
+    /// `Ok(false)` when the metadata landed and the divider's line did not.
+    SwitchCommitted { result: Result<bool, String> },
     /// The hand-off written for `token`, where, or why not.
     HandoffWritten {
         token: u64,
@@ -357,9 +358,12 @@ pub struct SessionDrive {
     switch: Option<switch::Phase>,
     /// How far the hand-off the session owes has gone.
     carry: switch::Carry,
-    /// A rename made while a switch's commit is written, by the name it had
-    /// before: written once the commit is in, never over it.
-    title_held: Option<Option<String>>,
+    /// A rename made while a switch's commit is written, by its change and
+    /// name: written once the commit is in, never over it.
+    title_held: Option<(u64, Option<String>)>,
+    /// The conversation's settings changed while a switch's commit is
+    /// written: saved once it is in.
+    meta_held: bool,
     /// A fallback's divider is in a save not answered yet.
     divider_saving: bool,
 }
@@ -402,6 +406,7 @@ impl SessionDrive {
             switch: None,
             carry: switch::Carry::Idle,
             title_held: None,
+            meta_held: false,
             divider_saving: false,
         }
     }
@@ -801,7 +806,8 @@ impl SessionDrive {
             Input::Saved { write, result } => {
                 let mut fx = self.saved(&write, result.clone());
                 fx.extend(self.switch_saved(&result));
-                self.divider_saving &= self.saving > 0;
+                // Only a divider on disk lets the hand-off be read.
+                self.divider_saving &= self.saving > 0 || result.is_err();
                 fx
             }
             Input::Elapsed { token } => self.elapsed(token),
@@ -851,6 +857,11 @@ impl SessionDrive {
     /// Write the conversation's name and settings alone: a rename, which can
     /// come mid-turn, when a line written would be a step not yet finished.
     pub fn save_meta(&mut self) -> Vec<Effect> {
+        // The agent before must never land over the switch's commit.
+        if self.committing() {
+            self.meta_held = true;
+            return Vec::new();
+        }
         let Some(write) = self.chat.flush_meta() else {
             return Vec::new();
         };

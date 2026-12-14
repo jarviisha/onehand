@@ -1299,7 +1299,7 @@ fn a_switch_commit_writes_meta_then_line() {
     let write = chat
         .switch_write(note(1, SwitchKind::Handoff), true, "Codex", None)
         .unwrap();
-    commit_switch(&write).unwrap();
+    assert!(commit_switch(&write).unwrap(), "the line landed");
 
     let dir = conv_dir(&store, "a");
     let meta = meta_at(&dir).unwrap();
@@ -1327,7 +1327,8 @@ fn a_switch_is_committed_once_its_meta_lands() {
     let write = chat
         .switch_write(note(1, SwitchKind::Handoff), true, "Codex", None)
         .unwrap();
-    commit_switch(&write).expect("committed with its meta");
+    let line = commit_switch(&write).expect("committed with its meta");
+    assert!(!line, "its line did not land");
     assert_eq!(meta_at(&dir).unwrap().switched.map(|s| s.n), Some(1));
     let _ = std::fs::remove_dir_all(&store);
 }

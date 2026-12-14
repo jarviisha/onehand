@@ -324,6 +324,34 @@ mod lifecycle {
         cx.run_until_parked();
     }
 
+    /// Another session's draft of the same words is not the draft a hand-off
+    /// was written for: its mark changes as the pane moves between them.
+    #[gpui::test]
+    fn another_sessions_same_words_are_not_the_handoffs_draft(cx: &mut TestAppContext) {
+        use onehand_core::workspace::drive::StartsOn;
+        let (pane, cx) = pane(cx);
+        let show_and_type = |uid, cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                pane.update(cx, |pane, cx| {
+                    let (root, starts) = (PathBuf::from("/tmp"), StartsOn::Fresh);
+                    pane.show(uid, root, None, &nowhere(), starts, window, cx);
+                    pane.composer.update(cx, |composer, cx| {
+                        if composer.text(cx).is_empty() {
+                            composer.state.set_value("go", window, cx);
+                        }
+                    });
+                })
+            });
+            cx.run_until_parked();
+            pane.read_with(cx, |pane, cx| pane.composer.read(cx).mark(cx))
+        };
+        show_and_type(2, cx);
+        let written_for = show_and_type(1, cx);
+        let now = show_and_type(2, cx);
+        assert_eq!(now.1, written_for.1, "the same words");
+        assert_ne!(now, written_for, "yet another session's draft");
+    }
+
     fn unseen(pane: &Entity<ChatPane>, uid: u64, cx: &mut VisualTestContext) -> bool {
         pane.read_with(cx, |pane, cx| {
             pane.session_of(uid)

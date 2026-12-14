@@ -147,7 +147,7 @@ fn a_compatible_switch_resumes_and_commits() {
     assert_eq!(labels(&fx), [r#"connect Claude B Reload("s1")"#]);
     let fx = apply(&mut drive, connected_event(true));
     assert_eq!(labels(&fx), ["commit Some(Resume) owed=false"]);
-    let fx = drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
     assert_eq!(labels(&fx), ["switched Claude B Resume"]);
     assert_eq!(drive.agent, "Claude B");
     assert!(matches!(drive.items.last(), Some(ChatItem::Switched(_))));
@@ -251,7 +251,7 @@ fn events_before_commit_never_reach_the_conversation() {
     apply(&mut drive, AcpEvent::SessionId("t1".into()));
     apply(&mut drive, connected_event(false));
     assert_eq!(drive.session_id.as_deref(), Some("s1"));
-    drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
     assert_eq!(drive.session_id.as_deref(), Some("t1"));
     assert_eq!(drive.conversation_dir().unwrap().file_name().unwrap(), "s1");
 }
@@ -684,7 +684,7 @@ fn a_compatible_switch_keeps_an_owed_debt() {
     started(&mut drive, compatible());
     let fx = apply(&mut drive, connected_event(true));
     assert_eq!(labels(&fx), ["commit Some(Resume) owed=true"]);
-    drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
     assert!(drive.handoff_owed);
 }
 
@@ -709,7 +709,7 @@ fn carrying_on_waits_for_the_handoff() {
         .iter()
         .any(|label| label.starts_with("connect Codex")));
     apply(&mut drive, connected_event(false));
-    drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
     assert!(drive.handoff_owed);
     let owed = Intake::Refused(Refusal::Blocked(SubmitBlock::HandoffOwed));
     let (intake, fx) = drive.continue_after_limit(now());
@@ -758,7 +758,7 @@ fn a_rename_during_the_commit_is_written_after_it() {
             .any(|effect| matches!(effect, Effect::SaveTitle { .. })),
         "nothing written over the commit"
     );
-    let fx = drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
     let agent = fx.iter().find_map(|effect| match effect {
         Effect::SaveTitle { write, .. } => Some(write.meta.agent.clone()),
         _ => None,
@@ -804,4 +804,95 @@ fn a_switch_asked_of_an_agent_gone_is_refused() {
     let (switching, fx) = drive.switch(stale, now());
     assert_eq!(switching, Switching::Refused(SwitchRefusal::Stale));
     assert!(fx.is_empty());
+}
+
+/// A commit whose divider line did not follow its metadata leaves the line
+/// to the next save, so it stands in order on disk.
+#[test]
+fn a_divider_the_commit_could_not_write_goes_with_the_next_save() {
+    let mut drive = session();
+    started(&mut drive, to_codex());
+    apply(&mut drive, connected_event(false));
+    drive.handle(Input::SwitchCommitted { result: Ok(false) }, now());
+    let lines = (drive.chat.flush()).map_or_else(Vec::new, |write| write.lines.clone());
+    assert!(
+        lines.iter().any(|line| line.contains(r#""t":"switched""#)),
+        "{lines:?}"
+    );
+}
+
+/// Settings written during the commit (a level, the plan switch) wait for
+/// it, so the agent before never lands over the switch.
+#[test]
+fn a_meta_write_during_the_commit_waits_for_it() {
+    let mut drive = session();
+    started(&mut drive, to_codex());
+    apply(&mut drive, connected_event(false));
+    assert!(
+        drive.save_meta().is_empty(),
+        "nothing written over the commit"
+    );
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
+    let agent = fx.iter().find_map(|effect| match effect {
+        Effect::Save(write) => Some(write.meta.agent.clone()),
+        _ => None,
+    });
+    assert_eq!(agent.as_deref(), Some(codex().name.as_str()));
+}
+
+/// A rename held for the commit is the newest: an earlier one failing
+/// meanwhile does not put the name before it back.
+#[test]
+fn a_held_rename_outlives_an_earlier_ones_failure() {
+    let (mut drive, store) = fell_back("held-rename");
+    let (_, fx) = drive.rename("First");
+    let (change, title) = fx
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::SaveTitle { change, title, .. } => Some((*change, title.clone())),
+            _ => None,
+        })
+        .expect("the first name written");
+    let (_, fx) = drive.switch(to_codex(), now());
+    if fx.iter().any(|effect| matches!(effect, Effect::Save(_))) {
+        answer_save(&mut drive, fx, Ok(()));
+    }
+    apply(&mut drive, connected_event(false));
+    drive.rename("Second");
+    drive.handle(
+        Input::TitleSaved {
+            change,
+            title,
+            result: Err("disk full".into()),
+        },
+        now(),
+    );
+    assert_eq!(drive.custom_title.as_deref(), Some("Second"));
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(true) }, now());
+    let written = fx.iter().find_map(|effect| match effect {
+        Effect::SaveTitle { title, .. } => Some(title.clone()),
+        _ => None,
+    });
+    assert_eq!(written, Some(Some("Second".to_string())));
+    let _ = std::fs::remove_dir_all(store);
+}
+
+/// A fallback's divider that failed to save still holds the hand-off back:
+/// the prompt asks the save again, and goes once it is in.
+#[test]
+fn a_failed_dividers_save_is_asked_again_before_the_handoff() {
+    let store = temp("divider-failed");
+    let (mut drive, fx) = reopened(&store, kept(&store), false);
+    answer_save(&mut drive, fx, Err("disk full".into()));
+    let (intake, again) = person(&mut drive, "go");
+    assert!(
+        matches!(
+            intake,
+            Intake::Refused(Refusal::Blocked(SubmitBlock::Waiting(_)))
+        ),
+        "{intake:?}"
+    );
+    answer_save(&mut drive, again, Ok(()));
+    assert_eq!(person(&mut drive, "go").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
 }
