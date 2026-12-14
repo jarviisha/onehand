@@ -324,32 +324,42 @@ mod lifecycle {
         cx.run_until_parked();
     }
 
-    /// Another session's draft of the same words is not the draft a hand-off
-    /// was written for: its mark changes as the pane moves between them.
+    /// A hand-off written for one draft is not sent from another session's
+    /// draft of the same words, which the pane put back meanwhile.
     #[gpui::test]
-    fn another_sessions_same_words_are_not_the_handoffs_draft(cx: &mut TestAppContext) {
-        use onehand_core::workspace::drive::StartsOn;
+    fn a_handoff_is_not_sent_from_another_sessions_same_words(cx: &mut TestAppContext) {
+        use crate::chat::session::tests::carrier::{driven, up};
+        use onehand_core::chat::drive::{Code, Origin};
+        use onehand_core::chat::{Chat, ChatItem, UserMsg};
         let (pane, cx) = pane(cx);
-        let show_and_type = |uid, cx: &mut VisualTestContext| {
-            cx.update(|window, cx| {
-                pane.update(cx, |pane, cx| {
-                    let (root, starts) = (PathBuf::from("/tmp"), StartsOn::Fresh);
-                    pane.show(uid, root, None, &nowhere(), starts, window, cx);
-                    pane.composer.update(cx, |composer, cx| {
-                        if composer.text(cx).is_empty() {
-                            composer.state.set_value("go", window, cx);
-                        }
-                    });
-                })
-            });
-            cx.run_until_parked();
-            pane.read_with(cx, |pane, cx| pane.composer.read(cx).mark(cx))
-        };
-        show_and_type(2, cx);
-        let written_for = show_and_type(1, cx);
-        let now = show_and_type(2, cx);
-        assert_eq!(now.1, written_for.1, "the same words");
-        assert_ne!(now, written_for, "yet another session's draft");
+        let mut chat = Chat::new(1, PathBuf::from("/repo"), "agent".into(), None, None);
+        chat.history
+            .push(ChatItem::User(UserMsg::text("earlier".to_string())));
+        let (session, mut tx, _) = driven(cx, chat);
+        let _rx = up(&mut tx);
+        cx.run_until_parked();
+        let token = session.update(cx, |s, cx| {
+            let prompted = s.prompt("go", &[], Origin::Person, Code::Here, cx);
+            prompted.write_handoff.expect("a hand-off to write")
+        });
+        let composer = pane.read_with(cx, |pane, _| pane.composer.clone());
+        let mark = cx.update(|window, cx| {
+            composer.update(cx, |composer, cx| {
+                composer.state.set_value("go", window, cx);
+                let mark = composer.mark(cx);
+                // Another session shown, its draft the same words.
+                let other = composer.take_draft(window, cx);
+                composer.restore_draft(other, window, cx);
+                mark
+            })
+        });
+        cx.update(|window, cx| {
+            let written = Ok(PathBuf::from("/repo/a.md"));
+            ChatPane::handoff_written(&session, &composer, &mark, token, written, window, cx);
+        });
+        cx.run_until_parked();
+        let text = composer.read_with(cx, |composer, cx| composer.text(cx));
+        assert_eq!(text, "go", "the other session's draft is left alone");
     }
 
     fn unseen(pane: &Entity<ChatPane>, uid: u64, cx: &mut VisualTestContext) -> bool {

@@ -445,18 +445,25 @@ impl SessionDrive {
         if !open {
             return Ok(None);
         }
+        let waits = |again: Vec<Effect>| {
+            let why = crate::chat::model::SubmitBlock::Waiting(SAVING.to_string());
+            Err((super::Intake::Refused(super::Refusal::Blocked(why)), again))
+        };
+        // A divider whose save failed is asked again, by the prompt that
+        // needs it; with nothing left to save, it is on disk.
+        let read_off_disk = !matches!(self.carry, Carry::InHand(_));
+        if read_off_disk && self.divider_saving && self.saving == 0 {
+            match self.save() {
+                Some(save) => return waits(vec![save]),
+                None => self.divider_saving = false,
+            }
+        }
         match &self.carry {
             Carry::InHand(file) => Ok(Some(self.lead_in(text, file))),
             // Read off the disk, it would miss what a save on its way holds
             // (a fallback's divider): the words wait, for a moment.
-            // One that failed is asked again, by the prompt that needs it.
             Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) if self.divider_saving => {
-                let why = crate::chat::model::SubmitBlock::Waiting(SAVING.to_string());
-                let again = match self.saving {
-                    0 => self.save().into_iter().collect(),
-                    _ => Vec::new(),
-                };
-                Err((super::Intake::Refused(super::Refusal::Blocked(why)), again))
+                waits(Vec::new())
             }
             Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) => {
                 let token = self.mint();
@@ -541,14 +548,18 @@ impl SessionDrive {
 
     /// The agent opened a session of its own: over a conversation it does
     /// not hold, outside a switch or a fork, it is owed that conversation.
+    /// One owed already (a restart) still has what is unsaved, its divider
+    /// perhaps, saved before the hand-off is read off the disk.
     pub(super) fn opened_fresh(&mut self, forking: bool) -> Option<Effect> {
         // On screen or loaded: a live session keeps its own in `items`.
         let held = !self.chat.history.is_empty()
             || (self.chat.items.iter()).any(|item| matches!(item, ChatItem::User(_)));
-        if forking || !held || self.chat.handoff_owed {
+        if forking || !held {
             return None;
         }
-        self.chat.owe_handoff();
+        if !self.chat.handoff_owed {
+            self.chat.owe_handoff();
+        }
         let save = self.save();
         self.divider_saving = save.is_some();
         save

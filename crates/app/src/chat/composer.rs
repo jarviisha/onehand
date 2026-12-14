@@ -338,17 +338,17 @@ impl Composer {
         self.attachments.clear();
     }
 
-    /// Lift out what is unsent and leave the composer empty.
-    ///
-    /// The popup and its selection go too, via [`Self::clear`]: a candidate list
-    /// is computed against one session's files and commands, so carrying it to
-    /// the next one would offer paths that are not there.
     /// Which draft the box holds and its words: a draft set aside or put
     /// back is another, whatever its words.
     pub fn mark(&self, cx: &App) -> (u64, String) {
         (self.drafts, self.text(cx))
     }
 
+    /// Lift out what is unsent and leave the composer empty.
+    ///
+    /// The popup and its selection go too, via [`Self::clear`]: a candidate list
+    /// is computed against one session's files and commands, so carrying it to
+    /// the next one would offer paths that are not there.
     pub fn take_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Draft {
         let draft = Draft {
             text: self.text(cx),

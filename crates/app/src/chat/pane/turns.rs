@@ -146,16 +146,30 @@ impl ChatPane {
                     else {
                         return;
                     };
-                    let still = composer.read(cx).mark(cx) == mark;
-                    let again = session.update(cx, |session, cx| {
-                        session.handoff_written(token, result, still, cx)
-                    });
-                    if again {
-                        Self::submit_from(&session, &composer, window, cx);
-                    }
+                    Self::handoff_written(&session, &composer, &mark, token, result, window, cx);
                 });
             })
             .detach();
+    }
+
+    /// Tell the session its hand-off was written, and send the draft it was
+    /// written for again when the composer still holds that draft, `mark`.
+    pub(super) fn handoff_written(
+        session: &Entity<ChatSession>,
+        composer: &Entity<Composer>,
+        mark: &(u64, String),
+        token: u64,
+        result: Result<std::path::PathBuf, String>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let still = &composer.read(cx).mark(cx) == mark;
+        let again = session.update(cx, |session, cx| {
+            session.handoff_written(token, result, still, cx)
+        });
+        if again {
+            Self::submit_from(session, composer, window, cx);
+        }
     }
 
     /// Put the queued prompt back in the composer.

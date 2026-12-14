@@ -807,14 +807,18 @@ fn a_switch_asked_of_an_agent_gone_is_refused() {
 }
 
 /// A commit whose divider line did not follow its metadata leaves the line
-/// to the next save, so it stands in order on disk.
+/// to the save the target's opening asks, so it stands in order on disk.
 #[test]
 fn a_divider_the_commit_could_not_write_goes_with_the_next_save() {
     let mut drive = session();
     started(&mut drive, to_codex());
     apply(&mut drive, connected_event(false));
-    drive.handle(Input::SwitchCommitted { result: Ok(false) }, now());
-    let lines = (drive.chat.flush()).map_or_else(Vec::new, |write| write.lines.clone());
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(false) }, now());
+    let saved = fx.iter().find_map(|effect| match effect {
+        Effect::Save(write) => Some(write.lines.clone()),
+        _ => None,
+    });
+    let lines = saved.unwrap_or_default();
     assert!(
         lines.iter().any(|line| line.contains(r#""t":"switched""#)),
         "{lines:?}"
@@ -894,5 +898,41 @@ fn a_failed_dividers_save_is_asked_again_before_the_handoff() {
     );
     answer_save(&mut drive, again, Ok(()));
     assert_eq!(person(&mut drive, "go").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+/// A settings write failing after the divider landed leaves nothing to wait
+/// for: the hand-off goes, rather than the prompt waiting on no save.
+#[test]
+fn a_failed_meta_write_after_the_divider_lets_the_handoff_go() {
+    let store = temp("divider-then-meta");
+    let (mut drive, divider) = reopened(&store, kept(&store), false);
+    let meta = drive.save_meta();
+    answer_save(&mut drive, divider, Ok(()));
+    answer_save(&mut drive, meta, Err("disk full".into()));
+    assert_eq!(person(&mut drive, "go").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+/// A restart after the divider's save failed still saves it before the
+/// hand-off is read off the disk.
+#[test]
+fn a_restart_keeps_the_wait_for_a_failed_divider() {
+    let store = temp("divider-restart");
+    let (mut drive, fx) = reopened(&store, kept(&store), false);
+    answer_save(&mut drive, fx, Err("disk full".into()));
+    let snapshot = drive.take_snapshot(now()).expect("a conversation");
+    drop(drive);
+    let (mut next, fx) = reopened(&store, snapshot, false);
+    let (intake, _) = person(&mut next, "go");
+    assert!(
+        matches!(
+            intake,
+            Intake::Refused(Refusal::Blocked(SubmitBlock::Waiting(_)))
+        ),
+        "{intake:?}"
+    );
+    answer_save(&mut next, fx, Ok(()));
+    assert_eq!(person(&mut next, "go").0, Intake::HandoffFirst);
     let _ = std::fs::remove_dir_all(store);
 }

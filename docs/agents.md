@@ -130,7 +130,7 @@ The old adapter is let go of first: a running turn is lost, its working cards se
 interrupted, and everything unsaved is saved before the target starts. The same preset keeping
 its sessions in the same place loads the session, its replay unheard; any other target starts
 fresh and is owed a hand-off. The next person's prompt carries it, the transcript written to a
-file of its own beside the conversation; Retry and Continue are refused until then, and a failed
+file of its own under the project's `.onehand/continued/` (git-ignored); Retry and Continue are refused until then, and a failed
 write keeps it owed.
 
 The switch is committed once the conversation's meta lands; a rename or settings change meanwhile
