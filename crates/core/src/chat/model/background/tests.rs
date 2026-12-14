@@ -864,3 +864,12 @@ fn told(chat: &mut Chat) {
         at: std::time::Instant::now(),
     });
 }
+
+#[test]
+fn only_a_rejected_limit_offers_another_agent() {
+    let mut chat = Chat::default();
+    chat.apply(limit(Some("five_hour"), Some(0.99), LimitStatus::Warning));
+    assert!(!chat.limit_rejected(), "nearly out is not out");
+    chat.apply(limit(Some("seven_day"), None, LimitStatus::Rejected));
+    assert!(chat.limit_rejected());
+}

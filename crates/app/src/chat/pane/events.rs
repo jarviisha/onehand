@@ -231,6 +231,14 @@ pub enum ChatPaneEvent {
     SwitchRefused(String),
     /// A rename's write failed, its name put back: why.
     RenameFailed(String),
+    /// The earlier conversation could not be written out for the agent: why.
+    /// The prompt stays where it was written.
+    HandoffFailed(String),
+    /// Switch session `uid` to the agent entry named `to`, asked for in it.
+    SwitchAgent {
+        uid: u64,
+        to: String,
+    },
     /// Session `uid` runs on the entry `spec` now: its row follows.
     AgentSwitched {
         uid: u64,

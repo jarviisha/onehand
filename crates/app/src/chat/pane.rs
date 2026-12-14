@@ -50,6 +50,7 @@ mod runs;
 mod sessions;
 mod step_strip;
 mod switch;
+pub(in crate::chat) use switch::agent_rows;
 mod titles;
 mod turns;
 mod unshown;

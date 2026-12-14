@@ -910,6 +910,23 @@ pub struct SwitchNote {
     pub anchor: usize,
 }
 
+impl SwitchNote {
+    /// The divider's line: who the conversation went to, and, for a
+    /// hand-off, that the next prompt carries it.
+    pub fn said(&self) -> String {
+        const CARRIES: &str = "the next prompt hands it the conversation";
+        match self.kind {
+            SwitchKind::Resume => format!("Switched from {} to {}", self.from, self.to),
+            SwitchKind::Handoff if self.from == self.to => {
+                format!("{} could not reopen its session; {CARRIES}", self.to)
+            }
+            SwitchKind::Handoff => {
+                format!("Switched from {} to {}; {CARRIES}", self.from, self.to)
+            }
+        }
+    }
+}
+
 /// How loudly a notice draws.
 ///
 /// The distinction is the model's rather than the renderer's because the

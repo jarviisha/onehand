@@ -210,3 +210,26 @@ fn settle_interrupted_lets_everything_be_saved() {
 
     assert_eq!(chat.saveable_len(), chat.history.len() + chat.items.len());
 }
+
+#[test]
+fn a_divider_says_how_the_conversation_carried_over() {
+    let note = |from: &str, to: &str, kind| SwitchNote {
+        n: 1,
+        from: from.into(),
+        to: to.into(),
+        kind,
+        anchor: 0,
+    };
+    assert_eq!(
+        note("Claude A", "Claude B", SwitchKind::Resume).said(),
+        "Switched from Claude A to Claude B"
+    );
+    assert_eq!(
+        note("Claude A", "Codex", SwitchKind::Handoff).said(),
+        "Switched from Claude A to Codex; the next prompt hands it the conversation"
+    );
+    assert_eq!(
+        note("Codex", "Codex", SwitchKind::Handoff).said(),
+        "Codex could not reopen its session; the next prompt hands it the conversation"
+    );
+}

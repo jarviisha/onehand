@@ -3,7 +3,9 @@
 //! is the drive's.
 
 use super::ChatPane;
-use gpui::{Context, Task};
+use crate::chat::session::{ChatEvent, ChatSession};
+use crate::state::Shared;
+use gpui::{App, Context, Entity, Task};
 use onehand_core::chat::drive::{Storage, SwitchAsk, Switching};
 use onehand_core::config::AgentSpec;
 use std::path::PathBuf;
@@ -65,4 +67,76 @@ fn kept_at(spec: &AgentSpec) -> Result<PathBuf, String> {
         .session_store(&home)
         .ok_or_else(|| format!("{} keeps no sessions onehand can find", spec.name))?;
     std::fs::canonicalize(&store).map_err(|e| format!("{}: {e}", store.display()))
+}
+
+/// How many agent entries a switch menu lists before it says how many it
+/// left out. Settings holds a few; this bounds a long list.
+const SWITCH_MENU_CAP: usize = 12;
+
+/// The entries a session on `current` may switch to, by name, in Settings'
+/// order, at most [`SWITCH_MENU_CAP`], and how many past it.
+fn others(agents: &[AgentSpec], current: &str) -> (Vec<String>, usize) {
+    let all: Vec<String> = (agents.iter())
+        .filter(|spec| spec.name != current)
+        .map(|spec| spec.name.clone())
+        .collect();
+    let left_out = all.len().saturating_sub(SWITCH_MENU_CAP);
+    (all.into_iter().take(SWITCH_MENU_CAP).collect(), left_out)
+}
+
+/// `menu` with a row for each agent entry `session` may switch to, read as
+/// the menu opens; a pick asks for the switch through the session.
+pub(in crate::chat) fn agent_rows(
+    menu: onehand_ui::Menu,
+    session: &Entity<ChatSession>,
+    cx: &App,
+) -> onehand_ui::Menu {
+    let current = session.read(cx).agent().name.clone();
+    let (names, left_out) = others(&Shared::global(cx).settings.agents, &current);
+    if names.is_empty() {
+        return menu.item(crate::controls::menu_label(
+            "No other agent: add one in Settings ▸ Agents",
+        ));
+    }
+    let menu = names.into_iter().fold(menu, |menu, name| {
+        let session = session.clone();
+        menu.item(
+            crate::controls::menu_item(name.clone()).on_click(move |_, _, cx: &mut App| {
+                let name = name.clone();
+                session.update(cx, |_, cx| cx.emit(ChatEvent::SwitchAgent(name)));
+            }),
+        )
+    });
+    match left_out {
+        0 => menu,
+        n => menu.separator().cut(&onehand_ui::Cut::more(n)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str) -> AgentSpec {
+        AgentSpec {
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_switch_menu_lists_the_others_up_to_its_cap() {
+        let long = "A".repeat(60);
+        let mut agents = vec![named("Claude"), named(&long)];
+        agents.extend((0..SWITCH_MENU_CAP).map(|n| named(&format!("Agent {n}"))));
+        let (names, left_out) = others(&agents, "Claude");
+        assert_eq!(names.len(), SWITCH_MENU_CAP);
+        assert_eq!(names[0], long, "a long name is listed whole");
+        assert!(
+            !names.contains(&"Claude".to_string()),
+            "not the current one"
+        );
+        assert_eq!(left_out, 1);
+        assert_eq!(others(&agents[..1], "Claude"), (Vec::new(), 0));
+    }
 }

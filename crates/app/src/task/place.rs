@@ -413,7 +413,8 @@ fn watch_drain(
             | ChatEvent::RestartHost(_)
             | ChatEvent::Look(_)
             | ChatEvent::Unsent(_)
-            | ChatEvent::OpenSubagent(_) => {}
+            | ChatEvent::OpenSubagent(_)
+            | ChatEvent::SwitchAgent(_) => {}
         }
     });
     let gone = cx.observe_release(session, move |_, cx| drained(cx));

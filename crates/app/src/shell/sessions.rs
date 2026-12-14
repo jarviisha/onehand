@@ -711,16 +711,25 @@ impl Shell {
         });
     }
 
-    /// Switch session `uid` to the agent entry numbered `to` in Settings,
+    /// Switch session `uid` to the agent entry named `to` in Settings,
     /// asked about in a modal while a turn is running, as a restart is.
     pub fn switch_agent(
         &mut self,
         uid: u64,
-        to: usize,
+        to: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(spec) = Shared::global(cx).settings.agents.get(to).cloned() else {
+        let agents = &Shared::global(cx).settings.agents;
+        let found = agents
+            .iter()
+            .find(|spec| spec.name.eq_ignore_ascii_case(to));
+        let Some(spec) = found.cloned() else {
+            let why = match to.is_empty() {
+                true => "Name the agent after /agent, as Settings ▸ Agents names it".to_string(),
+                false => format!("No agent named {to} in Settings ▸ Agents"),
+            };
+            window.toast(crate::toast::warning(why), cx);
             return;
         };
         match self.chat.read(cx).restarting(uid, cx) {

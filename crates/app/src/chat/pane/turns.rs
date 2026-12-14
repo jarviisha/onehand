@@ -53,6 +53,14 @@ impl ChatPane {
                         .update(cx, |composer, cx| composer.clear(window, cx));
                 }
             }
+            Some(OwnCommand::SwitchAgent(to)) => {
+                let uid = session.read(cx).chat().uid;
+                if !to.is_empty() {
+                    self.composer
+                        .update(cx, |composer, cx| composer.clear(window, cx));
+                }
+                cx.emit(super::ChatPaneEvent::SwitchAgent { uid, to });
+            }
             None => Self::submit_from(&session, &self.composer.clone(), window, cx),
         }
     }

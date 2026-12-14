@@ -80,7 +80,7 @@ fn push_items<'a>(out: &mut String, chat: &Chat, items: impl Iterator<Item = &'a
                 out.push_str(&format!("_{text}_\n\n"));
             }
             ChatItem::Switched(note) => {
-                out.push_str(&format!("_Switched from {} to {}_\n\n", note.from, note.to));
+                out.push_str(&format!("_{}_\n\n", note.said()));
             }
             ChatItem::Permission(_) => {}
             // Its steps as a quote under it, so a nested card nests deeper.

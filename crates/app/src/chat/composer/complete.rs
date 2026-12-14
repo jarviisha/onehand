@@ -106,7 +106,28 @@ pub(super) fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> 
         label_span: completion::span(name, query),
         ..Row::default()
     })
+    .chain(agent_row(&q, query, session, cx))
     .collect()
+}
+
+/// `/agent`, completed for the entry's name to follow, where a switch is
+/// offered: not on a host, nor while a run works here, nor where the agent
+/// has an `agent` of its own.
+fn agent_row(q: &str, query: &str, session: &Entity<ChatSession>, cx: &App) -> Option<Row> {
+    let name = onehand_core::completion::AGENT;
+    let (chat, on_host) = (session.read(cx).chat(), session.read(cx).on_host);
+    let offered = onehand_core::completion::offers_agent(&chat.commands)
+        && !on_host
+        && !crate::task::works_in(chat.uid, cx);
+    (offered && (q.is_empty() || name.contains(q))).then(|| Row {
+        label: SharedString::from(name),
+        detail: Some(SharedString::from(
+            "Switch this session to another agent, by its name",
+        )),
+        pick: Pick::Complete(SharedString::from(name)),
+        label_span: completion::span(name, query),
+        ..Row::default()
+    })
 }
 
 /// The rows of a settings list, and `None` for an overlay that is not one.

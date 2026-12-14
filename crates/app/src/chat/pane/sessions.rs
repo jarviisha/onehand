@@ -475,8 +475,17 @@ impl ChatPane {
                         });
                         cx.notify();
                     }
-                    ChatEvent::Session(Signal::SwitchFailed(_) | Signal::HandoffFailed(_)) => {
+                    // Its notice in the transcript says why.
+                    ChatEvent::Session(Signal::SwitchFailed(_)) => cx.notify(),
+                    ChatEvent::Session(Signal::HandoffFailed(why)) => {
+                        cx.emit(ChatPaneEvent::HandoffFailed(why.clone()));
                         cx.notify();
+                    }
+                    ChatEvent::SwitchAgent(to) => {
+                        cx.emit(ChatPaneEvent::SwitchAgent {
+                            uid,
+                            to: to.clone(),
+                        });
                     }
                     ChatEvent::HostSession(id) => {
                         cx.emit(ChatPaneEvent::Watching {

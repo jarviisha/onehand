@@ -167,6 +167,9 @@ pub enum ChatEvent {
     /// Show the subagent whose card this key names, in the float beside the
     /// conversation. Where it goes is the pane's to decide.
     OpenSubagent(u64),
+    /// Switch this session to the agent entry of this name, picked from a
+    /// menu its transcript or composer drew. The shell asks first.
+    SwitchAgent(String),
 }
 
 /// The widget behind one question field's free-text box, the watch that

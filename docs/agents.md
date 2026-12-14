@@ -16,15 +16,13 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 
 - **Each release's pinned adapter was tried against its agent** with the smoke test
   (`cargo run -p onehand-core --example acp_smoke`), by hand before a pin moves. No scheduled
-  check: the agent updates without a release, so a break shows up as a report, fixed by moving the
-  pin. An agent that speaks ACP itself has no adapter and no pin; each release names the version
+  check: a break shows up as a report, fixed by moving the pin. An agent that speaks ACP itself has no adapter and no pin; each release names the version
   it was tried with.
 - **The agent is the person's own.** The adapter is installed without its bundled agent
   (`npm_config_omit=optional`) and pointed at the binary on `PATH`, so a session runs the same agent
-  as the person's terminal, and an agent update needs no onehand release.
-- **A missing binary is said before anything starts**: `` `codex` is not on this machine:
-  install it again, or remove Codex in Settings ▸ Agents ``, since one adapter would hang at the
-  first prompt and another die with its reason on stderr only.
+  as the person's terminal.
+- **A missing binary is said before anything starts** (`AgentSpec::launch`): one adapter would
+  hang at its first prompt.
 - **Transcript, diffs, permission and question cards, Permissions and Plan, the model/effort/fast chips, resume,
   workflow steps and lead workers work alike for both**, but for the known differences below.
 
@@ -32,13 +30,10 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 
 Code: `crates/core/src/config/agent.rs`
 
-Each preset's shown name, adapter and its pin (or the version an agent that speaks ACP itself was
-tried with), binary, the variable pointing the adapter at it, its native modes (`Native`), effort and fast
-groups, install and login commands are `PRESETS` in `crates/core/src/config/agent.rs`.
-
-Presets live in code (`crates/core/src/config/agent.rs`); the config names one by id and never
-copies its command, or the first save of the list would freeze the adapter version. A save writes
-only what it changed, so comments and a newer build's keys stay.
+Each preset's name, adapter and pin, binary, modes (`Native`), effort and fast groups, session
+store, install and login commands are `PRESETS`. The config names a preset by id and never copies
+its command, or the first save would freeze the adapter version. A save writes only what it
+changed, so comments and a newer build's keys stay.
 
 ## The config
 
@@ -88,7 +83,7 @@ not parse is kept as `agents-seen.toml.bad`. An agent renamed in Settings starts
 Code: `crates/core/src/config.rs`, `crates/core/src/config/agent.rs`, `crates/app/src/chat/pane/project_page/no_agent.rs`, `crates/app/src/settings/agents.rs`, `crates/app/src/shell/settings_page.rs`
 
 With no config file, or one naming no `agents`, the list is the built-in agents installed on the
-machine, Claude Code first, looked up while the config loads (so no save races it) and written at
+machine, Claude Code first, looked up while the config loads and written at
 the first save. A list the person wrote, even `agents = []`, is never looked up again.
 
 - **No agent in the list:** the agent pane says *No agent is set up*, offers each installed
@@ -101,7 +96,7 @@ the first save. A list the person wrote, even `agents = []`, is never looked up 
 - **Test** beside an agent looks for its command as a session start would (from the project on
   screen for a relative one) and asks a built-in's binary its version, starting nothing. Its result
   is the process's, shown in every window, filed under the command line, so a rename keeps it and
-  an edit of the line drops it. A second press while one runs starts nothing.
+  an edit of the line drops it.
 
 ## Not logged in
 
@@ -113,20 +108,34 @@ follows:
 
 - a built-in: *Codex is not logged in. Run codex login in a terminal, then restart the agent*,
   with its preset's login command; when `env` sets the preset's account variable the command
-  carries it, single-quoted when a shell would split it. Drawn as text, so no backticks;
+  carries it, single-quoted when a shell would split it;
 - a declared agent: its own words when it describes a login at the handshake (`authMethods`,
   backticks dropped): *OpenCode is not logged in. Run opencode auth login in the terminal*; else
   *Gemini needs you to log in*.
 
 Logging in inside onehand (ACP `authenticate`) is not built.
 
+## Switching agent
+
+Code: `crates/core/src/chat/drive/switch.rs`, `crates/app/src/chat/session/switch.rs`
+
+*Switch agent…* (the conversation menu, `/agent <name>`, the composer while a limit refuses)
+moves a session to another entry; its conversation, folder and name stay.
+
+- **Native** for the same preset on the same session store (`AgentSpec::session_store`): the
+  target loads the session, under a divider.
+- **Hand-off** otherwise, or when that load falls back: the target opens its own session and the
+  next person's prompt points it at the earlier conversation, written as *Continue in a new
+  session* does; other prompts are refused until then. A restart that falls back owes it too.
+- A running turn asks first and is lost; a run here, or a host, refuses. A target that fails
+  rolls back to the old entry: *Couldn't switch to Codex: why*.
+
 ## Reading an agent
 
 Code: `crates/core/src/acp/parse.rs`, `crates/core/src/acp/client/replay.rs`
 
 - **By what it sends, never by its name.** The client reads a field or a `_meta` key wherever it
-  comes from; no branch asks which agent is speaking. A difference below is one agent sending
-  something the others do not.
+  comes from; no branch asks which agent is speaking.
 - **Honest about what is missing.** What an agent does not report is not drawn: no empty meter,
   no exit code read back from text, no state guessed from a timer or a silence, no permission
   answered for it.

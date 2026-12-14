@@ -334,11 +334,13 @@ impl Composer {
         .enumerate()
         .map(|(i, meter)| meter_view(i, meter, cx))
         .collect();
+        let switch = switch_offer(session, cx);
         if branch.is_none()
             && plan.is_none()
             && control.is_none()
             && permissions.is_none()
             && meters.is_empty()
+            && switch.is_none()
         {
             return None;
         }
@@ -364,6 +366,7 @@ impl Composer {
                         // Left of the level: standing state about the session
                         // beside the settings it runs under.
                         .children(meters)
+                        .children(switch)
                         .children(plan)
                         // Last, at the strip's end, as on a project's page.
                         .children(permissions),
@@ -435,6 +438,28 @@ fn control_chip(
                 cx.notify();
             })),
     )
+}
+
+/// Another agent entry to carry on with, offered beside the meters while a
+/// limit refuses this agent's prompts; never on a host, nor while a run
+/// works in the session, as the conversation menu's entry is still then.
+fn switch_offer(session: &Entity<ChatSession>, cx: &App) -> Option<impl IntoElement + use<>> {
+    let (chat, on_host) = (session.read(cx).chat(), session.read(cx).on_host);
+    if !chat.limit_rejected() || on_host || crate::task::works_in(chat.uid, cx) {
+        return None;
+    }
+    let trigger = chip(("switch-agent", chat.uid), false, cx)
+        .child(chip_text("Switch agent…"))
+        .tooltip("A limit refuses this agent's prompts: carry on with another");
+    let session = session.clone();
+    let menu = crate::controls::menu_below(
+        ("switch-agent-popup", chat.uid),
+        trigger,
+        move |menu, _, cx| crate::chat::pane::agent_rows(menu, &session, cx),
+    )
+    // Above the strip, as the card's pickers beside it open.
+    .anchor(gpui::Anchor::BottomLeft);
+    Some(div().flex_none().child(menu))
 }
 
 /// One meter of the strip: a ring filled to its percent, and the percent.
