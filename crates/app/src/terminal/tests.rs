@@ -311,3 +311,38 @@ fn the_keys_step_only_through_drawn_rows() {
     assert_eq!(drawn_row(Some(3), 3), None);
     assert_eq!(drawn_row(None, count), None);
 }
+
+mod local {
+    use super::super::TerminalPanel;
+    use gpui::TestAppContext;
+
+    /// A second shell lists both, the chosen one on the open tab's fill: the
+    /// list's rows each set their pointer look once (GPUI refuses a second).
+    #[gpui::test]
+    fn a_second_shell_draws_the_list(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(onehand_ui::init);
+        let panel = cx.update(TerminalPanel::new);
+        let window = onehand_ui::add_root_window(cx, {
+            let panel = panel.clone();
+            |_window, _cx| panel
+        });
+        let root = std::env::temp_dir();
+        panel.update(cx, |panel, cx| panel.set_root(root.clone(), None, cx));
+        for _ in 0..2 {
+            window
+                .update(cx, |_, window, cx| {
+                    panel.update(cx, |panel, cx| panel.open_shell(window, cx))
+                })
+                .unwrap();
+            cx.run_until_parked();
+            window
+                .update(cx, |_, window, cx| window.draw(cx).clear(cx))
+                .unwrap();
+        }
+        let tabs = panel.read_with(cx, |panel, _| panel.active_set().map(|set| set.tabs.len()));
+        assert_eq!(tabs, Some(2));
+        panel.update(cx, |panel, cx| panel.forget_root(&root, None, cx));
+        cx.run_until_parked();
+    }
+}
