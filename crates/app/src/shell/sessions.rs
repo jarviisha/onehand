@@ -694,6 +694,11 @@ impl Shell {
                 window.toast(crate::toast::warning(why), cx);
                 return;
             }
+            Restarting::Committing => {
+                let why = "The session is switching its agent: try again in a moment";
+                window.toast(crate::toast::warning(why), cx);
+                return;
+            }
             Restarting::Ask => {}
         }
         let label = self.session_label(uid, cx);
@@ -720,14 +725,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let agents = &Shared::global(cx).settings.agents;
-        let found = agents
-            .iter()
-            .find(|spec| spec.name.eq_ignore_ascii_case(to));
+        let found = crate::chat::pane::entry_named(&Shared::global(cx).settings.agents, to);
         let Some(spec) = found.cloned() else {
-            let why = match to.is_empty() {
-                true => "Name the agent after /agent, as Settings ▸ Agents names it".to_string(),
-                false => format!("No agent named {to} in Settings ▸ Agents"),
+            let why = match to.lines().next().filter(|line| !line.trim().is_empty()) {
+                None => "Name the agent after /agent, as Settings ▸ Agents names it".to_string(),
+                Some(line) => format!("No agent named {} in Settings ▸ Agents", line.trim()),
             };
             window.toast(crate::toast::warning(why), cx);
             return;
@@ -735,7 +737,10 @@ impl Shell {
         match self.chat.read(cx).restarting(uid, cx) {
             Restarting::Ask => {}
             // The drive refuses what cannot switch, in its own words.
-            Restarting::Host(_) | Restarting::Now | Restarting::RunWorks => {
+            Restarting::Host(_)
+            | Restarting::Now
+            | Restarting::RunWorks
+            | Restarting::Committing => {
                 return self.switch_now(uid, spec, window, cx);
             }
         }

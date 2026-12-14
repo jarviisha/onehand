@@ -84,8 +84,24 @@ fn others(agents: &[AgentSpec], current: &str) -> (Vec<String>, usize) {
     (all.into_iter().take(SWITCH_MENU_CAP).collect(), left_out)
 }
 
+/// The entry `to` names: its own name exactly, else ignoring case.
+pub(crate) fn entry_named<'a>(agents: &'a [AgentSpec], to: &str) -> Option<&'a AgentSpec> {
+    (agents.iter().find(|spec| spec.name == to)).or_else(|| {
+        agents
+            .iter()
+            .find(|spec| spec.name.eq_ignore_ascii_case(to))
+    })
+}
+
+/// Whether Settings holds an entry `session` could switch to.
+pub(in crate::chat) fn can_switch(session: &Entity<ChatSession>, cx: &App) -> bool {
+    let current = &session.read(cx).agent().name;
+    (Shared::global(cx).settings.agents.iter()).any(|spec| &spec.name != current)
+}
+
 /// `menu` with a row for each agent entry `session` may switch to, read as
-/// the menu opens; a pick asks for the switch through the session.
+/// the menu opens; a pick asks for the switch through the session. A name
+/// cut at the menu's width is said whole in its tooltip.
 pub(in crate::chat) fn agent_rows(
     menu: onehand_ui::Menu,
     session: &Entity<ChatSession>,
@@ -98,13 +114,15 @@ pub(in crate::chat) fn agent_rows(
             "No other agent: add one in Settings ▸ Agents",
         ));
     }
-    let menu = names.into_iter().fold(menu, |menu, name| {
+    let menu = names.into_iter().enumerate().fold(menu, |menu, (i, name)| {
         let session = session.clone();
         menu.item(
-            crate::controls::menu_item(name.clone()).on_click(move |_, _, cx: &mut App| {
-                let name = name.clone();
-                session.update(cx, |_, cx| cx.emit(ChatEvent::SwitchAgent(name)));
-            }),
+            onehand_ui::menu_entry(("switch-to", i), name.clone())
+                .acts()
+                .on_click(move |_, _, cx: &mut App| {
+                    let name = name.clone();
+                    session.update(cx, |_, cx| cx.emit(ChatEvent::SwitchAgent(name)));
+                }),
         )
     });
     match left_out {
@@ -138,5 +156,20 @@ mod tests {
         );
         assert_eq!(left_out, 1);
         assert_eq!(others(&agents[..1], "Claude"), (Vec::new(), 0));
+    }
+
+    #[test]
+    fn a_name_picks_its_own_entry_before_one_differing_in_case() {
+        let agents = [named("Claude"), named("claude")];
+        assert_eq!(
+            entry_named(&agents, "claude").map(|s| &*s.name),
+            Some("claude")
+        );
+        assert_eq!(
+            entry_named(&agents, "CLAUDE").map(|s| &*s.name),
+            Some("Claude")
+        );
+        assert!(entry_named(&agents, "Codex").is_none());
+        assert!(entry_named(&agents, "").is_none());
     }
 }

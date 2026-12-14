@@ -84,8 +84,7 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
   session* (only while a session shows). The rail's and the docks' toggles are the title bar's.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
   conversation*, refused mid-turn and while a run works in the session; *Restart the
-  agent* and *Switch agent…* (12 entries, then *N more*), refused while a run works
-  there, the switch on a host too; *Delete conversation*, refused until the first turn ends;
+  agent* and *Switch agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused until the first turn ends;
   on a host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
@@ -157,9 +156,9 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows at most ten rows, then how many more.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
-  disk, a fresh one starts. Mid-turn, while a run works there or while it leads workers, it is not
-  offered and `/clear` is refused with a toast, its words kept. `/agent <name>` switches as the menu
-  does. A name the agent advertises is its own.
+  disk, a fresh one starts with the same agent and project. Mid-turn, while a run works there or it
+  leads workers, it is not offered and `/clear` is refused with a toast, its words kept, not queued.
+  `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
 - *Run a workflow…* (`+`, the keymap, the Workflows page's *Run…*) opens the launcher
   (`docs/workflows.md`); *Agent controls onehand* ends `+` (`docs/control.md`).
 - A pinned card takes the keyboard once, as it is pinned, and only from nowhere, an empty composer

@@ -82,7 +82,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere; a desktop notice would repeat on every reconnection attempt.
+  said nowhere: a desktop notice would repeat at every reconnection attempt, a header mark for
+  that one condition or a rate-limited one not.
 - **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
   focus; buttons take Tab only while drawn, since the list draws only visible rows.
 - **There is no search in the transcript**, deliberately: the removed one matched whole items, not
@@ -104,7 +105,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   since the protocol carries no code and parsing our own footer back would break when its
   wording moves.
 - **A shell command that deletes still offers *Allow once* as the primary.** Only the protocol's
-  `delete` kind drops it; telling which commands destroy would mean guessing from shell text.
+  `delete` kind drops it; telling which commands destroy means guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace
   back to the list, and `Tab` accepts rather than completing a common prefix.
 - **An accepted mention is plain text, not a token**: no single-unit deletion and no hover with the
@@ -127,9 +128,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A background subagent that never ends holds later turns out of the saved transcript.** The
   file is append-only and a card is written once it ends; they are written at session close, and
   a crash before that loses them.
-- **Only Claude Code or Codex entries sharing a session store switch in place.** Copilot and a
-  declared agent take a hand-off; a switch back hands over the whole conversation again, not what
-  is new; a session on a host cannot.
+- **Only Claude Code or Codex entries sharing a session store switch in place**; others hand
+  off. A switch back hands over all, not what is new; a host session cannot switch.
 - **Only a session's agent leads.** An outside program may open sessions but not workers, having
   no session to own them by.
 - **A worker is seen in the rail, the lead's chip and the pane**; inside the lead's conversation
@@ -153,7 +153,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **The Plugins mode comes with the window**: an agent added later brings it to the next window,
   since the Workbench builds its modes once.
 - **The remote bridge does not stream the transcript.** A finished turn carries only the end of
-  the last answer; carrying the whole conversation is a feature of its own.
+  the last answer; the whole conversation is a feature of its own.
 - **Only Telegram** implements `RemoteChannel`.
 
 ## Projects and Settings

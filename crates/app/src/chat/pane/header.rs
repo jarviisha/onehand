@@ -99,7 +99,7 @@ impl ChatPane {
         // refusing rather than by hiding the entry, which would make the whole
         // menu change shape between one turn and the next.
         let archive = chat
-            .and_then(|chat| chat.session_id.as_deref())
+            .and_then(|chat| chat.conversation_key())
             .map(|sid| onehand_core::chat::conv_dir(&onehand_core::chat::conversations_dir(), sid));
         // The title is a menu only where there *is* a conversation. Standing on
         // a project with no session the line carries no name, the page naming

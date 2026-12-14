@@ -48,7 +48,7 @@ impl<F> Start<F> {
         match self {
             Self::Fresh | Self::Watch(_) | Self::Restart(None, _) => Opening::Fresh,
             Self::Resume(stored) | Self::Restart(Some(stored), _) => {
-                Opening::Resume(stored.session_id.clone())
+                Opening::Resume(stored.agent_session().to_string())
             }
             Self::Fork(from) => fork(from),
         }
@@ -230,7 +230,7 @@ pub fn host_restart(
         }
         Ok(Some(_) | None) => {
             let opening = carried.stored.as_ref().map_or(Opening::Fresh, |stored| {
-                Opening::Resume(stored.session_id.clone())
+                Opening::Resume(stored.agent_session().to_string())
             });
             Restarted::Begin(HostStart::Open { cwd, spec, opening }, Some(carried))
         }

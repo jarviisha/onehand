@@ -109,6 +109,9 @@ pub enum Opening {
     Fresh,
     /// The saved conversation with this id, loaded.
     Resume(String),
+    /// As [`Opening::Resume`], its replay unheard: what the agent plays back
+    /// is already on screen (a switch, or its way back).
+    Reload(String),
     /// A new conversation holding session `from`'s history up to and including
     /// its agent message `message`. It fails rather than land anywhere else.
     Fork { from: String, message: String },

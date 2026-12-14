@@ -53,12 +53,20 @@ impl ChatPane {
                         .update(cx, |composer, cx| composer.clear(window, cx));
                 }
             }
+            // `/agent <name>` is emptied only once the name finds its entry:
+            // a mistyped one keeps its words, and the shell says why.
             Some(OwnCommand::SwitchAgent(to)) => {
                 let uid = session.read(cx).chat().uid;
-                if !to.is_empty() {
-                    self.composer
-                        .update(cx, |composer, cx| composer.clear(window, cx));
-                }
+                let agents = &crate::state::Shared::global(cx).settings.agents;
+                let to = match super::entry_named(agents, &to) {
+                    Some(spec) => {
+                        let name = spec.name.clone();
+                        self.composer
+                            .update(cx, |composer, cx| composer.clear(window, cx));
+                        name
+                    }
+                    None => to,
+                };
                 cx.emit(super::ChatPaneEvent::SwitchAgent { uid, to });
             }
             None => Self::submit_from(&session, &self.composer.clone(), window, cx),

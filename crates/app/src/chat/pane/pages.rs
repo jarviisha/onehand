@@ -54,7 +54,15 @@ impl ChatPane {
     pub fn open_conversations(&self, cx: &gpui::App) -> std::collections::HashSet<String> {
         self.conversations
             .values()
-            .filter_map(|conv| conv.session()?.read(cx).chat().session_id.clone())
+            .filter_map(|conv| {
+                Some(
+                    conv.session()?
+                        .read(cx)
+                        .chat()
+                        .conversation_key()?
+                        .to_string(),
+                )
+            })
             .collect()
     }
 

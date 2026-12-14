@@ -362,6 +362,8 @@ impl Composer {
                         .items_center()
                         .gap_2()
                         .min_w_0()
+                        // Held to the strip, so what gives way does.
+                        .max_w_full()
                         .children(control)
                         // Left of the level: standing state about the session
                         // beside the settings it runs under.
@@ -445,21 +447,32 @@ fn control_chip(
 /// works in the session, as the conversation menu's entry is still then.
 fn switch_offer(session: &Entity<ChatSession>, cx: &App) -> Option<impl IntoElement + use<>> {
     let (chat, on_host) = (session.read(cx).chat(), session.read(cx).on_host);
-    if !chat.limit_rejected() || on_host || crate::task::works_in(chat.uid, cx) {
+    if !chat.limit_rejected()
+        || on_host
+        || crate::task::works_in(chat.uid, cx)
+        || !crate::chat::pane::can_switch(session, cx)
+    {
         return None;
     }
+    // Its words give way before the level's at the strip's end; the tooltip
+    // says them whole, below, clear of the menu that opens above.
     let trigger = chip(("switch-agent", chat.uid), false, cx)
         .child(chip_text("Switch agent…"))
-        .tooltip("A limit refuses this agent's prompts: carry on with another");
+        .tooltip("Switch agent: a limit refuses this agent's prompts")
+        .tip_below()
+        .debug_selector(|| "composer-switch-agent".into())
+        .flex_shrink_1()
+        .min_w_0();
     let session = session.clone();
     let menu = crate::controls::menu_below(
         ("switch-agent-popup", chat.uid),
         trigger,
         move |menu, _, cx| crate::chat::pane::agent_rows(menu, &session, cx),
     )
+    .trigger_style(gpui::StyleRefinement::default().min_w_0())
     // Above the strip, as the card's pickers beside it open.
     .anchor(gpui::Anchor::BottomLeft);
-    Some(div().flex_none().child(menu))
+    Some(menu)
 }
 
 /// One meter of the strip: a ring filled to its percent, and the percent.

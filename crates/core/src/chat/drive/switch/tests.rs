@@ -144,7 +144,7 @@ fn a_compatible_switch_resumes_and_commits() {
     assert_eq!(switching, Switching::Started(SwitchKind::Resume));
     assert_eq!(labels(&fx), ["disconnect", "save"]);
     let fx = answer_save(&mut drive, fx, Ok(()));
-    assert_eq!(labels(&fx), [r#"connect Claude B Resume("s1")"#]);
+    assert_eq!(labels(&fx), [r#"connect Claude B Reload("s1")"#]);
     let fx = apply(&mut drive, connected_event(true));
     assert_eq!(labels(&fx), ["commit Some(Resume) owed=false"]);
     let fx = drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
@@ -175,11 +175,45 @@ fn a_login_required_before_connected_rolls_back() {
     let mut drive = session();
     started(&mut drive, to_codex());
     let fx = apply(&mut drive, AcpEvent::LoginRequired { advice: None });
-    assert_eq!(labels(&fx), [r#"connect Claude A Resume("s1")"#, "failed"]);
+    assert_eq!(labels(&fx), [r#"connect Claude A Reload("s1")"#, "failed"]);
     assert!(notice_texts(&drive)
         .iter()
         .any(|text| text.starts_with("Couldn't switch to Codex: ")));
     assert_eq!(drive.agent, "Claude A");
+}
+
+/// Back on the old agent, which opened a session of its own rather than
+/// its earlier one: it is owed the conversation on screen.
+#[test]
+fn a_rollback_that_fell_back_owes_a_handoff() {
+    let mut drive = session();
+    started(&mut drive, to_codex());
+    apply(&mut drive, AcpEvent::LoginRequired { advice: None });
+    assert!(!drive.handoff_owed);
+    apply(&mut drive, connected_event(false));
+    assert!(drive.handoff_owed);
+}
+
+/// A first start owes nothing: there is no conversation yet to carry.
+#[test]
+fn a_first_fresh_start_owes_nothing() {
+    let chat = Chat::new(1, PathBuf::from("/repo"), "Claude A".into(), None, None);
+    let mut drive = SessionDrive::new(chat);
+    apply(&mut drive, connected_event(false));
+    assert!(!drive.handoff_owed);
+}
+
+/// A restart waits out a commit being written, which it would otherwise
+/// overwrite; a target still starting it stops, as the way out of one that
+/// never comes up.
+#[test]
+fn a_restart_waits_only_for_the_commit() {
+    use crate::chat::drive::Restarting;
+    let mut drive = session();
+    started(&mut drive, to_codex());
+    assert!(matches!(drive.restarting(false), Restarting::Now));
+    apply(&mut drive, connected_event(false));
+    assert!(matches!(drive.restarting(false), Restarting::Committing));
 }
 
 #[test]
@@ -195,7 +229,7 @@ fn a_failed_commit_write_rolls_back() {
     );
     assert_eq!(
         labels(&fx),
-        ["disconnect", r#"connect Claude A Resume("s1")"#, "failed"]
+        ["disconnect", r#"connect Claude A Reload("s1")"#, "failed"]
     );
     assert_eq!(drive.agent, "Claude A");
 }
@@ -207,7 +241,7 @@ fn a_failed_freeze_save_rolls_back_without_starting_the_target() {
     let fx = answer_save(&mut drive, fx, Err("disk full".into()));
     let labels = labels(&fx);
     assert!(!labels.iter().any(|l| l.starts_with("connect Codex")));
-    assert!(labels.contains(&r#"connect Claude A Resume("s1")"#.to_string()));
+    assert!(labels.contains(&r#"connect Claude A Reload("s1")"#.to_string()));
 }
 
 #[test]

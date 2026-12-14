@@ -31,6 +31,9 @@ pub enum Restarting {
     /// A workflow run works in it, which would read its session as closed
     /// and end: refused, the run to be stopped first.
     RunWorks,
+    /// A switch of its agent is being written: refused until it lands, as a
+    /// restart's saves would write over it.
+    Committing,
 }
 
 impl SessionDrive {
@@ -53,6 +56,7 @@ impl SessionDrive {
     pub fn restarting(&self, run: bool) -> Restarting {
         match (run, self.host_waiting(), self.turn_in_flight()) {
             (true, _, _) => Restarting::RunWorks,
+            _ if self.committing() => Restarting::Committing,
             (false, Some(host), _) => Restarting::Host(host.clone()),
             (false, None, true) => Restarting::Ask,
             (false, None, false) => Restarting::Now,

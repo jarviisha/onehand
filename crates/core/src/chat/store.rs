@@ -255,6 +255,13 @@ pub struct ConversationSnapshot {
     pub(crate) rewrite: bool,
 }
 
+impl ConversationSnapshot {
+    /// The id the agent serving it now knows it by.
+    pub fn agent_session(&self) -> &str {
+        self.current_id.as_deref().unwrap_or(&self.session_id)
+    }
+}
+
 /// Everything one save has to put on disk, prepared while the transcript is in
 /// hand so the writing itself needs nothing but this.
 pub struct PendingWrite {

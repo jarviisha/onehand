@@ -1853,3 +1853,41 @@ async fn an_agent_without_the_capability_is_not_told() {
     let new = agent.heard().await;
     assert!(new["params"].get("systemPrompt").is_none(), "{new}");
 }
+
+/// A reload is a load whose replay goes unheard: the transcript already
+/// holds the conversation, as a switch or its rollback finds it.
+#[tokio::test]
+async fn a_reload_hears_no_replay() {
+    let (mut agent, mut events) = client_opening(Opening::Reload("s1".into()));
+    let hello = agent.heard().await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": hello["id"],
+            "result": { "protocolVersion": 1, "agentCapabilities": { "loadSession": true } }}))
+        .await;
+    let load = agent.heard().await;
+    assert_eq!(load["method"], "session/load");
+    assert_eq!(load["params"]["sessionId"], "s1");
+    let update = |update: Value| {
+        json!({"jsonrpc": "2.0", "method": "session/update",
+            "params": { "sessionId": "s1", "update": update }})
+    };
+    agent
+        .say(update(json!({"sessionUpdate": "user_message_chunk",
+            "content": { "type": "text", "text": "old ask" }})))
+        .await;
+    agent
+        .say(update(json!({"sessionUpdate": "agent_message_chunk",
+            "messageId": "m0", "content": { "type": "text", "text": "old" }})))
+        .await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": load["id"], "result": {}}))
+        .await;
+    let said = until_settled(&mut events).await;
+    assert!(
+        matches!(
+            said.as_slice(),
+            [AcpEvent::SessionId(sid), AcpEvent::Connected { resumed: true, .. }] if sid == "s1"
+        ),
+        "{said:?}"
+    );
+}

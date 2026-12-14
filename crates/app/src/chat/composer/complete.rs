@@ -112,13 +112,14 @@ pub(super) fn act_rows(query: &str, session: &Entity<ChatSession>, cx: &App) -> 
 
 /// `/agent`, completed for the entry's name to follow, where a switch is
 /// offered: not on a host, nor while a run works here, nor where the agent
-/// has an `agent` of its own.
+/// has an `agent` of its own, nor with no other entry to switch to.
 fn agent_row(q: &str, query: &str, session: &Entity<ChatSession>, cx: &App) -> Option<Row> {
     let name = onehand_core::completion::AGENT;
     let (chat, on_host) = (session.read(cx).chat(), session.read(cx).on_host);
     let offered = onehand_core::completion::offers_agent(&chat.commands)
         && !on_host
-        && !crate::task::works_in(chat.uid, cx);
+        && !crate::task::works_in(chat.uid, cx)
+        && crate::chat::pane::can_switch(session, cx);
     (offered && (q.is_empty() || name.contains(q))).then(|| Row {
         label: SharedString::from(name),
         detail: Some(SharedString::from(

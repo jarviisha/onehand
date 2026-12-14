@@ -109,6 +109,12 @@ impl Chat {
         self.conv_id.as_ref().or(self.session_id.as_ref())
     }
 
+    /// The id the conversation is known by, open or kept: its folder's,
+    /// whichever agent serves it now.
+    pub fn conversation_key(&self) -> Option<&str> {
+        self.conv_key().map(String::as_str)
+    }
+
     /// The commit of a switch of this conversation's agent to the session it
     /// has now: the metadata naming it, and `note`'s divider line.
     pub(crate) fn switch_write(

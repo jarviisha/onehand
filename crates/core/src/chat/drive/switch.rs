@@ -157,6 +157,14 @@ impl SessionDrive {
         self.switch.is_some()
     }
 
+    /// Whether a switch's commit is being written.
+    pub(super) fn committing(&self) -> bool {
+        matches!(
+            self.switch.as_ref().map(|phase| &phase.step),
+            Some(Step::Committing { .. })
+        )
+    }
+
     /// Once no save is on its way: the save of everything unsaved, else the
     /// target's start.
     fn after_saves(&mut self) -> Vec<Effect> {
@@ -181,7 +189,8 @@ impl SessionDrive {
             return Vec::new();
         };
         let opening = match (phase.native, current) {
-            (true, Some(id)) => Opening::Resume(id),
+            // Already on screen: its replay would say it twice.
+            (true, Some(id)) => Opening::Reload(id),
             (true, None) | (false, _) => Opening::Fresh,
         };
         phase.step = Step::Starting {
@@ -349,7 +358,7 @@ impl SessionDrive {
 
     fn roll_back_from(&mut self, ask: &SwitchAsk, why: String) -> Vec<Effect> {
         let opening = match self.chat.session_id.clone() {
-            Some(id) => Opening::Resume(id),
+            Some(id) => Opening::Reload(id),
             None => Opening::Fresh,
         };
         let line = format!("Couldn't switch to {}: {why}", ask.to.name);
@@ -474,7 +483,10 @@ impl SessionDrive {
     /// The agent opened a session of its own: over a conversation it does
     /// not hold, outside a switch or a fork, it is owed that conversation.
     pub(super) fn opened_fresh(&mut self, forking: bool) -> Option<Effect> {
-        if forking || self.chat.history.is_empty() || self.chat.handoff_owed {
+        // On screen or loaded: a live session keeps its own in `items`.
+        let held = !self.chat.history.is_empty()
+            || (self.chat.items.iter()).any(|item| matches!(item, ChatItem::User(_)));
+        if forking || !held || self.chat.handoff_owed {
             return None;
         }
         self.chat.owe_handoff();
