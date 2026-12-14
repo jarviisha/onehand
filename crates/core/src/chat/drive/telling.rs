@@ -47,7 +47,8 @@ impl SessionDrive {
             | Signal::CodeFailed(_)
             | Signal::RenameFailed(_)
             | Signal::Switched { .. }
-            | Signal::SwitchFailed(_) => None,
+            | Signal::SwitchFailed(_)
+            | Signal::HandoffFailed(_) => None,
         }
     }
 

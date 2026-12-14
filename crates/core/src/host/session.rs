@@ -76,11 +76,11 @@ pub fn host_begin<F>(
         (Start::Restart(stored, after_service), Some(id)) => (
             HostBegin::Rewatch(
                 id.clone(),
-                Carried {
+                Box::new(Carried {
                     stored,
                     sent,
                     after_service,
-                },
+                }),
             ),
             Start::Fresh,
             0,
@@ -101,7 +101,7 @@ pub enum HostBegin {
     Watch(HostSession),
     /// The host session named, read again while the host still runs it;
     /// otherwise a new one, on what was carried.
-    Rewatch(HostSession, Carried),
+    Rewatch(HostSession, Box<Carried>),
     /// Nothing begins, for this reason.
     Refuse(&'static str),
 }

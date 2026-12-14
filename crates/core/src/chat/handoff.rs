@@ -19,6 +19,32 @@ const CONTINUED: &str = "continued";
 pub fn write_blocking(kept: &Path, folder: &Path) -> Result<PathBuf, String> {
     let snapshot =
         super::store::load(kept).ok_or_else(|| format!("{} could not be read", kept.display()))?;
+    write_snapshot(kept, folder, snapshot)
+}
+
+/// Write what the conversation kept in `kept` held before its last hand-off,
+/// whole however long, as [`write_blocking`] does: what the agent it was
+/// handed to never saw. Blocking.
+pub fn write_prefix_blocking(kept: &Path, folder: &Path) -> Result<PathBuf, String> {
+    let mut snapshot = super::store::load_whole(kept)
+        .ok_or_else(|| format!("{} could not be read", kept.display()))?;
+    let end = snapshot
+        .items
+        .iter()
+        .rposition(|item| {
+            matches!(item, super::ChatItem::Switched(note) if note.kind == super::SwitchKind::Handoff)
+        })
+        .unwrap_or(snapshot.items.len());
+    snapshot.items.truncate(end);
+    snapshot.written = snapshot.written.min(end);
+    write_snapshot(kept, folder, snapshot)
+}
+
+fn write_snapshot(
+    kept: &Path,
+    folder: &Path,
+    snapshot: super::store::ConversationSnapshot,
+) -> Result<PathBuf, String> {
     // Named for the folder it is kept in, which the store already made safe
     // and one per conversation: two conversations never share a file.
     let name = kept

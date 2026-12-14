@@ -403,7 +403,8 @@ fn watch_drain(
                 | S::CodeFailed(_)
                 | S::RenameFailed(_)
                 | S::Switched { .. }
-                | S::SwitchFailed(_),
+                | S::SwitchFailed(_)
+                | S::HandoffFailed(_),
             )
             | ChatEvent::OpenFile(_)
             | ChatEvent::Fork(_)

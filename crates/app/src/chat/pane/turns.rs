@@ -83,9 +83,55 @@ impl ChatPane {
             Intake::Sent | Intake::Queued => {
                 composer.update(cx, |composer, cx| composer.clear(window, cx))
             }
-            Intake::Held | Intake::Waiting | Intake::CodeFirst | Intake::Refused(_) => {}
+            Intake::Held
+            | Intake::Waiting
+            | Intake::CodeFirst
+            | Intake::HandoffFirst
+            | Intake::Refused(_) => {}
+        }
+        if let Some(token) = prompted.write_handoff {
+            Self::write_handoff(session, composer, text.clone(), token, window, cx);
         }
         Self::carry(session, composer, text, prompted.send_code, window, cx);
+    }
+
+    /// Write out the conversation before its last hand-off, off the UI loop,
+    /// then tell the session, and send the words `text` again when the
+    /// composer still holds them.
+    fn write_handoff(
+        session: &Entity<ChatSession>,
+        composer: &Entity<Composer>,
+        text: String,
+        token: u64,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let chat = session.read(cx).chat();
+        let (kept, folder) = (chat.conversation_dir(), chat.root.clone());
+        let (session, composer) = (session.clone(), composer.clone());
+        window
+            .spawn(cx, async move |cx| {
+                let result = match kept {
+                    Some(kept) => {
+                        cx.background_executor()
+                            .spawn(async move {
+                                onehand_core::chat::handoff::write_prefix_blocking(&kept, &folder)
+                            })
+                            .await
+                    }
+                    None => Err("the conversation is not kept anywhere".to_string()),
+                };
+                let _ = cx.update(|window, cx| {
+                    let still = composer.read(cx).text(cx) == text;
+                    let again = session.update(cx, |session, cx| {
+                        session.handoff_written(token, result, still, cx)
+                    });
+                    if again {
+                        Self::submit_from(&session, &composer, window, cx);
+                    }
+                });
+            })
+            .detach();
     }
 
     /// Put the queued prompt back in the composer.

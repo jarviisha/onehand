@@ -90,6 +90,10 @@ pub enum Intake {
     /// The code goes up first ([`Effect::SendCode`]); the prompt waits where it
     /// was written and is sent again once the code is there.
     CodeFirst,
+    /// The earlier conversation is written out first
+    /// ([`Effect::WriteHandoff`]); the prompt waits where it was written and
+    /// is sent again, pointing at it, once it is.
+    HandoffFirst,
     /// Not taken, and why.
     Refused(Refusal),
 }
@@ -166,6 +170,9 @@ pub enum Signal {
     },
     /// A switch rolled back to the entry it started from: the line said.
     SwitchFailed(String),
+    /// The earlier conversation could not be written out for the agent: why.
+    /// The prompt waits where it was written.
+    HandoffFailed(String),
 }
 
 /// One thing the drive asks its front end to do, in the order given.
@@ -193,7 +200,12 @@ pub enum Effect {
     /// whatever the session has done since, and the line the session said
     /// about the send is taken back.
     SendCode { token: u64 },
-    /// The code is up: send the person's prompt again, from where it waits.
+    /// Write the conversation before its last hand-off where the agent can
+    /// read it, and report [`Input::HandoffWritten`] with `token`. A late
+    /// answer is **dropped**: a newer send writes it again.
+    WriteHandoff { token: u64 },
+    /// What the prompt waited on is done (the code is up, the hand-off
+    /// written): send the person's prompt again, from where it waits.
     PromptAgain,
     /// A person's prompt held for an agent that never came up, or that the
     /// agent could not take: put it back where they write, its files with it,
@@ -278,6 +290,11 @@ pub enum Input {
     Shown,
     /// A [`Effect::CommitSwitch`] landed, or why not.
     SwitchCommitted { result: Result<(), String> },
+    /// The hand-off written for `token`, where, or why not.
+    HandoffWritten {
+        token: u64,
+        result: Result<std::path::PathBuf, String>,
+    },
 }
 
 /// Whether a batch of events may take another.
@@ -338,6 +355,8 @@ pub struct SessionDrive {
     notes: Vec<String>,
     /// A switch of its agent under way ([`Self::switch`]).
     switch: Option<switch::Phase>,
+    /// How far the hand-off the session owes has gone.
+    carry: switch::Carry,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -376,6 +395,7 @@ impl SessionDrive {
             unseen: false,
             notes: Vec::new(),
             switch: None,
+            carry: switch::Carry::Idle,
         }
     }
 
@@ -404,16 +424,20 @@ impl SessionDrive {
         now: Now,
     ) -> (Intake, Vec<Effect>) {
         self.chat.tell_time(now);
-        let (intake, fx) = self.intake(text, staged, origin, code);
+        let (intake, fx) = self.intake(text, staged, origin, code, true);
         (intake, self.sent(fx))
     }
 
+    /// A prompt `owes` when it pays the hand-off the session owes, as every
+    /// prompt but a resend or a carry-on does: those send words already
+    /// said, which only the composer's next words follow.
     fn intake(
         &mut self,
         text: &str,
         staged: &[StagedAttachment],
         origin: Origin,
         code: Code,
+        owes: bool,
     ) -> (Intake, Vec<Effect>) {
         if self.switch.is_some() {
             return (
@@ -423,6 +447,14 @@ impl SessionDrive {
         }
         // Read before sending: a send that went clears what refused it.
         let blocker = self.chat.submit_blocker(text, staged);
+        let carried = match owes {
+            true => match self.owed_intake(text, origin, blocker.is_none()) {
+                Ok(carried) => carried,
+                Err(answer) => return answer,
+            },
+            false => None,
+        };
+        let text = carried.as_deref().unwrap_or(text);
         if origin == Origin::Person {
             match code {
                 Code::Going => return (Intake::Waiting, Vec::new()),
@@ -444,6 +476,9 @@ impl SessionDrive {
         }
         if blocker.is_none() {
             if self.chat.submit(text, staged) {
+                if carried.is_some() {
+                    self.handoff_sent();
+                }
                 return (Intake::Sent, vec![Effect::Changed]);
             }
             return (Intake::Refused(Refusal::NotTaken), Vec::new());
@@ -559,8 +594,11 @@ impl SessionDrive {
             );
         }
         let (intake, mut fx) = self.prompt(&held.text, &held.staged, held.origin, Code::Here, now);
-        // A person's words the agent would not take are put back, not lost.
-        if held.origin == Origin::Person && matches!(intake, Intake::Refused(_)) {
+        // A person's words the agent would not take are put back, not lost;
+        // as are those waiting on a hand-off, sent again from there.
+        if held.origin == Origin::Person
+            && matches!(intake, Intake::Refused(_) | Intake::HandoffFirst)
+        {
             fx.push(Effect::Unsent(QueuedPrompt {
                 text: held.text,
                 attachments: held.staged,
@@ -585,7 +623,8 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
-        self.prompt(&text, &[], Origin::Person, Code::Here, now)
+        let (intake, fx) = self.intake(&text, &[], Origin::Person, Code::Here, false);
+        (intake, self.sent(fx))
     }
 
     /// Ask the agent to carry on, after a turn it stopped at a limit; refused
@@ -601,7 +640,8 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
-        self.prompt(CONTINUE_PROMPT, &[], Origin::Person, Code::Here, now)
+        let (intake, fx) = self.intake(CONTINUE_PROMPT, &[], Origin::Person, Code::Here, false);
+        (intake, self.sent(fx))
     }
 
     /// Take the queued prompt back, for a front end putting it back where it
@@ -629,8 +669,16 @@ impl SessionDrive {
             let fx = self.switch_event(event, now).unwrap_or_default();
             return (self.sent(fx), Next::Stop);
         }
+        let fresh = matches!(event, AcpEvent::Connected { resumed: false, .. });
+        let forking = self.chat.opens_as_fork();
         let outcome = self.chat.apply(event);
         let mut fx = vec![Effect::Signal(Signal::Appended)];
+        if fresh {
+            fx.extend(self.opened_fresh(forking));
+        }
+        if outcome.turn_ended {
+            self.settle_debt();
+        }
         // The turn's save is built before what waited behind it goes: built
         // after, it would write the next prompt as a turn still running,
         // and the file, written only at its end, would never hear when that
@@ -766,6 +814,7 @@ impl SessionDrive {
             Input::Seen { what, attention } => self.seen(what, attention),
             Input::Shown => self.shown(),
             Input::SwitchCommitted { result } => self.committed(result, now),
+            Input::HandoffWritten { token, result } => self.handoff_written(token, result),
         }
     }
 

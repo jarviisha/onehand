@@ -87,3 +87,39 @@ fn two_hand_offs_never_share_a_file() {
     assert_ne!(fa, fb);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A hand-off holds every item before the conversation's last hand-off,
+/// however long, and nothing after it.
+#[test]
+fn the_handoff_holds_the_whole_prefix_of_a_long_conversation() {
+    use crate::chat::{ChatItem, SwitchKind, SwitchNote, UserMsg};
+    let root = std::env::temp_dir().join(format!("onehand-handoff-long-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (store, folder) = (root.join("store"), root.join("work"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut chat = crate::chat::Chat::new(1, folder.clone(), "agent".into(), Some(store), None);
+    chat.session_id = Some("sess-long".into());
+    for i in 0..2400 {
+        chat.items
+            .push(ChatItem::User(UserMsg::text(format!("before-{i}."))));
+    }
+    chat.items.push(ChatItem::Switched(SwitchNote {
+        n: 1,
+        from: "agent".into(),
+        to: "other".into(),
+        kind: SwitchKind::Handoff,
+        anchor: 0,
+    }));
+    for i in 0..99 {
+        chat.items
+            .push(ChatItem::User(UserMsg::text(format!("after-{i}."))));
+    }
+    crate::chat::store::commit(&chat.flush().unwrap()).unwrap();
+    let kept = chat.conversation_dir().unwrap();
+    let file = write_prefix_blocking(&kept, &folder).unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("before-0."));
+    assert!(text.contains("before-2399."));
+    assert!(!text.contains("after-"));
+    let _ = std::fs::remove_dir_all(root);
+}

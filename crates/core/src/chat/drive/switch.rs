@@ -270,7 +270,8 @@ impl SessionDrive {
         };
         let held = std::mem::take(held);
         let ended = *ended;
-        let owed = kind == SwitchKind::Handoff;
+        // A debt already owed stands whatever the target holds.
+        let owed = kind == SwitchKind::Handoff || self.chat.handoff_owed;
         let note = SwitchNote {
             n: self.chat.next_switch(),
             from: phase.ask.from.name.clone(),
@@ -321,6 +322,8 @@ impl SessionDrive {
         let kind = note.kind;
         self.chat
             .adopt_switch(note, native, ask.to.login_hint(), owed);
+        // A file written for an earlier hand-off is not this one's.
+        self.carry = Carry::Idle;
         let mut fx = vec![Effect::Signal(Signal::Switched {
             to: ask.to.clone(),
             kind,
@@ -359,6 +362,123 @@ impl SessionDrive {
             Effect::Signal(Signal::SwitchFailed(line)),
             Effect::Changed,
         ]
+    }
+}
+
+/// How far the hand-off a session owes its agent has gone. Whether one is
+/// owed at all is the conversation's ([`crate::chat::Chat`]'s
+/// `handoff_owed`), so it outlives the session.
+#[derive(Default)]
+pub(super) enum Carry {
+    /// Nothing written for it yet.
+    #[default]
+    Idle,
+    /// The file being written, under this token.
+    Writing(u64),
+    /// The file written: the next person's prompt points at it.
+    InHand(PathBuf),
+    /// The prompt carrying `file` went, its turn not over: the debt is paid
+    /// once the agent took it.
+    InFlight(PathBuf),
+}
+
+impl SessionDrive {
+    /// What a prompt from `origin` meets while the session owes its agent
+    /// the earlier conversation: `None` when it goes as any prompt does,
+    /// with the words it goes with.
+    pub(super) fn owed_intake(
+        &mut self,
+        text: &str,
+        origin: super::Origin,
+        open: bool,
+    ) -> Result<Option<String>, (super::Intake, Vec<Effect>)> {
+        if !self.chat.handoff_owed || matches!(self.carry, Carry::InFlight(_)) {
+            return Ok(None);
+        }
+        if origin != super::Origin::Person {
+            let why = super::Refusal::Blocked(crate::chat::model::SubmitBlock::HandoffOwed);
+            return Err((super::Intake::Refused(why), Vec::new()));
+        }
+        // What stands in the way of the prompt is said before any writing.
+        if !open {
+            return Ok(None);
+        }
+        match &self.carry {
+            Carry::InHand(file) => Ok(Some(self.lead_in(text, file))),
+            Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) => {
+                let token = self.mint();
+                self.carry = Carry::Writing(token);
+                Err((
+                    super::Intake::HandoffFirst,
+                    vec![Effect::WriteHandoff { token }],
+                ))
+            }
+        }
+    }
+
+    /// The prompt carrying the hand-off went.
+    pub(super) fn handoff_sent(&mut self) {
+        if let Carry::InHand(file) = std::mem::take(&mut self.carry) {
+            self.carry = Carry::InFlight(file);
+        }
+    }
+
+    fn lead_in(&self, text: &str, file: &std::path::Path) -> String {
+        let title = self
+            .chat
+            .conversation_title()
+            .unwrap_or_else(|| self.chat.agent.clone());
+        crate::chat::handoff::lead_in(text, file, &title, false)
+    }
+
+    /// The hand-off file for `token` written, or why not. A late answer is
+    /// dropped: a newer send writes the file again.
+    pub(super) fn handoff_written(
+        &mut self,
+        token: u64,
+        result: Result<PathBuf, String>,
+    ) -> Vec<Effect> {
+        if !matches!(self.carry, Carry::Writing(t) if t == token) {
+            return Vec::new();
+        }
+        match result {
+            Ok(file) => {
+                self.carry = Carry::InHand(file);
+                vec![Effect::PromptAgain]
+            }
+            Err(why) => {
+                self.carry = Carry::Idle;
+                vec![Effect::Signal(Signal::HandoffFailed(why))]
+            }
+        }
+    }
+
+    /// A turn ended: the debt its prompt carried is paid when the agent took
+    /// the prompt, and owed again when it did not. A prompt waiting behind
+    /// the turn then carries it, as it goes next.
+    pub(super) fn settle_debt(&mut self) {
+        let Carry::InFlight(file) = std::mem::take(&mut self.carry) else {
+            return;
+        };
+        if self.chat.last_turn_accepted() {
+            self.chat.handoff_owed = false;
+            return;
+        }
+        if let Some(mut queued) = self.chat.queued.take() {
+            queued.text = self.lead_in(&queued.text, &file);
+            self.chat.queued = Some(queued);
+            self.carry = Carry::InFlight(file);
+        }
+    }
+
+    /// The agent opened a session of its own: over a conversation it does
+    /// not hold, outside a switch or a fork, it is owed that conversation.
+    pub(super) fn opened_fresh(&mut self, forking: bool) -> Option<Effect> {
+        if forking || self.chat.history.is_empty() || self.chat.handoff_owed {
+            return None;
+        }
+        self.chat.owe_handoff();
+        self.save()
     }
 }
 

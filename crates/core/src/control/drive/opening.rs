@@ -318,9 +318,13 @@ impl ControlDrive {
         match facts.intake {
             None | Some(Intake::Sent) => {}
             Some(Intake::Refused(why)) => return self.fail(&key, why.hint()),
-            Some(Intake::Queued | Intake::Held | Intake::Waiting | Intake::CodeFirst) => {
-                return self.fail(&key, "the prompt was not accepted".into())
-            }
+            Some(
+                Intake::Queued
+                | Intake::Held
+                | Intake::Waiting
+                | Intake::CodeFirst
+                | Intake::HandoffFirst,
+            ) => return self.fail(&key, "the prompt was not accepted".into()),
         }
         let Some(Pending {
             open,

@@ -759,7 +759,8 @@ impl OffloadDrive {
             | Said::CodeFailed(_)
             | Said::RenameFailed(_)
             | Said::Switched { .. }
-            | Said::SwitchFailed(_) => Vec::new(),
+            | Said::SwitchFailed(_)
+            | Said::HandoffFailed(_) => Vec::new(),
         }
     }
 }

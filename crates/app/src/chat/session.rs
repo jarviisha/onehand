@@ -192,6 +192,8 @@ const EVENT_BATCH: usize = 64;
 pub(crate) struct Prompted {
     pub(crate) intake: Intake,
     pub(crate) send_code: Option<u64>,
+    /// The hand-off the prompt waits on, under its token.
+    pub(crate) write_handoff: Option<u64>,
 }
 
 /// News to tell a person, outside the window: on the desktop, and to the
@@ -769,6 +771,7 @@ impl ChatSession {
                     .detach();
                 }
                 Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::PromptAgain
                 | Effect::Tell { .. }
                 | Effect::Disconnect
@@ -790,10 +793,11 @@ impl ChatSession {
         cx: &mut Context<Self>,
     ) -> Prompted {
         let (intake, fx) = self.chat.prompt(text, staged, origin, code, Now::read());
-        let mut send_code = None;
+        let (mut send_code, mut write_handoff) = (None, None);
         for effect in self.perform(fx, cx) {
             match effect {
                 Effect::SendCode { token } => send_code = Some(token),
+                Effect::WriteHandoff { token } => write_handoff = Some(token),
                 Effect::Signal(_)
                 | Effect::Changed
                 | Effect::OfferChanged
@@ -814,7 +818,51 @@ impl ChatSession {
             }
         }
         cx.notify();
-        Prompted { intake, send_code }
+        Prompted {
+            intake,
+            send_code,
+            write_handoff,
+        }
+    }
+
+    /// The hand-off a prompt waited on (`token`) written, or why not, and
+    /// whether the composer `still` holds its words: whether the pane is to
+    /// send the prompt again from the composer.
+    #[must_use]
+    pub(crate) fn handoff_written(
+        &mut self,
+        token: u64,
+        result: Result<std::path::PathBuf, String>,
+        still: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let fx = self
+            .chat
+            .handle(Input::HandoffWritten { token, result }, Now::read());
+        let again = self.perform(fx, cx).into_iter().any(|effect| match effect {
+            Effect::PromptAgain => true,
+            Effect::Signal(_)
+            | Effect::Changed
+            | Effect::OfferChanged
+            | Effect::Save(_)
+            | Effect::Arm { .. }
+            | Effect::Disarm
+            | Effect::Request(_)
+            | Effect::SaveTitle { .. }
+            | Effect::Look(_)
+            | Effect::SendCode { .. }
+            | Effect::WriteHandoff { .. }
+            | Effect::Unsent(_)
+            | Effect::Tell { .. }
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_) => {
+                debug_assert!(false, "not a hand-off's to hand back");
+                false
+            }
+        });
+        cx.notify();
+        again && still
     }
 
     /// What came of sending the code a prompt waited on (`token`), and
@@ -848,6 +896,7 @@ impl ChatSession {
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::Unsent(_)
                 | Effect::Tell { .. }
                 | Effect::Disconnect
@@ -895,6 +944,7 @@ impl ChatSession {
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::Unsent(_)
                 | Effect::PromptAgain
                 | Effect::Disconnect

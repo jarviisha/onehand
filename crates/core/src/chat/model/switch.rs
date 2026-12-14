@@ -84,6 +84,42 @@ impl Chat {
             .count()
     }
 
+    /// Whether the last turn's prompt reached the agent: it finished or was
+    /// stopped, rather than failed, which is how a refused prompt ends.
+    pub(crate) fn last_turn_accepted(&self) -> bool {
+        let start = self
+            .items
+            .iter()
+            .rposition(|item| matches!(item, ChatItem::User(_)))
+            .map_or(0, |at| at + 1);
+        super::turn::ending(&self.items[start..]) != super::TurnEnding::Failed
+    }
+
+    /// Whether this chat opens as a fork, whose agent holds its history.
+    pub(crate) fn opens_as_fork(&self) -> bool {
+        self.forking
+    }
+
+    /// The agent opened a session of its own over a conversation it does not
+    /// hold: a divider starts its segment, and the next prompt owes it the
+    /// conversation. Once, while the debt stands.
+    pub(crate) fn owe_handoff(&mut self) {
+        if self.handoff_owed {
+            return;
+        }
+        let note = SwitchNote {
+            n: self.next_switch(),
+            from: self.agent.clone(),
+            to: self.agent.clone(),
+            kind: SwitchKind::Handoff,
+            anchor: 0,
+        };
+        self.items.push(ChatItem::Switched(note.clone()));
+        self.switched = Some(note);
+        self.handoff_owed = true;
+        self.touch();
+    }
+
     /// The number the next switch of this conversation takes.
     pub(crate) fn next_switch(&self) -> u32 {
         self.switched.as_ref().map_or(1, |note| note.n + 1)

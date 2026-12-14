@@ -385,3 +385,270 @@ fn claude_to_codex_never_continues() {
         &stores("/s", "/s")
     ));
 }
+
+// The hand-off a session owes its agent.
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("onehand-debt-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// A conversation of the entry "Claude A", kept in `store`: one prompt.
+fn kept(store: &std::path::Path) -> crate::chat::store::ConversationSnapshot {
+    let mut chat = Chat::new(
+        1,
+        PathBuf::from("/repo"),
+        "Claude A".into(),
+        Some(store.to_path_buf()),
+        None,
+    );
+    chat.session_id = Some("s1".into());
+    chat.items
+        .push(ChatItem::User(UserMsg::text("earlier".to_string())));
+    crate::chat::store::commit(&chat.flush().unwrap()).unwrap();
+    crate::chat::store::load(&chat.conversation_dir().unwrap()).unwrap()
+}
+
+/// `snapshot` reopened by an agent that could not reopen its session, and
+/// what its connect said.
+fn reopened(
+    store: &std::path::Path,
+    snapshot: crate::chat::store::ConversationSnapshot,
+    resumed: bool,
+) -> (SessionDrive, Vec<Effect>) {
+    let mut chat = Chat::new(
+        1,
+        PathBuf::from("/repo"),
+        "Claude A".into(),
+        Some(store.to_path_buf()),
+        None,
+    );
+    chat.resume_from(snapshot);
+    let mut drive = SessionDrive::new(chat);
+    let fx = apply(&mut drive, connected_event(resumed));
+    (drive, fx)
+}
+
+fn fell_back(name: &str) -> (SessionDrive, PathBuf) {
+    let store = temp(name);
+    let (drive, _) = reopened(&store, kept(&store), false);
+    (drive, store)
+}
+
+fn person(drive: &mut SessionDrive, text: &str) -> (Intake, Vec<Effect>) {
+    drive.prompt(text, &[], Origin::Person, Code::Here, now())
+}
+
+fn handoff_token(fx: &[Effect]) -> u64 {
+    fx.iter()
+        .find_map(|effect| match effect {
+            Effect::WriteHandoff { token } => Some(*token),
+            _ => None,
+        })
+        .expect("a hand-off to write")
+}
+
+fn written(drive: &mut SessionDrive, token: u64, result: Result<PathBuf, String>) -> Vec<Effect> {
+    drive.handle(Input::HandoffWritten { token, result }, now())
+}
+
+fn prompt_text(fx: &[Effect]) -> Option<String> {
+    fx.iter().find_map(|effect| match effect {
+        Effect::Request(crate::acp::AcpRequest::Prompt { text, .. }) => Some(text.clone()),
+        _ => None,
+    })
+}
+
+/// The debt's prompt sent: the hand-off written and the person's words gone.
+fn handed_off(drive: &mut SessionDrive) {
+    let (_, fx) = person(drive, "fix it");
+    let token = handoff_token(&fx);
+    written(
+        drive,
+        token,
+        Ok(PathBuf::from("/repo/.onehand/continued/s1.md")),
+    );
+    assert_eq!(person(drive, "fix it").0, Intake::Sent);
+}
+
+fn save_of(fx: Vec<Effect>) -> Box<crate::chat::store::PendingWrite> {
+    fx.into_iter()
+        .find_map(|effect| match effect {
+            Effect::Save(write) => Some(write),
+            _ => None,
+        })
+        .expect("a save")
+}
+
+#[test]
+fn the_first_person_prompt_after_a_handoff_writes_first() {
+    let (mut drive, store) = fell_back("first");
+    let (intake, fx) = person(&mut drive, "fix it");
+    assert_eq!(intake, Intake::HandoffFirst);
+    assert!(prompt_text(&fx).is_none());
+    let token = handoff_token(&fx);
+    let fx = written(
+        &mut drive,
+        token,
+        Ok(PathBuf::from("/repo/.onehand/continued/s1.md")),
+    );
+    assert!(fx
+        .iter()
+        .any(|effect| matches!(effect, Effect::PromptAgain)));
+    let (intake, fx) = person(&mut drive, "fix it");
+    assert_eq!(intake, Intake::Sent);
+    let text = prompt_text(&fx).expect("the prompt");
+    assert!(text.starts_with("fix it"));
+    assert!(text.contains("This continues an earlier conversation"));
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_failed_handoff_write_keeps_the_words_and_the_debt() {
+    let (mut drive, store) = fell_back("write-failed");
+    let (_, fx) = person(&mut drive, "fix it");
+    let fx = written(&mut drive, handoff_token(&fx), Err("disk full".into()));
+    assert!(fx.iter().any(
+        |effect| matches!(effect, Effect::Signal(Signal::HandoffFailed(why)) if why == "disk full")
+    ));
+    assert!(!fx
+        .iter()
+        .any(|effect| matches!(effect, Effect::PromptAgain)));
+    assert!(drive.handoff_owed);
+    assert_eq!(person(&mut drive, "fix it").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_late_handoff_write_is_dropped() {
+    let (mut drive, store) = fell_back("late");
+    let (_, fx) = person(&mut drive, "fix it");
+    let first = handoff_token(&fx);
+    let (_, fx) = person(&mut drive, "fix it now");
+    let second = handoff_token(&fx);
+    assert!(written(&mut drive, first, Ok(PathBuf::from("/a.md"))).is_empty());
+    let fx = written(&mut drive, second, Ok(PathBuf::from("/b.md")));
+    assert!(fx
+        .iter()
+        .any(|effect| matches!(effect, Effect::PromptAgain)));
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_failed_turn_keeps_the_debt() {
+    let (mut drive, store) = fell_back("turn-failed");
+    handed_off(&mut drive);
+    apply(
+        &mut drive,
+        AcpEvent::Error {
+            text: "overloaded".into(),
+            detail: None,
+        },
+    );
+    apply(
+        &mut drive,
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    );
+    assert!(drive.handoff_owed);
+    assert_eq!(person(&mut drive, "again").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_finished_turn_clears_the_debt_and_saves_it() {
+    let (mut drive, store) = fell_back("turn-finished");
+    handed_off(&mut drive);
+    let fx = apply(
+        &mut drive,
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    );
+    assert!(!drive.handoff_owed);
+    let write = save_of(fx);
+    crate::chat::store::commit(&write).unwrap();
+    let snapshot = crate::chat::store::load(&drive.conversation_dir().unwrap()).unwrap();
+    assert!(!snapshot.handoff_owed);
+    let (intake, fx) = person(&mut drive, "next");
+    assert_eq!(intake, Intake::Sent);
+    assert_eq!(prompt_text(&fx).as_deref(), Some("next"));
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_tools_prompt_is_refused_while_a_handoff_is_owed() {
+    let (mut drive, store) = fell_back("origins");
+    for origin in [Origin::Tools, Origin::Run, Origin::Issue, Origin::Remote] {
+        let (intake, fx) = drive.prompt("work", &[], origin, Code::Here, now());
+        assert_eq!(
+            intake,
+            Intake::Refused(Refusal::Blocked(SubmitBlock::HandoffOwed)),
+            "{origin:?}"
+        );
+        assert!(prompt_text(&fx).is_none());
+    }
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_restart_that_fell_back_owes_a_handoff() {
+    let store = temp("restart");
+    let (drive, fx) = reopened(&store, kept(&store), false);
+    assert!(drive.handoff_owed);
+    match drive.items.last() {
+        Some(ChatItem::Switched(note)) => {
+            assert_eq!(note.kind, SwitchKind::Handoff);
+            assert_eq!(
+                (note.from.as_str(), note.to.as_str()),
+                ("Claude A", "Claude A")
+            );
+            assert_eq!(note.n, 1);
+        }
+        _ => panic!("no divider"),
+    }
+    assert!(fx.iter().any(|effect| matches!(effect, Effect::Save(_))));
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_fork_opening_owes_nothing() {
+    let mut chat = Chat::new(1, PathBuf::from("/repo"), "Claude A".into(), None, None);
+    chat.adopt_fork(crate::chat::model::ForkSeed::named("Fork"));
+    chat.history
+        .push(ChatItem::User(UserMsg::text("earlier".to_string())));
+    let mut drive = SessionDrive::new(chat);
+    apply(&mut drive, connected_event(false));
+    assert!(!drive.handoff_owed);
+    assert!(!drive
+        .items
+        .iter()
+        .any(|item| matches!(item, ChatItem::Switched(_))));
+}
+
+#[test]
+fn the_debt_survives_close_and_reopen() {
+    let store = temp("reopen");
+    let (drive, fx) = reopened(&store, kept(&store), false);
+    crate::chat::store::commit(&save_of(fx)).unwrap();
+    let dir = drive.conversation_dir().unwrap();
+    drop(drive);
+    let snapshot = crate::chat::store::load(&dir).unwrap();
+    assert!(snapshot.handoff_owed);
+    let (mut drive, _) = reopened(&store, snapshot, true);
+    assert_eq!(person(&mut drive, "go on").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+#[test]
+fn a_compatible_switch_keeps_an_owed_debt() {
+    let mut drive = session();
+    drive.chat.handoff_owed = true;
+    started(&mut drive, compatible());
+    let fx = apply(&mut drive, connected_event(true));
+    assert_eq!(labels(&fx), ["commit Some(Resume) owed=true"]);
+    drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    assert!(drive.handoff_owed);
+}

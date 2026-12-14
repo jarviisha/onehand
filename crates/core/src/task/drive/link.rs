@@ -263,7 +263,8 @@ fn input_of(signal: &Signal, drive: &RunDrive, session: &SessionDrive) -> Option
         | Signal::CodeFailed(_)
         | Signal::RenameFailed(_)
         | Signal::Switched { .. }
-        | Signal::SwitchFailed(_) => None,
+        | Signal::SwitchFailed(_)
+        | Signal::HandoffFailed(_) => None,
     }
 }
 
@@ -291,7 +292,8 @@ fn lane_input_of(
         | Signal::CodeFailed(_)
         | Signal::RenameFailed(_)
         | Signal::Switched { .. }
-        | Signal::SwitchFailed(_) => None,
+        | Signal::SwitchFailed(_)
+        | Signal::HandoffFailed(_) => None,
     }
 }
 

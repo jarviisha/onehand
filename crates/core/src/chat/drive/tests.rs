@@ -76,6 +76,7 @@ impl Front {
                 | Effect::Connect { .. }
                 | Effect::CommitSwitch(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::SaveTitle { .. }
@@ -259,6 +260,7 @@ fn names(fx: &[Effect]) -> Vec<String> {
             Effect::Connect { .. } => Some("Connect".into()),
             Effect::CommitSwitch(_) => Some("CommitSwitch".into()),
             Effect::SendCode { .. } => Some("SendCode".into()),
+            Effect::WriteHandoff { .. } => Some("WriteHandoff".into()),
             Effect::PromptAgain => Some("PromptAgain".into()),
             Effect::Unsent(_) => Some("Unsent".into()),
             Effect::SaveTitle { .. } => Some("SaveTitle".into()),
@@ -309,6 +311,7 @@ fn armed(fx: &[Effect]) -> Option<u64> {
         | Effect::Connect { .. }
         | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
+        | Effect::WriteHandoff { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -331,6 +334,7 @@ fn take_save(fx: Vec<Effect>) -> Box<PendingWrite> {
             | Effect::Connect { .. }
             | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -355,6 +359,7 @@ fn code_token(fx: &[Effect]) -> u64 {
             | Effect::Disconnect
             | Effect::Connect { .. }
             | Effect::CommitSwitch(_)
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -742,7 +747,12 @@ fn issue_work_holds_off_a_session_a_person_prompted_first() {
     let (intake, _) = drive.prompt_when_up("the issue", Origin::Issue);
     match intake {
         Intake::Refused(_) => {}
-        Intake::Sent | Intake::Queued | Intake::Held | Intake::Waiting | Intake::CodeFirst => {
+        Intake::Sent
+        | Intake::Queued
+        | Intake::Held
+        | Intake::Waiting
+        | Intake::CodeFirst
+        | Intake::HandoffFirst => {
             panic!("{intake:?}")
         }
     }
@@ -1222,6 +1232,7 @@ fn title_write(fx: &[Effect]) -> Option<(u64, Option<String>)> {
         | Effect::Connect { .. }
         | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
+        | Effect::WriteHandoff { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -1792,6 +1803,7 @@ fn tells(fx: &[Effect]) -> Vec<(Away, bool, bool)> {
             | Effect::Connect { .. }
             | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)

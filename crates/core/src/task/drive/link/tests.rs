@@ -133,6 +133,7 @@ impl Pair {
                 | SessionEffect::Connect { .. }
                 | SessionEffect::CommitSwitch(_)
                 | SessionEffect::SendCode { .. }
+                | SessionEffect::WriteHandoff { .. }
                 | SessionEffect::PromptAgain
                 | SessionEffect::Unsent(_)
                 | SessionEffect::Request(_)
@@ -165,6 +166,7 @@ fn send(session: &SessionDrive, fx: Vec<SessionEffect>) {
             | SessionEffect::Connect { .. }
             | SessionEffect::CommitSwitch(_)
             | SessionEffect::SendCode { .. }
+            | SessionEffect::WriteHandoff { .. }
             | SessionEffect::PromptAgain
             | SessionEffect::Unsent(_)
             | SessionEffect::SaveTitle { .. }
@@ -218,6 +220,7 @@ fn session_name(e: &SessionEffect) -> &'static str {
         SessionEffect::Connect { .. } => "Connect",
         SessionEffect::CommitSwitch(_) => "CommitSwitch",
         SessionEffect::SendCode { .. } => "SendCode",
+        SessionEffect::WriteHandoff { .. } => "WriteHandoff",
         SessionEffect::PromptAgain => "PromptAgain",
         SessionEffect::Unsent(_) => "Unsent",
         SessionEffect::Request(_) => "Request",

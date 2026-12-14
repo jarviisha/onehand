@@ -452,7 +452,9 @@ impl Flow {
             | SessionEffect::Look(_)
             | SessionEffect::Tell { .. }
             | SessionEffect::Unsent(_) => {}
-            SessionEffect::SendCode { .. } | SessionEffect::PromptAgain => {
+            SessionEffect::SendCode { .. }
+            | SessionEffect::WriteHandoff { .. }
+            | SessionEffect::PromptAgain => {
                 panic!("these flows work here, and send nothing again")
             }
         }
