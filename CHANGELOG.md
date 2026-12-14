@@ -304,6 +304,11 @@ minor bump may break any of them.
 - A past conversation continues in a new session, with its agent or another: *Continue in a new
   session…* on its row; the conversation is handed over as a Markdown file in
   `.onehand/continued/`, which git ignores, optionally asking for a summary first.
+- A session switches to another agent entry and keeps its conversation: *Switch agent…* in the
+  conversation menu, `/agent <name>`, or the composer's strip while a limit refuses the agent's
+  prompts. Two entries of one agent sharing a session store (two Claude Code accounts) carry on in
+  the same session; any other pair hands the conversation over with the next prompt. A target that
+  will not start or is not logged in goes back to the agent before, saying why.
 - A project's settings (check command, build hosts, worktree folder) move to Settings ▸ Projects,
   reached from *Project settings…* in its menu; the page no longer lists tasks or schedules.
 
