@@ -215,6 +215,7 @@ fn shim_unreached_runs_here_when_not_routed() {
         Decision::Here {
             settled: false,
             lock: None,
+            unrouted: None,
         }
     });
     // Tried here: not found, rather than refused.
@@ -273,6 +274,7 @@ fn here_locked(top: &Path) -> Decision {
     Decision::Here {
         settled: false,
         lock: Some(top.to_path_buf()),
+        unrouted: None,
     }
 }
 

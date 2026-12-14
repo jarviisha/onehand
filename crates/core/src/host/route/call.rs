@@ -180,7 +180,16 @@ pub fn serve_blocking(ask: &Ask, emit: &mut dyn FnMut(Said), cancel: &AtomicBool
     let declared = crate::config::AppConfig::load_resolved().0.hosts;
     let hosts_on = route_drive().hosts_on();
     let routed = match decide(found, hosts_on, &Machine::this(&declared), ask) {
-        Decision::Here { settled, lock } => return RouteEnd::Here { settled, lock },
+        Decision::Here {
+            settled,
+            lock,
+            unrouted,
+        } => {
+            if let Some(project) = unrouted {
+                route_drive().ran_unrouted(project, ask);
+            }
+            return RouteEnd::Here { settled, lock };
+        }
         Decision::Refused(why) => {
             emit(Said::Note(why));
             return RouteEnd::Exit(1);

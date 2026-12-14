@@ -1,4 +1,4 @@
-use super::chip_label;
+use super::{chip_label, head_label};
 use onehand_core::host::route::Builds;
 use onehand_core::workspace::HostName;
 
@@ -86,4 +86,24 @@ fn a_pin_menu_checks_the_pin_standing_and_none_for_a_removed_host() {
     };
     assert_eq!(checked(Some(&on(false))), vec!["h1"]);
     assert!(checked(Some(&on(true))).is_empty());
+}
+
+/// **A command that ran here for want of a route shows on the chip**, in the
+/// warning ink, while the pick is a host that answers; a host's own trouble
+/// says itself first.
+#[test]
+fn the_chip_says_a_build_ran_here_unrouted() {
+    let host = HostName("build01".into());
+    assert_eq!(
+        head_label(&Builds::On(host.clone()), Some("cargo check")),
+        ("Builds: build01 (cargo check ran here)".into(), true)
+    );
+    assert_eq!(
+        head_label(&Builds::On(host.clone()), None),
+        chip_label(&Builds::On(host.clone()))
+    );
+    assert_eq!(
+        head_label(&Builds::NotAnswering(host.clone()), Some("cargo check")),
+        chip_label(&Builds::NotAnswering(host))
+    );
 }

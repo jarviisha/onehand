@@ -253,7 +253,8 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
   a process, another project, a task), listing each; judged again when answered.
 - *Builds* shows only for a project here that builds on a Linux host, or keeps a pick or pin whose
   host went, and only when this machine runs Linux. It reads the pick: *Builds: This machine*,
-  *Builds: <host>*, *(hosts off)*, *(<host> not answering)*, *(cannot reach)*, *(removed)*.
+  *Builds: <host>*, *(hosts off)*, *(<host> not answering)*, *(cannot reach)*, *(removed)*,
+  *(<words> ran here)*.
   Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin (as a
   worktree's picker); then *Build on hosts*, the machine's switch, also
   the palette's *Toggle builds on hosts*.
@@ -279,8 +280,8 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   picked while the window has it, else the first. A project's dots menu offers *Project settings…*
   after *Copy project path*.
 - Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
-  suggesting the commands the folder offers and it does not route yet (`Cargo.toml`: *cargo
-  build*, *cargo test*, *cargo clippy*; `*.sln`, `*.csproj`: *dotnet build*, *dotnet test*);
+  suggesting the commands the folder offers and it does not route yet
+  (`RoutedCommand::suggested`);
   *Worktree folder* (*Beside the repository* or a folder). After it, the *Board* box
   (`docs/board.md`).
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.

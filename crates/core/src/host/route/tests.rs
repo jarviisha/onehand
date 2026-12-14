@@ -354,6 +354,7 @@ fn this_machine_pin_runs_here() {
         Decision::Here {
             settled: false,
             lock,
+            ..
         } => assert_eq!(lock, Some("/p-w".into())),
         other => panic!("{other:?}"),
     }
@@ -437,4 +438,78 @@ fn a_pin_left_with_no_host_still_offers_a_choice() {
     p.builds_on_removed = true;
     assert!(offers_build_choice(&p, &linux(&[])));
     assert!(!offers_build_choice(&p, &mac()));
+}
+
+/// What `decide` says of a run kept here: the project it ran unrouted in.
+fn unrouted(d: Decision) -> Option<ProjectId> {
+    match d {
+        Decision::Here { unrouted, .. } => unrouted,
+        other => panic!("not here: {other:?}"),
+    }
+}
+
+/// **A routed program's command no route matches, in a folder building on a
+/// host, is kept here and named**, so the person sees what slipped.
+#[test]
+fn unrouted_when_no_route_matches_on_a_host() {
+    let p = project();
+    let id = p.id.clone();
+    let d = decide(found(p), true, &linux(&[]), &ask(&["check"]));
+    assert_eq!(unrouted(d), Some(id));
+}
+
+/// Kept here anyway, nothing slipped: this machine picked, builds on hosts
+/// off, a mac, or a command with no word past its options.
+#[test]
+fn not_unrouted_when_here_anyway() {
+    let mut mine = project();
+    mine.builds_on = None;
+    let check = ask(&["check"]);
+    assert_eq!(
+        unrouted(decide(found(mine), true, &linux(&[]), &check)),
+        None
+    );
+    assert_eq!(
+        unrouted(decide(found(project()), false, &linux(&[]), &check)),
+        None
+    );
+    assert_eq!(
+        unrouted(decide(found(project()), true, &mac(), &check)),
+        None
+    );
+    let bare = ask(&["--version"]);
+    assert_eq!(
+        unrouted(decide(found(project()), true, &linux(&[]), &bare)),
+        None
+    );
+}
+
+#[test]
+fn a_routed_command_is_not_unrouted() {
+    let d = decide(found(project()), true, &linux(&[]), &ask(&["build"]));
+    assert!(matches!(d, Decision::Host(_)), "{d:?}");
+}
+
+/// Only a command that builds is a slip: `cargo fmt` or `cargo add` running
+/// here is no build that should have gone to the host.
+#[test]
+fn a_command_that_builds_nothing_is_not_unrouted() {
+    for words in [&["fmt"][..], &["add", "serde"], &["tree"], &["metadata"]] {
+        let d = decide(found(project()), true, &linux(&[]), &ask(words));
+        assert_eq!(unrouted(d), None, "{words:?}");
+    }
+}
+
+/// An option's value is not the command's word: the build word is.
+#[test]
+fn an_option_value_is_not_the_word() {
+    let p = project();
+    let id = p.id.clone();
+    let d = decide(
+        found(p),
+        true,
+        &linux(&[]),
+        &ask(&["--config", "x.toml", "check"]),
+    );
+    assert_eq!(unrouted(d), Some(id));
 }
