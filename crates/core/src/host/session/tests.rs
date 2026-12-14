@@ -303,3 +303,24 @@ fn a_start_opens_as_it_says() {
     assert!(matches!(Start::Resume(stored).opening(fork), Opening::Resume(id) if id == "acp-1"));
     assert!(matches!(Start::Fork("orig").opening(fork), Opening::Resume(id) if id == "orig"));
 }
+
+/// A switched conversation reopens on the agent serving it now, by that
+/// agent's id, not by its folder's first id.
+#[test]
+fn a_switched_conversation_opens_on_its_current_id() {
+    type Start = super::Start<&'static str>;
+    let stored = || crate::chat::ConversationSnapshot {
+        session_id: "s1".into(),
+        current_id: Some("t1".into()),
+        ..Default::default()
+    };
+    let fork = |from: &&str| Opening::Resume(from.to_string());
+    assert_eq!(
+        Start::Resume(stored()).opening(fork),
+        Opening::Resume("t1".into())
+    );
+    assert_eq!(
+        Start::Restart(Some(stored()), false).opening(fork),
+        Opening::Resume("t1".into())
+    );
+}

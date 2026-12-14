@@ -33,11 +33,9 @@ Code: `crates/core/src/config/agent.rs`, `crates/io/src/acp.rs`, `crates/core/ex
 Code: `crates/core/src/config/agent.rs`
 
 Each preset's shown name, adapter and its pin (or the version an agent that speaks ACP itself was
-tried with), binary, the variable pointing the adapter at it, its native modes (`Native`), effort and fast
-groups, install and login commands are `PRESETS` in `crates/core/src/config/agent.rs`.
-
-Presets live in code (`crates/core/src/config/agent.rs`); the config names one by id and never
-copies its command, or the first save of the list would freeze the adapter version. A save writes
+tried with), binary, the variable pointing the adapter at it, modes (`Native`), effort and fast
+groups, session store, install and login commands are `PRESETS`, in code: the config names one by
+id and never copies its command, or the first save would freeze the adapter version. A save writes
 only what it changed, so comments and a newer build's keys stay.
 
 ## The config
@@ -119,6 +117,25 @@ follows:
   *Gemini needs you to log in*.
 
 Logging in inside onehand (ACP `authenticate`) is not built.
+
+## Switching agent
+
+Code: `crates/core/src/chat/drive/switch.rs`, `crates/app/src/chat/session/switch.rs`
+
+*Switch agent…* (the header menu, `/agent <name>`, the limit line) replaces a session's adapter
+and keeps its conversation. It is refused while a run works in the session, on a build host, for
+the entry already running, and when the session's agent changed since the ask was read.
+
+The old adapter is let go of first: a running turn is lost, its working cards settle as
+interrupted, and everything unsaved is saved before the target starts. The same preset keeping
+its sessions in the same place loads the session, its replay unheard; any other target starts
+fresh and is owed a hand-off. The next person's prompt carries it, the transcript written to a
+file of its own under the project's `.onehand/continued/` (git-ignored); Retry and Continue are refused until then, and a failed
+write keeps it owed.
+
+The switch is committed once the conversation's meta lands; a rename or settings change meanwhile
+waits for it. Until then a failing target rolls back to the old entry, which loads its session
+again. A restart stops a target still starting and waits out the commit.
 
 ## Reading an agent
 

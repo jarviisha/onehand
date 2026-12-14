@@ -270,6 +270,32 @@ mod lifecycle {
         assert_eq!(pane.read_with(cx, |pane, _| pane.conversations.len()), 1);
     }
 
+    /// A session whose agent now knows it by another id (a hand-off) still
+    /// holds its conversation, which is named by its folder's first id.
+    #[gpui::test]
+    fn a_switched_session_still_holds_its_conversation(cx: &mut TestAppContext) {
+        use onehand_core::acp::AcpEvent;
+        let (pane, cx) = pane(cx);
+        open(&pane, 1, cx);
+        let session = session(&pane, 1, cx)
+            .and_then(|s| s.upgrade())
+            .expect("a session");
+        session.update(cx, |session, cx| {
+            session.drive(cx, |chat, now| {
+                let mut fx = chat.apply(AcpEvent::SessionId("s1".into()), now).0;
+                fx.extend(chat.apply(AcpEvent::SessionId("t1".into()), now).0);
+                ((), fx)
+            })
+        });
+        let dir = onehand_core::chat::conv_dir(&onehand_core::chat::conversations_dir(), "s1");
+        pane.read_with(cx, |pane, cx| {
+            assert_eq!(pane.open_ids(cx), ["s1"]);
+            assert_eq!(pane.holding(&dir, cx), Some(1));
+            assert!(pane.open_conversations(cx).contains("s1"));
+            assert_eq!(pane.uid_of_conversation("s1", cx), Some(1));
+        });
+    }
+
     /// Closing a session lets its session go, and with it its agent.
     #[gpui::test]
     fn a_closed_session_lets_its_agent_go(cx: &mut TestAppContext) {
@@ -280,6 +306,60 @@ mod lifecycle {
         cx.run_until_parked();
         assert!(held.upgrade().is_none(), "nothing of it is left");
         assert!(pane.read_with(cx, |pane, _| pane.conversations.is_empty()));
+    }
+
+    /// A hand-off being written keeps nothing of a session closed meanwhile.
+    #[gpui::test]
+    fn a_closed_session_is_let_go_while_its_handoff_is_written(cx: &mut TestAppContext) {
+        let (pane, cx) = pane(cx);
+        open(&pane, 1, cx);
+        let held = session(&pane, 1, cx).expect("a session");
+        cx.update(|window, cx| {
+            let session = held.upgrade().expect("open");
+            let composer = pane.read(cx).composer.clone();
+            ChatPane::write_handoff(&session, &composer, "go".into(), 1, window, cx);
+        });
+        pane.update(cx, |pane, cx| pane.close(1, cx));
+        assert!(held.upgrade().is_none(), "the write holds the session");
+        cx.run_until_parked();
+    }
+
+    /// A hand-off written for one draft is not sent from another session's
+    /// draft of the same words, which the pane put back meanwhile.
+    #[gpui::test]
+    fn a_handoff_is_not_sent_from_another_sessions_same_words(cx: &mut TestAppContext) {
+        use crate::chat::session::tests::carrier::{driven, up};
+        use onehand_core::chat::drive::{Code, Origin};
+        use onehand_core::chat::{Chat, ChatItem, UserMsg};
+        let (pane, cx) = pane(cx);
+        let mut chat = Chat::new(1, PathBuf::from("/repo"), "agent".into(), None, None);
+        chat.history
+            .push(ChatItem::User(UserMsg::text("earlier".to_string())));
+        let (session, mut tx, _) = driven(cx, chat);
+        let _rx = up(&mut tx);
+        cx.run_until_parked();
+        let token = session.update(cx, |s, cx| {
+            let prompted = s.prompt("go", &[], Origin::Person, Code::Here, cx);
+            prompted.write_handoff.expect("a hand-off to write")
+        });
+        let composer = pane.read_with(cx, |pane, _| pane.composer.clone());
+        let mark = cx.update(|window, cx| {
+            composer.update(cx, |composer, cx| {
+                composer.state.set_value("go", window, cx);
+                let mark = composer.mark(cx);
+                // Another session shown, its draft the same words.
+                let other = composer.take_draft(window, cx);
+                composer.restore_draft(other, window, cx);
+                mark
+            })
+        });
+        cx.update(|window, cx| {
+            let written = Ok(PathBuf::from("/repo/a.md"));
+            ChatPane::handoff_written(&session, &composer, &mark, token, written, window, cx);
+        });
+        cx.run_until_parked();
+        let text = composer.read_with(cx, |composer, cx| composer.text(cx));
+        assert_eq!(text, "go", "the other session's draft is left alone");
     }
 
     fn unseen(pane: &Entity<ChatPane>, uid: u64, cx: &mut VisualTestContext) -> bool {
@@ -456,6 +536,49 @@ mod lifecycle {
         assert_eq!(text(cx), "", "the command does not stay in the field");
     }
 
+    /// `/agent` with a name no entry has keeps its words; with one an entry
+    /// has, in any case, it is emptied as the switch is asked.
+    #[gpui::test]
+    fn agent_with_an_unknown_name_keeps_its_words(cx: &mut TestAppContext) {
+        use gpui::BorrowAppContext as _;
+        use onehand_core::workspace::drive::StartsOn;
+        let (pane, cx) = pane(cx);
+        cx.update(|_, cx| {
+            cx.update_global::<Shared, _>(|shared, _| {
+                let codex = onehand_core::config::AgentSpec {
+                    name: "Codex".into(),
+                    ..Default::default()
+                };
+                shared.settings = onehand_core::config::drive::SettingsDrive::new(
+                    vec![codex],
+                    Default::default(),
+                    Vec::new(),
+                );
+            })
+        });
+        cx.update(|window, cx| {
+            pane.update(cx, |pane, cx| {
+                let (root, starts) = (PathBuf::from("/tmp"), StartsOn::Fresh);
+                pane.show(1, root, None, &nowhere(), starts, window, cx)
+            })
+        });
+        cx.run_until_parked();
+        let send = |text: &'static str, cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                pane.update(cx, |pane, cx| {
+                    pane.composer.update(cx, |composer, cx| {
+                        composer.state.set_value(text, window, cx)
+                    });
+                    pane.submit(window, cx);
+                })
+            });
+            cx.run_until_parked();
+            pane.read_with(cx, |pane, cx| pane.composer.read(cx).text(cx))
+        };
+        assert_eq!(send("/agent Codx", cx), "/agent Codx");
+        assert_eq!(send("/agent codex", cx), "");
+    }
+
     /// The picker's fresh start leaves the conversation held live behind it,
     /// as a new conversation does, carrying no name over; a picker put up
     /// before anything connected left nothing.
@@ -508,6 +631,7 @@ mod lifecycle {
         vec![onehand_core::chat::ConvMeta {
             dir: PathBuf::from("/nonexistent/onehand-past"),
             session_id: "past".into(),
+            current_id: "past".into(),
             root: PathBuf::from("/tmp"),
             agent: "nowhere".into(),
             updated: 0,
@@ -554,6 +678,7 @@ fn a_past_conversation_resumes_where_it_ran() {
     let meta = |root: &str| onehand_core::chat::ConvMeta {
         dir: PathBuf::from("/store/s"),
         session_id: "s".into(),
+        current_id: "s".into(),
         root: PathBuf::from(root),
         agent: "a".into(),
         updated: 0,

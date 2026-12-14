@@ -21,6 +21,7 @@ use onehand_core::workspace::HostName;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 pub(crate) use host::BeginOnHost;
@@ -29,6 +30,7 @@ use host::{Source, host_events, new_chat};
 mod cards;
 mod folds;
 mod host;
+mod switch;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -165,6 +167,9 @@ pub enum ChatEvent {
     /// Show the subagent whose card this key names, in the float beside the
     /// conversation. Where it goes is the pane's to decide.
     OpenSubagent(u64),
+    /// Switch this session to the agent entry of this name, picked from a
+    /// menu its transcript or composer drew. The shell asks first.
+    SwitchAgent(String),
 }
 
 /// The widget behind one question field's free-text box, the watch that
@@ -183,6 +188,9 @@ struct AskInput {
 /// field already.
 type AskBox = (usize, usize, String, String);
 
+/// The events a session's pump reads, once it has them.
+type Slot = Rc<RefCell<Option<onehand_io::acp::Events>>>;
+
 /// The most ACP events one update takes, so a flood still yields to a frame.
 const EVENT_BATCH: usize = 64;
 
@@ -192,6 +200,8 @@ const EVENT_BATCH: usize = 64;
 pub(crate) struct Prompted {
     pub(crate) intake: Intake,
     pub(crate) send_code: Option<u64>,
+    /// The hand-off the prompt waits on, under its token.
+    pub(crate) write_handoff: Option<u64>,
 }
 
 /// News to tell a person, outside the window: on the desktop, and to the
@@ -232,6 +242,15 @@ pub struct ChatSession {
     _token: Option<crate::control::Token>,
     /// Whether the agent runs on a host, where a fork is not offered yet.
     pub(crate) on_host: bool,
+    /// Folders beyond the session's own its agent may write, for the
+    /// adapter a switch starts.
+    dirs: Vec<PathBuf>,
+    /// Which pump's events are this session's: a switch's next adapter
+    /// counts on, so whatever the one let go of still holds is dropped.
+    stream: u64,
+    /// The events the pump reads, held here too so that letting go of the
+    /// adapter drops them at once: a task dropped is only cancelled later.
+    events: Slot,
     /// The host and the connection this session's watch is on, which says
     /// whether the watch ended because the connection was lost.
     host_conn: Option<(HostName, HostConn)>,
@@ -423,6 +442,38 @@ impl ChatSession {
     }
 }
 
+/// The events of `spec`'s adapter started here on `root`, opened as
+/// `opening`, when it started, and its way into onehand's tools, claimed for
+/// session `uid`.
+fn local_events(
+    uid: u64,
+    root: PathBuf,
+    spec: &AgentSpec,
+    opening: onehand_core::acp::Opening,
+    dirs: Vec<PathBuf>,
+    cx: &mut App,
+) -> (
+    onehand_io::acp::Events,
+    std::time::Instant,
+    crate::control::Token,
+) {
+    // A test's agent, played over a channel, when one waits.
+    #[cfg(test)]
+    let canned = cx.update_global::<Shared, _>(|shared, _| shared.canned.pop_front());
+    #[cfg(not(test))]
+    let canned = None;
+    let (events, started, token) = match canned {
+        Some(events) => (
+            events,
+            std::time::Instant::now(),
+            crate::control::Token::mint(),
+        ),
+        None => Shared::global(cx).acp.connect(spec, root, opening, dirs),
+    };
+    token.claim(uid);
+    (events, started, token)
+}
+
 impl ChatSession {
     /// Spawn `spec` against `root` and start folding its events into a fresh
     /// transcript.
@@ -442,22 +493,8 @@ impl ChatSession {
         let host = on_host.is_some();
         let (source, started, token) = match on_host {
             None => {
-                // A test's agent, played over a channel, when one waits.
-                #[cfg(test)]
-                let canned = cx.update_global::<Shared, _>(|shared, _| shared.canned.pop_front());
-                #[cfg(not(test))]
-                let canned = None;
-                let (events, started, token) = match canned {
-                    Some(events) => (
-                        events,
-                        std::time::Instant::now(),
-                        crate::control::Token::mint(),
-                    ),
-                    None => Shared::global(cx)
-                        .acp
-                        .connect(spec, root.clone(), opening, dirs),
-                };
-                token.claim(uid);
+                let (events, started, token) =
+                    local_events(uid, root.clone(), spec, opening, dirs.clone(), cx);
                 (Source::Local(events), started, Some(token))
             }
             Some(on_host) => {
@@ -476,7 +513,10 @@ impl ChatSession {
         // The project its folder is of, which its metadata names.
         let project = crate::projects::of(&root, cx).map(|project| project.id);
         let chat = new_chat(uid, root.clone(), spec, host, project);
-        cx.new(|cx| Self::begin(chat, spec, host, source, started, token, cx))
+        cx.new(|cx| Self {
+            dirs,
+            ..Self::begin(chat, spec, host, source, started, token, cx)
+        })
     }
 
     /// The session itself, folding `source`'s events into `chat`: what
@@ -512,6 +552,7 @@ impl ChatSession {
         }
 
         let chat = SessionDrive::new(chat);
+        let (pump, events) = Self::pump(source, 0, cx);
         Self {
             chat,
             agent: spec.clone(),
@@ -539,62 +580,101 @@ impl ChatSession {
             folds: 0,
             numbering: 0,
             _armed: None,
-            _pump: cx.spawn(async move |session, cx| {
-                let mut events = match source {
-                    Source::Local(events) => events,
-                    Source::Host(begin) => host_events(*begin, &session, cx).await,
-                };
-                while let Some(first) = events.next().await {
-                    let delivered = session.update(cx, |session: &mut Self, cx| {
-                        // **Every event already waiting, in one update.** A
-                        // streamed answer is many small chunks, and a render
-                        // plan rebuilt and a frame asked for at each one cost
-                        // the UI thread most when several agents stream at
-                        // once. Where a batch may end is the drive's; how
-                        // many events one update takes at most is ours.
-                        let mut next = Some(first);
-                        let mut taken = 0;
-                        while let Some(event) = next.take() {
-                            taken += 1;
-                            let link = session.host_link();
-                            let (fx, more) = session.chat.apply_watched(
-                                event,
-                                link.as_ref(),
-                                onehand_core::Now::read(),
-                            );
-                            session.carry(fx, cx);
-                            let more = match more {
-                                Next::Stop => false,
-                                Next::More => taken < EVENT_BATCH,
-                                Next::PastCap => true,
-                            };
-                            if more {
-                                // A stream that has ended answers `None`
-                                // again to the loop's own next wait.
-                                next = events.next().now_or_never().flatten();
-                            }
-                        }
-                        let fx = session.chat.end_batch();
-                        session.carry(fx, cx);
-                        cx.notify();
-                    });
-                    // The entity is gone (session closed, window closed): stop
-                    // pumping so the receiver drops and the adapter follows.
-                    if delivered.is_err() {
-                        return;
-                    }
-                }
+            dirs: Vec::new(),
+            stream: 0,
+            events,
+            _pump: pump,
+        }
+    }
 
-                // The stream ended, which only this loop knows.
-                let _ = session.update(cx, |session: &mut Self, cx| {
-                    let fx = session
-                        .chat
-                        .handle(Input::StreamEnded, onehand_core::Now::read());
+    /// The event pump over `source`, the session's `stream`th.
+    ///
+    /// Held rather than detached so the adapter's lifetime is tied to the
+    /// session's; a pump whose stream is no longer the session's stops at its
+    /// next event, so an adapter a switch let go of says nothing more.
+    fn pump(source: Source, stream: u64, cx: &mut Context<Self>) -> (Task<()>, Slot) {
+        let slot = Slot::default();
+        let host = match source {
+            Source::Local(events) => {
+                *slot.borrow_mut() = Some(events);
+                None
+            }
+            Source::Host(begin) => Some(begin),
+        };
+        let events = slot.clone();
+        let next = move || {
+            let events = events.clone();
+            futures::future::poll_fn(move |cx| match events.borrow_mut().as_mut() {
+                Some(events) => events.poll_next_unpin(cx),
+                None => std::task::Poll::Ready(None),
+            })
+        };
+        let held = slot.clone();
+        let task = cx.spawn(async move |session, cx| {
+            if let Some(begin) = host {
+                let events = host_events(*begin, &session, cx).await;
+                *held.borrow_mut() = Some(events);
+            }
+            while let Some(first) = next().await {
+                let delivered = session.update(cx, |session: &mut Self, cx| {
+                    // **Every event already waiting, in one update.** A
+                    // streamed answer is many small chunks, and a render plan
+                    // rebuilt and a frame asked for at each one cost the UI
+                    // thread most when several agents stream at once. Where a
+                    // batch may end is the drive's; how many events one update
+                    // takes at most is ours.
+                    let mut next = Some(first);
+                    let mut taken = 0;
+                    while let Some(event) = next.take() {
+                        if session.stream != stream {
+                            return false;
+                        }
+                        taken += 1;
+                        let link = session.host_link();
+                        let (fx, more) = session.chat.apply_watched(
+                            event,
+                            link.as_ref(),
+                            onehand_core::Now::read(),
+                        );
+                        session.carry(fx, cx);
+                        let more = match more {
+                            Next::Stop => false,
+                            Next::More => taken < EVENT_BATCH,
+                            Next::PastCap => true,
+                        };
+                        if more {
+                            // A stream that has ended answers `None` again
+                            // to the loop's own next wait.
+                            next = (held.borrow_mut().as_mut())
+                                .and_then(|events| events.next().now_or_never().flatten());
+                        }
+                    }
+                    let fx = session.chat.end_batch();
                     session.carry(fx, cx);
                     cx.notify();
+                    true
                 });
-            }),
-        }
+                // The entity is gone (session closed, window closed), or the
+                // stream is no longer its: stop pumping so the receiver drops
+                // and the adapter follows.
+                if !matches!(delivered, Ok(true)) {
+                    return;
+                }
+            }
+
+            // The stream ended, which only this loop knows.
+            let _ = session.update(cx, |session: &mut Self, cx| {
+                if session.stream != stream {
+                    return;
+                }
+                let fx = session
+                    .chat
+                    .handle(Input::StreamEnded, onehand_core::Now::read());
+                session.carry(fx, cx);
+                cx.notify();
+            });
+        });
+        (task, slot)
     }
 
     /// The session's drive, to read: its transcript and everything the
@@ -748,9 +828,13 @@ impl ChatSession {
                 }
                 Effect::Look(what) => cx.emit(ChatEvent::Look(what)),
                 Effect::Unsent(back) => cx.emit(ChatEvent::Unsent(back)),
-                Effect::SendCode { .. } | Effect::PromptAgain | Effect::Tell { .. } => {
-                    left.push(effect)
-                }
+                Effect::Disconnect => self.let_go_of_adapter(),
+                Effect::Connect { spec, opening } => self.reconnect(&spec, opening, cx),
+                Effect::CommitSwitch(write) => self.commit_switch(write, cx),
+                Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
+                | Effect::PromptAgain
+                | Effect::Tell { .. } => left.push(effect),
             }
         }
         left
@@ -768,10 +852,11 @@ impl ChatSession {
         cx: &mut Context<Self>,
     ) -> Prompted {
         let (intake, fx) = self.chat.prompt(text, staged, origin, code, Now::read());
-        let mut send_code = None;
+        let (mut send_code, mut write_handoff) = (None, None);
         for effect in self.perform(fx, cx) {
             match effect {
                 Effect::SendCode { token } => send_code = Some(token),
+                Effect::WriteHandoff { token } => write_handoff = Some(token),
                 Effect::Signal(_)
                 | Effect::Changed
                 | Effect::OfferChanged
@@ -783,13 +868,20 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
-                | Effect::Tell { .. } => {
+                | Effect::Tell { .. }
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a prompt's to hand back")
                 }
             }
         }
         cx.notify();
-        Prompted { intake, send_code }
+        Prompted {
+            intake,
+            send_code,
+            write_handoff,
+        }
     }
 
     /// What came of sending the code a prompt waited on (`token`), and
@@ -823,8 +915,12 @@ impl ChatSession {
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::Unsent(_)
-                | Effect::Tell { .. } => {
+                | Effect::Tell { .. }
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a code send's to hand back")
                 }
             }
@@ -867,8 +963,12 @@ impl ChatSession {
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::Unsent(_)
-                | Effect::PromptAgain => {
+                | Effect::PromptAgain
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_) => {
                     debug_assert!(false, "not a look's to hand back")
                 }
             }
@@ -1069,7 +1169,8 @@ fn sources_of<'a>(items: &'a [ChatItem], out: &mut Vec<&'a Md>) {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Notice { .. } => {}
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_) => {}
         }
     }
 }

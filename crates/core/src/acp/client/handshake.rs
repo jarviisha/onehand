@@ -60,7 +60,11 @@ impl Conn {
         self.appends_system_prompt = session_capability(capabilities, "systemPrompt");
         match self.opts.opening.clone() {
             Opening::Resume(prev) if load_supported => self.load(prev).await,
-            Opening::Fresh | Opening::Resume(_) => self.new_session().await,
+            Opening::Reload(prev) if load_supported => {
+                self.muted = true;
+                self.load(prev).await
+            }
+            Opening::Fresh | Opening::Resume(_) | Opening::Reload(_) => self.new_session().await,
             Opening::Fork { .. } if !self.forkable => Err(not_forked("this agent cannot fork")),
             Opening::Fork { from, message } => {
                 let params = self.with_session_params(json!({

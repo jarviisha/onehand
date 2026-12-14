@@ -53,6 +53,22 @@ impl ChatPane {
                         .update(cx, |composer, cx| composer.clear(window, cx));
                 }
             }
+            // `/agent <name>` is emptied only once the name finds its entry:
+            // a mistyped one keeps its words, and the shell says why.
+            Some(OwnCommand::SwitchAgent(to)) => {
+                let uid = session.read(cx).chat().uid;
+                let agents = &crate::state::Shared::global(cx).settings.agents;
+                let to = match super::entry_named(agents, &to) {
+                    Some(spec) => {
+                        let name = spec.name.clone();
+                        self.composer
+                            .update(cx, |composer, cx| composer.clear(window, cx));
+                        name
+                    }
+                    None => to,
+                };
+                cx.emit(super::ChatPaneEvent::SwitchAgent { uid, to });
+            }
             None => Self::submit_from(&session, &self.composer.clone(), window, cx),
         }
     }
@@ -83,9 +99,77 @@ impl ChatPane {
             Intake::Sent | Intake::Queued => {
                 composer.update(cx, |composer, cx| composer.clear(window, cx))
             }
-            Intake::Held | Intake::Waiting | Intake::CodeFirst | Intake::Refused(_) => {}
+            Intake::Held
+            | Intake::Waiting
+            | Intake::CodeFirst
+            | Intake::HandoffFirst
+            | Intake::Refused(_) => {}
+        }
+        if let Some(token) = prompted.write_handoff {
+            Self::write_handoff(session, composer, text.clone(), token, window, cx);
         }
         Self::carry(session, composer, text, prompted.send_code, window, cx);
+    }
+
+    /// Write out the conversation before its last hand-off, off the UI loop,
+    /// then tell the session, and send the words `text` again when the
+    /// composer still holds them.
+    pub(super) fn write_handoff(
+        session: &Entity<ChatSession>,
+        composer: &Entity<Composer>,
+        text: String,
+        token: u64,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let chat = session.read(cx).chat();
+        let (kept, folder) = (chat.conversation_dir(), chat.root.clone());
+        // Held weakly: a session closed or restarted meanwhile is let go of,
+        // and its words are never sent to it.
+        // The draft it was written for, not words alike in another's.
+        let mark = (composer.read(cx).mark(cx).0, text);
+        let (session, composer) = (session.downgrade(), composer.downgrade());
+        window
+            .spawn(cx, async move |cx| {
+                let result = match kept {
+                    Some(kept) => {
+                        cx.background_executor()
+                            .spawn(async move {
+                                onehand_core::chat::handoff::write_prefix_blocking(&kept, &folder)
+                            })
+                            .await
+                    }
+                    None => Err("the conversation is not kept anywhere".to_string()),
+                };
+                let _ = cx.update(|window, cx| {
+                    let (Some(session), Some(composer)) = (session.upgrade(), composer.upgrade())
+                    else {
+                        return;
+                    };
+                    Self::handoff_written(&session, &composer, &mark, token, result, window, cx);
+                });
+            })
+            .detach();
+    }
+
+    /// Tell the session its hand-off was written, and send the draft it was
+    /// written for again when the composer still holds that draft, `mark`.
+    pub(super) fn handoff_written(
+        session: &Entity<ChatSession>,
+        composer: &Entity<Composer>,
+        mark: &(u64, String),
+        token: u64,
+        result: Result<std::path::PathBuf, String>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let still = &composer.read(cx).mark(cx) == mark;
+        let again = session.update(cx, |session, cx| {
+            session.handoff_written(token, result, still, cx)
+        });
+        if again {
+            Self::submit_from(session, composer, window, cx);
+        }
     }
 
     /// Put the queued prompt back in the composer.
@@ -126,10 +210,13 @@ impl ChatPane {
         session.update(cx, |session, cx| session.stop(cx));
     }
 
-    /// Whether session `uid` has a failed turn whose prompt can go again.
+    /// Whether session `uid` has a failed turn whose prompt can go again:
+    /// not while its agent is still owed the conversation.
     pub fn can_resend(&self, uid: u64, cx: &App) -> bool {
-        self.session_of(uid)
-            .is_some_and(|session| session.read(cx).chat().resend_text().is_some())
+        self.session_of(uid).is_some_and(|session| {
+            let chat = session.read(cx).chat();
+            chat.resend_text().is_some() && !chat.carrying_on_waits()
+        })
     }
 
     /// Send session `uid`'s last prompt again, after a turn that failed.

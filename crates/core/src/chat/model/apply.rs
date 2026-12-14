@@ -277,7 +277,10 @@ impl Chat {
                 // it: the level's is put in force either way.
                 self.send_native();
             }
-            AcpEvent::SessionId(id) => self.session_id = Some(id),
+            AcpEvent::SessionId(id) => {
+                self.conv_id.get_or_insert_with(|| id.clone());
+                self.session_id = Some(id);
+            }
             AcpEvent::AgentChunk { text, message } => {
                 self.consume_replay();
                 self.finalize_thought();
@@ -836,7 +839,8 @@ fn flatten_terminal(items: &mut [ChatItem], id: &str, flat: &str, exit_code: Opt
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Notice { .. } => {}
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_) => {}
         }
     }
 }

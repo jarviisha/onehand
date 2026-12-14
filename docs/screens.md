@@ -84,7 +84,7 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
   session* (only while a session shows). The rail's and the docks' toggles are the title bar's.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
   conversation*, refused mid-turn and while a run works in the session; *Restart the
-  agent*, refused while a run works there; *Delete conversation*, refused until the first turn ends;
+  agent* and *Switch agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused until the first turn ends;
   on a host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
@@ -143,7 +143,7 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
 
 - Its row: the field, `+`, *Fast*, model, effort, the workers' and subagents' chips, then *Send*,
   or *Stop* and *Queue* over a draft. Under it the branch, then the context and limit meters (absent
-  for an agent that reports neither), *Plan* and *Permissions*.
+  for an agent that reports neither), *Switch agent…* while a limit refuses, *Plan*, *Permissions*.
 - *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Auto*, *Bypass*, for this
   session alone, each with its line; a level the agent's mode cannot carry says what it runs at.
   Shift-Tab steps through them. *Allow edits* never reaches outside the session's folder, nor into
@@ -153,12 +153,12 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   ten lines.
 - The workers' chip, pressed, lists them in the order the lead opened them; one picked shows.
 - The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*,
-  *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*), each only where it can act; the agent's follow. A popup
+  *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows at most ten rows, then how many more.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
-  disk, a fresh one starts with the same agent and project. Mid-turn, while a run works in the
-  session or while it leads workers, it is not offered and `/clear` is refused with a toast, its
-  words kept, not queued. Where the agent advertises its own `clear`, `/clear` is the agent's.
+  disk, a fresh one starts with the same agent and project. Mid-turn, while a run works there or it
+  leads workers, it is not offered and `/clear` is refused with a toast, its words kept, not queued.
+  `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
 - *Run a workflow…* (`+`, the keymap, the Workflows page's *Run…*) opens the launcher
   (`docs/workflows.md`); *Agent controls onehand* ends `+` (`docs/control.md`).
 - A pinned card takes the keyboard once, as it is pinned, and only from nowhere, an empty composer

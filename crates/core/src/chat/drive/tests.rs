@@ -72,7 +72,11 @@ impl Front {
                 | Effect::Save(_)
                 | Effect::Arm { .. }
                 | Effect::Disarm
+                | Effect::Disconnect
+                | Effect::Connect { .. }
+                | Effect::CommitSwitch(_)
                 | Effect::SendCode { .. }
+                | Effect::WriteHandoff { .. }
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::SaveTitle { .. }
@@ -252,7 +256,11 @@ fn names(fx: &[Effect]) -> Vec<String> {
             Effect::Save(_) => Some("Save".into()),
             Effect::Arm { .. } => Some("Arm".into()),
             Effect::Disarm => Some("Disarm".into()),
+            Effect::Disconnect => Some("Disconnect".into()),
+            Effect::Connect { .. } => Some("Connect".into()),
+            Effect::CommitSwitch(_) => Some("CommitSwitch".into()),
             Effect::SendCode { .. } => Some("SendCode".into()),
+            Effect::WriteHandoff { .. } => Some("WriteHandoff".into()),
             Effect::PromptAgain => Some("PromptAgain".into()),
             Effect::Unsent(_) => Some("Unsent".into()),
             Effect::SaveTitle { .. } => Some("SaveTitle".into()),
@@ -299,7 +307,11 @@ fn armed(fx: &[Effect]) -> Option<u64> {
         | Effect::OfferChanged
         | Effect::Save(_)
         | Effect::Disarm
+        | Effect::Disconnect
+        | Effect::Connect { .. }
+        | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
+        | Effect::WriteHandoff { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -318,7 +330,11 @@ fn take_save(fx: Vec<Effect>) -> Box<PendingWrite> {
             | Effect::OfferChanged
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -340,6 +356,10 @@ fn code_token(fx: &[Effect]) -> u64 {
             | Effect::Save(_)
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -364,7 +384,8 @@ fn notice(item: Option<&crate::chat::ChatItem>) -> &str {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Subagent(_),
+            | ChatItem::Subagent(_)
+            | ChatItem::Switched(_),
         )
         | None => panic!("not a notice"),
     }
@@ -726,7 +747,12 @@ fn issue_work_holds_off_a_session_a_person_prompted_first() {
     let (intake, _) = drive.prompt_when_up("the issue", Origin::Issue);
     match intake {
         Intake::Refused(_) => {}
-        Intake::Sent | Intake::Queued | Intake::Held | Intake::Waiting | Intake::CodeFirst => {
+        Intake::Sent
+        | Intake::Queued
+        | Intake::Held
+        | Intake::Waiting
+        | Intake::CodeFirst
+        | Intake::HandoffFirst => {
             panic!("{intake:?}")
         }
     }
@@ -1202,7 +1228,11 @@ fn title_write(fx: &[Effect]) -> Option<(u64, Option<String>)> {
         | Effect::Save(_)
         | Effect::Arm { .. }
         | Effect::Disarm
+        | Effect::Disconnect
+        | Effect::Connect { .. }
+        | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
+        | Effect::WriteHandoff { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -1706,7 +1736,8 @@ fn a_session_stamps_and_times_by_the_time_it_is_told() {
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Subagent(_)
-            | ChatItem::Notice { .. },
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_),
         )
         | None => panic!("no prompt"),
     };
@@ -1743,7 +1774,8 @@ fn a_session_stamps_and_times_by_the_time_it_is_told() {
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Subagent(_)
-            | ChatItem::Notice { .. },
+            | ChatItem::Notice { .. }
+            | ChatItem::Switched(_),
         )
         | None => panic!("no step"),
     };
@@ -1767,7 +1799,11 @@ fn tells(fx: &[Effect]) -> Vec<(Away, bool, bool)> {
             | Effect::Save(_)
             | Effect::Arm { .. }
             | Effect::Disarm
+            | Effect::Disconnect
+            | Effect::Connect { .. }
+            | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
+            | Effect::WriteHandoff { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)

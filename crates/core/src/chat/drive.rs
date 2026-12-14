@@ -90,6 +90,10 @@ pub enum Intake {
     /// The code goes up first ([`Effect::SendCode`]); the prompt waits where it
     /// was written and is sent again once the code is there.
     CodeFirst,
+    /// The earlier conversation is written out first
+    /// ([`Effect::WriteHandoff`]); the prompt waits where it was written and
+    /// is sent again, pointing at it, once it is.
+    HandoffFirst,
     /// Not taken, and why.
     Refused(Refusal),
 }
@@ -158,6 +162,17 @@ pub enum Signal {
     /// The conversation's newest name could not be written, and the last
     /// one written is back: why.
     RenameFailed(String),
+    /// The session runs on another agent entry now, carried over as `kind`:
+    /// the carrier keeps `to` as the session's entry.
+    Switched {
+        to: crate::config::AgentSpec,
+        kind: crate::chat::model::SwitchKind,
+    },
+    /// A switch rolled back to the entry it started from: the line said.
+    SwitchFailed(String),
+    /// The earlier conversation could not be written out for the agent: why.
+    /// The prompt waits where it was written.
+    HandoffFailed(String),
 }
 
 /// One thing the drive asks its front end to do, in the order given.
@@ -185,7 +200,12 @@ pub enum Effect {
     /// whatever the session has done since, and the line the session said
     /// about the send is taken back.
     SendCode { token: u64 },
-    /// The code is up: send the person's prompt again, from where it waits.
+    /// Write the conversation before its last hand-off where the agent can
+    /// read it, and report [`Input::HandoffWritten`] with `token`. A late
+    /// answer is **dropped**: a newer send writes it again.
+    WriteHandoff { token: u64 },
+    /// What the prompt waited on is done (the code is up, the hand-off
+    /// written): send the person's prompt again, from where it waits.
     PromptAgain,
     /// A person's prompt held for an agent that never came up, or that the
     /// agent could not take: put it back where they write, its files with it,
@@ -198,6 +218,20 @@ pub enum Effect {
     /// queued, and a channel that closed as it went is the agent's stream
     /// ending, which the stream says itself.
     Request(AcpRequest),
+    /// Let go of the agent's adapter now: its stream is dropped, and with it
+    /// the process. Not answered.
+    Disconnect,
+    /// Start the adapter of `spec` and open the session as `opening`.
+    /// Answered by the new stream's own events, then its end.
+    Connect {
+        spec: crate::config::AgentSpec,
+        opening: crate::acp::Opening,
+    },
+    /// Write a switch's commit, then report [`Input::SwitchCommitted`].
+    ///
+    /// A late answer is **recorded**: the commit landed or it did not, and
+    /// nothing overtakes a switch while it is written.
+    CommitSwitch(Box<crate::chat::store::SwitchWrite>),
     /// Write the conversation's name and settings, after every name written
     /// before it, and report [`Input::TitleSaved`] with `change` and `title`.
     ///
@@ -254,6 +288,14 @@ pub enum Input {
     /// The person is looking at this session's conversation: its news is
     /// read.
     Shown,
+    /// A [`Effect::CommitSwitch`] landed, or why not.
+    /// `Ok(false)` when the metadata landed and the divider's line did not.
+    SwitchCommitted { result: Result<bool, String> },
+    /// The hand-off written for `token`, where, or why not.
+    HandoffWritten {
+        token: u64,
+        result: Result<std::path::PathBuf, String>,
+    },
 }
 
 /// Whether a batch of events may take another.
@@ -312,6 +354,18 @@ pub struct SessionDrive {
     /// onehand's notes for the agent not sent yet, oldest first
     /// ([`Self::tell_agent`]).
     notes: Vec<String>,
+    /// A switch of its agent under way ([`Self::switch`]).
+    switch: Option<switch::Phase>,
+    /// How far the hand-off the session owes has gone.
+    carry: switch::Carry,
+    /// A rename made while a switch's commit is written, by its change and
+    /// name: written once the commit is in, never over it.
+    title_held: Option<(u64, Option<String>)>,
+    /// The conversation's settings changed while a switch's commit is
+    /// written: saved once it is in.
+    meta_held: bool,
+    /// A fallback's divider is in a save not answered yet.
+    divider_saving: bool,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -349,6 +403,11 @@ impl SessionDrive {
             hold: None,
             unseen: false,
             notes: Vec::new(),
+            switch: None,
+            carry: switch::Carry::Idle,
+            title_held: None,
+            meta_held: false,
+            divider_saving: false,
         }
     }
 
@@ -377,19 +436,37 @@ impl SessionDrive {
         now: Now,
     ) -> (Intake, Vec<Effect>) {
         self.chat.tell_time(now);
-        let (intake, fx) = self.intake(text, staged, origin, code);
+        let (intake, fx) = self.intake(text, staged, origin, code, true);
         (intake, self.sent(fx))
     }
 
+    /// A prompt `owes` when it pays the hand-off the session owes, as every
+    /// prompt but a resend or a carry-on does: those send words already
+    /// said, which only the composer's next words follow.
     fn intake(
         &mut self,
         text: &str,
         staged: &[StagedAttachment],
         origin: Origin,
         code: Code,
+        owes: bool,
     ) -> (Intake, Vec<Effect>) {
+        if self.switch.is_some() {
+            return (
+                Intake::Refused(Refusal::Blocked(SubmitBlock::Switching)),
+                Vec::new(),
+            );
+        }
         // Read before sending: a send that went clears what refused it.
         let blocker = self.chat.submit_blocker(text, staged);
+        let carried = match owes {
+            true => match self.owed_intake(text, origin, blocker.is_none()) {
+                Ok(carried) => carried,
+                Err(answer) => return answer,
+            },
+            false => None,
+        };
+        let text = carried.as_deref().unwrap_or(text);
         if origin == Origin::Person {
             match code {
                 Code::Going => return (Intake::Waiting, Vec::new()),
@@ -411,6 +488,9 @@ impl SessionDrive {
         }
         if blocker.is_none() {
             if self.chat.submit(text, staged) {
+                if carried.is_some() {
+                    self.handoff_sent();
+                }
                 return (Intake::Sent, vec![Effect::Changed]);
             }
             return (Intake::Refused(Refusal::NotTaken), Vec::new());
@@ -486,6 +566,12 @@ impl SessionDrive {
         now: Now,
     ) -> (Intake, Vec<Effect>) {
         self.chat.tell_time(now);
+        if self.switch.is_some() {
+            return (
+                Intake::Refused(Refusal::Blocked(SubmitBlock::Switching)),
+                Vec::new(),
+            );
+        }
         match self.chat.link {
             Link::Connected => self.prompt_held(
                 Held {
@@ -520,8 +606,11 @@ impl SessionDrive {
             );
         }
         let (intake, mut fx) = self.prompt(&held.text, &held.staged, held.origin, Code::Here, now);
-        // A person's words the agent would not take are put back, not lost.
-        if held.origin == Origin::Person && matches!(intake, Intake::Refused(_)) {
+        // A person's words the agent would not take are put back, not lost;
+        // as are those waiting on a hand-off, sent again from there.
+        if held.origin == Origin::Person
+            && matches!(intake, Intake::Refused(_) | Intake::HandoffFirst)
+        {
             fx.push(Effect::Unsent(QueuedPrompt {
                 text: held.text,
                 attachments: held.staged,
@@ -546,7 +635,11 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
-        self.prompt(&text, &[], Origin::Person, Code::Here, now)
+        if let Some(owed) = self.carry_on_owed() {
+            return (owed, Vec::new());
+        }
+        let (intake, fx) = self.intake(&text, &[], Origin::Person, Code::Here, false);
+        (intake, self.sent(fx))
     }
 
     /// Ask the agent to carry on, after a turn it stopped at a limit; refused
@@ -562,7 +655,11 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
-        self.prompt(CONTINUE_PROMPT, &[], Origin::Person, Code::Here, now)
+        if let Some(owed) = self.carry_on_owed() {
+            return (owed, Vec::new());
+        }
+        let (intake, fx) = self.intake(CONTINUE_PROMPT, &[], Origin::Person, Code::Here, false);
+        (intake, self.sent(fx))
     }
 
     /// Take the queued prompt back, for a front end putting it back where it
@@ -586,8 +683,20 @@ impl SessionDrive {
     /// Fold one event in.
     pub fn apply(&mut self, event: AcpEvent, now: Now) -> (Vec<Effect>, Next) {
         self.chat.tell_time(now);
+        if self.switch.is_some() {
+            let fx = self.switch_event(event, now).unwrap_or_default();
+            return (self.sent(fx), Next::Stop);
+        }
+        let fresh = matches!(event, AcpEvent::Connected { resumed: false, .. });
+        let forking = self.chat.opens_as_fork();
         let outcome = self.chat.apply(event);
         let mut fx = vec![Effect::Signal(Signal::Appended)];
+        if fresh {
+            fx.extend(self.opened_fresh(forking));
+        }
+        if outcome.turn_ended {
+            self.settle_debt();
+        }
         // The turn's save is built before what waited behind it goes: built
         // after, it would write the next prompt as a turn still running,
         // and the file, written only at its end, would never hear when that
@@ -694,7 +803,13 @@ impl SessionDrive {
     pub fn handle(&mut self, input: Input, now: Now) -> Vec<Effect> {
         self.chat.tell_time(now);
         match input {
-            Input::Saved { write, result } => self.saved(&write, result),
+            Input::Saved { write, result } => {
+                let mut fx = self.saved(&write, result.clone());
+                fx.extend(self.switch_saved(&result));
+                // Only a divider on disk lets the hand-off be read.
+                self.divider_saving &= self.saving > 0 || result.is_err();
+                fx
+            }
             Input::Elapsed { token } => self.elapsed(token),
             Input::CodeSent {
                 token,
@@ -702,6 +817,9 @@ impl SessionDrive {
                 still,
             } => self.code_sent(token, result, still),
             Input::StreamEnded => {
+                if let Some(fx) = self.switch_stream_ended() {
+                    return fx;
+                }
                 self.chat.stream_ended();
                 let mut fx = self.disarm();
                 let ended = self.ended();
@@ -715,6 +833,8 @@ impl SessionDrive {
             } => self.title_saved(change, title, result),
             Input::Seen { what, attention } => self.seen(what, attention),
             Input::Shown => self.shown(),
+            Input::SwitchCommitted { result } => self.committed(result, now),
+            Input::HandoffWritten { token, result } => self.handoff_written(token, result),
         }
     }
 
@@ -737,6 +857,11 @@ impl SessionDrive {
     /// Write the conversation's name and settings alone: a rename, which can
     /// come mid-turn, when a line written would be a step not yet finished.
     pub fn save_meta(&mut self) -> Vec<Effect> {
+        // The agent before must never land over the switch's commit.
+        if self.committing() {
+            self.meta_held = true;
+            return Vec::new();
+        }
         let Some(write) = self.chat.flush_meta() else {
             return Vec::new();
         };
@@ -824,6 +949,8 @@ pub use host::HostLink;
 mod life;
 pub use life::{Closing, Restarting};
 mod settings;
+mod switch;
+pub use switch::{continues_natively, Storage, SwitchAsk, SwitchRefusal, Switching};
 mod telling;
 mod titles;
 

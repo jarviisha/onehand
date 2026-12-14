@@ -330,3 +330,111 @@ fn a_long_conversation_forks_whole() {
     assert!(matches!(&seed.items[0], ChatItem::User(u) if u.text == "ask 0"));
     let _ = std::fs::remove_dir_all(&store);
 }
+
+fn divider(kind: crate::chat::SwitchKind) -> ChatItem {
+    ChatItem::Switched(crate::chat::SwitchNote {
+        n: 1,
+        from: "Claude".into(),
+        to: "Codex".into(),
+        kind,
+        anchor: 2,
+    })
+}
+
+/// `items`, saved under the folder `orig` while the agent's session is now
+/// `new`, as after a switch.
+fn switched(store: &std::path::Path, items: Vec<ChatItem>) -> Chat {
+    let mut chat = Chat::new(
+        1,
+        PathBuf::from("/r"),
+        "Codex".into(),
+        Some(store.into()),
+        None,
+    );
+    chat.forkable = true;
+    chat.conv_id = Some("orig".into());
+    chat.session_id = Some("new".into());
+    chat.items = items;
+    commit(&chat.flush().unwrap()).unwrap();
+    chat
+}
+
+#[test]
+fn a_fork_after_a_handoff_reads_the_folder_and_names_the_new_id() {
+    let store = scratch("after-handoff");
+    let chat = switched(
+        &store,
+        vec![
+            prompt("one"),
+            answer("a", Some("m1")),
+            divider(crate::chat::SwitchKind::Handoff),
+            prompt("two"),
+            answer("b", Some("m2")),
+            prompt("three"),
+        ],
+    );
+    let point = chat.fork_point(TranscriptItemId::Live(5)).unwrap();
+    assert_eq!(point.from, "new");
+    assert_eq!(point.archive, "orig");
+    let seed = fork_seed(&store, &point).expect("read from the folder");
+    assert!(matches!(seed.items.last(), Some(ChatItem::Agent(md)) if md.source == "b"));
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+#[test]
+fn a_repeated_message_id_is_found_in_the_current_segment() {
+    let store = scratch("repeated-id");
+    let chat = switched(
+        &store,
+        vec![
+            prompt("one"),
+            answer("old", Some("m1")),
+            divider(crate::chat::SwitchKind::Handoff),
+            prompt("two"),
+            answer("new", Some("m1")),
+            prompt("three"),
+        ],
+    );
+    let point = chat.fork_point(TranscriptItemId::Live(5)).unwrap();
+    let seed = fork_seed(&store, &point).unwrap();
+    assert_eq!(seed.items.len(), 5);
+    assert!(matches!(seed.items.last(), Some(ChatItem::Agent(md)) if md.source == "new"));
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+#[test]
+fn no_fork_above_a_handoff_divider() {
+    let mut chat = chat_of(vec![
+        prompt("one"),
+        answer("a", Some("m1")),
+        prompt("two"),
+        answer("b", Some("m2")),
+        divider(crate::chat::SwitchKind::Handoff),
+        prompt("three"),
+        answer("c", Some("m3")),
+        prompt("four"),
+    ]);
+    chat.conv_id = Some("orig".into());
+    assert!(chat.fork_point(TranscriptItemId::Live(2)).is_none());
+    assert!(chat.fork_point(TranscriptItemId::Live(7)).is_some());
+}
+
+#[test]
+fn a_fork_above_a_native_divider_still_works() {
+    let store = scratch("above-native");
+    let chat = switched(
+        &store,
+        vec![
+            prompt("one"),
+            answer("a", Some("m1")),
+            prompt("two"),
+            answer("b", Some("m2")),
+            divider(crate::chat::SwitchKind::Resume),
+            prompt("three"),
+        ],
+    );
+    let point = chat.fork_point(TranscriptItemId::Live(2)).unwrap();
+    let seed = fork_seed(&store, &point).unwrap();
+    assert_eq!(seed.items.len(), 2);
+    let _ = std::fs::remove_dir_all(&store);
+}

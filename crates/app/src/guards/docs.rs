@@ -462,7 +462,7 @@ const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     (".claude/skills/ui/catalog.md", 6),
     (".claude/skills/ui-ship/SKILL.md", 2),
     (".claude/skills/ui-try/SKILL.md", 3),
-    ("docs/agents.md", 10),
+    ("docs/agents.md", 11),
     ("docs/board.md", 19),
     ("docs/control.md", 24),
     ("docs/drives.md", 13),

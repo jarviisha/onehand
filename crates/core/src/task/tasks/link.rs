@@ -31,7 +31,7 @@ pub fn finished<W: Copy>(
     window: W,
 ) -> Vec<Effect<W>> {
     let mut ended = run.run().clone();
-    ended.ended_in(chat.and_then(|chat| chat.session_id.clone()));
+    ended.ended_in(chat.and_then(|chat| chat.conversation_key().map(String::from)));
     tasks.run_ended(
         run.task(),
         ended,

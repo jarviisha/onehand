@@ -521,6 +521,7 @@ fn a_pending_rewrite_is_not_work_between_turns() {
         written: 1,
         complete: true,
         rewrite: false,
+        ..Default::default()
     });
     chat.apply(AcpEvent::UserChunk("message 0".into()));
     chat.apply(AcpEvent::AgentChunk {
@@ -862,4 +863,13 @@ fn told(chat: &mut Chat) {
         secs: crate::chat::now_secs(),
         at: std::time::Instant::now(),
     });
+}
+
+#[test]
+fn only_a_rejected_limit_offers_another_agent() {
+    let mut chat = Chat::default();
+    chat.apply(limit(Some("five_hour"), Some(0.99), LimitStatus::Warning));
+    assert!(!chat.limit_rejected(), "nearly out is not out");
+    chat.apply(limit(Some("seven_day"), None, LimitStatus::Rejected));
+    assert!(chat.limit_rejected());
 }

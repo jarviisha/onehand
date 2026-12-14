@@ -67,7 +67,7 @@ pub(super) async fn host_events(
         HostBegin::Refuse(why) => return onehand_io::acp::ended(why.into()),
         HostBegin::Open => Ok(HostStart::Open { cwd, spec, opening }),
         HostBegin::Watch(id) => Ok(HostStart::Watch(id)),
-        HostBegin::Rewatch(id, carried) => Err((id, carried, cwd, spec)),
+        HostBegin::Rewatch(id, carried) => Err((id, *carried, cwd, spec)),
     };
     let attaching = cx.update(|cx| crate::hosts::conn(cx, &host));
     let conn = match attaching.await {

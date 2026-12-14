@@ -190,6 +190,14 @@ impl Chat {
         })
     }
 
+    /// Whether a limit of the agent's refuses its prompts now: what another
+    /// agent entry is offered for.
+    pub fn limit_rejected(&self) -> bool {
+        self.limits
+            .iter()
+            .any(|limit| limit.status == LimitStatus::Rejected)
+    }
+
     /// The worst limit reported, then the fullest, with every one seen in
     /// its tip. A blocked limit that gives no figure still wins over a calm
     /// one that does.

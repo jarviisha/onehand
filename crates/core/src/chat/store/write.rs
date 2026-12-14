@@ -95,6 +95,55 @@ pub fn commit(write: &PendingWrite) -> std::io::Result<()> {
     Ok(())
 }
 
+/// A switch of the conversation's agent, put on disk as one act.
+pub struct SwitchWrite {
+    pub dir: PathBuf,
+    pub(crate) meta: MetaWrite,
+    /// The divider, as its `items.jsonl` line.
+    pub(crate) line: String,
+}
+
+/// Commit a switch: the metadata naming the new agent first, then the
+/// divider's line. Blocking; call it off the UI loop.
+///
+/// **The metadata is the commit.** A crash after it and before the line
+/// leaves a record the read rebuilds the divider from; a crash before it
+/// leaves the conversation as if no switch happened.
+/// Whether the divider's line landed too.
+pub fn commit_switch(write: &SwitchWrite) -> std::io::Result<bool> {
+    let lock = writer_for(&write.dir);
+    let mut landed = lock.lock().unwrap_or_else(|e| e.into_inner());
+    std::fs::create_dir_all(&write.dir)?;
+    write_meta(&write.dir, &write.meta, false)?;
+    landed.meta = landed.meta.max(write.meta.read_at);
+    // Committed: a line that does not land is rebuilt from the record.
+    match append_line(&write.dir, &write.line) {
+        Ok(()) => Ok(true),
+        Err(e) => {
+            eprintln!("onehand: the switch's divider was not written: {e}");
+            Ok(false)
+        }
+    }
+}
+
+/// Add `line` to the end of `dir`'s `items.jsonl`, on a line of its own.
+fn append_line(dir: &Path, line: &str) -> std::io::Result<()> {
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(dir.join("items.jsonl"))?;
+    let mut body = if ends_torn(&mut file)? {
+        "\n".to_string()
+    } else {
+        String::new()
+    };
+    body.push_str(line);
+    body.push('\n');
+    file.write_all(body.as_bytes())?;
+    file.sync_all()
+}
+
 /// Whether `file` is non-empty and does not end in a newline.
 fn ends_torn(file: &mut std::fs::File) -> std::io::Result<bool> {
     use std::io::{Read, Seek, SeekFrom};
@@ -162,6 +211,9 @@ fn write_meta(dir: &Path, meta: &MetaWrite, stale: bool) -> std::io::Result<()> 
         title: meta.title.clone(),
         preview: meta.preview.clone(),
         prefs: meta.prefs.clone(),
+        current_id: meta.current_id.clone(),
+        switched: meta.switched.clone(),
+        handoff_owed: meta.handoff_owed,
     };
     let text = serde_json::to_string_pretty(&out).map_err(std::io::Error::other)?;
     crate::config::write_atomic(&path, &text)

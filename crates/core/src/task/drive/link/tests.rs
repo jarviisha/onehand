@@ -129,7 +129,11 @@ impl Pair {
                 | SessionEffect::Save(_)
                 | SessionEffect::Arm { .. }
                 | SessionEffect::Disarm
+                | SessionEffect::Disconnect
+                | SessionEffect::Connect { .. }
+                | SessionEffect::CommitSwitch(_)
                 | SessionEffect::SendCode { .. }
+                | SessionEffect::WriteHandoff { .. }
                 | SessionEffect::PromptAgain
                 | SessionEffect::Unsent(_)
                 | SessionEffect::Request(_)
@@ -158,7 +162,11 @@ fn send(session: &SessionDrive, fx: Vec<SessionEffect>) {
             | SessionEffect::Save(_)
             | SessionEffect::Arm { .. }
             | SessionEffect::Disarm
+            | SessionEffect::Disconnect
+            | SessionEffect::Connect { .. }
+            | SessionEffect::CommitSwitch(_)
             | SessionEffect::SendCode { .. }
+            | SessionEffect::WriteHandoff { .. }
             | SessionEffect::PromptAgain
             | SessionEffect::Unsent(_)
             | SessionEffect::SaveTitle { .. }
@@ -208,7 +216,11 @@ fn session_name(e: &SessionEffect) -> &'static str {
         SessionEffect::Save(_) => "Save",
         SessionEffect::Arm { .. } => "Arm",
         SessionEffect::Disarm => "Disarm",
+        SessionEffect::Disconnect => "Disconnect",
+        SessionEffect::Connect { .. } => "Connect",
+        SessionEffect::CommitSwitch(_) => "CommitSwitch",
         SessionEffect::SendCode { .. } => "SendCode",
+        SessionEffect::WriteHandoff { .. } => "WriteHandoff",
         SessionEffect::PromptAgain => "PromptAgain",
         SessionEffect::Unsent(_) => "Unsent",
         SessionEffect::Request(_) => "Request",
@@ -285,7 +297,8 @@ fn lines(session: &SessionDrive) -> Vec<String> {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Subagent(_) => None,
+            | ChatItem::Subagent(_)
+            | ChatItem::Switched(_) => None,
         })
         .collect()
 }

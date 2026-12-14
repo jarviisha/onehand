@@ -426,6 +426,11 @@ written as a *hand-off* file the new session's agent is pointed at in its first 
 *Continue* of a turn the agent ended at its limit, nor a workflow approval's *Continue*.
 _Avoid_: resume (which reopens the same conversation with its own agent)
 
+**Switch agent**:
+Moving a session to another agent entry, its conversation kept: the target loads the session
+when it shares the agent's store, else the next prompt hands it the conversation (*hand-off*).
+_Avoid_: resume, continue in a new session (each opens a conversation; this keeps the one here)
+
 **Permission bypass**:
 A host project's switch, on by default and drawn as its page's *Permissions* chip at *Bypass*, under which the host service answers every card its
 sessions park: a permission is allowed, and a question is told to decide on its own and say what

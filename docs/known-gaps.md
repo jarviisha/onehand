@@ -9,17 +9,17 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   of settings.
 - **Resume is not offered for a run whose step's agent will not start.** It is a configuration
   failure; the way out is *Retry with current settings*.
-- **A step waiting its turn cannot be told from one in hand.** The default agent reports every
-  step as pending until it ends.
+- **A step waiting its turn cannot be told from one in hand.** The default agent reports each
+  step pending until it ends.
 - **A workflow being written is lost to a signal or a logout.** Closing a window asks first, but
   GPUI gives no hook that can refuse a process ended from outside.
 - ***Continue* is offered in a run's session too.** A session does not know a run drives it;
   pressing it is a person's prompt there, after the run already read the turn as failed.
-- **A run takes its steps in a straight line.** There is no branching on a step's answer, no
-  step that runs only sometimes, and no two steps at once; a command's failure going back to an
-  earlier step is the only way back, besides a revision.
+- **A run takes its steps in a straight line.** No branching on a step's answer, no step that
+  runs only sometimes, no two steps at once; a command's failure going back to an earlier step is
+  the only way back, besides a revision.
 - **No cap on concurrency across every task.** A task waits only for its place.
-- **No arbitrary commands as tasks.** Only the project's check command, until a real need shows.
+- **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
 
 ## Look and accessibility
@@ -34,17 +34,16 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
   fill under the pointer or the keyboard is the library's and runs on under the scrollbar.
 - **A refused menu row built from the library's rows cannot say why** (*Move up* on a workflow's
-  first step). Rows built with `row_menu_items` and the Issues menus say theirs on hover.
+  first step). `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
   tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a
   session's in the pane header and a page title do not yet.
 - **A tooltip comes back only once the pointer leaves the control after a press.** gpui's tooltip
-  offers no way to ask again from outside.
+  cannot be asked again from outside.
 - **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
   the cut leaves it out of view, and a refusal at the body's end is not scrolled to; a list
-  inside the form scrolls the form with it. The library's inputs never ask to be scrolled into
-  view.
+  inside the form scrolls the form with it. The library's inputs never ask to be scrolled to.
 - **An agent's row of actions outruns its box** at 150% zoom in a 720-wide window. Which actions
   go behind a menu is the owner's call.
 - **The project page's head keeps its actions whole at the narrowest pane**, so the project's
@@ -78,20 +77,18 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
 - **Dragging a rail row has no edge autoscroll**, and the keyboard's row is not scrolled into view.
-- **A session's age on the rail restarts at every launch.** When a session took its state is kept
-  in memory only.
+- **A session's age on the rail restarts at every launch.** It is kept in memory only.
 - **A rail session row says nothing about the lines it changed.** The git status is the project's,
   shared by its sessions.
-- **A lost adapter is announced only by the rail's mark and its own transcript** (and the worker
+- **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere. It is kept off the desktop because a notification would repeat on every
-  reconnection attempt; the ways out are a header mark for that one condition or a rate-limited
-  desktop notice.
+  said nowhere: a desktop notice would repeat at every reconnection attempt, a header mark for
+  that one condition or a rate-limited one not.
 - **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
   focus; buttons take Tab only while drawn, since the list draws only visible rows.
 - **There is no search in the transcript**, deliberately: the removed one matched whole items, not
   occurrences, and counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets
-  through the Markdown renderer, the same work as cross-block selection.
+  through the Markdown renderer, as cross-block selection does.
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
   carry a Copy instead; a prompt is drawn as typed on purpose.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
@@ -108,7 +105,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   since the protocol carries no code and parsing our own footer back would break when its
   wording moves.
 - **A shell command that deletes still offers *Allow once* as the primary.** Only the protocol's
-  `delete` kind drops it; telling which commands destroy would mean guessing from shell text.
+  `delete` kind drops it; telling which commands destroy means guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace
   back to the list, and `Tab` accepts rather than completing a common prefix.
 - **An accepted mention is plain text, not a token**: no single-unit deletion and no hover with the
@@ -131,6 +128,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A background subagent that never ends holds later turns out of the saved transcript.** The
   file is append-only and a card is written once it ends; they are written at session close, and
   a crash before that loses them.
+- **Only Claude Code or Codex entries sharing a session store switch in place**; others hand
+  off. A switch back hands over all, not what is new; a host session cannot switch.
 - **Only a session's agent leads.** An outside program may open sessions but not workers, having
   no session to own them by.
 - **A worker is seen in the rail, the lead's chip and the pane**; inside the lead's conversation
@@ -154,7 +153,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **The Plugins mode comes with the window**: an agent added later brings it to the next window,
   since the Workbench builds its modes once.
 - **The remote bridge does not stream the transcript.** A finished turn carries only the end of
-  the last answer; carrying the whole conversation is a feature of its own.
+  the last answer; the whole conversation is a feature of its own.
 - **Only Telegram** implements `RemoteChannel`.
 
 ## Projects and Settings

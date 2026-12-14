@@ -384,6 +384,7 @@ fn a_native_preset_runs_its_own_binary_with_its_args() {
         install: "",
         login: "",
         account_var: "",
+        history: None,
         native: Native {
             manual: "default",
             allow_edits: None,
@@ -581,4 +582,42 @@ fn every_preset_maps_manual_and_its_known_levels() {
         copilot.mode(Permissions::Manual),
         Some("https://agentclientprotocol.com/protocol/session-modes#agent")
     );
+}
+
+// ── where an entry keeps its sessions ───────────────────────────────────────
+
+#[test]
+fn session_store_follows_the_account_variable() {
+    let mut spec = AgentSpec::of(Preset::ClaudeCode, &[]);
+    spec.env.insert("CLAUDE_CONFIG_DIR".into(), "/x".into());
+    assert_eq!(
+        spec.session_store(Path::new("/home/me")),
+        Some(PathBuf::from("/x/projects"))
+    );
+}
+
+#[test]
+fn session_store_defaults_under_home() {
+    let spec = AgentSpec::of(Preset::ClaudeCode, &[]);
+    assert_eq!(
+        spec.session_store(Path::new("/home/me")),
+        Some(PathBuf::from("/home/me/.claude/projects"))
+    );
+    let codex = AgentSpec::of(Preset::Codex, &[]);
+    assert_eq!(
+        codex.session_store(Path::new("/home/me")),
+        Some(PathBuf::from("/home/me/.codex/sessions"))
+    );
+}
+
+#[test]
+fn a_declared_agent_has_no_session_store() {
+    let declared = AgentSpec {
+        name: "Gemini".into(),
+        command: "gemini".into(),
+        ..Default::default()
+    };
+    assert_eq!(declared.session_store(Path::new("/home/me")), None);
+    let copilot = AgentSpec::of(Preset::Copilot, &[]);
+    assert_eq!(copilot.session_store(Path::new("/home/me")), None);
 }
