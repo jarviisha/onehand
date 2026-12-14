@@ -43,7 +43,11 @@ impl SessionDrive {
         self.chat.custom_title = given;
     }
 
-    fn save_title(&mut self, before: Option<String>) -> Vec<Effect> {
+    pub(super) fn save_title(&mut self, before: Option<String>) -> Vec<Effect> {
+        if self.committing() {
+            self.title_held.get_or_insert(before);
+            return Vec::new();
+        }
         let title = self.chat.custom_title.clone();
         let change = self
             .title

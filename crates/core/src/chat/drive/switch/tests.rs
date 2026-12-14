@@ -466,7 +466,8 @@ fn reopened(
 
 fn fell_back(name: &str) -> (SessionDrive, PathBuf) {
     let store = temp(name);
-    let (drive, _) = reopened(&store, kept(&store), false);
+    let (mut drive, fx) = reopened(&store, kept(&store), false);
+    answer_save(&mut drive, fx, Ok(()));
     (drive, store)
 }
 
@@ -685,4 +686,122 @@ fn a_compatible_switch_keeps_an_owed_debt() {
     assert_eq!(labels(&fx), ["commit Some(Resume) owed=true"]);
     drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
     assert!(drive.handoff_owed);
+}
+
+/// A limit stops the turn, the session hands off to another agent: carrying
+/// on, or sending the failed prompt again, would reach it without the
+/// conversation, so both wait for a prompt of the person's.
+#[test]
+fn carrying_on_waits_for_the_handoff() {
+    let mut drive = session();
+    let _ = person(&mut drive, "go");
+    let fx = apply(
+        &mut drive,
+        AcpEvent::TurnEnded {
+            stop_reason: "max_tokens".into(),
+        },
+    );
+    answer_save(&mut drive, fx, Ok(()));
+    assert!(drive.stopped_at_limit());
+    // Everything is saved already: the target starts at once.
+    let (_, fx) = drive.switch(to_codex(), now());
+    assert!(labels(&fx)
+        .iter()
+        .any(|label| label.starts_with("connect Codex")));
+    apply(&mut drive, connected_event(false));
+    drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    assert!(drive.handoff_owed);
+    let owed = Intake::Refused(Refusal::Blocked(SubmitBlock::HandoffOwed));
+    let (intake, fx) = drive.continue_after_limit(now());
+    assert_eq!(intake, owed);
+    assert!(prompt_text(&fx).is_none());
+}
+
+#[test]
+fn a_failed_prompt_waits_for_the_handoff() {
+    let (mut drive, store) = fell_back("resend-owed");
+    handed_off(&mut drive);
+    apply(
+        &mut drive,
+        AcpEvent::Error {
+            text: "overloaded".into(),
+            detail: None,
+        },
+    );
+    apply(
+        &mut drive,
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    );
+    assert!(drive.resend_text().is_some());
+    let (intake, fx) = drive.resend(now());
+    assert_eq!(
+        intake,
+        Intake::Refused(Refusal::Blocked(SubmitBlock::HandoffOwed))
+    );
+    assert!(prompt_text(&fx).is_none());
+    let _ = std::fs::remove_dir_all(store);
+}
+
+/// What a rename writes during the commit, it writes once the commit is in,
+/// so the name never lands over the switch with the agent before.
+#[test]
+fn a_rename_during_the_commit_is_written_after_it() {
+    let mut drive = session();
+    started(&mut drive, to_codex());
+    apply(&mut drive, connected_event(false));
+    let (renamed, fx) = drive.rename("Named");
+    assert!(renamed);
+    assert!(
+        !fx.iter()
+            .any(|effect| matches!(effect, Effect::SaveTitle { .. })),
+        "nothing written over the commit"
+    );
+    let fx = drive.handle(Input::SwitchCommitted { result: Ok(()) }, now());
+    let agent = fx.iter().find_map(|effect| match effect {
+        Effect::SaveTitle { write, .. } => Some(write.meta.agent.clone()),
+        _ => None,
+    });
+    assert_eq!(agent.as_deref(), Some(codex().name.as_str()));
+}
+
+/// The hand-off is read off the disk only once the save carrying its
+/// divider is in: read before, it would stop at the hand-off before. The
+/// words wait in the meantime, refused for a moment.
+#[test]
+fn the_handoff_waits_for_its_dividers_save() {
+    let store = temp("handoff-after-save");
+    let (mut drive, fx) = reopened(&store, kept(&store), false);
+    assert!(drive.handoff_owed);
+    let (intake, early) = person(&mut drive, "go");
+    assert!(
+        matches!(
+            intake,
+            Intake::Refused(Refusal::Blocked(SubmitBlock::Waiting(_)))
+        ),
+        "{intake:?}"
+    );
+    assert!(
+        !early
+            .iter()
+            .any(|effect| matches!(effect, Effect::WriteHandoff { .. })),
+        "read before its divider is saved"
+    );
+    answer_save(&mut drive, fx, Ok(()));
+    assert_eq!(person(&mut drive, "go").0, Intake::HandoffFirst);
+    let _ = std::fs::remove_dir_all(store);
+}
+
+/// A switch asked from an agent the session no longer runs (an earlier
+/// switch landed while this one's facts were read) is refused: its facts
+/// are about another agent.
+#[test]
+fn a_switch_asked_of_an_agent_gone_is_refused() {
+    let mut drive = session();
+    let mut stale = ask(claude("Claude B"), stores("/s", "/s"));
+    stale.from = codex();
+    let (switching, fx) = drive.switch(stale, now());
+    assert_eq!(switching, Switching::Refused(SwitchRefusal::Stale));
+    assert!(fx.is_empty());
 }

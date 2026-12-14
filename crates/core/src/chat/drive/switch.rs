@@ -79,6 +79,9 @@ pub enum SwitchRefusal {
     UnderWay,
     /// It already runs on that entry.
     SameEntry,
+    /// Asked of an agent the session no longer runs: another switch landed
+    /// while this one's facts were read.
+    Stale,
 }
 
 impl SwitchRefusal {
@@ -90,6 +93,7 @@ impl SwitchRefusal {
             Self::WontStart(why) => why.clone(),
             Self::UnderWay => "The session is already switching".to_string(),
             Self::SameEntry => "The session already runs on that agent".to_string(),
+            Self::Stale => "The session's agent changed meanwhile: ask again".to_string(),
         }
     }
 }
@@ -122,6 +126,7 @@ impl SessionDrive {
         self.chat.tell_time(now);
         let refused = match &ask {
             _ if self.switch.is_some() => Some(SwitchRefusal::UnderWay),
+            SwitchAsk { from, .. } if from.name != self.chat.agent => Some(SwitchRefusal::Stale),
             SwitchAsk { run: true, .. } => Some(SwitchRefusal::RunWorks),
             SwitchAsk { on_host: true, .. } => Some(SwitchRefusal::OnHost),
             SwitchAsk {
@@ -322,9 +327,18 @@ impl SessionDrive {
         else {
             return Vec::new();
         };
+        // A name given meanwhile goes once the chat names the agent the
+        // disk has.
+        let renamed = self.title_held.take();
         if let Err(why) = result {
             let mut fx = vec![Effect::Disconnect];
             fx.extend(self.roll_back_from(&ask, format!("the switch could not be saved: {why}")));
+            fx.extend(
+                renamed
+                    .map(|before| self.save_title(before))
+                    .into_iter()
+                    .flatten(),
+            );
             return fx;
         }
         let native = ask.to.preset().map(|preset| &preset.info().native);
@@ -343,6 +357,12 @@ impl SessionDrive {
         if ended {
             fx.extend(self.handle(Input::StreamEnded, now));
         }
+        fx.extend(
+            renamed
+                .map(|before| self.save_title(before))
+                .into_iter()
+                .flatten(),
+        );
         fx.extend(self.end_batch());
         fx
     }
@@ -373,6 +393,9 @@ impl SessionDrive {
         ]
     }
 }
+
+/// What a prompt owing a hand-off meets while a save is on its way.
+const SAVING: &str = "The conversation is still being saved: send it again in a moment";
 
 /// How far the hand-off a session owes its agent has gone. Whether one is
 /// owed at all is the conversation's ([`crate::chat::Chat`]'s
@@ -414,6 +437,15 @@ impl SessionDrive {
         }
         match &self.carry {
             Carry::InHand(file) => Ok(Some(self.lead_in(text, file))),
+            // Read off the disk, it would miss what a save on its way holds
+            // (a fallback's divider): the words wait, for a moment.
+            Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) if self.divider_saving => {
+                let why = crate::chat::model::SubmitBlock::Waiting(SAVING.to_string());
+                Err((
+                    super::Intake::Refused(super::Refusal::Blocked(why)),
+                    Vec::new(),
+                ))
+            }
             Carry::Idle | Carry::Writing(_) | Carry::InFlight(_) => {
                 let token = self.mint();
                 self.carry = Carry::Writing(token);
@@ -423,6 +455,21 @@ impl SessionDrive {
                 ))
             }
         }
+    }
+
+    /// Words the person wrote before, sent again (a retry, *Continue*),
+    /// while the agent is still owed the conversation: refused, as they
+    /// would reach it without it, until a prompt of the person's carries it.
+    pub(super) fn carry_on_owed(&self) -> Option<super::Intake> {
+        (self.chat.handoff_owed && !matches!(self.carry, Carry::InFlight(_))).then(|| {
+            let why = super::Refusal::Blocked(crate::chat::model::SubmitBlock::HandoffOwed);
+            super::Intake::Refused(why)
+        })
+    }
+
+    /// Whether a retry or *Continue* would be refused for the hand-off owed.
+    pub fn carrying_on_waits(&self) -> bool {
+        self.carry_on_owed().is_some()
     }
 
     /// The prompt carrying the hand-off went.
@@ -490,7 +537,9 @@ impl SessionDrive {
             return None;
         }
         self.chat.owe_handoff();
-        self.save()
+        let save = self.save();
+        self.divider_saving = save.is_some();
+        save
     }
 }
 

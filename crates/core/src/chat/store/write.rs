@@ -115,17 +115,26 @@ pub fn commit_switch(write: &SwitchWrite) -> std::io::Result<()> {
     std::fs::create_dir_all(&write.dir)?;
     write_meta(&write.dir, &write.meta, false)?;
     landed.meta = landed.meta.max(write.meta.read_at);
+    // Committed: a line that does not land is rebuilt from the record.
+    if let Err(e) = append_line(&write.dir, &write.line) {
+        eprintln!("onehand: the switch's divider was not written: {e}");
+    }
+    Ok(())
+}
+
+/// Add `line` to the end of `dir`'s `items.jsonl`, on a line of its own.
+fn append_line(dir: &Path, line: &str) -> std::io::Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .read(true)
         .append(true)
         .create(true)
-        .open(write.dir.join("items.jsonl"))?;
+        .open(dir.join("items.jsonl"))?;
     let mut body = if ends_torn(&mut file)? {
         "\n".to_string()
     } else {
         String::new()
     };
-    body.push_str(&write.line);
+    body.push_str(line);
     body.push('\n');
     file.write_all(body.as_bytes())?;
     file.sync_all()

@@ -123,3 +123,40 @@ fn the_handoff_holds_the_whole_prefix_of_a_long_conversation() {
     assert!(!text.contains("after-"));
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// Each hand-off has a file of its own, so a write for an earlier one that
+/// lands late never stands over a later one's.
+#[test]
+fn each_handoff_writes_a_file_of_its_own() {
+    use crate::chat::{ChatItem, SwitchKind, SwitchNote, UserMsg};
+    let root = std::env::temp_dir().join(format!("onehand-handoff-each-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (store, folder) = (root.join("store"), root.join("work"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut chat = crate::chat::Chat::new(1, folder.clone(), "agent".into(), Some(store), None);
+    chat.session_id = Some("sess-each".into());
+    let divider = |n| {
+        ChatItem::Switched(SwitchNote {
+            n,
+            from: "agent".into(),
+            to: "other".into(),
+            kind: SwitchKind::Handoff,
+            anchor: 0,
+        })
+    };
+    chat.items
+        .push(ChatItem::User(UserMsg::text("one.".to_string())));
+    chat.items.push(divider(1));
+    crate::chat::store::commit(&chat.flush().unwrap()).unwrap();
+    let kept = chat.conversation_dir().unwrap();
+    let first = write_prefix_blocking(&kept, &folder).unwrap();
+    chat.items
+        .push(ChatItem::User(UserMsg::text("two.".to_string())));
+    chat.items.push(divider(2));
+    crate::chat::store::commit(&chat.flush().unwrap()).unwrap();
+    let second = write_prefix_blocking(&kept, &folder).unwrap();
+    assert_ne!(first, second);
+    assert!(!std::fs::read_to_string(&first).unwrap().contains("two."));
+    assert!(std::fs::read_to_string(&second).unwrap().contains("two."));
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -114,7 +114,7 @@ impl ChatPane {
     /// Write out the conversation before its last hand-off, off the UI loop,
     /// then tell the session, and send the words `text` again when the
     /// composer still holds them.
-    fn write_handoff(
+    pub(super) fn write_handoff(
         session: &Entity<ChatSession>,
         composer: &Entity<Composer>,
         text: String,
@@ -124,7 +124,9 @@ impl ChatPane {
     ) {
         let chat = session.read(cx).chat();
         let (kept, folder) = (chat.conversation_dir(), chat.root.clone());
-        let (session, composer) = (session.clone(), composer.clone());
+        // Held weakly: a session closed or restarted meanwhile is let go of,
+        // and its words are never sent to it.
+        let (session, composer) = (session.downgrade(), composer.downgrade());
         window
             .spawn(cx, async move |cx| {
                 let result = match kept {
@@ -138,6 +140,10 @@ impl ChatPane {
                     None => Err("the conversation is not kept anywhere".to_string()),
                 };
                 let _ = cx.update(|window, cx| {
+                    let (Some(session), Some(composer)) = (session.upgrade(), composer.upgrade())
+                    else {
+                        return;
+                    };
                     let still = composer.read(cx).text(cx) == text;
                     let again = session.update(cx, |session, cx| {
                         session.handoff_written(token, result, still, cx)
@@ -188,10 +194,13 @@ impl ChatPane {
         session.update(cx, |session, cx| session.stop(cx));
     }
 
-    /// Whether session `uid` has a failed turn whose prompt can go again.
+    /// Whether session `uid` has a failed turn whose prompt can go again:
+    /// not while its agent is still owed the conversation.
     pub fn can_resend(&self, uid: u64, cx: &App) -> bool {
-        self.session_of(uid)
-            .is_some_and(|session| session.read(cx).chat().resend_text().is_some())
+        self.session_of(uid).is_some_and(|session| {
+            let chat = session.read(cx).chat();
+            chat.resend_text().is_some() && !chat.carrying_on_waits()
+        })
     }
 
     /// Send session `uid`'s last prompt again, after a turn that failed.

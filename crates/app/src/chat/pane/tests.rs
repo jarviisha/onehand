@@ -308,6 +308,22 @@ mod lifecycle {
         assert!(pane.read_with(cx, |pane, _| pane.conversations.is_empty()));
     }
 
+    /// A hand-off being written keeps nothing of a session closed meanwhile.
+    #[gpui::test]
+    fn a_closed_session_is_let_go_while_its_handoff_is_written(cx: &mut TestAppContext) {
+        let (pane, cx) = pane(cx);
+        open(&pane, 1, cx);
+        let held = session(&pane, 1, cx).expect("a session");
+        cx.update(|window, cx| {
+            let session = held.upgrade().expect("open");
+            let composer = pane.read(cx).composer.clone();
+            ChatPane::write_handoff(&session, &composer, "go".into(), 1, window, cx);
+        });
+        pane.update(cx, |pane, cx| pane.close(1, cx));
+        assert!(held.upgrade().is_none(), "the write holds the session");
+        cx.run_until_parked();
+    }
+
     fn unseen(pane: &Entity<ChatPane>, uid: u64, cx: &mut VisualTestContext) -> bool {
         pane.read_with(cx, |pane, cx| {
             pane.session_of(uid)

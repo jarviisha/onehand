@@ -19,7 +19,7 @@ const CONTINUED: &str = "continued";
 pub fn write_blocking(kept: &Path, folder: &Path) -> Result<PathBuf, String> {
     let snapshot =
         super::store::load(kept).ok_or_else(|| format!("{} could not be read", kept.display()))?;
-    write_snapshot(kept, folder, snapshot)
+    write_snapshot(kept, folder, snapshot, None)
 }
 
 /// Write what the conversation kept in `kept` held before its last hand-off,
@@ -28,22 +28,30 @@ pub fn write_blocking(kept: &Path, folder: &Path) -> Result<PathBuf, String> {
 pub fn write_prefix_blocking(kept: &Path, folder: &Path) -> Result<PathBuf, String> {
     let mut snapshot = super::store::load_whole(kept)
         .ok_or_else(|| format!("{} could not be read", kept.display()))?;
-    let end = snapshot
+    let last = snapshot
         .items
         .iter()
-        .rposition(|item| {
-            matches!(item, super::ChatItem::Switched(note) if note.kind == super::SwitchKind::Handoff)
-        })
-        .unwrap_or(snapshot.items.len());
+        .enumerate()
+        .rev()
+        .find_map(|(at, item)| match item {
+            super::ChatItem::Switched(note) if note.kind == super::SwitchKind::Handoff => {
+                Some((at, note.n))
+            }
+            _ => None,
+        });
+    let end = last.map_or(snapshot.items.len(), |(at, _)| at);
     snapshot.items.truncate(end);
     snapshot.written = snapshot.written.min(end);
-    write_snapshot(kept, folder, snapshot)
+    // One file per hand-off, by its divider's number: a late write for an
+    // earlier one never stands over a later one's.
+    write_snapshot(kept, folder, snapshot, last.map(|(_, n)| n))
 }
 
 fn write_snapshot(
     kept: &Path,
     folder: &Path,
     snapshot: super::store::ConversationSnapshot,
+    handoff: Option<u32>,
 ) -> Result<PathBuf, String> {
     // Named for the folder it is kept in, which the store already made safe
     // and one per conversation: two conversations never share a file.
@@ -61,7 +69,10 @@ fn write_snapshot(
     if !ignore.exists() {
         std::fs::write(&ignore, "*\n").map_err(|e| format!("{}: {e}", ignore.display()))?;
     }
-    let file = dir.join(format!("{name}.md"));
+    let file = match handoff {
+        Some(n) => dir.join(format!("{name}-{n}.md")),
+        None => dir.join(format!("{name}.md")),
+    };
     std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
     Ok(file)
 }

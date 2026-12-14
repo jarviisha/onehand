@@ -1311,6 +1311,27 @@ fn a_switch_commit_writes_meta_then_line() {
     let _ = std::fs::remove_dir_all(&store);
 }
 
+/// Once the metadata names the new agent the switch is committed, the line
+/// after it failing or not: the read rebuilds a missing one.
+#[test]
+fn a_switch_is_committed_once_its_meta_lands() {
+    let store = scratch("commit-meta-only");
+    let mut chat = chat_in(&store, "a");
+    chat.push_user("first".into(), Vec::new(), now_secs());
+    save(&mut chat);
+    let dir = conv_dir(&store, "a");
+    // The line has nowhere to go.
+    std::fs::remove_file(dir.join("items.jsonl")).unwrap();
+    std::fs::create_dir(dir.join("items.jsonl")).unwrap();
+
+    let write = chat
+        .switch_write(note(1, SwitchKind::Handoff), true, "Codex", None)
+        .unwrap();
+    commit_switch(&write).expect("committed with its meta");
+    assert_eq!(meta_at(&dir).unwrap().switched.map(|s| s.n), Some(1));
+    let _ = std::fs::remove_dir_all(&store);
+}
+
 /// A crash between the meta and the line: the record says what the line
 /// would have.
 #[test]

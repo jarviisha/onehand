@@ -43,16 +43,18 @@ impl ChatPane {
                     (storage, starts)
                 })
                 .await;
-            let ask = SwitchAsk {
-                from,
-                to,
-                run,
-                on_host,
-                starts,
-                storage,
-            };
             session
                 .update(cx, |session, cx| {
+                    // Read again now: a run may have started meanwhile.
+                    let run = run || crate::task::works_in(uid, cx);
+                    let ask = SwitchAsk {
+                        from,
+                        to,
+                        run,
+                        on_host,
+                        starts,
+                        storage,
+                    };
                     session.drive(cx, |chat, now| chat.switch(ask, now))
                 })
                 .map_err(|_| "The session is no longer open".to_string())

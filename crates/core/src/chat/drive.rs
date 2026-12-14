@@ -357,6 +357,11 @@ pub struct SessionDrive {
     switch: Option<switch::Phase>,
     /// How far the hand-off the session owes has gone.
     carry: switch::Carry,
+    /// A rename made while a switch's commit is written, by the name it had
+    /// before: written once the commit is in, never over it.
+    title_held: Option<Option<String>>,
+    /// A fallback's divider is in a save not answered yet.
+    divider_saving: bool,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -396,6 +401,8 @@ impl SessionDrive {
             notes: Vec::new(),
             switch: None,
             carry: switch::Carry::Idle,
+            title_held: None,
+            divider_saving: false,
         }
     }
 
@@ -623,6 +630,9 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
+        if let Some(owed) = self.carry_on_owed() {
+            return (owed, Vec::new());
+        }
         let (intake, fx) = self.intake(&text, &[], Origin::Person, Code::Here, false);
         (intake, self.sent(fx))
     }
@@ -639,6 +649,9 @@ impl SessionDrive {
                 Intake::Refused(Refusal::Blocked(SubmitBlock::Busy)),
                 Vec::new(),
             );
+        }
+        if let Some(owed) = self.carry_on_owed() {
+            return (owed, Vec::new());
         }
         let (intake, fx) = self.intake(CONTINUE_PROMPT, &[], Origin::Person, Code::Here, false);
         (intake, self.sent(fx))
@@ -788,6 +801,7 @@ impl SessionDrive {
             Input::Saved { write, result } => {
                 let mut fx = self.saved(&write, result.clone());
                 fx.extend(self.switch_saved(&result));
+                self.divider_saving &= self.saving > 0;
                 fx
             }
             Input::Elapsed { token } => self.elapsed(token),
