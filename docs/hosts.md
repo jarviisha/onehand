@@ -187,6 +187,11 @@ Code: `crates/core/src/host/route/shim.rs`, `crates/core/src/host/route/bypass.r
     gone to a build host, by *`<program>` named by its path skips onehand's routing: this command
     runs on this machine, not on <host>*. A path as a mere argument is not one; a script or Makefile
     is not seen; a conversation loaded back says nothing of old commands.
+  - **It tells the agent once it slipped**, whatever the agent: its next prompt ends with one
+    note, after the person's words, however many commands slipped since the last: to run the
+    program by its plain name, or ask the person to pin *This machine*. Within the turn running,
+    it may still slip; onehand reaches the agent only between turns. The person's message, played
+    back by the agent, is shown without it.
   - **Refusing it is the agent's sandbox's** (a Claude Code `Bash(/usr/bin/cargo:*)` deny, a Codex
     exec-policy rule); each holds one path, and onehand writes none.
 - **`onehand --route`**, answered before the instance lock, sends the command to the socket
@@ -244,6 +249,13 @@ routable hosts (the page's chip reads *Builds: <host> (cannot reach)*). Then:
 - **What is accepted:** any process of the same user may ask, but only a project's declared routed
   command is ever built on a host. An agent sandboxed off the network still runs code on the build
   host through one (`build.rs`, tests).
+- **A routed program's build that no route matches is kept, and shown**, when its folder builds
+  on a host (`cargo check` where only `cargo build` routes; the build words are core's): it runs
+  here, and the project keeps it as its last such, until onehand quits. The page's chip reads
+  *Builds: <host> (<words> ran here)*, in the warning ink, while the pick is a host that answers
+  and until one of the project's routes takes those words; a host's own trouble reads first. Not
+  when the folder builds here anyway (*This machine*, builds on hosts off, not Linux), nor for a
+  command that builds nothing (`cargo fmt`, `cargo --version`).
 
 ## The host service
 

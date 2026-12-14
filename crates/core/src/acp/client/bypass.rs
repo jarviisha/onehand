@@ -29,19 +29,51 @@ impl Conn {
     }
 }
 
-/// What the transcript says of `bypass`: where the command would have gone,
-/// as the project stands now, when it would have gone anywhere. Free of the
-/// connection, which is not shared across the wait.
-pub(super) async fn notice(bypass: Bypass, host_of: HostOf) -> Option<String> {
+/// What is said of `bypass`, when the command would have gone to a build
+/// host as the project stands now: the transcript's notice, and the note
+/// the agent's next prompt carries. Free of the connection, which is not
+/// shared across the wait.
+pub(super) async fn notice(bypass: Bypass, host_of: HostOf) -> Option<(String, String)> {
     let program = bypass.program.clone();
     let host =
         tokio::task::spawn_blocking(move || host_of(&bypass.program, bypass.args.as_deref()))
             .await
             .ok()??;
-    Some(format!(
+    let notice = format!(
         "`{program}` named by its path skips onehand's routing: this command runs on this \
          machine, not on {host}"
-    ))
+    );
+    Some((notice, agent_note(&program, &host)))
+}
+
+/// How the agent's note begins and ends, to know it again when the agent
+/// plays the person's message back.
+const NOTE_HEAD: &str = "onehand: earlier, `";
+const NOTE_TAIL: &str = "for the folder on the Builds chip.";
+
+/// `text`, a user message the agent plays back, without the note onehand
+/// added to it; `None` when the note was all of it.
+pub(super) fn without_note(text: String) -> Option<String> {
+    let Some(at) = text.rfind(NOTE_HEAD) else {
+        return Some(text);
+    };
+    if !text.ends_with(NOTE_TAIL) {
+        return Some(text);
+    }
+    let kept = text[..at].trim_end();
+    (!kept.is_empty()).then(|| kept.to_string())
+}
+
+/// What the agent is told of `program` run by its path, where its folder
+/// builds on `host`: to name it plainly, or to ask the person for this
+/// machine.
+pub(super) fn agent_note(program: &str, host: &str) -> String {
+    format!(
+        "onehand: earlier, `{program}` was run by its path, so it built on this machine \
+         instead of {host}, where this folder builds. Run `{program}` by its plain name. If \
+         this work must build on this machine, ask the person to pin This machine for the \
+         folder on the Builds chip."
+    )
 }
 
 /// The command line a tool call runs: the agent's own words when it gives

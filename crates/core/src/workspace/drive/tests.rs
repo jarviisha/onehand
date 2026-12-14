@@ -1490,3 +1490,20 @@ fn a_session_added_to_a_row_unshown_moves_nothing() {
     assert_eq!(drive.active_uid(), None, "its page stays");
     assert_eq!(drive.locate(41), Some((host, 0)));
 }
+
+#[test]
+fn a_switched_session_runs_its_new_agent() {
+    let mut drive = bound();
+    drive.add_session(Some(spec()), 1, None);
+    let other = AgentSpec {
+        name: "other".into(),
+        ..spec()
+    };
+    let fx = drive.switch_agent(1, other);
+    assert_eq!(names(&fx), ["Changed"]);
+    assert_eq!(drive.roots[0].sessions[0].spec.name, "other");
+    assert!(
+        drive.switch_agent(9, spec()).is_empty(),
+        "nothing of a stranger"
+    );
+}

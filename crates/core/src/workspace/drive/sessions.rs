@@ -412,6 +412,17 @@ impl WorkspaceDrive {
         }
     }
 
+    /// Session `uid` runs `spec` now: its row says so. Nothing is written,
+    /// as the workspace keeps no session's agent; its conversation does.
+    #[must_use = "its effects are to be carried"]
+    pub fn switch_agent(&mut self, uid: u64, spec: AgentSpec) -> Vec<Effect> {
+        let Some((root, session)) = self.locate(uid) else {
+            return Vec::new();
+        };
+        self.workspace.roots[root].sessions[session].spec = spec;
+        vec![Effect::Changed]
+    }
+
     /// Select project `root`, and show the session it was last on.
     #[must_use = "its effects are to be carried"]
     pub fn select_project(&mut self, root: usize) -> Vec<Effect> {

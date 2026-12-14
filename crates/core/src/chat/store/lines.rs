@@ -83,6 +83,15 @@ pub(super) enum Line {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         secs: Option<u64>,
     },
+    /// Where the session moved to another agent entry.
+    Switched {
+        n: u32,
+        from: String,
+        to: String,
+        kind: crate::chat::model::SwitchKind,
+        #[serde(default)]
+        anchor: usize,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -170,6 +179,19 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             level: NoticeLevel::parse(level),
             detail: detail.clone(),
         },
+        Line::Switched {
+            n,
+            from,
+            to,
+            kind,
+            anchor,
+        } => ChatItem::Switched(crate::chat::model::SwitchNote {
+            n: *n,
+            from: from.clone(),
+            to: to.clone(),
+            kind: *kind,
+            anchor: *anchor,
+        }),
         Line::Subagent {
             id,
             name,
@@ -348,6 +370,13 @@ fn to_line(chat: &Chat, item: &ChatItem, blobs: &mut Vec<Blob>) -> Option<Line> 
             text: text.clone(),
             level: level.as_str().to_string(),
             detail: detail.clone(),
+        },
+        ChatItem::Switched(note) => Line::Switched {
+            n: note.n,
+            from: note.from.clone(),
+            to: note.to.clone(),
+            kind: note.kind,
+            anchor: note.anchor,
         },
         ChatItem::Tool(t) => Line::Tool {
             id: t.call.id.clone(),

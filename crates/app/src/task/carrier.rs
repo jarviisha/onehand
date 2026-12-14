@@ -172,7 +172,8 @@ fn listen(id: &str, lane: &Lane, session: &Entity<ChatSession>, cx: &mut App) ->
             | ChatEvent::RestartHost(_)
             | ChatEvent::Look(_)
             | ChatEvent::Unsent(_)
-            | ChatEvent::OpenSubagent(_) => return,
+            | ChatEvent::OpenSubagent(_)
+            | ChatEvent::SwitchAgent(_) => return,
         };
         feed(&task, input, cx);
     });

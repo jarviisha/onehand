@@ -52,7 +52,7 @@ pub fn prompt(session: &mut SessionDrive, text: &str, now: Now) -> (Handled, Vec
         // A standing condition the sender has to hear about in its own words:
         // an adapter that is not up, a message with nothing in it.
         Intake::Refused(why) => Handled::Refused(why.hint()),
-        Intake::Held | Intake::Waiting | Intake::CodeFirst => {
+        Intake::Held | Intake::Waiting | Intake::CodeFirst | Intake::HandoffFirst => {
             Handled::Refused(Refusal::NotTaken.hint())
         }
     };
@@ -141,7 +141,8 @@ pub fn press(session: &mut SessionDrive, press: Press) -> (String, Vec<Effect>) 
                     | ChatItem::Plan(_)
                     | ChatItem::Ask(_)
                     | ChatItem::Subagent(_)
-                    | ChatItem::Notice { .. },
+                    | ChatItem::Notice { .. }
+                    | ChatItem::Switched(_),
                 )
                 | None => return said(SETTLED),
             };

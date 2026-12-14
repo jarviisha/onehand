@@ -100,16 +100,50 @@ impl Chat {
     /// Where this conversation is kept, once the agent named it; never for
     /// a chat that does not persist.
     pub fn conversation_dir(&self) -> Option<std::path::PathBuf> {
-        Some(store::conv_dir(
-            self.store.as_ref()?,
-            self.session_id.as_ref()?,
-        ))
+        Some(store::conv_dir(self.store.as_ref()?, self.conv_key()?))
+    }
+
+    /// What names the conversation's folder: its first agent's id, or, on a
+    /// chat that was never told one apart, the id it has.
+    pub(super) fn conv_key(&self) -> Option<&String> {
+        self.conv_id.as_ref().or(self.session_id.as_ref())
+    }
+
+    /// The id the conversation is known by, open or kept: its folder's,
+    /// whichever agent serves it now.
+    pub fn conversation_key(&self) -> Option<&str> {
+        self.conv_key().map(String::as_str)
+    }
+
+    /// The commit of a switch of this conversation's agent to the session it
+    /// has now: the metadata naming it, and `note`'s divider line.
+    pub(crate) fn switch_write(
+        &self,
+        note: super::SwitchNote,
+        handoff_owed: bool,
+        agent: &str,
+        current_id: Option<String>,
+    ) -> Option<store::SwitchWrite> {
+        let mut pending = self.meta_write(self.persisted)?;
+        pending.meta.agent = agent.to_string();
+        if let Some(current) = current_id {
+            pending.meta.current_id = Some(current).filter(|id| *id != pending.meta.session_id);
+        }
+        pending.meta.switched = Some(note.clone());
+        pending.meta.handoff_owed = handoff_owed;
+        let (line, _) = store::line_of(self, &ChatItem::Switched(note))?;
+        Some(store::SwitchWrite {
+            dir: pending.dir,
+            meta: pending.meta,
+            line,
+        })
     }
 
     /// The metadata half of a save, with no lines in it yet.
     fn meta_write(&self, items: usize) -> Option<PendingWrite> {
         let store = self.store.as_ref()?;
-        let session_id = self.session_id.clone()?;
+        let session_id = self.conv_key()?.clone();
+        let current_id = self.session_id.clone().filter(|id| *id != session_id);
         Some(PendingWrite {
             dir: store::conv_dir(store, &session_id),
             lines: Vec::new(),
@@ -118,6 +152,9 @@ impl Chat {
             rewrite: false,
             meta: MetaWrite {
                 session_id,
+                current_id,
+                switched: self.switched.clone(),
+                handoff_owed: self.handoff_owed,
                 root: self.root.display().to_string(),
                 project: self.project.clone(),
                 agent: self.agent.clone(),
@@ -204,7 +241,10 @@ impl Chat {
         }
 
         Some(ConversationSnapshot {
-            session_id,
+            current_id: Some(session_id),
+            session_id: self.conv_key().cloned()?,
+            switched: self.switched.clone(),
+            handoff_owed: self.handoff_owed,
             title: self.custom_title.clone(),
             updated: self.last_activity.unwrap_or(self.wall()),
             // The file's own, and the file keeps it: a snapshot passing through
@@ -246,10 +286,18 @@ impl Chat {
             .iter()
             .filter(|it| !matches!(it, ChatItem::Notice { .. }))
             .count();
+        // Only the current segment is the agent's to replay: what came before
+        // its session is kept as it is, and so are its own dividers.
+        let seg = super::switch::segment_start_of(stash.iter());
+        let segment = &stash[seg..];
+        let kept = segment
+            .iter()
+            .filter(|it| !matches!(it, ChatItem::Switched(_)))
+            .count();
         // A replay never holds a subagent's card (its end is not part of it),
         // so a file that has one keeps its copy however long the replay ran.
-        let has_card = stash.iter().any(|it| matches!(it, ChatItem::Subagent(_)));
-        if replayed < stash.len() || self.bounded || has_card {
+        let has_card = segment.iter().any(|it| matches!(it, ChatItem::Subagent(_)));
+        if replayed < kept || self.bounded || has_card {
             self.persisted = stash.len();
             self.items
                 .retain(|it| matches!(it, ChatItem::Notice { .. }));
@@ -279,6 +327,12 @@ impl Chat {
             // Unless the replay said it again itself.
             let failure = failure.filter(|f| !self.items.iter().any(|said| same_notice(said, f)));
             self.items.extend(failure);
+            let dividers = super::switch::native_dividers(&stash[seg..]);
+            let replay = std::mem::take(&mut self.items);
+            self.items = super::switch::place_native_dividers(replay, dividers);
+            let mut stash = stash;
+            stash.truncate(seg);
+            self.history = stash;
             self.rewrite = true;
             self.persisted = 0;
         }
@@ -312,6 +366,7 @@ impl Chat {
         self.terminals.clear();
         self.history = items;
         self.persisted = written;
+        self.conv_id = Some(session_id.clone());
         self.session_id = Some(session_id);
         self.replay = Replay::Armed;
         self.rewrite = false;
@@ -341,7 +396,12 @@ impl Chat {
                 .map(|c| (c.id, c.value))
                 .collect(),
         );
+        self.switched = snapshot.switched;
+        self.handoff_owed = snapshot.handoff_owed;
         self.load_history(snapshot.items, snapshot.session_id, snapshot.written);
+        if let Some(current) = snapshot.current_id {
+            self.session_id = Some(current);
+        }
         if snapshot.rewrite {
             self.write_whole();
         }
@@ -385,7 +445,8 @@ fn same_notice(a: &ChatItem, b: &ChatItem) -> bool {
             | ChatItem::Plan(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
-            | ChatItem::Subagent(_) => None,
+            | ChatItem::Subagent(_)
+            | ChatItem::Switched(_) => None,
         }
     }
     text(a).is_some_and(|a| text(b) == Some(a))

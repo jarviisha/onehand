@@ -69,7 +69,7 @@ pub(crate) fn watch(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
 fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
     let (session_id, prompts_sent, turn_over, busy, waiting, lost, asking, tail, dir) = {
         let chat = session.read(cx).chat();
-        let Some(id) = chat.session_id.clone() else {
+        let Some(id) = chat.conversation_key().map(String::from) else {
             return;
         };
         let over = turn_over(chat);

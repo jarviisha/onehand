@@ -49,6 +49,9 @@ mod resume_picker;
 mod runs;
 mod sessions;
 mod step_strip;
+mod switch;
+pub(crate) use switch::entry_named;
+pub(in crate::chat) use switch::{agent_rows, can_switch};
 mod titles;
 mod turns;
 mod unshown;
@@ -567,8 +570,8 @@ impl ChatPane {
         self.session_of(uid).cloned()
     }
 
-    /// The conversations with a live session in this pane, by the agent's
-    /// session id, sorted. A session whose adapter is lost is not live: it is
+    /// The conversations with a live session in this pane, by their keys,
+    /// sorted. A session whose adapter is lost is not live: it is
     /// history on screen until somebody restarts it.
     pub fn live_conversations(&self, cx: &App) -> Vec<String> {
         let mut ids: Vec<String> = self
@@ -577,7 +580,7 @@ impl ChatPane {
             .filter_map(|conversation| {
                 let chat = &conversation.session()?.read(cx).chat();
                 (chat.link != onehand_core::chat::Link::Lost)
-                    .then(|| chat.session_id.clone())
+                    .then(|| chat.conversation_key().map(String::from))
                     .flatten()
             })
             .collect();
@@ -585,12 +588,12 @@ impl ChatPane {
         ids
     }
 
-    /// The session holding the conversation the agent named `id`, if one in
+    /// The session holding the conversation keyed `id`, if one in
     /// this pane does.
     pub fn uid_of_conversation(&self, id: &str, cx: &App) -> Option<u64> {
         self.conversations.iter().find_map(|(uid, conversation)| {
             let session = conversation.session()?;
-            (session.read(cx).chat().session_id.as_deref() == Some(id)).then_some(*uid)
+            (session.read(cx).chat().conversation_key() == Some(id)).then_some(*uid)
         })
     }
 }

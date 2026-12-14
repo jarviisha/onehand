@@ -48,7 +48,7 @@ impl<F> Start<F> {
         match self {
             Self::Fresh | Self::Watch(_) | Self::Restart(None, _) => Opening::Fresh,
             Self::Resume(stored) | Self::Restart(Some(stored), _) => {
-                Opening::Resume(stored.session_id.clone())
+                Opening::Resume(stored.agent_session().to_string())
             }
             Self::Fork(from) => fork(from),
         }
@@ -76,11 +76,11 @@ pub fn host_begin<F>(
         (Start::Restart(stored, after_service), Some(id)) => (
             HostBegin::Rewatch(
                 id.clone(),
-                Carried {
+                Box::new(Carried {
                     stored,
                     sent,
                     after_service,
-                },
+                }),
             ),
             Start::Fresh,
             0,
@@ -101,7 +101,7 @@ pub enum HostBegin {
     Watch(HostSession),
     /// The host session named, read again while the host still runs it;
     /// otherwise a new one, on what was carried.
-    Rewatch(HostSession, Carried),
+    Rewatch(HostSession, Box<Carried>),
     /// Nothing begins, for this reason.
     Refuse(&'static str),
 }
@@ -230,7 +230,7 @@ pub fn host_restart(
         }
         Ok(Some(_) | None) => {
             let opening = carried.stored.as_ref().map_or(Opening::Fresh, |stored| {
-                Opening::Resume(stored.session_id.clone())
+                Opening::Resume(stored.agent_session().to_string())
             });
             Restarted::Begin(HostStart::Open { cwd, spec, opening }, Some(carried))
         }

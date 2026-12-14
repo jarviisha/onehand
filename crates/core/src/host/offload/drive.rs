@@ -757,7 +757,10 @@ impl OffloadDrive {
             | Said::StopRefused(_)
             | Said::SaveFailed(_)
             | Said::CodeFailed(_)
-            | Said::RenameFailed(_) => Vec::new(),
+            | Said::RenameFailed(_)
+            | Said::Switched { .. }
+            | Said::SwitchFailed(_)
+            | Said::HandoffFailed(_) => Vec::new(),
         }
     }
 }

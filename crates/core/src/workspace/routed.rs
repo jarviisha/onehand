@@ -59,7 +59,7 @@ impl RoutedCommand {
             .any(|name| name.ends_with(".sln") || name.ends_with(".csproj"));
         let mut found = Vec::new();
         if cargo {
-            found.extend(["cargo build", "cargo test", "cargo clippy"]);
+            found.extend(["cargo build", "cargo test", "cargo check", "cargo clippy"]);
         }
         if dotnet {
             found.extend(["dotnet build", "dotnet test"]);

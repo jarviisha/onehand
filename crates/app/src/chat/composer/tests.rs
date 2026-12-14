@@ -218,6 +218,7 @@ fn the_options_list_leaves_out_the_plan_option(cx: &mut gpui::TestAppContext) {
 /// `/permissions` and `/plan` are offered by name; `/mode` is gone.
 #[gpui::test]
 fn the_slash_list_offers_permissions_and_plan_not_mode(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| cx.set_global(crate::state::Shared::for_test()));
     let session = claude_session(cx);
     let rows = cx.update(|cx| super::complete::act_rows("", &session, cx));
     let names: Vec<String> = rows.iter().map(|row| row.label.to_string()).collect();

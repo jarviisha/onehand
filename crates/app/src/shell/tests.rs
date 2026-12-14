@@ -1089,6 +1089,7 @@ fn the_page_sends_what_it_continues(cx: &mut gpui::TestAppContext) {
     let meta = onehand_core::chat::ConvMeta {
         dir: dir.join("kept"),
         session_id: "s1".into(),
+        current_id: "s1".into(),
         root: a.clone(),
         agent: "nowhere".into(),
         updated: 0,

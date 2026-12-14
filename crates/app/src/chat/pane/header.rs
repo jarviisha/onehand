@@ -99,7 +99,7 @@ impl ChatPane {
         // refusing rather than by hiding the entry, which would make the whole
         // menu change shape between one turn and the next.
         let archive = chat
-            .and_then(|chat| chat.session_id.as_deref())
+            .and_then(|chat| chat.conversation_key())
             .map(|sid| onehand_core::chat::conv_dir(&onehand_core::chat::conversations_dir(), sid));
         // The title is a menu only where there *is* a conversation. Standing on
         // a project with no session the line carries no name, the page naming
@@ -374,6 +374,7 @@ impl ChatPane {
         };
         let project = project.map(|project| project.facts);
         let this = cx.entity();
+        let session = self.session();
         // A host's session is ended there, which closing it here is not.
         let on_host = self
             .active_conversation()
@@ -406,7 +407,7 @@ impl ChatPane {
             None => crate::controls::menu_below(
                 ("conversation-menu-popup", key),
                 trigger,
-                move |menu, _, cx| {
+                move |menu, window, cx| {
                     let danger = crate::theme::status_ink(cx).danger;
                     let (rename, export, history) = (this.clone(), this.clone(), this.clone());
                     let (restart, remove, end) = (this.clone(), this.clone(), this.clone());
@@ -466,6 +467,20 @@ impl ChatPane {
                         .on_click(move |_, _, cx: &mut App| {
                             restart.update(cx, |_: &mut Self, cx| cx.emit(ChatPaneEvent::Restart));
                         }),
+                    )
+                    // Still for the reason the restart is, and on a host,
+                    // whose agent is the host's to run.
+                    .map(
+                        |menu| match session.clone().filter(|_| !run && on_host.is_none()) {
+                            Some(session) => {
+                                menu.submenu("Switch agent…", window, cx, move |menu, _, cx| {
+                                    super::switch::agent_rows(menu, &session, cx)
+                                })
+                            }
+                            None => menu.item(crate::controls::menu_still(|_, _| {
+                                div().child("Switch agent…")
+                            })),
+                        },
                     )
                     .separator()
                     .item(

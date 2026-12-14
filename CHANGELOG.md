@@ -256,6 +256,7 @@ minor bump may break any of them.
 - A routed build whose host does not answer, or whose project file cannot be read, is refused with words saying why, instead of building on this machine unasked. One build of a folder runs at a time, a routed command run here included.
 - A Linux build host is protected from filling up and hanging: it runs a set number of builds at once (one unless changed), refuses a build while its disk is under what it keeps free (10 GiB unless changed), and stops a build whose disk falls under it. *Builds…* on a host's row in Settings sets both, and a host without `flock` is refused unless marked unprotected. Checking a host warns when its builds share the system disk.
 - Each folder of a project, its own or a worktree, can be pinned to one of its build hosts or to this machine, from the *Builds* chip and each worktree's row. Removing a build host leaves the pins naming it marked removed, and their builds refused, until another is picked.
+- A build that slips off its build host is said instead of passing unseen. An agent that runs a routed program by its path (`/usr/bin/cargo build`) hears of it on its next prompt, whatever the agent, with the way to build here: asking for *This machine*. A build no route matches (`cargo check` where only `cargo build` routes) runs here and shows on the *Builds* chip as *(cargo check ran here)* until a route takes it. Settings now suggests routing `cargo check`.
 
 ### The window
 
@@ -304,6 +305,11 @@ minor bump may break any of them.
 - A past conversation continues in a new session, with its agent or another: *Continue in a new
   session…* on its row; the conversation is handed over as a Markdown file in
   `.onehand/continued/`, which git ignores, optionally asking for a summary first.
+- A session switches to another agent entry and keeps its conversation: *Switch agent…* in the
+  conversation menu, `/agent <name>`, or the composer's strip while a limit refuses the agent's
+  prompts. Two entries of one agent sharing a session store (two Claude Code accounts) carry on in
+  the same session; any other pair hands the conversation over with the next prompt. A target that
+  will not start or is not logged in goes back to the agent before, saying why.
 - A project's settings (check command, build hosts, worktree folder) move to Settings ▸ Projects,
   reached from *Project settings…* in its menu; the page no longer lists tasks or schedules.
 

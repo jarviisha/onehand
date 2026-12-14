@@ -1840,6 +1840,140 @@ async fn a_routed_program_named_by_its_path_is_said() {
     );
 }
 
+/// A routed session open as `s`, the agent having said nothing of a system
+/// prompt, and the front end's sender for its requests.
+async fn routed_session() -> (
+    Agent,
+    tokio::sync::mpsc::UnboundedReceiver<AcpEvent>,
+    crate::acp::types::ReqTx,
+) {
+    let (mut agent, mut events) = client_routing(Opening::Fresh, Vec::new(), cargo_routed());
+    let hello = agent.heard().await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": hello["id"],
+            "result": { "protocolVersion": 1, "agentCapabilities": {} }}))
+        .await;
+    let new = agent.heard().await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": new["id"], "result": { "sessionId": "s" }}))
+        .await;
+    let tx = loop {
+        if let Some(AcpEvent::Connected { tx, .. }) = events.recv().await {
+            break tx;
+        }
+    };
+    (agent, events, tx)
+}
+
+/// The agent runs `command` as call `id`, and it ends.
+async fn runs(agent: &mut Agent, id: &str, command: &str) {
+    let update = |update: Value| {
+        json!({"jsonrpc": "2.0", "method": "session/update",
+            "params": { "sessionId": "s", "update": update }})
+    };
+    agent
+        .say(update(
+            json!({ "sessionUpdate": "tool_call", "toolCallId": id,
+            "title": command, "kind": "execute", "status": "pending" }),
+        ))
+        .await;
+    agent
+        .say(update(
+            json!({ "sessionUpdate": "tool_call_update", "toolCallId": id,
+            "title": command, "status": "completed" }),
+        ))
+        .await;
+}
+
+/// Wait for the `n`th notice.
+async fn notices(events: &mut tokio::sync::mpsc::UnboundedReceiver<AcpEvent>, n: usize) {
+    let mut seen = 0;
+    while let Some(event) = events.recv().await {
+        if matches!(event, AcpEvent::Notice(_)) {
+            seen += 1;
+            if seen == n {
+                return;
+            }
+        }
+    }
+}
+
+/// The text blocks of the next prompt the agent hears, sent as `text`.
+async fn prompt_blocks(agent: &mut Agent, tx: &crate::acp::types::ReqTx, text: &str) -> Vec<Value> {
+    tx.send(AcpRequest::Prompt {
+        text: text.into(),
+        attachments: Vec::new(),
+    })
+    .unwrap();
+    let prompt = agent.heard().await;
+    assert_eq!(prompt["method"], "session/prompt", "{prompt:#}");
+    let blocks = prompt["params"]["prompt"].as_array().unwrap().clone();
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": prompt["id"], "result": { "stopReason": "end_turn" }}))
+        .await;
+    blocks
+}
+
+/// **An agent that slips off its build host hears of it**, whatever agent it
+/// is: its next prompt ends with one note, however many commands slipped,
+/// after the person's own words, and the prompt after it carries none.
+#[tokio::test]
+async fn a_slip_is_told_to_the_agent_on_its_next_prompt() {
+    let (mut agent, mut events, tx) = routed_session().await;
+    runs(&mut agent, "t1", "/usr/bin/cargo build").await;
+    runs(&mut agent, "t2", "/usr/bin/cargo build").await;
+    runs(&mut agent, "t3", "cargo build").await;
+    notices(&mut events, 2).await;
+    let blocks = prompt_blocks(&mut agent, &tx, "go on").await;
+    let note = "onehand: earlier, `cargo` was run by its path, so it built on this machine \
+                instead of h1, where this folder builds. Run `cargo` by its plain name. If \
+                this work must build on this machine, ask the person to pin This machine for \
+                the folder on the Builds chip.";
+    assert_eq!(blocks.len(), 2, "{blocks:#?}");
+    assert_eq!(blocks[0]["text"], "go on");
+    assert_eq!(blocks[1], json!({ "type": "text", "text": note }));
+    let next = prompt_blocks(&mut agent, &tx, "and again").await;
+    assert_eq!(next.len(), 1, "the note is said once: {next:#?}");
+}
+
+/// **The note is onehand's, never the person's**: a user message the agent
+/// plays back (a resumed conversation, an echo) is heard without it, alone
+/// or joined to the person's words.
+#[tokio::test]
+async fn a_played_back_note_is_not_the_persons_words() {
+    let (mut agent, mut events, _tx) = routed_session().await;
+    let note = super::bypass::agent_note("cargo", "h1");
+    let chunk = |text: String| {
+        json!({"jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "s",
+            "update": { "sessionUpdate": "user_message_chunk",
+                "content": { "type": "text", "text": text } } }})
+    };
+    agent.say(chunk(format!("go on{note}"))).await;
+    agent.say(chunk(note.clone())).await;
+    agent.say(chunk(format!("go on\n\n{note}"))).await;
+    agent.say(chunk("done".into())).await;
+    let mut heard = Vec::new();
+    while let Some(event) = events.recv().await {
+        if let AcpEvent::UserChunk(text) = event {
+            let last = text == "done";
+            heard.push(text);
+            if last {
+                break;
+            }
+        }
+    }
+    assert_eq!(heard, ["go on", "go on", "done"]);
+}
+
+/// Nothing slipped, nothing is added.
+#[tokio::test]
+async fn no_note_without_a_slip() {
+    let (mut agent, _events, tx) = routed_session().await;
+    runs(&mut agent, "t1", "cargo build").await;
+    let blocks = prompt_blocks(&mut agent, &tx, "go on").await;
+    assert_eq!(blocks.len(), 1, "{blocks:#?}");
+}
+
 /// An agent that does not take an addition to its system prompt is sent
 /// none.
 #[tokio::test]
@@ -1852,4 +1986,42 @@ async fn an_agent_without_the_capability_is_not_told() {
         .await;
     let new = agent.heard().await;
     assert!(new["params"].get("systemPrompt").is_none(), "{new}");
+}
+
+/// A reload is a load whose replay goes unheard: the transcript already
+/// holds the conversation, as a switch or its rollback finds it.
+#[tokio::test]
+async fn a_reload_hears_no_replay() {
+    let (mut agent, mut events) = client_opening(Opening::Reload("s1".into()));
+    let hello = agent.heard().await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": hello["id"],
+            "result": { "protocolVersion": 1, "agentCapabilities": { "loadSession": true } }}))
+        .await;
+    let load = agent.heard().await;
+    assert_eq!(load["method"], "session/load");
+    assert_eq!(load["params"]["sessionId"], "s1");
+    let update = |update: Value| {
+        json!({"jsonrpc": "2.0", "method": "session/update",
+            "params": { "sessionId": "s1", "update": update }})
+    };
+    agent
+        .say(update(json!({"sessionUpdate": "user_message_chunk",
+            "content": { "type": "text", "text": "old ask" }})))
+        .await;
+    agent
+        .say(update(json!({"sessionUpdate": "agent_message_chunk",
+            "messageId": "m0", "content": { "type": "text", "text": "old" }})))
+        .await;
+    agent
+        .say(json!({"jsonrpc": "2.0", "id": load["id"], "result": {}}))
+        .await;
+    let said = until_settled(&mut events).await;
+    assert!(
+        matches!(
+            said.as_slice(),
+            [AcpEvent::SessionId(sid), AcpEvent::Connected { resumed: true, .. }] if sid == "s1"
+        ),
+        "{said:?}"
+    );
 }

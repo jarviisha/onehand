@@ -325,7 +325,7 @@ impl ChatPane {
             .conversations
             .values()
             .filter_map(Conversation::session)
-            .filter_map(|session| session.read(cx).chat().session_id.clone());
+            .filter_map(|session| session.read(cx).chat().conversation_key().map(String::from));
         let resuming = self
             .resuming
             .iter()
@@ -340,7 +340,12 @@ impl ChatPane {
             .conversations
             .iter()
             .filter_map(|(uid, conv)| {
-                let id = conv.session()?.read(cx).chat().session_id.clone()?;
+                let id = conv
+                    .session()?
+                    .read(cx)
+                    .chat()
+                    .conversation_key()?
+                    .to_string();
                 Some((*uid, id))
             })
             .collect();

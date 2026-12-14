@@ -7,7 +7,9 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use crate::workspace::HostName;
+use super::Ask;
+use crate::project::{Project, ProjectId};
+use crate::workspace::{HostName, RoutedCommand};
 
 /// How long a host that did not answer is taken as down without asking
 /// again: a burst of routed commands then falls back at once, not after
@@ -32,6 +34,55 @@ pub struct RouteDrive {
     hosts_on: bool,
     /// Each host's standing, and when it was last set.
     standing: BTreeMap<HostName, (Standing, Instant)>,
+    /// Each project's last routed program's command run here only because
+    /// no route of it matched, while its folder builds on a host.
+    unrouted: BTreeMap<ProjectId, Unrouted>,
+}
+
+/// A routed program's command run here for want of a route: the program and
+/// the word that made it a build, as a route would name it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unrouted {
+    pub program: String,
+    pub word: String,
+}
+
+impl Unrouted {
+    /// As a route names it: `cargo check`.
+    pub fn words(&self) -> String {
+        format!("{} {}", self.program, self.word)
+    }
+
+    /// Whether one of `routes` now takes it.
+    pub fn routed_by(&self, routes: &[RoutedCommand]) -> bool {
+        let args = [self.word.clone()];
+        routes.iter().any(|r| r.matches(&self.program, &args))
+    }
+}
+
+/// The words that build, of each program that has a shim by default: a
+/// command of one with none of them (`cargo fmt`, `dotnet add`) builds
+/// nothing that should have gone to a host.
+const BUILD_WORDS: &[(&str, &[&str])] = &[
+    (
+        "cargo",
+        &[
+            "build", "b", "check", "c", "test", "t", "clippy", "doc", "d", "bench", "run", "r",
+            "nextest", "llvm-cov", "miri",
+        ],
+    ),
+    (
+        "dotnet",
+        &["build", "test", "run", "publish", "pack", "msbuild"],
+    ),
+];
+
+/// The word of `args` that makes a command of `program` a build, wherever it
+/// stands among options and their values; none for a program not known to
+/// build, or a command that builds nothing.
+pub(crate) fn build_word<'a>(program: &str, args: &'a [String]) -> Option<&'a String> {
+    let (_, words) = BUILD_WORDS.iter().find(|(name, _)| *name == program)?;
+    args.iter().find(|a| words.contains(&a.as_str()))
 }
 
 fn flag(dir: &Path) -> std::path::PathBuf {
@@ -57,6 +108,7 @@ impl RouteDrive {
         Self {
             hosts_on: !flag(dir).exists(),
             standing: BTreeMap::new(),
+            unrouted: BTreeMap::new(),
         }
     }
 
@@ -92,6 +144,31 @@ impl RouteDrive {
             self.hosts_on = !on;
         }
         Vec::new()
+    }
+
+    /// Keep `ask` as `project`'s last command run here for want of a route;
+    /// one that builds nothing is not kept.
+    pub(crate) fn ran_unrouted(&mut self, project: ProjectId, ask: &Ask) {
+        if let Some(word) = build_word(&ask.program, &ask.args) {
+            let kept = Unrouted {
+                program: ask.program.clone(),
+                word: word.clone(),
+            };
+            self.unrouted.insert(project, kept);
+        }
+    }
+
+    /// `project`'s last command run here for want of a route.
+    pub(crate) fn unrouted(&self, project: &ProjectId) -> Option<&Unrouted> {
+        self.unrouted.get(project)
+    }
+
+    /// What the page says ran here in `project` for want of a route: its
+    /// last such command, until one of its routes takes it.
+    pub fn shown_unrouted(&self, project: &Project) -> Option<String> {
+        (self.unrouted(&project.id))
+            .filter(|u| !u.routed_by(&project.routes))
+            .map(Unrouted::words)
     }
 
     /// Record how `host` answered; whether its standing changed.

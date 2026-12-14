@@ -301,12 +301,19 @@ pub fn commands(
 /// to an agent that cannot act on it.
 pub const CLEAR: &str = "clear";
 
+/// The name of onehand's own command switching the session to another
+/// agent entry, named after it.
+pub const AGENT: &str = "agent";
+
 /// A command the composer carries out itself rather than sending.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OwnCommand {
     /// Leave this conversation on disk and start a fresh one in the same
     /// session.
     NewConversation,
+    /// Switch the session to the agent entry of this name; empty when none
+    /// was named.
+    SwitchAgent(String),
 }
 
 /// Whether `/clear` is onehand's to answer: only while the agent offers no
@@ -316,13 +323,23 @@ pub fn offers_clear(advertised: &[crate::acp::SlashCommand]) -> bool {
     !advertised.iter().any(|c| c.name == CLEAR)
 }
 
+/// Whether `/agent` is onehand's to answer, as [`offers_clear`] says of
+/// `/clear`.
+pub fn offers_agent(advertised: &[crate::acp::SlashCommand]) -> bool {
+    !advertised.iter().any(|c| c.name == AGENT)
+}
+
 /// What `text`, about to be sent, asks of the composer itself, if anything.
 ///
-/// The command alone, and nothing after it: `/clear the cache` is a prompt
-/// that happens to start with the word.
+/// `/clear` alone, and nothing after it: `/clear the cache` is a prompt that
+/// happens to start with the word. `/agent` takes the entry's name after it.
 pub fn own_command(text: &str, advertised: &[crate::acp::SlashCommand]) -> Option<OwnCommand> {
-    let name = text.trim().strip_prefix('/')?;
-    (name == CLEAR && offers_clear(advertised)).then_some(OwnCommand::NewConversation)
+    let line = text.trim().strip_prefix('/')?;
+    if line == CLEAR && offers_clear(advertised) {
+        return Some(OwnCommand::NewConversation);
+    }
+    let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+    (name == AGENT && offers_agent(advertised)).then(|| OwnCommand::SwitchAgent(rest.trim().into()))
 }
 
 /// Which of the three things an `@` row offers.
@@ -1008,5 +1025,23 @@ mod tests {
         assert_eq!(own_command("/clear", &theirs), None);
         assert!(offers_clear(&none));
         assert!(!offers_clear(&theirs));
+    }
+
+    #[test]
+    fn agent_with_a_name_is_ours_unless_the_agent_has_one() {
+        let none: Vec<crate::acp::SlashCommand> = vec![];
+        let theirs = vec![cmd("agent", "")];
+        assert_eq!(
+            own_command("/agent  Codex work \n", &none),
+            Some(OwnCommand::SwitchAgent("Codex work".into()))
+        );
+        assert_eq!(
+            own_command("/agent", &none),
+            Some(OwnCommand::SwitchAgent(String::new()))
+        );
+        assert_eq!(own_command("/agents", &none), None);
+        assert_eq!(own_command("/agent Codex", &theirs), None);
+        assert!(offers_agent(&none));
+        assert!(!offers_agent(&theirs));
     }
 }

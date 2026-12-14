@@ -465,6 +465,28 @@ impl ChatPane {
                         cx.emit(ChatPaneEvent::RenameFailed(why.clone()));
                         cx.notify();
                     }
+                    ChatEvent::Session(Signal::Switched { to, .. }) => {
+                        if let Some(conv) = pane.conversations.get_mut(&uid) {
+                            conv.spec = to.clone();
+                        }
+                        cx.emit(ChatPaneEvent::AgentSwitched {
+                            uid,
+                            spec: to.clone(),
+                        });
+                        cx.notify();
+                    }
+                    // Its notice in the transcript says why.
+                    ChatEvent::Session(Signal::SwitchFailed(_)) => cx.notify(),
+                    ChatEvent::Session(Signal::HandoffFailed(why)) => {
+                        cx.emit(ChatPaneEvent::HandoffFailed(why.clone()));
+                        cx.notify();
+                    }
+                    ChatEvent::SwitchAgent(to) => {
+                        cx.emit(ChatPaneEvent::SwitchAgent {
+                            uid,
+                            to: to.clone(),
+                        });
+                    }
                     ChatEvent::HostSession(id) => {
                         cx.emit(ChatPaneEvent::Watching {
                             uid,

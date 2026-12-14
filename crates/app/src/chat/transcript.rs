@@ -12,6 +12,7 @@
 //! The caps below are correctness, not tuning.
 
 use super::session::ChatSession;
+use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, IntoElement, ParentElement, Styled, Window, div};
@@ -190,6 +191,10 @@ pub fn item(
         }
         ChatItem::Ask(a) => ask(session, a, target, 0, cx).into_any_element(),
         ChatItem::Subagent(card) => subagent::subagent(session, card, cx),
+        ChatItem::Switched(note) => {
+            let text = note.said();
+            notice(&text, NoticeLevel::Info, false, None, None, None, cx).into_any_element()
+        }
         ChatItem::Notice {
             text,
             level,
@@ -329,11 +334,16 @@ fn cut_short(
         false => (cx.palette().foreground, cx.palette().foreground),
     };
     let button = carry_on.map(|session| {
+        // Still while the agent is owed the conversation: it would go
+        // without it.
+        let waits = session.read(cx).chat().carrying_on_waits();
+        let why = waits.then(|| onehand_core::chat::SubmitBlock::HandoffOwed.hint());
         let session = session.clone();
         crate::controls::action("continue-after-limit")
             .secondary()
             .short()
             .label("Continue")
+            .refuses(why)
             .on_click(move |_, _, cx: &mut App| {
                 session.update(cx, |session, cx| session.continue_after_limit(cx));
             })

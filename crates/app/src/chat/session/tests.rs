@@ -446,6 +446,188 @@ pub(crate) mod carrier {
             1
         );
     }
+
+    // A switch of the session's agent, carried.
+
+    /// A session whose conversation is kept in a folder of its own, its
+    /// agent up and one turn saved, its next adapter waiting on the returned
+    /// channel.
+    fn switchable(
+        cx: &mut TestAppContext,
+        name: &str,
+    ) -> (
+        Entity<ChatSession>,
+        mpsc::Sender<AcpEvent>,
+        mpsc::Sender<AcpEvent>,
+        Seen,
+    ) {
+        cx.update(|cx| cx.set_global(crate::state::Shared::for_test()));
+        let store = crate::shell::rig::scratch(name);
+        let chat = Chat::new(1, PathBuf::from("/repo"), "agent".into(), Some(store), None);
+        let (session, mut tx, seen) = driven(cx, chat);
+        let _rx = up(&mut tx);
+        cx.run_until_parked();
+        prompt(&session, cx);
+        turn(&mut tx);
+        cx.run_until_parked();
+        (session, tx, next_adapter(cx), seen)
+    }
+
+    /// The channel the next adapter started plays.
+    fn next_adapter(cx: &mut TestAppContext) -> mpsc::Sender<AcpEvent> {
+        use gpui::BorrowAppContext as _;
+        let (tx, rx) = mpsc::channel(64);
+        cx.update(|cx| {
+            cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                shared.canned.push_back(Events::from_channel(rx))
+            })
+        });
+        tx
+    }
+
+    fn other() -> AgentSpec {
+        AgentSpec {
+            name: "other".into(),
+            command: "x".into(),
+            ..Default::default()
+        }
+    }
+
+    /// Ask the drive to switch to [`other`], whose sessions are kept apart.
+    fn switch(session: &Entity<ChatSession>, cx: &mut TestAppContext) {
+        use onehand_core::chat::drive::{Storage, SwitchAsk, Switching};
+        let ask = SwitchAsk {
+            from: AgentSpec {
+                name: "agent".into(),
+                ..Default::default()
+            },
+            to: other(),
+            run: false,
+            on_host: false,
+            starts: Ok(()),
+            storage: Storage {
+                from: Ok(PathBuf::from("/a")),
+                to: Ok(PathBuf::from("/b")),
+            },
+        };
+        let switching = session.update(cx, |s, cx| s.drive(cx, |chat, now| chat.switch(ask, now)));
+        assert!(matches!(switching, Switching::Started(_)), "{switching:?}");
+    }
+
+    fn switched(seen: &Seen) -> usize {
+        seen.borrow()
+            .iter()
+            .filter(|s| matches!(s, Signal::Switched { .. }))
+            .count()
+    }
+
+    fn failed(seen: &Seen) -> usize {
+        seen.borrow()
+            .iter()
+            .filter(|s| matches!(s, Signal::SwitchFailed(_)))
+            .count()
+    }
+
+    #[gpui::test]
+    fn a_switch_runs_its_effects_in_order_once(cx: &mut TestAppContext) {
+        let (session, _old, mut next, seen) = switchable(cx, "switch-order");
+        switch(&session, cx);
+        cx.run_until_parked();
+        assert_eq!(
+            session.read_with(cx, |s, _| s.agent().name.clone()),
+            "other"
+        );
+        assert_eq!(switched(&seen), 0, "nothing adopted before the handshake");
+        let _rx = up(&mut next);
+        cx.run_until_parked();
+        assert_eq!(switched(&seen), 1, "{:?}", seen.borrow());
+        assert_eq!(failed(&seen), 0);
+        session.read_with(cx, |s, _| {
+            assert_eq!(s.chat.agent, "other");
+            assert!(matches!(
+                s.chat.items.last(),
+                Some(onehand_core::chat::ChatItem::Switched(_))
+            ));
+        });
+    }
+
+    #[gpui::test]
+    fn a_failed_commit_reaches_the_drive(cx: &mut TestAppContext) {
+        let (session, _old, mut next, seen) = switchable(cx, "switch-commit");
+        switch(&session, cx);
+        cx.run_until_parked();
+        // The folder turns into a file once the freeze save is in: the
+        // commit cannot be written.
+        let dir = session.read_with(cx, |s, _| s.chat.conversation_dir().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::write(&dir, b"").unwrap();
+        let mut back = next_adapter(cx);
+        let _rx = up(&mut next);
+        cx.run_until_parked();
+        assert_eq!(failed(&seen), 1, "{:?}", seen.borrow());
+        assert_eq!(switched(&seen), 0);
+        assert_eq!(
+            session.read_with(cx, |s, _| s.agent().name.clone()),
+            "agent"
+        );
+        assert!(next.is_closed(), "the target let go of");
+        let _rx = up(&mut back);
+        cx.run_until_parked();
+        std::fs::remove_file(dir).ok();
+    }
+
+    #[gpui::test]
+    fn a_switch_drops_the_old_adapter_before_the_new_starts(cx: &mut TestAppContext) {
+        let (session, old, next, _) = switchable(cx, "switch-drop");
+        switch(&session, cx);
+        // Let go of as the switch is asked, before anything else runs: with
+        // nothing left to save, the next adapter has already started.
+        assert!(old.is_closed(), "the old adapter still runs");
+        cx.run_until_parked();
+        assert_eq!(
+            session.read_with(cx, |s, _| s.agent().name.clone()),
+            "other"
+        );
+        assert!(!next.is_closed());
+    }
+
+    #[gpui::test]
+    fn a_session_closed_mid_switch_leaves_nothing_running(cx: &mut TestAppContext) {
+        let (session, _old, next, seen) = switchable(cx, "switch-closed");
+        switch(&session, cx);
+        cx.run_until_parked();
+        assert!(!next.is_closed(), "the next adapter started");
+        drop(session);
+        cx.update(|_| {});
+        cx.run_until_parked();
+        assert!(next.is_closed(), "the next adapter went with the session");
+        assert_eq!(switched(&seen), 0);
+    }
+
+    #[gpui::test]
+    fn a_late_handoff_write_is_dropped(cx: &mut TestAppContext) {
+        let mut chat = Chat::new(1, PathBuf::from("/repo"), "agent".into(), None, None);
+        chat.history.push(onehand_core::chat::ChatItem::User(
+            onehand_core::chat::UserMsg::text("earlier"),
+        ));
+        let (session, mut tx, _) = driven(cx, chat);
+        let _rx = up(&mut tx);
+        cx.run_until_parked();
+        let token = |session: &Entity<ChatSession>, cx: &mut TestAppContext| {
+            session.update(cx, |s, cx| {
+                let prompted = s.prompt("go", &[], Origin::Person, Code::Here, cx);
+                prompted.write_handoff.expect("a hand-off to write")
+            })
+        };
+        let (first, second) = (token(&session, cx), token(&session, cx));
+        let again = |token, cx: &mut TestAppContext| {
+            session.update(cx, |s, cx| {
+                s.handoff_written(token, Ok(PathBuf::from("/repo/a.md")), true, cx)
+            })
+        };
+        assert!(!again(first, cx), "a late answer sends nothing");
+        assert!(again(second, cx));
+    }
 }
 
 // What the reader has open, on top of what an item does by itself.

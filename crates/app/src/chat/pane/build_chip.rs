@@ -36,15 +36,16 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
         return None;
     }
     let hosts = routable_hosts(project, &machine);
-    let (on, now) = {
+    let (on, now, unrouted) = {
         let drive = route_drive();
         let now = builds(project, &drive, &machine);
-        (drive.hosts_on(), now)
+        let unrouted = drive.shown_unrouted(project);
+        (drive.hosts_on(), now, unrouted)
     };
     // The row checked is the pick itself, while the switch is off too.
     let picked =
         (project.builds_on.clone()).filter(|on| hosts.contains(on) && !project.builds_on_removed);
-    let (label, warn) = chip_label(&now);
+    let (label, warn) = head_label(&now, unrouted.as_deref());
     let size = onehand_ui::ControlSize::Short;
     let trigger = match warn {
         true => onehand_ui::warned_picker("page-builds-trigger", label, size, cx),
@@ -197,6 +198,16 @@ fn pin_folder(
         Err(why) => window.toast(onehand_ui::toast::error(why), cx),
     }
     cx.refresh_windows();
+}
+
+/// What the chip at the page's head reads, and whether in the warning ink:
+/// as [`chip_label`], or, while the pick is a host that answers, the last
+/// command that ran here for want of a route (`unrouted`).
+fn head_label(now: &Builds, unrouted: Option<&str>) -> (String, bool) {
+    match (now, unrouted) {
+        (Builds::On(host), Some(words)) => (format!("Builds: {host} ({words} ran here)"), true),
+        _ => chip_label(now),
+    }
 }
 
 /// What the chip reads, and whether in the warning ink.

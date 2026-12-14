@@ -26,9 +26,9 @@ pub use model::{
     draft_blocker, fork_seed, ApplyOutcome, AskItem, AskPlace, AskRow, Away, BackgroundItem,
     CardAbout, Chat, ChatItem, CutShort, ForkPoint, ForkSeed, Level, Link, Md, MdId, Meter,
     NoticeLevel, PermItem, Permissions, PlanItem, QueuedPrompt, Selector, SelectorChoice, Standing,
-    SubagentItem, SubagentState, SubmitBlock, TermView, Thought, ToolItem, TranscriptItemId,
-    TurnActivity, TurnAnswer, TurnEnding, UserAsk, UserMsg, MAX_TERM_BYTES, MODE_SELECTOR,
-    PERMISSIONS_SELECTOR, PLAN_SELECTOR,
+    SubagentItem, SubagentState, SubmitBlock, SwitchKind, SwitchNote, TermView, Thought, ToolItem,
+    TranscriptItemId, TurnActivity, TurnAnswer, TurnEnding, UserAsk, UserMsg, MAX_TERM_BYTES,
+    MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR,
 };
 pub use steps::cluster::{clusters, section_summary, Cluster};
 pub use steps::{
@@ -36,7 +36,7 @@ pub use steps::{
     FileVerdict, Outcome, RunOutcome, SummaryPart, TurnChanges,
 };
 pub use store::{
-    commit, conv_dir, conversations_dir, delete, find_conversation, list_across,
+    commit, commit_switch, conv_dir, conversations_dir, delete, find_conversation, list_across,
     list_conversations, load, now_secs, ConfigPick, ConvMeta, ConversationSnapshot, PendingWrite,
     Prefs, Scope,
 };

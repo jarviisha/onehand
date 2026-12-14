@@ -65,7 +65,7 @@ mod lines;
 mod write;
 pub(crate) use lines::{line_of, Blob};
 use lines::{restore_line, Line};
-pub use write::{commit, delete};
+pub use write::{commit, commit_switch, delete, SwitchWrite};
 
 /// `<config_dir>/onehand/conversations/`.
 pub fn conversations_dir() -> PathBuf {
@@ -148,6 +148,18 @@ struct Meta {
     /// transcript to find out what a conversation was about.
     preview: String,
     prefs: Prefs,
+    /// The ACP id of the agent now serving it, when that is no longer the
+    /// first agent's, which names the folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    current_id: Option<String>,
+    /// The last switch of its agent, committed: what rebuilds its divider when
+    /// the line did not land.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    switched: Option<crate::chat::model::SwitchNote>,
+    /// Whether the agent now serving it still has to be handed what came
+    /// before its own session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    handoff_owed: bool,
 }
 
 /// The selector state a conversation was last using.
@@ -190,6 +202,9 @@ pub struct ConfigPick {
 pub struct ConvMeta {
     pub dir: PathBuf,
     pub session_id: String,
+    /// The ACP id of the agent now serving it: `session_id` until a switch
+    /// gave it another agent's session.
+    pub current_id: String,
     /// The folder it ran in: what a resume runs in, which is not the row's
     /// own folder for one a project's row lists from a folder it no longer
     /// holds.
@@ -213,8 +228,14 @@ pub struct ConvMeta {
 /// changing either half changed the other: the restart path built one of these
 /// and never wrote it, so a change made for storage reasons landed in a code
 /// path that never touches storage.
+#[derive(Default)]
 pub struct ConversationSnapshot {
+    /// The folder key: the first agent's id.
     pub session_id: String,
+    /// The agent now serving it, by its own id; `None` is `session_id`.
+    pub current_id: Option<String>,
+    pub(crate) switched: Option<crate::chat::model::SwitchNote>,
+    pub(crate) handoff_owed: bool,
     pub title: Option<String>,
     pub updated: u64,
     pub(crate) prefs: Prefs,
@@ -232,6 +253,13 @@ pub struct ConversationSnapshot {
     /// save of the session it was taken from may still be on its way, and,
     /// were that save to fail, its turn would be in neither write.
     pub(crate) rewrite: bool,
+}
+
+impl ConversationSnapshot {
+    /// The id the agent serving it now knows it by.
+    pub fn agent_session(&self) -> &str {
+        self.current_id.as_deref().unwrap_or(&self.session_id)
+    }
 }
 
 /// Everything one save has to put on disk, prepared while the transcript is in
@@ -256,6 +284,10 @@ pub struct PendingWrite {
 /// The metadata half of a save, which is written whether or not any line was.
 pub(crate) struct MetaWrite {
     pub session_id: String,
+    /// The agent's own id, when it is not `session_id`.
+    pub current_id: Option<String>,
+    pub(crate) switched: Option<crate::chat::model::SwitchNote>,
+    pub(crate) handoff_owed: bool,
     pub root: String,
     /// The project, when the chat knows it; none leaves what is on disk.
     pub project: Option<crate::project::ProjectId>,
@@ -333,6 +365,7 @@ fn describe(dir: &Path, meta: Meta) -> ConvMeta {
         .unwrap_or_else(|| meta.agent.clone());
     ConvMeta {
         dir: dir.to_path_buf(),
+        current_id: meta.current_id.unwrap_or_else(|| meta.session_id.clone()),
         session_id: meta.session_id,
         root: PathBuf::from(&meta.root),
         agent: meta.agent,
@@ -483,15 +516,31 @@ fn read(dir: &Path, cap: usize) -> Option<ConversationSnapshot> {
         ));
     }
     items.extend(parsed[tail..].iter().map(|line| restore_line(dir, line)));
+    // A switch whose record landed and whose line did not: the record says
+    // what the line would have. Shown, not written; the next save writes it.
+    let last_line = parsed.iter().rev().find_map(|line| match line {
+        Line::Switched { n, .. } => Some(*n),
+        _ => None,
+    });
+    let rebuilt = meta
+        .switched
+        .as_ref()
+        .filter(|record| last_line.is_none_or(|n| n < record.n));
+    let unwritten = usize::from(rebuilt.is_some());
+    items.extend(rebuilt.cloned().map(ChatItem::Switched));
 
     Some(ConversationSnapshot {
+        current_id: Some(meta.current_id.unwrap_or_else(|| meta.session_id.clone())),
+        switched: meta.switched,
+        handoff_owed: meta.handoff_owed,
         session_id: meta.session_id,
         title: meta.title,
         updated: meta.updated,
         prefs: meta.prefs,
         // Every position restored counts as already written, the synthetic
-        // notice included, so nothing on screen is ever appended a second time.
-        written: items.len(),
+        // notice included, so nothing on screen is ever appended a second time;
+        // a rebuilt divider is the one exception, as it is in no line yet.
+        written: items.len() - unwritten,
         items,
         // A skipped line — a newer build's item kind, or a torn one — is still
         // in the file, and a rewrite from what was read would delete it.

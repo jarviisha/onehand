@@ -114,7 +114,7 @@ pub(super) fn route_in(
     // onehand could not be asked: decided from the files, and a command
     // that would have gone to a host is refused, saying why.
     let unasked = |why: &str| match offline() {
-        Decision::Here { settled, lock } => here(settled, lock),
+        Decision::Here { settled, lock, .. } => here(settled, lock),
         Decision::Host(routed) => {
             eprintln!(
                 "onehand: {why}, and this folder builds on {}; nothing was built. Ask the person to {}",

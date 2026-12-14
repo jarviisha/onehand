@@ -17,8 +17,10 @@ use std::path::Path;
 /// Where a prompt forks from, and what the fork starts with.
 #[derive(Debug, Clone)]
 pub struct ForkPoint {
-    /// The session forked from.
+    /// The agent's session forked from, which the fork names to it.
     pub from: String,
+    /// The folder the conversation forked from is kept in, by its key.
+    pub archive: String,
     /// The id of the agent message the fork's history ends on.
     pub message: String,
     /// The prompt's text, to put in the fork's composer.
@@ -57,7 +59,17 @@ impl Chat {
             return None;
         }
         let from = self.session_id.clone()?;
+        let archive = self.conv_key()?.clone();
         let at = target.index();
+        // Above a hand-off, the agent's session holds none of it.
+        let whole = match target {
+            TranscriptItemId::Live(_) => Some(self.history.len() + at),
+            TranscriptItemId::History(_) => Some(at),
+            TranscriptItemId::InCard { .. } => None,
+        };
+        if whole.is_some_and(|whole| whole < self.segment_start()) {
+            return None;
+        }
         let ChatItem::User(prompt) = self.list(target).get(at)? else {
             return None;
         };
@@ -79,6 +91,7 @@ impl Chat {
             None => "Fork".to_string(),
         };
         Some(ForkPoint {
+            archive,
             from,
             message,
             text: prompt.text.clone(),
@@ -121,15 +134,18 @@ impl Chat {
 }
 
 /// The original's saved transcript, in `store`, cut just after the agent
-/// message `point` names; `None` when the saved transcript does not hold it.
-/// Blocking: it reads the transcript.
+/// message `point` names, looked for in its current segment, as another
+/// agent's message ids before a hand-off may repeat; `None` when the saved
+/// transcript does not hold it. Blocking: it reads the transcript.
 pub fn fork_seed(store: &Path, point: &ForkPoint) -> Option<ForkSeed> {
     let snapshot =
-        crate::chat::store::load_whole(&crate::chat::store::conv_dir(store, &point.from))?;
+        crate::chat::store::load_whole(&crate::chat::store::conv_dir(store, &point.archive))?;
     let mut items = snapshot.items;
-    let end = items.iter().position(|item| {
-        matches!(item, ChatItem::Agent(md) if md.message.as_deref() == Some(point.message.as_str()))
-    })?;
+    let start = super::switch::segment_start_of(items.iter());
+    let end = start
+        + items[start..].iter().position(|item| {
+            matches!(item, ChatItem::Agent(md) if md.message.as_deref() == Some(point.message.as_str()))
+        })?;
     items.truncate(end + 1);
     Some(ForkSeed {
         items,

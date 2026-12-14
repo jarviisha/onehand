@@ -694,6 +694,11 @@ impl Shell {
                 window.toast(crate::toast::warning(why), cx);
                 return;
             }
+            Restarting::Committing => {
+                let why = "The session is switching its agent: try again in a moment";
+                window.toast(crate::toast::warning(why), cx);
+                return;
+            }
             Restarting::Ask => {}
         }
         let label = self.session_label(uid, cx);
@@ -709,6 +714,74 @@ impl Shell {
         self.confirm(ask, window, cx, move |shell, window, cx| {
             shell.restart_now(uid, window, cx)
         });
+    }
+
+    /// Switch session `uid` to the agent entry named `to` in Settings,
+    /// asked about in a modal while a turn is running, as a restart is.
+    pub fn switch_agent(
+        &mut self,
+        uid: u64,
+        to: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let found = crate::chat::pane::entry_named(&Shared::global(cx).settings.agents, to);
+        let Some(spec) = found.cloned() else {
+            let why = match to.lines().next().filter(|line| !line.trim().is_empty()) {
+                None => "Name the agent after /agent, as Settings ▸ Agents names it".to_string(),
+                Some(line) => format!("No agent named {} in Settings ▸ Agents", line.trim()),
+            };
+            window.toast(crate::toast::warning(why), cx);
+            return;
+        };
+        match self.chat.read(cx).restarting(uid, cx) {
+            Restarting::Ask => {}
+            // The drive refuses what cannot switch, in its own words.
+            Restarting::Host(_)
+            | Restarting::Now
+            | Restarting::RunWorks
+            | Restarting::Committing => {
+                return self.switch_now(uid, spec, window, cx);
+            }
+        }
+        let label = self.session_label(uid, cx);
+        let ask = Confirm {
+            id: "switch-agent",
+            title: format!("Switch the agent of {label}?").into(),
+            description: "A turn is running. Switching stops it, and that turn is lost.".into(),
+            act: "Switch",
+            ..Default::default()
+        };
+        self.confirm(ask, window, cx, move |shell, window, cx| {
+            shell.switch_now(uid, spec.clone(), window, cx)
+        });
+    }
+
+    /// Switch session `uid` to `spec`, no question asked, saying why when
+    /// it does not.
+    fn switch_now(
+        &mut self,
+        uid: u64,
+        spec: onehand_core::config::AgentSpec,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let run = crate::task::works_in(uid, cx);
+        let asked = self
+            .chat
+            .update(cx, |pane, cx| pane.switch_agent(uid, spec, run, cx));
+        cx.spawn_in(window, async move |shell, cx| {
+            let answer = asked.await;
+            let _ = shell.update_in(cx, |_, window, cx| {
+                let why = match answer {
+                    Ok(onehand_core::chat::drive::Switching::Started(_)) => return,
+                    Ok(onehand_core::chat::drive::Switching::Refused(why)) => why.hint(),
+                    Err(why) => why,
+                };
+                window.toast(crate::toast::warning(why), cx);
+            });
+        })
+        .detach();
     }
 
     /// Restart session `uid`'s adapter, no question asked, and say so.

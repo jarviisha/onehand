@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use super::build::cli::{command_line, Found, Lookup};
 use crate::config::{HostOs, HostSpec};
-use crate::project::{BuildPin, Project};
+use crate::project::{BuildPin, Project, ProjectId};
 use crate::workspace::{BuildHost, HostName};
 use drive::{RouteDrive, Standing};
 
@@ -49,6 +49,9 @@ pub(crate) enum Decision {
         /// routed command run here, so it never writes under a build of the
         /// same folder still bringing artifacts back.
         lock: Option<PathBuf>,
+        /// The project a routed program's command ran here in only because
+        /// none of its routes matches, while its folder builds on a host.
+        unrouted: Option<ProjectId>,
     },
     Host(Routed),
     /// Not run anywhere, and why, in words for the agent to stop on: the
@@ -103,6 +106,7 @@ pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask
             return Decision::Here {
                 settled: false,
                 lock: None,
+                unrouted: None,
             }
         }
         Lookup::Unknown(why) => return Decision::Refused(unknown(&why)),
@@ -118,12 +122,19 @@ pub(crate) fn decide(found: Lookup, hosts_on: bool, machine: &Machine, ask: &Ask
     let here = |settled: bool, routed: bool| Decision::Here {
         settled,
         lock: routed.then(|| top.clone()),
+        unrouted: None,
     };
     if !hosts_on {
         return here(true, route.is_some());
     }
     let Some(route) = route else {
-        return here(false, false);
+        let slipped = drive::build_word(&ask.program, &ask.args).is_some()
+            && matches!(destination(&project, Some(&top), machine), Dest::Host(_));
+        return Decision::Here {
+            settled: false,
+            lock: None,
+            unrouted: slipped.then(|| project.id.clone()),
+        };
     };
     let host = match destination(&project, Some(&top), machine) {
         Dest::Here => return here(false, true),

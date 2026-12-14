@@ -200,6 +200,7 @@ mod tests {
         ConvMeta {
             dir: PathBuf::from("/tmp/conversations/one"),
             session_id: "one".to_string(),
+            current_id: "one".to_string(),
             root: PathBuf::from("/tmp"),
             agent: "claude".to_string(),
             updated: 0,

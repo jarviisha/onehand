@@ -82,3 +82,49 @@ fn a_failed_write_puts_the_switch_back() {
     assert!(r.write_failed(true).is_empty());
     assert!(!r.hosts_on());
 }
+
+/// **A run kept here for want of a route is the project's last such**, until
+/// a route takes it.
+#[test]
+fn an_unrouted_run_is_kept_until_routed() {
+    use crate::host::route::Ask;
+    use crate::project::ProjectId;
+    use crate::workspace::RoutedCommand;
+    let ask = |args: &[&str]| Ask {
+        program: "cargo".into(),
+        args: args.iter().map(|a| a.to_string()).collect(),
+        cwd: "/p".into(),
+    };
+    let mut r = RouteDrive::load(&dir("unrouted"));
+    let id = ProjectId::mint(1);
+    assert!(r.unrouted(&id).is_none());
+    r.ran_unrouted(id.clone(), &ask(&["--locked", "check", "-p", "x"]));
+    let kept = r.unrouted(&id).unwrap();
+    assert_eq!(kept.words(), "cargo check");
+    let route = |words: &str| RoutedCommand::parse(words, "").unwrap();
+    assert!(kept.routed_by(&[route("cargo build"), route("cargo check")]));
+    assert!(!kept.routed_by(&[route("cargo build")]));
+    r.ran_unrouted(id.clone(), &ask(&["doc"]));
+    assert_eq!(r.unrouted(&id).unwrap().words(), "cargo doc");
+    assert!(r.unrouted(&ProjectId::mint(2)).is_none());
+}
+
+/// **What the chip says of a project** is its last unrouted build, until one
+/// of its routes takes it: a rule of core's, the page only shows it.
+#[test]
+fn an_unrouted_build_is_shown_until_a_route_takes_it() {
+    use crate::host::route::Ask;
+    use crate::project::{Project, ProjectId};
+    use crate::workspace::RoutedCommand;
+    let mut r = RouteDrive::load(&dir("shown"));
+    let mut p = Project::new(ProjectId::mint(1), None, "/p".into());
+    let check = Ask {
+        program: "cargo".into(),
+        args: vec!["--config".into(), "x.toml".into(), "check".into()],
+        cwd: "/p".into(),
+    };
+    r.ran_unrouted(p.id.clone(), &check);
+    assert_eq!(r.shown_unrouted(&p).as_deref(), Some("cargo check"));
+    p.routes = vec![RoutedCommand::parse("cargo check", "").unwrap()];
+    assert_eq!(r.shown_unrouted(&p), None);
+}

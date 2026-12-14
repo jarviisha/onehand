@@ -24,6 +24,11 @@ pub enum SubmitBlock {
     /// The prompt waits on something the front end is doing first, said in
     /// a person's words: an offloaded project's code on its way to its host.
     Waiting(String),
+    /// The session is moving to another agent entry.
+    Switching,
+    /// The session owes its agent the earlier conversation, which only a
+    /// person's prompt carries.
+    HandoffOwed,
 }
 
 impl SubmitBlock {
@@ -35,6 +40,10 @@ impl SubmitBlock {
             Self::UnreadableAttachment(name) => format!("{name} could not be read; remove it"),
             Self::NotConnected => "The agent is not connected".to_string(),
             Self::Waiting(why) => why.clone(),
+            Self::Switching => "The session is switching to another agent".to_string(),
+            Self::HandoffOwed => {
+                "Send a prompt here first: it hands the agent the earlier conversation".to_string()
+            }
         }
     }
 }
@@ -1080,7 +1089,7 @@ pub(super) fn standing_failure<'a>(
 
 /// How the turn made of `items` ended: failed where a failure it ended on is
 /// in it, stopped where a stop or a cut short is, finished otherwise.
-fn ending(items: &[ChatItem]) -> super::TurnEnding {
+pub(super) fn ending(items: &[ChatItem]) -> super::TurnEnding {
     use super::TurnEnding;
     let mut ending = TurnEnding::Finished;
     for item in items {
