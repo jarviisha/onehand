@@ -27,6 +27,7 @@ use gpui::{
     IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, StyleRefinement,
     Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
+use std::rc::Rc;
 
 /// The view a dock edge's drag carries: nothing, the edge is what moves.
 #[derive(Clone)]
@@ -135,25 +136,37 @@ impl Area {
                 cx.new(|_| drag.clone())
             });
         let (area, resizing) = (cx.weak_entity(), self.resizing.clone());
+        // Let go on a release, or on a move with no button pressed: a release
+        // never heard, as when the dock was not drawn at the time.
+        let let_go = Rc::new(move |cx: &mut App| {
+            // The height moved with the pointer and said nothing; let go, it
+            // is one to save.
+            if resizing.replace(false) {
+                _ = area.update(cx, |_, cx| cx.emit(DockEvent::LayoutChanged));
+            }
+        });
+        let (area, resizing) = (cx.weak_entity(), self.resizing.clone());
         let tracker = canvas(
             |_, _, _| {},
             move |_, _, window, _| {
                 window.on_mouse_event({
-                    let (area, resizing) = (area.clone(), resizing.clone());
+                    let let_go = let_go.clone();
                     move |e: &MouseMoveEvent, phase, _, cx| {
-                        if phase.bubble() && resizing.get() {
-                            _ = area.update(cx, |area, cx| area.drag_bottom(e.position, cx));
+                        if !phase.bubble() || !resizing.get() {
+                            return;
+                        }
+                        match e.pressed_button {
+                            None => let_go(cx),
+                            Some(_) => {
+                                _ = area.update(cx, |area, cx| area.drag_bottom(e.position, cx))
+                            }
                         }
                     }
                 });
                 window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                    if !phase.bubble() || !resizing.get() {
-                        return;
+                    if phase.bubble() {
+                        let_go(cx);
                     }
-                    resizing.set(false);
-                    // The height moved with the pointer and said nothing;
-                    // let go, it is one to save.
-                    _ = area.update(cx, |_, cx| cx.emit(DockEvent::LayoutChanged));
                 });
             },
         )

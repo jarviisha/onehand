@@ -172,7 +172,8 @@ impl RenderOnce for Split {
                 .size_full(),
             )
             // A divider being dragged follows the pointer anywhere in the
-            // window, and lets go on any release.
+            // window, and lets go on any release, or on a move with no button
+            // pressed: a release it never heard, as when it was not drawn.
             .child(
                 canvas(
                     |_, _, _| {},
@@ -180,11 +181,27 @@ impl RenderOnce for Split {
                         let Some(ix) = heard.0.read(cx).resizing else {
                             return;
                         };
+                        let sizes = heard.0.clone();
+                        let let_go = Rc::new(move |window: &mut Window, cx: &mut App| {
+                            if heard
+                                .0
+                                .update(cx, |sizes, _| sizes.resizing.take())
+                                .is_none()
+                            {
+                                return;
+                            }
+                            if let Some(resized) = &on_resize {
+                                resized(&heard, window, cx);
+                            }
+                        });
                         window.on_mouse_event({
-                            let sizes = heard.0.clone();
-                            move |e: &MouseMoveEvent, phase, _, cx| {
-                                if !phase.bubble() {
+                            let let_go = let_go.clone();
+                            move |e: &MouseMoveEvent, phase, window, cx| {
+                                if !phase.bubble() || sizes.read(cx).resizing.is_none() {
                                     return;
+                                }
+                                if e.pressed_button.is_none() {
+                                    return let_go(window, cx);
                                 }
                                 sizes.update(cx, |sizes, cx| {
                                     let along = match axis {
@@ -197,12 +214,8 @@ impl RenderOnce for Split {
                             }
                         });
                         window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
-                            if !phase.bubble() {
-                                return;
-                            }
-                            heard.0.update(cx, |sizes, _| sizes.resizing = None);
-                            if let Some(resized) = &on_resize {
-                                resized(&heard, window, cx);
+                            if phase.bubble() {
+                                let_go(window, cx);
                             }
                         });
                     },

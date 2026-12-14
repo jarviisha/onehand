@@ -155,6 +155,10 @@ impl Render for Harness {
     }
 }
 
+fn none() -> Modifiers {
+    Modifiers::default()
+}
+
 struct Rig<'a> {
     cx: &'a mut VisualTestContext,
     view: Entity<Harness>,
@@ -177,20 +181,25 @@ impl Rig<'_> {
 
     /// The first divider dragged from just before it through `through`.
     fn drag(&mut self, through: &[Pixels]) {
-        let seam = self.sizes()[0];
-        let none = Modifiers::default();
+        let end = self.press_through(through);
         self.cx
-            .simulate_mouse_down(self.at(seam - px(2.)), MouseButton::Left, none);
+            .simulate_mouse_up(self.at(end), MouseButton::Left, none());
+        self.draw();
+    }
+
+    /// The first divider pressed just before it and moved through `through`
+    /// with the button still down; where it ends.
+    fn press_through(&mut self, through: &[Pixels]) -> Pixels {
+        let seam = self.sizes()[0];
+        self.cx
+            .simulate_mouse_down(self.at(seam - px(2.)), MouseButton::Left, none());
         self.draw();
         for &to in through {
             self.cx
-                .simulate_mouse_move(self.at(to), Some(MouseButton::Left), none);
+                .simulate_mouse_move(self.at(to), Some(MouseButton::Left), none());
             self.draw();
         }
-        let end = *through.last().unwrap_or(&seam);
-        self.cx
-            .simulate_mouse_up(self.at(end), MouseButton::Left, none);
-        self.draw();
+        *through.last().unwrap_or(&seam)
     }
 
     fn resize(&mut self, length: Pixels) {
@@ -340,6 +349,29 @@ fn dragging_the_divider_resizes_and_is_heard_once(cx: &mut TestAppContext) {
     assert_eq!(rig.resized(), 1);
 }
 
+/// A move with no button pressed is a release the split never heard, as
+/// when it was not drawn at the time: the drag ends there, heard once, and
+/// later moves resize nothing.
+#[gpui::test]
+fn a_move_with_no_button_lets_go_of_a_divider(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let mut rig = rig(cx, Case::Bare, true);
+    rig.resize(px(400.));
+    let end = rig.press_through(&[px(210.), px(220.)]);
+    assert_eq!(rig.sizes(), vec![px(220.), px(180.)]);
+    for to in [px(260.), px(300.)] {
+        let at = rig.at(to);
+        rig.cx.simulate_mouse_move(at, None, none());
+        rig.draw();
+    }
+    assert_eq!(rig.sizes(), vec![px(220.), px(180.)]);
+    assert_eq!(rig.resized(), 1);
+    let at = rig.at(end);
+    rig.cx.simulate_mouse_up(at, MouseButton::Left, none());
+    rig.draw();
+    assert_eq!(rig.resized(), 1);
+}
+
 struct Covered(SplitState);
 
 impl Render for Covered {
@@ -440,6 +472,13 @@ fn a_handle_draws_its_line_only_while_held(cx: &mut TestAppContext) {
     assert!(held(cx), "dragged away");
     cx.simulate_mouse_up(away, MouseButton::Left, none);
     assert!(!held(cx), "let go away");
+
+    // A release it never heard: the next move comes with no button pressed.
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    cx.simulate_mouse_move(away, Some(MouseButton::Left), none);
+    assert!(held(cx), "dragged away again");
+    cx.simulate_mouse_move(on, None, none);
+    assert!(!held(cx), "a move with no button");
 }
 
 struct Widening {

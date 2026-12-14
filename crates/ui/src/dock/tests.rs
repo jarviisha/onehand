@@ -527,3 +527,37 @@ fn only_the_conversation_is_drawn_live(cx: &mut TestAppContext) {
     assert!(ours[0] > 0 && ours[1..] == [0, 0], "{ours:?}");
     assert_eq!(ours, redrawn::<super::oracle::Dock>(cx));
 }
+
+/// A move with no button pressed is a release the dock never heard, as when
+/// its edge was not drawn at the time: the drag ends there, heard once, and
+/// later moves resize nothing. The library's area kept following.
+#[gpui::test]
+fn a_move_with_no_button_lets_go_of_the_dock_edge(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let mut rig = rig::<super::Dock>(cx);
+    let top = rig.bounds("terminal").expect("drawn").top();
+    let edge = top - rig.region_gap() - px(1.);
+    let at = |y| point(px(700.), y);
+    let none = Modifiers::default();
+    let changes = rig.changes.get();
+    rig.cx
+        .simulate_mouse_down(at(edge + px(2.)), MouseButton::Left, none);
+    rig.draw();
+    for dy in [px(-50.), px(-100.)] {
+        rig.cx
+            .simulate_mouse_move(at(edge + dy), Some(MouseButton::Left), none);
+        rig.draw();
+    }
+    let dragged = rig.bounds("terminal");
+    assert_ne!(dragged.map(|b| b.top()), Some(top), "the edge moved");
+    for dy in [px(-200.), px(-300.)] {
+        rig.cx.simulate_mouse_move(at(edge + dy), None, none);
+        rig.draw();
+    }
+    assert_eq!(rig.bounds("terminal"), dragged);
+    assert_eq!(rig.changes.get(), changes + 1);
+    rig.cx
+        .simulate_mouse_up(at(edge - px(300.)), MouseButton::Left, none);
+    rig.draw();
+    assert_eq!(rig.changes.get(), changes + 1);
+}

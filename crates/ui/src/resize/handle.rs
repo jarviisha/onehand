@@ -224,9 +224,11 @@ impl Element for Handle {
                         return;
                     }
                     // Held, it stays held till the button comes up: a drag
-                    // leaves the band within a frame or two.
+                    // leaves the band within a frame or two. A move with no
+                    // button pressed is a release this band never heard, as
+                    // when it was not drawn at the time.
                     let next = match hold.0.get() {
-                        held if held.active() => Hold::Dragging,
+                        held if held.active() && e.pressed_button.is_some() => Hold::Dragging,
                         _ if hitbox.is_hovered_at(e.position, window) => Hold::Hovered,
                         _ => Hold::Idle,
                     };
