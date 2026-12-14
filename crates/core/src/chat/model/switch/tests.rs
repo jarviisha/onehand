@@ -149,3 +149,64 @@ fn a_bounded_restore_still_never_rewrites() {
     assert!(!chat.rewrite, "the file is longer than what is on screen");
     assert_eq!(prompts(&chat), ["p1", "q1"]);
 }
+
+#[test]
+fn rebind_drops_the_old_agents_offer_and_keeps_the_transcript() {
+    let mut chat = adopting(vec![prompt("a"), answer()], false);
+    chat.custom_title = Some("Ship it".into());
+    chat.commands = vec![crate::acp::SlashCommand {
+        name: "review".into(),
+        description: String::new(),
+    }];
+    chat.modes = vec![crate::acp::Mode {
+        id: "plan".into(),
+        name: "Plan".into(),
+    }];
+    chat.current_mode = Some("plan".into());
+    chat.pending_config = vec![("model".into(), "opus".into())];
+    chat.start_picks = vec![("effort".into(), "high".into())];
+    chat.native_sent = Some("plan".into());
+    chat.refused_modes = vec!["auto".into()];
+    chat.context = Some((1, 2));
+    chat.forkable = true;
+
+    chat.rebind("Codex", None, Some("log in".into()));
+
+    assert_eq!(chat.agent, "Codex");
+    assert_eq!(chat.login_hint.as_deref(), Some("log in"));
+    assert!(chat.commands.is_empty() && chat.modes.is_empty());
+    assert_eq!(chat.current_mode, None);
+    assert!(chat.config_options.is_empty());
+    assert!(chat.pending_config.is_empty() && chat.start_picks.is_empty());
+    assert_eq!(chat.native_sent, None);
+    assert!(chat.refused_modes.is_empty());
+    assert_eq!(chat.context, None);
+    assert!(!chat.forkable, "until the next agent says it forks");
+    assert_eq!(prompts(&chat), ["a"]);
+    assert_eq!(chat.conv_id.as_deref(), Some("sid"));
+    assert_eq!(chat.custom_title.as_deref(), Some("Ship it"));
+}
+
+#[test]
+fn settle_interrupted_lets_everything_be_saved() {
+    let mut chat = Chat::new(1, PathBuf::from("/r"), "Claude".into(), None, None);
+    chat.apply(AcpEvent::UserChunk("go".into()));
+    chat.apply(AcpEvent::SubagentSpawned {
+        id: "t1".into(),
+        name: "Explore".into(),
+        task: "look".into(),
+    });
+    chat.apply(AcpEvent::AgentChunk {
+        text: "after".into(),
+        message: None,
+    });
+    let all = chat.history.len() + chat.items.len();
+    assert!(
+        chat.saveable_len() < all,
+        "a working card holds back the save"
+    );
+
+    chat.settle_interrupted();
+
+    assert_eq!(chat.saveable_len(), chat.history.len() + chat.items.len());
+}

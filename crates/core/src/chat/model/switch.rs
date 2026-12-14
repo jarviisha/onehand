@@ -14,6 +14,42 @@ impl Chat {
     pub fn segment_start(&self) -> usize {
         segment_start_of(self.history.iter().chain(&self.items))
     }
+
+    /// Hand the conversation to the agent entry `agent`: what the old agent
+    /// offered or reported goes, the transcript, the folder key, the
+    /// permission level, the plan switch and the titles stay. It forks only
+    /// once its own handshake says so.
+    pub(crate) fn rebind(
+        &mut self,
+        agent: &str,
+        native: Option<&'static crate::config::Native>,
+        login_hint: Option<String>,
+    ) {
+        self.agent = agent.to_string();
+        self.native = native;
+        self.login_hint = login_hint;
+        self.commands.clear();
+        self.modes.clear();
+        self.current_mode = None;
+        self.config_options.clear();
+        self.confirmed.clear();
+        self.picks_out.clear();
+        self.pending_config.clear();
+        self.start_picks.clear();
+        self.limits.clear();
+        self.context = None;
+        self.background.clear();
+        self.refused_modes.clear();
+        self.native_sent = None;
+        self.forkable = false;
+        self.touch();
+    }
+
+    /// End what the adapter being let go of left working, as interrupted, so
+    /// the whole transcript can be saved before the next agent starts.
+    pub(crate) fn settle_interrupted(&mut self) {
+        self.forget_activity();
+    }
 }
 
 /// [`Chat::segment_start`] of `items`.
