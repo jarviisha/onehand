@@ -80,12 +80,15 @@ impl Render for Area {
 }
 
 impl Area {
-    /// The centre's split: a slot given a size holds it, but the last slot
-    /// drawn takes what the others leave, so the split always fills.
+    /// The centre's split: a slot given a size holds it, but the first slot
+    /// drawn takes what the others leave, so the split always fills. When the
+    /// area itself grows or shrinks, as when the rail's divider is dragged,
+    /// that first slot, the conversation, takes the change on the frame it
+    /// happens, and the Workbench keeps the width it was asked for.
     fn centre(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let centre = self.centre.as_ref()?;
         let shown = centre.groups.each_ref().map(|group| group.panel.shown(cx));
-        let grows = shown.iter().rposition(|shown| *shown);
+        let grows = shown.iter().position(|shown| *shown);
         let area = cx.weak_entity();
         let split = centre
             .groups

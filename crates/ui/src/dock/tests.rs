@@ -10,7 +10,7 @@ use gpui::{
     Pixels, Point, Render, Styled as _, Subscription, TestAppContext, VisualTestContext, Window,
     div, point, px, size,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// A panel that can be hidden, drawn as a box its name finds.
@@ -19,6 +19,8 @@ struct Probe {
     focus: FocusHandle,
     shown: bool,
     renders: Rc<Cell<usize>>,
+    /// Each width its box was laid out at, in turn.
+    widths: Rc<RefCell<Vec<Pixels>>>,
 }
 
 impl DockPanel for Probe {
@@ -55,10 +57,23 @@ impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.renders.set(self.renders.get() + 1);
         let name = self.name;
+        let widths = self.widths.clone();
         div()
             .size_full()
             .track_focus(&self.focus)
             .debug_selector(move || name.into())
+            .child(
+                gpui::canvas(
+                    move |bounds, _, _| {
+                        let mut widths = widths.borrow_mut();
+                        if widths.last() != Some(&bounds.size.width) {
+                            widths.push(bounds.size.width);
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .size_full(),
+            )
     }
 }
 
@@ -275,6 +290,7 @@ fn rig<D: Api>(cx: &mut TestAppContext) -> Rig<'_, D> {
             focus: cx.focus_handle(),
             shown: true,
             renders: Rc::default(),
+            widths: Rc::default(),
         })
     };
     let chat = cx.update(|cx| made("chat", cx));
@@ -307,6 +323,10 @@ fn rig<D: Api>(cx: &mut TestAppContext) -> Rig<'_, D> {
         cx,
     };
     rig.draw();
+    // As the shell does on every frame once the area is measured: until then
+    // the conversation's slot has no size, and the two docks share the centre
+    // differently (the library's let the Workbench's slot grow).
+    rig.act(|dock, window, cx| dock.set_workbench_width(px(500.), window, cx));
     rig
 }
 
@@ -560,4 +580,88 @@ fn a_move_with_no_button_lets_go_of_the_dock_edge(cx: &mut TestAppContext) {
         .simulate_mouse_up(at(edge - px(300.)), MouseButton::Left, none);
     rig.draw();
     assert_eq!(rig.changes.get(), changes + 1);
+}
+
+/// The shell beside its rail: every frame it asks for the Workbench's slot
+/// at the width wanted, from the area as last measured, as the app does.
+struct Railed<D> {
+    dock: D,
+    rail: crate::SplitState,
+}
+
+impl<D: Api> Render for Railed<D> {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.dock.set_workbench_width(px(400.), window, cx);
+        crate::h_resizable("rail-split")
+            .with_state(&self.rail)
+            .child(
+                crate::split_panel()
+                    .size(px(200.))
+                    .size_range(px(150.)..px(400.))
+                    .fixed()
+                    .child(div()),
+            )
+            .child(crate::split_panel().child(div().size_full().child(self.dock.view())))
+    }
+}
+
+/// Every width the Workbench is drawn at while the rail's divider is dragged
+/// from 200 to 300 and back, a frame at a time.
+fn widths_through_a_rail_drag<D: Api>(cx: &mut TestAppContext) -> (Vec<Pixels>, Vec<Pixels>) {
+    let made = |name: &'static str, cx: &mut App| {
+        cx.new(|cx| Probe {
+            name,
+            focus: cx.focus_handle(),
+            shown: true,
+            renders: Rc::default(),
+            widths: Rc::default(),
+        })
+    };
+    let chat = cx.update(|cx| made("chat", cx));
+    let workbench = cx.update(|cx| made("workbench", cx));
+    let chat_id = chat.entity_id();
+    let (host, cx) = cx.add_window_view(move |window, cx| Railed {
+        dock: D::make(chat_id, window, cx),
+        rail: crate::SplitState::new(cx),
+    });
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    let dock = cx.update(|_, cx| host.read(cx).dock.clone());
+    let (a, b) = (chat.clone(), workbench.clone());
+    cx.update(|window, cx| dock.mount_center(&a, &b, px(400.), window, cx));
+    let frames = |cx: &mut VisualTestContext| {
+        for _ in 0..4 {
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.run_until_parked();
+        }
+    };
+    frames(cx);
+    workbench.read_with(cx, |probe, _| probe.widths.borrow_mut().clear());
+    chat.read_with(cx, |probe, _| probe.widths.borrow_mut().clear());
+    let none = Modifiers::default();
+    let at = |x| point(px(x), px(300.));
+    cx.simulate_mouse_down(at(199.), MouseButton::Left, none);
+    frames(cx);
+    for x in [210., 230., 260., 300., 280., 240., 205.] {
+        cx.simulate_mouse_move(at(x), Some(MouseButton::Left), none);
+        frames(cx);
+    }
+    cx.simulate_mouse_up(at(205.), MouseButton::Left, none);
+    frames(cx);
+    let widths = |probe: &Entity<Probe>, cx: &mut VisualTestContext| {
+        probe.read_with(cx, |probe, _| probe.widths.borrow().clone())
+    };
+    (widths(&workbench, cx), widths(&chat, cx))
+}
+
+/// Dragging the rail's divider moves only the conversation: the Workbench
+/// keeps the width the shell asks for on every frame. The library's area let
+/// the Workbench's slot take each change first, for a frame, and back.
+#[gpui::test]
+fn the_workbench_keeps_its_width_while_the_rail_is_dragged(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (workbench, chat) = widths_through_a_rail_drag::<super::Dock>(cx);
+    assert!(chat.len() > 1, "the drag moved the conversation: {chat:?}");
+    assert!(workbench.len() <= 1, "the Workbench moved: {workbench:?}");
+    let (theirs, _) = widths_through_a_rail_drag::<super::oracle::Dock>(cx);
+    assert!(theirs.len() > 1, "the library's held still: {theirs:?}");
 }
