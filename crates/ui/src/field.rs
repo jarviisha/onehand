@@ -8,6 +8,11 @@ mod boxes;
 mod history;
 #[cfg_attr(
     not(test),
+    expect(dead_code, reason = "the boxes move onto it in a later step")
+)]
+mod state;
+#[cfg_attr(
+    not(test),
     expect(dead_code, reason = "the field state reads it, in the next step")
 )]
 mod text;
