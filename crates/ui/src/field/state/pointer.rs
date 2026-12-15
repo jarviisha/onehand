@@ -18,7 +18,21 @@ impl FieldState {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.button != MouseButton::Left || self.disabled {
+        if self.disabled {
+            return;
+        }
+        // A right press is the menu's: the caret goes under it, unless it
+        // lands in the selection the menu then acts on.
+        if event.button == MouseButton::Right {
+            let at = self.offset_at(event.position);
+            let range = &self.selection.range;
+            if range.is_empty() || !(range.start..=range.end).contains(&at) {
+                self.move_to(at, cx);
+            }
+            window.focus(&self.focus, cx);
+            return;
+        }
+        if event.button != MouseButton::Left {
             return;
         }
         self.boundary();

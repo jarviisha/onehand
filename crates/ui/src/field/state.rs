@@ -5,7 +5,7 @@
 //! (Copyright 2022 - 2025 Zed Industries, Inc., Apache-2.0), grown to the
 //! contracts the library's boxes kept.
 
-mod keys;
+pub(super) mod keys;
 mod pointer;
 
 #[cfg(test)]
@@ -341,6 +341,13 @@ impl FieldState {
 
     pub(super) fn boundary(&mut self) {
         self.history.boundary();
+    }
+
+    /// Empty it as one step a person took, the caret at the start and the
+    /// keyboard here: what the clear mark does.
+    pub(super) fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit(0..self.text.len(), "", Intent::Alone, cx);
+        window.focus(&self.focus, cx);
     }
 
     /// The selected words, unless there are none or the box hides them.

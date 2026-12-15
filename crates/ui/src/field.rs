@@ -8,6 +8,14 @@ mod boxes;
 mod element;
 #[cfg_attr(
     not(test),
+    expect(
+        dead_code,
+        reason = "the boxes are drawn in it once they move onto the field state"
+    )
+)]
+mod frame;
+#[cfg_attr(
+    not(test),
     expect(dead_code, reason = "the field state keeps it, in the next step")
 )]
 mod history;
