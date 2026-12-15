@@ -400,3 +400,31 @@ fn overlapping_styles_lie_flat() {
     );
     assert!(runs::flatten(&(0..3), &[(1..1, a)]).is_empty());
 }
+
+/// The one edit between two texts takes only what differs, on characters
+/// of both, and describes the second when laid on the first.
+#[test]
+fn the_difference_of_two_texts_is_one_edit() {
+    for (before, after, start, old_end, new_end) in [
+        ("abc", "abc", 3, 3, 3),
+        ("abc", "abXc", 2, 2, 3),
+        ("abXc", "abc", 2, 3, 2),
+        ("", "new", 0, 0, 3),
+        ("old", "", 0, 3, 0),
+        ("aaa", "aaaa", 3, 3, 4),
+        ("ấé", "ấè", 3, 5, 5),
+        ("x\ny\nz", "x\nY\nz", 2, 3, 3),
+    ] {
+        let edit = super::source::difference(&Rope::from_str(before), &Rope::from_str(after));
+        assert_eq!(
+            (edit.start_byte, edit.old_end_byte, edit.new_end_byte),
+            (start, old_end, new_end),
+            "{before:?} -> {after:?}"
+        );
+        let rebuilt = [&before[..start], &after[start..new_end], &before[old_end..]].concat();
+        assert_eq!(rebuilt, after);
+    }
+    let edit = super::source::difference(&Rope::from_str("x\ny\nz"), &Rope::from_str("x\nY\nz"));
+    assert_eq!(edit.start_position, tree_sitter::Point::new(1, 0));
+    assert_eq!(edit.new_end_position, tree_sitter::Point::new(1, 1));
+}

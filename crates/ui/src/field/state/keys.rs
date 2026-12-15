@@ -3,7 +3,7 @@
 //! A key a box has no use for at that moment passes on to what holds the
 //! box: Left at the start, Right at the end, Backspace at the start, Enter in
 //! a line, Escape always, Tab in a line or a growing area. A locked box takes
-//! no editing key at all.
+//! no editing key at all, nor does a field of code read only.
 
 use super::{FieldState, Mode, Selection};
 use crate::field::INPUT_CONTEXT;
@@ -169,7 +169,7 @@ impl FieldState {
             .on_action(
                 cx.listener(|_, _: &CharacterPalette, window, _| window.show_character_palette()),
             );
-        if self.disabled {
+        if self.disabled || self.read_only {
             return root;
         }
         let root = root
@@ -208,7 +208,7 @@ impl FieldState {
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)));
         match self.mode {
-            Mode::Area { grow: None, .. } => root
+            Mode::Area { grow: None, .. } | Mode::Code => root
                 .on_action(cx.listener(Self::tab))
                 .on_action(cx.listener(Self::shift_tab)),
             _ => root,
@@ -218,14 +218,14 @@ impl FieldState {
     fn home(&self) -> usize {
         match self.mode {
             Mode::Line => 0,
-            Mode::Area { .. } => self.text.line_start(self.selection.head()),
+            Mode::Area { .. } | Mode::Code => self.text.line_start(self.selection.head()),
         }
     }
 
     fn end(&self) -> usize {
         match self.mode {
             Mode::Line => self.text.len(),
-            Mode::Area { .. } => self.text.line_end(self.selection.head()),
+            Mode::Area { .. } | Mode::Code => self.text.line_end(self.selection.head()),
         }
     }
 
@@ -314,6 +314,14 @@ impl FieldState {
     fn enter(&mut self, enter: &Enter, _: &mut Window, cx: &mut Context<Self>) {
         let newline = match self.mode {
             Mode::Line => false,
+            Mode::Code => {
+                self.code_enter(cx);
+                cx.emit(crate::field::BoxEvent::Enter {
+                    secondary: enter.secondary,
+                    shift: enter.shift,
+                });
+                return;
+            }
             Mode::Area {
                 submit_on_enter, ..
             } => !submit_on_enter || enter.shift,
@@ -389,7 +397,8 @@ impl FieldState {
     }
 
     /// Indent every line the selection touches, or take up to an indent's
-    /// spaces off each, as one step, the selection kept on the same words.
+    /// spaces off each (in code, only a whole indent), as one step, the
+    /// selection kept on the same words.
     fn reindent(&mut self, indent: bool, cx: &mut Context<Self>) {
         let starts = self.touched_lines();
         let (first, last) = (starts[0], *starts.last().expect("one"));
@@ -406,7 +415,11 @@ impl FieldState {
                 }
                 false => {
                     let blanks = line.len() - line.trim_start_matches(' ').len();
-                    -(blanks.min(INDENT.len()) as isize)
+                    let taken = match self.mode {
+                        Mode::Code if blanks < INDENT.len() => 0,
+                        _ => blanks.min(INDENT.len()),
+                    };
+                    -(taken as isize)
                 }
             };
             block.push_str(&line[moved.min(0).unsigned_abs()..]);

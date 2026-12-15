@@ -59,7 +59,7 @@ impl FieldState {
             _ => {
                 let line = match self.mode {
                     Mode::Line => 0..self.text.len(),
-                    Mode::Area { .. } => self.text.line_range(at),
+                    Mode::Area { .. } | Mode::Code => self.text.line_range(at),
                 };
                 self.move_selection(Selection::spanning(line.start, line.end), cx);
             }

@@ -28,6 +28,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tree_sitter::{InputEdit, ParseOptions, Parser, QueryCursor, StreamingIterator as _, Tree};
 
+pub(crate) use source::{difference, edit};
+
 /// A text's highlighting in one language, kept in step with its edits.
 pub(crate) struct Highlighter {
     language: Option<&'static languages::Language>,

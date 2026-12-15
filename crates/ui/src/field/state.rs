@@ -5,9 +5,15 @@
 //! (Copyright 2022 - 2025 Zed Industries, Inc., Apache-2.0), grown to the
 //! contracts the library's boxes kept.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the code editor holds one from its swap")
+)]
+mod code;
 pub(super) mod keys;
 mod pointer;
 
+pub(crate) use code::Code;
 pub(crate) use keys::bind_keys;
 
 use super::BoxEvent;
@@ -76,6 +82,12 @@ pub(crate) enum Mode {
         /// Enter sends, Shift-Enter starts a line.
         submit_on_enter: bool,
     },
+    /// A file's code: Enter always breaks the line, carrying its indent.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the code editor holds one from its swap")
+    )]
+    Code,
 }
 
 #[derive(Default)]
@@ -97,6 +109,10 @@ pub(crate) struct FieldState {
     pub(super) placeholder: SharedString,
     pub(super) masked: bool,
     pub(super) disabled: bool,
+    /// Read, selected and copied, never edited by a person.
+    pub(super) read_only: bool,
+    /// A file's code's highlighting, in a field of code.
+    pub(super) code: Option<Code>,
     focus: FocusHandle,
     blink: Blink,
     /// Asks the next layout to bring the caret into view.
@@ -155,6 +171,8 @@ impl FieldState {
             placeholder: SharedString::default(),
             masked: false,
             disabled: false,
+            read_only: false,
+            code: None,
             focus,
             blink: Blink::default(),
             reveal: false,
@@ -179,6 +197,7 @@ impl FieldState {
         match self.mode {
             Mode::Line => None,
             Mode::Area { grow, .. } => Some(grow.map_or(1, |(min, _)| min)),
+            Mode::Code => Some(1),
         }
     }
 
@@ -212,6 +231,18 @@ impl FieldState {
         self.text = Text::new(&self.fit(text));
     }
 
+    /// Hold code in `language`, highlighted as it is edited, from the text
+    /// it holds now.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the code editor holds one from its swap")
+    )]
+    pub(crate) fn hold_code(&mut self, language: &str, cx: &mut Context<Self>) {
+        self.mode = Mode::Code;
+        self.code = Some(Code::new(language));
+        self.reread_code(cx);
+    }
+
     /// Hold `text` from outside: undo forgotten, no change told, the view
     /// redrawn; a line's caret at its end, an area's at its start.
     pub(crate) fn set_value(&mut self, text: &str, cx: &mut Context<Self>) {
@@ -224,6 +255,7 @@ impl FieldState {
         };
         self.selection = Selection::caret(at);
         self.reveal = true;
+        self.reread_code(cx);
         cx.notify();
     }
 
@@ -304,6 +336,7 @@ impl FieldState {
         let removed = self.text.slice(range.clone());
         let start = self.text.clip(range.start);
         self.text.replace(range.clone(), &text);
+        self.follow_text(&before.0, cx);
         self.marked = None;
         self.selection = Selection::caret(start + text.len());
         let after = (self.text.clone(), self.selection.clone());
@@ -320,7 +353,10 @@ impl FieldState {
     /// Put back a text and selection undo or redo kept.
     fn restore(&mut self, (text, selection): (Text, Selection), cx: &mut Context<Self>) {
         let changed = !self.text.same_as(&text);
-        self.text = text;
+        let was = std::mem::replace(&mut self.text, text);
+        if changed {
+            self.follow_text(&was, cx);
+        }
         self.marked = None;
         let len = self.text.len();
         self.selection = Selection {
@@ -463,7 +499,7 @@ impl EntityInputHandler for FieldState {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.disabled {
+        if self.disabled || self.read_only {
             return;
         }
         let range = self.target(units);
@@ -487,7 +523,7 @@ impl EntityInputHandler for FieldState {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.disabled {
+        if self.disabled || self.read_only {
             return;
         }
         let range = self.target(units);
@@ -535,6 +571,7 @@ impl FieldState {
         let before = (self.text.clone(), self.selection.clone());
         let start = self.text.clip(range.start);
         self.text.replace(range, &text);
+        self.follow_text(&before.0, cx);
         self.marked = (!text.is_empty()).then(|| start..start + text.len());
         let base = self.text.offset_to_utf16(start);
         self.selection = match selected {
@@ -576,8 +613,10 @@ impl Render for FieldState {
             .track_focus(&self.focus);
         let root = self.on_row_keys(self.on_keys(root, cx), cx);
         let element = FieldElement::new(cx.entity());
-        let Mode::Area { grow, .. } = self.mode else {
-            return root.child(element);
+        let grow = match self.mode {
+            Mode::Line => return root.child(element),
+            Mode::Area { grow, .. } => grow,
+            Mode::Code => None,
         };
         // An area scrolls in a box of its own, at most its rows tall.
         let rows = div()

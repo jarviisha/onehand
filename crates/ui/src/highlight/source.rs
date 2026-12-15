@@ -103,3 +103,31 @@ pub(crate) fn edit(before: &Rope, range: Range<usize>, inserted: &str) -> tree_s
         new_end_position: point_after(start_position, inserted),
     }
 }
+
+/// The one edit that makes `after` from `before`: the bytes between the
+/// longest start and end they share, both on characters.
+pub(crate) fn difference(before: &Rope, after: &Rope) -> tree_sitter::InputEdit {
+    let shortest = before.len_bytes().min(after.len_bytes());
+    let mut start = before
+        .bytes()
+        .zip(after.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    start = floor(before, start);
+    let mut back = (
+        before.bytes_at(before.len_bytes()),
+        after.bytes_at(after.len_bytes()),
+    );
+    let mut shared = 0;
+    while shared < shortest - start {
+        match (back.0.prev(), back.1.prev()) {
+            (Some(a), Some(b)) if a == b => shared += 1,
+            _ => break,
+        }
+    }
+    let old_end = ceil(before, before.len_bytes() - shared);
+    let shared = before.len_bytes() - old_end;
+    let new_end = after.len_bytes() - shared;
+    let inserted = after.byte_slice(start..new_end).to_string();
+    edit(before, start..old_end, &inserted)
+}

@@ -65,6 +65,11 @@ impl Text {
         self.stamp
     }
 
+    /// The rope it holds.
+    pub(crate) fn rope(&self) -> &Rope {
+        &self.rope
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.rope.len_bytes()
     }

@@ -23,38 +23,55 @@ pub(super) fn flatten(
     }
     // Who lays over whom: by start, then by place in `styles`.
     order.sort_by_key(|&i| (styles[i].0.start, i));
+    let mut ends: Vec<(usize, usize)> = order.iter().map(|&i| (styles[i].0.end, i)).collect();
+    ends.sort_unstable();
+    let ended: BTreeSet<usize> = ends.iter().map(|&(end, _)| end).collect();
 
-    let ends: BTreeSet<usize> = order.iter().map(|&i| styles[i].0.end).collect();
-    let mut cuts: BTreeSet<usize> = order
-        .iter()
-        .flat_map(|&i| [styles[i].0.start, styles[i].0.end])
-        .collect();
-    cuts.insert(whole.start);
-    cuts.insert(whole.end);
-
+    // Sweep the cuts in order, keeping the styles over the piece ahead in
+    // the order they lay over one another.
     let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
-    let cuts: Vec<usize> = cuts.into_iter().collect();
-    for pair in cuts.windows(2) {
-        let piece = pair[0]..pair[1];
+    let mut over: Vec<usize> = Vec::new();
+    let (mut starts, mut stops) = (order.iter().peekable(), ends.iter().peekable());
+    let mut at = whole.start;
+    loop {
+        while let Some(&&(end, i)) = stops.peek()
+            && end <= at
+        {
+            over.retain(|&j| j != i);
+            stops.next();
+        }
+        while let Some(&&i) = starts.peek()
+            && styles[i].0.start <= at
+        {
+            over.push(i);
+            starts.next();
+        }
+        let next = [
+            starts.peek().map(|&&i| styles[i].0.start),
+            stops.peek().map(|&&(end, _)| end),
+            Some(whole.end),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|&cut| cut > at)
+        .min();
+        let Some(next) = next else {
+            return runs;
+        };
         let mut look = HighlightStyle::default();
-        for &i in &order {
-            let range = &styles[i].0;
-            if range.start <= piece.start && piece.end <= range.end {
-                lay_over(&mut look, &styles[i].1);
-            }
+        for &i in &over {
+            lay_over(&mut look, &styles[i].1);
         }
         match runs.last_mut() {
             Some((last, last_look))
-                if last.end == piece.start
-                    && *last_look == look
-                    && !ends.contains(&piece.start) =>
+                if last.end == at && *last_look == look && !ended.contains(&at) =>
             {
-                last.end = piece.end;
+                last.end = next;
             }
-            _ => runs.push((piece, look)),
+            _ => runs.push((at..next, look)),
         }
+        at = next;
     }
-    runs
 }
 
 /// `over` laid on `look`: each field `over` sets wins.
