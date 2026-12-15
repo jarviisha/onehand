@@ -394,7 +394,8 @@ impl FieldState {
         let starts = self.touched_lines();
         let (first, last) = (starts[0], *starts.last().expect("one"));
         let mut block = String::new();
-        let (mut first_moved, mut all_moved) = (0isize, 0isize);
+        // Each line's start before the edit, and how far its words moved.
+        let mut moves = Vec::with_capacity(starts.len());
         for (n, &start) in starts.iter().enumerate() {
             let end = self.text.line_end(start);
             let line = self.text.slice(start..end);
@@ -412,16 +413,25 @@ impl FieldState {
             if let Some(&next) = starts.get(n + 1) {
                 block.push_str(&self.text.slice(end..next));
             }
-            if n == 0 {
-                first_moved = moved;
-            }
-            all_moved += moved;
+            moves.push((start, moved));
         }
         let Selection { range, reversed } = self.selection.clone();
         self.edit(first..self.text.line_end(last), &block, Intent::Alone, cx);
-        let shift = |at: usize, by: isize| at.saturating_add_signed(by).max(first);
+        // A place moves with the lines up to its own; one inside the blanks
+        // taken off its line goes to that line's start.
+        let place = |at: usize| {
+            let by: isize = moves
+                .iter()
+                .take_while(|(start, _)| *start <= at)
+                .map(|&(start, moved)| match moved < 0 {
+                    true => -(moved.unsigned_abs().min(at - start) as isize),
+                    false => moved,
+                })
+                .sum();
+            at.saturating_add_signed(by).max(first)
+        };
         self.selection = Selection {
-            range: shift(range.start, first_moved)..shift(range.end, all_moved),
+            range: place(range.start)..place(range.end),
             reversed,
         };
     }

@@ -29,3 +29,9 @@ impl<T: ParentElement + IntoElement> InSelectionScope for T {}
 pub fn selected_text(window: &mut gpui::Window, cx: &mut gpui::App) -> String {
     gpui_base::TextSelection::selected_text(window, cx).to_string()
 }
+
+/// A press that selects in a part of its own starts no selection of the
+/// window's text: a drag in a box selects the box's words alone.
+pub(crate) fn hold_off(cx: &mut gpui::App) {
+    gpui_base::GlobalState::suppress_text_selection(cx);
+}

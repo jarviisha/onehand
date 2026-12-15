@@ -123,6 +123,14 @@ impl Text {
         self.char_before(offset) == Some('\r') && self.char_at(offset) == Some('\n')
     }
 
+    /// `offset`, stepped back out of a `\r\n` it fell inside.
+    pub(crate) fn outside_crlf(&self, offset: usize) -> usize {
+        match self.inside_crlf(offset) {
+            true => offset - 1,
+            false => offset,
+        }
+    }
+
     /// One character back from `offset`, past a `\r\n` whole.
     pub(crate) fn prev_boundary(&self, offset: usize) -> usize {
         let index = self.rope.byte_to_char(self.clip(offset)).saturating_sub(1);
@@ -242,8 +250,16 @@ impl Text {
     /// The word a double-click at `offset` selects: a run of letters, or of
     /// blanks, around the character there; any other character alone.
     pub(crate) fn word_at(&self, offset: usize) -> Option<Range<usize>> {
-        let offset = self.clip(offset);
+        let offset = self.outside_crlf(self.clip(offset));
         let c = self.char_at(offset)?;
+        // Past a line's end, the word the line ends on; on an empty line,
+        // none: a line end is never taken as a word.
+        if matches!(c, '\r' | '\n') {
+            let before = self
+                .char_before(offset)
+                .filter(|c| !matches!(c, '\r' | '\n'))?;
+            return self.word_at(offset - before.len_utf8());
+        }
         let kind = Kind::of(c);
         let joins = |next: &char| kind.runs() && Kind::of(*next) == kind;
         let index = self.rope.byte_to_char(offset);

@@ -53,7 +53,12 @@ impl Laid {
     /// Bytes into a line's drawn words for `offset` bytes into its text.
     fn drawn(&self, start: usize, offset: usize) -> usize {
         match self.masked {
-            true => self.text[start..offset].chars().count() * MASK.len_utf8(),
+            // Laid out before the text last changed, an input method may ask
+            // past it: the dots drawn are counted, and no more.
+            true => {
+                let words = self.text.get(start..offset).or(self.text.get(start..));
+                words.map_or(0, |words| words.chars().count()) * MASK.len_utf8()
+            }
             false => offset - start,
         }
     }
@@ -82,8 +87,9 @@ impl Laid {
     /// The top left of the caret's place at `offset`, in the window.
     pub(crate) fn point_for(&self, offset: usize) -> Point<Pixels> {
         let (start, top, line) = &self.lines[self.line_of(offset)];
+        let drawn = self.drawn(*start, offset).min(line.len());
         let at = line
-            .position_for_index(self.drawn(*start, offset), self.line_height)
+            .position_for_index(drawn, self.line_height)
             .unwrap_or_default();
         self.origin + point(at.x, *top + at.y)
     }
@@ -101,7 +107,9 @@ impl Laid {
             .rposition(|(_, top, _)| *top <= at.y)
             .unwrap_or(0);
         let (start, top, line) = &self.lines[ix];
-        let local = point(at.x.max(px(0.)), at.y - *top);
+        // Below the last row, on it.
+        let bottom = (line.size(self.line_height).height - self.line_height / 2.).max(px(0.));
+        let local = point(at.x.max(px(0.)), (at.y - *top).min(bottom));
         let drawn = match line.closest_index_for_position(local, self.line_height) {
             Ok(index) | Err(index) => index,
         };
@@ -339,12 +347,14 @@ impl Words {
     /// Shaped from the start when more than one edit came between.
     fn patch(&self, shaped: Shaped, window: &Window) -> Shaped {
         // What changed, in the shaped text's bytes, and by how much.
-        let (mut old, len) = match self.text.edit() {
-            Some(edit) if edit.from == shaped.stamp => (edit.range.clone(), edit.len),
-            _ if self.text.stamp() == shaped.stamp => (0..0, 0),
+        let (changed, len) = match self.text.edit() {
+            Some(edit) if edit.from == shaped.stamp => (Some(edit.range.clone()), edit.len),
+            // The same words, only the underline moved.
+            _ if self.text.stamp() == shaped.stamp => (None, 0),
             _ => return self.shape(shaped.look, window),
         };
-        let (removed, edit) = (old.len(), old.clone());
+        let edit = changed.clone().unwrap_or(0..0);
+        let removed = edit.len();
         // A byte of the text now, in the shaped text's.
         let back = |at: usize| match at {
             at if at <= edit.start => at,
@@ -359,9 +369,14 @@ impl Words {
                 .clone()
                 .map(|marked| back(marked.start)..back(marked.end)),
         ];
-        for marked in marks.into_iter().flatten() {
-            old = old.start.min(marked.start)..old.end.max(marked.end);
-        }
+        let old = marks
+            .into_iter()
+            .flatten()
+            .fold(changed, |old, marked| match old {
+                Some(old) => Some(old.start.min(marked.start)..old.end.max(marked.end)),
+                None => Some(marked),
+            })
+            .unwrap_or(0..0);
         let lines = &shaped.lines;
         let first = lines.partition_point(|(start, _)| *start <= old.start) - 1;
         let last = lines.partition_point(|(start, _)| *start <= old.end) - 1;
@@ -506,12 +521,18 @@ impl Element for FieldElement {
             let top = laid.point_for(head).y - bounds.origin.y;
             let shown = state.scroll.bounds().size.height;
             let scrolled = -state.scroll.offset().y;
-            if top < scrolled {
-                state.scroll.set_offset(point(px(0.), -top));
-            } else if top + line_height > scrolled + shown && shown > px(0.) {
-                state
-                    .scroll
-                    .set_offset(point(px(0.), -(top + line_height - shown)));
+            let to = match () {
+                _ if top < scrolled => Some(-top),
+                _ if top + line_height > scrolled + shown && shown > px(0.) => {
+                    Some(-(top + line_height - shown))
+                }
+                _ => None,
+            };
+            // The container placed its rows before this, so the move shows
+            // in the frame asked for here.
+            if let Some(to) = to {
+                state.scroll.set_offset(point(px(0.), to));
+                window.request_animation_frame();
             }
         }
         let selection = state.selection.range.clone();
@@ -599,7 +620,10 @@ impl FieldElement {
         let hitbox = hitbox.clone();
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if phase.bubble() && hitbox.is_hovered(window) {
-                state.update(cx, |state, cx| state.press(event, window, cx));
+                state.update(cx, |state, cx| {
+                    state.took_press = true;
+                    state.press(event, window, cx)
+                });
             }
         });
         let state = self.state.clone();

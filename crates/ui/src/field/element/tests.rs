@@ -360,3 +360,41 @@ fn an_edit_reshapes_its_lines_and_moves_the_rest(cx: &mut TestAppContext) {
     rig.cx.run_until_parked();
     check(&mut rig, "a value set from outside");
 }
+
+#[gpui::test]
+fn a_click_past_a_crlf_line_lands_before_its_end(cx: &mut TestAppContext) {
+    let area = Mode::Area {
+        grow: Some((1, 4)),
+        submit_on_enter: false,
+    };
+    let mut rig = rig(cx, area, 300., "one\ntwo\r\nthree");
+    let row = rig.on(4).y;
+    rig.press(point(px(250.), row), 1, false);
+    assert_eq!(rig.caret(), 7, "before the \\r, not inside the pair");
+    rig.press(point(px(250.), row), 2, false);
+    assert_eq!(rig.selected(), 4..7, "the word the line ends on");
+}
+
+#[gpui::test]
+fn a_hidden_box_answers_an_input_method_before_it_is_drawn_again(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, Mode::Line, 300., "");
+    rig.with(|field, cx| {
+        field.masked = true;
+        cx.notify();
+    });
+    let field = rig.field.clone();
+    let mark = |rig: &mut Rig, words: &'static str| {
+        let field = field.clone();
+        rig.cx.update(move |window, cx| {
+            field.update(cx, |field, cx| {
+                use gpui::EntityInputHandler as _;
+                field.replace_and_mark_text_in_range(None, words, None, window, cx);
+                let bounds = Bounds::new(point(px(0.), px(0.)), size(px(300.), px(20.)));
+                field.bounds_for_range(2..2, bounds, window, cx)
+            })
+        })
+    };
+    mark(&mut rig, "a");
+    rig.cx.run_until_parked();
+    assert!(mark(&mut rig, "ab").is_some(), "no panic, a place");
+}

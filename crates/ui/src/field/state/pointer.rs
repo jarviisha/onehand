@@ -8,8 +8,10 @@ gpui::actions!(field, [Up, Down, SelectUp, SelectDown, PageUp, PageDown]);
 
 impl FieldState {
     /// The offset under `at`, as last drawn; the start before any drawing.
-    fn offset_at(&self, at: Point<Pixels>) -> usize {
-        self.laid.as_ref().map_or(0, |laid| laid.index_for(at))
+    pub(super) fn offset_at(&self, at: Point<Pixels>) -> usize {
+        let at = self.laid.as_ref().map_or(0, |laid| laid.index_for(at));
+        // An area draws a `\r` as a blank, which a point past it lands after.
+        self.text.outside_crlf(at)
     }
 
     pub(crate) fn press(
@@ -35,6 +37,7 @@ impl FieldState {
         if event.button != MouseButton::Left {
             return;
         }
+        crate::selection::hold_off(cx);
         self.boundary();
         window.focus(&self.focus, cx);
         let at = self.offset_at(event.position);
@@ -93,7 +96,7 @@ impl FieldState {
         let x = *self.column.get_or_insert(head.x);
         let line_height = laid.line_height();
         let target = point(x, head.y + line_height * (rows as f32 + 0.5));
-        let at = laid.index_for(target);
+        let at = self.text.outside_crlf(laid.index_for(target));
         let landed = laid.point_for(at);
         (landed.y != head.y).then_some(at)
     }

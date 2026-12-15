@@ -235,3 +235,26 @@ fn a_box_without_clear_ends_in_its_key(cx: &mut TestAppContext) {
     rig.click(MouseButton::Left, the_mark());
     assert_eq!(rig.says(), "words");
 }
+
+#[gpui::test]
+fn a_press_in_the_padding_reaches_the_words(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, Mode::Line, "some words", clearable);
+    rig.click(MouseButton::Left, point(px(3.), px(16.)));
+    assert!(rig.focused());
+    assert_eq!(rig.with(|field, _| field.cursor()), 0);
+}
+
+#[gpui::test]
+fn a_press_below_an_areas_rows_puts_the_caret_at_its_end(cx: &mut TestAppContext) {
+    fn tall(field: Entity<FieldState>) -> AnyElement {
+        AreaField::new(field).h(px(200.)).into_any_element()
+    }
+    let area = Mode::Area {
+        grow: None,
+        submit_on_enter: false,
+    };
+    let mut rig = rig(cx, area, "one\ntwo", tall);
+    rig.click(MouseButton::Left, point(px(100.), px(150.)));
+    assert!(rig.focused());
+    assert_eq!(rig.with(|field, _| field.cursor()), 7);
+}

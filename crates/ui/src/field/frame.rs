@@ -9,8 +9,8 @@ use gpui::Refineable as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClipboardItem, Entity, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Pixels, Rems, RenderOnce, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window, div, px, rems,
+    MouseDownEvent, ParentElement as _, Pixels, Rems, RenderOnce, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, div, px, rems,
 };
 use std::rc::Rc;
 
@@ -32,9 +32,25 @@ const LOCKED: f32 = 0.5;
 /// What a paste into an area runs first; `true` keeps the text out.
 type Paste = Rc<dyn Fn(&ClipboardItem, &mut Window, &mut App) -> bool>;
 
-/// What a press on the frame of a locked box does: nothing.
-fn swallow(_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App) {
-    cx.stop_propagation();
+/// A left press on the frame: one the words did not take puts the caret
+/// at the nearest place, so a box's padding and an area's room below its
+/// rows act as its words do. A locked box takes none.
+fn press(
+    state: &Entity<FieldState>,
+    locked: bool,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    let state = state.clone();
+    move |event, window, cx| {
+        if locked {
+            cx.stop_propagation();
+            return;
+        }
+        state.update(cx, |state, cx| {
+            if !std::mem::take(&mut state.took_press) {
+                state.press(event, window, cx);
+            }
+        });
+    }
 }
 
 /// Tell `state` whether it is locked, as the frame drawing it says.
@@ -177,6 +193,8 @@ impl RenderOnce for Field {
                 .hover(move |style| style.text_color(ink))
                 .active(move |style| style.text_color(ink.opacity(0.7)))
                 .child(crate::glyph(crate::Icon::Close).at(CLEAR))
+                // Its press is its own, not the box's.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(move |_, window, cx| {
                     state.update(cx, |state, cx| state.clear(window, cx));
                 })
@@ -227,9 +245,7 @@ impl RenderOnce for Field {
                         .children(self.end),
                 )
             })
-            .when(self.locked, |frame| {
-                frame.on_mouse_down(MouseButton::Left, swallow)
-            });
+            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked));
         frame.style().refine(&self.style);
         frame.context_menu(edit_menu(&self.state))
     }
@@ -310,9 +326,7 @@ impl RenderOnce for AreaField {
                 })
             })
             .child(self.state.clone())
-            .when(self.locked, |frame| {
-                frame.on_mouse_down(MouseButton::Left, swallow)
-            });
+            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked));
         frame.style().refine(&self.style);
         frame.context_menu(edit_menu(&self.state))
     }

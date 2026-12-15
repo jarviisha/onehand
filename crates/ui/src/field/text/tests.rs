@@ -122,3 +122,13 @@ fn a_field_of_one_line_takes_its_line_ends_out() {
     assert_eq!(one_line("a\r\nb\nc\rd"), "abcd");
     assert!(matches!(one_line("plain"), std::borrow::Cow::Borrowed(_)));
 }
+
+#[test]
+fn a_line_end_is_never_a_word() {
+    let text = Text::new("one two\r\n\nthree");
+    assert_eq!(text.word_at(7), Some(4..7), "past the end, the last word");
+    assert_eq!(text.word_at(8), Some(4..7));
+    assert_eq!(text.word_at(9), None, "an empty line");
+    assert_eq!(text.outside_crlf(8), 7);
+    assert_eq!(text.outside_crlf(7), 7);
+}

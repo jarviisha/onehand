@@ -400,6 +400,23 @@ fn tab_indents_in_an_area_that_does_not_grow(cx: &mut TestAppContext) {
     rig.keys("shift-tab");
     assert_eq!(rig.says(), "a\nb");
     assert!(rig.passed().is_empty());
+    // A selection ending in the blanks taken off goes to its line's start.
+    rig.with(|field, cx| field.set_value("  a\n  b", cx));
+    rig.with(|field, cx| field.select(0..5, cx));
+    rig.keys("shift-tab");
+    assert_eq!(rig.says(), "a\nb");
+    assert_eq!(rig.with(|field, _| field.selection.range.clone()), 0..2);
+}
+
+#[gpui::test]
+fn an_edit_mid_composition_is_a_step_of_its_own(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, AREA);
+    rig.mark("a");
+    rig.with(|field, cx| field.insert("x", cx));
+    rig.mark("b");
+    assert_eq!(rig.says(), "axb");
+    rig.keys("ctrl-z");
+    assert_eq!(rig.says(), "ax", "the word composed after the edit, alone");
 }
 
 #[gpui::test]

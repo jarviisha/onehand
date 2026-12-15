@@ -109,6 +109,8 @@ pub(crate) struct FieldState {
     pub(super) laid: Option<Laid>,
     /// An area's lines as last shaped.
     pub(super) shaped: std::rc::Rc<std::cell::RefCell<Vec<super::element::Shaped>>>,
+    /// A press the words took, so the frame around them leaves it.
+    pub(super) took_press: bool,
     /// A press held, and the word a double-click took.
     selecting: bool,
     drag_word: Option<Range<usize>>,
@@ -160,6 +162,7 @@ impl FieldState {
             scroll: ScrollHandle::new(),
             laid: None,
             shaped: Default::default(),
+            took_press: false,
             selecting: false,
             drag_word: None,
             column: None,
@@ -293,6 +296,10 @@ impl FieldState {
         cx: &mut Context<Self>,
     ) {
         let text = self.fit(text).into_owned();
+        // An edit ends a word being composed: the next one is a step of its own.
+        if self.marked.is_some() {
+            self.history.end_composition();
+        }
         let before = (self.text.clone(), self.selection.clone());
         let removed = self.text.slice(range.clone());
         let start = self.text.clip(range.start);
@@ -557,7 +564,8 @@ impl FieldState {
 
     /// The offset under `point`; until the box is laid out, none.
     fn index_for_point(&self, point: gpui::Point<gpui::Pixels>) -> Option<usize> {
-        Some(self.laid.as_ref()?.index_for(point))
+        self.laid.as_ref()?;
+        Some(self.offset_at(point))
     }
 }
 
