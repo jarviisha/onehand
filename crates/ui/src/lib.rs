@@ -22,6 +22,11 @@ mod dock;
 mod field;
 mod fold_row;
 pub mod fonts;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the code editor draws with it from the next step")
+)]
+mod highlight;
 mod icon;
 mod inert;
 mod ink;

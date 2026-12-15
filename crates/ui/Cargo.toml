@@ -46,6 +46,22 @@ gpui-base.workspace = true
 # boundaries its caret steps by.
 ropey = { version = "1.6.1", default-features = false }
 unicode-segmentation = "1.13"
+# Highlighting: the parser and the grammars of the languages this codebase is
+# edited in, at the versions the component library resolved them to.
+streaming-iterator = "0.1.9"
+tree-sitter = "0.26.13"
+tree-sitter-bash = "0.23.3"
+tree-sitter-css = "0.23.2"
+tree-sitter-go = "0.23.4"
+tree-sitter-html = "0.23.2"
+tree-sitter-javascript = "0.23.1"
+tree-sitter-json = "0.24.8"
+tree-sitter-md = "0.5.3"
+tree-sitter-python = "0.23.6"
+tree-sitter-rust = "0.24.2"
+tree-sitter-toml-ng = "0.7.0"
+tree-sitter-typescript = "0.23.2"
+tree-sitter-yaml = "0.7.2"
 
 [dev-dependencies]
 # The icon manifest, read by the registry's tests.

@@ -1,0 +1,105 @@
+//! Reading a rope as tree-sitter reads text: as bytes from any offset, even
+//! one inside a character, since a tree a step behind the text can ask for
+//! one, and a panic inside the parser's read callback aborts the process.
+
+use ropey::Rope;
+use std::ops::Range;
+use tree_sitter::{Node, Point};
+
+/// The bytes from `offset` to the end of the chunk holding it.
+pub(super) fn bytes_at(text: &Rope, offset: usize) -> &[u8] {
+    if offset >= text.len_bytes() {
+        return &[];
+    }
+    let (chunk, start, _, _) = text.chunk_at_byte(offset);
+    &chunk.as_bytes()[offset - start..]
+}
+
+/// A node's bytes, chunk by chunk, for a query's predicates.
+pub(super) struct Source<'a>(pub(super) &'a Rope);
+
+/// The chunks under one node.
+pub(super) struct Chunks<'a> {
+    text: &'a Rope,
+    at: usize,
+    end: usize,
+}
+
+impl<'a> tree_sitter::TextProvider<&'a [u8]> for Source<'a> {
+    type I = Chunks<'a>;
+
+    fn text(&mut self, node: Node) -> Self::I {
+        let range = node.byte_range();
+        Chunks {
+            text: self.0,
+            at: range.start,
+            end: range.end.min(self.0.len_bytes()),
+        }
+    }
+}
+
+impl<'a> Iterator for Chunks<'a> {
+    type Item = &'a [u8];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.at >= self.end {
+            return None;
+        }
+        let bytes = bytes_at(self.text, self.at);
+        let bytes = &bytes[..bytes.len().min(self.end - self.at)];
+        self.at += bytes.len();
+        (!bytes.is_empty()).then_some(bytes)
+    }
+}
+
+/// Whether `offset` falls on a character's boundary of `text`.
+pub(super) fn on_boundary(text: &Rope, offset: usize) -> bool {
+    offset <= text.len_bytes() && text.char_to_byte(text.byte_to_char(offset)) == offset
+}
+
+/// `offset` moved back onto a character's boundary.
+pub(super) fn floor(text: &Rope, offset: usize) -> usize {
+    let offset = offset.min(text.len_bytes());
+    text.char_to_byte(text.byte_to_char(offset))
+}
+
+/// `offset` moved on onto a character's boundary.
+pub(super) fn ceil(text: &Rope, offset: usize) -> usize {
+    let back = floor(text, offset);
+    match back == offset.min(text.len_bytes()) {
+        true => back,
+        false => text.char_to_byte(text.byte_to_char(back) + 1),
+    }
+}
+
+/// The row and the byte in its row of `offset`, rows ending at `\n`.
+pub(super) fn point(text: &Rope, offset: usize) -> Point {
+    let offset = offset.min(text.len_bytes());
+    let row = text.byte_to_line(offset);
+    Point::new(row, offset - text.line_to_byte(row))
+}
+
+/// The point after `inserted` written from `start`.
+pub(super) fn point_after(start: Point, inserted: &str) -> Point {
+    match inserted.rfind('\n') {
+        Some(last) => Point::new(
+            start.row + inserted.matches('\n').count(),
+            inserted.len() - last - 1,
+        ),
+        None => Point::new(start.row, start.column + inserted.len()),
+    }
+}
+
+/// The edit that puts `inserted` in place of `range` of `before`, the text
+/// as it stood before the edit.
+pub(crate) fn edit(before: &Rope, range: Range<usize>, inserted: &str) -> tree_sitter::InputEdit {
+    let start_position = point(before, range.start);
+    tree_sitter::InputEdit {
+        start_byte: range.start,
+        old_end_byte: range.end,
+        new_end_byte: range.start + inserted.len(),
+        start_position,
+        old_end_position: point(before, range.end),
+        new_end_position: point_after(start_position, inserted),
+    }
+}
