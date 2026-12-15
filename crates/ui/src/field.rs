@@ -287,3 +287,6 @@ pub fn on_typed_in<T: 'static, B: Typed>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod timing;
