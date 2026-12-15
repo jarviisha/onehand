@@ -201,3 +201,5 @@ impl From<Markdown> for AnyElement {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timing;
