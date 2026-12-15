@@ -1,0 +1,184 @@
+use super::{Align, Doc, Kind, Mark};
+use gpui::{AppContext as _, TestAppContext};
+use gpui_component::text::TextViewState;
+
+/// Every kind of block the documents here hold, written once.
+const SAMPLE: &str = "# Title\n\nWords with **strong**, *slanted*, ~~struck~~, `code` and a \
+[link](https://example.com \"tip\") and [a ref][r].\nA soft break, then a hard one  \nhere.\n\n\
+> quoted *words*\n> on two lines\n\n- one\n- two\n  - nested\n\n3. three\n4. four\n\n\
+- [ ] open task\n- [x] done task\n\n```rust\nfn x() {}\n```\n\n    indented code\n\n\
+| a | b | c |\n| :- | :-: | -: |\n| 1 | **2** |\n| 4 | 5 | 6 | 7 |\n\n---\n\n\
+$5 and $10, and $*a* b$ too.\n\n$$\nx^2\n$$\n\nA note[^n].\n\n[^n]: The note.\n\n\
+[r]: https://example.org\n\n![alt words](https://example.com/i.png) after\n";
+
+#[test]
+fn every_block_kind_is_read() {
+    let doc = Doc::parse(SAMPLE).unwrap();
+    let kinds: Vec<&str> = doc
+        .blocks
+        .iter()
+        .map(|block| match &block.kind {
+            Kind::Paragraph(_) => "p",
+            Kind::Heading { .. } => "h",
+            Kind::Quote(_) => "quote",
+            Kind::List { .. } => "list",
+            Kind::Code { .. } => "code",
+            Kind::Table { .. } => "table",
+            Kind::Rule => "rule",
+            Kind::Definition => "def",
+            Kind::Unknown => "?",
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "h", "p", "quote", "list", "list", "list", "code", "code", "table", "rule", "p",
+            "code", "p", "p", "def", "p"
+        ]
+    );
+    let Kind::Paragraph(words) = &doc.blocks[1].kind else {
+        unreachable!()
+    };
+    assert!(
+        words.text.contains("A soft break, then a hard one\nhere."),
+        "{}",
+        words.text
+    );
+    let marked = |what: &str| {
+        let at = words.text.find(what).unwrap();
+        words
+            .marks
+            .iter()
+            .find(|(range, _)| range.start == at && range.end == at + what.len())
+            .map(|(_, mark)| mark.clone())
+            .unwrap_or_else(|| panic!("{what} unmarked: {:?}", words.marks))
+    };
+    assert!(marked("strong").bold);
+    assert!(marked("slanted").italic);
+    assert!(marked("struck").strike);
+    assert!(marked("code").code);
+    let link = marked("link").link.unwrap();
+    assert_eq!(
+        (link.url.as_str(), link.title.as_deref()),
+        ("https://example.com", Some("tip"))
+    );
+    assert_eq!(
+        marked("a ref").link.unwrap().reference.as_deref(),
+        Some("r")
+    );
+    assert_eq!(doc.links["r"].url, "https://example.org");
+
+    let Kind::List { items, .. } = &doc.blocks[5].kind else {
+        unreachable!()
+    };
+    assert_eq!(
+        items.iter().map(|item| item.checked).collect::<Vec<_>>(),
+        [Some(false), Some(true)]
+    );
+    let Kind::List { ordered, start, .. } = &doc.blocks[4].kind else {
+        unreachable!()
+    };
+    assert_eq!((*ordered, *start), (true, Some(3)));
+    let Kind::Code { code, lang } = &doc.blocks[6].kind else {
+        unreachable!()
+    };
+    assert_eq!(
+        (code.as_str(), lang.as_deref()),
+        ("fn x() {}", Some("rust"))
+    );
+    let Kind::Table { aligns, rows } = &doc.blocks[8].kind else {
+        unreachable!()
+    };
+    assert_eq!(aligns, &[Align::Left, Align::Center, Align::Right]);
+    assert!(rows.iter().all(|row| row.len() == 3), "rows padded and cut");
+    assert_eq!(rows[1][2].text, "");
+    assert!(rows[1][1].marks[0].1.bold);
+    let Kind::Paragraph(money) = &doc.blocks[10].kind else {
+        unreachable!()
+    };
+    assert!(money.text.starts_with("$5 and $10"), "{}", money.text);
+    assert!(
+        money.marks.iter().any(|(_, mark)| *mark
+            == Mark {
+                italic: true,
+                ..Mark::default()
+            }),
+        "math holding markup reads as prose: {:?}",
+        money
+    );
+    let Kind::Paragraph(image) = &doc.blocks[15].kind else {
+        unreachable!()
+    };
+    assert_eq!(image.images[0].0, 0);
+    assert_eq!(image.images[0].1.alt, "alt words");
+    assert_eq!(image.text, " after");
+}
+
+/// Documents streamed in pieces, cut at every byte that splits no character:
+/// read on as they grow, each equals the same text read whole.
+#[test]
+fn text_read_as_it_grows_equals_it_read_whole() {
+    let streams = [
+        // A reference or a note named before its definition streams in
+        // is read as words, as the library reads it: not held here.
+        SAMPLE
+            .replace("[a ref][r]", "a ref")
+            .replace("A note[^n].", "A note."),
+        "Intro\n\n```python\ndef f():\n    return 1\n```\nAfter the fence.\n".to_string(),
+        "| h1 | h2 |\n|---|---|\n| a | b |\n| c | d |\n\nNext *para*.\n".to_string(),
+        "- a\n- b\n\n  more of b\n- c\n\n> q\nlazy\n\n1. x\n2. y\n".to_string(),
+        "Setext\n===\n\nAnother\n---\n\nend".to_string(),
+    ];
+    for whole in &streams {
+        let fresh = Doc::parse(whole).unwrap();
+        for cut in (1..whole.len()).filter(|&cut| whole.is_char_boundary(cut)) {
+            let mut doc = Doc::parse(&whole[..cut]).unwrap();
+            doc.append(&whole[cut..]).unwrap();
+            assert_eq!(doc, fresh, "cut at {cut} of {whole:?}");
+        }
+        let mut doc = Doc::default();
+        for ch in whole.chars() {
+            doc.append(&ch.to_string()).unwrap();
+        }
+        assert_eq!(doc, fresh, "char by char: {whole:?}");
+    }
+}
+
+/// An unclosed fence is a code block to the end; a table's head without its
+/// rule is words until the rule comes.
+#[test]
+fn a_stream_shows_what_it_has_so_far() {
+    let mut doc = Doc::parse("```rust\nfn a() {}\nfn b").unwrap();
+    assert!(
+        matches!(&doc.blocks[0].kind, Kind::Code { code, .. } if code == "fn a() {}\nfn b"),
+        "{doc:?}"
+    );
+    doc = Doc::parse("| a | b |\n").unwrap();
+    assert!(matches!(doc.blocks[0].kind, Kind::Paragraph(_)), "{doc:?}");
+    doc.append("|---|---|\n").unwrap();
+    assert!(matches!(doc.blocks[0].kind, Kind::Table { .. }), "{doc:?}");
+}
+
+/// What a copy of the whole takes equals what the library's view gives for
+/// the same text, block by block.
+#[gpui::test]
+fn the_whole_copies_as_the_librarys_view_copies_it(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let samples = [
+        SAMPLE,
+        "Para one\n\nPara two\n",
+        "- a\n  - b\n\n> c\n> d\n",
+        "| x | y |\n|---|---|\n| 1 | 2 |\n\nafter\n",
+        "```\ncode\n\nmore\n```\n",
+        "# H\n\n---\n\ntext  \nbroken\n",
+    ];
+    for sample in samples {
+        let state = cx.new(|cx| TextViewState::markdown(sample, cx));
+        cx.run_until_parked();
+        let theirs = state.update(cx, |state, cx| {
+            state.select_all(cx);
+            state.selected_text()
+        });
+        assert_eq!(Doc::parse(sample).unwrap().text(), theirs, "{sample:?}");
+    }
+}

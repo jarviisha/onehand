@@ -7,6 +7,12 @@ use gpui::{
 };
 use gpui_component::text::{TextView, TextViewState, TextViewStyle};
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn from once the view is ours")
+)]
+mod doc;
+
 /// Markdown parsed once and kept, for a view that draws the same text on
 /// every frame.
 #[derive(Clone)]

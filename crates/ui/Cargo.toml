@@ -45,6 +45,8 @@ gpui-base.workspace = true
 # boundaries its caret steps by.
 ropey = { version = "1.6.1", default-features = false }
 unicode-segmentation = "1.13"
+# Markdown read into a tree, at the version the component library resolved.
+markdown = "1.0.0"
 # Highlighting: the parser and the grammars of the languages this codebase is
 # edited in, at the versions the component library resolved them to.
 streaming-iterator = "0.1.9"
