@@ -182,3 +182,32 @@ fn the_whole_copies_as_the_librarys_view_copies_it(cx: &mut TestAppContext) {
         assert_eq!(Doc::parse(sample).unwrap().text(), theirs, "{sample:?}");
     }
 }
+
+/// HTML reads as its words: tags dropped, `<br>` and a block's end a line
+/// break, `<img>` an image, comments gone, the common entities read.
+#[test]
+fn html_reads_as_its_words() {
+    let doc = Doc::parse(
+        "<p align=\"center\">\n  <img src=\"logo.png\" alt='The logo'>\n</p>\n\n\
+         <div>\nFirst &amp; second<br/>third\n</div>\n\n<!-- a note -->\n\n\
+         Some <b>bold</b> and <a href=\"x\">linked</a> words<br>after.\n",
+    )
+    .unwrap();
+    let Kind::Paragraph(logo) = &doc.blocks[0].kind else {
+        panic!("{doc:?}")
+    };
+    assert_eq!(logo.text, "");
+    assert_eq!(
+        (logo.images[0].1.url.as_str(), logo.images[0].1.alt.as_str()),
+        ("logo.png", "The logo")
+    );
+    let Kind::Paragraph(div) = &doc.blocks[1].kind else {
+        panic!("{doc:?}")
+    };
+    assert_eq!(div.text, "First & second\nthird");
+    assert!(matches!(doc.blocks[2].kind, Kind::Unknown), "{doc:?}");
+    let Kind::Paragraph(words) = &doc.blocks[3].kind else {
+        panic!("{doc:?}")
+    };
+    assert_eq!(words.text, "Some bold and linked words\nafter.");
+}

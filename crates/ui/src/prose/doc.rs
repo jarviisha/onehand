@@ -256,10 +256,17 @@ impl Reader<'_> {
                 code: math.value.clone(),
                 lang: None,
             },
-            Node::Html(html) => Kind::Paragraph(Inline {
-                text: html.value.clone(),
-                ..Inline::default()
-            }),
+            Node::Html(html) => {
+                let mut words = Inline::default();
+                html_words(&html.value, &Mark::default(), &mut words);
+                let trimmed = words.text.trim_end_matches(['\n', ' ']).len();
+                words.text.truncate(trimmed);
+                if words.text.is_empty() && words.images.is_empty() {
+                    Kind::Unknown
+                } else {
+                    Kind::Paragraph(words)
+                }
+            }
             Node::ThematicBreak(_) => Kind::Rule,
             Node::Table(table) => {
                 let aligns: Vec<Align> = table
@@ -393,7 +400,7 @@ impl Reader<'_> {
                     None => out.push(&literal, mark),
                 }
             }
-            Node::Html(html) => out.push(&html.value, mark),
+            Node::Html(html) => html_words(&html.value, mark, out),
             Node::FootnoteReference(note) => out.push(
                 &format!("[{}]", note.identifier),
                 &with(&|m| m.italic = true),
@@ -430,6 +437,150 @@ fn prose(literal: &str) -> Option<Vec<Node>> {
         return None;
     }
     Some(std::mem::take(&mut paragraph.children))
+}
+
+/// HTML as its words: tags dropped, a `<br>` or the end of a block tag a
+/// line break, an `<img>` an image, runs of blank space one space, the common
+/// entities read.
+fn html_words(html: &str, mark: &Mark, out: &mut Inline) {
+    const BLOCKS: [&str; 16] = [
+        "p",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "tr",
+        "ul",
+        "ol",
+        "table",
+        "details",
+        "summary",
+        "blockquote",
+    ];
+    let mut rest = html;
+    let mut words = String::new();
+    let flush = |words: &mut String, out: &mut Inline| {
+        let text = entities(words);
+        let at_line_start = out.text.is_empty() || out.text.ends_with('\n');
+        out.push(
+            if at_line_start {
+                text.trim_start()
+            } else {
+                &text
+            },
+            mark,
+        );
+        words.clear();
+    };
+    while !rest.is_empty() {
+        let Some(open) = rest.find('<') else {
+            words.push_str(rest);
+            break;
+        };
+        words.push_str(&rest[..open]);
+        rest = &rest[open..];
+        if let Some(comment) = rest.strip_prefix("<!--") {
+            rest = comment.find("-->").map_or("", |end| &comment[end + 3..]);
+            continue;
+        }
+        let Some(close) = rest.find('>') else {
+            words.push_str(rest);
+            break;
+        };
+        let tag = &rest[1..close];
+        rest = &rest[close + 1..];
+        let closing = tag.starts_with('/');
+        let body = tag.trim_start_matches('/').trim_end_matches('/');
+        let name_len = body
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .unwrap_or(body.len());
+        let name = body[..name_len].to_ascii_lowercase();
+        if name.is_empty() {
+            words.push('<');
+            words.push_str(tag);
+            words.push('>');
+            continue;
+        }
+        let attrs = &body[name_len..];
+        if name == "br" || (closing && BLOCKS.contains(&name.as_str())) {
+            flush(&mut words, out);
+            if !out.text.is_empty() && !out.text.ends_with('\n') {
+                out.push("\n", mark);
+            }
+        } else if name == "img"
+            && let Some(url) = attribute(attrs, "src")
+        {
+            flush(&mut words, out);
+            out.images.push((
+                out.text.len(),
+                Image {
+                    url: entities(url),
+                    title: attribute(attrs, "title").map(entities),
+                    alt: attribute(attrs, "alt").map(entities).unwrap_or_default(),
+                },
+            ));
+        }
+    }
+    flush(&mut words, out);
+}
+
+/// The value of `name` among a tag's attributes, quoted or not.
+fn attribute<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
+    let mut rest = attrs;
+    while let Some(at) = rest.find(|c: char| c.is_ascii_alphabetic()) {
+        rest = &rest[at..];
+        let key_len = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+            .unwrap_or(rest.len());
+        let key = &rest[..key_len];
+        rest = rest[key_len..].trim_start();
+        let Some(after) = rest.strip_prefix('=') else {
+            continue;
+        };
+        let after = after.trim_start();
+        let (value, tail) = match after.chars().next() {
+            Some(quote @ ('"' | '\'')) => {
+                let inner = &after[1..];
+                let end = inner.find(quote).unwrap_or(inner.len());
+                (&inner[..end], inner.get(end + 1..).unwrap_or(""))
+            }
+            _ => {
+                let end = after.find(char::is_whitespace).unwrap_or(after.len());
+                (&after[..end], &after[end..])
+            }
+        };
+        if key.eq_ignore_ascii_case(name) {
+            return Some(value);
+        }
+        rest = tail;
+    }
+    None
+}
+
+/// Blank runs as one space and the common entities read.
+fn entities(text: &str) -> String {
+    let spaced = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let spaced = if text.starts_with(char::is_whitespace) && !spaced.is_empty() {
+        format!(" {spaced}")
+    } else {
+        spaced
+    };
+    let spaced = if text.ends_with(char::is_whitespace) && !spaced.trim().is_empty() {
+        format!("{spaced} ")
+    } else {
+        spaced
+    };
+    spaced
+        .replace("&nbsp;", "\u{a0}")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
 }
 
 impl Inline {
