@@ -167,6 +167,21 @@ fn the_keyboard_comes_back_after_enter_once_settled(cx: &mut TestAppContext) {
     assert!(rig.focused(&page));
 }
 
+/// A dialog opened while the keyboard is still on its way back takes it
+/// over, and gives the keyboard back to the page when it closes.
+#[gpui::test]
+fn a_dialog_opened_while_settling_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    rig.open(|d| d);
+    rig.key("enter");
+    rig.open(|d| d);
+    rig.cx.executor().advance_clock(super::SETTLE);
+    rig.cx.run_until_parked();
+    rig.key("escape");
+    let page = rig.page.clone();
+    assert!(rig.focused(&page));
+}
+
 /// A press on the dim closes a dialog that allows it, never one that does
 /// not, never an alert, and never in the window's top band.
 #[gpui::test]
@@ -309,4 +324,37 @@ fn the_entrance_curve_ends_where_it_starts_and_stops() {
     assert_eq!(crate::overlay::settle(0.), 0.);
     assert!((crate::overlay::settle(1.) - 1.).abs() < 1e-6);
     assert!(crate::overlay::settle(0.5) > 0.5, "quick out, slow in");
+}
+
+/// Text in a dialog takes a drag across it, and the selection lives on
+/// through the frames drawn while the drag is held.
+#[gpui::test]
+fn text_in_a_dialog_takes_a_selection(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    rig.open(|d| {
+        d.close_button(false).child(
+            div()
+                .debug_selector(|| "words".into())
+                .w(px(300.))
+                .child(crate::markdown("words", "alpha beta gamma delta").selectable(true)),
+        )
+    });
+    let words = rig.cx.debug_bounds("words").expect("drawn");
+    let (from, to) = (
+        point(words.left() + px(2.), words.top() + px(6.)),
+        point(words.right() - px(2.), words.top() + px(6.)),
+    );
+    rig.cx
+        .simulate_mouse_down(from, gpui::MouseButton::Left, gpui::Modifiers::none());
+    for step in 1..=4 {
+        let at = point(from.x + (to.x - from.x) * (step as f32 / 4.), from.y);
+        rig.cx
+            .simulate_mouse_move(at, gpui::MouseButton::Left, gpui::Modifiers::none());
+        rig.cx.run_until_parked();
+    }
+    rig.cx
+        .simulate_mouse_up(to, gpui::MouseButton::Left, gpui::Modifiers::none());
+    rig.cx.run_until_parked();
+    let picked = rig.cx.update(crate::selection::selected_text);
+    assert!(picked.contains("beta"), "selected {picked:?}");
 }

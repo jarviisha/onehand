@@ -7,7 +7,6 @@
 //! keyboard on opening and gives it back to what held it on closing.
 
 use super::{Dialog, Sheet};
-use crate::SelectionScope;
 use gpui::{
     App, Context, Entity, FocusHandle, IntoElement, KeyBinding, ParentElement as _, Render,
     Styled as _, Window, div,
@@ -58,7 +57,6 @@ struct Up {
     focus: FocusHandle,
     /// What held the keyboard before it opened.
     before: Option<FocusHandle>,
-    scope: SelectionScope,
     build: BuildDialog,
     alert: bool,
 }
@@ -67,7 +65,6 @@ struct Up {
 struct SheetUp {
     focus: FocusHandle,
     before: Option<FocusHandle>,
-    scope: SelectionScope,
     build: BuildSheet,
 }
 
@@ -77,6 +74,9 @@ pub(crate) struct Layer {
     sheet: Option<SheetUp>,
     /// How wide the sheet up was drawn, for the toasts to stand beside it.
     sheet_width: Option<gpui::DefiniteLength>,
+    /// Where the keyboard goes back to once a closed dialog settles; a dialog
+    /// opened meanwhile takes it over.
+    settling: Option<FocusHandle>,
 }
 
 impl Layer {
@@ -85,6 +85,7 @@ impl Layer {
             dialogs: Vec::new(),
             sheet: None,
             sheet_width: None,
+            settling: None,
         }
     }
 
@@ -121,18 +122,20 @@ impl Layer {
         let Some(layer) = Self::of(window, cx) else {
             return;
         };
-        let before = window.focused(cx);
+        let focused = window.focused(cx);
         let focus = cx.focus_handle();
         layer.update(cx, |layer, cx| {
+            let before = layer.settling.take().or(focused);
             layer.dialogs.push(Up {
                 focus: focus.clone(),
                 before,
-                scope: SelectionScope::new(),
                 build,
                 alert,
             });
             cx.notify();
         });
+        // Cached views too, for the page's text to stand aside.
+        window.refresh();
         window.focus(&focus, cx);
     }
 
@@ -152,16 +155,17 @@ impl Layer {
             layer.sheet = Some(SheetUp {
                 focus: focus.clone(),
                 before,
-                scope: SelectionScope::new(),
                 build,
             });
             cx.notify();
         });
+        // Cached views too, for the page's text to stand aside.
+        window.refresh();
         window.focus(&focus, cx);
     }
 
     /// Close the dialog on top, the keyboard back at once or after
-    /// [`SETTLE`] (unless another dialog opened meanwhile).
+    /// [`SETTLE`] (a dialog opened meanwhile takes it over).
     pub(super) fn close_dialog(settle: bool, window: &mut Window, cx: &mut App) {
         let Some(layer) = Self::of(window, cx) else {
             return;
@@ -172,6 +176,7 @@ impl Layer {
         }) else {
             return;
         };
+        window.refresh();
         let Some(before) = up.before else {
             return;
         };
@@ -179,17 +184,17 @@ impl Layer {
             window.focus(&before, cx);
             return;
         }
-        let open = layer.read(cx).dialogs.len();
+        layer.update(cx, |layer, _| layer.settling = Some(before));
         let layer = layer.downgrade();
         window
             .spawn(cx, async move |cx| {
                 cx.background_executor().timer(SETTLE).await;
                 _ = cx.update(|window, cx| {
-                    let still = layer
+                    let back = layer
                         .upgrade()
-                        .is_some_and(|layer| layer.read(cx).dialogs.len() == open);
-                    if still {
-                        window.focus(&before, cx);
+                        .and_then(|layer| layer.update(cx, |layer, _| layer.settling.take()));
+                    if let Some(back) = back {
+                        window.focus(&back, cx);
                     }
                 });
             })
@@ -204,6 +209,7 @@ impl Layer {
             cx.notify();
             layer.sheet.take()
         });
+        window.refresh();
         if let Some(before) = up.and_then(|up| up.before) {
             window.focus(&before, cx);
         }
@@ -213,13 +219,13 @@ impl Layer {
 impl Render for Layer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sheet = self.sheet.as_ref().map(|up| {
-            let sheet = Sheet::new(up.focus.clone(), up.scope);
+            let sheet = Sheet::new(up.focus.clone());
             (up.build)(sheet, window, cx)
         });
         self.sheet_width = sheet.as_ref().map(|sheet| sheet.size);
         let sheet = sheet.map(IntoElement::into_any_element);
         let dialogs = self.dialogs.iter().enumerate().map(|(ix, up)| {
-            let dialog = Dialog::opened(up.focus.clone(), up.scope, ix, up.alert);
+            let dialog = Dialog::opened(up.focus.clone(), ix, up.alert);
             (up.build)(dialog, window, cx).into_any_element()
         });
         div()
@@ -232,18 +238,11 @@ impl Render for Layer {
     }
 }
 
-impl gpui_base::RootPlugin for Layer {
-    fn prepare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // A selection keeps to the layer on top; with none up, the window's
-        // own scope stands, as the library's layer set it.
-        let scope = match (self.dialogs.last(), &self.sheet) {
-            (Some(up), _) => up.scope,
-            (None, Some(up)) => up.scope,
-            (None, None) => return,
-        };
-        crate::selection::activate(scope, window, cx);
-    }
-}
+// The layers' text takes part in the window's own selection scope: the
+// library's root activates that scope on every frame, and activating
+// another clears a selection in progress. The page keeps out of a drag
+// begun in a layer by drawing its regions aside while one is up.
+impl gpui_base::RootPlugin for Layer {}
 
 pub(super) fn register(cx: &mut App) {
     gpui_base::Root::register_plugin::<Layer>(cx, Layer::new);
@@ -287,12 +286,7 @@ impl Anchor {
     }
 
     pub(super) fn send(&self, action: &dyn gpui::Action, window: &mut Window, cx: &mut App) {
-        // A handle the drawn frame does not hold sends nothing.
-        if self.0.is_focused(window) || self.0.contains(&self.0, window) {
-            self.0.dispatch_action(action, window, cx);
-        } else {
-            window.dispatch_action(action.boxed_clone(), cx);
-        }
+        self.0.dispatch_action(action, window, cx);
     }
 }
 

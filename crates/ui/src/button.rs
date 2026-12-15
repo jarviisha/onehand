@@ -66,6 +66,7 @@ pub struct Action {
     open: bool,
     refused: bool,
     loading: bool,
+    pointer_only: bool,
 }
 
 impl Action {
@@ -121,6 +122,12 @@ impl Action {
     /// Its work running: a spinner in place of its icon, presses refused.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
+        self
+    }
+
+    /// Pressed only by the pointer: no tab stop, as on a toast.
+    pub(crate) fn pointer_only(mut self) -> Self {
+        self.pointer_only = true;
         self
     }
 
@@ -270,6 +277,7 @@ impl RenderOnce for Action {
         let p = cx.palette();
         let variant = self.variant;
         let (refused, loading) = (self.refused, self.loading);
+        let tab_stop = !refused && !self.pointer_only;
         let live = !(refused || loading);
         let chosen = self.selected || self.open;
         let rest = variant.rest(&p);
@@ -398,7 +406,7 @@ impl RenderOnce for Action {
                 _ => Role::Button,
             })
             .when_some(name, |root, name| root.aria_label(name))
-            .when(!refused, |root| {
+            .when(tab_stop, |root| {
                 root.track_focus(&focus.tab_index(0).tab_stop(true))
             })
             .child(content)
@@ -501,6 +509,7 @@ pub fn action(id: impl Into<ElementId>) -> Action {
         open: false,
         refused: false,
         loading: false,
+        pointer_only: false,
     }
     .cursor_pointer()
 }

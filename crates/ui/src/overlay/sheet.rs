@@ -2,7 +2,7 @@
 //! title and close along its top, its body scrolling under them.
 
 use super::{DIALOG_MARGIN, TITLE_BAND, frame_content, layer};
-use crate::{InSelectionScope as _, Layout as _, Paint as _, Scrolls as _, SelectionScope};
+use crate::{Layout as _, Paint as _, Scrolls as _};
 use crate::{Named as _, Quiet as _, ShortIcon as _};
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, FocusHandle, InteractiveElement as _,
@@ -19,17 +19,15 @@ const SHEET_TRAVEL: Pixels = px(100.);
 /// A sheet sliding in from the window's side.
 pub struct Sheet {
     focus: FocusHandle,
-    scope: SelectionScope,
     title: Option<AnyElement>,
     pub(super) size: gpui::DefiniteLength,
     children: Vec<AnyElement>,
 }
 
 impl Sheet {
-    pub(super) fn new(focus: FocusHandle, scope: SelectionScope) -> Self {
+    pub(super) fn new(focus: FocusHandle) -> Self {
         Self {
             focus,
-            scope,
             title: None,
             size: SHEET_W.into(),
             children: Vec::new(),
@@ -124,8 +122,7 @@ impl RenderOnce for SheetFrame {
             )
             .with_animation("slide", Animation::new(SHEET_ENTRANCE), |this, delta| {
                 this.right(-SHEET_TRAVEL + SHEET_TRAVEL * delta)
-            })
-            .in_selection_scope(sheet.scope);
+            });
         let trap = sheet.focus.clone();
         anchored().position(point(px(0.), px(0.))).child(
             div()

@@ -24,8 +24,8 @@ pub trait InSelectionScope: ParentElement + IntoElement + Sized {
 
 impl<T: ParentElement + IntoElement> InSelectionScope for T {}
 
-/// Make `scope` the window's active one: text under any other takes no part
-/// in a selection till another is made so.
-pub(crate) fn activate(scope: SelectionScope, window: &mut gpui::Window, cx: &mut gpui::App) {
-    gpui_base::TextSelection::activate_scope(scope.0, window, cx);
+/// The text selected in `window`, for a test of where a drag reaches.
+#[cfg(any(test, feature = "test-support"))]
+pub fn selected_text(window: &mut gpui::Window, cx: &mut gpui::App) -> String {
+    gpui_base::TextSelection::selected_text(window, cx).to_string()
 }

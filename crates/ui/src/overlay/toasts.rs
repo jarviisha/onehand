@@ -13,8 +13,8 @@ use crate::{Layout as _, Named as _, Paint as _, Quiet as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Animation, AnimationExt as _, App, BoxShadow, ClickEvent, Context, ElementId, Entity,
-    FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, deferred, div, point, px,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, point, px,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -26,11 +26,8 @@ const EXIT: Duration = Duration::from_millis(200);
 const STAND: Duration = Duration::from_secs(5);
 /// How often the seconds are counted.
 const TICK: Duration = Duration::from_millis(50);
-/// How many toasts the column shows; older ones wait unseen.
+/// How many toasts the column shows; older ones run out their time unseen.
 const SHOWN: usize = 10;
-/// How far over the rest the column stands: over every dialog and sheet,
-/// under a menu.
-const PRIORITY: usize = 50;
 
 /// The column's width, how far in from the window's side it stands, how far
 /// apart its toasts, and how far one slides.
@@ -102,17 +99,15 @@ pub(crate) struct Toasts {
     items: Vec<Item>,
     next: u64,
     hovered: bool,
-    focus: FocusHandle,
     ticking: bool,
 }
 
 impl Toasts {
-    fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
         Self {
             items: Vec::new(),
             next: 0,
             hovered: false,
-            focus: cx.focus_handle().tab_stop(true),
             ticking: false,
         }
     }
@@ -173,10 +168,7 @@ impl Toasts {
         cx.spawn_in(window, async move |toasts, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
-                let more = toasts.update_in(cx, |toasts, window, cx| {
-                    let held = toasts.hovered || toasts.focus.contains_focused(window, cx);
-                    toasts.tick(held, cx)
-                });
+                let more = toasts.update_in(cx, |toasts, _, cx| toasts.tick(toasts.hovered, cx));
                 if !matches!(more, Ok(true)) {
                     break;
                 }
@@ -188,7 +180,9 @@ impl Toasts {
     /// One tick on: whether the clock is still needed.
     fn tick(&mut self, held: bool, cx: &mut Context<Self>) -> bool {
         let before = self.items.len();
+        let mut began_ending = false;
         for item in &mut self.items {
+            let was_standing = matches!(item.phase, Phase::Standing(_));
             item.phase = match item.phase {
                 Phase::Entering(was) if was + TICK >= ENTER => Phase::Standing(STAND),
                 Phase::Entering(was) => Phase::Entering(was + TICK),
@@ -201,13 +195,14 @@ impl Toasts {
                 },
                 Phase::Ending(was) => Phase::Ending(was + TICK),
             };
+            began_ending |= was_standing && matches!(item.phase, Phase::Ending(_));
         }
         self.items
             .retain(|item| !matches!(item.phase, Phase::Ending(was) if was >= EXIT));
         if self.items.is_empty() {
             self.hovered = false;
         }
-        if self.items.len() != before {
+        if began_ending || self.items.len() != before {
             cx.notify();
         }
         self.ticking = self.items.iter().any(|item| match item.phase {
@@ -246,7 +241,6 @@ impl Render for Toasts {
         let sheet = layer::Layer::sheet_width(window, cx);
         let column = div()
             .id("toasts")
-            .track_focus(&self.focus)
             .occlude()
             .absolute()
             .top(TITLE_BAND + COLUMN_EDGE)
@@ -266,7 +260,7 @@ impl Render for Toasts {
             .absolute()
             .inset_0()
             .when_some(sheet, |this, width| this.mr(width))
-            .child(deferred(column).with_priority(PRIORITY))
+            .child(column)
             .into_any_element()
     }
 }
@@ -285,6 +279,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
     let way_out = item.toast.way_out.clone().map(|(then, press)| {
         let toasts = toasts.clone();
         crate::action("toast-way-out")
+            .pointer_only()
             .debug_selector(move || format!("toast-way-out-{id}"))
             .secondary()
             .small_step()
@@ -342,6 +337,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
                 .group_hover("toast", |this| this.visible())
                 .child(
                     crate::action("close")
+                        .pointer_only()
                         .debug_selector(move || format!("toast-close-{id}"))
                         .quiet(cx)
                         .xsmall_step()

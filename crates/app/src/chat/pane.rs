@@ -705,7 +705,7 @@ impl Render for ChatPane {
                 }),
             )
             .child(zoom.scale(body));
-        crate::text_drag::region(crate::text_drag::Region::Conversation, pane, cx)
+        crate::text_drag::region(crate::text_drag::Region::Conversation, pane, window, cx)
     }
 }
 

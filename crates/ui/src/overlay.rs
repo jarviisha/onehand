@@ -4,7 +4,7 @@
 //! The layers sit beside the window's view, not inside it: the root mounts
 //! them, so every window is built through [`window_root`], after [`init`].
 
-use crate::{InSelectionScope as _, Layout as _, Paint as _, Scrolls as _, SelectionScope};
+use crate::{Layout as _, Paint as _, Scrolls as _};
 use crate::{Named as _, Quiet as _, ShortIcon as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -137,7 +137,6 @@ pub fn hear_key_up(cx: &mut App, heard: fn(&AnyView, &gpui::KeyUpEvent, &mut App
 #[derive(IntoElement)]
 pub struct Dialog {
     focus: FocusHandle,
-    scope: SelectionScope,
     layer: usize,
     /// Opened through the window's layer, rather than drawn in a view's
     /// own tree: only then is it dimmed under.
@@ -192,30 +191,17 @@ const FRAME_LINE: Pixels = px(1.);
 impl Dialog {
     /// A dialog drawn where it is placed, in a view's own tree.
     pub fn new(cx: &mut App) -> Self {
-        Self::with(
-            cx.focus_handle(),
-            SelectionScope::default(),
-            0,
-            false,
-            false,
-        )
+        Self::with(cx.focus_handle(), 0, false, false)
     }
 
     /// A dialog the window's layer opened, `layer` up from the bottom.
-    fn opened(focus: FocusHandle, scope: SelectionScope, layer: usize, alert: bool) -> Self {
-        Self::with(focus, scope, layer, true, alert)
+    fn opened(focus: FocusHandle, layer: usize, alert: bool) -> Self {
+        Self::with(focus, layer, true, alert)
     }
 
-    fn with(
-        focus: FocusHandle,
-        scope: SelectionScope,
-        layer: usize,
-        managed: bool,
-        alert: bool,
-    ) -> Self {
+    fn with(focus: FocusHandle, layer: usize, managed: bool, alert: bool) -> Self {
         Self {
             focus,
-            scope,
             layer,
             managed,
             alert,
@@ -455,10 +441,8 @@ impl RenderOnce for Dialog {
                         Animation::new(ENTRANCE).with_easing(settle),
                         |surface, delta| surface.shadow(dialog_shadow(delta)),
                     )
-                    .in_selection_scope(self.scope),
-                false => surface
-                    .shadow(dialog_shadow(1.))
-                    .in_selection_scope(self.scope),
+                    .into_any_element(),
+                false => surface.shadow(dialog_shadow(1.)).into_any_element(),
             });
 
         let at = move |delta: f32| point(frame.left + x, frame.top + y * delta);

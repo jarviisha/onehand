@@ -80,8 +80,12 @@ fn a_toast_leaves_by_itself_after_it_stood(cx: &mut TestAppContext) {
     assert!(rig.bounds("toast-1").is_some(), "drawn");
     rig.wait(ENTER + STAND - TICK);
     assert_eq!(rig.shown(), 1, "still standing");
+    let stood = rig.bounds("toast-1").expect("drawn");
     rig.wait(TICK);
     assert_eq!(rig.shown(), 1, "going, still there");
+    // The way out is drawn: with motion reduced it lands at once.
+    let going = rig.bounds("toast-1").expect("drawn");
+    assert!(going.top() < stood.top(), "{going:?} from {stood:?}");
     rig.wait(EXIT);
     assert_eq!(rig.shown(), 0, "gone");
     assert!(rig.bounds("toast-1").is_none());
@@ -98,19 +102,6 @@ fn the_pointer_over_the_column_holds_its_toasts(cx: &mut TestAppContext) {
     rig.hover(gpui::point(px(10.), px(700.)));
     rig.wait(STAND + EXIT);
     assert_eq!(rig.shown(), 0, "gone once the pointer left");
-}
-
-#[gpui::test]
-fn the_keyboard_inside_the_column_holds_its_toasts(cx: &mut TestAppContext) {
-    let mut rig = rig(cx);
-    rig.push(crate::toast::info("Copied"));
-    rig.cx.update(|window, cx| {
-        let toasts = super::Toasts::of(window, cx).expect("the layer");
-        let focus = toasts.read(cx).focus.clone();
-        window.focus(&focus, cx);
-    });
-    rig.wait(ENTER + STAND * 2);
-    assert_eq!(rig.shown(), 1, "held while the keyboard is inside");
 }
 
 #[gpui::test]
@@ -203,7 +194,7 @@ fn the_newest_stands_on_top_and_ten_are_shown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_toast_stands_over_a_dialog(cx: &mut TestAppContext) {
+fn a_dialog_stands_over_a_toast(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     rig.cx.update(|window, cx| {
         window.open_dialog(cx, |dialog, _, _| {
@@ -221,7 +212,7 @@ fn a_toast_stands_over_a_dialog(cx: &mut TestAppContext) {
         .simulate_mouse_up(at, MouseButton::Middle, Modifiers::none());
     rig.hover(gpui::point(px(10.), px(10.)));
     rig.wait(EXIT);
-    assert_eq!(rig.shown(), 0, "the press reached the toast");
+    assert_eq!(rig.shown(), 1, "the dialog took the press");
     assert!(rig.cx.update(|window, cx| window.has_dialog(cx)));
 }
 
@@ -262,30 +253,6 @@ fn the_curve_is_css_ease() {
 }
 
 #[gpui::test]
-fn the_keyboard_reaches_a_way_out(cx: &mut TestAppContext) {
-    let mut rig = rig(cx);
-    let presses = Rc::new(Cell::new(0));
-    rig.push(way_out("Saving", &presses));
-    rig.cx.update(|window, cx| {
-        let toasts = super::Toasts::of(window, cx).expect("the layer");
-        let focus = toasts.read(cx).focus.clone();
-        window.focus(&focus, cx);
-        window.focus_next(cx);
-    });
-    rig.cx.run_until_parked();
-    // Pressed and let go, as a control hears a press.
-    let enter = gpui::Keystroke::parse("enter").expect("a key");
-    rig.cx.simulate_event(gpui::KeyDownEvent {
-        keystroke: enter.clone(),
-        is_held: false,
-        prefer_character_input: false,
-    });
-    rig.cx.simulate_event(gpui::KeyUpEvent { keystroke: enter });
-    rig.cx.run_until_parked();
-    assert_eq!(presses.get(), 1, "Tab from the column lands on its button");
-}
-
-#[gpui::test]
 fn each_kind_takes_the_librarys_hue(cx: &mut TestAppContext) {
     cx.update(init);
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
@@ -298,4 +265,24 @@ fn each_kind_takes_the_librarys_hue(cx: &mut TestAppContext) {
             assert_eq!(ours.danger, theirs.danger);
         });
     }
+}
+
+/// As the library had it, Tab never lands in a toast: its buttons take the
+/// pointer only.
+#[gpui::test]
+fn the_keyboard_never_lands_in_a_toast(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let presses = Rc::new(Cell::new(0));
+    rig.push(way_out("Saving", &presses));
+    let card = rig.bounds("toast-1").expect("drawn");
+    rig.hover(card.center());
+    assert!(
+        rig.bounds("toast-close-1").is_some(),
+        "the close mark shows"
+    );
+    let landed = rig.cx.update(|window, cx| {
+        window.focus_next(cx);
+        window.focused(cx)
+    });
+    assert!(landed.is_none(), "Tab found a stop");
 }

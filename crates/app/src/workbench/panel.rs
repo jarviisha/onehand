@@ -565,7 +565,7 @@ impl Focusable for Workbench {
 }
 
 impl Render for Workbench {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let showing = self.showing();
         let specs: Vec<WorkbenchModeSpec> = self
             .modes
@@ -632,6 +632,6 @@ impl Render for Workbench {
             .key_context(showing.key_context)
             .child(strip)
             .child(body);
-        crate::text_drag::region(crate::text_drag::Region::Workbench, panel, cx)
+        crate::text_drag::region(crate::text_drag::Region::Workbench, panel, window, cx)
     }
 }

@@ -125,6 +125,8 @@ pub mod row_parts {
     pub use crate::row::row as surface;
     pub use crate::row_actions::hover_slot;
 }
+#[cfg(any(test, feature = "test-support"))]
+pub use selection::selected_text;
 pub use selection::{InSelectionScope, SelectionScope};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
