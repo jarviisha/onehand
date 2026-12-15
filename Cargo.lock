@@ -4709,7 +4709,9 @@ dependencies = [
  "gpui-kit-assets",
  "gpui-pre",
  "onehand-core",
+ "ropey 1.6.1",
  "toml 0.8.23",
+ "unicode-segmentation",
 ]
 
 [[package]]

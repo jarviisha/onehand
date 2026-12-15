@@ -1,6 +1,11 @@
 //! The text fields every crate draws, and a setting stacked over its field.
 
 mod boxes;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the field state reads it, in the next step")
+)]
+mod text;
 
 pub use boxes::{
     BoxEvent, CodeBuffer, INPUT_CONTEXT, TextArea, TextAreaSpec, TextBox, TextBoxSpec,

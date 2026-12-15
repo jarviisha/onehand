@@ -42,6 +42,10 @@ gpui-kit-assets.workspace = true
 # The resize handle and the splits it sits in, which gpui-component does not
 # re-export: the splits are drawn here, in the app's own way.
 gpui-base.workspace = true
+# A field's text: a rope edited by byte offsets of our own, and the word
+# boundaries its caret steps by.
+ropey = { version = "1.6.1", default-features = false }
+unicode-segmentation = "1.13"
 
 [dev-dependencies]
 # The icon manifest, read by the registry's tests.
