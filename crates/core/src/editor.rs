@@ -6,7 +6,7 @@
 //! **per project root** —
 //! switching roots swaps the whole tab set.
 //!
-//! The buffer itself is not here -- it is framework-shaped (an `InputState` in
+//! The buffer itself is not here -- it is framework-shaped (a `CodeBuffer` in
 //! the GPUI front end) and derived from the same text on disk. What lives here
 //! is everything that decides correctness: the
 //! size bound, the tab set, the mtime guard, and turning a path an agent named

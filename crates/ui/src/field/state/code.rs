@@ -11,7 +11,7 @@ use super::{FieldState, Selection};
 use crate::field::history::Intent;
 use crate::field::text::Text;
 use crate::highlight::{Context as Place, Highlighter};
-use gpui::{Context, HighlightStyle, Pixels, Task};
+use gpui::{Context, HighlightStyle, Task};
 use std::cell::Cell;
 use std::ops::Range;
 use std::sync::Arc;
@@ -36,9 +36,8 @@ pub(crate) struct Code {
     /// Set to stop the parse running off the thread, if one is.
     stop: Arc<AtomicBool>,
     parse: Option<Task<()>>,
-    /// The widest row's width, and the text's stamp and size it was
-    /// measured for.
-    pub(crate) longest: Cell<Option<((u64, Pixels), Pixels)>>,
+    /// The widest row, as last found.
+    pub(crate) widest: Cell<Option<crate::field::code::Widest>>,
 }
 
 impl Code {
@@ -48,7 +47,7 @@ impl Code {
             highlighter: Highlighter::new(language),
             stop: Arc::default(),
             parse: None,
-            longest: Cell::default(),
+            widest: Cell::default(),
         }
     }
 

@@ -319,3 +319,16 @@ fn a_row_is_coloured_where_its_styles_say() {
     assert_eq!(long.len(), 1);
     assert_eq!(long[0].color, BLACK);
 }
+
+#[gpui::test]
+fn the_view_widens_as_a_row_is_typed_and_narrows_when_it_goes(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, "ab\ncd");
+    rig.keys("end");
+    rig.cx.simulate_input(&"x".repeat(80));
+    rig.redraw();
+    let wide = rig.read(|state| state.scroll.max_offset().x);
+    assert!(wide > px(0.), "typing past the view widens it");
+    rig.keys("ctrl-z");
+    rig.redraw();
+    assert_eq!(rig.read(|state| state.scroll.max_offset().x), px(0.));
+}

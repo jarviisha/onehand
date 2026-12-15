@@ -2,9 +2,9 @@
 //!
 //! The tab set, the size bound and the mtime guard are core's
 //! (`onehand_core::editor`); what lives here is the `onehand_ui::CodeBuffer` per
-//! tab and the drawing. Highlighting comes from gpui-component's tree-sitter
-//! feature over a deliberately small grammar set: highlighting is the whole
-//! ambition here, and there is no language server behind it.
+//! tab and the drawing. Highlighting comes from `onehand_ui`'s tree-sitter
+//! grammars, a deliberately small set: highlighting is the whole ambition
+//! here, and there is no language server behind it.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -23,9 +23,9 @@ const DIRTY_DOT: Rems = rems(0.375);
 
 /// The tree-sitter language token for a path.
 ///
-/// gpui-component keys its grammars by name, and only the ones enabled in
-/// `Cargo.toml` resolve; an unknown token renders as plain text, which is the
-/// right failure for a quick editor.
+/// `onehand_ui` keys its grammars by name, and only the ones it carries
+/// resolve; an unknown token renders as plain text, which is the right
+/// failure for a quick editor.
 pub(crate) fn language_for(path: &Path) -> &'static str {
     match onehand_core::editor::syntax_token(path).as_str() {
         "rs" => "rust",
@@ -232,17 +232,9 @@ fn dirty_dot(cx: &App) -> gpui::Div {
         .bg(cx.palette().warning)
 }
 
-/// The editor body for the active tab.
-///
-/// `appearance(false)`: by default the component draws itself as a form field —
-/// its own fill, border and radius — which inside the Workbench is a rounded
-/// box laid on the dock. The dock is the frame; the code sits on its surface
-/// the way the file tree beside it does.
-///
-/// At the code size in rems, over the library's in pixels, so the panel's
-/// zoom reaches it.
-///
-/// `locked`: read only, its folder's code being elsewhere for now.
+/// The editor body for the active tab: the code on the dock's surface, the
+/// way the file tree beside it sits, read only while `locked`, its folder's
+/// code being elsewhere for now.
 pub(crate) fn body(state: &onehand_ui::CodeBuffer, locked: bool) -> impl IntoElement + use<> {
     onehand_ui::code_buffer_view(state, locked)
 }

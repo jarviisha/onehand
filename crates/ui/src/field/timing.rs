@@ -1,9 +1,9 @@
-//! How long a key typed into a long field takes, drawn: the input layer's
-//! timing, taken before and after it is replaced. Ignored by default; run it
-//! alone with `--ignored --nocapture`. A pasted prompt in the composer's own
+//! How long a key typed into a long field takes, drawn. Ignored by default;
+//! run it alone with `--ignored --nocapture`. A pasted prompt in the composer's own
 //! field (growing from one line to eight) stands in for the longest text a
 //! field here holds. The code editor's own case is the largest file it opens:
-//! opened, scrolled top to bottom and typed into at its end.
+//! opened, scrolled top to bottom (the view checked to have moved) and typed
+//! into at its end.
 
 use super::{CodeBuffer, TextArea, code_buffer_view, text_area};
 use gpui::{
@@ -114,6 +114,11 @@ fn the_largest_file_in_the_editor(cx: &mut TestAppContext) {
         cx.run_until_parked();
         wheels.push(at.elapsed());
     }
+    let scrolled = cx.update(|_, cx| buffer.0.read(cx).scroll.offset().y);
+    assert!(
+        scrolled < px(-WHEEL_STEP),
+        "the wheels moved the view: {scrolled:?}"
+    );
 
     cx.update(|window, cx| window.focus(&buffer.focus_handle(cx), cx));
     cx.simulate_keystrokes("ctrl-end");

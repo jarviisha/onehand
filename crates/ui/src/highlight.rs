@@ -83,6 +83,7 @@ impl Highlighter {
     }
 
     /// The language's name, if one highlights the text.
+    #[cfg(test)]
     pub(crate) fn language(&self) -> Option<&'static str> {
         self.language.map(|l| l.name)
     }
@@ -367,6 +368,13 @@ impl Job {
 
 /// `code` in `language` drawn by `syntax`, parsed whole at once: a block of
 /// code shown and not edited.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "a block of code in prose is drawn with it once prose is ours"
+    )
+)]
 pub(crate) fn highlight(
     language: &str,
     code: &str,

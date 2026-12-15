@@ -5,10 +5,6 @@
 //! (Copyright 2022 - 2025 Zed Industries, Inc., Apache-2.0), grown to the
 //! contracts the library's boxes kept.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the code editor holds one from its swap")
-)]
 mod code;
 pub(super) mod keys;
 mod pointer;
@@ -237,10 +233,6 @@ impl FieldState {
 
     /// Hold code in `language`, highlighted as it is edited, from the text
     /// it holds now.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the code editor holds one from its swap")
-    )]
     pub(crate) fn hold_code(&mut self, language: &str, cx: &mut Context<Self>) {
         self.mode = Mode::Code;
         self.code = Some(Code::new(language));

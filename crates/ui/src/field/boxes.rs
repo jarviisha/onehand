@@ -1,7 +1,6 @@
 //! The boxes a person types into, in onehand's own types: a line, a field of
-//! several lines and a file's code. A line and a field are handles to a
-//! [`FieldState`] of our own, a file's code to the state the library keeps; a
-//! view holds the handle, reads and writes through it and hears what happens
+//! several lines and a file's code, each a handle to a [`FieldState`] of our
+//! own; a view holds the handle, reads and writes through it and hears what happens
 //! in it as a [`BoxEvent`].
 
 use super::state::{FieldState, Mode};
@@ -9,7 +8,6 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Subscription,
     Window,
 };
-use gpui_component::input::EditorState;
 
 /// The key context a focused field is in, which the keymap names to keep its
 /// own bindings from taking a key a field needs.
@@ -162,7 +160,7 @@ macro_rules! a_box {
 
         impl super::Typed for $name {
             fn typed(&self, cx: &App) -> super::Typing {
-                super::Typing(super::Kept::Ours(self.0.read(cx).text.clone()))
+                super::Typing(self.0.read(cx).text.clone())
             }
 
             fn observe<T: 'static>(
@@ -247,7 +245,7 @@ impl TextArea {
 /// A file's code, as the Workbench's editor holds it: line numbers on, no
 /// soft wrap, highlighted in its language.
 #[derive(Clone)]
-pub struct CodeBuffer(pub(crate) Entity<EditorState>);
+pub struct CodeBuffer(pub(crate) Entity<FieldState>);
 
 impl CodeBuffer {
     /// A buffer holding `text`, highlighted as `language`.
@@ -259,11 +257,9 @@ impl CodeBuffer {
     ) -> Self {
         let (text, language) = (text.into(), language.into());
         Self(cx.new(|cx| {
-            let mut state = EditorState::new(window, cx)
-                .language(language)
-                .line_number(true)
-                .soft_wrap(false);
-            state.set_value(text, window, cx);
+            let mut state = FieldState::new(Mode::Code, window, cx);
+            state.set_default(&text);
+            state.hold_code(&language, cx);
             state
         }))
     }
@@ -274,10 +270,9 @@ impl CodeBuffer {
     }
 
     /// Hold `text` in place of what it held.
-    pub fn set_value(&self, text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
+    pub fn set_value(&self, text: impl Into<SharedString>, _: &mut Window, cx: &mut App) {
         let text = text.into();
-        self.0
-            .update(cx, |state, cx| state.set_value(text, window, cx));
+        self.0.update(cx, |state, cx| state.set_value(&text, cx));
     }
 
     /// Its focus.
@@ -298,7 +293,7 @@ impl CodeBuffer {
 
 impl super::Typed for CodeBuffer {
     fn typed(&self, cx: &App) -> super::Typing {
-        super::Typing(super::Kept::Library(self.0.read(cx).text().clone()))
+        super::Typing(self.0.read(cx).text.clone())
     }
 
     fn observe<T: 'static>(
@@ -323,14 +318,38 @@ impl super::Typed for CodeBuffer {
     }
 }
 
-/// A [`CodeBuffer`] drawn: on the dock's surface rather than as a form field,
-/// at the code size in rems so the panel's zoom reaches it, read only while
-/// `locked`.
+/// A [`CodeBuffer`] drawn: on the surface under it rather than as a form
+/// field, at the code size in rems so the panel's zoom reaches it, in the
+/// monospace family, read only while `locked`.
 pub fn code_buffer_view(buffer: &CodeBuffer, locked: bool) -> impl gpui::IntoElement + use<> {
-    use gpui::Styled as _;
-    gpui_component::input::Editor::new(&buffer.0)
-        .readonly(locked)
-        .appearance(false)
-        .h_full()
-        .text_size(crate::tokens::CODE_TEXT)
+    CodeView {
+        state: buffer.0.clone(),
+        locked,
+    }
+}
+
+/// What [`code_buffer_view`] makes.
+#[derive(gpui::IntoElement)]
+pub(crate) struct CodeView {
+    state: Entity<FieldState>,
+    locked: bool,
+}
+
+impl gpui::RenderOnce for CodeView {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl gpui::IntoElement {
+        use crate::Paint as _;
+        use gpui::{ParentElement as _, Styled as _};
+        let locked = self.locked;
+        self.state.update(cx, |state, cx| {
+            if state.read_only != locked {
+                state.read_only = locked;
+                cx.notify();
+            }
+        });
+        gpui::div()
+            .size_full()
+            .text_size(crate::tokens::CODE_TEXT)
+            .font_family(cx.palette().mono_font_family.clone())
+            .child(self.state)
+    }
 }

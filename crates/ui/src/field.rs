@@ -128,22 +128,11 @@ pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
 /// What a box holds at one moment, to tell whether it changed: cheap to keep
 /// and compare, the box's own text shared rather than copied.
 #[derive(Clone)]
-pub struct Typing(Kept);
-
-/// A box of our own keeps its text; a file's code, the library's.
-#[derive(Clone)]
-enum Kept {
-    Ours(text::Text),
-    Library(gpui_component::Rope),
-}
+pub struct Typing(text::Text);
 
 impl PartialEq for Typing {
     fn eq(&self, other: &Self) -> bool {
-        match (&self.0, &other.0) {
-            (Kept::Ours(a), Kept::Ours(b)) => a.same_as(b),
-            (Kept::Library(a), Kept::Library(b)) => a == b,
-            _ => false,
-        }
+        self.0.same_as(&other.0)
     }
 }
 

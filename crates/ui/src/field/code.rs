@@ -205,24 +205,61 @@ fn runs(
         .collect()
 }
 
-/// The widest row's width, shaped once for each text and size.
-fn longest(text: &Text, font: &Font, size: Pixels, ink: Hsla, window: &Window) -> Pixels {
-    let (row, _) = text
-        .rope()
-        .lines()
-        .map(|line| line.len_chars())
-        .enumerate()
-        .max_by_key(|(_, chars)| *chars)
-        .unwrap_or_default();
+/// The widest row: the text and size it was found for, its characters and
+/// its shaped width.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Widest {
+    stamp: u64,
+    size: Pixels,
+    chars: usize,
+    width: Pixels,
+}
+
+/// The widest row's width, from `kept` where it still holds: the same text,
+/// or one a run of typing with no line break made from it, which can only
+/// widen the rows it touched. Any other change looks at every row.
+fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window) -> Widest {
     let rows = Rows {
         text: text.clone(),
-        font: font.clone(),
-        size,
-        ink,
+        font: measure.font.clone(),
+        size: measure.size,
+        ink: measure.ink,
         system: window.text_system().clone(),
         shaped: RefCell::default(),
     };
-    rows.line(row).1.width()
+    let chars = |row: usize| text.rope().line(row).len_chars();
+    let found = |row: usize, chars: usize| Widest {
+        stamp: text.stamp(),
+        size: measure.size,
+        chars,
+        width: rows.line(row).1.width(),
+    };
+    let typed = text.edit().and_then(|edit| {
+        let kept = kept.filter(|kept| kept.stamp == edit.from && kept.size == measure.size)?;
+        let inserted = edit.range.start..edit.range.start + edit.len;
+        (edit.range.is_empty() && !text.slice(inserted.clone()).contains('\n'))
+            .then_some((kept, text.row_of(inserted.start)))
+    });
+    match (kept, typed) {
+        (Some(kept), _) if kept.stamp == text.stamp() && kept.size == measure.size => kept,
+        (_, Some((kept, row))) => match chars(row) {
+            wider if wider > kept.chars => found(row, wider),
+            _ => Widest {
+                stamp: text.stamp(),
+                ..kept
+            },
+        },
+        _ => {
+            let (row, most) = text
+                .rope()
+                .lines()
+                .map(|line| line.len_chars())
+                .enumerate()
+                .max_by_key(|(_, chars)| *chars)
+                .unwrap_or_default();
+            found(row, most)
+        }
+    }
 }
 
 /// The element drawing a field of code.
@@ -315,21 +352,9 @@ impl Element for CodeElement {
         let measure = measure(state, window);
         let width = match &state.code {
             Some(code) => {
-                let key = (state.text.stamp(), measure.size);
-                match code.longest.get() {
-                    Some((kept, width)) if kept == key => width,
-                    _ => {
-                        let width = longest(
-                            &state.text,
-                            &measure.font,
-                            measure.size,
-                            measure.ink,
-                            window,
-                        );
-                        code.longest.set(Some((key, width)));
-                        width
-                    }
-                }
+                let found = widest(code.widest.get(), &state.text, &measure, window);
+                code.widest.set(Some(found));
+                found.width
             }
             None => px(0.),
         };

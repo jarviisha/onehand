@@ -471,12 +471,10 @@ pub(crate) fn apply_appearance(choice: Appearance, window: Option<&mut Window>, 
 
     // Written after the switch, because it rebuilds the theme from its config
     // and drops anything written before it: the config carries the library's
-    // own monospace family, so put back the one this machine resolved, and
-    // the code editor's gutter, which the switch repainted.
+    // own monospace family, so put back the one this machine resolved.
     if let Some(family) = Shared::global(cx).mono_family.clone() {
         onehand_ui::set_mono_family(family, cx);
     }
-    onehand_ui::paint_code_gutter(cx);
 }
 
 #[cfg(test)]

@@ -71,7 +71,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 ## Rail, transcript and composer
 
-- **The Workbench's file tree has no search.**
+- **The Workbench's file tree has no search**, its editor no multi-cursor, folding, indent
+  guides, auto-closing or block indent.
 - **A level is the agent's closest mode, and a declared agent keeps its own.** Copilot has no
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
@@ -107,8 +108,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   `delete` kind drops it; telling which commands destroy means guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace
   back to the list, and `Tab` accepts rather than completing a common prefix.
-- **An accepted mention is plain text, not a token**: no single-unit deletion and no hover with the
-  full path. `Input` owns no atomic span.
+- **An accepted mention is plain text, not a token**: no single-unit deletion, no hover with the
+  full path.
 - **`#N` in the composer is not a completion trigger.**
 - **A fork splits the conversation, not the files.** Only a prompt forks; there is no switching
   between branches; a prompt of attachments only, a conversation saved before message ids were

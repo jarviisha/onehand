@@ -352,6 +352,8 @@ const PORTED: &[&str] = &[
     "crates/ui/src/control_size.rs",
     "crates/ui/src/control_size/tests.rs",
     "crates/ui/src/dock/skin.rs",
+    "crates/ui/src/field/boxes.rs",
+    "crates/ui/src/field/code.rs",
     "crates/ui/src/field/element.rs",
     "crates/ui/src/field/frame.rs",
     "crates/ui/src/field/history.rs",

@@ -240,26 +240,5 @@ pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
     Theme::update(cx, |theme| theme.mono_font_family = family);
 }
 
-/// The code editor's gutter and line numbers, painted from the palette.
-///
-/// The editor paints its line numbers on an opaque gutter, in whatever the
-/// syntax theme names. The only editor with line numbers is the Workbench's,
-/// so the gutter takes the dock's surface, the box's own: any other fill is a
-/// band down the box beside the code, and squares the box's corner at its
-/// foot. Its numbers are a margin read only when looked for, so they rest in
-/// the muted ink; the caret's line keeps the full one, so where the caret is
-/// still reads down the column. Applied again after every switch of mode,
-/// which rebuilds the syntax theme.
-pub fn paint_code_gutter(cx: &mut App) {
-    let gutter = crate::dock_surface(cx);
-    Theme::update(cx, |theme| {
-        let mut highlight = (*theme.highlight_theme).clone();
-        highlight.style.editor_gutter_background = Some(gutter);
-        highlight.style.editor_line_number = Some(theme.muted_foreground);
-        highlight.style.editor_active_line_number = Some(theme.foreground);
-        theme.highlight_theme = std::sync::Arc::new(highlight);
-    });
-}
-
 #[cfg(test)]
 mod tests;

@@ -22,10 +22,6 @@ mod dock;
 mod field;
 mod fold_row;
 pub mod fonts;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the code editor draws with it from the next step")
-)]
 mod highlight;
 mod icon;
 mod inert;
@@ -105,8 +101,8 @@ pub use overlay::{
 pub use overlay::{add_root_window, toasts_shown};
 pub use page::{page_head, page_search, page_top, surface_title};
 pub use palette::{
-    Mode, Paint, Palette, Syntax, composer_lift, hue_ink, inset, install, paint_code_gutter,
-    raised, set_mode, set_mono_family,
+    Mode, Paint, Palette, Syntax, composer_lift, hue_ink, inset, install, raised, set_mode,
+    set_mono_family,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use parts::OnLanded;
