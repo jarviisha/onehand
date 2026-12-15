@@ -8,12 +8,12 @@
 //! edit finds them again and starts from the first.
 
 use super::keys::{Enter, Escape, ShiftTab, Tab};
-use super::pointer::{Down, PageDown, PageUp, SelectDown, SelectUp, Up};
 use super::{FieldState, Mode};
 use crate::field::history::Intent;
 use crate::field::{TextBox, search_input, text_input};
 use crate::{
-    Glyph, Icon, Layout as _, Paint as _, Refuses as _, Short as _, ShortIcon as _, action,
+    Glyph, Icon, Layout as _, Named as _, Paint as _, Refuses as _, Short as _, ShortIcon as _,
+    action,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -103,7 +103,8 @@ impl FieldState {
             cx.propagate();
             return;
         }
-        let seed = self.copyable();
+        // Again from inside the band, its words are kept and selected.
+        let seed = self.copyable().filter(|_| self.focus.is_focused(window));
         let search = match &mut self.search {
             Some(search) => search,
             None => {
@@ -179,8 +180,9 @@ impl FieldState {
                 .iter()
                 .position(|found| found.start >= top)
                 .unwrap_or(0),
-            (false, true) => search.current,
-            (false, false) => 0,
+            // Past the last, round to the first.
+            (false, true) if search.current < search.matches.len() => search.current,
+            (false, _) => 0,
         }
         .min(search.matches.len().saturating_sub(1));
         search.found = Some(key);
@@ -314,7 +316,7 @@ impl FieldState {
             .icon(Glyph::from(Icon::CaseSensitive))
             .short_icon()
             .selected(search.case)
-            .tooltip("Match case")
+            .named("Match case")
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(search) = &mut this.search {
                     search.case = !search.case;
@@ -326,6 +328,7 @@ impl FieldState {
         let query = div()
             .flex_1()
             .min_w_0()
+            .overflow_hidden()
             .relative()
             .child(
                 search_input(&TextBox(search.query.clone()), cx)
@@ -335,7 +338,13 @@ impl FieldState {
             )
             .child(
                 canvas(
-                    move |bounds, _, _| width.set(bounds.size.width),
+                    // The box under it draws at this width from the next
+                    // frame, which a change asks for.
+                    move |bounds, window, _| {
+                        if width.replace(bounds.size.width) != bounds.size.width {
+                            window.refresh();
+                        }
+                    },
                     |_, _, _, _| {},
                 )
                 .absolute()
@@ -411,6 +420,7 @@ impl FieldState {
             .id("search")
             .v_flex()
             .w_full()
+            .overflow_hidden()
             .gap_1()
             .py_2()
             .px_3()
@@ -426,13 +436,6 @@ impl FieldState {
             .on_action(
                 cx.listener(|this, _: &Replace, window, cx| this.toggle_replacing(window, cx)),
             )
-            // Keys a box of one line lets pass stop here, short of the code.
-            .on_action(|_: &Up, _, _| {})
-            .on_action(|_: &Down, _, _| {})
-            .on_action(|_: &SelectUp, _, _| {})
-            .on_action(|_: &SelectDown, _, _| {})
-            .on_action(|_: &PageUp, _, _| {})
-            .on_action(|_: &PageDown, _, _| {})
             .child(first)
             .children(second);
         Some(band.into_any_element())

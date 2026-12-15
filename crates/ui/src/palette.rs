@@ -92,6 +92,8 @@ pub struct Palette {
     pub scrollbar_thumb_hover: Hsla,
     /// The band behind the code editor's line with the caret.
     pub code_active_line: Hsla,
+    /// Behind a match find shows that is not the current one.
+    pub code_match: Hsla,
     /// How code is coloured.
     pub syntax: Syntax,
     /// A control's corner: a button, a field, a row, a tab.
@@ -178,6 +180,12 @@ impl Palette {
                 .style
                 .editor_active_line
                 .expect("the library's theme sets the active line"),
+            // The library greyed its selection's fill for a match.
+            code_match: {
+                let mut faint = theme.selection;
+                faint.s = 0.1;
+                faint
+            },
             syntax: Syntax::of(&theme.highlight_theme.style.syntax),
             radius: theme.radius,
             radius_lg: theme.radius_lg,

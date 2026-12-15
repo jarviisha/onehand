@@ -210,3 +210,34 @@ fn the_next_match_is_scrolled_into_view(cx: &mut TestAppContext) {
     assert!(offset < px(-1000.), "scrolled to the match: {offset:?}");
     assert_eq!(caret, 0, "the caret stays");
 }
+
+#[gpui::test]
+fn no_key_the_band_lets_pass_reaches_the_code(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, "abc\ndef", false);
+    rig.with(|state, cx| state.select(5..5, cx));
+    rig.keys("ctrl-f");
+    // An empty box passes Backspace, Left and Right on, and Up and Down.
+    rig.keys("backspace left right up down pageup pagedown");
+    assert_eq!(rig.text(), "abc\ndef");
+    assert_eq!(rig.read(|state, _| state.cursor()), 5);
+    // ctrl-f again in the band keeps its words, not the code's selection.
+    rig.typed("de");
+    rig.with(|state, cx| state.select(0..3, cx));
+    rig.keys("ctrl-f");
+    let words = rig.read(|state, cx| state.search.as_ref().unwrap().query.read(cx).value());
+    assert_eq!(words, "de");
+}
+
+#[gpui::test]
+fn replacing_the_last_match_goes_round_to_the_first(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, "a b a b a", false);
+    rig.keys("ctrl-h");
+    rig.typed("a");
+    rig.keys("tab");
+    rig.typed("c");
+    rig.keys("shift-enter");
+    assert_eq!(rig.found().1, 2);
+    rig.with(|state, cx| state.replace_match(cx));
+    assert_eq!(rig.text(), "a b a b c");
+    assert_eq!(rig.found(), (vec![0..1, 4..5], 0));
+}

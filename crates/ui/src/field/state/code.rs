@@ -7,7 +7,7 @@
 //! parse of a long text, runs off the window's thread a moment after typing
 //! stops, the last tree drawing meanwhile.
 
-use super::{FieldState, Selection};
+use super::FieldState;
 use crate::field::history::Intent;
 use crate::field::text::Text;
 use crate::highlight::{Context as Place, Highlighter};
@@ -178,8 +178,8 @@ impl FieldState {
                 .any(|(open, close)| before.starts_with(*open) && after.starts_with(*close));
             if pair {
                 let inner = format!("{indent}{INDENT}");
-                self.edit(at..at, &format!("\n{inner}\n{indent}"), Intent::Alone, cx);
-                self.selection = Selection::caret(at + 1 + inner.len());
+                let words = format!("\n{inner}\n{indent}");
+                self.edit_to(at..at, &words, Some(1 + inner.len()), Intent::Alone, cx);
                 return;
             }
         }

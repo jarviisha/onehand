@@ -230,3 +230,14 @@ fn a_long_text_is_parsed_off_the_thread(cx: &mut TestAppContext) {
     rig.cx.run_until_parked();
     assert!(rig.drawn_fresh(), "in step after the wait");
 }
+
+#[gpui::test]
+fn redo_puts_the_caret_back_inside_a_split_pair(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, "rust", "{|}");
+    rig.keys("enter");
+    assert_eq!(rig.shows(), "{\n  |\n}");
+    rig.keys("ctrl-z");
+    assert_eq!(rig.shows(), "{|}");
+    rig.keys("ctrl-y");
+    assert_eq!(rig.shows(), "{\n  |\n}");
+}

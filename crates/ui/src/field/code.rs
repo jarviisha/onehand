@@ -36,9 +36,6 @@ const HIGHEST: usize = 9_999_999;
 /// in view only one is.
 const MARGIN_ROWS: f32 = 3.;
 const FEW_ROWS: f32 = 24.;
-/// How grey the fill behind a match not current is: the selection's fill
-/// at this saturation.
-const MATCH_SATURATION: f32 = 0.1;
 /// A row longer than this, in bytes, is drawn uncoloured.
 const PLAIN_PAST: usize = 10_000;
 
@@ -205,13 +202,13 @@ fn runs(
         .collect()
 }
 
-/// The widest row: the text and size it was found for, its characters and
-/// its shaped width.
+/// The widest row, by bytes as the library measured it: the text and size
+/// it was found for, its bytes and its shaped width.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Widest {
     stamp: u64,
     size: Pixels,
-    chars: usize,
+    bytes: usize,
     width: Pixels,
 }
 
@@ -227,11 +224,11 @@ fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window)
         system: window.text_system().clone(),
         shaped: RefCell::default(),
     };
-    let chars = |row: usize| text.rope().line(row).len_chars();
-    let found = |row: usize, chars: usize| Widest {
+    let bytes = |row: usize| text.rope().line(row).len_bytes();
+    let found = |row: usize, bytes: usize| Widest {
         stamp: text.stamp(),
         size: measure.size,
-        chars,
+        bytes,
         width: rows.line(row).1.width(),
     };
     let typed = text.edit().and_then(|edit| {
@@ -242,8 +239,8 @@ fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window)
     });
     match (kept, typed) {
         (Some(kept), _) if kept.stamp == text.stamp() && kept.size == measure.size => kept,
-        (_, Some((kept, row))) => match chars(row) {
-            wider if wider > kept.chars => found(row, wider),
+        (_, Some((kept, row))) => match bytes(row) {
+            wider if wider > kept.bytes => found(row, wider),
             _ => Widest {
                 stamp: text.stamp(),
                 ..kept
@@ -253,9 +250,9 @@ fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window)
             let (row, most) = text
                 .rope()
                 .lines()
-                .map(|line| line.len_chars())
+                .map(|line| line.len_bytes())
                 .enumerate()
-                .max_by_key(|(_, chars)| *chars)
+                .max_by_key(|(_, bytes)| *bytes)
                 .unwrap_or_default();
             found(row, most)
         }
@@ -497,9 +494,14 @@ impl Element for CodeElement {
         let focused = state.focus_handle_ref().is_focused(window) && window.is_window_active();
         let in_view = first..last + 1;
         let mut quads = match (&state.search, window.is_window_active()) {
-            (Some(search), true) if search.open => {
-                match_quads(&laid, search, &shown, in_view.clone(), measure, p.selection)
-            }
+            (Some(search), true) if search.open => match_quads(
+                &laid,
+                search,
+                &shown,
+                in_view.clone(),
+                measure,
+                (p.code_match, p.selection),
+            ),
             _ => Vec::new(),
         };
         if focused && !selection.is_empty() && state.marked.is_none() {
@@ -601,10 +603,8 @@ fn match_quads(
     bytes: &Range<usize>,
     shown: Range<usize>,
     measure: &Measure,
-    ink: Hsla,
+    (faint, ink): (Hsla, Hsla),
 ) -> Vec<PaintQuad> {
-    let mut faint = ink;
-    faint.s = MATCH_SATURATION;
     let from = search
         .matches
         .partition_point(|found| found.end < bytes.start);

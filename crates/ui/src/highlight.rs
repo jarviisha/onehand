@@ -140,14 +140,21 @@ impl Highlighter {
                 return false;
             }
         };
-        self.layers = match &compiled.injections {
-            Some(injections) => {
-                layers::parse(injections, &tree, text, std::mem::take(&mut self.layers))
-            }
-            None => Vec::new(),
+        // The embedded languages within what is left of the budget; past
+        // it, the layers stay as edited for a job to finish.
+        let deadline = budget.map(|budget| began + budget);
+        let layers = match &compiled.injections {
+            Some(injections) => layers::parse(injections, &tree, text, &self.layers, deadline),
+            None => Some(Vec::new()),
         };
         self.tree = Some(tree);
-        true
+        match layers {
+            Some(layers) => {
+                self.layers = layers;
+                true
+            }
+            None => false,
+        }
     }
 
     /// Bring the text to `text` and stop there, parsing nothing: what a
@@ -359,7 +366,7 @@ impl Job {
             return None;
         }
         let layers = match &compiled.injections {
-            Some(injections) => layers::parse(injections, &tree, &text, self.layers),
+            Some(injections) => layers::parse(injections, &tree, &text, &self.layers, None)?,
             None => Vec::new(),
         };
         Some(Parsed { text, tree, layers })

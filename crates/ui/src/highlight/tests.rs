@@ -428,3 +428,35 @@ fn the_difference_of_two_texts_is_one_edit() {
     assert_eq!(edit.start_position, tree_sitter::Point::new(1, 0));
     assert_eq!(edit.new_end_position, tree_sitter::Point::new(1, 1));
 }
+
+#[test]
+fn the_embedded_languages_keep_to_the_budget_and_a_job_ends_them() {
+    let code = format!(
+        "fn t() {{\n{}}}\n",
+        "    assert_eq!(foo(1, 2), vec![1, 2, 3]);\n".repeat(300)
+    );
+    let before = Rope::from_str(&code);
+    let mut highlighter = Highlighter::new("rust");
+    assert!(highlighter.parse(&before, None));
+    let whole = highlighter.layers.len();
+    assert!(whole >= 300, "a layer for each macro: {whole}");
+    let at = before.len_bytes() / 2;
+    let mut after = before.clone();
+    after.insert(after.byte_to_char(at), "x");
+    highlighter.edit(&edit(&before, at..at, "x"));
+    let began = std::time::Instant::now();
+    let done = highlighter.parse(&after, Some(Duration::from_millis(2)));
+    let took = began.elapsed();
+    assert!(!done, "the layers did not fit in the budget");
+    assert!(
+        took < Duration::from_millis(10),
+        "the parse kept to its budget: {took:?}"
+    );
+    let parsed = highlighter
+        .job()
+        .unwrap()
+        .run(&AtomicBool::new(false))
+        .unwrap();
+    highlighter.take(parsed);
+    assert_eq!(highlighter.layers.len(), whole);
+}

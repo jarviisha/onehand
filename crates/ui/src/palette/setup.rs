@@ -103,6 +103,14 @@ fn hex(value: &str) -> Hsla {
         .into()
 }
 
+/// `colour` at `saturation`, its hue, lightness and alpha kept.
+fn greyed(colour: Hsla, saturation: f32) -> Hsla {
+    Hsla {
+        s: saturation,
+        ..colour
+    }
+}
+
 /// `colour` with its lightness cut by `share`.
 fn darken(colour: Hsla, share: f32) -> Hsla {
     Hsla {
@@ -220,6 +228,9 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         warning: hsl(47.9, 95.8, 53.1), hsl(45.4, 93.4, 47.5);
         danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
         danger_foreground: hsl(0., 72.2, 50.6), hsl(0., 0., 98.);
+        // Behind a match find shows, not the current one: the selection's
+        // fill greyed to a tenth of its saturation, as the library drew it.
+        code_match: greyed(hex("#1c4dd84c"), 0.1), greyed(hex("#54a0fc4c"), 0.1);
         // The danger fill darkened a fifth by night, a tenth by day.
         danger_active: darken(hsl(0., 90.6, 70.8), 0.2), darken(hsl(0., 84.2, 60.2), 0.1);
         red: hsl(0., 90.6, 70.8), hsl(0., 72.2, 50.6);

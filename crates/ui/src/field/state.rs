@@ -323,6 +323,19 @@ impl FieldState {
         intent: Intent,
         cx: &mut Context<Self>,
     ) {
+        self.edit_to(range, text, None, intent, cx);
+    }
+
+    /// [`edit`](Self::edit), the caret left `caret` bytes into what was put
+    /// in, or after it all.
+    pub(super) fn edit_to(
+        &mut self,
+        range: Range<usize>,
+        text: &str,
+        caret: Option<usize>,
+        intent: Intent,
+        cx: &mut Context<Self>,
+    ) {
         let text = self.fit(text).into_owned();
         // An edit ends a word being composed: the next one is a step of its own.
         if self.marked.is_some() {
@@ -334,7 +347,8 @@ impl FieldState {
         self.text.replace(range.clone(), &text);
         self.follow_text(&before.0, cx);
         self.marked = None;
-        self.selection = Selection::caret(start + text.len());
+        let caret = caret.map_or(text.len(), |caret| caret.min(text.len()));
+        self.selection = Selection::caret(start + caret);
         let after = (self.text.clone(), self.selection.clone());
         self.history
             .record(intent, range, &removed, &text, before, after);
@@ -621,14 +635,16 @@ impl Render for FieldState {
                     .overflow_scroll()
                     .track_scroll(&self.scroll)
                     .child(super::code::CodeElement::new(cx.entity()));
-                let code = div()
+                // The band stands outside the code's keys: a key its boxes
+                // let pass never reaches the code.
+                let code = root
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .relative()
                     .child(code)
                     .child(crate::scrollbar(&self.scroll).both_ways());
-                return root
+                return div()
                     .size_full()
                     .flex()
                     .flex_col()

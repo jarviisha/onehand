@@ -150,13 +150,16 @@ fn key(places: &[tree_sitter::Range]) -> Vec<(usize, usize)> {
 }
 
 /// The layers `tree` marks in `text`, taking the trees of `old` (edited
-/// into step with the text) where their places are unchanged.
+/// into step with the text) where their places are unchanged; none if
+/// `deadline` passes first.
 pub(super) fn parse(
     injections: &Injections,
     tree: &Tree,
     text: &Rope,
-    old: Vec<Layer>,
-) -> Vec<Layer> {
+    old: &[Layer],
+    deadline: Option<Instant>,
+) -> Option<Vec<Layer>> {
+    let late = || deadline.is_some_and(|deadline| Instant::now() > deadline);
     let old_alone: HashMap<Known, Tree> = old
         .iter()
         .filter(|layer| !layer.joined)
@@ -229,10 +232,19 @@ pub(super) fn parse(
             continue;
         }
         alone += 1;
+        if late() {
+            return None;
+        }
         let old = old_alone.get(&(language.name, key(&places)));
-        if let Some(layer) =
-            parse_layer(language.name, &compiled.injected, places, old, false, text)
-        {
+        if let Some(layer) = parse_layer(
+            language.name,
+            &compiled.injected,
+            places,
+            old,
+            false,
+            text,
+            deadline,
+        ) {
             layers.push(layer);
         }
     }
@@ -249,12 +261,19 @@ pub(super) fn parse(
         let Some(query) = queries.get(name) else {
             continue;
         };
-        if let Some(layer) = parse_layer(name, query, places, old_joined.get(name), true, text) {
+        if late() {
+            return None;
+        }
+        let old = old_joined.get(name);
+        if let Some(layer) = parse_layer(name, query, places, old, true, text, deadline) {
             layers.push(layer);
         }
     }
+    if late() {
+        return None;
+    }
     layers.sort_by_key(|layer| layer.span.start);
-    layers
+    Some(layers)
 }
 
 fn parse_layer(
@@ -264,6 +283,7 @@ fn parse_layer(
     old: Option<&Tree>,
     joined: bool,
     text: &Rope,
+    deadline: Option<Instant>,
 ) -> Option<Layer> {
     let grammar = &languages::find(name)?.compiled()?.grammar;
     let mut parser = Parser::new();
@@ -271,7 +291,9 @@ fn parse_layer(
     parser.set_included_ranges(&places).ok()?;
     let began = Instant::now();
     let mut late = false;
-    let mut progress = |_: &tree_sitter::ParseState| match began.elapsed() > LAYER_BUDGET {
+    let past = || deadline.is_some_and(|deadline| Instant::now() > deadline);
+    let mut progress = |_: &tree_sitter::ParseState| match began.elapsed() > LAYER_BUDGET || past()
+    {
         true => {
             late = true;
             ControlFlow::Break(())
