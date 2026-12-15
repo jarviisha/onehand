@@ -8,6 +8,10 @@ use gpui::{Hsla, Rgba};
 pub(crate) trait Mix {
     /// `self` at `factor` (clamped to 0..=1) and `other` at the rest.
     fn mix_oklab(self, other: Hsla, factor: f32) -> Hsla;
+
+    /// `self` at `factor` and `other` at the rest, channel by channel in
+    /// sRGB, alpha straight.
+    fn mix_srgb(self, other: Hsla, factor: f32) -> Hsla;
 }
 
 impl Mix for Hsla {
@@ -22,6 +26,18 @@ impl Mix for Hsla {
         let mixed = |i: usize| (one[i] * self.a * factor + two[i] * other.a * rest) / alpha;
         let [r, g, b] = srgb([mixed(0), mixed(1), mixed(2)]);
         Rgba { r, g, b, a: alpha }.into()
+    }
+
+    fn mix_srgb(self, other: Hsla, factor: f32) -> Hsla {
+        let (one, two) = (self.to_rgb(), other.to_rgb());
+        let mix = |a: f32, b: f32| a * factor + b * (1. - factor);
+        Rgba {
+            r: mix(one.r, two.r),
+            g: mix(one.g, two.g),
+            b: mix(one.b, two.b),
+            a: mix(one.a, two.a),
+        }
+        .into()
     }
 }
 

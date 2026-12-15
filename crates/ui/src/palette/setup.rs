@@ -103,6 +103,14 @@ fn hex(value: &str) -> Hsla {
         .into()
 }
 
+/// `colour` with its lightness cut by `share`.
+fn darken(colour: Hsla, share: f32) -> Hsla {
+    Hsla {
+        l: colour.l * (1. - share),
+        ..colour
+    }
+}
+
 /// A colour written as hue in degrees, saturation and lightness in percent.
 #[expect(
     clippy::disallowed_methods,
@@ -206,6 +214,9 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         success: hsl(141.9, 69.2, 58.), hsl(142.1, 70.6, 45.3);
         warning: hsl(47.9, 95.8, 53.1), hsl(45.4, 93.4, 47.5);
         danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
+        danger_foreground: hsl(0., 72.2, 50.6), hsl(0., 0., 98.);
+        // The danger fill darkened a fifth by night, a tenth by day.
+        danger_active: darken(hsl(0., 90.6, 70.8), 0.2), darken(hsl(0., 84.2, 60.2), 0.1);
         red: hsl(0., 90.6, 70.8), hsl(0., 72.2, 50.6);
         green: hsl(141.9, 69.2, 58.), hsl(142.1, 76.2, 36.3);
         blue: hsl(213.1, 93.9, 67.8), hsl(221.2, 83.2, 53.3);

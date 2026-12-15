@@ -122,7 +122,7 @@ impl Shell {
     /// The title bar: the rail's toggle and the workspace at the start; the
     /// palette in the middle; the
     /// terminal's, the Workbench's and Settings' toggles at the end. The
-    /// window's own controls are the library's, drawn where the window is
+    /// window's own controls are the bar's, drawn where the window is
     /// decorated by the app.
     ///
     /// **Nothing moves with the workspace's name.** The rail's toggle leads,
@@ -151,7 +151,7 @@ impl Shell {
                     .child(crate::palette::palette_field(self, window, cx)),
             )
             .child(self.dock_toggles(cx))
-            // The library's close removes the window outright; this one asks
+            // The bar's close removes the window outright; this one asks
             // what the compositor's close asks first.
             .on_close_window(move |_, window, cx| {
                 if guard(window, cx) {
@@ -173,7 +173,7 @@ impl Shell {
             Box::new(ToggleRail),
             cx,
         );
-        // Laid over its share of the bar rather than in it: the library's
+        // Laid over its share of the bar rather than in it: the
         // bar is as wide as the least its parts can be, and a start measured
         // by the name would widen the bar past the window and move the
         // search. Over its share, each level gives way down to the name,

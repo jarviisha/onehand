@@ -37,7 +37,7 @@ enum Size {
 
 /// The icon of an extra-small, small and medium button: 12, 14 and 16.
 const ICON_XS: gpui::Rems = gpui::rems(0.75);
-const ICON_S: gpui::Rems = gpui::rems(0.875);
+pub(crate) const ICON_S: gpui::Rems = gpui::rems(0.875);
 const ICON_M: gpui::Rems = gpui::rems(1.);
 
 /// How far outside a keyboard-focused button its ring stands, and how

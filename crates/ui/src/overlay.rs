@@ -23,9 +23,11 @@ mod dialog;
 mod layer;
 pub(crate) mod place;
 mod sheet;
+mod title_bar;
 mod toasts;
 
 pub use sheet::Sheet;
+pub use title_bar::{TitleBar, title_bar, window_options};
 pub(crate) use toasts::Kind as ToastKind;
 pub use toasts::Toast;
 
@@ -77,49 +79,6 @@ pub fn add_root_window<V: Render>(
         gpui_component::Root::new(view, window, cx)
     })
     .into()
-}
-
-/// The window options a window drawing its own title bar opens with.
-pub fn window_options() -> gpui::WindowOptions {
-    gpui_component::TitleBar::window_options()
-}
-
-/// The window's own title bar, its window controls the library's where the
-/// app decorates the window: what [`title_bar`] makes.
-#[derive(IntoElement)]
-pub struct TitleBar(gpui_component::TitleBar);
-
-/// A title bar for the caller to fill.
-pub fn title_bar() -> TitleBar {
-    TitleBar(gpui_component::TitleBar::new())
-}
-
-impl TitleBar {
-    /// What its close control runs, in place of removing the window.
-    pub fn on_close_window(
-        self,
-        close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self(self.0.on_close_window(close))
-    }
-}
-
-impl Styled for TitleBar {
-    fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
-    }
-}
-
-impl ParentElement for TitleBar {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.0.extend(elements)
-    }
-}
-
-impl RenderOnce for TitleBar {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        self.0
-    }
 }
 
 /// The padding the window's frame draws round its content, which a part

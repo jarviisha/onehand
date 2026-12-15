@@ -42,6 +42,10 @@ pub struct Palette {
     pub success: Hsla,
     pub warning: Hsla,
     pub danger: Hsla,
+    /// The word on the danger fill: a pressed or hovered window close.
+    pub danger_foreground: Hsla,
+    /// The danger fill pressed.
+    pub danger_active: Hsla,
     pub red: Hsla,
     pub green: Hsla,
     pub blue: Hsla,
@@ -127,6 +131,8 @@ impl Palette {
             success: theme.success,
             warning: theme.warning,
             danger: theme.danger,
+            danger_foreground: theme.danger_foreground,
+            danger_active: theme.danger_active,
             red: theme.red,
             green: theme.green,
             blue: theme.blue,
