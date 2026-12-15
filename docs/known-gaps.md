@@ -43,7 +43,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   cannot be asked again from outside.
 - **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
   the cut leaves it out of view, and a refusal at the body's end is not scrolled to; a list
-  inside the form scrolls the form with it. The library's inputs never ask to be scrolled to.
+  inside the form scrolls the form with it. A field never asks to be scrolled to.
 - **An agent's row of actions outruns its box** at 150% zoom in a 720-wide window. Which actions
   go behind a menu is the owner's call.
 - **The project page's head keeps its actions whole at the narrowest pane**, so the project's

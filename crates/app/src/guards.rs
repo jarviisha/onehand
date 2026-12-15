@@ -995,13 +995,9 @@ mod tests {
             ["InputEvent", "::Change"].concat(),
         ];
         for (path, source) in ui_sources() {
-            // Where the event is made: the library's become the UI crate's
-            // own, and the box's own state that sends it and its frame,
-            // with their tests.
-            if path.ends_with("field/boxes.rs")
-                || path.contains("field/state")
-                || path.contains("field/frame")
-            {
+            // Where the event is made: the box's own state that sends it and
+            // its frame, with their tests.
+            if path.contains("field/state") || path.contains("field/frame") {
                 continue;
             }
             for line in source.lines() {

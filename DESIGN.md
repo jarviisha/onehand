@@ -502,11 +502,11 @@ Code: `crates/ui/`
 - Then: `action`; `text_input`, `search_input`, `text_area`. They set the pointer and the corner.
 - Checked by: lint (`Button::new`, `cursor_pointer` banned outside them); review for a field.
 
-#### C-03 A field is the library's, unchanged by focus
+#### C-03 A field is unchanged by focus
 
 - When: a field stands in a form, a dialog, a page's top or a search.
 - Then: edged in `input` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
-  a clear button.
+  a clear mark, which takes the pointer only.
 - Unless: a search standing on a bar is drawn as that bar's entry.
 - Checked by: look.
 
@@ -530,7 +530,7 @@ Code: `crates/ui/`
 - When: a button cannot act now.
 - Then: `.refuses(Some(why))`: no press, the arrow cursor, `why` as its tooltip, nothing else
   ([`S-11`](docs/ui-patterns.md#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else)).
-- Unless: a switch is `.locked(…)`; a menu item and a field keep the library's `disabled`.
+- Unless: a switch or a field is `.locked(…)`; a menu item keeps the library's `disabled`.
 - Checked by: lint (`Disableable::disabled` banned outside `Refuses` and `Locked`).
 
 #### C-06 A ghost never starts a line alone

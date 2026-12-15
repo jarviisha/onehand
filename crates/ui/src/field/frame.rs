@@ -77,7 +77,7 @@ fn edit_menu(
 /// A box of one line drawn: what [`text_input`](super::text_input) and
 /// [`search_input`](super::search_input) make.
 #[derive(IntoElement)]
-pub(crate) struct Field {
+pub struct Field {
     state: Entity<FieldState>,
     small: bool,
     framed: bool,
@@ -116,26 +116,26 @@ impl Field {
 
     /// Its fill, edge and corner left off, for a box a bar's own lines frame
     /// (the Issues tab's filter bar).
-    pub(crate) fn unframed(mut self) -> Self {
+    pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
     }
 
     /// The key that reaches it, shown at its end.
-    pub(crate) fn key_at_end(mut self, key: gpui::Keystroke) -> Self {
+    pub fn key_at_end(mut self, key: gpui::Keystroke) -> Self {
         self.end = Some(crate::key_cap(key).into_any_element());
         self
     }
 
     /// A clear mark at its end, for a box a person empties often.
-    pub(crate) fn with_clear(mut self) -> Self {
+    pub fn with_clear(mut self) -> Self {
         self.clear = true;
         self
     }
 
     /// A search with no clear mark, where the bar it sits in clears it
     /// another way.
-    pub(crate) fn without_clear(mut self) -> Self {
+    pub fn without_clear(mut self) -> Self {
         self.clear = false;
         self
     }
@@ -237,7 +237,7 @@ impl RenderOnce for Field {
 
 /// A field of several lines drawn: what [`text_area`](super::text_area) makes.
 #[derive(IntoElement)]
-pub(crate) struct AreaField {
+pub struct AreaField {
     state: Entity<FieldState>,
     locked: bool,
     paste: Option<Paste>,
@@ -256,7 +256,7 @@ impl AreaField {
 
     /// What a paste into it runs, before the pasted text goes in; `true`
     /// keeps the text out.
-    pub(crate) fn on_paste(
+    pub fn on_paste(
         mut self,
         paste: impl Fn(&ClipboardItem, &mut Window, &mut App) -> bool + 'static,
     ) -> Self {
@@ -285,11 +285,16 @@ impl RenderOnce for AreaField {
     )]
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         lock(&self.state, self.locked, cx);
+        let p = cx.palette();
         let paste = self.paste.filter(|_| !self.locked);
         let mut frame = div()
             .id(("area", self.state.entity_id()))
             .flex()
             .w_full()
+            .bg(super::field_fill(&p))
+            .border_1()
+            .border_color(p.input)
+            .rounded(p.radius)
             .line_height(LINE)
             .px(PAD_X)
             .py(PAD_Y)

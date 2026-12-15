@@ -9,38 +9,69 @@
 use ropey::Rope;
 use std::borrow::Cow;
 use std::ops::Range;
+use std::sync::atomic::{AtomicU64, Ordering};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 /// How far a double-click's word runs each side of the pressed character.
 const WORD_REACH: usize = 128;
 
-/// A field's text, and a count that moves on every edit.
-#[derive(Clone, Default)]
+/// The next text's stamp: every text and every edit takes a new one.
+static STAMPS: AtomicU64 = AtomicU64::new(1);
+
+fn stamp() -> u64 {
+    STAMPS.fetch_add(1, Ordering::Relaxed)
+}
+
+/// A field's text, and a stamp no other text or edit has: two texts with one
+/// stamp hold the same words.
+#[derive(Clone)]
 pub(crate) struct Text {
     rope: Rope,
-    revision: u64,
+    stamp: u64,
+    edit: Option<Edit>,
+}
+
+/// The edit that made a text from the one stamped `from`: `range` of its
+/// bytes replaced by `len` bytes.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Edit {
+    pub(crate) from: u64,
+    pub(crate) range: Range<usize>,
+    pub(crate) len: usize,
+}
+
+impl Default for Text {
+    fn default() -> Self {
+        Self::new("")
+    }
 }
 
 impl Text {
     pub(crate) fn new(text: &str) -> Self {
         Self {
             rope: Rope::from_str(text),
-            revision: 0,
+            stamp: stamp(),
+            edit: None,
         }
+    }
+
+    /// The edit that made it, if an edit did.
+    pub(crate) fn edit(&self) -> Option<&Edit> {
+        self.edit.as_ref()
+    }
+
+    /// Its stamp; the same stamp, the same words.
+    pub(crate) fn stamp(&self) -> u64 {
+        self.stamp
     }
 
     pub(crate) fn len(&self) -> usize {
         self.rope.len_bytes()
     }
 
-    /// A count that moves whenever the text is edited.
-    pub(crate) fn revision(&self) -> u64 {
-        self.revision
-    }
-
     /// Whether it holds the same words as `other`.
     pub(crate) fn same_as(&self, other: &Self) -> bool {
-        self.rope == other.rope
+        self.stamp == other.stamp || self.rope == other.rope
     }
 
     /// `offset` moved back onto a character's boundary, inside the text.
@@ -69,7 +100,12 @@ impl Text {
         );
         self.rope.remove(start..end);
         self.rope.insert(start, text);
-        self.revision += 1;
+        self.edit = Some(Edit {
+            from: self.stamp,
+            range,
+            len: text.len(),
+        });
+        self.stamp = stamp();
     }
 
     fn char_at(&self, offset: usize) -> Option<char> {
@@ -139,11 +175,6 @@ impl Text {
     /// The line holding `offset`, without its line end.
     pub(crate) fn line_range(&self, offset: usize) -> Range<usize> {
         self.line_start(offset)..self.line_end(offset)
-    }
-
-    /// How many lines it has: one more than its `\n`s.
-    pub(crate) fn lines(&self) -> usize {
-        1 + self.rope.bytes().filter(|&b| b == b'\n').count()
     }
 
     /// The offset `chars` characters into line `line` (both from zero),

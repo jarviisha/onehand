@@ -8,7 +8,6 @@
 pub(super) mod keys;
 mod pointer;
 
-#[cfg(test)]
 pub(crate) use keys::bind_keys;
 
 use super::BoxEvent;
@@ -108,6 +107,8 @@ pub(crate) struct FieldState {
     pub(super) scroll: ScrollHandle,
     /// The words as last drawn.
     pub(super) laid: Option<Laid>,
+    /// An area's lines as last shaped.
+    pub(super) shaped: std::rc::Rc<std::cell::RefCell<Vec<super::element::Shaped>>>,
     /// A press held, and the word a double-click took.
     selecting: bool,
     drag_word: Option<Range<usize>>,
@@ -158,6 +159,7 @@ impl FieldState {
             scroll_x: px(0.),
             scroll: ScrollHandle::new(),
             laid: None,
+            shaped: Default::default(),
             selecting: false,
             drag_word: None,
             column: None,
@@ -440,9 +442,11 @@ impl EntityInputHandler for FieldState {
         self.marked.as_ref().map(|range| self.to_utf16(range))
     }
 
-    fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         self.marked = None;
         self.history.end_composition();
+        // Drawn again, without the composed word's underline.
+        cx.notify();
     }
 
     fn replace_text_in_range(

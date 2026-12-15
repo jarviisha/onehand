@@ -47,12 +47,10 @@ fn an_offset_is_held_on_a_boundary_inside_the_text() {
 }
 
 #[test]
-fn an_edit_moves_the_revision_and_keeps_boundaries() {
+fn an_edit_keeps_boundaries() {
     let mut text = Text::new(PRECOMPOSED);
-    let before = text.revision();
     text.replace(2..5, "e");
     assert_eq!(text.to_string(), "Viet");
-    assert!(text.revision() > before);
     text.replace(4..4, " nam");
     assert_eq!(text.to_string(), "Viet nam");
 }
@@ -60,12 +58,10 @@ fn an_edit_moves_the_revision_and_keeps_boundaries() {
 #[test]
 fn lines_end_at_a_line_feed() {
     let text = Text::new("one\r\ntwo\nthree");
-    assert_eq!(text.lines(), 3);
     assert_eq!(text.line_range(1), 0..3, "before the \\r\\n");
     assert_eq!(text.line_range(6), 5..8);
     assert_eq!(text.line_range(14), 9..14);
     assert_eq!(text.line_start(5), 5);
-    assert_eq!(Text::new("").lines(), 1);
 }
 
 #[test]

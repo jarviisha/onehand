@@ -6,6 +6,7 @@
 //! tall as its rows and scrolls in the container its state draws around it.
 
 use super::state::FieldState;
+use super::text::Text;
 use crate::Paint as _;
 use gpui::{
     App, Bounds, CursorStyle, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
@@ -13,6 +14,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, SharedString, Style,
     TextAlign, TextRun, UnderlineStyle, Window, WrappedLine, fill, point, px, relative, size,
 };
+use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -162,72 +164,240 @@ impl IntoElement for FieldElement {
     }
 }
 
-/// What a box shows: its words (masked), or the words it says while empty.
-struct Shown {
-    text: SharedString,
-    placeholder: bool,
-    runs: Vec<TextRun>,
+/// How a box letters its words: what an area's kept lines were shaped at.
+#[derive(Clone, PartialEq)]
+struct Look {
+    size: Pixels,
+    font: gpui::Font,
+    ink: Hsla,
+    wrap: Option<Pixels>,
 }
 
-fn shown(state: &FieldState, window: &Window, cx: &App) -> Shown {
+impl Look {
+    fn run(&self, len: usize, underline: bool) -> TextRun {
+        TextRun {
+            len,
+            font: self.font.clone(),
+            color: self.ink,
+            background_color: None,
+            underline: underline.then_some(UnderlineStyle {
+                color: Some(self.ink),
+                thickness: UNDERLINE,
+                wavy: false,
+            }),
+            strikethrough: None,
+        }
+    }
+
+    /// `text` shaped in this look, `marked` underlined.
+    fn shape(
+        &self,
+        text: SharedString,
+        marked: Option<Range<usize>>,
+        window: &Window,
+    ) -> Vec<WrappedLine> {
+        let runs: Vec<TextRun> = match marked {
+            Some(marked) => vec![
+                self.run(marked.start, false),
+                self.run(marked.len(), true),
+                self.run(text.len() - marked.end, false),
+            ],
+            None => vec![self.run(text.len(), false)],
+        };
+        window
+            .text_system()
+            .shape_text(text, self.size, &runs, self.wrap, None)
+            .map(|lines| lines.into_iter().collect())
+            .unwrap_or_default()
+    }
+}
+
+/// An area's lines as last shaped, so a frame shapes again only the lines
+/// an edit touched: in a long prompt, shaping every line on every key was
+/// most of a key's time.
+pub(crate) struct Shaped {
+    look: Look,
+    /// The stamp of the text shaped, and the word it underlined.
+    stamp: u64,
+    marked: Option<Range<usize>>,
+    /// Each line's first byte, and its shaping.
+    lines: Vec<(usize, Rc<WrappedLine>)>,
+}
+
+/// How many looks an area keeps lines for: layout measures it at more than
+/// one width.
+const LOOKS: usize = 2;
+
+/// What a frame shapes: what a box shows in place of its words (one line,
+/// a hidden one, the words it says while empty), or an area's own words.
+struct Words {
+    look: Look,
+    shown: Option<SharedString>,
+    text: Text,
+    marked: Option<Range<usize>>,
+    masked: bool,
+    kept: Rc<RefCell<Vec<Shaped>>>,
+}
+
+fn words(state: &FieldState, window: &Window, cx: &App) -> Words {
     let style = window.text_style();
     let p = cx.palette();
     let placeholder = state.text.len() == 0 && state.marked.is_none();
-    let text: SharedString = match (placeholder, state.masked) {
-        (true, _) => state.placeholder.clone(),
-        (false, true) => {
-            let chars = state.text.to_string().chars().count();
-            MASK.to_string().repeat(chars).into()
-        }
-        // A lone `\r` drawn as a blank, the same width in bytes.
-        (false, false) => state.text.to_string().replace('\r', " ").into(),
-    };
     let ink = match placeholder {
         true => p.muted_foreground,
         false => style.color,
     };
-    let ink = match state.disabled {
-        true => ink.opacity(0.5),
-        false => ink,
-    };
-    let run = |len, underline: bool| TextRun {
-        len,
+    let look = Look {
+        size: style.font_size.to_pixels(window.rem_size()),
         font: style.font(),
-        color: ink,
-        background_color: None,
-        underline: underline.then_some(UnderlineStyle {
-            color: Some(ink),
-            thickness: UNDERLINE,
-            wavy: false,
-        }),
-        strikethrough: None,
+        ink: match state.disabled {
+            true => ink.opacity(0.5),
+            false => ink,
+        },
+        wrap: None,
     };
-    let runs = match (&state.marked, placeholder || state.masked) {
-        (Some(marked), false) => [
-            run(marked.start, false),
-            run(marked.len(), true),
-            run(text.len() - marked.end, false),
-        ]
-        .into_iter()
-        .filter(|run| run.len > 0)
-        .collect(),
-        _ => vec![run(text.len(), false)],
+    let shown = match (placeholder, state.masked) {
+        (true, _) => Some(state.placeholder.clone()),
+        (false, true) => Some(
+            MASK.to_string()
+                .repeat(state.text.to_string().chars().count())
+                .into(),
+        ),
+        // A lone `\r` drawn as a blank, the same width in bytes.
+        (false, false) if state.area_rows().is_none() => {
+            Some(state.text.to_string().replace('\r', " ").into())
+        }
+        (false, false) => None,
     };
-    Shown {
-        text,
-        placeholder,
-        runs,
+    Words {
+        look,
+        shown,
+        text: state.text.clone(),
+        marked: state.marked.clone(),
+        masked: state.masked,
+        kept: state.shaped.clone(),
     }
 }
 
-fn shape(shown: &Shown, wrap: Option<Pixels>, window: &Window) -> Vec<WrappedLine> {
-    let style = window.text_style();
-    let font_size = style.font_size.to_pixels(window.rem_size());
-    window
-        .text_system()
-        .shape_text(shown.text.clone(), font_size, &shown.runs, wrap, None)
-        .map(|lines| lines.into_iter().collect())
-        .unwrap_or_default()
+impl Words {
+    fn placeholder(&self) -> bool {
+        self.text.len() == 0 && self.marked.is_none()
+    }
+
+    /// Each line's first byte, and its shaping, wrapped at `wrap`.
+    fn lines(&self, wrap: Option<Pixels>, window: &Window) -> Vec<(usize, Rc<WrappedLine>)> {
+        let look = Look {
+            wrap,
+            ..self.look.clone()
+        };
+        if let Some(shown) = &self.shown {
+            let marked = self
+                .marked
+                .clone()
+                .filter(|_| !self.placeholder() && !self.masked);
+            return look
+                .shape(shown.clone(), marked, window)
+                .into_iter()
+                .map(|line| (0, Rc::new(line)))
+                .collect();
+        }
+        let mut kept = self.kept.borrow_mut();
+        let slot = kept.iter().position(|shaped| shaped.look == look);
+        let shaped = match slot.map(|slot| kept.remove(slot)) {
+            Some(shaped) if shaped.stamp == self.text.stamp() && shaped.marked == self.marked => {
+                shaped
+            }
+            Some(shaped) => self.patch(shaped, window),
+            None => self.shape(look, window),
+        };
+        let laid = shaped.lines.clone();
+        kept.insert(0, shaped);
+        kept.truncate(LOOKS);
+        laid
+    }
+
+    /// Every line shaped.
+    fn shape(&self, look: Look, window: &Window) -> Shaped {
+        let text = self.text.to_string();
+        let starts = std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1));
+        let lines = look
+            .shape(text.replace('\r', " ").into(), self.marked.clone(), window)
+            .into_iter()
+            .zip(starts)
+            .map(|(line, start)| (start, Rc::new(line)))
+            .collect();
+        Shaped {
+            look,
+            stamp: self.text.stamp(),
+            marked: self.marked.clone(),
+            lines,
+        }
+    }
+
+    /// `shaped` brought up to the text: the lines its last edit and the
+    /// words underlined then and now touch shaped again, the rest moved.
+    /// Shaped from the start when more than one edit came between.
+    fn patch(&self, shaped: Shaped, window: &Window) -> Shaped {
+        // What changed, in the shaped text's bytes, and by how much.
+        let (mut old, len) = match self.text.edit() {
+            Some(edit) if edit.from == shaped.stamp => (edit.range.clone(), edit.len),
+            _ if self.text.stamp() == shaped.stamp => (0..0, 0),
+            _ => return self.shape(shaped.look, window),
+        };
+        let (removed, edit) = (old.len(), old.clone());
+        // A byte of the text now, in the shaped text's.
+        let back = |at: usize| match at {
+            at if at <= edit.start => at,
+            at if at >= edit.start + len => at - len + removed,
+            _ => edit.end,
+        };
+        // A byte of the shaped text after the edit, in the text now's.
+        let grew = |at: usize| at + len - removed;
+        let marks = [
+            shaped.marked.clone(),
+            self.marked
+                .clone()
+                .map(|marked| back(marked.start)..back(marked.end)),
+        ];
+        for marked in marks.into_iter().flatten() {
+            old = old.start.min(marked.start)..old.end.max(marked.end);
+        }
+        let lines = &shaped.lines;
+        let first = lines.partition_point(|(start, _)| *start <= old.start) - 1;
+        let last = lines.partition_point(|(start, _)| *start <= old.end) - 1;
+        let start = lines[first].0;
+        let end = lines
+            .get(last + 1)
+            .map_or(self.text.len(), |(next, _)| grew(*next) - 1);
+        let words = self.text.slice(start..end);
+        let starts =
+            std::iter::once(start).chain(words.match_indices('\n').map(|(at, _)| start + at + 1));
+        let marked = self.marked.clone().and_then(|marked| {
+            let inside = marked.start.max(start)..marked.end.min(end);
+            (inside.start <= inside.end).then(|| inside.start - start..inside.end - start)
+        });
+        let fresh = shaped
+            .look
+            .shape(words.replace('\r', " ").into(), marked, window)
+            .into_iter()
+            .zip(starts)
+            .map(|(line, start)| (start, Rc::new(line)));
+        let moved = lines[last + 1..]
+            .iter()
+            .map(|(start, line)| (grew(*start), line.clone()));
+        let lines = lines[..first]
+            .iter()
+            .cloned()
+            .chain(fresh)
+            .chain(moved)
+            .collect();
+        Shaped {
+            stamp: self.text.stamp(),
+            marked: self.marked.clone(),
+            lines,
+            ..shaped
+        }
+    }
 }
 
 impl Element for FieldElement {
@@ -258,16 +428,17 @@ impl Element for FieldElement {
             return (window.request_layout(style, [], cx), ());
         };
         // An area is as tall as its rows, which its width wraps.
-        let shown = shown(state, window, cx);
+        let words = words(state, window, cx);
         let layout = window.request_measured_layout(style, move |known, available, window, _| {
             let width = known.width.or(match available.width {
                 gpui::AvailableSpace::Definite(width) => Some(width),
                 _ => None,
             });
             let wrap = width.map(|width| (width - WRAP_SHORT).max(px(0.)));
-            let rows: usize = shape(&shown, wrap, window)
+            let rows: usize = words
+                .lines(wrap, window)
                 .iter()
-                .map(|line| line.wrap_boundaries().len() + 1)
+                .map(|(_, line)| line.wrap_boundaries().len() + 1)
                 .sum();
             size(
                 width.unwrap_or_default(),
@@ -289,27 +460,26 @@ impl Element for FieldElement {
         let line_height = window.line_height();
         let state = self.state.read(cx);
         let area = state.area_rows().is_some();
-        let shown = shown(state, window, cx);
         let wrap = area.then(|| (bounds.size.width - WRAP_SHORT).max(px(0.)));
-        let shaped = shape(&shown, wrap, window);
-        let text = state.text.to_string();
+        let words = words(state, window, cx);
+        let placeholder = words.placeholder();
+        let masked = state.masked && !placeholder;
         let mut laid = Laid {
             origin: bounds.origin,
             line_height,
             lines: Vec::new(),
-            masked: state.masked && !shown.placeholder,
+            masked,
             len: state.text.len(),
-            text: text.clone().into(),
+            // A hidden box's words, to count the dots it draws for them.
+            text: match masked {
+                true => state.text.to_string().into(),
+                false => SharedString::default(),
+            },
         };
-        let mut starts = std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1));
         let mut top = px(0.);
-        for line in shaped {
+        for (start, line) in words.lines(wrap, window) {
             let height = line.size(line_height).height;
-            let start = match shown.placeholder {
-                true => 0,
-                false => starts.next().unwrap_or(text.len()),
-            };
-            laid.lines.push((start, top, Rc::new(line)));
+            laid.lines.push((start, top, line));
             top += height;
         }
         // A line slides sideways to keep the caret in view.
@@ -405,7 +575,13 @@ impl Element for FieldElement {
             for quad in prepaint.selection.drain(..) {
                 window.paint_quad(quad);
             }
+            // Only the lines in view: a long area's others are scrolled away.
+            let view = window.content_mask().bounds;
             for (origin, line) in &prepaint.lines {
+                let bottom = origin.y + line.size(line_height).height;
+                if bottom < view.top() || origin.y > view.bottom() {
+                    continue;
+                }
                 _ = line.paint(*origin, line_height, TextAlign::Left, None, window, cx);
             }
             if let Some(caret) = prepaint.caret.take() {

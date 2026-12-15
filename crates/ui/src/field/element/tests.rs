@@ -289,3 +289,74 @@ fn a_hidden_box_is_pointed_at_through_its_dots(cx: &mut TestAppContext) {
     rig.press(at, 2, false);
     assert_eq!(rig.selected(), 0..9, "a double-click takes it all");
 }
+
+/// An area's lines as drawn, each with its first byte, against its text cut
+/// at its line ends.
+fn drawn_lines(rig: &mut Rig) -> [Vec<(usize, String)>; 2] {
+    rig.with(|field, _| {
+        let text = field.text.to_string();
+        let mut start = 0;
+        let want = text
+            .split('\n')
+            .map(|line| {
+                let at = start;
+                start += line.len() + 1;
+                (at, line.replace('\r', " "))
+            })
+            .collect();
+        let laid = field.laid.as_ref().expect("drawn");
+        let drawn = laid
+            .lines
+            .iter()
+            .map(|(start, _, line)| (*start, line.text.to_string()))
+            .collect();
+        [drawn, want]
+    })
+}
+
+#[gpui::test]
+fn an_edit_reshapes_its_lines_and_moves_the_rest(cx: &mut TestAppContext) {
+    let area = Mode::Area {
+        grow: Some((1, 4)),
+        submit_on_enter: false,
+    };
+    let mut rig = rig(cx, area, 300., "one\ntwo\r\nthree\nfour");
+    let check = |rig: &mut Rig, step: &str| {
+        let [drawn, want] = drawn_lines(rig);
+        assert_eq!(drawn, want, "after {step}");
+    };
+    check(&mut rig, "the start");
+    rig.with(|field, cx| field.select(7..7, cx));
+    rig.keys("x");
+    check(&mut rig, "a key mid-text");
+    rig.keys("enter");
+    check(&mut rig, "a new line");
+    rig.keys("backspace backspace");
+    check(&mut rig, "two lines joined");
+    rig.with(|field, cx| field.select(2..12, cx));
+    rig.keys("y");
+    check(&mut rig, "a selection across lines replaced");
+    let field = rig.field.clone();
+    rig.cx.update(|window, cx| {
+        field.update(cx, |field, cx| {
+            use gpui::EntityInputHandler as _;
+            field.replace_and_mark_text_in_range(None, "e\nê", None, window, cx);
+        })
+    });
+    rig.cx.run_until_parked();
+    check(&mut rig, "a composed word");
+    rig.cx.update(|window, cx| {
+        field.update(cx, |field, cx| {
+            use gpui::EntityInputHandler as _;
+            field.unmark_text(window, cx);
+        })
+    });
+    rig.cx.run_until_parked();
+    check(&mut rig, "the word committed");
+    // The lines last drawn are the front ones kept.
+    let underlined = rig.with(|field, _| field.shaped.borrow()[0].marked.is_some());
+    assert!(!underlined, "the lines shaped again without the underline");
+    rig.with(|field, cx| field.set_value("a\nb", cx));
+    rig.cx.run_until_parked();
+    check(&mut rig, "a value set from outside");
+}

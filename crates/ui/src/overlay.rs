@@ -38,6 +38,8 @@ pub use dialog::{DialogActions, DialogSize, dialog_actions};
 /// fonts and chooses a mode. Runs once, before the first window.
 pub fn init(cx: &mut App) {
     gpui_component::init(cx);
+    // After the library's, so a box's keys win where both bind one.
+    crate::field::bind_keys(cx);
     layer::bind_keys(cx);
     crate::menu::bind_keys(cx);
     layer::register(cx);

@@ -36,7 +36,6 @@
 use crate::Action;
 use crate::tokens;
 use gpui::{ParentElement as _, SharedString, Styled as _, div};
-use gpui_component::Sizable as _;
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
 /// dialog's footer. Built on the button's small step; a button's words go
@@ -123,11 +122,7 @@ impl TallLabel for Action {
 
 impl Tall for crate::Field {
     fn tall(self) -> Self {
-        // `Styled::h` by name: the field's own `h` sets a multi-line field's
-        // height only, and a one-line field kept the small size's.
-        self.map_input(|i| {
-            gpui::Styled::h(i.small(), tokens::FIELD_H).text_size(tokens::CHROME_TEXT)
-        })
+        gpui::Styled::h(self.small(), tokens::FIELD_H).text_size(tokens::CHROME_TEXT)
     }
 }
 
@@ -152,10 +147,7 @@ impl Short for Action {
 
 impl Short for crate::Field {
     fn short(self) -> Self {
-        // `Styled::h` by name, for the reason `Tall` gives.
-        self.map_input(|i| {
-            gpui::Styled::h(i.small(), tokens::CONTROL_H).text_size(tokens::CHROME_TEXT)
-        })
+        gpui::Styled::h(self.small(), tokens::CONTROL_H).text_size(tokens::CHROME_TEXT)
     }
 }
 

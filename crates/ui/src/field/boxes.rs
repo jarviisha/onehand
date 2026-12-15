@@ -1,13 +1,15 @@
 //! The boxes a person types into, in onehand's own types: a line, a field of
-//! several lines and a file's code. Each is a handle to the state the library
-//! keeps; a view holds the handle, reads and writes through it and hears what
-//! happens in it as a [`BoxEvent`].
+//! several lines and a file's code. A line and a field are handles to a
+//! [`FieldState`] of our own, a file's code to the state the library keeps; a
+//! view holds the handle, reads and writes through it and hears what happens
+//! in it as a [`BoxEvent`].
 
+use super::state::{FieldState, Mode};
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Subscription,
     Window,
 };
-use gpui_component::input::{EditorState, InputEvent, InputState, TextareaState};
+use gpui_component::input::EditorState;
 
 /// The key context a focused field is in, which the keymap names to keep its
 /// own bindings from taking a key a field needs.
@@ -27,28 +29,14 @@ pub enum BoxEvent {
     Blur,
 }
 
-impl From<&InputEvent> for BoxEvent {
-    fn from(event: &InputEvent) -> Self {
-        match event {
-            InputEvent::Change => Self::Change,
-            InputEvent::PressEnter { secondary, shift } => Self::Enter {
-                secondary: *secondary,
-                shift: *shift,
-            },
-            InputEvent::Focus => Self::Focus,
-            InputEvent::Blur => Self::Blur,
-        }
-    }
-}
-
 macro_rules! a_box {
-    ($(#[$doc:meta])* $name:ident, $state:ty, $(#[$spec_doc:meta])* $spec:ident) => {
+    ($(#[$doc:meta])* $name:ident, $mode:expr, $(#[$spec_doc:meta])* $spec:ident) => {
         $(#[$doc])*
         #[derive(Clone)]
-        pub struct $name(pub(crate) Entity<$state>);
+        pub struct $name(pub(crate) Entity<FieldState>);
 
         $(#[$spec_doc])*
-        pub struct $spec($state);
+        pub struct $spec(FieldState);
 
         impl $name {
             /// A new box, set up by `spec`.
@@ -57,7 +45,7 @@ macro_rules! a_box {
                 cx: &mut App,
                 spec: impl FnOnce($spec) -> $spec,
             ) -> Self {
-                Self(cx.new(|cx| spec($spec(<$state>::new(window, cx))).0))
+                Self(cx.new(|cx| spec($spec(FieldState::new($mode, window, cx))).0))
             }
 
             /// What it holds.
@@ -66,26 +54,29 @@ macro_rules! a_box {
             }
 
             /// Hold `text` in place of what it held.
-            pub fn set_value(&self, text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
+            pub fn set_value(&self, text: impl Into<SharedString>, _: &mut Window, cx: &mut App) {
                 let text = text.into();
-                self.0.update(cx, |state, cx| state.set_value(text, window, cx));
+                self.0.update(cx, |state, cx| state.set_value(&text, cx));
             }
 
             /// What it says while empty.
             pub fn set_placeholder(
                 &self,
                 words: impl Into<SharedString>,
-                window: &mut Window,
+                _: &mut Window,
                 cx: &mut App,
             ) {
                 let words = words.into();
-                self.0.update(cx, |state, cx| state.set_placeholder(words, window, cx));
+                self.0.update(cx, |state, cx| {
+                    state.placeholder = words;
+                    cx.notify();
+                });
             }
 
             /// Put `text` in at the caret, as typing would.
-            pub fn insert(&self, text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
+            pub fn insert(&self, text: impl Into<SharedString>, _: &mut Window, cx: &mut App) {
                 let text = text.into();
-                self.0.update(cx, |state, cx| state.insert(text, window, cx));
+                self.0.update(cx, |state, cx| state.insert(&text, cx));
             }
 
 
@@ -106,7 +97,7 @@ macro_rules! a_box {
 
             /// Select `range`, in bytes; an empty range puts the caret there.
             pub fn select(&self, range: std::ops::Range<usize>, cx: &mut App) {
-                self.0.update(cx, |state, cx| state.set_selected_range(range, cx));
+                self.0.update(cx, |state, cx| state.select(range, cx));
             }
 
             /// Its identity, to key what is kept per box.
@@ -124,7 +115,8 @@ macro_rules! a_box {
 
             /// Give it the keyboard.
             pub fn focus(&self, window: &mut Window, cx: &mut App) {
-                self.0.update(cx, |state, cx| state.focus(window, cx));
+                let focus = self.0.read(cx).focus_handle(cx);
+                window.focus(&focus, cx);
             }
 
             /// Its focus, for a part that asks whether the keyboard is in it.
@@ -138,9 +130,7 @@ macro_rules! a_box {
                 cx: &mut Context<T>,
                 heard: impl Fn(&mut T, &BoxEvent, &mut Context<T>) + 'static,
             ) -> Subscription {
-                cx.subscribe(&self.0, move |this, _, event: &InputEvent, cx| {
-                    heard(this, &BoxEvent::from(event), cx)
-                })
+                cx.subscribe(&self.0, move |this, _, event: &BoxEvent, cx| heard(this, event, cx))
             }
 
             /// [`Self::subscribe`], with the window it is drawn in.
@@ -150,27 +140,29 @@ macro_rules! a_box {
                 cx: &mut Context<T>,
                 heard: impl Fn(&mut T, &BoxEvent, &mut Window, &mut Context<T>) + 'static,
             ) -> Subscription {
-                cx.subscribe_in(&self.0, window, move |this, _, event: &InputEvent, window, cx| {
-                    heard(this, &BoxEvent::from(event), window, cx)
+                cx.subscribe_in(&self.0, window, move |this, _, event: &BoxEvent, window, cx| {
+                    heard(this, event, window, cx)
                 })
             }
         }
 
         impl $spec {
             /// What it says while empty.
-            pub fn placeholder(self, words: impl Into<SharedString>) -> Self {
-                Self(self.0.placeholder(words))
+            pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
+                self.0.placeholder = words.into();
+                self
             }
 
             /// What it holds to begin with.
-            pub fn default_value(self, text: impl Into<SharedString>) -> Self {
-                Self(self.0.default_value(text))
+            pub fn default_value(mut self, text: impl Into<SharedString>) -> Self {
+                self.0.set_default(&text.into());
+                self
             }
         }
 
         impl super::Typed for $name {
             fn typed(&self, cx: &App) -> super::Typing {
-                super::Typing(self.0.read(cx).text().clone())
+                super::Typing(super::Kept::Ours(self.0.read(cx).text.clone()))
             }
 
             fn observe<T: 'static>(
@@ -198,7 +190,7 @@ macro_rules! a_box {
 a_box!(
     /// A box of one line: a name, a search, a command.
     TextBox,
-    InputState,
+    Mode::Line,
     /// How a [`TextBox`] is set up.
     TextBoxSpec
 );
@@ -206,27 +198,40 @@ a_box!(
 a_box!(
     /// A field of several lines: a prompt, a description, a note.
     TextArea,
-    TextareaState,
+    Mode::Area {
+        grow: None,
+        submit_on_enter: false
+    },
     /// How a [`TextArea`] is set up.
     TextAreaSpec
 );
 
 impl TextBoxSpec {
     /// Its words drawn as dots: a token, a password.
-    pub fn masked(self, masked: bool) -> Self {
-        Self(self.0.masked(masked))
+    pub fn masked(mut self, masked: bool) -> Self {
+        self.0.masked = masked;
+        self
     }
 }
 
 impl TextAreaSpec {
     /// Growing with its text between `min` and `max` lines.
-    pub fn auto_grow(self, min: usize, max: usize) -> Self {
-        Self(self.0.auto_grow(min, max))
+    pub fn auto_grow(mut self, min: usize, max: usize) -> Self {
+        if let Mode::Area { grow, .. } = &mut self.0.mode {
+            *grow = Some((min, max));
+        }
+        self
     }
 
     /// Enter sends what it holds, Shift+Enter starts a new line.
-    pub fn submit_on_enter(self, on: bool) -> Self {
-        Self(self.0.submit_on_enter(on))
+    pub fn submit_on_enter(mut self, on: bool) -> Self {
+        if let Mode::Area {
+            submit_on_enter, ..
+        } = &mut self.0.mode
+        {
+            *submit_on_enter = on;
+        }
+        self
     }
 }
 
@@ -234,11 +239,7 @@ impl TextArea {
     /// Put the caret at `line` and `character`, both from zero.
     pub fn set_cursor(&self, line: u32, character: u32, window: &mut Window, cx: &mut App) {
         self.0.update(cx, |state, cx| {
-            state.set_cursor_position(
-                gpui_component::input::Position { line, character },
-                window,
-                cx,
-            )
+            state.set_cursor(line as usize, character as usize, window, cx)
         });
     }
 }
@@ -297,7 +298,7 @@ impl CodeBuffer {
 
 impl super::Typed for CodeBuffer {
     fn typed(&self, cx: &App) -> super::Typing {
-        super::Typing(self.0.read(cx).text().clone())
+        super::Typing(super::Kept::Library(self.0.read(cx).text().clone()))
     }
 
     fn observe<T: 'static>(
