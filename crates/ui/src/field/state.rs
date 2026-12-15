@@ -12,9 +12,11 @@
 mod code;
 pub(super) mod keys;
 mod pointer;
+mod search;
 
 pub(crate) use code::Code;
 pub(crate) use keys::bind_keys;
+pub(crate) use search::Find;
 
 use super::BoxEvent;
 use super::element::{FieldElement, Laid};
@@ -83,10 +85,6 @@ pub(crate) enum Mode {
         submit_on_enter: bool,
     },
     /// A file's code: Enter always breaks the line, carrying its indent.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the code editor holds one from its swap")
-    )]
     Code,
 }
 
@@ -113,10 +111,14 @@ pub(crate) struct FieldState {
     pub(super) read_only: bool,
     /// A file's code's highlighting, in a field of code.
     pub(super) code: Option<Code>,
+    /// Find and replace, in a field of code, once opened.
+    pub(super) search: Option<Find>,
     focus: FocusHandle,
     blink: Blink,
-    /// Asks the next layout to bring the caret into view.
+    /// Asks the next layout to bring the caret into view, or the offset
+    /// here in place of the caret.
     pub(super) reveal: bool,
+    pub(super) reveal_at: Option<usize>,
     /// How far a line has slid sideways.
     pub(super) scroll_x: Pixels,
     /// Where an area has scrolled.
@@ -173,9 +175,11 @@ impl FieldState {
             disabled: false,
             read_only: false,
             code: None,
+            search: None,
             focus,
             blink: Blink::default(),
             reveal: false,
+            reveal_at: None,
             scroll_x: px(0.),
             scroll: ScrollHandle::new(),
             laid: None,
@@ -617,17 +621,33 @@ impl Render for FieldState {
             Mode::Area { grow, .. } => grow,
             // Code scrolls both ways in a box of its own, filling its holder.
             Mode::Code => {
+                self.find_again(false, cx);
+                let band = self.search_band(cx);
                 let code = div()
                     .id("code")
                     .size_full()
                     .overflow_scroll()
                     .track_scroll(&self.scroll)
                     .child(super::code::CodeElement::new(cx.entity()));
-                return root
-                    .size_full()
+                let code = div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
                     .relative()
                     .child(code)
                     .child(crate::scrollbar(&self.scroll).both_ways());
+                return root
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .on_action(cx.listener(|this, _: &search::Search, window, cx| {
+                        this.open_search(false, window, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &search::Replace, window, cx| {
+                        this.open_search(true, window, cx)
+                    }))
+                    .children(band)
+                    .child(code);
             }
         };
         let element = FieldElement::new(cx.entity());

@@ -137,6 +137,12 @@ impl Field {
         self
     }
 
+    /// `end` after its words, before any clear mark.
+    pub(crate) fn end(mut self, end: impl IntoElement) -> Self {
+        self.end = Some(end.into_any_element());
+        self
+    }
+
     /// The key that reaches it, shown at its end.
     pub fn key_at_end(mut self, key: gpui::Keystroke) -> Self {
         self.end = Some(crate::key_cap(key).into_any_element());

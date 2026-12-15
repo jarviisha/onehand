@@ -101,6 +101,8 @@ icons! {
         Bot => "bot",
         Building2 => "building-2",
         Calendar => "calendar",
+        // Find's case toggle, as the code editor's search drew it.
+        CaseSensitive => "case-sensitive",
         Check => "check",
         ChevronDown => "chevron-down",
         ChevronLeft => "chevron-left",
@@ -214,6 +216,8 @@ icons! {
         // its nearest shapes are `redo`, which reads as stepping an edit
         // forward, and `loader-circle`, which already means running.
         RefreshCw => "refresh-cw",
+        // Find's replace toggle, as the code editor's search drew it.
+        Replace => "replace",
         // The Hosts entry in Settings' nav: a machine that is not this one.
         // The bundled set draws no machine of any kind; its nearest shapes are
         // `network`, which the Connections row beside it wears, and

@@ -54,7 +54,7 @@ gpui::actions!(
 #[action(namespace = field, no_json)]
 pub(crate) struct Enter {
     secondary: bool,
-    shift: bool,
+    pub(super) shift: bool,
 }
 
 /// The library's bindings for a box, on Linux and on macOS.
@@ -87,6 +87,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("secondary-z", Undo, at),
     ]);
     super::pointer::bind_keys(at, cx);
+    super::search::bind_keys(at, cx);
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([
         KeyBinding::new("ctrl-backspace", DeleteWordBack, at),

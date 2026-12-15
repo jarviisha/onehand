@@ -36,6 +36,9 @@ const HIGHEST: usize = 9_999_999;
 /// in view only one is.
 const MARGIN_ROWS: f32 = 3.;
 const FEW_ROWS: f32 = 24.;
+/// How grey the fill behind a match not current is: the selection's fill
+/// at this saturation.
+const MATCH_SATURATION: f32 = 0.1;
 /// A row longer than this, in bytes, is drawn uncoloured.
 const PLAIN_PAST: usize = 10_000;
 
@@ -367,14 +370,16 @@ impl Element for CodeElement {
         let mut origin = bounds.origin + point(PAD_LEFT + measure.gutter, PAD_TOP);
         let head = state.cursor();
         let head_row = rows.row_of(head);
+        let shown_at = state.reveal_at.unwrap_or(head);
         // The caret brought into view, rows kept clear above and below it and
         // room after it.
         let old = state.scroll.offset();
         let mut offset = old;
         if state.reveal && view.size.height > px(0.) {
-            let (start, line) = rows.line(head_row);
+            let shown_row = rows.row_of(shown_at);
+            let (start, line) = rows.line(shown_row);
             let x = line
-                .position_for_index(head - start, line_height)
+                .position_for_index(shown_at - start, line_height)
                 .unwrap_or_default()
                 .x;
             let shown = view.size.height;
@@ -383,7 +388,7 @@ impl Element for CodeElement {
                 false => line_height * MARGIN_ROWS,
             }
             .min(shown / 2.);
-            let top = origin.y + line_height * head_row as f32 - view.top();
+            let top = origin.y + line_height * shown_row as f32 - view.top();
             let bottom = top + line_height.min(shown);
             if top < margin {
                 offset.y += margin - top;
@@ -413,7 +418,9 @@ impl Element for CodeElement {
         let first = (rows_in_view(view.top()).floor() as usize).min(last);
         let p = cx.palette();
         let shown = state.text.row_start(first)..state.text.row_start(last + 1);
-        let styles = state.code_styles(shown, &p.syntax).unwrap_or_default();
+        let styles = state
+            .code_styles(shown.clone(), &p.syntax)
+            .unwrap_or_default();
         let row_top = |row: usize| origin.y + line_height * row as f32;
         let lines = (first..=last)
             .map(|row| {
@@ -463,10 +470,23 @@ impl Element for CodeElement {
         let laid = Laid::rows(origin, line_height, rows);
         let selection = state.selection.range.clone();
         let focused = state.focus_handle_ref().is_focused(window) && window.is_window_active();
-        let selection = match focused && !selection.is_empty() && state.marked.is_none() {
-            true => selection_quads(&laid, selection, first..last + 1, measure, p.selection),
-            false => Vec::new(),
+        let in_view = first..last + 1;
+        let mut quads = match (&state.search, window.is_window_active()) {
+            (Some(search), true) if search.open => {
+                match_quads(&laid, search, &shown, in_view.clone(), measure, p.selection)
+            }
+            _ => Vec::new(),
         };
+        if focused && !selection.is_empty() && state.marked.is_none() {
+            quads.extend(selection_quads(
+                &laid,
+                selection,
+                in_view,
+                measure,
+                p.selection,
+            ));
+        }
+        let selection = quads;
         let caret = state.caret_shown(window).then(|| {
             let at = laid.point_for(head);
             let tall = line_height * CARET_TALL;
@@ -482,6 +502,7 @@ impl Element for CodeElement {
                 state.scroll.set_offset(offset);
             }
             state.reveal = false;
+            state.reveal_at = None;
             state.laid = Some(laid);
         });
         Prepaint {
@@ -545,6 +566,40 @@ impl Element for CodeElement {
         });
         listen(&self.state, &prepaint.hitbox, window);
     }
+}
+
+/// The fill behind each match in `bytes` on rows `shown`: faint, and the
+/// current one in the selection's own fill over it.
+fn match_quads(
+    laid: &Laid,
+    search: &crate::field::state::Find,
+    bytes: &Range<usize>,
+    shown: Range<usize>,
+    measure: &Measure,
+    ink: Hsla,
+) -> Vec<PaintQuad> {
+    let mut faint = ink;
+    faint.s = MATCH_SATURATION;
+    let from = search
+        .matches
+        .partition_point(|found| found.end < bytes.start);
+    let mut quads = Vec::new();
+    for (ix, found) in search.matches.iter().enumerate().skip(from) {
+        if found.start > bytes.end {
+            break;
+        }
+        let current = ix == search.current;
+        for fill in std::iter::once(faint).chain(current.then_some(ink)) {
+            quads.extend(selection_quads(
+                laid,
+                found.clone(),
+                shown.clone(),
+                measure,
+                fill,
+            ));
+        }
+    }
+    quads
 }
 
 /// The fill behind `range` on rows `shown`: each row to its last
