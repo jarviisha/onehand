@@ -612,12 +612,25 @@ impl Render for FieldState {
             .key_context(super::INPUT_CONTEXT)
             .track_focus(&self.focus);
         let root = self.on_row_keys(self.on_keys(root, cx), cx);
-        let element = FieldElement::new(cx.entity());
         let grow = match self.mode {
-            Mode::Line => return root.child(element),
+            Mode::Line => return root.child(FieldElement::new(cx.entity())),
             Mode::Area { grow, .. } => grow,
-            Mode::Code => None,
+            // Code scrolls both ways in a box of its own, filling its holder.
+            Mode::Code => {
+                let code = div()
+                    .id("code")
+                    .size_full()
+                    .overflow_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(super::code::CodeElement::new(cx.entity()));
+                return root
+                    .size_full()
+                    .relative()
+                    .child(code)
+                    .child(crate::scrollbar(&self.scroll).both_ways());
+            }
         };
+        let element = FieldElement::new(cx.entity());
         // An area scrolls in a box of its own, at most its rows tall.
         let rows = div()
             .id("rows")

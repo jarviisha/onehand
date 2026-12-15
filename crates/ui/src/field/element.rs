@@ -20,14 +20,14 @@ use std::rc::Rc;
 
 /// How far the caret is kept from a line's right edge, and the room left
 /// after its last word.
-const RIGHT_ROOM: Pixels = px(10.);
+pub(super) const RIGHT_ROOM: Pixels = px(10.);
 /// How much shorter than the area its words wrap.
 const WRAP_SHORT: Pixels = px(10.);
 /// The caret's width, and its height against the line's.
-const CARET_W: Pixels = px(1.);
-const CARET_TALL: f32 = 0.85;
+pub(super) const CARET_W: Pixels = px(1.);
+pub(super) const CARET_TALL: f32 = 0.85;
 /// The line under a word an input method is composing.
-const UNDERLINE: Pixels = px(1.);
+pub(super) const UNDERLINE: Pixels = px(1.);
 /// What a hidden box draws for each character.
 const MASK: char = '\u{2022}';
 
@@ -43,9 +43,33 @@ pub(crate) struct Laid {
     masked: bool,
     len: usize,
     text: SharedString,
+    /// A field of code's rows, shaped as they are asked for, in place of
+    /// `lines`.
+    rows: Option<super::code::Rows>,
 }
 
 impl Laid {
+    /// A field of code's rows laid out from `origin`, one `line_height` each.
+    pub(super) fn rows(
+        origin: Point<Pixels>,
+        line_height: Pixels,
+        rows: super::code::Rows,
+    ) -> Self {
+        Self {
+            origin,
+            line_height,
+            lines: Vec::new(),
+            masked: false,
+            len: rows.len(),
+            text: SharedString::default(),
+            rows: Some(rows),
+        }
+    }
+
+    pub(super) fn code_rows(&self) -> Option<&super::code::Rows> {
+        self.rows.as_ref()
+    }
+
     pub(crate) fn line_height(&self) -> Pixels {
         self.line_height
     }
@@ -77,16 +101,39 @@ impl Laid {
         }
     }
 
-    fn line_of(&self, offset: usize) -> usize {
-        self.lines
+    /// The line holding `offset`: its first byte, its top and its shaping.
+    fn line_at(&self, offset: usize) -> (usize, Pixels, Rc<WrappedLine>) {
+        if let Some(rows) = &self.rows {
+            let row = rows.row_of(offset);
+            let (start, line) = rows.line(row);
+            return (start, self.line_height * row as f32, line);
+        }
+        let ix = self
+            .lines
             .iter()
             .rposition(|(start, ..)| *start <= offset)
-            .unwrap_or(0)
+            .unwrap_or(0);
+        self.lines[ix].clone()
+    }
+
+    /// The line at `y` below the first row's top, the last below them all.
+    fn line_under(&self, y: Pixels) -> (usize, Pixels, Rc<WrappedLine>) {
+        if let Some(rows) = &self.rows {
+            let row = ((y / self.line_height).floor().max(0.) as usize).min(rows.count() - 1);
+            let (start, line) = rows.line(row);
+            return (start, self.line_height * row as f32, line);
+        }
+        let ix = self
+            .lines
+            .iter()
+            .rposition(|(_, top, _)| *top <= y)
+            .unwrap_or(0);
+        self.lines[ix].clone()
     }
 
     /// The top left of the caret's place at `offset`, in the window.
     pub(crate) fn point_for(&self, offset: usize) -> Point<Pixels> {
-        let (start, top, line) = &self.lines[self.line_of(offset)];
+        let (start, top, line) = &self.line_at(offset);
         let drawn = self.drawn(*start, offset).min(line.len());
         let at = line
             .position_for_index(drawn, self.line_height)
@@ -101,12 +148,7 @@ impl Laid {
         if at.y < px(0.) {
             return 0;
         }
-        let ix = self
-            .lines
-            .iter()
-            .rposition(|(_, top, _)| *top <= at.y)
-            .unwrap_or(0);
-        let (start, top, line) = &self.lines[ix];
+        let (start, top, line) = &self.line_under(at.y);
         // Below the last row, on it.
         let bottom = (line.size(self.line_height).height - self.line_height / 2.).max(px(0.));
         let local = point(at.x.max(px(0.)), (at.y - *top).min(bottom));
@@ -490,6 +532,7 @@ impl Element for FieldElement {
                 true => state.text.to_string().into(),
                 false => SharedString::default(),
             },
+            rows: None,
         };
         let mut top = px(0.);
         for (start, line) in words.lines(wrap, window) {
@@ -609,36 +652,34 @@ impl Element for FieldElement {
                 window.paint_quad(caret);
             }
         });
-        self.listen(&prepaint.hitbox, window);
+        listen(&self.state, &prepaint.hitbox, window);
     }
 }
 
-impl FieldElement {
-    /// The pointer: a press in the box, a drag anywhere while it is held.
-    fn listen(&self, hitbox: &Hitbox, window: &mut Window) {
-        let state = self.state.clone();
-        let hitbox = hitbox.clone();
-        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase.bubble() && hitbox.is_hovered(window) {
-                state.update(cx, |state, cx| {
-                    state.took_press = true;
-                    state.press(event, window, cx)
-                });
-            }
-        });
-        let state = self.state.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-            if phase.bubble() && event.pressed_button == Some(MouseButton::Left) {
-                state.update(cx, |state, cx| state.drag(event.position, cx));
-            }
-        });
-        let state = self.state.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-            if phase.bubble() && event.button == MouseButton::Left {
-                state.update(cx, |state, _| state.release());
-            }
-        });
-    }
+/// The pointer: a press in the box, a drag anywhere while it is held.
+pub(super) fn listen(state: &Entity<FieldState>, hitbox: &Hitbox, window: &mut Window) {
+    let pressed = state.clone();
+    let hitbox = hitbox.clone();
+    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+        if phase.bubble() && hitbox.is_hovered(window) {
+            pressed.update(cx, |state, cx| {
+                state.took_press = true;
+                state.press(event, window, cx)
+            });
+        }
+    });
+    let dragged = state.clone();
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+        if phase.bubble() && event.pressed_button == Some(MouseButton::Left) {
+            dragged.update(cx, |state, cx| state.drag(event.position, cx));
+        }
+    });
+    let released = state.clone();
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+        if phase.bubble() && event.button == MouseButton::Left {
+            released.update(cx, |state, _| state.release());
+        }
+    });
 }
 
 /// The fill behind `range`, row by row: a row the selection runs on past

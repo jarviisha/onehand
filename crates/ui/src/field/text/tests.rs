@@ -65,6 +65,18 @@ fn lines_end_at_a_line_feed() {
 }
 
 #[test]
+fn rows_are_counted_at_a_line_feed_alone() {
+    // The rope breaks no line at a lone `\r`, a form feed or a Unicode
+    // separator: built with its line features on, these fail.
+    let text = Text::new("a\rb\u{c}c\u{2028}d\u{85}e\r\nf\n");
+    assert_eq!(text.rows(), 3);
+    assert_eq!(text.row_of(0), 0);
+    assert_eq!(text.row_start(1), text.len() - 2);
+    assert_eq!(text.row_of(text.len()), 2);
+    assert_eq!(text.row_start(9), text.len());
+}
+
+#[test]
 fn a_line_and_a_character_count_chars() {
     let text = Text::new("ab\nViệt nam\nx");
     // Line 1, four chars in: after "Việt" (ệ is three bytes).

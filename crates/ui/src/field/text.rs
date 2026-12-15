@@ -190,6 +190,22 @@ impl Text {
         self.line_start(offset)..self.line_end(offset)
     }
 
+    /// How many lines it holds: one more than its `\n`s. The rope counts
+    /// them, built to break lines at `\n` alone.
+    pub(crate) fn rows(&self) -> usize {
+        self.rope.len_lines()
+    }
+
+    /// The line `offset` is on, from zero.
+    pub(crate) fn row_of(&self, offset: usize) -> usize {
+        self.rope.byte_to_line(offset.min(self.len()))
+    }
+
+    /// Where line `row` starts, held inside the text.
+    pub(crate) fn row_start(&self, row: usize) -> usize {
+        self.rope.line_to_byte(row.min(self.rows()))
+    }
+
     /// The offset `chars` characters into line `line` (both from zero),
     /// held inside the text and the line.
     pub(crate) fn offset_of(&self, line: usize, chars: usize) -> usize {

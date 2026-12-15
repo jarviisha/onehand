@@ -1,6 +1,7 @@
 //! The text fields every crate draws, and a setting stacked over its field.
 
 mod boxes;
+mod code;
 mod element;
 mod frame;
 mod history;
