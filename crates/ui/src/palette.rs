@@ -11,10 +11,12 @@ use gpui_component::{Theme, ThemeMode};
 
 mod mix;
 mod setup;
+mod syntax;
 
 pub(crate) use mix::Mix;
 
 pub use setup::{composer_lift, hue_ink, inset, install, raised};
+pub use syntax::Syntax;
 
 /// The slots of the palette in force, by the names the parts read them by.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +90,10 @@ pub struct Palette {
     /// A scrollbar's thumb at rest, and under the pointer or dragged.
     pub scrollbar_thumb: Hsla,
     pub scrollbar_thumb_hover: Hsla,
+    /// The band behind the code editor's line with the caret.
+    pub code_active_line: Hsla,
+    /// How code is coloured.
+    pub syntax: Syntax,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -167,6 +173,12 @@ impl Palette {
             link_hover: theme.link_hover,
             scrollbar_thumb: theme.scrollbar_thumb,
             scrollbar_thumb_hover: theme.scrollbar_thumb_hover,
+            code_active_line: theme
+                .highlight_theme
+                .style
+                .editor_active_line
+                .expect("the library's theme sets the active line"),
+            syntax: Syntax::of(&theme.highlight_theme.style.syntax),
             radius: theme.radius,
             radius_lg: theme.radius_lg,
             font_family: theme.font_family.clone(),

@@ -24,7 +24,7 @@
 //! so it is repaired once rather than at every call site: see [`crate::status_ink`].
 
 use super::{Mix as _, Paint as _};
-use super::{Mode, Palette, Palettes};
+use super::{Mode, Palette, Palettes, Syntax};
 use gpui::{App, Hsla, SharedString};
 use gpui_component::{Theme, ThemeConfigColors, ThemeRegistry};
 use std::rc::Rc;
@@ -149,6 +149,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
                 dark,
                 $($slot: hex(if dark { $dark } else { $light }),)*
                 $($hue: if dark { $hue_dark } else { $hue_light },)*
+                syntax: syntax(dark),
                 radius: gpui::px(CONTROL_CORNER as f32),
                 radius_lg: gpui::px(CONTAINER_CORNER as f32),
                 font_family: SharedString::from(ui_family.to_string()),
@@ -210,6 +211,8 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         // What a dialog dims the window with, and nothing at all.
         overlay: "#00000033", "#0000000d";
         transparent: "#00000000", "#00000000";
+        // The band behind the code editor's line with the caret.
+        code_active_line: "#171717", "#f5f5f5";
     } {
         ring: hsl(0., 0., 45.1), hsl(0., 0., 63.9);
         info: hsl(187.9, 85.7, 53.3), hsl(188.7, 94.5, 42.7);
@@ -233,6 +236,52 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         yellow_light: hsl(50.4, 97.8, 63.5), hsl(47.9, 95.8, 53.1);
     }}
 }
+
+/// How code is coloured, each captured name's ink on the dark page, then on
+/// the light one: blues for words of the language, greens for strings, a
+/// gold or red for constants, the comments muted by night and a clear blue by
+/// day. A title in highlighted Markdown is semibold by night.
+fn syntax(dark: bool) -> Syntax {
+    macro_rules! inks {
+        ($($slot:ident: $dark:literal, $light:literal;)*) => {
+            Syntax {
+                $($slot: Some(hex(if dark { $dark } else { $light })),)*
+                // A variable keeps the plain ink by night.
+                variable: (!dark).then(|| hex(VARIABLE_BY_DAY)),
+                title_weight: dark.then_some(gpui::FontWeight::SEMIBOLD),
+            }
+        };
+    }
+    inks! {
+        attribute: "#7faef9", "#957931";
+        boolean: "#cc9e00", "#c5060b";
+        comment: "#9d9d9d", "#007fff";
+        comment_doc: "#9d9d9d", "#007fff";
+        constant: "#cc9e00", "#c5060b";
+        constructor: "#cba6f7", "#0433ff";
+        embedded: "#caccca", "#333333";
+        function: "#b3c5f3", "#0000a2";
+        keyword: "#87b1f6", "#0433ff";
+        link_text: "#419cff", "#0000a2";
+        link_uri: "#7faef9", "#6a7293";
+        number: "#cc9e00", "#0433ff";
+        property: "#bcc4e0", "#333333";
+        string: "#a3e09f", "#036a07";
+        string_escape: "#68dc7c", "#036a07";
+        string_regex: "#68dc7c", "#036a07";
+        string_special: "#a3e09f", "#d21f07";
+        string_special_symbol: "#a3e09f", "#d21f07";
+        tag: "#419cff", "#0433ff";
+        text_code_span: "#a3e09f", "#6f42c1";
+        text_literal: "#a3e09f", "#6f42c1";
+        title: "#cc9e00", "#0433ff";
+        type_: "#cba6f7", "#6f42c1";
+        variable_special: "#419cff", "#c5060b";
+    }
+}
+
+/// A variable's ink on the light page.
+const VARIABLE_BY_DAY: &str = "#333333";
 
 /// The palette of one mode, in no family, for a test to measure.
 #[cfg(test)]

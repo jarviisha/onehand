@@ -56,3 +56,70 @@ fn installing_keeps_the_mode(cx: &mut TestAppContext) {
         assert_eq!(cx.palette(), projected(cx));
     });
 }
+
+/// Every name a query can capture is drawn as the library's theme draws it,
+/// faces included, in both modes, a dotted name falling back as it does.
+#[gpui::test]
+fn code_is_coloured_as_the_library_colours_it(cx: &mut TestAppContext) {
+    const NAMES: [&str; 41] = [
+        "attribute",
+        "boolean",
+        "comment",
+        "comment.doc",
+        "constant",
+        "constructor",
+        "embedded",
+        "emphasis",
+        "emphasis.strong",
+        "enum",
+        "function",
+        "hint",
+        "keyword",
+        "label",
+        "link_text",
+        "link_uri",
+        "number",
+        "operator",
+        "predictive",
+        "preproc",
+        "primary",
+        "property",
+        "punctuation",
+        "punctuation.bracket",
+        "punctuation.delimiter",
+        "punctuation.list_marker",
+        "punctuation.special",
+        "string",
+        "string.escape",
+        "string.regex",
+        "string.special",
+        "string.special.symbol",
+        "tag",
+        "tag.doctype",
+        "text.code.span",
+        "text.literal",
+        "title",
+        "type",
+        "variable",
+        "variable.special",
+        "variant",
+    ];
+    let fallbacks = [
+        "function.method.builtin",
+        "keyword.modifier",
+        "string.special.url",
+        "nothing.at.all",
+        "",
+    ];
+    cx.update(|cx| {
+        crate::init(cx);
+        for mode in [Mode::Dark, Mode::Light] {
+            set_mode(mode, None, cx);
+            let ours = cx.palette().syntax;
+            let theirs = &gpui_component::Theme::global(cx).highlight_theme;
+            for name in NAMES.iter().chain(&fallbacks) {
+                assert_eq!(ours.style(name), theirs.style(name), "{mode:?} {name}");
+            }
+        }
+    });
+}

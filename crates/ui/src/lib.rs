@@ -100,8 +100,8 @@ pub use overlay::{
 pub use overlay::{add_root_window, toasts_shown};
 pub use page::{page_head, page_search, page_top, surface_title};
 pub use palette::{
-    Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,
-    set_mode, set_mono_family,
+    Mode, Paint, Palette, Syntax, composer_lift, hue_ink, inset, install, paint_code_gutter,
+    raised, set_mode, set_mono_family,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use parts::OnLanded;
