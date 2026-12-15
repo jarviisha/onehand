@@ -436,7 +436,7 @@ fn rows(
                     let entry = entry.clone();
                     move |_, window, cx: &mut App| click(&entry, window, cx)
                 })
-                // Only on an offloaded root; the library opens no menu for
+                // Only on an offloaded root; no menu opens for
                 // an empty list.
                 .context_menu({
                     let (send, path) = (send.clone(), entry.path.clone());

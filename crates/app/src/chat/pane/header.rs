@@ -216,7 +216,7 @@ impl ChatPane {
     /// never reports background work shows no button at all.
     ///
     /// **Each row *is* its Stop.** A menu row is one press target and the
-    /// library's menu walks rows, not controls inside them, so a Stop button
+    /// menu walks rows, not controls inside them, so a Stop button
     /// nested in a row would be out of the keyboard's reach. The row says
     /// *Stop* at its end and is named `Stop <name>` for assistive technology.
     /// It asks the adapter to stop that one item and never cancels the turn;

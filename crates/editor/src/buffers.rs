@@ -153,8 +153,7 @@ pub(crate) fn file_bar(
         .open(picking)
         .on_open_change(on_pick)
         .p_0()
-        // A container's corner over the library's, which draws a popover at
-        // a control's.
+        // A container's corner over the popover's own, a control's.
         .rounded(cx.palette().radius_lg)
         .w(TREE_DROPDOWN_W)
     });

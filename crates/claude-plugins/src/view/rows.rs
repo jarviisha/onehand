@@ -237,7 +237,7 @@ impl PluginsView {
             .child(origin)
             .children(chips)
             // Refused while another change runs, as the ••• is: an empty
-            // menu is one the library does not open.
+            // menu is one that does not open.
             .context_menu(move |menu, window, cx| match busy {
                 true => menu,
                 false => context(menu, window, cx),

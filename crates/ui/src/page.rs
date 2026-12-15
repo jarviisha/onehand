@@ -16,7 +16,7 @@ use gpui::{
 
 /// The words of a title at the top of a surface, at the size and the weight
 /// such a title takes: a page's in its head, and the title of a surface whose
-/// frame the library draws (an alert, a sheet), over the library's own
+/// frame the dialog layer draws (an alert, a sheet), over that layer's own
 /// lettering of it.
 pub fn surface_title(words: impl Into<SharedString>) -> Div {
     div()

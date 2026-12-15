@@ -230,8 +230,8 @@ impl Render for Shell {
             .child(self.title_bar(window, cx))
             .child(body);
 
-        // The library's own sheet, dialog and toast layers are mounted by
-        // `Root` itself, beside this view rather than inside it; all the shell
+        // The sheet, dialog and toast layers are mounted by the window's
+        // root, beside this view rather than inside it; all the shell
         // needs is whether one of them is up.
         let layered = self.dialog_up() || window.has_sheet(cx) || window.has_dialog(cx);
         let tooltip_guard = crate::controls::tooltip_guard(layered, window, cx);
@@ -241,8 +241,8 @@ impl Render for Shell {
             .relative()
             .child(frame)
             .child(tooltip_guard)
-            // The backdrop under the shell's own dialogs. The library dims
-            // the window only under a dialog it opened itself, and these are
+            // The backdrop under the shell's own dialogs. The dialog layer
+            // dims the window only under a dialog it opened itself, and these are
             // mounted here instead, so without this they stand on the app's
             // own surface and read as part of the page behind them.
             .children(self.dialog_up().then(|| {
@@ -338,8 +338,8 @@ impl Render for Shell {
 ///
 /// A key held on a command latches it until released (`held_commands`), and
 /// the release has to reach the shell wherever focus went in between: a
-/// confirm the command opened takes focus into the library's dialog layer,
-/// which `Root` mounts beside the shell rather than inside it, so a listener
+/// confirm the command opened takes focus into the dialog layer, which the
+/// window's root mounts beside the shell rather than inside it, so a listener
 /// anywhere in the shell's own tree never hears the release and the same key
 /// does nothing until pressed again. Wrapped around the whole root surface,
 /// the listener is on every path a key event takes.
