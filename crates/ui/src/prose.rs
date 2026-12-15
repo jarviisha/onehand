@@ -12,6 +12,11 @@ use gpui_component::text::{TextView, TextViewState, TextViewStyle};
     expect(dead_code, reason = "drawn from once the view is ours")
 )]
 mod doc;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn from once the view is ours")
+)]
+mod state;
 
 /// Markdown parsed once and kept, for a view that draws the same text on
 /// every frame.
