@@ -6,14 +6,20 @@
 //! contracts the library's boxes kept.
 
 mod keys;
+mod pointer;
+
+#[cfg(test)]
+pub(crate) use keys::bind_keys;
 
 use super::BoxEvent;
+use super::element::{FieldElement, Laid};
 use super::history::{History, Intent};
 use super::text::{Text, one_line};
 use gpui::{
     App, Context, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Subscription,
-    UTF16Selection, Window, div,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, UTF16Selection,
+    Window, div, px,
 };
 use std::ops::Range;
 use std::time::Duration;
@@ -96,6 +102,17 @@ pub(crate) struct FieldState {
     blink: Blink,
     /// Asks the next layout to bring the caret into view.
     pub(super) reveal: bool,
+    /// How far a line has slid sideways.
+    pub(super) scroll_x: Pixels,
+    /// Where an area has scrolled.
+    pub(super) scroll: ScrollHandle,
+    /// The words as last drawn.
+    pub(super) laid: Option<Laid>,
+    /// A press held, and the word a double-click took.
+    selecting: bool,
+    drag_word: Option<Range<usize>>,
+    /// The x the keys moving by row keep to.
+    column: Option<Pixels>,
     _watch: [Subscription; 2],
 }
 
@@ -138,12 +155,30 @@ impl FieldState {
             focus,
             blink: Blink::default(),
             reveal: false,
+            scroll_x: px(0.),
+            scroll: ScrollHandle::new(),
+            laid: None,
+            selecting: false,
+            drag_word: None,
+            column: None,
             _watch: watch,
         }
     }
 
     fn line(&self) -> bool {
         self.mode == Mode::Line
+    }
+
+    /// The fewest rows an area shows; none for a line.
+    pub(crate) fn area_rows(&self) -> Option<usize> {
+        match self.mode {
+            Mode::Line => None,
+            Mode::Area { grow, .. } => Some(grow.map_or(1, |(min, _)| min)),
+        }
+    }
+
+    pub(crate) fn focus_handle_ref(&self) -> &FocusHandle {
+        &self.focus
     }
 
     /// `text` as this box holds text: one line keeps no line ends.
@@ -229,6 +264,7 @@ impl FieldState {
     pub(super) fn move_selection(&mut self, selection: Selection, cx: &mut Context<Self>) {
         self.history.boundary();
         self.selection = selection;
+        self.column = None;
         self.reveal = true;
         self.blink_hold(cx);
         cx.notify();
@@ -501,32 +537,46 @@ impl FieldState {
     /// is laid out, nowhere.
     fn range_bounds(
         &self,
-        _range: Range<usize>,
-        _bounds: gpui::Bounds<gpui::Pixels>,
-        _window: &mut Window,
+        range: Range<usize>,
+        _: gpui::Bounds<gpui::Pixels>,
+        _: &mut Window,
     ) -> Option<gpui::Bounds<gpui::Pixels>> {
-        // ponytail: none until the element lays the box out (the next step).
-        None
+        Some(self.laid.as_ref()?.bounds_for(range))
     }
 
     /// The offset under `point`; until the box is laid out, none.
-    fn index_for_point(&self, _point: gpui::Point<gpui::Pixels>) -> Option<usize> {
-        // ponytail: none until the element lays the box out (the next step).
-        None
+    fn index_for_point(&self, point: gpui::Point<gpui::Pixels>) -> Option<usize> {
+        Some(self.laid.as_ref()?.index_for(point))
     }
 }
 
 impl Render for FieldState {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let root = div()
             .key_context(super::INPUT_CONTEXT)
             .track_focus(&self.focus);
-        // ponytail: plain words until the element draws the box (the next step).
-        let words = match self.text.len() {
-            0 => self.placeholder.clone(),
-            _ => self.value(),
+        let root = self.on_row_keys(self.on_keys(root, cx), cx);
+        let element = FieldElement::new(cx.entity());
+        let Mode::Area { grow, .. } = self.mode else {
+            return root.child(element);
         };
-        self.on_keys(root, cx).child(words)
+        // An area scrolls in a box of its own, at most its rows tall.
+        let rows = div()
+            .id("rows")
+            .w_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .child(element);
+        // A growing area is as tall as its rows up to its most; another
+        // fills what its holder gives it.
+        let (root, rows) = match grow {
+            Some((_, most)) => (root, rows.max_h(window.line_height() * most as f32)),
+            None => (root.size_full(), rows.h_full()),
+        };
+        root.w_full()
+            .relative()
+            .child(rows)
+            .child(crate::scrollbar(&self.scroll))
     }
 }
 

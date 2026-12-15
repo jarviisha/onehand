@@ -62,6 +62,8 @@ pub struct Palette {
     /// The word on the primary fill.
     pub primary_foreground: Hsla,
     pub caret: Hsla,
+    /// The fill behind selected words in a field.
+    pub selection: Hsla,
     pub popover_foreground: Hsla,
     pub cyan: Hsla,
     pub yellow: Hsla,
@@ -146,6 +148,7 @@ impl Palette {
             primary: theme.primary,
             primary_foreground: theme.primary_foreground,
             caret: theme.caret,
+            selection: theme.selection,
             popover_foreground: theme.popover_foreground,
             cyan: theme.cyan,
             yellow: theme.yellow,

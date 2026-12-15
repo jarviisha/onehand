@@ -86,6 +86,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("secondary-v", Paste, at),
         KeyBinding::new("secondary-z", Undo, at),
     ]);
+    super::pointer::bind_keys(at, cx);
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([
         KeyBinding::new("ctrl-backspace", DeleteWordBack, at),

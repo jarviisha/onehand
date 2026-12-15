@@ -205,6 +205,8 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         // A scrollbar's thumb at rest, and under the pointer or dragged.
         scrollbar_thumb: "#79797966", "#64646466";
         scrollbar_thumb_hover: "#646464b3", "#646464b3";
+        // Behind the words selected in a field.
+        selection: "#1c4dd84c", "#54a0fc4c";
         // What a dialog dims the window with, and nothing at all.
         overlay: "#00000033", "#0000000d";
         transparent: "#00000000", "#00000000";
@@ -327,6 +329,7 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     colors.scrollbar_thumb = ink(p.scrollbar_thumb);
     colors.scrollbar_thumb_hover = ink(p.scrollbar_thumb_hover);
     colors.caret = ink(p.caret);
+    colors.selection = ink(p.selection);
     colors.link = ink(p.link);
     colors.link_active = ink(p.link);
     colors.muted_foreground = ink(p.muted_foreground);

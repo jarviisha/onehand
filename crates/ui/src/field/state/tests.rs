@@ -56,7 +56,7 @@ struct Rig<'a> {
 fn rig(cx: &mut TestAppContext, mode: Mode) -> Rig<'_> {
     cx.update(|cx| {
         crate::init(cx);
-        super::keys::bind_keys(cx);
+        super::bind_keys(cx);
     });
     let heard = Rc::new(RefCell::new(Heard::default()));
     let (holder, cx) = cx.add_window_view({
