@@ -38,6 +38,11 @@ impl Text {
         self.revision
     }
 
+    /// Whether it holds the same words as `other`.
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        self.rope == other.rope
+    }
+
     /// `offset` moved back onto a character's boundary, inside the text.
     pub(crate) fn clip(&self, offset: usize) -> usize {
         let offset = offset.min(self.len());

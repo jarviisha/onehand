@@ -3,6 +3,11 @@
 mod boxes;
 #[cfg_attr(
     not(test),
+    expect(dead_code, reason = "the field state keeps it, in the next step")
+)]
+mod history;
+#[cfg_attr(
+    not(test),
     expect(dead_code, reason = "the field state reads it, in the next step")
 )]
 mod text;
