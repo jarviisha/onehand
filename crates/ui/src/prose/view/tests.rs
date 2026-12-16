@@ -27,7 +27,8 @@ impl Render for Pair {
         window.set_rem_size(self.rem);
         let mut theirs = gpui_component::text::TextView::markdown("theirs", self.text.clone())
             .code_block_actions(|_, _, _| gpui::Empty);
-        let mut ours = View::new(Arc::new(Doc::parse(&self.text).unwrap()), None);
+        let mut ours = View::new(Arc::new(Doc::parse(&self.text).unwrap()), None)
+            .code_actions(Arc::new(|_, _, _| gpui::Empty.into_any_element()));
         if let Some(style) = &self.style {
             theirs = theirs.style(style.library());
             ours = ours.style(style.clone());
@@ -105,11 +106,13 @@ const SAMPLES: &[&str] = &[
     "- one\n- two with words enough to wrap past the edge of this narrow box\n  - nested\n    - deeper\n      - deepest\n        - past the last bullet\n- three\n\n1. first\n2. second\n   1. lettered\n      1. small letter\n\n7. from seven\n8. eight\n\n0. from zero\n",
     "- [ ] open task\n- [x] done task with words enough to wrap past the edge of the box\n  - nested under a task\n- plain\n\n* spread item\n\n* another\n\n  A second paragraph in it.\n\n  > quoted in it\n\n  Then a paragraph after the quote.\n",
     "- # Heading item\n- > quote item\n- ---\n\nText.\n\n---\n\n---\n\n## After rules\n\n---\n\nEnd.\n",
+    "```rust\nfn main() {\n    println!(\"a line long enough to wrap past the right edge of this box\");\n}\n```\n\n```\nno language\n```\n\n    indented code\n\n$$\nx^2\n$$\n\n```\n```\n\n- item\n\n  ```json\n  {\"in\": \"a list\"}\n  ```\n\nEnd.\n",
     "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
 ];
 
 /// Paragraphs and headings, inline code among their words or not, quotes,
-/// lists, tasks and rules stand where the library's view stands them:
+/// lists, tasks, rules and code blocks stand where the library's view
+/// stands them, the chat's code block style among the styles:
 /// every block's bottom, at two rems, both palettes, a document's headings
 /// and the body's, a caller's text size.
 #[gpui::test]
@@ -119,6 +122,18 @@ fn blocks_land_where_the_librarys_land(cx: &mut TestAppContext) {
         None,
         Some(MarkdownStyle::unedged()),
         Some(MarkdownStyle::document(px(16.)).paragraph_gap(rems(0.5))),
+        Some(
+            MarkdownStyle::document(px(16.)).code_block(
+                gpui::StyleRefinement::default()
+                    .max_h(rems(21.))
+                    .overflow_hidden()
+                    .p(rems(0.75))
+                    .rounded(px(8.))
+                    .border_0()
+                    .text_size(rems(0.75))
+                    .line_height(gpui::relative(1.6)),
+            ),
+        ),
     ];
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
         cx.update(|cx| crate::set_mode(mode, None, cx));
@@ -255,7 +270,7 @@ fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContex
     }
 }
 
-/// Quotes and lists step their words in as the library's do: at widths a
+/// Quotes, lists and code blocks step their words in as the library's do: at widths a
 /// pixel or so apart, every line breaks where the library's breaks, so the
 /// inset, the mark column, its gap and a task's box are the library's.
 #[gpui::test]
@@ -265,7 +280,8 @@ fn nested_words_wrap_where_the_librarys_do(cx: &mut TestAppContext) {
         - An item of words that wrap, again and again, as the box narrows.\n  \
         - A nested item of words that wrap again as the box narrows.\n\n\
         1. A numbered item of words that wrap again as the box narrows.\n\n\
-        - [x] A done task of words that wrap again as the box narrows.\n";
+        - [x] A done task of words that wrap again as the box narrows.\n\n\
+        ```\nA line of code that wraps, again and again, as the box narrows.\n```\n";
     for rem in [px(16.), px(20.)] {
         for width in (160..400).step_by(3) {
             let width = px(width as f32);
@@ -293,4 +309,69 @@ fn list_marks_are_the_librarys() {
     assert_eq!(list_mark(1, Some(3), true, 2), "d.");
     let bullets: Vec<String> = (0..7).map(|d| list_mark(0, None, false, d)).collect();
     assert_eq!(bullets, ["•", "◦", "▪", "‣", "⁃", "⁃", "⁃"]);
+}
+
+/// Each code block the corner was asked for: its code and its language.
+type Asked = Arc<std::sync::Mutex<Vec<(String, Option<String>)>>>;
+
+struct Cornered(Asked);
+
+impl Render for Cornered {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let seen = self.0.clone();
+        let doc = Arc::new(Doc::parse("```rust\nfn x() {}\n```\n\n```\nplain\n```\n").unwrap());
+        div().child(
+            View::new(doc, None).code_actions(Arc::new(move |block, _, _| {
+                seen.lock().unwrap().push((
+                    block.code.to_string(),
+                    block.lang.as_ref().map(|lang| lang.to_string()),
+                ));
+                div().into_any_element()
+            })),
+        )
+    }
+}
+
+/// Each code block's corner is asked for with its code and the language it
+/// names, so a caller can put its own controls there.
+#[gpui::test]
+fn a_code_block_hands_its_corner_its_code_and_language(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (_, vcx) = cx.add_window_view({
+        let seen = seen.clone();
+        |_, _| Cornered(seen)
+    });
+    vcx.run_until_parked();
+    let seen = seen.lock().unwrap();
+    assert!(
+        seen.contains(&("fn x() {}".to_string(), Some("rust".to_string()))),
+        "{seen:?}"
+    );
+    assert!(seen.contains(&("plain".to_string(), None)), "{seen:?}");
+}
+
+/// A block's colours are the highlighter's for its language, read once and
+/// kept while its text, language and palette stay; a block naming no
+/// language is plain.
+#[gpui::test]
+fn a_code_blocks_colours_are_read_once(cx: &mut TestAppContext) {
+    use crate::Paint as _;
+    cx.update(crate::init);
+    cx.update(|cx| {
+        let syntax = cx.palette().syntax;
+        let code = "fn x() { let y = 1; }";
+        let first = super::code::coloured(Some("rust"), code, &syntax, false);
+        assert_eq!(*first, crate::highlight::highlight("rust", code, &syntax));
+        assert!(!first.is_empty());
+        assert!(std::rc::Rc::ptr_eq(
+            &first,
+            &super::code::coloured(Some("rust"), code, &syntax, false)
+        ));
+        assert!(!std::rc::Rc::ptr_eq(
+            &first,
+            &super::code::coloured(Some("rust"), code, &syntax, true)
+        ));
+        assert!(super::code::coloured(None, code, &syntax, false).is_empty());
+    });
 }

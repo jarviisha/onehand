@@ -8,6 +8,7 @@ use super::{
     style::MarkdownStyle,
 };
 use crate::Paint as _;
+pub(crate) use code::CodeActions;
 use gpui::{
     AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Pixels, Refineable as _,
     Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
@@ -133,6 +134,7 @@ pub(crate) struct View {
     style: MarkdownStyle,
     outer: StyleRefinement,
     on_link: Option<OnLink>,
+    code_actions: Option<CodeActions>,
     selectable: bool,
 }
 
@@ -144,8 +146,14 @@ impl View {
             style: MarkdownStyle::default(),
             outer: StyleRefinement::default(),
             on_link: None,
+            code_actions: None,
             selectable: true,
         }
+    }
+
+    pub(crate) fn code_actions(mut self, actions: CodeActions) -> Self {
+        self.code_actions = Some(actions);
+        self
     }
 
     pub(crate) fn style(mut self, style: MarkdownStyle) -> Self {
@@ -182,6 +190,12 @@ struct Frame<'a> {
     selectable: bool,
     /// Inline code's fill is rounded at half the palette's corner.
     code_radius: Pixels,
+    /// A code block's fill, its corner, its colours and the corner's caller.
+    code_fill: gpui::Hsla,
+    corner: Pixels,
+    syntax: crate::palette::Syntax,
+    dark: bool,
+    code_actions: Option<CodeActions>,
 }
 
 impl Frame<'_> {
@@ -255,7 +269,8 @@ impl Frame<'_> {
                 .into_any_element(),
             Kind::Rule => self.rule(at),
             // Drawn by the steps still to come.
-            Kind::Code { .. } | Kind::Table { .. } => div().into_any_element(),
+            Kind::Code { code, lang } => self.code(block, code, lang.as_deref(), at),
+            Kind::Table { .. } => div().into_any_element(),
             Kind::Definition | Kind::Unknown => div().into_any_element(),
         }
     }
@@ -496,6 +511,11 @@ impl RenderOnce for View {
                     on_link: self.on_link.clone(),
                     selectable: self.selectable,
                     code_radius: palette.radius / 2.,
+                    code_fill: palette.muted,
+                    corner: palette.radius,
+                    syntax: palette.syntax.clone(),
+                    dark: palette.dark,
+                    code_actions: self.code_actions.clone(),
                 };
                 let blocks = &self.doc.blocks;
                 div()
@@ -510,5 +530,6 @@ impl RenderOnce for View {
     }
 }
 
+mod code;
 #[cfg(test)]
 mod tests;
