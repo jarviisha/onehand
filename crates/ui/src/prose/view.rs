@@ -629,7 +629,12 @@ impl RenderOnce for View {
                                 .child(
                                     gpui::list(scroll.list.clone(), move |ix, _, _| {
                                         let blocks = &frame.doc.blocks;
-                                        frame.block(&blocks[ix], At::of(blocks, ix, 0, false))
+                                        crate::selection::window::Block {
+                                            ix,
+                                            child: frame
+                                                .block(&blocks[ix], At::of(blocks, ix, 0, false)),
+                                        }
+                                        .into_any_element()
                                     })
                                     .size_full(),
                                 )
@@ -665,6 +670,17 @@ impl RenderOnce for View {
                     .as_ref()
                     .map(|scroll| scroll.list.scroll_px_offset_for_scrollbar())
                     .unwrap_or_default(),
+                scrolls_itself: self.scroll.is_some(),
+                block_text: self.scroll.is_some().then(|| {
+                    let doc = self.doc.clone();
+                    let text: crate::selection::window::BlockText = Rc::new(move |ix| {
+                        let block = doc.blocks.get(ix)?;
+                        let mut text = String::new();
+                        block.push_text(&mut text);
+                        Some(text)
+                    });
+                    text
+                }),
                 child: {
                     let view = taking.view;
                     outer

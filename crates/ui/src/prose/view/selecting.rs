@@ -6,7 +6,8 @@ use crate::selection::{InSelectionScope as _, SelectionScope};
 use gpui::{
     AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement, Modifiers,
     MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render,
-    Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
+    ScrollDelta, ScrollWheelEvent, Styled as _, TestAppContext, VisualTestContext, Window, div,
+    point, px,
 };
 use std::{
     cell::RefCell,
@@ -15,6 +16,7 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 /// Views of text one under another; one of them under a scope of its own
@@ -22,6 +24,8 @@ use std::{
 struct Page {
     views: Vec<Entity<Prose>>,
     aside: Option<usize>,
+    /// The view drawn scrolling in a box of its own.
+    scrolled: Option<usize>,
     opened: Arc<AtomicUsize>,
 }
 
@@ -41,14 +45,21 @@ impl Render for Page {
             .children(self.views.iter().enumerate().map(|(ix, prose)| {
                 let read = prose.read(cx);
                 let opened = opened.clone();
-                let view = View::new(read.doc.clone(), read.error.clone())
+                let mut view = View::new(read.doc.clone(), read.error.clone());
+                if self.scrolled == Some(ix) {
+                    view = view.scrollable(read.scroll.clone());
+                }
+                let view = view
                     .participant(prose, cx)
                     .on_link(Arc::new(move |_, _, _, _| {
                         opened.fetch_add(1, Ordering::SeqCst);
                     }));
-                let drawn = div()
+                let mut drawn = div()
                     .debug_selector(move || format!("view-{ix}"))
                     .child(view);
+                if self.scrolled == Some(ix) {
+                    drawn = drawn.h(SCROLLED_BOX);
+                }
                 match self.aside == Some(ix) {
                     true => drawn.in_selection_scope(SelectionScope::new()),
                     false => drawn.into_any_element(),
@@ -63,7 +74,19 @@ struct Rig<'a> {
     views: Vec<Entity<Prose>>,
 }
 
+/// A scrolling view's box is this tall.
+const SCROLLED_BOX: Pixels = px(200.);
+
 fn rig<'a>(texts: &[&str], aside: Option<usize>, cx: &'a mut TestAppContext) -> Rig<'a> {
+    rig_with(texts, aside, None, cx)
+}
+
+fn rig_with<'a>(
+    texts: &[&str],
+    aside: Option<usize>,
+    scrolled: Option<usize>,
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
     cx.update(crate::init);
     let opened = Arc::new(AtomicUsize::new(0));
     let texts: Vec<String> = texts.iter().map(|text| text.to_string()).collect();
@@ -79,6 +102,7 @@ fn rig<'a>(texts: &[&str], aside: Option<usize>, cx: &'a mut TestAppContext) -> 
             cx.new(|_| Page {
                 views,
                 aside,
+                scrolled,
                 opened,
             })
         }
@@ -322,4 +346,112 @@ fn keys_select_all_and_copy(cx: &mut TestAppContext) {
     prose.update(rig.cx, |prose, cx| prose.push_str("\nmore lines\n", cx));
     rig.cx.run_until_parked();
     assert_eq!(rig.picked(), "", "grown");
+}
+
+/// Paragraphs `p0 words` to `p{count - 1} words`.
+fn paragraphs(count: usize) -> String {
+    (0..count).map(|ix| format!("p{ix} words\n\n")).collect()
+}
+
+/// How far the scrolling view `ix` has scrolled.
+fn scrolled_by(rig: &mut Rig, ix: usize) -> Pixels {
+    let prose = rig.views[ix].clone();
+    -prose.read_with(rig.cx, |prose, _| {
+        prose.scroll.list.scroll_px_offset_for_scrollbar().y
+    })
+}
+
+/// A drag held below a scrolling view scrolls it, faster the further
+/// below, and copies every paragraph it passed, those scrolled far out of
+/// the view too, in order; back inside, the scroll stops.
+#[gpui::test]
+fn a_drag_past_the_edge_scrolls_and_copies_what_it_passed(cx: &mut TestAppContext) {
+    let text = paragraphs(150);
+    let mut rig = rig_with(&[&text], None, Some(0), cx);
+    let view = rig.bounds("view-0");
+    let from = on_first_line(view, px(1.));
+    rig.cx
+        .simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    let below = point(view.left() + px(40.), view.bottom() + px(100.));
+    rig.cx
+        .simulate_mouse_move(below, MouseButton::Left, Modifiers::none());
+    for _ in 0..60 {
+        rig.cx.executor().advance_clock(Duration::from_millis(16));
+        rig.cx.run_until_parked();
+    }
+    let far = scrolled_by(&mut rig, 0);
+    assert!(far > px(2000.), "scrolled {far:?}");
+    let inside = view.center();
+    rig.cx
+        .simulate_mouse_move(inside, MouseButton::Left, Modifiers::none());
+    rig.cx.run_until_parked();
+    let held = scrolled_by(&mut rig, 0);
+    for _ in 0..10 {
+        rig.cx.executor().advance_clock(Duration::from_millis(16));
+        rig.cx.run_until_parked();
+    }
+    assert_eq!(scrolled_by(&mut rig, 0), held, "back inside");
+    rig.cx
+        .simulate_mouse_up(inside, MouseButton::Left, Modifiers::none());
+    rig.cx.run_until_parked();
+    let picked = rig.picked();
+    let last = (0..150)
+        .rev()
+        .find(|ix| picked.contains(&format!("p{ix} ")))
+        .expect("some paragraph");
+    assert!(last > 60, "reached p{last}");
+    let passed: String = (0..last).map(|ix| format!("p{ix} words\n")).collect();
+    assert!(picked.starts_with(&passed), "{picked:?}");
+}
+
+/// A wheel while dragging moves the drag's far end with the words.
+#[gpui::test]
+fn a_wheel_while_dragging_moves_the_far_end(cx: &mut TestAppContext) {
+    let text = paragraphs(60);
+    let mut rig = rig_with(&[&text], None, Some(0), cx);
+    let view = rig.bounds("view-0");
+    let at = view.center();
+    rig.cx.simulate_mouse_down(
+        on_first_line(view, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    rig.cx
+        .simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
+    rig.cx.run_until_parked();
+    let before = rig.picked();
+    rig.cx.simulate_event(ScrollWheelEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-300.))),
+        ..Default::default()
+    });
+    rig.cx.run_until_parked();
+    rig.cx
+        .simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    rig.cx.run_until_parked();
+    let after = rig.picked();
+    assert!(scrolled_by(&mut rig, 0) > px(0.));
+    assert!(
+        after.len() > before.len() + 40 && after.starts_with(before.trim_end()),
+        "{before:?} then {after:?}"
+    );
+}
+
+/// Words under the pointer a selection can begin on are selectable; the
+/// margin below them is not.
+#[gpui::test]
+fn only_words_are_selectable(cx: &mut TestAppContext) {
+    let mut rig = rig(&["some words\n"], None, cx);
+    let view = rig.bounds("view-0");
+    // Asked where the pointer is, as a long press asks.
+    let selectable = |rig: &mut Rig, at| {
+        rig.cx.simulate_mouse_move(at, None, Modifiers::none());
+        rig.cx
+            .update(|window, cx| crate::selection::is_selectable_at(at, window, cx))
+    };
+    assert!(selectable(&mut rig, on_first_line(view, px(5.))));
+    assert!(!selectable(
+        &mut rig,
+        point(view.left() + px(5.), view.bottom() + px(30.))
+    ));
 }

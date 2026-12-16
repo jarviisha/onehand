@@ -58,6 +58,17 @@ pub(crate) fn hold_off(window: &Window, cx: &mut App) {
     window::hold_off(window, cx);
 }
 
+/// Whether `point` is on text a selection in `window` can begin on, the
+/// library's or ours.
+pub(crate) fn is_selectable_at(
+    point: gpui::Point<gpui::Pixels>,
+    window: &Window,
+    cx: &mut App,
+) -> bool {
+    gpui_base::TextSelection::is_selectable_at(point, window, cx)
+        || window::is_selectable_at(point, window, cx)
+}
+
 /// What a window's root carries for its selection: the element that hears
 /// every press, first in the root.
 struct Layer;
@@ -84,6 +95,8 @@ impl gpui_base::RootPlugin for Layer {
             .on_action(|_: &window::Copy, window, cx| window::copy(window, cx))
             .child(window::Layer)
             .child(surface)
+            // After every view, dialogs included, has painted.
+            .child(gpui::deferred(window::Aim).with_priority(usize::MAX))
     }
 }
 

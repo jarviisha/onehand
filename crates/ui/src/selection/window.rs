@@ -12,6 +12,11 @@ use gpui::{
 };
 use std::{collections::HashMap, rc::Rc};
 
+mod scroll;
+
+pub(crate) use scroll::Aim;
+use scroll::{Autoscroll, aim_scroll};
+
 gpui::actions!(
     selection,
     [
@@ -43,10 +48,19 @@ struct Registration {
     scope: SelectionScope,
     order: u64,
     words: Vec<Bounds<Pixels>>,
-    copied: Vec<String>,
+    /// What its runs copied, each with the block it stands in.
+    copied: Vec<(Option<usize>, String)>,
+    /// The blocks it painted, each with its top and bottom in its content.
+    blocks: Vec<(usize, Pixels, Pixels)>,
+    /// What each block copied when last painted, while a selection lasts.
+    kept: HashMap<usize, String>,
+    /// A block's words, for a view that paints only the blocks it shows.
+    block_text: Option<BlockText>,
     focus: gpui::FocusHandle,
     revision: u64,
     whole: Whole,
+    /// It scrolls its own content, rather than a box round it.
+    scrolls_itself: bool,
 }
 
 /// One end of a selection: the view it fell in, the point relative to that
@@ -56,6 +70,34 @@ struct End {
     view: EntityId,
     at: Point<Pixels>,
     on_words: bool,
+    /// The block it fell in, of those the view painted.
+    block: Option<usize>,
+}
+
+impl Registration {
+    /// The painted block at `y` in its content: the last whose top is
+    /// above, else the first.
+    fn block_at(&self, y: Pixels) -> Option<usize> {
+        self.blocks
+            .iter()
+            .rev()
+            .find(|(_, top, _)| *top <= y)
+            .or(self.blocks.first())
+            .map(|(ix, _, _)| *ix)
+    }
+}
+
+/// A block's words, as a copy of the whole takes them.
+pub(crate) type BlockText = Rc<dyn Fn(usize) -> Option<String>>;
+
+/// The view painting now: its words so far, what they copied, the block
+/// painting now, and the blocks painted.
+struct Painting {
+    view: EntityId,
+    words: Vec<Bounds<Pixels>>,
+    copied: Vec<(Option<usize>, String)>,
+    block: Option<usize>,
+    blocks: Vec<(usize, Pixels, Pixels)>,
 }
 
 #[derive(Default)]
@@ -77,7 +119,9 @@ struct Selection {
     /// The view selected whole by Select All.
     all: Option<EntityId>,
     /// The view painting now, and its words so far.
-    painting: Option<(EntityId, Vec<Bounds<Pixels>>, Vec<String>)>,
+    painting: Option<Painting>,
+    /// A drag held past the edge of what shows scrolling it.
+    scroll: Option<Autoscroll>,
 }
 
 #[derive(Default)]
@@ -144,17 +188,71 @@ impl Selection {
                 (id, view, false)
             }
         };
+        let at = point - view.origin;
         Some(End {
             view: *id,
-            at: point - view.origin,
+            at,
             on_words: on && view.words.iter().any(|words| words.contains(&point)),
+            block: view.block_at(at.y),
         })
     }
 
     /// Nothing selected.
     fn clear(&mut self) -> bool {
         self.selecting = false;
+        self.scroll = None;
+        for view in self.views.values_mut() {
+            view.kept.clear();
+        }
         self.all.take().is_some() | self.anchor.take().is_some() | self.cursor.take().is_some()
+    }
+
+    /// The selection's two ends, the one first in paint order and down the
+    /// window first, each with its view's order and its window point.
+    fn ordered(&self) -> Option<[(End, u64, Point<Pixels>); 2]> {
+        let (anchor, cursor) = self.spans()?;
+        let place = |end: End| {
+            let view = self.live(&end.view)?;
+            Some((end, view.order, view.origin + end.at))
+        };
+        let (a, c) = (place(anchor)?, place(cursor)?);
+        Some(match (a.1, a.2.y, a.2.x) <= (c.1, c.2.y, c.2.x) {
+            true => [a, c],
+            false => [c, a],
+        })
+    }
+
+    /// What `view` copies: its runs' words; for a view that paints only the
+    /// blocks it shows, the blocks between its ends whole, those it painted
+    /// or an end fell in as their runs copied them.
+    fn copied_of(&self, id: EntityId, view: &Registration) -> String {
+        let Some(text_of) = &view.block_text else {
+            return view.copied.iter().map(|(_, text)| text.as_str()).collect();
+        };
+        let Some([(first, ..), (last, ..)]) = self.ordered() else {
+            return String::new();
+        };
+        let start = match first.view == id {
+            true => first.block.unwrap_or(0),
+            false => 0,
+        };
+        let end = match last.view == id {
+            true => last.block.unwrap_or(usize::MAX),
+            false => usize::MAX,
+        };
+        let mut out = String::new();
+        for ix in start..=end {
+            let Some(whole) = text_of(ix) else {
+                break;
+            };
+            let painted = view.blocks.iter().any(|(block, _, _)| *block == ix);
+            let at_end = (ix == start && first.view == id) || (ix == end && last.view == id);
+            match painted || at_end {
+                true => out.push_str(view.kept.get(&ix).map_or("", String::as_str)),
+                false => out.push_str(&whole),
+            }
+        }
+        out
     }
 
     /// Whether either end, or a selection of all, is in `view`.
@@ -187,28 +285,16 @@ pub(crate) type Band = (Option<Point<Pixels>>, Option<Point<Pixels>>);
 /// The band of the view painting now, if a selection reaches it.
 pub(crate) fn band(window: &Window, cx: &App) -> Option<Band> {
     read(window, cx, |selection| {
-        let (view, _, _) = selection.painting.as_ref()?;
+        let view = selection.painting.as_ref()?.view;
         if let Some(all) = selection.all {
-            return (all == *view).then_some((None, None));
+            return (all == view).then_some((None, None));
         }
-        let (anchor, cursor) = selection.spans()?;
-        let place = |end: &End| -> Option<(u64, Point<Pixels>)> {
-            let view = selection.live(&end.view)?;
-            Some((view.order, view.origin + end.at))
-        };
-        let (a, c) = (place(&anchor)?, place(&cursor)?);
-        let before = |a: (u64, Point<Pixels>), c: (u64, Point<Pixels>)| {
-            (a.0, a.1.y, a.1.x) <= (c.0, c.1.y, c.1.x)
-        };
-        let (first, last, first_end, last_end) = match before(a, c) {
-            true => (a, c, anchor, cursor),
-            false => (c, a, cursor, anchor),
-        };
-        let order = selection.live(view)?.order;
-        (first.0..=last.0).contains(&order).then(|| {
+        let [(first, first_order, first_at), (last, last_order, last_at)] = selection.ordered()?;
+        let order = selection.live(&view)?.order;
+        (first_order..=last_order).contains(&order).then(|| {
             (
-                (first_end.view == *view).then_some(first.1),
-                (last_end.view == *view).then_some(last.1),
+                (first.view == view).then_some(first_at),
+                (last.view == view).then_some(last_at),
             )
         })
     })
@@ -219,8 +305,8 @@ pub(crate) fn band(window: &Window, cx: &App) -> Option<Band> {
 /// standing in `bounds`.
 pub(crate) fn covered(copied: String, cx: &mut App, window: &Window) {
     with(window, cx, |selection| {
-        if let Some((_, _, pieces)) = selection.painting.as_mut() {
-            pieces.push(copied);
+        if let Some(painting) = selection.painting.as_mut() {
+            painting.copied.push((painting.block, copied));
         }
     });
 }
@@ -229,8 +315,8 @@ pub(crate) fn covered(copied: String, cx: &mut App, window: &Window) {
 /// counts as a press on words.
 pub(crate) fn words_at(bounds: Bounds<Pixels>, window: &Window, cx: &mut App) {
     with(window, cx, |selection| {
-        if let Some((_, words, _)) = selection.painting.as_mut() {
-            words.push(bounds);
+        if let Some(painting) = selection.painting.as_mut() {
+            painting.words.push(bounds);
         }
     });
 }
@@ -247,7 +333,7 @@ pub(crate) fn end(window: &Window, cx: &mut App) -> bool {
 /// The view painting now, for a run that selects on a press of its own.
 pub(crate) fn painting(window: &Window, cx: &App) -> Option<EntityId> {
     read(window, cx, |selection| {
-        selection.painting.as_ref().map(|(view, _, _)| *view)
+        selection.painting.as_ref().map(|painting| painting.view)
     })
     .flatten()
 }
@@ -262,15 +348,20 @@ pub(crate) fn select_between(
     cx: &mut App,
 ) {
     let chosen = with(window, cx, |selection| {
-        let origin = selection.views.get(&view)?.origin;
         selection.clear();
-        let end = |at: Point<Pixels>| End {
-            view,
-            at: at - origin,
-            on_words: true,
+        let registration = selection.views.get(&view)?;
+        let end = |at: Point<Pixels>| {
+            let at = at - registration.origin;
+            End {
+                view,
+                at,
+                on_words: true,
+                block: registration.block_at(at.y),
+            }
         };
-        selection.anchor = Some(end(from));
-        selection.cursor = Some(end(to));
+        let (anchor, cursor) = (end(from), end(to));
+        selection.anchor = Some(anchor);
+        selection.cursor = Some(cursor);
         selection.hit_words = true;
         Some(())
     });
@@ -323,15 +414,15 @@ pub(crate) fn selected_text(window: &Window, cx: &App) -> String {
         if selection.spans().is_none() {
             return String::new();
         }
-        let mut views: Vec<&Registration> = selection
+        let mut views: Vec<(EntityId, &Registration)> = selection
             .views
             .keys()
-            .filter_map(|id| selection.live(id))
+            .filter_map(|id| Some((*id, selection.live(id)?)))
             .collect();
-        views.sort_by_key(|view| view.order);
+        views.sort_by_key(|(_, view)| view.order);
         views
             .iter()
-            .map(|view| view.copied.concat())
+            .map(|(id, view)| selection.copied_of(*id, view))
             .filter(|text| !text.trim().is_empty())
             .collect::<Vec<_>>()
             .join("\n")
@@ -469,6 +560,9 @@ impl Element for Layer {
             if moved {
                 redraw(window, cx);
             }
+            if read(window, cx, |selection| selection.selecting) == Some(true) {
+                aim_scroll(event.position, window, cx);
+            }
         });
         window.on_mouse_event(|_: &MouseUpEvent, phase, window, cx| {
             if !phase.bubble() {
@@ -479,6 +573,7 @@ impl Element for Layer {
                     return false;
                 }
                 selection.selecting = false;
+                selection.scroll = None;
                 if selection.hit_words {
                     return false;
                 }
@@ -488,6 +583,100 @@ impl Element for Layer {
             });
             if dropped {
                 redraw(window, cx);
+            }
+        });
+    }
+}
+
+/// Whether `point`, where the pointer is, is on words a selection in
+/// `window` can begin on.
+pub(crate) fn is_selectable_at(point: Point<Pixels>, window: &Window, cx: &App) -> bool {
+    read(window, cx, |selection| {
+        selection
+            .end_at(point, window)
+            .is_some_and(|end| end.on_words)
+    })
+    .unwrap_or(false)
+}
+
+/// Block `ix` of the view painting now: what its runs copy is kept as its.
+pub(crate) struct Block<E> {
+    pub(crate) ix: usize,
+    pub(crate) child: E,
+}
+
+impl<E: Element> IntoElement for Block<E> {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl<E: Element> Element for Block<E> {
+    type RequestLayoutState = E::RequestLayoutState;
+    type PrepaintState = E::PrepaintState;
+
+    fn id(&self) -> Option<ElementId> {
+        self.child.id()
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        self.child.source_location()
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        self.child.request_layout(id, inspector, window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.child
+            .prepaint(id, inspector, bounds, layout, window, cx)
+    }
+
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        prepainted: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let ix = self.ix;
+        with(window, cx, |selection| {
+            let origin = selection
+                .painting
+                .as_ref()
+                .and_then(|painting| selection.views.get(&painting.view))
+                .map(|view| view.origin);
+            if let (Some(painting), Some(origin)) = (selection.painting.as_mut(), origin) {
+                painting.block = Some(ix);
+                painting
+                    .blocks
+                    .push((ix, bounds.top() - origin.y, bounds.bottom() - origin.y));
+            }
+        });
+        self.child
+            .paint(id, inspector, bounds, layout, prepainted, window, cx);
+        with(window, cx, |selection| {
+            if let Some(painting) = selection.painting.as_mut() {
+                painting.block = None;
             }
         });
     }
@@ -505,6 +694,10 @@ pub(crate) struct Participant<E> {
     pub(crate) revision: u64,
     pub(crate) whole: Whole,
     pub(crate) scrolled: Point<Pixels>,
+    /// It scrolls its content itself, rather than a box round it.
+    pub(crate) scrolls_itself: bool,
+    /// A block's words, when it paints only the blocks it shows.
+    pub(crate) block_text: Option<BlockText>,
     pub(crate) child: E,
 }
 
@@ -571,10 +764,23 @@ impl<E: Element> Element for Participant<E> {
             let order = selection.next_order;
             selection.next_order += 1;
             let scope = selection.scopes.last().copied().unwrap_or_default();
-            selection.painting = Some((view, Vec::new(), Vec::new()));
+            selection.painting = Some(Painting {
+                view,
+                words: Vec::new(),
+                copied: Vec::new(),
+                block: None,
+                blocks: Vec::new(),
+            });
             let selecting = selection.selecting;
             let (revision, whole) = (self.revision, self.whole.clone());
-            let was = selection.views.insert(
+            let was = selection.views.remove(&view);
+            // What its blocks copied lasts while they keep their places.
+            let kept = was
+                .as_ref()
+                .filter(|was| was.revision == revision && was.bounds.size == bounds.size)
+                .map(|was| was.kept.clone())
+                .unwrap_or_default();
+            selection.views.insert(
                 view,
                 Registration {
                     alive: self.alive.clone(),
@@ -585,9 +791,13 @@ impl<E: Element> Element for Participant<E> {
                     order,
                     words: Vec::new(),
                     copied: Vec::new(),
+                    blocks: Vec::new(),
+                    kept,
+                    block_text: self.block_text.clone(),
                     focus: self.focus.clone(),
                     revision,
                     whole,
+                    scrolls_itself: self.scrolls_itself,
                 },
             );
             // A replaced text, or a view grown or shrunk while no drag
@@ -604,11 +814,21 @@ impl<E: Element> Element for Participant<E> {
         self.child
             .paint(id, inspector, bounds, layout, prepainted, window, cx);
         with(window, cx, |selection| {
-            if let Some((view, words, copied)) = selection.painting.take()
-                && let Some(registration) = selection.views.get_mut(&view)
+            if let Some(painting) = selection.painting.take()
+                && let Some(registration) = selection.views.get_mut(&painting.view)
             {
-                registration.words = words;
-                registration.copied = copied;
+                for (ix, _, _) in &painting.blocks {
+                    let copied = painting
+                        .copied
+                        .iter()
+                        .filter(|(block, _)| *block == Some(*ix))
+                        .map(|(_, text)| text.as_str())
+                        .collect();
+                    registration.kept.insert(*ix, copied);
+                }
+                registration.words = painting.words;
+                registration.copied = painting.copied;
+                registration.blocks = painting.blocks;
             }
         });
     }

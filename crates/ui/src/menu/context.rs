@@ -175,7 +175,7 @@ impl<E: gpui::ParentElement + IntoElement + 'static> Element for Trigger<E> {
                     && event.phase == TouchPhase::Started
                     && !window.default_prevented()
                     && hitbox.is_hovered(window)
-                    && !gpui_base::TextSelection::is_selectable_at(event.start_position, window, cx)
+                    && !crate::selection::is_selectable_at(event.start_position, window, cx)
                 {
                     window.prevent_default();
                     open(&shared, &build, event.start_position, window, cx);
