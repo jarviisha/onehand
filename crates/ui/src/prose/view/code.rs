@@ -75,7 +75,7 @@ impl RenderOnce for Corner {
     }
 }
 
-impl Frame<'_> {
+impl Frame {
     /// A block of code on its fill, coloured by its language, its lines
     /// wrapping, the caller's corner in its top right.
     pub(super) fn code(&self, block: &Block, code: &str, lang: Option<&str>, at: At) -> AnyElement {

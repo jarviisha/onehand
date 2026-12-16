@@ -103,7 +103,7 @@ fn cell_sides(style: &StyleRefinement, rem: Pixels) -> Pixels {
     side(style.padding.left) + side(style.padding.right)
 }
 
-impl Frame<'_> {
+impl Frame {
     /// Each column's words on their widest line, with the cell's sides and
     /// the line after it; read once per table text and setting.
     fn measure(&self, block: &Block, rows: &[Vec<Inline>], text: &TextStyle) -> Rc<Vec<Pixels>> {

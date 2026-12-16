@@ -92,6 +92,13 @@ impl Bar {
         self
     }
 
+    /// Lying over the box it is laid out in, for a list whose viewport is
+    /// that box.
+    pub(crate) fn over_its_box(mut self) -> Self {
+        self.0.over_layout = true;
+        self
+    }
+
     /// Keyed `id`, for a bar beside others of its kind.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.0.id = id.into();

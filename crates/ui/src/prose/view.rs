@@ -13,7 +13,11 @@ use gpui::{
     AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Pixels, Refineable as _,
     Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
 };
-use std::sync::Arc;
+use std::{
+    hash::{Hash as _, Hasher as _},
+    rc::Rc,
+    sync::Arc,
+};
 pub(crate) use table::TableActions;
 
 /// What a parse failure says above the reason.
@@ -138,6 +142,7 @@ pub(crate) struct View {
     code_actions: Option<CodeActions>,
     table_actions: Option<TableActions>,
     selectable: bool,
+    scroll: Option<super::state::Scroll>,
 }
 
 impl View {
@@ -151,11 +156,19 @@ impl View {
             code_actions: None,
             table_actions: None,
             selectable: true,
+            scroll: None,
         }
     }
 
     pub(crate) fn code_actions(mut self, actions: CodeActions) -> Self {
         self.code_actions = Some(actions);
+        self
+    }
+
+    /// Scrolling in a box of its own through `scroll`, its blocks laid out
+    /// only near the box.
+    pub(crate) fn scrollable(mut self, scroll: super::state::Scroll) -> Self {
+        self.scroll = Some(scroll);
         self
     }
 
@@ -182,9 +195,9 @@ impl Styled for View {
 }
 
 /// What every block of one frame is drawn with.
-struct Frame<'a> {
-    doc: &'a Doc,
-    style: &'a MarkdownStyle,
+struct Frame {
+    doc: Arc<Doc>,
+    style: Rc<MarkdownStyle>,
     inks: Inks,
     muted: gpui::Hsla,
     border: gpui::Hsla,
@@ -214,7 +227,7 @@ struct Frame<'a> {
     table_actions: Option<TableActions>,
 }
 
-impl Frame<'_> {
+impl Frame {
     fn gap(&self, last: bool) -> Rems {
         if last {
             rems(0.)
@@ -509,55 +522,98 @@ impl RenderOnce for View {
         let mut inline_code = self.style.inline_code;
         inline_code.background_color = inline_code.background_color.or(Some(palette.accent));
         let mut outer = div().relative().text_color(palette.foreground);
+        if self.scroll.is_some() {
+            outer = outer.size_full();
+        }
         outer.style().refine(&self.outer);
-        let content = match &self.error {
-            Some(error) => div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(PARSE_FAILED)
-                .child(SharedString::from(error.clone()))
-                .into_any_element(),
-            None => {
-                let frame = Frame {
-                    doc: &self.doc,
-                    style: &self.style,
-                    inks: Inks {
-                        link: palette.link,
-                        inline_code,
-                        mono: palette.mono_font_family.clone(),
-                    },
-                    muted: palette.muted_foreground,
-                    border: palette.border,
-                    check: palette.background,
-                    body,
-                    line_height: text.line_height_in_pixels(rem),
-                    rem,
-                    on_link: self.on_link.clone(),
-                    selectable: self.selectable,
-                    code_radius: palette.radius / 2.,
-                    code_fill: palette.muted,
-                    corner: palette.radius,
-                    syntax: palette.syntax.clone(),
-                    dark: palette.dark,
-                    code_actions: self.code_actions.clone(),
-                    text: text.clone(),
-                    measurer: window.text_system().clone(),
-                    scale_factor: window.scale_factor(),
-                    table_fill: palette.popover,
-                    table_head: palette.table_head,
-                    table_actions: self.table_actions.clone(),
-                };
-                let blocks = &self.doc.blocks;
-                div()
-                    .children(
-                        (0..blocks.len())
-                            .map(|ix| frame.block(&blocks[ix], At::of(blocks, ix, 0, false))),
-                    )
-                    .into_any_element()
-            }
-        };
-        outer.child(div().flex().flex_col().w_full().h_full().child(content))
+        let mut bar = None;
+        let content =
+            match &self.error {
+                Some(error) => div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(PARSE_FAILED)
+                    .child(SharedString::from(error.clone()))
+                    .into_any_element(),
+                None => {
+                    let frame = Frame {
+                        doc: self.doc.clone(),
+                        style: Rc::new(self.style.clone()),
+                        inks: Inks {
+                            link: palette.link,
+                            inline_code,
+                            mono: palette.mono_font_family.clone(),
+                        },
+                        muted: palette.muted_foreground,
+                        border: palette.border,
+                        check: palette.background,
+                        body,
+                        line_height: text.line_height_in_pixels(rem),
+                        rem,
+                        on_link: self.on_link.clone(),
+                        selectable: self.selectable,
+                        code_radius: palette.radius / 2.,
+                        code_fill: palette.muted,
+                        corner: palette.radius,
+                        syntax: palette.syntax.clone(),
+                        dark: palette.dark,
+                        code_actions: self.code_actions.clone(),
+                        text: text.clone(),
+                        measurer: window.text_system().clone(),
+                        scale_factor: window.scale_factor(),
+                        table_fill: palette.popover,
+                        table_head: palette.table_head,
+                        table_actions: self.table_actions.clone(),
+                    };
+                    match &self.scroll {
+                        Some(scroll) => {
+                            let mut setting = std::collections::hash_map::DefaultHasher::new();
+                            (
+                                body.as_f32().to_bits(),
+                                frame.line_height.as_f32().to_bits(),
+                            )
+                                .hash(&mut setting);
+                            (
+                                rem.as_f32().to_bits(),
+                                &text.font_family,
+                                text.font_weight.0.to_bits(),
+                            )
+                                .hash(&mut setting);
+                            scroll.hold(self.doc.blocks.len(), setting.finish());
+                            bar = Some(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .child(crate::scrollbar(&scroll.list).over_its_box()),
+                            );
+                            let frame = Rc::new(frame);
+                            div()
+                                .size_full()
+                                .child(
+                                    gpui::list(scroll.list.clone(), move |ix, _, _| {
+                                        let blocks = &frame.doc.blocks;
+                                        frame.block(&blocks[ix], At::of(blocks, ix, 0, false))
+                                    })
+                                    .size_full(),
+                                )
+                                .into_any_element()
+                        }
+                        None => {
+                            let blocks = &self.doc.blocks;
+                            div()
+                                .children((0..blocks.len()).map(|ix| {
+                                    frame.block(&blocks[ix], At::of(blocks, ix, 0, false))
+                                }))
+                                .into_any_element()
+                        }
+                    }
+                }
+            };
+        // The bar paints after the blocks, so none covers it.
+        outer
+            .child(div().flex().flex_col().w_full().h_full().child(content))
+            .children(bar)
     }
 }
 

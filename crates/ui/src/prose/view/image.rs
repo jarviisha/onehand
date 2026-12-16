@@ -73,7 +73,7 @@ pub(super) fn moved(images: &[(usize, Image)], range: Range<usize>) -> Range<usi
     past(range.start, true)..past(range.end, false)
 }
 
-impl Frame<'_> {
+impl Frame {
     /// Where `image`'s link goes, a reference looked up.
     fn target(&self, image: &Image) -> Option<SharedString> {
         let link = image.link.as_ref()?;

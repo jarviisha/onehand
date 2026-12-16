@@ -493,3 +493,168 @@ fn marks_move_past_the_images_before_them() {
     assert_eq!(moved(&images, 3..5), 3 + n..5 + n);
     assert_eq!(moved(&images, 1..6), 1..6 + 2 * n);
 }
+
+/// The library's scrolling view and ours of one text, side by side, each in
+/// a box `height` high.
+struct Scrolled {
+    theirs: gpui::Entity<gpui_component::text::TextViewState>,
+    ours: gpui::Entity<crate::prose::state::Prose>,
+    rem: Pixels,
+}
+
+const SCROLLED_BOX: Pixels = px(240.);
+
+impl Render for Scrolled {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(self.rem);
+        let ours = self.ours.read(cx);
+        let view = View::new(ours.doc.clone(), ours.error.clone()).scrollable(ours.scroll.clone());
+        div()
+            .w(px(360.))
+            .child(
+                div().h(SCROLLED_BOX).child(
+                    gpui_component::text::TextView::new(&self.theirs)
+                        .code_block_actions(|_, _, _| gpui::Empty)
+                        .scrollable(true),
+                ),
+            )
+            .child(div().h(SCROLLED_BOX).child(view))
+    }
+}
+
+type Lists = (gpui::ListState, gpui::ListState);
+type Views = (
+    gpui::Entity<gpui_component::text::TextViewState>,
+    gpui::Entity<crate::prose::state::Prose>,
+);
+
+/// Both views of `text` in a new window at `rem`.
+fn scrolled<'a>(
+    text: &str,
+    rem: Pixels,
+    cx: &'a mut TestAppContext,
+) -> (
+    gpui::Entity<Scrolled>,
+    &'a mut gpui::VisualTestContext,
+    Views,
+) {
+    use gpui::AppContext as _;
+    cx.update(crate::init);
+    let views = cx.update(|cx| {
+        (
+            cx.new(|cx| gpui_component::text::TextViewState::markdown(text, cx)),
+            cx.new(|cx| crate::prose::state::Prose::new(text, cx)),
+        )
+    });
+    let (view, vcx) = cx.add_window_view({
+        let (theirs, ours) = views.clone();
+        move |_, _| Scrolled { theirs, ours, rem }
+    });
+    (view, vcx, views)
+}
+
+/// Both lists once drawn.
+fn lists(vcx: &mut gpui::VisualTestContext, (theirs, ours): &Views) -> Lists {
+    vcx.run_until_parked();
+    vcx.update(|window, cx| window.draw(cx).clear(cx));
+    vcx.update(|_, cx| {
+        (
+            theirs.read(cx).list_state().clone(),
+            ours.read(cx).scroll.list.clone(),
+        )
+    })
+}
+
+fn top(list: &gpui::ListState) -> (usize, Pixels) {
+    let at = list.logical_scroll_top();
+    (at.item_ix, at.offset_in_item)
+}
+
+/// Scrolling in its own box, the document's blocks measure as the library's:
+/// the same height to scroll through, each block where the library's stands
+/// once both scroll the same way, at either rem; an addition keeps the place
+/// scrolled to and measures as the library's.
+#[gpui::test]
+fn a_scrolling_document_scrolls_as_the_librarys(cx: &mut TestAppContext) {
+    let text: String = SAMPLES.concat();
+    for rem in [px(16.), px(20.)] {
+        let (_, vcx, views) = scrolled(&text, rem, cx);
+        let (a, b) = lists(vcx, &views);
+        assert_eq!(a.item_count(), b.item_count());
+        assert_eq!(
+            a.max_offset_for_scrollbar(),
+            b.max_offset_for_scrollbar(),
+            "rem {rem:?}"
+        );
+        for step in [px(500.), px(700.)] {
+            a.scroll_by(step);
+            b.scroll_by(step);
+            let (a, b) = lists(vcx, &views);
+            assert_eq!(top(&a), top(&b), "rem {rem:?}");
+            let at = top(&a).0;
+            let (theirs, ours) = (
+                a.bounds_for_item(at).unwrap(),
+                b.bounds_for_item(at).unwrap(),
+            );
+            assert_eq!(theirs.size, ours.size, "block {at} at rem {rem:?}");
+            assert_eq!(
+                theirs.origin.y - a.viewport_bounds().origin.y,
+                ours.origin.y - b.viewport_bounds().origin.y,
+                "block {at} at rem {rem:?}"
+            );
+        }
+        let (count, place) = (b.item_count(), top(&b));
+        let more = "\n\nAn addition.\n\n- with\n- a list\n";
+        vcx.update(|_, cx| {
+            views.0.update(cx, |state, cx| state.push_str(more, cx));
+            views.1.update(cx, |prose, cx| prose.push_str(more, cx));
+        });
+        let (a, b) = lists(vcx, &views);
+        assert!(b.item_count() > count);
+        assert_eq!(top(&b), place, "rem {rem:?}");
+        assert_eq!(a.max_offset_for_scrollbar(), b.max_offset_for_scrollbar());
+    }
+}
+
+/// A rem changed under a scrolling document measures every block again: it
+/// scrolls as far as one drawn at that rem from the start.
+#[gpui::test]
+fn a_new_rem_measures_the_blocks_again(cx: &mut TestAppContext) {
+    let text: String = SAMPLES.concat();
+    let (_, vcx, views) = scrolled(&text, px(20.), cx);
+    let fresh = lists(vcx, &views);
+    let (view, vcx, views) = scrolled(&text, px(16.), cx);
+    lists(vcx, &views);
+    view.update(vcx, |view, cx| {
+        view.rem = px(20.);
+        cx.notify();
+    });
+    let (_, ours) = lists(vcx, &views);
+    assert_eq!(
+        ours.max_offset_for_scrollbar(),
+        fresh.1.max_offset_for_scrollbar()
+    );
+}
+
+/// A text replaced by one of as many blocks, read at once or behind,
+/// measures every block again: it scrolls as far as that text drawn from
+/// the start, though the list kept its count.
+#[gpui::test]
+fn a_replaced_text_measures_the_blocks_again(cx: &mut TestAppContext) {
+    let short = "Short.\n\n".repeat(40);
+    for words in [12, 40] {
+        let long = format!("{}\n\n", "words ".repeat(words)).repeat(40);
+        let (_, vcx, views) = scrolled(&long, px(16.), cx);
+        let fresh = lists(vcx, &views).1.max_offset_for_scrollbar();
+        let (_, vcx, views) = scrolled(&short, px(16.), cx);
+        let count = lists(vcx, &views).1.item_count();
+        vcx.update(|_, cx| views.1.update(cx, |prose, cx| prose.set_text(&long, cx)));
+        let (_, ours) = lists(vcx, &views);
+        assert_eq!(ours.item_count(), count);
+        assert_eq!(
+            ours.max_offset_for_scrollbar(),
+            fresh,
+            "{words} words a block"
+        );
+    }
+}
