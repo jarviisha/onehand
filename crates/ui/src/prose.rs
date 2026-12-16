@@ -100,6 +100,25 @@ pub fn markdown(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Mark
     Markdown(TextView::markdown(id, text).code_block_actions(|_, _, _| Empty))
 }
 
+/// `text` drawn by onehand's own view rather than the library's, `actions`
+/// under each table, for the storybook to set beside [`markdown`] until that
+/// view draws every Markdown.
+#[doc(hidden)]
+pub fn markdown_ours(
+    text: &str,
+    style: MarkdownStyle,
+    actions: impl Fn(&Table, &mut Window, &mut App) -> AnyElement + 'static,
+) -> AnyElement {
+    let (doc, error) = match doc::Doc::parse(text) {
+        Ok(doc) => (doc, None),
+        Err(error) => (doc::Doc::default(), Some(error)),
+    };
+    view::View::new(std::sync::Arc::new(doc), error)
+        .style(style)
+        .table_actions(std::sync::Arc::new(actions))
+        .into_any_element()
+}
+
 impl Markdown {
     /// Set in `style`.
     pub fn style(self, style: MarkdownStyle) -> Self {

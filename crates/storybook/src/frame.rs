@@ -31,19 +31,21 @@ pub(crate) enum View {
     Containers,
     Layers,
     Marks,
+    Prose,
     Splits,
     Layouts,
     Matrix,
 }
 
 impl View {
-    pub(crate) const ALL: [View; 9] = [
+    pub(crate) const ALL: [View; 10] = [
         View::Rows,
         View::Strips,
         View::Controls,
         View::Containers,
         View::Layers,
         View::Marks,
+        View::Prose,
         View::Splits,
         View::Layouts,
         View::Matrix,
@@ -57,6 +59,7 @@ impl View {
             View::Containers => "Boxes and surfaces",
             View::Layers => "Dialogs, toasts and tips",
             View::Marks => "Lines and marks",
+            View::Prose => "Markdown, library and ours",
             View::Splits => "Splits",
             View::Layouts => "Layouts",
             View::Matrix => "Strain matrix",
@@ -298,6 +301,7 @@ impl Storybook {
             View::Containers => crate::containers::containers(&self.handles, cx),
             View::Layers => crate::layers::layers(&cx.entity(), cx),
             View::Marks => crate::marks::marks(window, cx),
+            View::Prose => crate::prose::prose(cx),
             View::Splits => {
                 let splits = self.splits.get_or_insert_with(|| Splits::new(cx));
                 crate::splits::splits(splits, window, cx)
