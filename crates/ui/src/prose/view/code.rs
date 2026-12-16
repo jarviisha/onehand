@@ -35,8 +35,9 @@ thread_local! {
     static HIGHLIGHTS: RefCell<HashMap<u64, Coloured>> = RefCell::new(HashMap::new());
 }
 
-/// `code`'s colours in `lang`, kept by its text, language and palette so a
-/// block drawn again each frame is read once; none without a language.
+/// `code`'s colours in `lang`, kept by its text, language and whether the
+/// palette is dark (each mode's code colours are fixed) so a block drawn
+/// again each frame is read once; none without a language.
 pub(super) fn coloured(
     lang: Option<&str>,
     code: &str,

@@ -91,5 +91,6 @@ impl gpui_base::RootPlugin for Layer {
 /// Every window built from here on carries the selection's layer.
 pub(crate) fn register(cx: &mut App) {
     window::bind_keys(cx);
+    window::forget_closed(cx);
     gpui_base::Root::register_plugin::<Layer>(cx, |_, _| Layer);
 }

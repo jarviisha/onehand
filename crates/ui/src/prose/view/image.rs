@@ -17,7 +17,7 @@ use std::{cell::RefCell, collections::HashMap, hash::Hasher as _, ops::Range, sy
 const KEPT_IMAGES: usize = 32;
 
 thread_local! {
-    static READ: RefCell<HashMap<u64, Arc<gpui::Image>>> = RefCell::new(HashMap::new());
+    static READ: RefCell<HashMap<u64, Option<Arc<gpui::Image>>>> = RefCell::new(HashMap::new());
 }
 
 fn hash(of: impl std::hash::Hash) -> u64 {
@@ -31,10 +31,10 @@ fn hash(of: impl std::hash::Hash) -> u64 {
 pub(super) fn source(url: &str) -> ImageSource {
     if url.starts_with("data:") {
         let key = hash(url);
-        if let Some(found) = READ.with(|read| read.borrow().get(&key).cloned()) {
-            return ImageSource::Image(found);
-        }
-        if let Some(image) = decode(url) {
+        let image = READ.with(|read| read.borrow().get(&key).cloned());
+        // A URL that does not read is kept as such, so it is not read again.
+        let image = image.unwrap_or_else(|| {
+            let image = decode(url);
             READ.with(|read| {
                 let mut read = read.borrow_mut();
                 // ponytail: dropped whole when full, as the other caches.
@@ -43,10 +43,19 @@ pub(super) fn source(url: &str) -> ImageSource {
                 }
                 read.insert(key, image.clone());
             });
+            image
+        });
+        if let Some(image) = image {
             return ImageSource::Image(image);
         }
     }
     url.into()
+}
+
+/// Whether `url` has been read, as an image or as none.
+#[cfg(test)]
+pub(super) fn was_read(url: &str) -> bool {
+    READ.with(|read| read.borrow().contains_key(&hash(url)))
 }
 
 /// A `data:` URL whose type names an image GPUI reads; anything else stays

@@ -492,3 +492,161 @@ fn a_wheel_past_the_edge_goes_no_further(cx: &mut TestAppContext) {
     let reached = rig.wheeled.load(Ordering::SeqCst);
     assert_eq!(wheel(&mut rig, -100.), reached, "down at the bottom");
 }
+
+/// Views of text, one a row, in a list that draws only the rows it shows,
+/// as the transcript draws its answers.
+struct Listed {
+    views: Vec<Entity<Prose>>,
+    list: gpui::ListState,
+}
+
+impl Render for Listed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let views = self.views.clone();
+        div().w(px(360.)).h(LIST_BOX).child(
+            gpui::list(self.list.clone(), move |ix, _, cx| {
+                let prose = &views[ix];
+                let read = prose.read(cx);
+                div()
+                    .debug_selector(move || format!("row-{ix}"))
+                    .child(View::new(read.doc.clone(), read.error.clone()).participant(prose, cx))
+                    .into_any_element()
+            })
+            .size_full(),
+        )
+    }
+}
+
+/// The list's box is this tall.
+const LIST_BOX: Pixels = px(200.);
+
+/// Rows `row0 words` to `row{count - 1} words`, each a view of its own.
+fn listed(count: usize, cx: &mut TestAppContext) -> (&mut VisualTestContext, gpui::ListState) {
+    cx.update(crate::init);
+    let list = gpui::ListState::new(count, gpui::ListAlignment::Top, px(0.)).measure_all();
+    let window = crate::add_root_window(cx, {
+        let list = list.clone();
+        move |_, cx| {
+            let views = (0..count)
+                .map(|ix| cx.new(|cx| Prose::new(&format!("row{ix} words\n"), cx)))
+                .collect();
+            cx.new(|_| Listed { views, list })
+        }
+    });
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
+    cx.run_until_parked();
+    (cx, list)
+}
+
+fn picked_in(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, cx| crate::selection::window::selected_text(window, cx))
+}
+
+/// A drag held below a list of views scrolls it and copies every row it
+/// passed, in order, those scrolled out of the list too.
+#[gpui::test]
+fn a_drag_past_a_list_copies_its_rows_in_order(cx: &mut TestAppContext) {
+    let (cx, list) = listed(80, cx);
+    let row = cx.debug_bounds("row-0").expect("drawn");
+    cx.simulate_mouse_down(
+        on_first_line(row, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    let below = point(row.left() + px(40.), row.top() + LIST_BOX + px(100.));
+    cx.simulate_mouse_move(below, MouseButton::Left, Modifiers::none());
+    for _ in 0..40 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    assert!(
+        list.logical_scroll_top().item_ix > 20,
+        "scrolled {:?}",
+        list.logical_scroll_top()
+    );
+    cx.simulate_mouse_up(below, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    let picked = picked_in(cx);
+    let rows: Vec<usize> = picked
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("row")?
+                .strip_suffix(" words")?
+                .parse()
+                .ok()
+        })
+        .collect();
+    assert!(rows.len() > 20, "{picked:?}");
+    assert_eq!(rows, (0..rows.len()).collect::<Vec<_>>(), "{picked:?}");
+}
+
+/// A row scrolled out of the list copies nothing of a selection made
+/// before the one copied now.
+#[gpui::test]
+fn a_row_scrolled_away_copies_nothing_of_an_old_selection(cx: &mut TestAppContext) {
+    let (cx, _) = listed(40, cx);
+    let row = cx.debug_bounds("row-0").expect("drawn");
+    cx.simulate_mouse_down(
+        on_first_line(row, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_move(
+        on_first_line(row, px(200.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_up(
+        on_first_line(row, px(200.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    assert!(picked_in(cx).contains("row0"), "{:?}", picked_in(cx));
+    cx.simulate_event(ScrollWheelEvent {
+        position: row.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), -LIST_BOX * 2.)),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("row-0").is_none(), "scrolled away");
+    let shown = (1..40)
+        .find_map(|ix| {
+            let name: &'static str = format!("row-{ix}").leak();
+            cx.debug_bounds(name)
+                .filter(|row| row.top() >= px(0.) && row.bottom() <= LIST_BOX)
+        })
+        .expect("a row shows whole");
+    cx.simulate_mouse_down(
+        on_first_line(shown, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_move(
+        on_first_line(shown, px(200.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_up(
+        on_first_line(shown, px(200.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    let picked = picked_in(cx);
+    assert!(!picked.contains("row0 "), "{picked:?}");
+    assert_eq!(picked.lines().count(), 1, "{picked:?}");
+}
+
+/// A closed window keeps no selection.
+#[gpui::test]
+fn a_closed_window_keeps_no_selection(cx: &mut TestAppContext) {
+    let mut rig = rig(&["some words\n"], None, cx);
+    let view = rig.bounds("view-0");
+    rig.drag(on_first_line(view, px(1.)), on_first_line(view, px(60.)));
+    let held = |cx: &TestAppContext| cx.update(|cx| crate::selection::window::windows_held(cx));
+    assert_eq!(held(&rig.cx.cx), 1);
+    rig.cx.update(|window, _| window.remove_window());
+    rig.cx.run_until_parked();
+    assert_eq!(held(&rig.cx.cx), 0);
+}

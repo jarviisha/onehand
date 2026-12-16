@@ -13,13 +13,14 @@ use std::time::Duration;
 pub(super) struct Autoscroll {
     delta: Pixels,
     at: Point<Pixels>,
-    /// The anchor view's place last tick, and the ticks it has kept it.
+    /// The far end's view and its place last tick, and the ticks they have
+    /// kept: the anchor's view may scroll out of a list and stop painting.
     still: (Option<Place>, u8),
     _ticking: Task<()>,
 }
 
-/// A view's box and its content's origin.
-type Place = (Bounds<Pixels>, Point<Pixels>);
+/// A view, its box and its content's origin.
+type Place = (gpui::EntityId, Bounds<Pixels>, Point<Pixels>);
 
 /// A drag scrolls once a tick.
 const SCROLL_TICK: Duration = Duration::from_millis(16);
@@ -118,10 +119,10 @@ pub(super) fn aim_scroll(position: Point<Pixels>, window: &Window, cx: &mut App)
 /// moving. False once the scroll is over.
 fn scroll_tick(window: &mut Window, cx: &mut App) -> bool {
     let wheel = with(window, cx, |selection| {
-        let place = selection
-            .anchor
-            .and_then(|anchor| selection.views.get(&anchor.view))
-            .map(|view| (view.bounds, view.origin));
+        let place = selection.cursor.and_then(|cursor| {
+            let view = selection.views.get(&cursor.view)?;
+            Some((cursor.view, view.bounds, view.origin))
+        });
         let selecting = selection.selecting;
         let scroll = selection.scroll.as_mut().filter(|_| selecting)?;
         let (last, still) = &mut scroll.still;

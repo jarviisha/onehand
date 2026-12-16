@@ -449,10 +449,11 @@ fn a_table_hands_its_row_its_markdown(cx: &mut TestAppContext) {
 }
 
 /// An image written as a `data:` URL is read once and kept; one that names
-/// no image type, or any other URL, is loaded from where it points.
+/// no image type, or any other URL, is loaded from where it points, and a
+/// `data:` URL that reads as none is not read again.
 #[test]
 fn a_data_image_is_read_once() {
-    use super::image::source;
+    use super::image::{source, was_read};
     let url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8DwnwEIGAEAHgcCAaJ5tUwAAAAASUVORK5CYII=";
     let (gpui::ImageSource::Image(first), gpui::ImageSource::Image(again)) =
         (source(url), source(url))
@@ -467,6 +468,8 @@ fn a_data_image_is_read_once() {
             "{other}"
         );
     }
+    assert!(was_read("data:text/plain;base64,aGk="));
+    assert!(!was_read("https://example.com/a.png"));
 }
 
 /// A mark's bytes move past the images before it: one starting where an

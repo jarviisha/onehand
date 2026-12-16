@@ -37,16 +37,14 @@ pub(crate) const WINDOW_CONTEXT: &str = "Selection";
 pub(crate) type Whole = Rc<dyn Fn() -> String>;
 
 /// One view of text as last painted: where it stands, where its content
-/// starts (its scroll taken off), the scope it was drawn in, its place in
-/// the paint order, the boxes its words fill, and the words a selection
-/// covers in it, in paint order.
+/// starts (its scroll taken off), the scope it was drawn in, the boxes its
+/// words fill, and the words a selection covers in it, in paint order.
 struct Registration {
     alive: AnyWeakEntity,
     hitbox: Hitbox,
     bounds: Bounds<Pixels>,
     origin: Point<Pixels>,
     scope: SelectionScope,
-    order: u64,
     words: Vec<Bounds<Pixels>>,
     /// What its runs copied, each with the block it stands in.
     copied: Vec<(Option<usize>, String)>,
@@ -103,8 +101,12 @@ struct Painting {
 #[derive(Default)]
 struct Selection {
     views: HashMap<EntityId, Registration>,
-    /// The next view's place in this frame's paint order.
-    next_order: u64,
+    /// Every view in paint order, those not painted lately kept where they
+    /// last stood among the rest: a row scrolled out of a list keeps its
+    /// place before or after the rows painted now.
+    sequence: Vec<EntityId>,
+    /// The view painted last in this frame.
+    last_painted: Option<EntityId>,
     /// The scopes being drawn, the innermost last.
     scopes: Vec<SelectionScope>,
     active: SelectionScope,
@@ -163,13 +165,13 @@ impl Selection {
         let hit = views
             .clone()
             .filter(|(_, view)| view.hitbox.is_hovered(window))
-            .min_by(|(_, a), (_, b)| {
+            .min_by(|(a_id, a), (b_id, b)| {
                 let area = |bounds: &Bounds<Pixels>| {
                     f32::from(bounds.size.width) * f32::from(bounds.size.height)
                 };
                 area(&a.bounds)
                     .total_cmp(&area(&b.bounds))
-                    .then(a.order.cmp(&b.order))
+                    .then(self.order_of(a_id).cmp(&self.order_of(b_id)))
             });
         let (id, view, on) = match hit {
             Some((id, view)) => (id, view, true),
@@ -197,23 +199,54 @@ impl Selection {
         })
     }
 
+    /// `view`'s place in the paint order.
+    fn order_of(&self, view: &EntityId) -> usize {
+        self.sequence
+            .iter()
+            .position(|id| id == view)
+            .unwrap_or(usize::MAX)
+    }
+
+    /// `view` painted now: after the view painted before it this frame, else
+    /// where it stood; a view never painted before goes after them all.
+    // ponytail: a frame whose views were all never painted (a jump far up a
+    // list) puts them after the rest; order by content place if that bites.
+    fn place(&mut self, view: EntityId) {
+        let at = self.sequence.iter().position(|id| *id == view);
+        let after = self
+            .last_painted
+            .replace(view)
+            .and_then(|last| self.sequence.iter().position(|id| *id == last));
+        match (at, after) {
+            (Some(at), Some(after)) if at < after => {
+                self.sequence.remove(at);
+                self.sequence.insert(after, view);
+            }
+            (Some(_), _) => {}
+            (None, Some(after)) => self.sequence.insert(after + 1, view),
+            (None, None) => self.sequence.push(view),
+        }
+    }
+
     /// Nothing selected.
     fn clear(&mut self) -> bool {
         self.selecting = false;
         self.scroll = None;
+        // A view not painted again keeps none of what this selection covered.
         for view in self.views.values_mut() {
             view.kept.clear();
+            view.copied.clear();
         }
         self.all.take().is_some() | self.anchor.take().is_some() | self.cursor.take().is_some()
     }
 
     /// The selection's two ends, the one first in paint order and down the
     /// window first, each with its view's order and its window point.
-    fn ordered(&self) -> Option<[(End, u64, Point<Pixels>); 2]> {
+    fn ordered(&self) -> Option<[(End, usize, Point<Pixels>); 2]> {
         let (anchor, cursor) = self.spans()?;
         let place = |end: End| {
             let view = self.live(&end.view)?;
-            Some((end, view.order, view.origin + end.at))
+            Some((end, self.order_of(&end.view), view.origin + end.at))
         };
         let (a, c) = (place(anchor)?, place(cursor)?);
         Some(match (a.1, a.2.y, a.2.x) <= (c.1, c.2.y, c.2.x) {
@@ -290,7 +323,8 @@ pub(crate) fn band(window: &Window, cx: &App) -> Option<Band> {
             return (all == view).then_some((None, None));
         }
         let [(first, first_order, first_at), (last, last_order, last_at)] = selection.ordered()?;
-        let order = selection.live(&view)?.order;
+        selection.live(&view)?;
+        let order = selection.order_of(&view);
         (first_order..=last_order).contains(&order).then(|| {
             (
                 (first.view == view).then_some(first_at),
@@ -388,6 +422,23 @@ pub(crate) fn copy(window: &mut Window, cx: &mut App) {
     }
 }
 
+/// A closed window's selection goes with it.
+pub(crate) fn forget_closed(cx: &mut App) {
+    cx.on_window_closed(|cx, id| {
+        if cx.has_global::<Selections>() {
+            cx.global_mut::<Selections>().0.remove(&id);
+        }
+    })
+    .detach();
+}
+
+/// The windows holding a selection's state.
+#[cfg(test)]
+pub(crate) fn windows_held(cx: &App) -> usize {
+    cx.try_global::<Selections>()
+        .map_or(0, |selections| selections.0.len())
+}
+
 /// The keys a selection answers to.
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -419,7 +470,7 @@ pub(crate) fn selected_text(window: &Window, cx: &App) -> String {
             .keys()
             .filter_map(|id| Some((*id, selection.live(id)?)))
             .collect();
-        views.sort_by_key(|(_, view)| view.order);
+        views.sort_by_key(|(id, _)| selection.order_of(id));
         views
             .iter()
             .map(|(id, view)| selection.copied_of(*id, view))
@@ -480,10 +531,12 @@ impl Element for Layer {
         cx: &mut App,
     ) {
         with(window, cx, |selection| {
-            selection.next_order = 0;
+            selection.last_painted = None;
             selection
                 .views
                 .retain(|_, view| view.alive.upgrade().is_some());
+            let views = &selection.views;
+            selection.sequence.retain(|id| views.contains_key(id));
         });
     }
 
@@ -761,8 +814,7 @@ impl<E: Element> Element for Participant<E> {
         // Its place in the order is taken before its words paint, so they
         // read it.
         let ended = with(window, cx, |selection| {
-            let order = selection.next_order;
-            selection.next_order += 1;
+            selection.place(view);
             let scope = selection.scopes.last().copied().unwrap_or_default();
             selection.painting = Some(Painting {
                 view,
@@ -788,7 +840,6 @@ impl<E: Element> Element for Participant<E> {
                     bounds,
                     origin: bounds.origin + scrolled,
                     scope,
-                    order,
                     words: Vec::new(),
                     copied: Vec::new(),
                     blocks: Vec::new(),
