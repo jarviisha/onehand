@@ -111,6 +111,8 @@ const SAMPLES: &[&str] = &[
     "```rust\nfn main() {\n    println!(\"a line long enough to wrap past the right edge of this box\");\n}\n```\n\n```\nno language\n```\n\n    indented code\n\n$$\nx^2\n$$\n\n```\n```\n\n- item\n\n  ```json\n  {\"in\": \"a list\"}\n  ```\n\nEnd.\n",
     "| Left | Centre | Right | None |\n|:--|:-:|--:|---|\n| a | **b** | `c` | words enough to wrap past the edge of a column in this box |\n| 1 | 2 |\n\nAfter the table.\n\n| One |\n|---|\n| [link](https://l) and `a_long_code_span_with_no_break` |\n",
     "| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n| a cell of many words | another cell of many words | `code` | more words here | and here | and more | still | last cell of words |\n\n- | in | a list |\n  |---|---|\n  | x | y |\n\n> | quoted |\n> |---|\n> | z |\n",
+    "Words ![icon](https://example.com/a.png) between words, and a [![linked](https://example.com/b.png)](https://l) image, then words enough to wrap past the edge of the box ![x](https://example.com/c.png) twice.\n\n![alone](https://example.com/d.png)\n\n![one](https://example.com/e.png) ![two](https://example.com/f.png)\n\n# A heading ![h](https://example.com/g.png)\n\nWith `code` and ![i](https://example.com/h.png) **bold ![j](https://example.com/i.png) image** <img src=\"https://example.com/j.png\"> html.\n\n| Cell ![k](https://example.com/k.png) |\n|---|\n| x |\n\nA data image ![d](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8DwnwEIGAEAHgcCAaJ5tUwAAAAASUVORK5CYII=) among words.\n",
+    "![first](https://example.com/z.png)`code` straight after an image, **![b](https://example.com/y.png)bold** after one.\n",
     "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
 ];
 
@@ -246,8 +248,9 @@ impl Render for Linked {
 }
 
 /// A release over a link runs the caller's handler with the link's target;
-/// a release over plain words runs nothing. Words with inline code among
-/// them, laid out in pieces, hear it as plain words do.
+/// a release over plain words runs nothing. Words with inline code or
+/// images among them, laid out in pieces, hear it as plain words do, an
+/// image standing in a link too.
 #[gpui::test]
 fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
     use std::sync::Mutex;
@@ -255,6 +258,8 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
     for text in [
         "[go](https://go) and plain words after it\n",
         "[go](https://go) and `code` words after it\n",
+        "[![go](https://example.com/a.png)](https://go) and words after it\n",
+        "[go ![an](https://example.com/a.png)](https://go) and words after it\n",
     ] {
         let opened = Arc::new(Mutex::new(Vec::<String>::new()));
         let landed = Landed::default();
@@ -268,9 +273,9 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
         });
         vcx.run_until_parked();
         let at = landed.get().unwrap().origin;
-        vcx.simulate_click(at + gpui::point(px(3.), px(3.)), gpui::Modifiers::none());
+        vcx.simulate_click(at + gpui::point(px(3.), px(10.)), gpui::Modifiers::none());
         assert_eq!(*opened.lock().unwrap(), ["https://go"], "{text:?}");
-        vcx.simulate_click(at + gpui::point(px(300.), px(3.)), gpui::Modifiers::none());
+        vcx.simulate_click(at + gpui::point(px(300.), px(10.)), gpui::Modifiers::none());
         assert_eq!(opened.lock().unwrap().len(), 1, "{text:?}");
     }
 }
@@ -291,7 +296,7 @@ fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContex
     }
 }
 
-/// Quotes, lists, code blocks and tables step their words in as the library's do: at widths a
+/// Quotes, lists, code blocks, tables and images among words step their words in as the library's do: at widths a
 /// pixel or so apart, every line breaks where the library's breaks, so the
 /// inset, the mark column, its gap and a task's box are the library's.
 #[gpui::test]
@@ -303,6 +308,7 @@ fn nested_words_wrap_where_the_librarys_do(cx: &mut TestAppContext) {
         1. A numbered item of words that wrap again as the box narrows.\n\n\
         - [x] A done task of words that wrap again as the box narrows.\n\n\
         ```\nA line of code that wraps, again and again, as the box narrows.\n```\n\n\
+        Words with ![an](https://example.com/a.png) image that wrap, again and again, as the box narrows.\n\n\
         | A head | Another head of words |\n|:-:|--:|\n| Cells of words that wrap as the box narrows | `code` and words |\n";
     for rem in [px(16.), px(20.)] {
         for width in (160..400).step_by(3) {
@@ -440,4 +446,50 @@ fn a_table_hands_its_row_its_markdown(cx: &mut TestAppContext) {
         )),
         "{seen:?}"
     );
+}
+
+/// An image written as a `data:` URL is read once and kept; one that names
+/// no image type, or any other URL, is loaded from where it points.
+#[test]
+fn a_data_image_is_read_once() {
+    use super::image::source;
+    let url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8DwnwEIGAEAHgcCAaJ5tUwAAAAASUVORK5CYII=";
+    let (gpui::ImageSource::Image(first), gpui::ImageSource::Image(again)) =
+        (source(url), source(url))
+    else {
+        panic!("a data URL read as an image");
+    };
+    assert!(Arc::ptr_eq(&first, &again));
+    assert_eq!(first.format(), gpui::ImageFormat::Png);
+    for other in ["data:text/plain;base64,aGk=", "https://example.com/a.png"] {
+        assert!(
+            matches!(source(other), gpui::ImageSource::Resource(_)),
+            "{other}"
+        );
+    }
+}
+
+/// A mark's bytes move past the images before it: one starting where an
+/// image stands starts after its stand-in, one ending there ends before it,
+/// one around it takes it in.
+#[test]
+fn marks_move_past_the_images_before_them() {
+    use super::image::moved;
+    let image = |at: usize| {
+        (
+            at,
+            crate::prose::doc::Image {
+                url: String::new(),
+                title: None,
+                alt: String::new(),
+                link: None,
+            },
+        )
+    };
+    let images = [image(2), image(5)];
+    let n = super::super::flow::STAND_IN.len();
+    assert_eq!(moved(&images, 0..2), 0..2);
+    assert_eq!(moved(&images, 2..4), 2 + n..4 + n);
+    assert_eq!(moved(&images, 3..5), 3 + n..5 + n);
+    assert_eq!(moved(&images, 1..6), 1..6 + 2 * n);
 }

@@ -225,7 +225,13 @@ impl Frame<'_> {
 
     fn words(&self, words: &Inline) -> AnyElement {
         if words.text.is_empty() {
-            return div().into_any_element();
+            if words.images.is_empty() {
+                return div().into_any_element();
+            }
+            return self.images(words);
+        }
+        if !words.images.is_empty() {
+            return self.among(words);
         }
         let (highlights, links) = marks(words, &self.doc.links, &self.inks);
         if words.marks.iter().any(|(_, mark)| mark.code) {
@@ -556,6 +562,7 @@ impl RenderOnce for View {
 }
 
 mod code;
+mod image;
 mod table;
 #[cfg(test)]
 mod tests;

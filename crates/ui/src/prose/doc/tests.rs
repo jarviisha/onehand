@@ -232,3 +232,29 @@ fn a_table_cell_keeps_its_markdown_as_written() {
     };
     assert_eq!(written, &[["a *b*", "`c\\|d`"], ["e", "f"]]);
 }
+
+/// An image standing in a link keeps the link's target, a reference's too;
+/// one outside a link has none.
+#[test]
+fn an_image_in_a_link_keeps_its_target() {
+    let doc =
+        Doc::parse("[![a](a.png)](https://x) ![b](b.png) [![c](c.png)][r]\n\n[r]: https://r\n")
+            .unwrap();
+    let Kind::Paragraph(words) = &doc.blocks[0].kind else {
+        panic!("{doc:?}");
+    };
+    let links: Vec<_> = words
+        .images
+        .iter()
+        .map(|(_, image)| {
+            image
+                .link
+                .as_ref()
+                .map(|link| (link.url.as_str(), link.reference.as_deref()))
+        })
+        .collect();
+    assert_eq!(
+        links,
+        [Some(("https://x", None)), None, Some(("", Some("r")))]
+    );
+}

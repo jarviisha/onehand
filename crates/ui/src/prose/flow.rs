@@ -1,14 +1,16 @@
-//! Words with inline code among them: each code span a step smaller, in the
-//! mono family, padded on both sides over a rounded fill, so the words are
-//! laid out piece by piece on lines of their own making rather than shaped
-//! as one text.
+//! Words with inline code or images among them: each code span a step
+//! smaller, in the mono family, padded on both sides over a rounded fill,
+//! each image three quarters of a line high, so the words are laid out piece
+//! by piece on lines of their own making rather than shaped as one text.
 
 use super::inline::{Highlight, Highlights, OnLink, Targets, open_link, runs};
 use gpui::{
-    App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId, GlobalElementId,
-    Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId, LineFragment,
-    MouseClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine,
-    SharedString, Size, TextAlign, TextStyle, WhiteSpace, Window, point, px, size,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId,
+    GlobalElementId, Hitbox, HitboxBehavior, Hsla, ImageSource, InspectorElementId,
+    InteractiveElement as _, IntoElement, LayoutId, LineFragment, MouseClickEvent, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, Point, ShapedLine, SharedString, Size,
+    Styled as _, StyledImage as _, TextAlign, TextStyle, WhiteSpace, Window, img, point, px,
+    relative, size,
 };
 use std::{cell::RefCell, ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation as _;
@@ -20,13 +22,38 @@ const LEAST_STEP: Pixels = px(0.5);
 /// The fill reaches past the capitals by this share of the code's size,
 /// plus half its descent, above and below.
 const CODE_FILL_REACH: f32 = 0.125;
+/// An image among words stands this share of the line high, and no side of
+/// it less than this.
+const IMAGE_LINE_SHARE: f32 = 0.75;
+const IMAGE_LEAST: Pixels = px(1.);
+/// What an image takes the place of in the words' text.
+pub(crate) const STAND_IN: &str = "\u{FFFC}";
+
+/// An image among the words: the byte its stand-in starts at, what it
+/// shows, and a key to keep its frames by.
+#[derive(Clone)]
+pub(crate) struct Picture {
+    pub(crate) at: usize,
+    pub(crate) source: ImageSource,
+    pub(crate) key: u64,
+}
+
+/// A run of one kind: words at a share of the body's size, or an image.
+#[derive(Clone, Copy, PartialEq)]
+enum Span {
+    Words(f32),
+    Image(usize),
+}
 
 /// One piece of a laid line: its bytes of the whole text, its shaped words,
 /// where it stands in the flow, and its fill if it is code.
 pub(crate) struct Piece {
     range: Range<usize>,
+    /// The image it is, if not words.
+    image: Option<usize>,
     line: ShapedLine,
     origin: Point<Pixels>,
+    width: Pixels,
     height: Pixels,
     pad: Pixels,
     fill: Option<(Bounds<Pixels>, Hsla)>,
@@ -45,6 +72,8 @@ pub(crate) struct Laid {
 struct Setting {
     text: SharedString,
     highlights: Rc<Highlights>,
+    /// Each image's stand-in and the size it is drawn at.
+    images: Rc<Vec<(Range<usize>, Size<Pixels>)>>,
     style: TextStyle,
     rem: Pixels,
 }
@@ -73,6 +102,27 @@ impl Setting {
             at = range.end;
         }
         push(at..self.text.len(), 1.);
+        out
+    }
+
+    /// Runs of one kind: the spans of one size with each image cut out.
+    fn spans(&self) -> Vec<(Range<usize>, Span)> {
+        let mut out = Vec::new();
+        for (range, scale) in self.sizes() {
+            let mut at = range.start;
+            for (ix, (image, _)) in self.images.iter().enumerate() {
+                if image.start >= range.start && image.end <= range.end {
+                    if at < image.start {
+                        out.push((at..image.start, Span::Words(scale)));
+                    }
+                    out.push((image.clone(), Span::Image(ix)));
+                    at = image.end;
+                }
+            }
+            if at < range.end {
+                out.push((at..range.end, Span::Words(scale)));
+            }
+        }
         out
     }
 
@@ -138,7 +188,7 @@ impl Setting {
         let mut wrapper = window
             .text_system()
             .line_wrapper(self.style.font(), self.font_size());
-        let sizes = self.sizes();
+        let kinds = self.spans();
         let mut out = Vec::new();
         for line in hard {
             if line.is_empty() {
@@ -146,13 +196,17 @@ impl Setting {
                 continue;
             }
             let fragments = self.fragments(&line, wrap, window);
-            let spans: Vec<(Range<usize>, ShapedLine, Pixels)> = sizes
+            let spans: Vec<(Range<usize>, Option<ShapedLine>, Pixels)> = kinds
                 .iter()
-                .filter_map(|(range, scale)| {
+                .filter_map(|(range, kind)| {
                     let range = range.start.max(line.start)..range.end.min(line.end);
-                    (!range.is_empty()).then(|| {
-                        let pad = if *scale != 1. { CODE_PAD * 2. } else { px(0.) };
-                        (range.clone(), self.shape(&range, *scale, window).0, pad)
+                    (!range.is_empty()).then(|| match *kind {
+                        Span::Image(ix) => (range, None, self.images[ix].1.width),
+                        Span::Words(scale) => {
+                            let pad = if scale != 1. { CODE_PAD * 2. } else { px(0.) };
+                            let shaped = self.shape(&range, scale, window).0;
+                            (range, Some(shaped), pad)
+                        }
                     })
                 })
                 .collect();
@@ -161,12 +215,14 @@ impl Setting {
                     .iter()
                     .map(|(range, shaped, pad)| {
                         let (a, b) = (of.start.max(range.start), of.end.min(range.end));
-                        if a >= b {
-                            px(0.)
-                        } else {
-                            shaped.x_for_index(b - range.start)
-                                - shaped.x_for_index(a - range.start)
-                                + *pad
+                        match shaped {
+                            _ if a >= b => px(0.),
+                            None => *pad,
+                            Some(shaped) => {
+                                shaped.x_for_index(b - range.start)
+                                    - shaped.x_for_index(a - range.start)
+                                    + *pad
+                            }
                         }
                     })
                     .sum()
@@ -222,10 +278,20 @@ impl Setting {
     ) -> Vec<LineFragment<'a>> {
         let mut out = Vec::new();
         let mut at = line.start;
-        for (range, highlight) in self.highlights.iter() {
-            if highlight.family.is_none() {
-                continue;
-            }
+        // Code spans and images, each a piece the wrapper does not read.
+        let mut objects: Vec<(&Range<usize>, Result<&Highlight, Pixels>)> = self
+            .highlights
+            .iter()
+            .filter(|(_, highlight)| highlight.family.is_some())
+            .map(|(range, highlight)| (range, Ok(highlight)))
+            .chain(
+                self.images
+                    .iter()
+                    .map(|(range, size)| (range, Err(size.width))),
+            )
+            .collect();
+        objects.sort_by_key(|(range, _)| range.start);
+        for (range, object) in objects {
             let (a, b) = (range.start.max(at), range.end.min(line.end));
             if a >= b {
                 continue;
@@ -233,6 +299,14 @@ impl Setting {
             if at < a {
                 out.push(LineFragment::text(&self.text[at..a]));
             }
+            let highlight = match object {
+                Err(width) => {
+                    out.push(LineFragment::element(width, b - a));
+                    at = b;
+                    continue;
+                }
+                Ok(highlight) => highlight,
+            };
             let pad = if highlight.scale.is_some() {
                 CODE_PAD * 2.
             } else {
@@ -300,17 +374,42 @@ impl Setting {
         let body_base = (line_height - body.ascent - body.descent) / 2. + body.ascent;
         let over_above = (body.ascent - body_base).max(px(0.));
         let over_below = (body.descent - (line_height - body_base)).max(px(0.));
-        let sizes = self.sizes();
+        let spans = self.spans();
         let mut laid = Laid::default();
         let mut y = px(0.);
         for line in self.lines(wrap, window) {
             let (mut ascent, mut descent) = (body_base, line_height - body_base);
             let mut pieces = Vec::new();
-            for (range, scale) in &sizes {
+            for (range, kind) in &spans {
                 let range = range.start.max(line.start)..range.end.min(line.end);
                 if range.is_empty() {
                     continue;
                 }
+                let scale = match *kind {
+                    Span::Words(scale) => scale,
+                    Span::Image(ix) => {
+                        // Centred on the body's line, as far as it fits
+                        // above the baseline.
+                        let size = self.images[ix].1;
+                        let base = (size.height / 2. + body_base - line_height / 2.)
+                            .max(px(0.))
+                            .min(size.height);
+                        ascent = ascent.max(base);
+                        descent = descent.max(size.height - base);
+                        pieces.push((
+                            range,
+                            Some(ix),
+                            ShapedLine::default(),
+                            size.width,
+                            size.height,
+                            base,
+                            px(0.),
+                            None,
+                        ));
+                        continue;
+                    }
+                };
+                let scale = &scale;
                 let (shaped, fill) = self.shape(&range, *scale, window);
                 let pad = if *scale != 1. { CODE_PAD } else { px(0.) };
                 let width = shaped.width() + pad * 2.;
@@ -336,16 +435,20 @@ impl Setting {
                         ink,
                     )
                 });
-                pieces.push((range, shaped, width, height, base, pad, fill));
+                pieces.push((range, None, shaped, width, height, base, pad, fill));
             }
             let mut x = px(0.);
-            for (range, shaped, width, height, base, pad, fill) in pieces {
+            for (range, image, shaped, width, height, base, pad, fill) in pieces {
                 // Equal leading on both sides, as far as the line allows, so
                 // the glyphs painted centred in the piece sit on the line's
-                // baseline.
-                let leading = (ascent - base)
-                    .min(descent - (height - base))
-                    .max(-height / 2.);
+                // baseline; an image stands on it as it is.
+                let leading = if image.is_some() {
+                    px(0.)
+                } else {
+                    (ascent - base)
+                        .min(descent - (height - base))
+                        .max(-height / 2.)
+                };
                 let origin = point(x, y + ascent - base - leading);
                 let fill = fill.map(|(bounds, ink)| {
                     (
@@ -355,8 +458,10 @@ impl Setting {
                 });
                 laid.pieces.push(Piece {
                     range,
+                    image,
                     line: shaped,
                     origin,
+                    width,
                     height: height + leading * 2.,
                     pad,
                     fill,
@@ -378,6 +483,9 @@ fn byte_at(laid: &Laid, position: Point<Pixels>) -> Option<usize> {
         let inside = position.y >= piece.origin.y
             && position.y < piece.origin.y + piece.height
             && x >= px(0.);
+        if piece.image.is_some() {
+            return (inside && x < piece.width).then_some(piece.range.start);
+        }
         inside
             .then(|| piece.line.index_for_x(x))
             .flatten()
@@ -394,6 +502,7 @@ fn link_at(laid: &Laid, links: &Targets, position: Point<Pixels>) -> Option<usiz
 pub(crate) struct Flow {
     text: SharedString,
     highlights: Rc<Highlights>,
+    pictures: Rc<Vec<Picture>>,
     links: Rc<Targets>,
     on_link: Option<OnLink>,
     selectable: bool,
@@ -412,12 +521,30 @@ impl Flow {
         Self {
             text,
             highlights: Rc::new(highlights),
+            pictures: Rc::default(),
             links: Rc::new(links),
             on_link,
             selectable,
             radius,
         }
     }
+}
+
+impl Flow {
+    /// With `pictures` among the words, each at its stand-in.
+    pub(crate) fn pictures(mut self, pictures: Vec<Picture>) -> Self {
+        self.pictures = Rc::new(pictures);
+        self
+    }
+}
+
+/// `source` drawn as the library draws an image: fitted whole, no wider
+/// than its box.
+pub(crate) fn picture(source: ImageSource, key: u64) -> gpui::Stateful<gpui::Img> {
+    img(source)
+        .object_fit(ObjectFit::Contain)
+        .max_w(relative(1.))
+        .id(ElementId::NamedInteger("prose-image".into(), key))
 }
 
 impl IntoElement for Flow {
@@ -434,7 +561,7 @@ pub(crate) type Layouts = Rc<RefCell<Vec<(Option<Pixels>, Rc<Laid>)>>>;
 
 impl Element for Flow {
     type RequestLayoutState = (Layouts, Rc<RefCell<Option<Rc<Laid>>>>);
-    type PrepaintState = Hitbox;
+    type PrepaintState = (Hitbox, Vec<AnyElement>);
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -449,13 +576,38 @@ impl Element for Flow {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         window: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        let style = window.text_style();
+        let rem = window.rem_size();
+        // Each image three quarters of a line high, as wide as its own
+        // shape makes it, or square until it has loaded.
+        let line_height = window.pixel_snap(style.line_height.to_pixels(style.font_size, rem));
+        let height = (line_height * IMAGE_LINE_SHARE).max(IMAGE_LEAST);
+        let images = self
+            .pictures
+            .iter()
+            .map(|found| {
+                let own = picture(found.source.clone(), found.key)
+                    .into_any_element()
+                    .layout_as_root(AvailableSpace::min_size(), window, cx);
+                let ratio = if own.width > px(0.) && own.height > px(0.) {
+                    own.width / own.height
+                } else {
+                    1.
+                };
+                (
+                    found.at..found.at + STAND_IN.len(),
+                    size((height * ratio).max(IMAGE_LEAST), height),
+                )
+            })
+            .collect();
         let setting = Setting {
             text: self.text.clone(),
             highlights: self.highlights.clone(),
-            style: window.text_style(),
-            rem: window.rem_size(),
+            images: Rc::new(images),
+            style,
+            rem,
         };
         // ponytail: laid out again each frame (the text system caches the
         // shaping); keep layouts across frames if long answers scroll slowly.
@@ -495,11 +647,36 @@ impl Element for Flow {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
+        (_, current): &mut Self::RequestLayoutState,
         window: &mut Window,
-        _: &mut App,
-    ) -> Hitbox {
-        window.insert_hitbox(bounds, HitboxBehavior::Normal)
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let mut images = Vec::new();
+        if let Some(laid) = current.borrow().clone() {
+            for piece in &laid.pieces {
+                let Some(ix) = piece.image else {
+                    continue;
+                };
+                let Some(found) = self.pictures.get(ix) else {
+                    continue;
+                };
+                let mut image = picture(found.source.clone(), found.key)
+                    .w(piece.width)
+                    .h(piece.height)
+                    .into_any_element();
+                image.prepaint_as_root(
+                    bounds.origin + piece.origin,
+                    size(
+                        AvailableSpace::Definite(piece.width),
+                        AvailableSpace::Definite(piece.height),
+                    ),
+                    window,
+                    cx,
+                );
+                images.push(image);
+            }
+        }
+        (window.insert_hitbox(bounds, HitboxBehavior::Normal), images)
     }
 
     fn paint(
@@ -508,13 +685,16 @@ impl Element for Flow {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         (_, current): &mut Self::RequestLayoutState,
-        hitbox: &mut Hitbox,
+        (hitbox, images): &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {
         let Some(laid) = current.borrow().clone() else {
             return;
         };
+        for image in images {
+            image.paint(window, cx);
+        }
         if self.selectable {
             window.set_cursor_style(CursorStyle::IBeam, hitbox);
         }
@@ -525,7 +705,7 @@ impl Element for Flow {
         if hovered.is_some() {
             window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
-        for piece in &laid.pieces {
+        for piece in laid.pieces.iter().filter(|piece| piece.image.is_none()) {
             if let Some((fill, ink)) = piece.fill {
                 window.paint_quad(
                     gpui::fill(Bounds::new(bounds.origin + fill.origin, fill.size), ink)

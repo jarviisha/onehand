@@ -1,6 +1,6 @@
-use super::{CODE_PAD, Setting};
+use super::{CODE_PAD, STAND_IN, Setting};
 use crate::prose::inline::{CODE_SCALE, Highlight};
-use gpui::{HighlightStyle, Hsla, TestAppContext, px};
+use gpui::{HighlightStyle, Hsla, TestAppContext, px, size};
 use std::rc::Rc;
 
 /// A code span stands a step smaller, padded on both sides inside its fill;
@@ -25,6 +25,7 @@ fn code_stands_padded_in_its_fill(cx: &mut TestAppContext) {
         let setting = Setting {
             text: text.clone().into(),
             highlights: Rc::new(vec![(2..3, code)]),
+            images: Rc::default(),
             style: window.text_style(),
             rem: window.rem_size(),
         };
@@ -55,5 +56,51 @@ fn code_stands_padded_in_its_fill(cx: &mut TestAppContext) {
         let cap = fill.size.height - reach * 2.;
         assert!(cap > px(0.));
         assert!((fill.origin.y - (baseline - cap - reach)).abs() < px(0.01));
+    });
+}
+
+/// An image among words stands as wide and high as it was measured, the
+/// words after it moved past it, its middle on the middle of the body's line
+/// as far as it fits above the words' baseline; one taller than the line
+/// grows the line.
+#[gpui::test]
+fn an_image_stands_centred_on_its_line(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let window = cx.add_empty_window();
+    window.update(|window, _| {
+        let text = format!("a {STAND_IN} b");
+        let at = 2..2 + STAND_IN.len();
+        let style = window.text_style();
+        let rem = window.rem_size();
+        let line = window.pixel_snap(style.line_height.to_pixels(style.font_size, rem));
+        for (width, height) in [(px(9.), line * 0.75), (px(30.), line * 2.)] {
+            let setting = Setting {
+                text: text.clone().into(),
+                highlights: Rc::default(),
+                images: Rc::new(vec![(at.clone(), size(width, height))]),
+                style: style.clone(),
+                rem,
+            };
+            let laid = setting.lay_out(None, window);
+            let [before, image, after] = &laid.pieces[..] else {
+                unreachable!()
+            };
+            assert_eq!(image.image, Some(0));
+            assert_eq!(image.range, at);
+            assert_eq!((image.width, image.height), (width, height));
+            assert_eq!(image.origin.x, before.line.width());
+            assert_eq!(after.origin.x, image.origin.x + width);
+            // Its middle on the body's line box, as far as it fits above the
+            // words' baseline, standing on that baseline.
+            let (ascent, descent) = (before.line.ascent, before.line.descent);
+            let baseline = before.origin.y + (before.height - ascent - descent) / 2. + ascent;
+            let body = (line - ascent - descent) / 2. + ascent;
+            let base = (height / 2. + body - line / 2.).max(px(0.)).min(height);
+            assert!(
+                (image.origin.y + base - baseline).abs() < px(0.01),
+                "{height:?}"
+            );
+            assert!(laid.size.height >= height.max(line));
+        }
     });
 }

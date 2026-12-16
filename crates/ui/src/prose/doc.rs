@@ -104,6 +104,8 @@ pub(crate) struct Image {
     pub(crate) url: String,
     pub(crate) title: Option<String>,
     pub(crate) alt: String,
+    /// The link the image stands in, if any.
+    pub(crate) link: Option<Link>,
 }
 
 fn options(math: bool) -> ParseOptions {
@@ -411,6 +413,7 @@ impl Reader<'_> {
                     url: image.url.clone(),
                     title: image.title.clone(),
                     alt: image.alt.clone(),
+                    link: mark.link.clone(),
                 },
             )),
             Node::Break(_) => out.push("\n", mark),
@@ -546,6 +549,7 @@ fn html_words(html: &str, mark: &Mark, out: &mut Inline) {
                     url: entities(url),
                     title: attribute(attrs, "title").map(entities),
                     alt: attribute(attrs, "alt").map(entities).unwrap_or_default(),
+                    link: mark.link.clone(),
                 },
             ));
         }

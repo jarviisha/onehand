@@ -27,6 +27,10 @@ const SAMPLES: &[(&str, &str)] = &[
         "Above.\n\n---\n\n```rust\nfn main() {\n    println!(\"a line long enough to wrap past the right edge of this box\");\n}\n```\n\n```\nno language\n```\n",
     ),
     (
+        "Images",
+        "An image alone, at its own size:\n\n![wide](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='48'%3E%3Crect%20width='96'%20height='48'%20rx='6'%20fill='%23e06c75'/%3E%3C/svg%3E)\n\nWords with ![dot](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Ccircle%20cx='16'%20cy='16'%20r='16'%20fill='%2361afef'/%3E%3C/svg%3E) an image among them, a wide ![wide](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='48'%3E%3Crect%20width='96'%20height='48'%20rx='6'%20fill='%23e06c75'/%3E%3C/svg%3E) one, and a [![linked](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Ccircle%20cx='16'%20cy='16'%20r='16'%20fill='%2361afef'/%3E%3C/svg%3E)](https://example.com) linked one, then words enough to wrap past the edge of the box.\n\n## A heading ![dot](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Ccircle%20cx='16'%20cy='16'%20r='16'%20fill='%2361afef'/%3E%3C/svg%3E)\n\n| Cell ![dot](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Ccircle%20cx='16'%20cy='16'%20r='16'%20fill='%2361afef'/%3E%3C/svg%3E) | `code` ![dot](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Ccircle%20cx='16'%20cy='16'%20r='16'%20fill='%2361afef'/%3E%3C/svg%3E) |\n|---|---|\n| x | y |\n",
+    ),
+    (
         "Tables",
         "| Left | Centre | Right | None |\n|:--|:-:|--:|---|\n| a | **b** | `c` | words enough to wrap past the edge of a column |\n| 1 | 2 |\n\n| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n| a cell of many words | another cell of many words | `code` | more words here | and here | and more | still | last cell |\n",
     ),

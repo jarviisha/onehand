@@ -4704,6 +4704,7 @@ dependencies = [
 name = "onehand-ui"
 version = "0.1.0"
 dependencies = [
+ "data-url",
  "gpui-base",
  "gpui-component",
  "gpui-kit-assets",
