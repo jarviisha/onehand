@@ -92,7 +92,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
   carry a Copy instead; a prompt is drawn as typed on purpose.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
-  cannot be retinted; the renderer exposes neither. The language sits in the corner box; a block
+  is not retinted. The language sits in the corner box; a block
   past its cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.

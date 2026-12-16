@@ -112,8 +112,7 @@ pub use parts::{
 };
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
 pub use prose::{
-    CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_ours,
-    markdown_view,
+    CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
 pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
 pub use row::{cut_name, mark_slot, tree_close, tree_row};

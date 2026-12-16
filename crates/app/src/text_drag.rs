@@ -1,14 +1,13 @@
 //! A text drag stays in the region it began in.
 //!
-//! The library's text selection reads the whole window as one document: every
+//! The window's text selection reads the whole window as one document: every
 //! selectable block registers with the window's one selection, and a drag ends
 //! on whichever block lies under the pointer, or the nearest one above it. A
 //! drag begun in the conversation therefore ran on into the Workbench's
 //! Markdown, and one begun there ran back into the conversation.
 //!
-//! The only partition the library offers is a scope, and only the window's
-//! active scope takes part, which the library's root sets to the window's own
-//! on every frame. So the other regions are not given a
+//! The partition it offers is a scope, and only the window's active scope,
+//! the window's own, takes part. So the other regions are not given a
 //! scope of their own at rest: while a drag that began in one region is held,
 //! every other region is drawn under a scope that is never active, and its
 //! blocks drop out of the drag. Releasing the button gives them back, so the

@@ -1,11 +1,10 @@
-//! Markdown drawn twice, the library's view beside onehand's own, so the
-//! two can be told apart block by block until onehand's draws all Markdown.
+//! Markdown samples, one of each kind of block, as onehand draws them.
 
-use crate::layout::{page_at_least, state, titled};
+use crate::layout::{page_at_least, titled};
 use gpui::{AnyElement, App, IntoElement, ParentElement as _, Rems, Styled as _, div, rems};
-use onehand_ui::{Layout as _, MarkdownStyle, markdown, markdown_ours, meta_line};
+use onehand_ui::{Layout as _, MarkdownStyle, markdown, meta_line};
 
-/// Each view's column.
+/// The samples' column.
 const COLUMN_W: Rems = rems(26.);
 
 /// What each sample shows, and its Markdown.
@@ -45,23 +44,16 @@ fn chat() -> MarkdownStyle {
         .table(table)
 }
 
-/// What stands under a table in both views: how many rows it hands on.
+/// What stands under a table: how many rows it hands on.
 fn under(rows: usize, cx: &App) -> AnyElement {
     meta_line(format!("{rows} rows under the head"), cx)
 }
 
-fn pair(id: usize, text: &str, style: MarkdownStyle, cx: &App) -> AnyElement {
-    let theirs = markdown(("prose-theirs", id), text.to_string())
-        .style(style.clone())
+fn sample(id: usize, text: &str, style: MarkdownStyle) -> AnyElement {
+    let drawn = markdown(("prose", id), text.to_string())
+        .style(style)
         .table_actions(|table, _, cx| under(table.rows, cx));
-    let ours = markdown_ours(text, style, |table, _, cx| under(table.rows, cx));
-    div()
-        .h_flex()
-        .items_start()
-        .gap_6()
-        .child(state("library", div().w(COLUMN_W).child(theirs), cx))
-        .child(state("ours", div().w(COLUMN_W).child(ours), cx))
-        .into_any_element()
+    div().w(COLUMN_W).child(drawn).into_any_element()
 }
 
 /// Each sample in the default setting, then the tables in the chat's.
@@ -72,8 +64,8 @@ pub(crate) fn prose(cx: &App) -> AnyElement {
         .map(|(id, (title, text))| {
             titled(
                 title,
-                "The library's view on the left, onehand's on the right",
-                pair(id, text, MarkdownStyle::default(), cx),
+                "In the default setting",
+                sample(id, text, MarkdownStyle::default()),
                 cx,
             )
         })
@@ -82,14 +74,14 @@ pub(crate) fn prose(cx: &App) -> AnyElement {
     sections.push(titled(
         "Tables, as the chat sets them",
         "Scrolled sideways, cells a step tighter",
-        pair(SAMPLES.len(), tables, chat(), cx),
+        sample(SAMPLES.len(), tables, chat()),
         cx,
     ));
     page_at_least(
-        "Markdown, library and ours",
-        "Each sample drawn by the library's view and by onehand's own, side by side, until onehand's draws all Markdown",
-        rems(COLUMN_W.0 * 2. + 4.),
-        Some(rems(COLUMN_W.0 * 2. + 4. + crate::layout::AROUND.0)),
+        "Markdown",
+        "One sample of each kind of block, as the chat and the Workbench draw it",
+        COLUMN_W,
+        Some(rems(COLUMN_W.0 + crate::layout::AROUND.0)),
         div().v_flex().gap_6().children(sections),
         cx,
     )

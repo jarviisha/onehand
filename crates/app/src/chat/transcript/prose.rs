@@ -155,7 +155,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
     MarkdownStyle::document(window.rem_size())
         .paragraph_gap(PARAGRAPH_GAP)
         // Keep inline code distinct without putting a full-line-height square
-        // behind it. `Some(transparent)` is intentional: `None` makes TextView
+        // behind it. `Some(transparent)` is intentional: `None` makes the view
         // restore its filled fallback. Colour alone marks it, because the
         // highlight carries no font family and weight already means bold.
         .inline_code(HighlightStyle {

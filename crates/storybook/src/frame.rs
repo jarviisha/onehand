@@ -59,7 +59,7 @@ impl View {
             View::Containers => "Boxes and surfaces",
             View::Layers => "Dialogs, toasts and tips",
             View::Marks => "Lines and marks",
-            View::Prose => "Markdown, library and ours",
+            View::Prose => "Markdown",
             View::Splits => "Splits",
             View::Layouts => "Layouts",
             View::Matrix => "Strain matrix",

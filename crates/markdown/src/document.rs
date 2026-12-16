@@ -389,7 +389,7 @@ fn doc_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
             .p_3()
             .text_size(tokens::CODE_TEXT)
             .border_0()
-            // **The fill is named here rather than left to the library**, and
+            // **The fill is named here rather than left to the view's**, and
             // it is the step past the well: the dock this document is read on
             // sits so near the well that a block filled with it showed only its
             // padding. Written out, a panel that changes surface again is one

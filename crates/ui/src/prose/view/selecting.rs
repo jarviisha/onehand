@@ -26,12 +26,15 @@ struct Page {
     aside: Option<usize>,
     /// The view drawn scrolling in a box of its own.
     scrolled: Option<usize>,
+    /// Wheels that reached past a view to the box round it.
+    wheeled: Arc<AtomicUsize>,
     opened: Arc<AtomicUsize>,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let opened = self.opened.clone();
+        let wheeled = self.wheeled.clone();
         div()
             .w(px(360.))
             .child(
@@ -58,7 +61,10 @@ impl Render for Page {
                     .debug_selector(move || format!("view-{ix}"))
                     .child(view);
                 if self.scrolled == Some(ix) {
-                    drawn = drawn.h(SCROLLED_BOX);
+                    let wheeled = wheeled.clone();
+                    drawn = drawn.h(SCROLLED_BOX).on_scroll_wheel(move |_, _, _| {
+                        wheeled.fetch_add(1, Ordering::SeqCst);
+                    });
                 }
                 match self.aside == Some(ix) {
                     true => drawn.in_selection_scope(SelectionScope::new()),
@@ -71,6 +77,7 @@ impl Render for Page {
 struct Rig<'a> {
     cx: &'a mut VisualTestContext,
     opened: Arc<AtomicUsize>,
+    wheeled: Arc<AtomicUsize>,
     views: Vec<Entity<Prose>>,
 }
 
@@ -89,10 +96,11 @@ fn rig_with<'a>(
 ) -> Rig<'a> {
     cx.update(crate::init);
     let opened = Arc::new(AtomicUsize::new(0));
+    let wheeled = Arc::new(AtomicUsize::new(0));
     let texts: Vec<String> = texts.iter().map(|text| text.to_string()).collect();
     let made = Rc::new(RefCell::new(Vec::new()));
     let window = crate::add_root_window(cx, {
-        let (opened, made) = (opened.clone(), made.clone());
+        let (opened, made, wheeled) = (opened.clone(), made.clone(), wheeled.clone());
         move |_, cx| {
             let views: Vec<_> = texts
                 .iter()
@@ -103,6 +111,7 @@ fn rig_with<'a>(
                 views,
                 aside,
                 scrolled,
+                wheeled,
                 opened,
             })
         }
@@ -110,7 +119,12 @@ fn rig_with<'a>(
     let cx = VisualTestContext::from_window(window, cx).into_mut();
     cx.run_until_parked();
     let views = made.take();
-    Rig { cx, opened, views }
+    Rig {
+        cx,
+        opened,
+        wheeled,
+        views,
+    }
 }
 
 impl Rig<'_> {
@@ -454,4 +468,27 @@ fn only_words_are_selectable(cx: &mut TestAppContext) {
         &mut rig,
         point(view.left() + px(5.), view.bottom() + px(30.))
     ));
+}
+
+/// A wheel past a scrolling view's top or bottom goes no further than the
+/// view, as the library's does; one that scrolls it goes on.
+#[gpui::test]
+fn a_wheel_past_the_edge_goes_no_further(cx: &mut TestAppContext) {
+    let text = paragraphs(40);
+    let mut rig = rig_with(&[&text], None, Some(0), cx);
+    let at = rig.bounds("view-0").center();
+    let wheel = |rig: &mut Rig, by: f32| {
+        rig.cx.simulate_event(ScrollWheelEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(by))),
+            ..Default::default()
+        });
+        rig.cx.run_until_parked();
+        rig.wheeled.load(Ordering::SeqCst)
+    };
+    assert_eq!(wheel(&mut rig, 100.), 0, "up at the top");
+    assert_eq!(wheel(&mut rig, -100.), 1, "down, scrolling");
+    wheel(&mut rig, -100_000.);
+    let reached = rig.wheeled.load(Ordering::SeqCst);
+    assert_eq!(wheel(&mut rig, -100.), reached, "down at the bottom");
 }

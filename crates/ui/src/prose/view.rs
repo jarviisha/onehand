@@ -132,6 +132,17 @@ fn before(blocks: &[Block], ix: usize) -> Before {
     }
 }
 
+/// Whether `event` would scroll `list` up past its top or down past its
+/// bottom, and no way else.
+fn past_an_edge(list: &gpui::ListState, event: &gpui::ScrollWheelEvent, line: Pixels) -> bool {
+    let delta = event.delta.pixel_delta(line);
+    let (at, end) = (
+        -list.scroll_px_offset_for_scrollbar().y,
+        list.max_offset_for_scrollbar().y,
+    );
+    delta.x == px(0.) && ((delta.y > px(0.) && at <= px(0.)) || (delta.y < px(0.) && at >= end))
+}
+
 /// A document drawn from `doc`.
 #[derive(IntoElement)]
 pub(crate) struct View {
@@ -200,6 +211,12 @@ impl View {
 
     pub(crate) fn style(mut self, style: MarkdownStyle) -> Self {
         self.style = style;
+        self
+    }
+
+    /// Its words selectable, or not.
+    pub(crate) fn selectable(mut self, on: bool) -> Self {
+        self.selectable = on;
         self
     }
 
@@ -617,10 +634,21 @@ impl RenderOnce for View {
                             )
                                 .hash(&mut setting);
                             scroll.hold(self.doc.blocks.len(), setting.finish());
+                            let list = scroll.list.clone();
                             bar = Some(
                                 div()
                                     .absolute()
                                     .inset_0()
+                                    // Heard before the list: a wheel past an
+                                    // edge goes no further, as the library's
+                                    // does, so the list does not draw the
+                                    // document again for a scroll that
+                                    // moves nothing.
+                                    .on_scroll_wheel(move |event, window, cx| {
+                                        if past_an_edge(&list, event, window.line_height()) {
+                                            cx.stop_propagation();
+                                        }
+                                    })
                                     .child(crate::scrollbar(&scroll.list).over_its_box()),
                             );
                             let frame = Rc::new(frame);
