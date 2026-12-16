@@ -4,7 +4,8 @@
 //! everywhere: the library's, for the text it still draws, and ours.
 
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, Render, Styled as _, Window, div,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, Render,
+    Styled as _, Window, div,
 };
 
 #[cfg_attr(
@@ -77,11 +78,17 @@ impl gpui_base::RootPlugin for Layer {
     ) -> impl IntoElement {
         // `size_full`, as the key-up layer's, so the surface keeps the
         // window's size.
-        div().size_full().child(window::Layer).child(surface)
+        div()
+            .size_full()
+            .key_context(window::WINDOW_CONTEXT)
+            .on_action(|_: &window::Copy, window, cx| window::copy(window, cx))
+            .child(window::Layer)
+            .child(surface)
     }
 }
 
 /// Every window built from here on carries the selection's layer.
 pub(crate) fn register(cx: &mut App) {
+    window::bind_keys(cx);
     gpui_base::Root::register_plugin::<Layer>(cx, |_, _| Layer);
 }

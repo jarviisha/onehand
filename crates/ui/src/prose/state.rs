@@ -71,6 +71,8 @@ pub(crate) struct Prose {
     pub(crate) replaced: u64,
     /// Where it stands when it scrolls in its own box.
     pub(crate) scroll: Scroll,
+    /// Its keys' focus.
+    pub(crate) focus: gpui::FocusHandle,
     /// The document the next read starts from: the last read's.
     base: Arc<Doc>,
     waiting: Vec<Change>,
@@ -88,6 +90,7 @@ impl Prose {
             error: None,
             replaced: 0,
             scroll: Scroll::new(),
+            focus: cx.focus_handle(),
             base: Arc::default(),
             waiting: Vec::new(),
             reading: None,

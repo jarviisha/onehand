@@ -10,7 +10,26 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, Style, Window, WindowId,
 };
-use std::collections::HashMap;
+use std::{collections::HashMap, rc::Rc};
+
+gpui::actions!(
+    selection,
+    [
+        /// Copy the window's selected text.
+        Copy,
+        /// Select all of the focused view's text.
+        SelectAll
+    ]
+);
+
+/// The context a view of text takes, where its keys are bound.
+pub(crate) const VIEW_CONTEXT: &str = "Prose";
+/// The context round a window's root, where Copy is bound: shallower than
+/// the library's own, so its Copy is tried first while it still draws text.
+pub(crate) const WINDOW_CONTEXT: &str = "Selection";
+
+/// A view's whole text as a selection of all of it copies it.
+pub(crate) type Whole = Rc<dyn Fn() -> String>;
 
 /// One view of text as last painted: where it stands, where its content
 /// starts (its scroll taken off), the scope it was drawn in, its place in
@@ -25,6 +44,9 @@ struct Registration {
     order: u64,
     words: Vec<Bounds<Pixels>>,
     copied: Vec<String>,
+    focus: gpui::FocusHandle,
+    revision: u64,
+    whole: Whole,
 }
 
 /// One end of a selection: the view it fell in, the point relative to that
@@ -52,6 +74,8 @@ struct Selection {
     hit_words: bool,
     /// A press this frame belongs to a part that selects on its own.
     held_off: bool,
+    /// The view selected whole by Select All.
+    all: Option<EntityId>,
     /// The view painting now, and its words so far.
     painting: Option<(EntityId, Vec<Bounds<Pixels>>, Vec<String>)>,
 }
@@ -74,6 +98,9 @@ fn read<R>(window: &Window, cx: &App, f: impl FnOnce(&Selection) -> R) -> Option
 impl Selection {
     /// A selection with something in it: two different ends, one on words.
     fn spans(&self) -> Option<(End, End)> {
+        if self.all.is_some() {
+            return None;
+        }
         let (anchor, cursor) = (self.anchor?, self.cursor?);
         (self.hit_words && anchor != cursor).then_some((anchor, cursor))
     }
@@ -124,6 +151,21 @@ impl Selection {
         })
     }
 
+    /// Nothing selected.
+    fn clear(&mut self) -> bool {
+        self.selecting = false;
+        self.all.take().is_some() | self.anchor.take().is_some() | self.cursor.take().is_some()
+    }
+
+    /// Whether either end, or a selection of all, is in `view`.
+    fn holds(&self, view: EntityId) -> bool {
+        self.all == Some(view)
+            || [self.anchor, self.cursor]
+                .iter()
+                .flatten()
+                .any(|end| end.view == view)
+    }
+
     /// Every view a selection reaches, to be drawn again.
     fn views_to_draw(&self) -> Vec<EntityId> {
         self.views.keys().copied().collect()
@@ -146,6 +188,9 @@ pub(crate) type Band = (Option<Point<Pixels>>, Option<Point<Pixels>>);
 pub(crate) fn band(window: &Window, cx: &App) -> Option<Band> {
     read(window, cx, |selection| {
         let (view, _, _) = selection.painting.as_ref()?;
+        if let Some(all) = selection.all {
+            return (all == *view).then_some((None, None));
+        }
         let (anchor, cursor) = selection.spans()?;
         let place = |end: &End| -> Option<(u64, Point<Pixels>)> {
             let view = selection.live(&end.view)?;
@@ -199,6 +244,67 @@ pub(crate) fn end(window: &Window, cx: &mut App) -> bool {
     })
 }
 
+/// The view painting now, for a run that selects on a press of its own.
+pub(crate) fn painting(window: &Window, cx: &App) -> Option<EntityId> {
+    read(window, cx, |selection| {
+        selection.painting.as_ref().map(|(view, _, _)| *view)
+    })
+    .flatten()
+}
+
+/// `view`'s words from window point `from` to `to` selected, as a double
+/// or triple press selects a word or a run.
+pub(crate) fn select_between(
+    view: EntityId,
+    from: Point<Pixels>,
+    to: Point<Pixels>,
+    window: &Window,
+    cx: &mut App,
+) {
+    let chosen = with(window, cx, |selection| {
+        let origin = selection.views.get(&view)?.origin;
+        selection.clear();
+        let end = |at: Point<Pixels>| End {
+            view,
+            at: at - origin,
+            on_words: true,
+        };
+        selection.anchor = Some(end(from));
+        selection.cursor = Some(end(to));
+        selection.hit_words = true;
+        Some(())
+    });
+    if chosen.is_some() {
+        redraw(window, cx);
+    }
+}
+
+/// All of `view`'s words selected, as Select All in it does.
+pub(crate) fn select_all(view: EntityId, window: &Window, cx: &mut App) {
+    with(window, cx, |selection| {
+        selection.clear();
+        selection.all = Some(view);
+    });
+    redraw(window, cx);
+}
+
+/// The selected text, trimmed, to the clipboard; with none, the key goes on.
+pub(crate) fn copy(window: &mut Window, cx: &mut App) {
+    let text = selected_text(window, cx);
+    match text.trim() {
+        "" => cx.propagate(),
+        text => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string())),
+    }
+}
+
+/// The keys a selection answers to.
+pub(crate) fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        gpui::KeyBinding::new("secondary-c", Copy, Some(WINDOW_CONTEXT)),
+        gpui::KeyBinding::new("secondary-a", SelectAll, Some(VIEW_CONTEXT)),
+    ]);
+}
+
 /// A press this frame starts no selection.
 pub(crate) fn hold_off(window: &Window, cx: &mut App) {
     with(window, cx, |selection| selection.held_off = true);
@@ -208,6 +314,12 @@ pub(crate) fn hold_off(window: &Window, cx: &mut App) {
 /// with nothing but blanks left out, one line between views.
 pub(crate) fn selected_text(window: &Window, cx: &App) -> String {
     read(window, cx, |selection| {
+        if let Some(all) = selection.all {
+            return selection
+                .live(&all)
+                .map(|view| (view.whole)())
+                .unwrap_or_default();
+        }
         if selection.spans().is_none() {
             return String::new();
         }
@@ -302,8 +414,7 @@ impl Element for Layer {
                 // Any left press clears, even one a part holds off.
                 let had = with(window, cx, |selection| {
                     selection.held_off = false;
-                    selection.selecting = false;
-                    selection.anchor.take().is_some() | selection.cursor.take().is_some()
+                    selection.clear()
                 });
                 if had {
                     redraw(window, cx);
@@ -315,18 +426,29 @@ impl Element for Layer {
             }
             let began = with(window, cx, |selection| {
                 if selection.held_off {
-                    return false;
+                    return None;
                 }
-                let Some(end) = selection.end_at(event.position, window) else {
-                    return false;
-                };
+                let end = selection.end_at(event.position, window)?;
                 selection.anchor = Some(end);
                 selection.cursor = Some(end);
                 selection.hit_words = end.on_words;
                 selection.selecting = true;
-                true
+                // The view a selection begins in on words takes the keys.
+                Some(
+                    end.on_words
+                        .then(|| {
+                            selection
+                                .views
+                                .get(&end.view)
+                                .map(|view| view.focus.clone())
+                        })
+                        .flatten(),
+                )
             });
-            if began {
+            if let Some(focus) = began {
+                if let Some(focus) = focus {
+                    window.focus(&focus, cx);
+                }
                 redraw(window, cx);
             }
         });
@@ -377,6 +499,11 @@ impl Element for Layer {
 pub(crate) struct Participant<E> {
     pub(crate) view: EntityId,
     pub(crate) alive: AnyWeakEntity,
+    /// Its keys' focus.
+    pub(crate) focus: gpui::FocusHandle,
+    /// Bumped when its text is replaced: a selection in it ends.
+    pub(crate) revision: u64,
+    pub(crate) whole: Whole,
     pub(crate) scrolled: Point<Pixels>,
     pub(crate) child: E,
 }
@@ -440,27 +567,40 @@ impl<E: Element> Element for Participant<E> {
         let (view, scrolled) = (self.view, self.scrolled);
         // Its place in the order is taken before its words paint, so they
         // read it.
-        with(window, cx, |selection| {
+        let ended = with(window, cx, |selection| {
             let order = selection.next_order;
             selection.next_order += 1;
             let scope = selection.scopes.last().copied().unwrap_or_default();
             selection.painting = Some((view, Vec::new(), Vec::new()));
-            let registration = selection.views.entry(view).or_insert(Registration {
-                alive: self.alive.clone(),
-                hitbox: hitbox.clone(),
-                bounds,
-                origin: bounds.origin + scrolled,
-                scope,
-                order,
-                words: Vec::new(),
-                copied: Vec::new(),
+            let selecting = selection.selecting;
+            let (revision, whole) = (self.revision, self.whole.clone());
+            let was = selection.views.insert(
+                view,
+                Registration {
+                    alive: self.alive.clone(),
+                    hitbox: hitbox.clone(),
+                    bounds,
+                    origin: bounds.origin + scrolled,
+                    scope,
+                    order,
+                    words: Vec::new(),
+                    copied: Vec::new(),
+                    focus: self.focus.clone(),
+                    revision,
+                    whole,
+                },
+            );
+            // A replaced text, or a view grown or shrunk while no drag
+            // holds it, ends a selection with an end in it.
+            let moved = was.is_some_and(|was| {
+                was.revision != revision
+                    || (!selecting && was.bounds.size.height != bounds.size.height)
             });
-            registration.hitbox = hitbox.clone();
-            registration.bounds = bounds;
-            registration.origin = bounds.origin + scrolled;
-            registration.scope = scope;
-            registration.order = order;
+            moved && selection.holds(view) && selection.clear()
         });
+        if ended {
+            redraw(window, cx);
+        }
         self.child
             .paint(id, inspector, bounds, layout, prepainted, window, cx);
         with(window, cx, |selection| {

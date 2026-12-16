@@ -5,12 +5,16 @@ use crate::prose::state::Prose;
 use crate::selection::{InSelectionScope as _, SelectionScope};
 use gpui::{
     AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement, Modifiers,
-    MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext,
-    VisualTestContext, Window, div, point, px,
+    MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render,
+    Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 /// Views of text one under another; one of them under a scope of its own
@@ -38,7 +42,7 @@ impl Render for Page {
                 let read = prose.read(cx);
                 let opened = opened.clone();
                 let view = View::new(read.doc.clone(), read.error.clone())
-                    .participant(prose.entity_id(), prose.downgrade().into())
+                    .participant(prose, cx)
                     .on_link(Arc::new(move |_, _, _, _| {
                         opened.fetch_add(1, Ordering::SeqCst);
                     }));
@@ -56,19 +60,22 @@ impl Render for Page {
 struct Rig<'a> {
     cx: &'a mut VisualTestContext,
     opened: Arc<AtomicUsize>,
+    views: Vec<Entity<Prose>>,
 }
 
 fn rig<'a>(texts: &[&str], aside: Option<usize>, cx: &'a mut TestAppContext) -> Rig<'a> {
     cx.update(crate::init);
     let opened = Arc::new(AtomicUsize::new(0));
     let texts: Vec<String> = texts.iter().map(|text| text.to_string()).collect();
+    let made = Rc::new(RefCell::new(Vec::new()));
     let window = crate::add_root_window(cx, {
-        let opened = opened.clone();
+        let (opened, made) = (opened.clone(), made.clone());
         move |_, cx| {
-            let views = texts
+            let views: Vec<_> = texts
                 .iter()
                 .map(|text| cx.new(|cx| Prose::new(text, cx)))
                 .collect();
+            *made.borrow_mut() = views.clone();
             cx.new(|_| Page {
                 views,
                 aside,
@@ -78,7 +85,8 @@ fn rig<'a>(texts: &[&str], aside: Option<usize>, cx: &'a mut TestAppContext) -> 
     });
     let cx = VisualTestContext::from_window(window, cx).into_mut();
     cx.run_until_parked();
-    Rig { cx, opened }
+    let views = made.take();
+    Rig { cx, opened, views }
 }
 
 impl Rig<'_> {
@@ -98,6 +106,25 @@ impl Rig<'_> {
         }
         self.cx
             .simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
+    /// A left press of `count` clicks at `at`, let go.
+    fn press(&mut self, at: Point<Pixels>, count: usize) {
+        let down = MouseDownEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+            first_mouse: false,
+        };
+        self.cx.simulate_event(down);
+        self.cx.simulate_event(MouseUpEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+        });
         self.cx.run_until_parked();
     }
 
@@ -235,4 +262,64 @@ fn copied_text_keeps_the_blocks_apart(cx: &mut TestAppContext) {
         !picked.contains('•') && !picked.contains("```"),
         "{picked:?}"
     );
+}
+
+/// Two presses take the word or run of spaces under them, apart from the
+/// marks beside it; three take the line.
+#[test]
+fn presses_take_a_word_or_a_line() {
+    use crate::prose::inline::pressed;
+    let text = "one, two_2  three\nnext";
+    let at = |part: &str| text.find(part).expect("in the text");
+    let took = |ix, count| pressed(text, ix, count).map(|range| &text[range]);
+    assert_eq!(took(at("two") + 1, 2), Some("two_2"));
+    assert_eq!(took(at(","), 2), Some(","));
+    assert_eq!(took(at("  ") + 1, 2), Some("  "));
+    assert_eq!(took(at("three"), 3), Some("one, two_2  three"));
+    assert_eq!(took(text.len(), 2), Some("next"), "past the end");
+    assert_eq!(took(at("two"), 1), None);
+}
+
+/// A double press selects the word under it, in plain words and in words
+/// with inline code; a triple press the whole line.
+#[gpui::test]
+fn presses_select_a_word_and_a_line(cx: &mut TestAppContext) {
+    let mut rig = rig(&["plain words here\n", "first `code` last\n"], None, cx);
+    let (one, two) = (rig.bounds("view-0"), rig.bounds("view-1"));
+    rig.press(on_first_line(one, px(5.)), 2);
+    assert_eq!(rig.picked().trim(), "plain");
+    rig.press(on_first_line(one, px(5.)), 3);
+    assert_eq!(rig.picked().trim(), "plain words here");
+    rig.press(on_first_line(two, px(5.)), 2);
+    assert_eq!(rig.picked().trim(), "first");
+    rig.press(on_first_line(two, px(5.)), 3);
+    assert_eq!(rig.picked().trim(), "first code last");
+}
+
+/// Select All in a view a press focused selects its text whole; the copy
+/// key puts the selection on the clipboard; replaced text clears it, and
+/// so does a view grown by added text.
+#[gpui::test]
+fn keys_select_all_and_copy(cx: &mut TestAppContext) {
+    let mut rig = rig(&["# Head\n\nbody words\n", "other\n"], None, cx);
+    let one = rig.bounds("view-0");
+    rig.press(on_first_line(one, px(5.)), 1);
+    rig.cx.simulate_keystrokes("secondary-a");
+    let whole = rig.views[0].read_with(rig.cx, |prose, _| prose.doc.text());
+    assert_eq!(rig.picked(), whole);
+    rig.cx.simulate_keystrokes("secondary-c");
+    let copied = rig.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some(whole.trim()));
+    let prose = rig.views[0].clone();
+    prose.update(rig.cx, |prose, cx| {
+        prose.set_text("# Head\n\nbody wards\n", cx)
+    });
+    rig.cx.run_until_parked();
+    assert_eq!(rig.picked(), "", "replaced");
+    rig.press(on_first_line(one, px(5.)), 1);
+    rig.cx.simulate_keystrokes("secondary-a");
+    assert!(!rig.picked().is_empty());
+    prose.update(rig.cx, |prose, cx| prose.push_str("\nmore lines\n", cx));
+    rig.cx.run_until_parked();
+    assert_eq!(rig.picked(), "", "grown");
 }

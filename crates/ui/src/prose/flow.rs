@@ -816,6 +816,19 @@ impl Element for Flow {
         }
         if self.selectable {
             self.select(&laid, bounds, window, cx);
+            let (under, placed, origin) = (laid.clone(), laid.clone(), bounds.origin);
+            super::inline::select_on_presses(
+                hitbox,
+                self.text.clone(),
+                move |at| byte_near(&under, at - origin),
+                move |ix| {
+                    let (row, x) = place_of(&placed, ix)?;
+                    let (top, height) = placed.rows.get(row)?;
+                    Some(origin + point(x, *top + *height / 2.))
+                },
+                window,
+                cx,
+            );
         }
         for piece in laid.pieces.iter().filter(|piece| piece.image.is_none()) {
             piece

@@ -10,8 +10,9 @@ use super::{
 use crate::Paint as _;
 pub(crate) use code::CodeActions;
 use gpui::{
-    AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Pixels, Refineable as _,
-    Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
+    AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Refineable as _, Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
+    px, relative, rems,
 };
 use std::{
     hash::{Hash as _, Hasher as _},
@@ -143,8 +144,9 @@ pub(crate) struct View {
     table_actions: Option<TableActions>,
     selectable: bool,
     scroll: Option<super::state::Scroll>,
-    /// Who it is in its window's selection, and while it lives.
-    participant: Option<(gpui::EntityId, gpui::AnyWeakEntity)>,
+    /// Who it is in its window's selection, while it lives, the focus its
+    /// keys take and how often its text was replaced.
+    participant: Option<Taking>,
 }
 
 impl View {
@@ -175,9 +177,19 @@ impl View {
         self
     }
 
-    /// Taking part in its window's selection as `view`, while `alive` lives.
-    pub(crate) fn participant(mut self, view: gpui::EntityId, alive: gpui::AnyWeakEntity) -> Self {
-        self.participant = Some((view, alive));
+    /// Taking part in its window's selection as `prose`'s.
+    pub(crate) fn participant(
+        mut self,
+        prose: &gpui::Entity<super::state::Prose>,
+        cx: &App,
+    ) -> Self {
+        let read = prose.read(cx);
+        self.participant = Some(Taking {
+            view: prose.entity_id(),
+            alive: prose.downgrade().into(),
+            focus: read.focus.clone(),
+            revision: read.replaced,
+        });
         self
     }
 
@@ -201,6 +213,14 @@ impl Styled for View {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.outer
     }
+}
+
+/// A view's part in its window's selection.
+struct Taking {
+    view: gpui::EntityId,
+    alive: gpui::AnyWeakEntity,
+    focus: gpui::FocusHandle,
+    revision: u64,
 }
 
 /// What every block of one frame is drawn with.
@@ -631,15 +651,29 @@ impl RenderOnce for View {
             .child(div().flex().flex_col().w_full().h_full().child(content))
             .children(bar);
         match self.participant {
-            Some((view, alive)) if self.selectable => crate::selection::window::Participant {
-                view,
-                alive,
+            Some(taking) if self.selectable => crate::selection::window::Participant {
+                view: taking.view,
+                alive: taking.alive,
+                focus: taking.focus.clone(),
+                revision: taking.revision,
+                whole: {
+                    let doc = self.doc.clone();
+                    Rc::new(move || doc.text())
+                },
                 scrolled: self
                     .scroll
                     .as_ref()
                     .map(|scroll| scroll.list.scroll_px_offset_for_scrollbar())
                     .unwrap_or_default(),
-                child: outer,
+                child: {
+                    let view = taking.view;
+                    outer
+                        .track_focus(&taking.focus)
+                        .key_context(crate::selection::window::VIEW_CONTEXT)
+                        .on_action(move |_: &crate::selection::window::SelectAll, window, cx| {
+                            crate::selection::window::select_all(view, window, cx)
+                        })
+                },
             }
             .into_any_element(),
             _ => outer.into_any_element(),

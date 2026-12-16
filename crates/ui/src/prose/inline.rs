@@ -56,6 +56,98 @@ pub(crate) fn byte_at(
     }
 }
 
+/// Characters a double press takes together: a word's, or a run of spaces.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Word,
+    Space,
+    Break,
+    Other,
+}
+
+fn kind(character: char) -> Kind {
+    if character == '_'
+        || character.is_ascii_alphanumeric()
+        || matches!(character, '\u{00C0}'..='\u{024F}' | '\u{0400}'..='\u{04FF}' | '\u{1E00}'..='\u{1EFF}' | '\u{0300}'..='\u{036F}')
+    {
+        Kind::Word
+    } else if matches!(character, '\n' | '\r') {
+        Kind::Break
+    } else if character.is_whitespace() {
+        Kind::Space
+    } else {
+        Kind::Other
+    }
+}
+
+/// A double press reaches this many characters each way at most.
+const WORD_REACH: usize = 128;
+
+/// The bytes of `text` a press of `count` clicks at byte `ix` selects: the
+/// word or run of spaces there for two, its line for three.
+pub(crate) fn pressed(text: &str, ix: usize, count: usize) -> Option<Range<usize>> {
+    let mut ix = ix.min(text.len().saturating_sub(1));
+    while !text.is_char_boundary(ix) {
+        ix -= 1;
+    }
+    let character = text[ix..].chars().next()?;
+    match count {
+        2 => {
+            let own = kind(character);
+            let joins = |next: &char| own == kind(*next) && matches!(own, Kind::Word | Kind::Space);
+            let start = text[..ix]
+                .chars()
+                .rev()
+                .take(WORD_REACH)
+                .take_while(joins)
+                .fold(ix, |at, character| at - character.len_utf8());
+            let end = text[ix + character.len_utf8()..]
+                .chars()
+                .take(WORD_REACH)
+                .take_while(joins)
+                .fold(ix + character.len_utf8(), |at, character| {
+                    at + character.len_utf8()
+                });
+            Some(start..end)
+        }
+        3 => {
+            let start = text[..ix].rfind('\n').map_or(0, |at| at + 1);
+            let end = text[ix..].find('\n').map_or(text.len(), |at| ix + at);
+            Some(start..end)
+        }
+        _ => None,
+    }
+}
+
+/// A double or triple left press over `hitbox` selects the word or line
+/// under it: `byte` finds the byte under a window point, `place` the
+/// window point a selection's end stands at for a byte.
+pub(crate) fn select_on_presses(
+    hitbox: &Hitbox,
+    text: SharedString,
+    byte: impl Fn(gpui::Point<Pixels>) -> usize + 'static,
+    place: impl Fn(usize) -> Option<gpui::Point<Pixels>> + 'static,
+    window: &mut Window,
+    cx: &App,
+) {
+    use crate::selection::window as selection;
+    let Some(view) = selection::painting(window, cx) else {
+        return;
+    };
+    let hitbox = hitbox.clone();
+    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+        if !phase.bubble() || event.button != MouseButton::Left || !hitbox.is_hovered(window) {
+            return;
+        }
+        let Some(range) = pressed(&text, byte(event.position), event.click_count) else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (place(range.start), place(range.end)) {
+            selection::select_between(view, from, to, window, cx);
+        }
+    });
+}
+
 /// What a press on a link runs, with the link's target.
 pub(crate) type OnLink =
     Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App) + Send + Sync>;
@@ -365,6 +457,16 @@ impl Element for Words {
         }
         if self.selectable {
             self.select(&layout, bounds, window, cx);
+            let (under, placed) = (layout.clone(), layout.clone());
+            let middle = gpui::point(px(0.), layout.line_height() / 2.);
+            select_on_presses(
+                hitbox,
+                self.text.clone(),
+                move |at| under.index_for_position(at).unwrap_or_else(|ix| ix),
+                move |ix| placed.position_for_index(ix).map(|at| at + middle),
+                window,
+                cx,
+            );
         }
         self.styled
             .paint(id, inspector_id, bounds, &mut (), &mut (), window, cx);
