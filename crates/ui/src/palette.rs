@@ -96,6 +96,8 @@ pub struct Palette {
     pub code_match: Hsla,
     /// Behind a Markdown table's head row.
     pub table_head: Hsla,
+    /// The line round the window's content in a frame the app draws.
+    pub frame_line: Hsla,
     /// How code is coloured.
     pub syntax: Syntax,
     /// A control's corner: a button, a field, a row, a tab.
@@ -189,6 +191,13 @@ impl Palette {
                 faint
             },
             table_head: theme.table_head,
+            // The library's window border, grey by the mode.
+            frame_line: Hsla {
+                h: 0.,
+                s: 0.,
+                l: if theme.is_dark() { 0.2 } else { 0.8 },
+                a: 1.,
+            },
             syntax: Syntax::of(&theme.highlight_theme.style.syntax),
             radius: theme.radius,
             radius_lg: theme.radius_lg,

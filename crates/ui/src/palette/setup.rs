@@ -223,6 +223,8 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         code_active_line: "#171717", "#f5f5f5";
         // Behind a Markdown table's head row, as the library drew it.
         table_head: "#1f1f1f66", "#fafafa";
+        // The line round the window's content in a frame the app draws.
+        frame_line: "#333333", "#cccccc";
     } {
         ring: hsl(0., 0., 45.1), hsl(0., 0., 63.9);
         info: hsl(187.9, 85.7, 53.3), hsl(188.7, 94.5, 42.7);

@@ -10,7 +10,7 @@
 use gpui::{
     Anchor, AnyElement, App, Bounds, Display, Edges, Element, ElementId, GlobalElementId,
     HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, Point,
-    Position, Size, Style, Window, point, px,
+    Position, Size, Style, Window, point,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -94,23 +94,6 @@ pub(crate) fn clamp(
     bounds
 }
 
-/// The window's frame on each side: its client inset where not tiled.
-fn frame(window: &Window) -> Edges<Pixels> {
-    let inset = window.client_inset().unwrap_or(px(0.));
-    match window.window_decorations() {
-        gpui::Decorations::Server => Edges::default(),
-        gpui::Decorations::Client { tiling } => {
-            let side = |tiled: bool| if tiled { px(0.) } else { inset };
-            Edges {
-                top: side(tiling.top),
-                right: side(tiling.right),
-                bottom: side(tiling.bottom),
-                left: side(tiling.left),
-            }
-        }
-    }
-}
-
 impl IntoElement for Placed {
     type Element = Self;
 
@@ -171,7 +154,7 @@ impl Element for Placed {
         else {
             return;
         };
-        let margin = frame(window).map(|side| *side + self.margin);
+        let margin = super::window_frame(window).map(|side| *side + self.margin);
         #[expect(
             clippy::disallowed_methods,
             reason = "a popup is held inside the whole window"

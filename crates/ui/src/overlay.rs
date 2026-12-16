@@ -20,6 +20,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 mod dialog;
+mod frame;
 mod layer;
 pub(crate) mod place;
 mod sheet;
@@ -88,7 +89,7 @@ pub fn add_root_window<V: Render>(
 /// The padding the window's frame draws round its content, which a part
 /// sized against the window takes off.
 pub fn window_frame(window: &Window) -> gpui::Edges<gpui::Pixels> {
-    gpui_component::window_paddings(window)
+    frame::insets(window.window_decorations(), window.client_inset())
 }
 
 /// What a key released anywhere in a window runs, with the window's view.
@@ -189,8 +190,6 @@ const PART_GAP_MIN: Pixels = px(8.);
 /// from the edge.
 const CLOSE_IN: Pixels = px(10.);
 const CLOSE_EDGE_MIN: Pixels = px(8.);
-/// The frame's own line, inside its padding, on each side not tiled.
-const FRAME_LINE: Pixels = px(1.);
 
 impl Dialog {
     /// A dialog drawn where it is placed, in a view's own tree.
@@ -320,15 +319,7 @@ fn settle(t: f32) -> f32 {
 /// The room inside the window's frame, its shadow and its line both taken
 /// off, for a part laid flush against the frame.
 fn frame_content(window: &Window) -> Edges<Pixels> {
-    let mut insets = window_frame(window);
-    if let gpui::Decorations::Client { tiling } = window.window_decorations() {
-        let line = |tiled: bool| if tiled { px(0.) } else { FRAME_LINE };
-        insets.top += line(tiling.top);
-        insets.bottom += line(tiling.bottom);
-        insets.left += line(tiling.left);
-        insets.right += line(tiling.right);
-    }
-    insets
+    frame::content_insets(window.window_decorations(), window.client_inset())
 }
 
 impl RenderOnce for Dialog {
