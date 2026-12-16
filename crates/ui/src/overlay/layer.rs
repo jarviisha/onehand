@@ -80,7 +80,7 @@ pub(crate) struct Layer {
 }
 
 impl Layer {
-    fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
+    pub(super) fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
         Self {
             dialogs: Vec::new(),
             sheet: None,
@@ -91,11 +91,7 @@ impl Layer {
 
     /// The layer of `window`; none for a window not built under the root.
     pub(super) fn of(window: &Window, cx: &App) -> Option<Entity<Self>> {
-        window
-            .root::<gpui_base::Root>()
-            .flatten()?
-            .read(cx)
-            .plugin::<Self>()
+        Some(super::root::Root::of(window)?.read(cx).layer().clone())
     }
 
     pub(super) fn has_dialog(window: &Window, cx: &App) -> bool {
@@ -238,15 +234,9 @@ impl Render for Layer {
     }
 }
 
-// The layers' text takes part in the window's own selection scope: the
-// library's root activates that scope on every frame, and activating
-// another clears a selection in progress. The page keeps out of a drag
-// begun in a layer by drawing its regions aside while one is up.
-impl gpui_base::RootPlugin for Layer {}
-
-pub(super) fn register(cx: &mut App) {
-    gpui_base::Root::register_plugin::<Layer>(cx, Layer::new);
-}
+// The layers' text takes part in the window's own selection scope; the
+// page keeps out of a drag begun in a layer by drawing its regions aside
+// while one is up.
 
 /// Step the keyboard along the window's tab order until it lands inside
 /// `trap`, at most once round; a trap with nothing to tab to keeps it.

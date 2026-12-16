@@ -49,10 +49,7 @@ fn a_key_released_is_heard_on_a_window_built_after(cx: &mut TestAppContext) {
     cx.run_until_parked();
     // Focus a part of the window's view, as the app always holds it.
     cx.update(|window, cx| {
-        let view = window
-            .root::<gpui_component::Root>()
-            .flatten()
-            .expect("root");
+        let view = window.root::<super::root::Root>().flatten().expect("root");
         let focus = view
             .read(cx)
             .view()

@@ -276,7 +276,16 @@ fn bounds_of(
     stacked: bool,
     narrow: bool,
 ) -> Vec<gpui::Bounds<gpui::Pixels>> {
-    let window = add_root_window(cx, |_, cx| cx.new(|cx| Page(cx.focus_handle())));
+    let window = match ours {
+        true => add_root_window(cx, |_, cx| cx.new(|cx| Page(cx.focus_handle()))),
+        // The library's dialogs stand in its own root.
+        false => cx
+            .add_window(|window, cx| {
+                let page = cx.new(|cx| Page(cx.focus_handle()));
+                gpui_component::Root::new(page, window, cx)
+            })
+            .into(),
+    };
     let cx = &mut VisualTestContext::from_window(window, cx);
     let width = if narrow { px(400.) } else { px(1000.) };
     cx.simulate_resize(size(width, px(800.)));

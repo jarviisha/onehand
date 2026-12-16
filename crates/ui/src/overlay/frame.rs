@@ -7,14 +7,6 @@
 //! Adapted from gpui-component 0.8.0's `window_border.rs` (Apache-2.0,
 //! Longbridge), itself from Zed's `window_shadow.rs` example.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the window's root draws the frame once the root is ours"
-    )
-)]
-
 use crate::Paint as _;
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, Decorations, Edges, InteractiveElement as _, IntoElement,

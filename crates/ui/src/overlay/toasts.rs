@@ -103,7 +103,7 @@ pub(crate) struct Toasts {
 }
 
 impl Toasts {
-    fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
+    pub(super) fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
         Self {
             items: Vec::new(),
             next: 0,
@@ -113,11 +113,7 @@ impl Toasts {
     }
 
     fn of(window: &Window, cx: &App) -> Option<Entity<Self>> {
-        window
-            .root::<gpui_base::Root>()
-            .flatten()?
-            .read(cx)
-            .plugin::<Self>()
+        Some(super::root::Root::of(window)?.read(cx).toasts().clone())
     }
 
     /// How many toasts stand in the window, those still going included.
@@ -387,12 +383,6 @@ fn toast_shadow(strength: f32) -> Vec<BoxShadow> {
     };
     vec![layer(10., 7.5, -3.), layer(4., 3., -4.)]
 }
-
-pub(super) fn register(cx: &mut App) {
-    gpui_base::Root::register_plugin::<Toasts>(cx, Toasts::new);
-}
-
-impl gpui_base::RootPlugin for Toasts {}
 
 #[cfg(test)]
 mod tests;

@@ -1,8 +1,7 @@
 //! The scope a text selection keeps to, and the window's selection itself.
 
 use gpui::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement, Render,
-    Styled as _, Window, div,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement, Styled as _, Window, div,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -57,40 +56,22 @@ pub(crate) fn is_selectable_at(
     window::is_selectable_at(point, window, cx)
 }
 
-/// What a window's root carries for its selection: the element that hears
-/// every press, first in the root.
-struct Layer;
-
-impl Render for Layer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::Empty
-    }
+/// `surface`, a window's whole drawing, with what its selection needs round
+/// it: the element that hears every press, first; Copy; and, after every
+/// view, dialogs included, has painted, the drag's far end aimed again.
+pub(crate) fn round(surface: impl IntoElement) -> impl IntoElement {
+    // `size_full`, so the surface keeps the window's size.
+    div()
+        .size_full()
+        .key_context(window::WINDOW_CONTEXT)
+        .on_action(|_: &window::Copy, window, cx| window::copy(window, cx))
+        .child(window::Layer)
+        .child(surface)
+        .child(gpui::deferred(window::Aim).with_priority(usize::MAX))
 }
 
-impl gpui_base::RootPlugin for Layer {
-    fn decorate(
-        &self,
-        surface: AnyElement,
-        _: &gpui_base::Root,
-        _: &mut Window,
-        _: &mut App,
-    ) -> impl IntoElement {
-        // `size_full`, as the key-up layer's, so the surface keeps the
-        // window's size.
-        div()
-            .size_full()
-            .key_context(window::WINDOW_CONTEXT)
-            .on_action(|_: &window::Copy, window, cx| window::copy(window, cx))
-            .child(window::Layer)
-            .child(surface)
-            // After every view, dialogs included, has painted.
-            .child(gpui::deferred(window::Aim).with_priority(usize::MAX))
-    }
-}
-
-/// Every window built from here on carries the selection's layer.
+/// The selection's keys, and its state dropped with each closed window.
 pub(crate) fn register(cx: &mut App) {
     window::bind_keys(cx);
     window::forget_closed(cx);
-    gpui_base::Root::register_plugin::<Layer>(cx, |_, _| Layer);
 }

@@ -12,9 +12,8 @@ use gpui::{
     StatefulInteractiveElement as _, anchored, deferred, point, px, relative,
 };
 use gpui::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, Entity, Global,
-    InteractiveElement as _, IntoElement, ParentElement, Render, RenderOnce, StyleRefinement,
-    Styled, Window, div,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Entity, Global, InteractiveElement as _,
+    IntoElement, ParentElement, Render, RenderOnce, StyleRefinement, Styled, Window, div,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -23,6 +22,7 @@ mod dialog;
 mod frame;
 mod layer;
 pub(crate) mod place;
+mod root;
 mod sheet;
 mod title_bar;
 mod toasts;
@@ -43,31 +43,29 @@ pub fn init(cx: &mut App) {
     crate::field::bind_keys(cx);
     layer::bind_keys(cx);
     crate::menu::bind_keys(cx);
-    layer::register(cx);
+    root::bind_keys(cx);
     crate::selection::register(cx);
-    // After the dialogs' layer; a dialog is deferred, so it still stands over
-    // the toasts.
-    toasts::register(cx);
     let theme = gpui_component::Theme::global(cx);
     let (ui, mono) = (theme.font_family.clone(), theme.mono_font_family.clone());
     crate::install(&ui, &mono, cx);
     crate::set_mode(crate::Mode::Light, None, cx);
 }
 
-/// The root a window's `view` is drawn under, with the dialog, sheet and
-/// toast layers beside it and every hook [`hear_key_up`] registered.
+/// The root a window's `view` is drawn under: the dialog, sheet and toast
+/// layers over it, the window's frame and selection round it, and a key
+/// released heard as [`hear_key_up`] asks.
 pub fn window_root(
     view: AnyView,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<impl Render + use<>> {
-    cx.new(|cx| gpui_component::Root::new(view, window, cx))
+    cx.new(|cx| root::Root::new(view, window, cx))
 }
 
 /// The view a window's root draws, given the root a window holds; none for a
 /// window not built through [`window_root`].
 pub fn root_view(root: AnyView, cx: &App) -> Option<AnyView> {
-    let root = root.downcast::<gpui_component::Root>().ok()?;
+    let root = root.downcast::<root::Root>().ok()?;
     Some(root.read(cx).view().clone())
 }
 
@@ -80,8 +78,8 @@ pub fn add_root_window<V: Render>(
     view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> gpui::AnyWindowHandle {
     cx.add_window(|window, cx| {
-        let view = view(window, cx);
-        gpui_component::Root::new(view, window, cx)
+        let view = view(window, cx).into();
+        root::Root::new(view, window, cx)
     })
     .into()
 }
@@ -97,45 +95,10 @@ struct KeyUpHook(fn(&AnyView, &gpui::KeyUpEvent, &mut App));
 
 impl Global for KeyUpHook {}
 
-/// The layer that hears a key released wherever focus is: wrapped round the
-/// whole root surface, the dialog layer included, which the root mounts
-/// beside the window's view rather than inside it.
-struct KeyUpLayer;
-
-impl Render for KeyUpLayer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::Empty
-    }
-}
-
-impl gpui_base::RootPlugin for KeyUpLayer {
-    fn decorate(
-        &self,
-        surface: AnyElement,
-        root: &gpui_base::Root,
-        _: &mut Window,
-        cx: &mut App,
-    ) -> impl IntoElement {
-        let Some(heard) = cx.try_global::<KeyUpHook>().map(|hook| hook.0) else {
-            return surface;
-        };
-        let view = root.view().clone();
-        // `size_full`: this sits outside the library's window border too,
-        // and a wrapper sized by its content shrinks the window's to it.
-        div()
-            .size_full()
-            .capture_key_up(move |event: &gpui::KeyUpEvent, _, cx| heard(&view, event, cx))
-            .child(surface)
-            .into_any_element()
-    }
-}
-
-/// Run `heard` on every key released in any window opened from here on,
-/// wherever focus went in between. A root copies the registered layers when
-/// it is built, so this runs before the first window.
+/// Run `heard` on every key released in any window, wherever focus went in
+/// between.
 pub fn hear_key_up(cx: &mut App, heard: fn(&AnyView, &gpui::KeyUpEvent, &mut App)) {
     cx.set_global(KeyUpHook(heard));
-    gpui_base::Root::register_plugin::<KeyUpLayer>(cx, |_, _| KeyUpLayer);
 }
 
 /// A dialog: a modal question or form.
