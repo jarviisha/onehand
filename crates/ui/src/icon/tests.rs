@@ -93,9 +93,9 @@ fn every_icon_resolves_through_the_prefixed_path() {
             "{name} must be embedded at {path}"
         );
     }
-    // The library's own path is not ours: it falls through to its bundle.
+    // A path outside our own prefix serves nothing.
     assert!(embedded("icons/folder.svg").is_none());
-    assert!(Assets.load("icons/folder.svg").ok().flatten().is_some());
+    assert!(Assets.load("icons/folder.svg").ok().flatten().is_none());
 }
 
 /// Every glyph draws as the library's catalog drew it: the same bytes, or

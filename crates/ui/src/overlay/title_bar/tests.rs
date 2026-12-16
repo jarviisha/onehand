@@ -192,3 +192,25 @@ fn the_controls_take_the_librarys_colours(cx: &mut TestAppContext) {
         });
     }
 }
+
+/// Each control's mark is one the window serves, and each its own.
+#[test]
+fn every_control_draws_a_mark_the_window_serves() {
+    use gpui::AssetSource as _;
+    let controls = [
+        Control::Minimize,
+        Control::Restore,
+        Control::Maximize,
+        Control::Close,
+    ];
+    for control in controls {
+        let path = control.mark().path();
+        let served = crate::Assets.load(&path).ok().flatten();
+        assert!(served.is_some_and(|bytes| !bytes.is_empty()), "{path}");
+    }
+    let marks: std::collections::HashSet<_> = controls
+        .iter()
+        .map(|control| control.mark().path())
+        .collect();
+    assert_eq!(marks.len(), controls.len());
+}

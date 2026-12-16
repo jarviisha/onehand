@@ -197,13 +197,13 @@ impl Control {
         }
     }
 
-    /// The mark it draws, from the window-control set the window serves.
-    fn mark(self) -> &'static str {
+    /// The mark it draws.
+    fn mark(self) -> crate::Icon {
         match self {
-            Self::Minimize => "icons/window-minimize.svg",
-            Self::Restore => "icons/window-restore.svg",
-            Self::Maximize => "icons/window-maximize.svg",
-            Self::Close => "icons/window-close.svg",
+            Self::Minimize => crate::Icon::Minus,
+            Self::Restore => crate::Icon::Copy,
+            Self::Maximize => crate::Icon::Square,
+            Self::Close => crate::Icon::Close,
         }
     }
 
@@ -268,7 +268,7 @@ fn control(control: Control, close: Option<Close>, cx: &App) -> impl IntoElement
                 }
             })
         })
-        .child(crate::glyph_at(control.mark()).at(crate::button::ICON_S))
+        .child(crate::glyph(control.mark()).at(crate::button::ICON_S))
 }
 
 /// The window's controls: none on macOS, nor where the compositor decorates

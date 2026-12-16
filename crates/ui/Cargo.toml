@@ -21,7 +21,6 @@ gpui.workspace = true
 # with reaches it through this crate. The code editor and the code blocks in
 # Markdown colour with the grammars below.
 gpui-component.workspace = true
-gpui-kit-assets.workspace = true
 # The resize handle and the splits it sits in, which gpui-component does not
 # re-export: the splits are drawn here, in the app's own way.
 gpui-base.workspace = true
@@ -52,6 +51,9 @@ tree-sitter-typescript = "0.23.2"
 tree-sitter-yaml = "0.7.2"
 
 [dev-dependencies]
+# The library's icon bundle, which the registry's tests hold our glyphs'
+# shapes against.
+gpui-kit-assets.workspace = true
 # The library's highlighter, which the highlighting's tests hold ours against:
 # each language this codebase is edited in, as the grammars below.
 gpui-component = { workspace = true, features = [
