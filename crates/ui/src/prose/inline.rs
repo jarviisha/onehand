@@ -11,6 +11,51 @@ use gpui::{
 };
 use std::{collections::HashMap, ops::Range, rc::Rc, sync::Arc};
 
+/// The rows a selection fills over a run of words: from `start` (its row
+/// and x) to `end`, the first row to the run's right edge, the rows
+/// between whole, the last from its left edge; square, each row its own
+/// height, under the glyphs.
+pub(crate) fn paint_band(
+    rows: &[(Pixels, Pixels)],
+    (from_row, from_x): (usize, Pixels),
+    (to_row, to_x): (usize, Pixels),
+    bounds: Bounds<Pixels>,
+    ink: Hsla,
+    window: &mut Window,
+) {
+    for (ix, (top, height)) in rows.iter().enumerate().take(to_row + 1).skip(from_row) {
+        let left = if ix == from_row {
+            from_x
+        } else {
+            bounds.left()
+        };
+        let right = if ix == to_row { to_x } else { bounds.right() };
+        if right > left {
+            window.paint_quad(gpui::fill(
+                Bounds::from_corners(gpui::point(left, *top), gpui::point(right, *top + *height)),
+                ink,
+            ));
+        }
+    }
+}
+
+/// The byte of a run `len` long a selection's end at `point` falls on:
+/// before the run its start, past it its end, else `within`'s answer.
+pub(crate) fn byte_at(
+    point: gpui::Point<Pixels>,
+    bounds: Bounds<Pixels>,
+    len: usize,
+    within: impl FnOnce() -> usize,
+) -> usize {
+    if point.y < bounds.top() {
+        0
+    } else if point.y >= bounds.bottom() {
+        len
+    } else {
+        within()
+    }
+}
+
 /// What a press on a link runs, with the link's target.
 pub(crate) type OnLink =
     Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App) + Send + Sync>;
@@ -131,6 +176,8 @@ pub(crate) fn runs(
 /// Words drawn as one shaped text, wrapped to their box.
 pub(crate) struct Words {
     text: SharedString,
+    /// What follows its words when a selection copies them.
+    after: &'static str,
     highlights: Vec<(Range<usize>, Highlight)>,
     links: Rc<Vec<(Range<usize>, SharedString)>>,
     on_link: Option<OnLink>,
@@ -148,12 +195,67 @@ impl Words {
     ) -> Self {
         Self {
             styled: StyledText::new(text.clone()),
+            after: "\n",
             text,
             highlights,
             links: Rc::new(links),
             on_link,
             selectable,
         }
+    }
+}
+
+impl Words {
+    /// `after` its words when a selection copies them, in place of a line
+    /// break.
+    pub(crate) fn copied_with(mut self, after: &'static str) -> Self {
+        self.after = after;
+        self
+    }
+
+    /// The part of its words a selection covers, filled under them and
+    /// handed to the selection to copy.
+    fn select(
+        &self,
+        layout: &TextLayout,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        use crate::selection::window as selection;
+        selection::words_at(bounds, window, cx);
+        let Some((from, to)) = selection::band(window, cx) else {
+            return;
+        };
+        let len = self.text.len();
+        let at = |point: gpui::Point<Pixels>| {
+            byte_at(point, bounds, len, || {
+                layout.index_for_position(point).unwrap_or_else(|ix| ix)
+            })
+        };
+        let (start, end) = (from.map_or(0, at), to.map_or(len, at));
+        let (Some(words), Some(a), Some(b)) = (
+            self.text.get(start..end).filter(|words| !words.is_empty()),
+            layout.position_for_index(start),
+            layout.position_for_index(end),
+        ) else {
+            return;
+        };
+        let height = layout.line_height();
+        let lines = (bounds.size.height / height).round().max(1.) as usize;
+        let rows: Vec<_> = (0..lines)
+            .map(|ix| (bounds.top() + height * ix as f32, height))
+            .collect();
+        let row = |y: Pixels| ((y - bounds.top()) / height).round().max(0.) as usize;
+        paint_band(
+            &rows,
+            (row(a.y), a.x),
+            (row(b.y), b.x),
+            bounds,
+            crate::Paint::palette(cx).selection,
+            window,
+        );
+        selection::covered(format!("{words}{}", self.after), cx, window);
     }
 }
 
@@ -261,6 +363,9 @@ impl Element for Words {
         if hovered.is_some() {
             window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
+        if self.selectable {
+            self.select(&layout, bounds, window, cx);
+        }
         self.styled
             .paint(id, inspector_id, bounds, &mut (), &mut (), window, cx);
         if self.links.is_empty() {
@@ -291,6 +396,10 @@ impl Element for Words {
                 let Some(ix) = link_at(&layout, &links, event.position) else {
                     return;
                 };
+                // A drag that selected words over a link opens nothing.
+                if crate::selection::window::end(window, cx) {
+                    return;
+                }
                 cx.stop_propagation();
                 let click = ClickEvent::Mouse(MouseClickEvent {
                     down: MouseDownEvent {

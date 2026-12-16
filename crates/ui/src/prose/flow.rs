@@ -49,6 +49,8 @@ enum Span {
 /// where it stands in the flow, and its fill if it is code.
 pub(crate) struct Piece {
     range: Range<usize>,
+    /// The line it stands on.
+    row: usize,
     /// The image it is, if not words.
     image: Option<usize>,
     line: ShapedLine,
@@ -63,6 +65,8 @@ pub(crate) struct Piece {
 #[derive(Default)]
 pub(crate) struct Laid {
     pieces: Vec<Piece>,
+    /// Each line's top and height.
+    rows: Vec<(Pixels, Pixels)>,
     size: Size<Pixels>,
 }
 
@@ -458,6 +462,7 @@ impl Setting {
                 });
                 laid.pieces.push(Piece {
                     range,
+                    row: laid.rows.len(),
                     image,
                     line: shaped,
                     origin,
@@ -469,6 +474,7 @@ impl Setting {
                 x += width;
             }
             laid.size.width = laid.size.width.max(x);
+            laid.rows.push((y, ascent + descent));
             y += ascent + descent;
         }
         laid.size.height = y;
@@ -493,6 +499,52 @@ fn byte_at(laid: &Laid, position: Point<Pixels>) -> Option<usize> {
     })
 }
 
+/// The byte a selection's end at `position` falls on, relative to the
+/// flow's origin, on the line it is level with: before a piece's middle
+/// character its start, past the line's last piece the line's end.
+fn byte_near(laid: &Laid, position: Point<Pixels>) -> usize {
+    let row = laid
+        .rows
+        .iter()
+        .position(|(top, height)| position.y < *top + *height)
+        .unwrap_or(laid.rows.len().saturating_sub(1));
+    let mut last = 0;
+    for piece in laid.pieces.iter().filter(|piece| piece.row == row) {
+        last = piece.range.end;
+        if position.x >= piece.origin.x + piece.width {
+            continue;
+        }
+        let x = position.x - piece.origin.x;
+        return match piece.image {
+            Some(_) if x < piece.width / 2. => piece.range.start,
+            Some(_) => piece.range.end,
+            None => {
+                piece.range.start
+                    + piece
+                        .line
+                        .closest_index_for_x(x - piece.pad)
+                        .min(piece.range.len())
+            }
+        };
+    }
+    last
+}
+
+/// Where byte `ix` stands: its line and its x, relative to the flow's
+/// origin; a byte ending a line stands at that line's end.
+fn place_of(laid: &Laid, ix: usize) -> Option<(usize, Pixels)> {
+    let x = |piece: &Piece| match piece.image {
+        Some(_) if ix > piece.range.start => piece.origin.x + piece.width,
+        Some(_) => piece.origin.x,
+        None => piece.origin.x + piece.pad + piece.line.x_for_index(ix - piece.range.start),
+    };
+    laid.pieces
+        .iter()
+        .find(|piece| piece.range.start <= ix && ix < piece.range.end)
+        .or_else(|| laid.pieces.iter().rev().find(|piece| piece.range.end == ix))
+        .map(|piece| (piece.row, x(piece)))
+}
+
 fn link_at(laid: &Laid, links: &Targets, position: Point<Pixels>) -> Option<usize> {
     let at = byte_at(laid, position)?;
     links.iter().position(|(range, _)| range.contains(&at))
@@ -501,6 +553,8 @@ fn link_at(laid: &Laid, links: &Targets, position: Point<Pixels>) -> Option<usiz
 /// Words with inline code, laid out in pieces.
 pub(crate) struct Flow {
     text: SharedString,
+    /// What follows its words when a selection copies them.
+    after: &'static str,
     highlights: Rc<Highlights>,
     pictures: Rc<Vec<Picture>>,
     links: Rc<Targets>,
@@ -520,6 +574,7 @@ impl Flow {
     ) -> Self {
         Self {
             text,
+            after: "\n",
             highlights: Rc::new(highlights),
             pictures: Rc::default(),
             links: Rc::new(links),
@@ -531,6 +586,52 @@ impl Flow {
 }
 
 impl Flow {
+    /// `after` its words when a selection copies them, in place of a line
+    /// break.
+    pub(crate) fn copied_with(mut self, after: &'static str) -> Self {
+        self.after = after;
+        self
+    }
+
+    /// The part of its words a selection covers, filled under them and
+    /// handed to the selection to copy, images left out.
+    fn select(&self, laid: &Laid, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        use crate::selection::window as selection;
+        selection::words_at(bounds, window, cx);
+        let Some((from, to)) = selection::band(window, cx) else {
+            return;
+        };
+        let len = self.text.len();
+        let at = |point: Point<Pixels>| {
+            super::inline::byte_at(point, bounds, len, || {
+                byte_near(laid, point - bounds.origin)
+            })
+        };
+        let (start, end) = (from.map_or(0, at), to.map_or(len, at));
+        let (Some(words), Some(a), Some(b)) = (
+            self.text.get(start..end).filter(|words| !words.is_empty()),
+            place_of(laid, start),
+            place_of(laid, end),
+        ) else {
+            return;
+        };
+        let rows: Vec<_> = laid
+            .rows
+            .iter()
+            .map(|(top, height)| (bounds.top() + *top, *height))
+            .collect();
+        super::inline::paint_band(
+            &rows,
+            (a.0, bounds.left() + a.1),
+            (b.0, bounds.left() + b.1),
+            bounds,
+            crate::Paint::palette(cx).selection,
+            window,
+        );
+        let words = words.replace(STAND_IN, "");
+        selection::covered(format!("{words}{}", self.after), cx, window);
+    }
+
     /// With `pictures` among the words, each at its stand-in.
     pub(crate) fn pictures(mut self, pictures: Vec<Picture>) -> Self {
         self.pictures = Rc::new(pictures);
@@ -705,13 +806,18 @@ impl Element for Flow {
         if hovered.is_some() {
             window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
-        for piece in laid.pieces.iter().filter(|piece| piece.image.is_none()) {
+        for piece in &laid.pieces {
             if let Some((fill, ink)) = piece.fill {
                 window.paint_quad(
                     gpui::fill(Bounds::new(bounds.origin + fill.origin, fill.size), ink)
                         .corner_radii(self.radius),
                 );
             }
+        }
+        if self.selectable {
+            self.select(&laid, bounds, window, cx);
+        }
+        for piece in laid.pieces.iter().filter(|piece| piece.image.is_none()) {
             piece
                 .line
                 .paint(
@@ -753,6 +859,10 @@ impl Element for Flow {
                 let Some(ix) = link_at(&laid, &links, event.position - origin) else {
                     return;
                 };
+                // A drag that selected words over a link opens nothing.
+                if crate::selection::window::end(window, cx) {
+                    return;
+                }
                 cx.stop_propagation();
                 let click = ClickEvent::Mouse(MouseClickEvent {
                     down: MouseDownEvent {

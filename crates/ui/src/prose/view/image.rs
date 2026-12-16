@@ -120,7 +120,7 @@ impl Frame {
     /// Words with images among them: each image a stand-in in the text,
     /// the marks and links moved past the stand-ins before them, and an
     /// image standing in a link a link over its stand-in.
-    pub(super) fn among(&self, words: &Inline) -> AnyElement {
+    pub(super) fn among(&self, words: &Inline, after: &'static str) -> AnyElement {
         let (highlights, links) = marks(words, &self.doc.links, &self.inks);
         let mut text = String::with_capacity(words.text.len() + words.images.len() * 3);
         let mut pictures = Vec::with_capacity(words.images.len());
@@ -159,6 +159,7 @@ impl Frame {
             self.code_radius,
         )
         .pictures(pictures)
+        .copied_with(after)
         .into_any_element()
     }
 }

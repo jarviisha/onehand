@@ -419,7 +419,7 @@ impl RenderOnce for Action {
                 }
                 // A press does not focus it, nor start a selection.
                 window.prevent_default();
-                gpui_base::GlobalState::suppress_text_selection(cx);
+                crate::selection::hold_off(window, cx);
             })
             .map(|root| match (loading, self.press) {
                 (false, Some(press)) if !refused => {

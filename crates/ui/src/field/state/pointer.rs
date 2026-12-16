@@ -37,7 +37,7 @@ impl FieldState {
         if event.button != MouseButton::Left {
             return;
         }
-        crate::selection::hold_off(cx);
+        crate::selection::hold_off(window, cx);
         self.boundary();
         window.focus(&self.focus, cx);
         let at = self.offset_at(event.position);

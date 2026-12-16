@@ -43,6 +43,7 @@ pub fn init(cx: &mut App) {
     layer::bind_keys(cx);
     crate::menu::bind_keys(cx);
     layer::register(cx);
+    crate::selection::register(cx);
     // After the dialogs' layer; a dialog is deferred, so it still stands over
     // the toasts.
     toasts::register(cx);

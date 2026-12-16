@@ -342,8 +342,17 @@ impl Frame {
                     let mut cell = cell.px_3().py(CELL_PAD_Y);
                     cell.style().refine(&self.style.table_cell);
                     cells.push(
-                        cell.children(row.get(ix).map(|words| self.words(words)))
-                            .into_any_element(),
+                        cell.children(row.get(ix).map(|words| {
+                            // Cells copy a space apart, a row to a line, a
+                            // blank line after the table.
+                            let after = match (last_column, row_ix + 1 == count) {
+                                (false, _) => " ",
+                                (true, false) => "\n",
+                                (true, true) => "\n\n",
+                            };
+                            self.words_with(words, after)
+                        }))
+                        .into_any_element(),
                     );
                     if trail > 0. || !last_column {
                         let mut after = slack(trail);

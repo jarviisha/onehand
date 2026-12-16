@@ -1,6 +1,17 @@
-//! The scope a text selection keeps to.
+//! The scope a text selection keeps to, and the window's selection itself.
+//!
+//! Two selections run side by side until the Markdown view is ours
+//! everywhere: the library's, for the text it still draws, and ours.
 
-use gpui::{AnyElement, IntoElement, ParentElement};
+use gpui::{
+    AnyElement, App, Context, IntoElement, ParentElement, Render, Styled as _, Window, div,
+};
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "reached once the Markdown view is ours")
+)]
+pub(crate) mod window;
 
 /// A scope a text selection keeps to: text drawn under one takes part in a
 /// selection only while that scope is the window's active one.
@@ -18,7 +29,12 @@ impl SelectionScope {
 pub trait InSelectionScope: ParentElement + IntoElement + Sized {
     /// Drawn under `scope`.
     fn in_selection_scope(self, scope: SelectionScope) -> AnyElement {
-        gpui_base::ElementExt::text_selection_scope(self, scope.0).into_any_element()
+        let theirs = gpui_base::ElementExt::text_selection_scope(self, scope.0);
+        window::Scoped {
+            scope,
+            child: theirs.into_element(),
+        }
+        .into_any_element()
     }
 }
 
@@ -27,11 +43,45 @@ impl<T: ParentElement + IntoElement> InSelectionScope for T {}
 /// The text selected in `window`, for a test of where a drag reaches.
 #[cfg(any(test, feature = "test-support"))]
 pub fn selected_text(window: &mut gpui::Window, cx: &mut gpui::App) -> String {
-    gpui_base::TextSelection::selected_text(window, cx).to_string()
+    let theirs = gpui_base::TextSelection::selected_text(window, cx).to_string();
+    match theirs.is_empty() {
+        true => window::selected_text(window, cx),
+        false => theirs,
+    }
 }
 
 /// A press that selects in a part of its own starts no selection of the
 /// window's text: a drag in a box selects the box's words alone.
-pub(crate) fn hold_off(cx: &mut gpui::App) {
+pub(crate) fn hold_off(window: &Window, cx: &mut App) {
     gpui_base::GlobalState::suppress_text_selection(cx);
+    window::hold_off(window, cx);
+}
+
+/// What a window's root carries for its selection: the element that hears
+/// every press, first in the root.
+struct Layer;
+
+impl Render for Layer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        gpui::Empty
+    }
+}
+
+impl gpui_base::RootPlugin for Layer {
+    fn decorate(
+        &self,
+        surface: AnyElement,
+        _: &gpui_base::Root,
+        _: &mut Window,
+        _: &mut App,
+    ) -> impl IntoElement {
+        // `size_full`, as the key-up layer's, so the surface keeps the
+        // window's size.
+        div().size_full().child(window::Layer).child(surface)
+    }
+}
+
+/// Every window built from here on carries the selection's layer.
+pub(crate) fn register(cx: &mut App) {
+    gpui_base::Root::register_plugin::<Layer>(cx, |_, _| Layer);
 }

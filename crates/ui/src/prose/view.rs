@@ -143,6 +143,8 @@ pub(crate) struct View {
     table_actions: Option<TableActions>,
     selectable: bool,
     scroll: Option<super::state::Scroll>,
+    /// Who it is in its window's selection, and while it lives.
+    participant: Option<(gpui::EntityId, gpui::AnyWeakEntity)>,
 }
 
 impl View {
@@ -157,6 +159,7 @@ impl View {
             table_actions: None,
             selectable: true,
             scroll: None,
+            participant: None,
         }
     }
 
@@ -169,6 +172,12 @@ impl View {
     /// only near the box.
     pub(crate) fn scrollable(mut self, scroll: super::state::Scroll) -> Self {
         self.scroll = Some(scroll);
+        self
+    }
+
+    /// Taking part in its window's selection as `view`, while `alive` lives.
+    pub(crate) fn participant(mut self, view: gpui::EntityId, alive: gpui::AnyWeakEntity) -> Self {
+        self.participant = Some((view, alive));
         self
     }
 
@@ -237,6 +246,11 @@ impl Frame {
     }
 
     fn words(&self, words: &Inline) -> AnyElement {
+        self.words_with(words, "\n")
+    }
+
+    /// `words`, `after` them when a selection copies them.
+    fn words_with(&self, words: &Inline, after: &'static str) -> AnyElement {
         if words.text.is_empty() {
             if words.images.is_empty() {
                 return div().into_any_element();
@@ -244,7 +258,7 @@ impl Frame {
             return self.images(words);
         }
         if !words.images.is_empty() {
-            return self.among(words);
+            return self.among(words, after);
         }
         let (highlights, links) = marks(words, &self.doc.links, &self.inks);
         if words.marks.iter().any(|(_, mark)| mark.code) {
@@ -256,6 +270,7 @@ impl Frame {
                 self.selectable,
                 self.code_radius,
             )
+            .copied_with(after)
             .into_any_element();
         }
         Words::new(
@@ -265,6 +280,7 @@ impl Frame {
             self.on_link.clone(),
             self.selectable,
         )
+        .copied_with(after)
         .into_any_element()
     }
 
@@ -611,14 +627,30 @@ impl RenderOnce for View {
                 }
             };
         // The bar paints after the blocks, so none covers it.
-        outer
+        let outer = outer
             .child(div().flex().flex_col().w_full().h_full().child(content))
-            .children(bar)
+            .children(bar);
+        match self.participant {
+            Some((view, alive)) if self.selectable => crate::selection::window::Participant {
+                view,
+                alive,
+                scrolled: self
+                    .scroll
+                    .as_ref()
+                    .map(|scroll| scroll.list.scroll_px_offset_for_scrollbar())
+                    .unwrap_or_default(),
+                child: outer,
+            }
+            .into_any_element(),
+            _ => outer.into_any_element(),
+        }
     }
 }
 
 mod code;
 mod image;
+#[cfg(test)]
+mod selecting;
 mod table;
 #[cfg(test)]
 mod tests;
