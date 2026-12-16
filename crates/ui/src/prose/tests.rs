@@ -51,8 +51,42 @@ fn the_uncapped_style_lifts_the_height_cap() {
             .max_h(rems(22.5))
             .overflow_hidden(),
     );
-    assert!(capped.0.code_block.max_size.height.is_some());
+    assert!(capped.code_block.max_size.height.is_some());
     let style = capped.uncapped();
-    assert_eq!(style.0.code_block.max_size.height, None);
-    assert_eq!(style.0.code_block.overflow.y, None);
+    assert_eq!(style.code_block.max_size.height, None);
+    assert_eq!(style.code_block.overflow.y, None);
+}
+
+/// Our style reaches the library's view as the library's own builders made
+/// it, while that view still draws.
+#[test]
+fn the_style_reaches_the_library_as_its_own_builders_made_it() {
+    use gpui::{HighlightStyle, StyleRefinement, Styled as _, px, rems};
+    use gpui_component::text::TextViewStyle;
+    let block = StyleRefinement::default().p_3().border_0();
+    let cell = StyleRefinement::default().px_3();
+    let code = HighlightStyle {
+        background_color: Some(gpui::transparent_black()),
+        ..Default::default()
+    };
+    let ours = super::MarkdownStyle::document(px(15.))
+        .paragraph_gap(rems(0.5))
+        .code_block(block.clone())
+        .inline_code(code)
+        .table(cell.clone())
+        .table_cell(cell.clone());
+    let mut theirs = TextViewStyle::default()
+        .code_block(StyleRefinement::default().border_0())
+        .heading_font_size(|level, rem| rem * crate::tokens::doc_heading(level).0)
+        .paragraph_gap(rems(0.5))
+        .code_block(block)
+        .inline_code(code)
+        .table(cell.clone())
+        .table_cell(cell);
+    theirs.heading_base_font_size = px(15.);
+    assert!(ours.library() == theirs);
+    assert!(
+        super::MarkdownStyle::unedged().library()
+            == TextViewStyle::default().code_block(StyleRefinement::default().border_0())
+    );
 }
