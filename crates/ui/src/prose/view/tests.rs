@@ -1,0 +1,212 @@
+use super::{Inks, OnLink, View, marks};
+use crate::{
+    OnLanded as _,
+    prose::{MarkdownStyle, doc::Doc},
+};
+use gpui::{
+    Bounds, Context, IntoElement, ParentElement as _, Pixels, Render, Styled as _, TestAppContext,
+    Window, div, px, rems,
+};
+use std::{cell::Cell, rc::Rc, sync::Arc};
+
+type Landed = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+/// The library's view and ours of one text, side by side in one width.
+struct Pair {
+    text: String,
+    style: Option<MarkdownStyle>,
+    rem: Pixels,
+    text_size: Option<Pixels>,
+    theirs: Landed,
+    ours: Landed,
+}
+
+impl Render for Pair {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(self.rem);
+        let mut theirs = gpui_component::text::TextView::markdown("theirs", self.text.clone())
+            .code_block_actions(|_, _, _| gpui::Empty);
+        let mut ours = View::new(Arc::new(Doc::parse(&self.text).unwrap()), None);
+        if let Some(style) = &self.style {
+            theirs = theirs.style(style.library());
+            ours = ours.style(style.clone());
+        }
+        if let Some(size) = self.text_size {
+            theirs = theirs.text_size(size);
+            ours = ours.text_size(size);
+        }
+        let (a, b) = (self.theirs.clone(), self.ours.clone());
+        div()
+            .w(px(360.))
+            .child(
+                div()
+                    .on_landed(move |bounds, _, _| a.set(Some(bounds)))
+                    .child(theirs),
+            )
+            .child(
+                div()
+                    .on_landed(move |bounds, _, _| b.set(Some(bounds)))
+                    .child(ours),
+            )
+    }
+}
+
+/// Each block's bottom in both views: the height of the text cut after it.
+fn bottoms(
+    text: &str,
+    style: Option<MarkdownStyle>,
+    rem: Pixels,
+    text_size: Option<Pixels>,
+    cx: &mut TestAppContext,
+) -> Vec<(Pixels, Pixels)> {
+    let doc = Doc::parse(text).unwrap();
+    let mut out = Vec::new();
+    for block in &doc.blocks {
+        let cut = text[..block.span.end].to_string();
+        let (theirs, ours) = (Landed::default(), Landed::default());
+        let (_, vcx) = cx.add_window_view(|_, _| Pair {
+            text: cut,
+            style: style.clone(),
+            rem,
+            text_size,
+            theirs: theirs.clone(),
+            ours: ours.clone(),
+        });
+        vcx.run_until_parked();
+        vcx.update(|window, cx| window.draw(cx).clear(cx));
+        let (theirs, ours) = (theirs.get().unwrap(), ours.get().unwrap());
+        out.push((theirs.size.height, ours.size.height));
+        assert_eq!(theirs.size.width, ours.size.width);
+    }
+    out
+}
+
+const SAMPLES: &[&str] = &[
+    "One paragraph of words.\n\nAnother, *with* **marks**, ~~struck~~ and a [link](https://a.b) that runs on long enough to wrap twice over in a box this narrow.\n",
+    "# Title\n\nBody under it.\n\n## Section\n\n### Sub\n\nText.\n\n#### Four\n\n##### Five\n\n###### Six\n\nEnd.\n",
+    "Before.\n\n# One\n## Two straight under\n\nA line\nwith a soft break and a hard  \nbreak.\n",
+    "[ref]: https://example.com\n\n# After a definition\n\nUses [ref] and [named][ref].\n",
+    "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
+];
+
+/// Paragraphs and headings stand where the library's view stands them:
+/// every block's bottom, at two rems, both palettes, a document's headings
+/// and the body's, a caller's text size.
+#[gpui::test]
+fn paragraphs_and_headings_land_where_the_librarys_land(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let styles = [
+        None,
+        Some(MarkdownStyle::unedged()),
+        Some(MarkdownStyle::document(px(16.)).paragraph_gap(rems(0.5))),
+    ];
+    for mode in [crate::Mode::Light, crate::Mode::Dark] {
+        cx.update(|cx| crate::set_mode(mode, None, cx));
+        for rem in [px(16.), px(20.)] {
+            for style in &styles {
+                for text_size in [None, Some(px(13.))] {
+                    for text in SAMPLES {
+                        let pairs = bottoms(text, style.clone(), rem, text_size, cx);
+                        for (ix, (theirs, ours)) in pairs.iter().enumerate() {
+                            assert_eq!(
+                                theirs, ours,
+                                "block {ix} of {text:?}, {mode:?}, rem {rem:?}, size {text_size:?}, style {style:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Marks take the library's inks and faces: links in the link ink with an
+/// underline at 0.4 of it, a reference's target looked up, strong words at
+/// the bold weight, code in the mono family on the accent fill unless the
+/// style gives its own.
+#[gpui::test]
+fn marks_take_the_librarys_inks(cx: &mut TestAppContext) {
+    use crate::Paint as _;
+    use gpui_component::ActiveTheme as _;
+    cx.update(crate::init);
+    cx.update(|cx| {
+        for mode in [crate::Mode::Light, crate::Mode::Dark] {
+            crate::set_mode(mode, None, cx);
+            let palette = cx.palette();
+            assert_eq!(palette.link, cx.theme().link, "{mode:?}");
+            let doc = Doc::parse("**b** [r][x] `c` [u](https://u)\n\n[x]: https://x\n").unwrap();
+            let super::Kind::Paragraph(words) = &doc.blocks[0].kind else {
+                panic!("{doc:?}");
+            };
+            let inks = Inks {
+                link: palette.link,
+                inline_code: gpui::HighlightStyle {
+                    background_color: Some(palette.accent),
+                    ..Default::default()
+                },
+                mono: palette.mono_font_family.clone(),
+            };
+            let (highlights, links) = marks(words, &doc.links, &inks);
+            let urls: Vec<&str> = links.iter().map(|(_, url)| url.as_ref()).collect();
+            assert_eq!(urls, ["https://x", "https://u"]);
+            let style = |text: &str| {
+                let at = words.text.find(text).unwrap();
+                highlights
+                    .iter()
+                    .find(|(range, _)| range.start == at)
+                    .unwrap()
+                    .1
+                    .clone()
+            };
+            assert_eq!(style("b").style.font_weight, Some(gpui::FontWeight::BOLD));
+            let link = style("r").style;
+            assert_eq!(link.color, Some(palette.link));
+            let underline = link.underline.unwrap();
+            assert_eq!(underline.color, Some(palette.link.opacity(0.4)));
+            assert_eq!(underline.thickness, px(1.));
+            let code = style("c");
+            assert_eq!(code.family, Some(palette.mono_font_family.clone()));
+            assert_eq!(code.style.background_color, Some(palette.accent));
+        }
+    });
+}
+
+struct Linked {
+    on_link: OnLink,
+    landed: Landed,
+}
+
+impl Render for Linked {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let landed = self.landed.clone();
+        let doc = Arc::new(Doc::parse("[go](https://go) and plain words after it\n").unwrap());
+        div().w(px(360.)).child(
+            div()
+                .on_landed(move |bounds, _, _| landed.set(Some(bounds)))
+                .child(View::new(doc, None).on_link(self.on_link.clone())),
+        )
+    }
+}
+
+/// A release over a link runs the caller's handler with the link's target;
+/// a release over plain words runs nothing.
+#[gpui::test]
+fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
+    use std::sync::Mutex;
+    cx.update(crate::init);
+    let opened = Arc::new(Mutex::new(Vec::<String>::new()));
+    let landed = Landed::default();
+    let (_, vcx) = cx.add_window_view({
+        let (opened, landed) = (opened.clone(), landed.clone());
+        move |_, _| Linked {
+            on_link: Arc::new(move |url, _, _, _| opened.lock().unwrap().push(url.to_string())),
+            landed,
+        }
+    });
+    vcx.run_until_parked();
+    let at = landed.get().unwrap().origin;
+    vcx.simulate_click(at + gpui::point(px(3.), px(3.)), gpui::Modifiers::none());
+    assert_eq!(*opened.lock().unwrap(), ["https://go"]);
+    vcx.simulate_click(at + gpui::point(px(300.), px(3.)), gpui::Modifiers::none());
+    assert_eq!(opened.lock().unwrap().len(), 1);
+}

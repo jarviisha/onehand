@@ -88,6 +88,17 @@ impl MarkdownStyle {
         self
     }
 
+    /// A heading of `level` pinned to a size, or none when it is sized by
+    /// the body it sits in.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "drawn from once the view is ours")
+    )]
+    pub(crate) fn heading_size(&self, level: u8) -> Option<Pixels> {
+        self.heading_rem
+            .map(|rem| rem * crate::tokens::doc_heading(level).0)
+    }
+
     /// The same style for the library's view, while it still draws.
     pub(crate) fn library(&self) -> gpui_component::text::TextViewStyle {
         let mut style = gpui_component::text::TextViewStyle::default()

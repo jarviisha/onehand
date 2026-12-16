@@ -16,8 +16,18 @@ mod doc;
     not(test),
     expect(dead_code, reason = "drawn from once the view is ours")
 )]
+mod inline;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn from once the view is ours")
+)]
 mod state;
 mod style;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn from once the view is ours")
+)]
+mod view;
 
 pub use style::MarkdownStyle;
 
