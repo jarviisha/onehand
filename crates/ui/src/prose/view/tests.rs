@@ -26,9 +26,11 @@ impl Render for Pair {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(self.rem);
         let mut theirs = gpui_component::text::TextView::markdown("theirs", self.text.clone())
-            .code_block_actions(|_, _, _| gpui::Empty);
+            .code_block_actions(|_, _, _| gpui::Empty)
+            .table_actions(|_, _, _| div().h(px(10.)));
         let mut ours = View::new(Arc::new(Doc::parse(&self.text).unwrap()), None)
-            .code_actions(Arc::new(|_, _, _| gpui::Empty.into_any_element()));
+            .code_actions(Arc::new(|_, _, _| gpui::Empty.into_any_element()))
+            .table_actions(Arc::new(|_, _, _| div().h(px(10.)).into_any_element()));
         if let Some(style) = &self.style {
             theirs = theirs.style(style.library());
             ours = ours.style(style.clone());
@@ -107,6 +109,8 @@ const SAMPLES: &[&str] = &[
     "- [ ] open task\n- [x] done task with words enough to wrap past the edge of the box\n  - nested under a task\n- plain\n\n* spread item\n\n* another\n\n  A second paragraph in it.\n\n  > quoted in it\n\n  Then a paragraph after the quote.\n",
     "- # Heading item\n- > quote item\n- ---\n\nText.\n\n---\n\n---\n\n## After rules\n\n---\n\nEnd.\n",
     "```rust\nfn main() {\n    println!(\"a line long enough to wrap past the right edge of this box\");\n}\n```\n\n```\nno language\n```\n\n    indented code\n\n$$\nx^2\n$$\n\n```\n```\n\n- item\n\n  ```json\n  {\"in\": \"a list\"}\n  ```\n\nEnd.\n",
+    "| Left | Centre | Right | None |\n|:--|:-:|--:|---|\n| a | **b** | `c` | words enough to wrap past the edge of a column in this box |\n| 1 | 2 |\n\nAfter the table.\n\n| One |\n|---|\n| [link](https://l) and `a_long_code_span_with_no_break` |\n",
+    "| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n| a cell of many words | another cell of many words | `code` | more words here | and here | and more | still | last cell of words |\n\n- | in | a list |\n  |---|---|\n  | x | y |\n\n> | quoted |\n> |---|\n> | z |\n",
     "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
 ];
 
@@ -134,6 +138,16 @@ fn blocks_land_where_the_librarys_land(cx: &mut TestAppContext) {
                     .line_height(gpui::relative(1.6)),
             ),
         ),
+        Some(
+            MarkdownStyle::document(px(16.))
+                .table_cell(gpui::StyleRefinement::default().py_1p5().px_3())
+                .table(sideways()),
+        ),
+        Some(
+            MarkdownStyle::default()
+                .table_cell(gpui::StyleRefinement::default().px_1().whitespace_nowrap())
+                .table(sideways()),
+        ),
     ];
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
         cx.update(|cx| crate::set_mode(mode, None, cx));
@@ -153,6 +167,13 @@ fn blocks_land_where_the_librarys_land(cx: &mut TestAppContext) {
             }
         }
     }
+}
+
+/// A table that scrolls sideways, as the chat's do.
+fn sideways() -> gpui::StyleRefinement {
+    let mut table = gpui::StyleRefinement::default();
+    table.overflow.x = Some(gpui::Overflow::Scroll);
+    table
 }
 
 /// Marks take the library's inks and faces: links in the link ink with an
@@ -270,7 +291,7 @@ fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContex
     }
 }
 
-/// Quotes, lists and code blocks step their words in as the library's do: at widths a
+/// Quotes, lists, code blocks and tables step their words in as the library's do: at widths a
 /// pixel or so apart, every line breaks where the library's breaks, so the
 /// inset, the mark column, its gap and a task's box are the library's.
 #[gpui::test]
@@ -281,7 +302,8 @@ fn nested_words_wrap_where_the_librarys_do(cx: &mut TestAppContext) {
         - A nested item of words that wrap again as the box narrows.\n\n\
         1. A numbered item of words that wrap again as the box narrows.\n\n\
         - [x] A done task of words that wrap again as the box narrows.\n\n\
-        ```\nA line of code that wraps, again and again, as the box narrows.\n```\n";
+        ```\nA line of code that wraps, again and again, as the box narrows.\n```\n\n\
+        | A head | Another head of words |\n|:-:|--:|\n| Cells of words that wrap as the box narrows | `code` and words |\n";
     for rem in [px(16.), px(20.)] {
         for width in (160..400).step_by(3) {
             let width = px(width as f32);
@@ -374,4 +396,48 @@ fn a_code_blocks_colours_are_read_once(cx: &mut TestAppContext) {
         ));
         assert!(super::code::coloured(None, code, &syntax, false).is_empty());
     });
+}
+
+/// Each table the row under it was asked for: its Markdown and its rows.
+type Tabled = Arc<std::sync::Mutex<Vec<(String, usize)>>>;
+
+struct Under(Tabled);
+
+impl Render for Under {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let seen = self.0.clone();
+        let doc =
+            Arc::new(Doc::parse("| A | _b_ |\n|:-:|--:|\n| x \\| y | `z` |\n| 1 |\n").unwrap());
+        div().child(
+            View::new(doc, None).table_actions(Arc::new(move |table, _, _| {
+                seen.lock()
+                    .unwrap()
+                    .push((table.markdown.to_string(), table.rows));
+                div().into_any_element()
+            })),
+        )
+    }
+}
+
+/// The row under each table is asked for with the table written back: each
+/// cell as written, the alignments in the line under the head, a short row
+/// filled out; and the count of rows under the head.
+#[gpui::test]
+fn a_table_hands_its_row_its_markdown(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (_, vcx) = cx.add_window_view({
+        let seen = seen.clone();
+        |_, _| Under(seen)
+    });
+    vcx.run_until_parked();
+    let seen = seen.lock().unwrap();
+    assert_eq!(
+        seen.first(),
+        Some(&(
+            "| A | _b_ |\n| :-: | --: |\n| x \\| y | `z` |\n| 1 |  |".to_string(),
+            2
+        )),
+        "{seen:?}"
+    );
 }

@@ -86,9 +86,16 @@ fn every_block_kind_is_read() {
         (code.as_str(), lang.as_deref()),
         ("fn x() {}", Some("rust"))
     );
-    let Kind::Table { aligns, rows } = &doc.blocks[8].kind else {
+    let Kind::Table {
+        aligns,
+        rows,
+        written,
+    } = &doc.blocks[8].kind
+    else {
         unreachable!()
     };
+    assert_eq!(written[1], ["1", "**2**", ""], "cells as written, padded");
+    assert_eq!(written[2], ["4", "5", "6"], "cut to the head");
     assert_eq!(aligns, &[Align::Left, Align::Center, Align::Right]);
     assert!(rows.iter().all(|row| row.len() == 3), "rows padded and cut");
     assert_eq!(rows[1][2].text, "");
@@ -210,4 +217,18 @@ fn html_reads_as_its_words() {
         panic!("{doc:?}")
     };
     assert_eq!(words.text, "Some bold and linked words\nafter.");
+}
+
+/// A table cell keeps its Markdown as written, inside a quote too, an
+/// escaped pipe kept.
+#[test]
+fn a_table_cell_keeps_its_markdown_as_written() {
+    let doc = Doc::parse("> | a *b* | `c\\|d` |\n> |:--|--:|\n> | e | f |\n").unwrap();
+    let Kind::Quote(blocks) = &doc.blocks[0].kind else {
+        panic!("{doc:?}")
+    };
+    let Kind::Table { written, .. } = &blocks[0].kind else {
+        panic!("{doc:?}")
+    };
+    assert_eq!(written, &[["a *b*", "`c\\|d`"], ["e", "f"]]);
 }

@@ -94,6 +94,8 @@ pub struct Palette {
     pub code_active_line: Hsla,
     /// Behind a match find shows that is not the current one.
     pub code_match: Hsla,
+    /// Behind a Markdown table's head row.
+    pub table_head: Hsla,
     /// How code is coloured.
     pub syntax: Syntax,
     /// A control's corner: a button, a field, a row, a tab.
@@ -186,6 +188,7 @@ impl Palette {
                 faint.s = 0.1;
                 faint
             },
+            table_head: theme.table_head,
             syntax: Syntax::of(&theme.highlight_theme.style.syntax),
             radius: theme.radius,
             radius_lg: theme.radius_lg,

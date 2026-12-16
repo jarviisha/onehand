@@ -14,6 +14,7 @@ use gpui::{
     Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
 };
 use std::sync::Arc;
+pub(crate) use table::TableActions;
 
 /// What a parse failure says above the reason.
 const PARSE_FAILED: &str = "Failed to parse content";
@@ -135,6 +136,7 @@ pub(crate) struct View {
     outer: StyleRefinement,
     on_link: Option<OnLink>,
     code_actions: Option<CodeActions>,
+    table_actions: Option<TableActions>,
     selectable: bool,
 }
 
@@ -147,12 +149,18 @@ impl View {
             outer: StyleRefinement::default(),
             on_link: None,
             code_actions: None,
+            table_actions: None,
             selectable: true,
         }
     }
 
     pub(crate) fn code_actions(mut self, actions: CodeActions) -> Self {
         self.code_actions = Some(actions);
+        self
+    }
+
+    pub(crate) fn table_actions(mut self, actions: TableActions) -> Self {
+        self.table_actions = Some(actions);
         self
     }
 
@@ -196,6 +204,14 @@ struct Frame<'a> {
     syntax: crate::palette::Syntax,
     dark: bool,
     code_actions: Option<CodeActions>,
+    /// The frame's text, a table's words measured in it.
+    text: gpui::TextStyle,
+    measurer: Arc<gpui::WindowTextSystem>,
+    scale_factor: f32,
+    /// A table's fill, its head's, and the caller's row under it.
+    table_fill: gpui::Hsla,
+    table_head: gpui::Hsla,
+    table_actions: Option<TableActions>,
 }
 
 impl Frame<'_> {
@@ -268,9 +284,12 @@ impl Frame<'_> {
                 )
                 .into_any_element(),
             Kind::Rule => self.rule(at),
-            // Drawn by the steps still to come.
             Kind::Code { code, lang } => self.code(block, code, lang.as_deref(), at),
-            Kind::Table { .. } => div().into_any_element(),
+            Kind::Table {
+                aligns,
+                rows,
+                written,
+            } => self.table(block, aligns, rows, written, at),
             Kind::Definition | Kind::Unknown => div().into_any_element(),
         }
     }
@@ -516,6 +535,12 @@ impl RenderOnce for View {
                     syntax: palette.syntax.clone(),
                     dark: palette.dark,
                     code_actions: self.code_actions.clone(),
+                    text: text.clone(),
+                    measurer: window.text_system().clone(),
+                    scale_factor: window.scale_factor(),
+                    table_fill: palette.popover,
+                    table_head: palette.table_head,
+                    table_actions: self.table_actions.clone(),
                 };
                 let blocks = &self.doc.blocks;
                 div()
@@ -531,5 +556,6 @@ impl RenderOnce for View {
 }
 
 mod code;
+mod table;
 #[cfg(test)]
 mod tests;

@@ -14,7 +14,7 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 /// The room on each side of a code span, inside its fill.
-const CODE_PAD: Pixels = px(4.);
+pub(crate) const CODE_PAD: Pixels = px(4.);
 /// A line cut sooner gives up at least this much width each try.
 const LEAST_STEP: Pixels = px(0.5);
 /// The fill reaches past the capitals by this share of the code's size,

@@ -42,10 +42,12 @@ pub(crate) enum Kind {
         code: String,
         lang: Option<String>,
     },
-    /// Rows of cells, the head first, each row as many cells as the head.
+    /// Rows of cells, the head first, each row as many cells as the head;
+    /// each cell's Markdown as written beside it.
     Table {
         aligns: Vec<Align>,
         rows: Vec<Vec<Inline>>,
+        written: Vec<Vec<String>>,
     },
     Rule,
     /// A link definition: draws nothing, names a target.
@@ -215,6 +217,20 @@ impl Reader<'_> {
         })
     }
 
+    /// A table cell's Markdown as written: its pipes and the blanks around
+    /// it dropped.
+    fn written(&self, cell: &Node) -> String {
+        let span = self.span(cell);
+        let at = span.start - self.offset..span.end - self.offset;
+        let text = self.text[at].trim();
+        let text = text.strip_prefix('|').unwrap_or(text);
+        let text = match text.strip_suffix('|') {
+            Some(rest) if !rest.ends_with('\\') => rest,
+            _ => text,
+        };
+        text.trim().to_string()
+    }
+
     fn blocks(&mut self, nodes: &[Node]) -> Vec<Block> {
         nodes.iter().map(|node| self.block(node)).collect()
     }
@@ -279,26 +295,35 @@ impl Reader<'_> {
                         AlignKind::None => Align::None,
                     })
                     .collect();
+                let mut written = Vec::new();
                 let rows = table
                     .children
                     .iter()
                     .filter_map(|row| match row {
                         Node::TableRow(row) => {
-                            let mut cells: Vec<Inline> = row
+                            let (mut cells, mut sources): (Vec<Inline>, Vec<String>) = row
                                 .children
                                 .iter()
                                 .filter_map(|cell| match cell {
-                                    Node::TableCell(cell) => Some(self.inline(&cell.children)),
+                                    Node::TableCell(inner) => {
+                                        Some((self.inline(&inner.children), self.written(cell)))
+                                    }
                                     _ => None,
                                 })
-                                .collect();
+                                .unzip();
                             cells.resize_with(aligns.len(), Inline::default);
+                            sources.resize_with(aligns.len(), String::new);
+                            written.push(sources);
                             Some(cells)
                         }
                         _ => None,
                     })
                     .collect();
-                Kind::Table { aligns, rows }
+                Kind::Table {
+                    aligns,
+                    rows,
+                    written,
+                }
             }
             Node::FootnoteDefinition(def) => {
                 let mut text = Inline::default();
