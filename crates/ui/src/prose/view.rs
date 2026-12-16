@@ -2,15 +2,15 @@
 //! below it, a heading's room above it set by what stands before it.
 
 use super::{
-    doc::{Block, Doc, Inline, Kind},
+    doc::{Block, Doc, Inline, Item, Kind},
     flow::Flow,
     inline::{Inks, OnLink, Words, marks},
     style::MarkdownStyle,
 };
 use crate::Paint as _;
 use gpui::{
-    AnyElement, App, FontWeight, IntoElement, ParentElement as _, Pixels, Refineable as _, Rems,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
+    AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Pixels, Refineable as _,
+    Rems, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, px, relative, rems,
 };
 use std::sync::Arc;
 
@@ -36,16 +36,79 @@ const HEADING_BELOW: f32 = 0.35;
 const HEADING_AFTER_HEADING: f32 = 0.25;
 /// The room around a rule, as a share of the body.
 const RULE_SPACE: f32 = 1.6;
+/// A rule's line.
+const RULE_LINE: Pixels = px(1.);
+/// A quote's text stands in from its edge by this share of the body.
+const QUOTE_INSET: f32 = 0.9;
+/// A list's marks hang in a column this share of the body wide.
+const LIST_INDENT: f32 = 1.4;
+/// A mark stands off its text by this share of the column.
+const MARK_GAP: f32 = 0.3;
+/// Items after the first stand this share of the body under the one before.
+const ITEM_GAP: f32 = 0.25;
+/// A task's box, its corner, its edge, and the check inside.
+const TASK_BOX: Rems = rems(0.9375);
+const TASK_CORNER: Pixels = px(4.);
+const TASK_EDGE: Pixels = px(1.5);
+const TASK_CHECK: Rems = rems(0.75);
+/// Bullets by depth, the last kept for any deeper.
+const BULLETS: [&str; 5] = ["•", "◦", "▪", "‣", "⁃"];
+
+/// The mark of item `ix` of a list: a number at the top (or counting from
+/// zero), a letter deeper down, a bullet by depth when unordered.
+fn list_mark(ix: usize, start: Option<u32>, ordered: bool, depth: usize) -> String {
+    if !ordered {
+        return BULLETS[depth.min(BULLETS.len() - 1)].to_string();
+    }
+    let n = start
+        .unwrap_or(1)
+        .saturating_add(u32::try_from(ix).unwrap_or(u32::MAX));
+    if depth == 0 || start == Some(0) {
+        return format!("{n}.");
+    }
+    let letter = (n.saturating_sub(1) % 26) as u8;
+    let base = if depth == 1 { b'A' } else { b'a' };
+    format!("{}.", (base + letter) as char)
+}
 /// From this level down a heading takes the muted ink.
 const MUTED_HEADING: u8 = 6;
 
-/// What stands before a block, as far as a heading's room above cares.
+/// What stands before a block, as far as the room above a heading or a
+/// rule cares.
 #[derive(Clone, Copy, PartialEq)]
 enum Before {
     Nothing,
-    Heading,
+    Heading(u8),
     Rule,
     Other,
+}
+
+/// Where a block stands: what is before it, whether it ends its flow (and
+/// so takes no gap under it), how deep in lists it is, and whether it sits
+/// in a task, whose lists show no marks.
+#[derive(Clone, Copy)]
+struct At {
+    before: Before,
+    last: bool,
+    depth: usize,
+    task: bool,
+}
+
+impl At {
+    /// Block `ix` of `blocks`, a flow of their own at `depth`.
+    fn of(blocks: &[Block], ix: usize, depth: usize, task: bool) -> Self {
+        Self {
+            before: before(blocks, ix),
+            last: ix + 1 == blocks.len(),
+            depth,
+            task,
+        }
+    }
+
+    /// Opening its flow or nested in a list: no room above it.
+    fn flush(&self) -> bool {
+        self.before == Before::Nothing || self.depth > 0
+    }
 }
 
 /// What stands before block `ix`: blocks that draw nothing are passed over.
@@ -56,7 +119,7 @@ fn before(blocks: &[Block], ix: usize) -> Before {
         .find(|block| !matches!(block.kind, Kind::Definition | Kind::Unknown));
     match drawn.map(|block| &block.kind) {
         None => Before::Nothing,
-        Some(Kind::Heading { .. }) => Before::Heading,
+        Some(Kind::Heading { level, .. }) => Before::Heading(*level),
         Some(Kind::Rule) => Before::Rule,
         Some(_) => Before::Other,
     }
@@ -108,7 +171,12 @@ struct Frame<'a> {
     style: &'a MarkdownStyle,
     inks: Inks,
     muted: gpui::Hsla,
+    border: gpui::Hsla,
+    /// The task check's ink over the link fill.
+    check: gpui::Hsla,
     body: Pixels,
+    /// The body's line height, a task box's cell.
+    line_height: Pixels,
     rem: Pixels,
     on_link: Option<OnLink>,
     selectable: bool,
@@ -151,29 +219,65 @@ impl Frame<'_> {
         .into_any_element()
     }
 
-    fn block(&self, block: &Block, before: Before, last: bool) -> AnyElement {
+    fn block(&self, block: &Block, at: At) -> AnyElement {
         match &block.kind {
-            Kind::Paragraph(words) => gapped(self.words(words), self.gap(last)),
-            Kind::Heading { level, text } => self.heading(*level, text, before, last),
+            Kind::Paragraph(words) => gapped(self.words(words), self.gap(at.last)),
+            Kind::Heading { level, text } => self.heading(*level, text, at),
+            Kind::Quote(blocks) => {
+                gapped(
+                    div()
+                        .w_full()
+                        .text_color(self.muted)
+                        .border_l_2()
+                        .border_color(self.border)
+                        .pl(self.body * QUOTE_INSET)
+                        .children((0..blocks.len()).map(|ix| {
+                            self.block(&blocks[ix], At::of(blocks, ix, at.depth, at.task))
+                        }))
+                        .into_any_element(),
+                    self.gap(at.last),
+                )
+            }
+            Kind::List {
+                ordered,
+                start,
+                items,
+            } => div()
+                .w_full()
+                .min_w_0()
+                .pb(self.gap(at.last))
+                .children(
+                    items
+                        .iter()
+                        .enumerate()
+                        .map(|(ix, item)| self.item(ix, item, *ordered, *start, at)),
+                )
+                .into_any_element(),
+            Kind::Rule => self.rule(at),
             // Drawn by the steps still to come.
-            _ => div().into_any_element(),
+            Kind::Code { .. } | Kind::Table { .. } => div().into_any_element(),
+            Kind::Definition | Kind::Unknown => div().into_any_element(),
         }
     }
 
-    fn heading(&self, level: u8, text: &Inline, before: Before, last: bool) -> AnyElement {
+    fn heading(&self, level: u8, text: &Inline, at: At) -> AnyElement {
         let (scale, line_height, room) = heading_metrics(level);
-        let size = self.style.heading_size(level).unwrap_or(self.body * scale);
+        let size = self.heading_size(level, scale);
         // The block before leaves its own gap under it, so only the rest of
         // the room is added here; a heading under another stays close.
-        let top = match before {
-            Before::Nothing => px(0.),
-            Before::Heading => size * HEADING_AFTER_HEADING,
+        let top = match at.before {
+            _ if at.flush() => px(0.),
+            Before::Heading(_) => size * HEADING_AFTER_HEADING,
             Before::Rule => (size * room - self.body * RULE_SPACE).max(px(0.)),
-            Before::Other => {
+            Before::Nothing | Before::Other => {
                 (size * room - self.style.paragraph_gap.to_pixels(self.rem)).max(px(0.))
             }
         };
-        let bottom = if last { px(0.) } else { size * HEADING_BELOW };
+        let bottom = if at.last {
+            px(0.)
+        } else {
+            size * HEADING_BELOW
+        };
         let mut heading = div()
             .pt(top)
             .pb(bottom)
@@ -185,6 +289,164 @@ impl Frame<'_> {
             heading = heading.text_color(self.muted);
         }
         heading.child(self.words(text)).into_any_element()
+    }
+
+    fn heading_size(&self, level: u8, scale: f32) -> Pixels {
+        self.style.heading_size(level).unwrap_or(self.body * scale)
+    }
+
+    /// A hairline with more room around it than a block gap; the block
+    /// before counts its own gap toward the room above.
+    fn rule(&self, at: At) -> AnyElement {
+        let space = self.body * RULE_SPACE;
+        let above = match at.before {
+            Before::Rule => space,
+            Before::Heading(level) => {
+                self.heading_size(level, heading_metrics(level).0) * HEADING_BELOW
+            }
+            Before::Nothing | Before::Other => self.style.paragraph_gap.to_pixels(self.rem),
+        };
+        let top = if at.flush() {
+            px(0.)
+        } else {
+            (space - above).max(px(0.))
+        };
+        let mut rule = div().pt(top);
+        if !at.last {
+            rule = rule.pb(space);
+        }
+        rule.child(div().bg(self.border).h(RULE_LINE))
+            .into_any_element()
+    }
+
+    /// Item `ix` of a list standing at `at`: its first block beside its
+    /// mark, a paragraph after a block other than a list under it at the
+    /// text's edge, a nested list stepped in.
+    fn item(
+        &self,
+        ix: usize,
+        item: &Item,
+        ordered: bool,
+        start: Option<u32>,
+        at: At,
+    ) -> AnyElement {
+        let indent = self.body * LIST_INDENT;
+        let inner = At {
+            depth: at.depth + 1,
+            last: true,
+            task: item.checked.is_some(),
+            ..at
+        };
+        let mut rows: Vec<Div> = Vec::with_capacity(item.blocks.len());
+        for (cx, child) in item.blocks.iter().enumerate() {
+            match &child.kind {
+                Kind::Definition | Kind::Unknown => {}
+                Kind::List { .. } => rows.push(div().ml(indent).child(self.block(child, inner))),
+                Kind::Paragraph(_) => {
+                    let drawn = self.block(child, inner);
+                    let after_block =
+                        cx > 0 && !matches!(item.blocks[cx - 1].kind, Kind::List { .. });
+                    match rows.pop() {
+                        Some(row) if after_block => rows.push(
+                            div()
+                                .child(row)
+                                .child(div().w_full().pl(indent).overflow_hidden().child(drawn)),
+                        ),
+                        popped => {
+                            rows.extend(popped);
+                            rows.push(self.row(drawn, ix, ordered, start, at, item.checked));
+                        }
+                    }
+                }
+                _ => {
+                    let drawn = self.block(child, inner);
+                    rows.push(if cx == 0 {
+                        self.row(drawn, ix, ordered, start, at, item.checked)
+                    } else {
+                        div()
+                            .w_full()
+                            .min_w_0()
+                            .pl(indent)
+                            .overflow_hidden()
+                            .child(drawn)
+                    });
+                }
+            }
+        }
+        let mut drawn = div().w_full().min_w_0();
+        if ix > 0 {
+            drawn = drawn.pt(self.body * ITEM_GAP);
+        }
+        drawn.children(rows).into_any_element()
+    }
+
+    /// `content` beside its item's mark: a number, letter or bullet hung
+    /// right in the mark column, or a task's box; none in a task's lists.
+    fn row(
+        &self,
+        content: AnyElement,
+        ix: usize,
+        ordered: bool,
+        start: Option<u32>,
+        at: At,
+        checked: Option<bool>,
+    ) -> Div {
+        let indent = self.body * LIST_INDENT;
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .w_full()
+            .min_w_0()
+            .relative()
+            .items_start()
+            .content_start();
+        match checked {
+            None if !at.task => {
+                row = row.child(
+                    div()
+                        .flex_none()
+                        .min_w(indent)
+                        .pr(indent * MARK_GAP)
+                        .text_right()
+                        .text_color(self.muted)
+                        .child(list_mark(ix, start, ordered, at.depth)),
+                );
+            }
+            None => {}
+            Some(done) => {
+                let mut tick = div()
+                    .flex()
+                    .size(TASK_BOX)
+                    .items_center()
+                    .justify_center()
+                    .rounded(TASK_CORNER)
+                    .border(TASK_EDGE)
+                    .border_color(self.muted);
+                if done {
+                    tick = tick.bg(self.inks.link).border_color(self.inks.link).child(
+                        crate::icon::glyph(crate::Icon::Check)
+                            .at(TASK_CHECK)
+                            .text_color(self.check),
+                    );
+                }
+                row = row.child(
+                    div()
+                        .flex()
+                        .mr_2()
+                        .h(self.line_height)
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .child(tick),
+                );
+            }
+        }
+        let mut text = div().flex_1().min_w_0().overflow_hidden();
+        // A done task steps back so the open ones stand out.
+        if checked == Some(true) {
+            text = text.text_color(self.muted);
+        }
+        row.child(text.child(content))
     }
 }
 
@@ -226,7 +488,10 @@ impl RenderOnce for View {
                         mono: palette.mono_font_family.clone(),
                     },
                     muted: palette.muted_foreground,
+                    border: palette.border,
+                    check: palette.background,
                     body,
+                    line_height: text.line_height_in_pixels(rem),
                     rem,
                     on_link: self.on_link.clone(),
                     selectable: self.selectable,
@@ -234,9 +499,10 @@ impl RenderOnce for View {
                 };
                 let blocks = &self.doc.blocks;
                 div()
-                    .children(blocks.iter().enumerate().map(|(ix, block)| {
-                        frame.block(block, before(blocks, ix), ix + 1 == blocks.len())
-                    }))
+                    .children(
+                        (0..blocks.len())
+                            .map(|ix| frame.block(&blocks[ix], At::of(blocks, ix, 0, false))),
+                    )
                     .into_any_element()
             }
         };

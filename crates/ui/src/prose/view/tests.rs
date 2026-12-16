@@ -17,6 +17,7 @@ struct Pair {
     style: Option<MarkdownStyle>,
     rem: Pixels,
     text_size: Option<Pixels>,
+    width: Pixels,
     theirs: Landed,
     ours: Landed,
 }
@@ -37,7 +38,7 @@ impl Render for Pair {
         }
         let (a, b) = (self.theirs.clone(), self.ours.clone());
         div()
-            .w(px(360.))
+            .w(self.width)
             .child(
                 div()
                     .on_landed(move |bounds, _, _| a.set(Some(bounds)))
@@ -59,6 +60,17 @@ fn bottoms(
     text_size: Option<Pixels>,
     cx: &mut TestAppContext,
 ) -> Vec<(Pixels, Pixels)> {
+    bottoms_at(text, style, rem, text_size, px(360.), cx)
+}
+
+fn bottoms_at(
+    text: &str,
+    style: Option<MarkdownStyle>,
+    rem: Pixels,
+    text_size: Option<Pixels>,
+    width: Pixels,
+    cx: &mut TestAppContext,
+) -> Vec<(Pixels, Pixels)> {
     let doc = Doc::parse(text).unwrap();
     let mut out = Vec::new();
     for block in &doc.blocks {
@@ -69,6 +81,7 @@ fn bottoms(
             style: style.clone(),
             rem,
             text_size,
+            width,
             theirs: theirs.clone(),
             ours: ours.clone(),
         });
@@ -88,15 +101,19 @@ const SAMPLES: &[&str] = &[
     "[ref]: https://example.com\n\n# After a definition\n\nUses [ref] and [named][ref].\n",
     "Run `cargo test` then `make fmt` before a commit, and read `docs/rules-and-gotchas.md` when a guard fails on a word it does not know.\n\n## The `View` type\n\nA `very_long_identifier_with_no_break_in_it_at_all_running_past_any_line` alone.\n",
     "Mixed `code` with **bold `code`** and a [`linked`](https://l) span\nover a soft break, a hard  \nbreak, and `mã tiếng Việt` too.\n",
+    "> A quote that runs on long enough to wrap in this narrow box, twice over at least.\n>\n> ## A heading in it\n>\n> > Nested quote.\n\nAfter the quote.\n",
+    "- one\n- two with words enough to wrap past the edge of this narrow box\n  - nested\n    - deeper\n      - deepest\n        - past the last bullet\n- three\n\n1. first\n2. second\n   1. lettered\n      1. small letter\n\n7. from seven\n8. eight\n\n0. from zero\n",
+    "- [ ] open task\n- [x] done task with words enough to wrap past the edge of the box\n  - nested under a task\n- plain\n\n* spread item\n\n* another\n\n  A second paragraph in it.\n\n  > quoted in it\n\n  Then a paragraph after the quote.\n",
+    "- # Heading item\n- > quote item\n- ---\n\nText.\n\n---\n\n---\n\n## After rules\n\n---\n\nEnd.\n",
     "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
 ];
 
-/// Paragraphs and headings, inline code among their words or not, stand
-/// where the library's view stands them:
+/// Paragraphs and headings, inline code among their words or not, quotes,
+/// lists, tasks and rules stand where the library's view stands them:
 /// every block's bottom, at two rems, both palettes, a document's headings
 /// and the body's, a caller's text size.
 #[gpui::test]
-fn paragraphs_and_headings_land_where_the_librarys_land(cx: &mut TestAppContext) {
+fn blocks_land_where_the_librarys_land(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let styles = [
         None,
@@ -236,4 +253,44 @@ fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContex
             }
         }
     }
+}
+
+/// Quotes and lists step their words in as the library's do: at widths a
+/// pixel or so apart, every line breaks where the library's breaks, so the
+/// inset, the mark column, its gap and a task's box are the library's.
+#[gpui::test]
+fn nested_words_wrap_where_the_librarys_do(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let text = "> A quote of words that wrap, again and again, as the box narrows.\n\n\
+        - An item of words that wrap, again and again, as the box narrows.\n  \
+        - A nested item of words that wrap again as the box narrows.\n\n\
+        1. A numbered item of words that wrap again as the box narrows.\n\n\
+        - [x] A done task of words that wrap again as the box narrows.\n";
+    for rem in [px(16.), px(20.)] {
+        for width in (160..400).step_by(3) {
+            let width = px(width as f32);
+            for (ix, (theirs, ours)) in bottoms_at(text, None, rem, None, width, cx)
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(theirs, ours, "block {ix} at {width:?}, rem {rem:?}");
+            }
+        }
+    }
+}
+
+/// An item's mark as the library writes it: numbers at the top level or a
+/// list counting from zero, capitals one level down, small letters deeper,
+/// bullets stepping by depth and holding at the last.
+#[test]
+fn list_marks_are_the_librarys() {
+    use super::list_mark;
+    assert_eq!(list_mark(0, None, true, 0), "1.");
+    assert_eq!(list_mark(2, Some(7), true, 0), "9.");
+    assert_eq!(list_mark(1, Some(0), true, 3), "1.");
+    assert_eq!(list_mark(0, None, true, 1), "A.");
+    assert_eq!(list_mark(26, None, true, 1), "A.");
+    assert_eq!(list_mark(1, Some(3), true, 2), "d.");
+    let bullets: Vec<String> = (0..7).map(|d| list_mark(0, None, false, d)).collect();
+    assert_eq!(bullets, ["•", "◦", "▪", "‣", "⁃", "⁃", "⁃"]);
 }
