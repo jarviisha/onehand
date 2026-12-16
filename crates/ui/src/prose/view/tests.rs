@@ -86,10 +86,13 @@ const SAMPLES: &[&str] = &[
     "# Title\n\nBody under it.\n\n## Section\n\n### Sub\n\nText.\n\n#### Four\n\n##### Five\n\n###### Six\n\nEnd.\n",
     "Before.\n\n# One\n## Two straight under\n\nA line\nwith a soft break and a hard  \nbreak.\n",
     "[ref]: https://example.com\n\n# After a definition\n\nUses [ref] and [named][ref].\n",
+    "Run `cargo test` then `make fmt` before a commit, and read `docs/rules-and-gotchas.md` when a guard fails on a word it does not know.\n\n## The `View` type\n\nA `very_long_identifier_with_no_break_in_it_at_all_running_past_any_line` alone.\n",
+    "Mixed `code` with **bold `code`** and a [`linked`](https://l) span\nover a soft break, a hard  \nbreak, and `mã tiếng Việt` too.\n",
     "Tiếng Việt có dấu: những đoạn văn dài được gói lại khi hộp hẹp hơn chữ, và tiêu đề cũng vậy.\n\n## Tiêu đề hai\n",
 ];
 
-/// Paragraphs and headings stand where the library's view stands them:
+/// Paragraphs and headings, inline code among their words or not, stand
+/// where the library's view stands them:
 /// every block's bottom, at two rems, both palettes, a document's headings
 /// and the body's, a caller's text size.
 #[gpui::test]
@@ -172,6 +175,7 @@ fn marks_take_the_librarys_inks(cx: &mut TestAppContext) {
 }
 
 struct Linked {
+    text: &'static str,
     on_link: OnLink,
     landed: Landed,
 }
@@ -179,7 +183,7 @@ struct Linked {
 impl Render for Linked {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let landed = self.landed.clone();
-        let doc = Arc::new(Doc::parse("[go](https://go) and plain words after it\n").unwrap());
+        let doc = Arc::new(Doc::parse(self.text).unwrap());
         div().w(px(360.)).child(
             div()
                 .on_landed(move |bounds, _, _| landed.set(Some(bounds)))
@@ -189,24 +193,47 @@ impl Render for Linked {
 }
 
 /// A release over a link runs the caller's handler with the link's target;
-/// a release over plain words runs nothing.
+/// a release over plain words runs nothing. Words with inline code among
+/// them, laid out in pieces, hear it as plain words do.
 #[gpui::test]
 fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
     use std::sync::Mutex;
     cx.update(crate::init);
-    let opened = Arc::new(Mutex::new(Vec::<String>::new()));
-    let landed = Landed::default();
-    let (_, vcx) = cx.add_window_view({
-        let (opened, landed) = (opened.clone(), landed.clone());
-        move |_, _| Linked {
-            on_link: Arc::new(move |url, _, _, _| opened.lock().unwrap().push(url.to_string())),
-            landed,
+    for text in [
+        "[go](https://go) and plain words after it\n",
+        "[go](https://go) and `code` words after it\n",
+    ] {
+        let opened = Arc::new(Mutex::new(Vec::<String>::new()));
+        let landed = Landed::default();
+        let (_, vcx) = cx.add_window_view({
+            let (opened, landed) = (opened.clone(), landed.clone());
+            move |_, _| Linked {
+                text,
+                on_link: Arc::new(move |url, _, _, _| opened.lock().unwrap().push(url.to_string())),
+                landed,
+            }
+        });
+        vcx.run_until_parked();
+        let at = landed.get().unwrap().origin;
+        vcx.simulate_click(at + gpui::point(px(3.), px(3.)), gpui::Modifiers::none());
+        assert_eq!(*opened.lock().unwrap(), ["https://go"], "{text:?}");
+        vcx.simulate_click(at + gpui::point(px(300.), px(3.)), gpui::Modifiers::none());
+        assert_eq!(opened.lock().unwrap().len(), 1, "{text:?}");
+    }
+}
+
+/// A code span as long as a line, give or take, wraps where the library's
+/// does: set a step smaller and padded, it fits where words as long would
+/// not, and a span wider than the line breaks within itself.
+#[gpui::test]
+fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    for rem in [px(16.), px(20.)] {
+        for n in 20..64 {
+            let text = format!("Go `{}` and then the rest.\n", "c".repeat(n));
+            for (ix, (theirs, ours)) in bottoms(&text, None, rem, None, cx).iter().enumerate() {
+                assert_eq!(theirs, ours, "block {ix} of {text:?} at rem {rem:?}");
+            }
         }
-    });
-    vcx.run_until_parked();
-    let at = landed.get().unwrap().origin;
-    vcx.simulate_click(at + gpui::point(px(3.), px(3.)), gpui::Modifiers::none());
-    assert_eq!(*opened.lock().unwrap(), ["https://go"]);
-    vcx.simulate_click(at + gpui::point(px(300.), px(3.)), gpui::Modifiers::none());
-    assert_eq!(opened.lock().unwrap().len(), 1);
+    }
 }

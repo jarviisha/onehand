@@ -16,6 +16,11 @@ mod doc;
     not(test),
     expect(dead_code, reason = "drawn from once the view is ours")
 )]
+mod flow;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn from once the view is ours")
+)]
 mod inline;
 #[cfg_attr(
     not(test),

@@ -33,11 +33,16 @@ pub(crate) struct Inks {
     pub(crate) mono: SharedString,
 }
 
-/// A mark's highlight: its style, and the family code is set in.
+/// Inline code is set at this share of the words around it.
+pub(crate) const CODE_SCALE: f32 = 0.875;
+
+/// A mark's highlight: its style, the family code is set in, and the share
+/// of the body's size it takes.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Highlight {
     pub(crate) style: HighlightStyle,
     pub(crate) family: Option<SharedString>,
+    pub(crate) scale: Option<f32>,
 }
 
 /// `words`' highlights and links, a reference's target looked up in `links`.
@@ -85,12 +90,17 @@ fn highlight(mark: &Mark, inks: &Inks) -> Highlight {
             color: None,
         });
     }
-    let mut family = None;
+    let (mut family, mut scale) = (None, None);
     if mark.code {
         style = style.highlight(inks.inline_code);
         family = Some(inks.mono.clone());
+        scale = Some(CODE_SCALE);
     }
-    Highlight { style, family }
+    Highlight {
+        style,
+        family,
+        scale,
+    }
 }
 
 /// The runs `len` bytes of text are shaped in: each highlight over `base`.

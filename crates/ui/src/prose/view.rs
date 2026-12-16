@@ -3,6 +3,7 @@
 
 use super::{
     doc::{Block, Doc, Inline, Kind},
+    flow::Flow,
     inline::{Inks, OnLink, Words, marks},
     style::MarkdownStyle,
 };
@@ -111,6 +112,8 @@ struct Frame<'a> {
     rem: Pixels,
     on_link: Option<OnLink>,
     selectable: bool,
+    /// Inline code's fill is rounded at half the palette's corner.
+    code_radius: Pixels,
 }
 
 impl Frame<'_> {
@@ -127,6 +130,17 @@ impl Frame<'_> {
             return div().into_any_element();
         }
         let (highlights, links) = marks(words, &self.doc.links, &self.inks);
+        if words.marks.iter().any(|(_, mark)| mark.code) {
+            return Flow::new(
+                SharedString::from(words.text.clone()),
+                highlights,
+                links,
+                self.on_link.clone(),
+                self.selectable,
+                self.code_radius,
+            )
+            .into_any_element();
+        }
         Words::new(
             SharedString::from(words.text.clone()),
             highlights,
@@ -216,6 +230,7 @@ impl RenderOnce for View {
                     rem,
                     on_link: self.on_link.clone(),
                     selectable: self.selectable,
+                    code_radius: palette.radius / 2.,
                 };
                 let blocks = &self.doc.blocks;
                 div()
