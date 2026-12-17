@@ -27,12 +27,12 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Some status words and the focus ring fall under WCAG AA.** Fixing them means new values for
   the palette's status hues and ring (`HUE_INK`).
 - **The desktop's wish for less motion is read once on macOS and Windows**, at launch. A choice
-  made in Settings is handed back to the desktop only by taking `reduce_motion` out of the file.
+  in Settings goes back to the desktop only by taking `reduce_motion` out of the file, as does an
+  older file holding `reduce_motion = false`, which now reads as a chosen Off.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
   row.** The menus kept that look from the toolkit they were ported off.
-- **A long menu's scrollbar lies over the end of a row's fill**, kept the same way. A row's
-  words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
-  fill under the pointer or the keyboard runs on under the scrollbar.
+- **A long menu's scrollbar lies over the end of a row's fill**, kept the same way; a row's
+  words keep clear of it.
 - **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's first step);
   `menu_refused` can. `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
@@ -72,7 +72,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 ## Rail, transcript and composer
 
 - **The Workbench's file tree has no search**, its editor no multi-cursor, folding, indent
-  guides, auto-closing or block indent.
+  guides, auto-closing or block indent; an edit other than typing or deleting within a row
+  measures every row again.
 - **A level is the agent's closest mode, and a declared agent keeps its own.** Copilot has no
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
