@@ -86,127 +86,23 @@ mod looks {
     use crate::Paint as _;
     use crate::palette::{Mode, set_mode};
     use gpui::{Hsla, TestAppContext};
-    use gpui_component::{ActiveTheme as _, Colorize as _};
 
-    type Want = (Hsla, Hsla, Hsla);
-
-    /// The library's colours for `variant` at rest, hovered, pressed, chosen
-    /// and refusing, from its own theme.
-    fn library(variant: Variant, own: (Hsla, Hsla, Hsla, Hsla), cx: &gpui::App) -> [Want; 5] {
-        let t = cx.theme();
-        let off = t.muted_foreground.opacity(0.5);
-        let clear = t.transparent;
-        let (fill, ink, hover, active) = own;
-        let steps = |bgs: [Hsla; 4], edge: Hsla, fgs: [Hsla; 4], refusing: (Hsla, Hsla)| {
-            [
-                (bgs[0], edge, fgs[0]),
-                (bgs[1], edge, fgs[1]),
-                (bgs[2], edge, fgs[2]),
-                (bgs[3], edge, fgs[3]),
-                (refusing.0, refusing.1, off),
-            ]
-        };
-        match variant {
-            Variant::Plain => steps(
-                [t.button, t.button_hover, t.button_active, t.button_active],
-                t.input,
-                [t.button_foreground; 4],
-                (t.input_background().opacity(0.5), t.input.opacity(0.5)),
-            ),
-            Variant::Primary => steps(
-                [
-                    t.button_primary,
-                    t.button_primary_hover,
-                    t.button_primary_active,
-                    t.button_primary_active,
-                ],
-                t.primary,
-                [t.button_primary_foreground; 4],
-                (
-                    t.button_primary.opacity(0.15),
-                    t.button_primary.opacity(0.15),
-                ),
-            ),
-            Variant::Secondary => steps(
-                [
-                    t.button_secondary,
-                    t.button_secondary_hover,
-                    t.button_secondary_active,
-                    t.button_secondary_active,
-                ],
-                t.border,
-                [t.button_secondary_foreground; 4],
-                (
-                    t.button_secondary.opacity(1.5),
-                    t.button_secondary.opacity(1.5),
-                ),
-            ),
-            Variant::Danger => steps(
-                [
-                    t.button_danger,
-                    t.button_danger_hover,
-                    t.button_danger_active,
-                    t.button_danger_active,
-                ],
-                t.button_danger,
-                [t.button_danger_foreground; 4],
-                (t.button_danger.opacity(0.15), t.button_danger.opacity(0.15)),
-            ),
-            Variant::Ghost => steps(
-                [
-                    clear,
-                    match t.mode.is_dark() {
-                        true => t.accent.opacity(0.5),
-                        false => t.accent,
-                    },
-                    t.button_active,
-                    t.secondary_active,
-                ],
-                clear,
-                [
-                    t.secondary_foreground,
-                    t.accent_foreground,
-                    t.secondary_foreground,
-                    t.secondary_foreground,
-                ],
-                (clear, clear),
-            ),
-            Variant::Link => steps(
-                [clear; 4],
-                clear,
-                [t.link, t.link_hover, t.link_active, t.link_active],
-                (clear, clear),
-            ),
-            Variant::Text => steps(
-                [clear; 4],
-                clear,
-                [
-                    t.foreground.opacity(0.9),
-                    t.foreground,
-                    t.foreground.opacity(0.7),
-                    t.foreground.opacity(0.7),
-                ],
-                (clear, clear),
-            ),
-            Variant::Own(_) => steps(
-                [fill.mix_oklab(clear, 0.2), hover, active, active],
-                fill,
-                [ink; 4],
-                (fill.opacity(0.15), fill.opacity(0.15)),
-            ),
-        }
-    }
-
-    fn near(a: Hsla, b: Hsla) -> bool {
-        let (a, b) = (a.to_rgb(), b.to_rgb());
-        [a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a]
+    /// `ours` within 2e-3 a channel of a frozen `r,g,b,a`.
+    fn near(ours: Hsla, frozen: &str) -> bool {
+        let ours = ours.to_rgb();
+        let frozen: Vec<f32> = frozen.split(',').map(|n| n.parse().unwrap()).collect();
+        [ours.r, ours.g, ours.b, ours.a]
             .iter()
-            .all(|d| d.abs() < 2e-3)
+            .zip(&frozen)
+            .all(|(a, b)| (a - b).abs() < 2e-3)
     }
 
+    /// Every variant's fill, edge and ink at rest, hovered, pressed, chosen
+    /// and refusing, in both modes, as the library's buttons coloured them:
+    /// taken while ours agreed within 2e-3 a channel.
     #[gpui::test]
-    fn every_variant_takes_the_library_buttons_colours(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
+    fn every_variant_takes_the_table_colours(cx: &mut TestAppContext) {
+        let mut frozen = include_str!("frozen.txt").lines();
         cx.update(|cx| {
             crate::init(cx);
             for mode in [Mode::Dark, Mode::Light] {
@@ -218,15 +114,15 @@ mod looks {
                     .foreground(own.1)
                     .hover(own.2)
                     .active(own.3);
-                for variant in [
-                    Variant::Plain,
-                    Variant::Primary,
-                    Variant::Secondary,
-                    Variant::Danger,
-                    Variant::Ghost,
-                    Variant::Link,
-                    Variant::Text,
-                    Variant::Own(colors),
+                for (name, variant) in [
+                    ("plain", Variant::Plain),
+                    ("primary", Variant::Primary),
+                    ("secondary", Variant::Secondary),
+                    ("danger", Variant::Danger),
+                    ("ghost", Variant::Ghost),
+                    ("link", Variant::Link),
+                    ("text", Variant::Text),
+                    ("own", Variant::Own(colors)),
                 ] {
                     let ours: [Step; 5] = [
                         variant.rest(&p),
@@ -235,19 +131,25 @@ mod looks {
                         variant.chosen(&p),
                         variant.refusing(&p),
                     ];
-                    let theirs = library(variant, own, cx);
-                    for (i, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
-                        let ours = (ours.bg, ours.border, ours.fg);
+                    for (i, ours) in ours.iter().enumerate() {
+                        let line = frozen.next().expect("a frozen line a step");
+                        let (head, inks) = line.split_once(": ").expect("a head");
+                        assert_eq!(head, format!("{mode:?} {name} {i}"));
+                        let inks: Vec<&str> = inks.split(' ').collect();
                         assert!(
-                            near(ours.0, theirs.0)
-                                && near(ours.1, theirs.1)
-                                && near(ours.2, theirs.2),
-                            "{mode:?} {variant:?} step {i}: ours {ours:?}, library {theirs:?}"
+                            near(ours.bg, inks[0])
+                                && near(ours.border, inks[1])
+                                && near(ours.fg, inks[2]),
+                            "{line}: ours {:?} {:?} {:?}",
+                            ours.bg,
+                            ours.border,
+                            ours.fg
                         );
                     }
                 }
             }
         });
+        assert!(frozen.next().is_none());
     }
 
     /// A link alone is underlined at rest.
@@ -264,7 +166,7 @@ mod looks {
 }
 
 /// A button takes the room the library's button took, at each size, with
-/// words and as an icon alone.
+/// words and as an icon alone, as a frozen table holds it.
 mod room {
     use super::super::{Action, action};
     use crate::Icon;
@@ -272,8 +174,6 @@ mod room {
         Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
         TestAppContext, VisualTestContext, Window, div, px,
     };
-    use gpui_component::Sizable as _;
-    use gpui_component::button::Button;
 
     #[derive(Clone, Copy, Debug)]
     enum Step {
@@ -282,63 +182,61 @@ mod room {
         Medium,
     }
 
-    struct Pair {
+    struct One {
         step: Step,
         words: bool,
         link: bool,
     }
 
-    impl Render for Pair {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the library's button, as the oracle"
-        )]
+    impl Render for One {
         fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            use gpui_component::button::ButtonVariants as _;
             window.set_rem_size(px(16.));
             let ours: Action = action("ours").icon(Icon::Plus);
-            let theirs =
-                Button::new("theirs").icon(gpui_component::Icon::from(crate::glyph(Icon::Plus)));
-            let (ours, theirs) = match self.words {
-                true => (ours.label("Run it"), theirs.label("Run it")),
-                false => (ours, theirs),
+            let ours = match self.words {
+                true => ours.label("Run it"),
+                false => ours,
             };
-            let (ours, theirs) = match self.link {
-                true => (
-                    ours.link().dropdown_caret(true),
-                    theirs.link().dropdown_caret(true),
-                ),
-                false => (
-                    ours.dropdown_caret(self.words),
-                    theirs.dropdown_caret(self.words),
-                ),
+            let ours = match self.link {
+                true => ours.link().dropdown_caret(true),
+                false => ours.dropdown_caret(self.words),
             };
-            let (ours, theirs) = match self.step {
-                Step::XSmall => (ours.xsmall_step(), theirs.xsmall()),
-                Step::Small => (ours.small_step(), theirs.small()),
-                Step::Medium => (ours, theirs),
+            let ours = match self.step {
+                Step::XSmall => ours.xsmall_step(),
+                Step::Small => ours.small_step(),
+                Step::Medium => ours,
             };
             div()
                 .flex()
                 .flex_col()
                 .items_start()
                 .child(div().debug_selector(|| "ours".into()).child(ours))
-                .child(div().debug_selector(|| "theirs".into()).child(theirs))
         }
     }
 
+    /// Width and height at each step, with words, alone, and as a link,
+    /// as the library's button took them.
     #[gpui::test]
-    fn a_button_takes_the_library_buttons_room(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
+    fn a_button_takes_the_table_room(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        for step in [Step::XSmall, Step::Small, Step::Medium] {
-            for (words, link) in [(true, false), (false, false), (true, true)] {
+        let room = [
+            (Step::XSmall, [(86., 20.), (20., 20.), (76., 15.)]),
+            (Step::Small, [(105., 24.), (24., 24.), (87., 17.5)]),
+            (Step::Medium, [(121., 32.), (32., 32.), (99., 17.5)]),
+        ];
+        for (step, sizes) in room {
+            for ((words, link), (w, h)) in [(true, false), (false, false), (true, true)]
+                .into_iter()
+                .zip(sizes)
+            {
                 let (_, cx): (_, &mut VisualTestContext) =
-                    cx.add_window_view(move |_, _| Pair { step, words, link });
+                    cx.add_window_view(move |_, _| One { step, words, link });
                 cx.run_until_parked();
                 let ours = cx.debug_bounds("ours").expect("ours drawn").size;
-                let theirs = cx.debug_bounds("theirs").expect("theirs drawn").size;
-                assert_eq!(ours, theirs, "{step:?}, words {words}, link {link}");
+                assert_eq!(
+                    ours,
+                    gpui::size(px(w), px(h)),
+                    "{step:?}, words {words}, link {link}"
+                );
             }
         }
     }

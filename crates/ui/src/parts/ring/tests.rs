@@ -2,45 +2,30 @@ use super::*;
 use crate::Paint as _;
 use gpui::{Context, Element as _, Render, TestAppContext, VisualTestContext, accesskit, div};
 
-/// The ring, drawn by us and by the library side by side.
+/// The ring.
 struct Pair;
 
 impl Render for Pair {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use gpui_component::Sizable as _;
         window.set_rem_size(px(16.));
         let ink = cx.palette().foreground;
-        div()
-            .flex()
-            .items_start()
-            .text_size(px(13.))
-            .child(
-                div()
-                    .flex_none()
-                    .debug_selector(|| "ours".into())
-                    .child(progress_ring("ours-ring", 40., ink, "Spent")),
-            )
-            .child(
-                div().flex_none().debug_selector(|| "theirs".into()).child(
-                    gpui_component::progress::ProgressCircle::new("theirs-ring")
-                        .small()
-                        .color(ink)
-                        .value(40.),
-                ),
-            )
+        div().flex().items_start().text_size(px(13.)).child(
+            div()
+                .flex_none()
+                .debug_selector(|| "ours".into())
+                .child(progress_ring("ours-ring", 40., ink, "Spent")),
+        )
     }
 }
 
-/// The ring takes the room the library's small ring took.
+/// The ring takes the room the library's small ring took, 12px square.
 #[gpui::test]
 fn a_ring_takes_the_room_the_library_ring_took(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
     cx.update(crate::init);
     let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pair);
     cx.run_until_parked();
     let ours = cx.debug_bounds("ours").expect("drawn").size;
-    let theirs = cx.debug_bounds("theirs").expect("drawn").size;
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, gpui::size(px(12.), px(12.)));
 }
 
 /// A screen reader hears a progress indicator by its name, at its percent
@@ -61,14 +46,21 @@ fn a_screen_reader_hears_the_ring_by_name_and_percent(cx: &mut TestAppContext) {
     });
 }
 
-/// The move curve is the library's `cubic-bezier(0.2, 0, 0, 1)`.
+/// The move curve is the library's `cubic-bezier(0.2, 0, 0, 1)`: at each
+/// tenth as the library's easing gave it, within 1e-3, and never falling.
 #[test]
 fn the_ring_eases_on_the_library_move_curve() {
-    let theirs = gpui_base::Easing::cubic_bezier(0.2, 0., 0., 1.).expect("valid");
-    for step in 0..=20 {
-        let done = step as f32 / 20.;
-        let (ours, theirs) = (settle(done), theirs.sample(done));
-        assert!((ours - theirs).abs() < 1e-3, "{done}: {ours} vs {theirs}");
+    const MOVE: [f32; 11] = [
+        0.0, 0.15624997, 0.5, 0.6880669, 0.8022837, 0.8778336, 0.92907244, 0.96331847, 0.9848621,
+        0.996459, 1.0,
+    ];
+    for (n, want) in MOVE.iter().enumerate() {
+        let done = n as f32 / 10.;
+        assert!((settle(done) - want).abs() < 1e-3, "{done}");
+    }
+    for n in 0..100 {
+        let (done, next) = (n as f32 / 100., (n + 1) as f32 / 100.);
+        assert!(settle(next) >= settle(done), "it never falls: {done}");
     }
 }
 

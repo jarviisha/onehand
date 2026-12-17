@@ -381,12 +381,10 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: a palette value is added or changed.
 - Then: in `onehand_ui`'s `palette` (`crates/ui/src/palette/setup.rs`), which writes every slot
-  of both modes, status hues and the ring included; `onehand_ui::install` writes it one way into
-  the library's theme, so library parts and the app read one palette.
+  of both modes, status hues and the ring included; every part reads that one palette.
 - Unless: a program's colours are its own: the terminal's sixteen stay VS Code's
   (`onehand_terminal_ui::ansi`). Chart series and label kinds take the library's base hues.
-- Checked by: test `the_sizes_are_the_listed_ones` (lists every hex slot); test
-  `the_library_theme_agrees_with_the_palette`; owner for the value.
+- Checked by: test `the_sizes_are_the_listed_ones` (lists every hex slot); owner for the value.
 
 #### T-19 Surfaces are neutral greys, a visible step apart
 

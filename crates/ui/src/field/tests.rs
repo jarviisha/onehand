@@ -163,21 +163,20 @@ fn a_watched_box_is_released_when_dropped(cx: &mut TestAppContext) {
     );
 }
 
-/// A field drawn here takes the fill the library gives its own one-line
-/// field, in both modes, while the two still sit side by side.
+/// A field takes the fill the library gave its own one-line field: the
+/// page on the light page, a thinned input fill on the dark one.
 #[gpui::test]
 fn a_field_fills_as_the_library_field(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
-    use gpui_component::ActiveTheme as _;
     cx.update(|cx| {
         crate::init(cx);
-        for mode in [crate::Mode::Light, crate::Mode::Dark] {
-            crate::set_mode(mode, None, cx);
-            assert_eq!(
-                super::field_fill(&crate::Paint::palette(&*cx)),
-                cx.theme().input_background(),
-                "{mode:?}"
-            );
+        crate::set_mode(crate::Mode::Light, None, cx);
+        let p = crate::Paint::palette(&*cx);
+        assert_eq!(super::field_fill(&p), p.background);
+        crate::set_mode(crate::Mode::Dark, None, cx);
+        let fill = super::field_fill(&crate::Paint::palette(&*cx)).to_rgb();
+        let want = [0.23529407, 0.23529404, 0.23529407, 0.3];
+        for (ours, want) in [fill.r, fill.g, fill.b, fill.a].into_iter().zip(want) {
+            assert!((ours - want).abs() < 1e-4, "{fill:?}");
         }
     });
 }

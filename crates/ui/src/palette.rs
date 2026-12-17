@@ -6,8 +6,6 @@
 //! global; the mode is chosen with [`set_mode`].
 
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
-#[cfg(test)]
-use gpui_component::Theme;
 
 mod mix;
 mod setup;
@@ -154,8 +152,6 @@ impl Mode {
 pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
     let now = setup::kept(mode, cx);
     cx.global_mut::<Palettes>().now = now;
-    #[cfg(test)]
-    setup::follow_in_library(mode, cx);
     if let Some(window) = window {
         window.refresh();
     }
@@ -165,12 +161,7 @@ pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
 /// The monospace family every part sets machine text in, rendered Markdown's
 /// code included.
 pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
-    let family = family.into();
-    cx.global_mut::<Palettes>().now.mono_font_family = family.clone();
-    #[cfg(test)]
-    if cx.has_global::<Theme>() {
-        Theme::update(cx, |theme| theme.mono_font_family = family);
-    }
+    cx.global_mut::<Palettes>().now.mono_font_family = family.into();
     cx.refresh_windows();
 }
 

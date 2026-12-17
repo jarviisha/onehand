@@ -98,31 +98,15 @@ fn every_icon_resolves_through_the_prefixed_path() {
     assert!(Assets.load("icons/folder.svg").ok().flatten().is_none());
 }
 
-/// Every glyph draws as the library's catalog drew it: the same bytes, or
-/// for `close`, Lucide's `x` that the bundle repackaged, the same strokes.
-/// A `-light` fork is ours alone.
+/// The close mark is Lucide's `x`: both its strokes. The other marks are
+/// held as files of our own, which came byte for byte from the library's
+/// bundle.
 #[test]
-fn every_icon_draws_the_library_bundles_shape() {
-    for icon in Icon::ALL.iter().copied() {
-        let name = icon.asset_name();
-        if name.ends_with("-light") {
-            continue;
-        }
-        let ours = embedded(&icon.path()).expect("embedded");
-        let theirs = gpui_kit_assets::AllAssets
-            .load(&format!("icons/{name}.svg"))
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| panic!("the bundle has {name}"));
-        match name {
-            "close" => {
-                for stroke in ["M18 6 6 18", "m6 6 12 12"] {
-                    let has = |svg: &[u8]| std::str::from_utf8(svg).unwrap().contains(stroke);
-                    assert!(has(ours) && has(&theirs), "close draws {stroke}");
-                }
-            }
-            _ => assert_eq!(ours, &*theirs, "{name}"),
-        }
+fn the_close_mark_draws_both_strokes() {
+    let svg = embedded(&Icon::Close.path()).expect("embedded");
+    let svg = std::str::from_utf8(svg).expect("text");
+    for stroke in ["M18 6 6 18", "m6 6 12 12"] {
+        assert!(svg.contains(stroke), "close draws {stroke}");
     }
 }
 
@@ -137,15 +121,17 @@ mod glyph {
     struct Pairs;
 
     /// A way of sizing a glyph, and its name.
-    type Way = (&'static str, fn(crate::Glyph) -> crate::Glyph);
+    /// A way of sizing a glyph, and the side of the square the library's
+    /// icon took for it.
+    type Way = (&'static str, fn(crate::Glyph) -> crate::Glyph, f32);
 
     fn ways() -> Vec<Way> {
         vec![
-            ("bare", |g| g),
-            ("meta", |g| g.beside_meta()),
-            ("chrome", |g| g.beside_chrome()),
-            ("sized", |g| g.size_4()),
-            ("sized meta", |g| g.size_4().beside_meta()),
+            ("bare", |g| g, 13.),
+            ("meta", |g| g.beside_meta(), 12.),
+            ("chrome", |g| g.beside_chrome(), 14.),
+            ("sized", |g| g.size_4(), 16.),
+            ("sized meta", |g| g.size_4().beside_meta(), 12.),
         ]
     }
 
@@ -162,14 +148,11 @@ mod glyph {
                 .flex()
                 .items_start()
                 .text_size(px(13.))
-                .children(ways().into_iter().flat_map(|(name, way)| {
-                    let ours = way(glyph(Icon::Folder)).into_any_element();
-                    let theirs =
-                        gpui_component::Icon::from(way(glyph(Icon::Folder))).into_any_element();
-                    [
-                        cell(format!("ours {name}"), ours),
-                        cell(format!("theirs {name}"), theirs),
-                    ]
+                .children(ways().into_iter().map(|(name, way, _)| {
+                    cell(
+                        format!("ours {name}"),
+                        way(glyph(Icon::Folder)).into_any_element(),
+                    )
                 }))
         }
     }
@@ -181,11 +164,10 @@ mod glyph {
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
-        for (name, _) in ways() {
-            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
-            let ours = cx.debug_bounds(key("ours")).expect("drawn");
-            let theirs = cx.debug_bounds(key("theirs")).expect("drawn");
-            assert_eq!(ours.size, theirs.size, "{name}");
+        for (name, _, side) in ways() {
+            let key: &'static str = format!("ours {name}").leak();
+            let ours = cx.debug_bounds(key).expect("drawn");
+            assert_eq!(ours.size, gpui::size(px(side), px(side)), "{name}");
         }
         let bare = cx.debug_bounds("ours bare").expect("drawn").size;
         assert_eq!(bare.height, px(13.), "a bare glyph is as tall as its text");

@@ -380,32 +380,6 @@ impl From<Icon> for Glyph {
     }
 }
 
-/// A glyph handed to one of the library's own parts, for a test that draws
-/// both side by side.
-#[cfg(test)]
-impl From<Glyph> for gpui_component::Icon {
-    fn from(glyph: Glyph) -> Self {
-        use gpui_component::Sizable as _;
-        let set_ink = glyph.style.text.color;
-        let mut icon = gpui_component::Icon::empty().path(glyph.path);
-        *icon.style() = glyph.style;
-        let icon = match set_ink {
-            Some(ink) => icon.text_color(ink),
-            None => icon,
-        };
-        let icon = match glyph.step {
-            Some(Step::Meta) => icon.xsmall(),
-            Some(Step::Chrome) => icon.small(),
-            Some(Step::At(size)) => gpui::Styled::size(icon, size),
-            None => icon,
-        };
-        match glyph.turned {
-            Some(angle) => icon.rotate(angle),
-            None => icon,
-        }
-    }
-}
-
 impl From<Glyph> for AnyElement {
     fn from(glyph: Glyph) -> Self {
         glyph.into_any_element()

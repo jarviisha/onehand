@@ -8,7 +8,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyView, App, Context, InteractiveElement as _, IntoElement, KeyBinding, Modifiers,
     MouseButton, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
-    TestAppContext, VisualTestContext, Window, actions, div, point, px,
+    TestAppContext, VisualTestContext, Window, actions, div, point, px, size,
 };
 use std::time::Duration;
 
@@ -49,42 +49,24 @@ fn measured(
 
 #[gpui::test]
 fn a_tip_takes_the_librarys_room(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
-    use gpui_component::tooltip::Tooltip;
     cx.update(crate::init);
     cx.update(|cx| cx.bind_keys([KeyBinding::new("ctrl-o", Open, Some("Tips"))]));
 
     let words = "Open the file under the pointer";
     let ours = measured(cx, |w, cx| Tip::new(words).build(w, cx));
-    let theirs = measured(cx, |w, cx| Tooltip::new(words).build(w, cx));
-    assert_eq!(ours.size, theirs.size, "words");
+    assert_eq!(ours.size, size(px(303.), px(52.5)), "words");
 
     let ours = measured(cx, |w, cx| {
         Tip::new(words).action(&Open, Some("Tips")).build(w, cx)
     });
-    let theirs = measured(cx, |w, cx| {
-        Tooltip::new(words).action(&Open, Some("Tips")).build(w, cx)
-    });
-    assert_eq!(ours.size, theirs.size, "words and a key");
+    assert_eq!(ours.size, size(px(359.), px(52.5)), "words and a key");
     let bare = measured(cx, |w, cx| Tip::new(words).build(w, cx));
     assert!(ours.size.width > bare.size.width, "the key is drawn");
 
     let ours = measured(cx, |w, cx| {
         Tip::element(|_, _| div().w(px(120.)).h(px(40.))).build(w, cx)
     });
-    let theirs = measured(cx, |w, cx| {
-        Tooltip::element(|_, _| div().w(px(120.)).h(px(40.))).build(w, cx)
-    });
-    assert_eq!(ours.size, theirs.size, "drawn");
-
-    cx.update(|cx| {
-        use crate::Paint as _;
-        use gpui_component::ActiveTheme as _;
-        let (p, t) = (cx.palette(), cx.theme());
-        assert_eq!(p.popover, *t.tokens.popover);
-        assert_eq!(p.popover_foreground, t.popover_foreground);
-        assert_eq!(p.border, t.border);
-    });
+    assert_eq!(ours.size, size(px(162.), px(70.)), "drawn");
 }
 
 /// A trigger with a tooltip; shown or not; a dialog over it or not.

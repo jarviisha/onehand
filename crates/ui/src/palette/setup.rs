@@ -1,6 +1,4 @@
-//! The palette's values: onehand's own, in both modes. A test that holds a
-//! part against the component library's drawing writes them into the
-//! library's theme too.
+//! The palette's values: onehand's own, in both modes.
 //!
 //! ## Where every value comes from
 //!
@@ -22,10 +20,6 @@
 use super::{Mix as _, Paint as _};
 use super::{Mode, Palette, Palettes, Syntax};
 use gpui::{App, Hsla, SharedString};
-#[cfg(test)]
-use gpui_component::{Theme, ThemeConfigColors, ThemeRegistry};
-#[cfg(test)]
-use std::rc::Rc;
 
 /// Keep onehand's two palettes, set in `ui_family` and `mono_family`.
 ///
@@ -44,50 +38,11 @@ pub fn install(ui_family: &str, mono_family: &str, cx: &mut App) {
         false => light_palette.clone(),
     };
 
-    // A test that holds a part against the library sets the library up
-    // first, so its theme is here to be written over.
-    #[cfg(test)]
-    if cx.has_global::<Theme>() {
-        lay_over_library(&light_palette, &dark_palette, cx);
-    }
     cx.set_global(Palettes {
         light: light_palette,
         dark: dark_palette,
         now,
     });
-}
-
-/// The palettes written into the library's two configs, for a test that
-/// holds a part of ours against the library's drawing the same.
-#[cfg(test)]
-fn lay_over_library(light_palette: &Palette, dark_palette: &Palette, cx: &mut App) {
-    let registry = ThemeRegistry::global(cx);
-    let mut light = (**registry.default_light_theme()).clone();
-    let mut dark = (**registry.default_dark_theme()).clone();
-    light.name = "onehand Light".into();
-    dark.name = "onehand Dark".into();
-    for (config, palette) in [(&mut light, light_palette), (&mut dark, dark_palette)] {
-        corners(config);
-        config.font_family = Some(palette.font_family.clone());
-        config.mono_font_family = Some(palette.mono_font_family.clone());
-        adapt(&mut config.colors, palette);
-    }
-    let theme = Theme::global_mut(cx);
-    theme.light_theme = Rc::new(light);
-    theme.dark_theme = Rc::new(dark);
-}
-
-/// The library's theme put in `mode`, when a test set the library up.
-#[cfg(test)]
-pub(super) fn follow_in_library(mode: Mode, cx: &mut App) {
-    if !cx.has_global::<Theme>() {
-        return;
-    }
-    let mode = match mode {
-        Mode::Light => gpui_component::ThemeMode::Light,
-        Mode::Dark => gpui_component::ThemeMode::Dark,
-    };
-    Theme::change(mode, None, cx);
 }
 
 /// The palette of `mode`, as [`install`] kept it.
@@ -102,13 +57,6 @@ pub(super) fn kept(mode: Mode, cx: &App) -> Palette {
 /// A control's corner and a container's, in pixels.
 const CONTROL_CORNER: usize = 4;
 const CONTAINER_CORNER: usize = 6;
-
-/// A control's corner and a container's, set on a config like a family.
-#[cfg(test)]
-fn corners(config: &mut gpui_component::ThemeConfig) {
-    config.radius = Some(CONTROL_CORNER);
-    config.radius_lg = Some(CONTAINER_CORNER);
-}
 
 /// A colour written as `#rrggbb` or `#rrggbbaa`.
 fn hex(value: &str) -> Hsla {
@@ -311,123 +259,6 @@ fn syntax(dark: bool) -> Syntax {
 
 /// A variable's ink on the light page.
 const VARIABLE_BY_DAY: &str = "#333333";
-
-/// The one-way adapter: the library's config slots written from `palette`,
-/// and what only a library part draws from [`library`]. A hue the palette
-/// holds is the library's own default too, so it is left to it.
-#[cfg(test)]
-fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
-    let ink = |colour: Hsla| -> Option<SharedString> {
-        let c = gpui::Rgba::from(colour);
-        let byte = |channel: f32| (channel * 255.).round() as u8;
-        Some(
-            format!(
-                "#{:02x}{:02x}{:02x}{:02x}",
-                byte(c.r),
-                byte(c.g),
-                byte(c.b),
-                byte(c.a)
-            )
-            .into(),
-        )
-    };
-    let p = palette;
-    for slot in [
-        &mut colors.background,
-        &mut colors.list,
-        &mut colors.table,
-        &mut colors.accordion,
-        &mut colors.group_box,
-        &mut colors.tab_active,
-        &mut colors.slider_thumb,
-    ] {
-        *slot = ink(p.background);
-    }
-    for slot in [
-        &mut colors.sidebar,
-        &mut colors.title_bar,
-        &mut colors.status_bar,
-        &mut colors.tab_bar,
-        &mut colors.description_list_label,
-    ] {
-        *slot = ink(p.sidebar);
-    }
-    colors.popover = ink(p.popover);
-    colors.muted = ink(p.muted);
-    colors.skeleton = ink(p.muted);
-    colors.secondary = ink(p.secondary);
-    for slot in [
-        &mut colors.accent,
-        &mut colors.list_active,
-        &mut colors.list_active_border,
-        &mut colors.table_active,
-        &mut colors.table_active_border,
-    ] {
-        *slot = ink(p.accent);
-    }
-    colors.list_hover = ink(p.list_hover);
-    colors.sidebar_accent = ink(p.sidebar_accent);
-    for slot in [
-        &mut colors.border,
-        &mut colors.sidebar_border,
-        &mut colors.title_bar_border,
-        &mut colors.status_bar_border,
-        &mut colors.window_border,
-    ] {
-        *slot = ink(p.border);
-    }
-    colors.input = ink(p.input);
-    for slot in [
-        &mut colors.foreground,
-        &mut colors.group_box_foreground,
-        &mut colors.description_list_label_foreground,
-    ] {
-        *slot = ink(p.foreground);
-    }
-    colors.popover_foreground = ink(p.popover_foreground);
-    colors.accent_foreground = ink(p.accent_foreground);
-    colors.secondary_foreground = ink(p.secondary_foreground);
-    colors.sidebar_foreground = ink(p.sidebar_foreground);
-    colors.sidebar_accent_foreground = ink(p.sidebar_accent_foreground);
-    colors.tab_foreground = ink(p.tab_foreground);
-    colors.tab_active_foreground = ink(p.tab_active_foreground);
-    colors.primary = ink(p.primary);
-    colors.primary_foreground = ink(p.primary_foreground);
-    colors.switch = ink(p.switch_track);
-    colors.primary_hover = ink(p.primary_hover);
-    colors.primary_active = ink(p.primary_active);
-    colors.secondary_hover = ink(p.secondary_hover);
-    colors.secondary_active = ink(p.secondary_active);
-    colors.link_hover = ink(p.link_hover);
-    colors.scrollbar_thumb = ink(p.scrollbar_thumb);
-    colors.scrollbar_thumb_hover = ink(p.scrollbar_thumb_hover);
-    colors.caret = ink(p.caret);
-    colors.selection = ink(p.selection);
-    colors.link = ink(p.link);
-    colors.link_active = ink(p.link);
-    colors.muted_foreground = ink(p.muted_foreground);
-    colors.table_head_foreground = ink(p.muted_foreground);
-    colors.table_head = ink(p.table_head);
-    library(colors, p.dark);
-}
-
-/// What only a library part draws, each slot's value on the dark page, then
-/// on the light one. Leaves with the library.
-#[cfg(test)]
-fn library(colors: &mut ThemeConfigColors, dark: bool) {
-    macro_rules! set {
-        ($($slot:ident: $dark:literal, $light:literal;)*) => {$(
-            colors.$slot = Some(if dark { $dark } else { $light }.into());
-        )*};
-    }
-    set! {
-        scrollbar: "#18181800", "#ffffff00";
-        tab_bar_segmented: "#1f1f1f", "#f3f3f3";
-        list_even: "#1f1f1f66", "#f8f8f8";
-        list_head: "#1f1f1f66", "#f8f8f8";
-        table_row_border: "#333333b3", "#e5e5e5b3";
-    }
-}
 
 /// A base hue tempered for use as ink where it is already legible.
 ///

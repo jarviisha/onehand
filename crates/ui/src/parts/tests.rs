@@ -32,23 +32,45 @@ fn a_key_cap_follows_a_rebinding(cx: &mut TestAppContext) {
     assert_eq!(key.as_deref(), Some("j"));
 }
 
-/// A floating surface is drawn as the library's popover is, fill, ink,
-/// corner and lift, in both modes, while the library still draws popups of
-/// its own beside it.
+/// A floating surface is drawn as the library's popover was: the popover
+/// fill and ink, the control corner, and a lift of a 1px ring of thinned ink
+/// over two tight black shadows, in both modes. The lift was the library's,
+/// taken while the two agreed exactly.
 #[gpui::test]
-fn a_floating_surface_matches_the_library_popover(cx: &mut gpui::TestAppContext) {
-    cx.update(gpui_component::init);
+fn a_floating_surface_is_lifted_off_the_page(cx: &mut gpui::TestAppContext) {
     use super::FloatingSurface as _;
-    use gpui::Styled as _;
+    use gpui::{Styled as _, px};
     cx.update(|cx| {
         crate::init(cx);
         for mode in [crate::Mode::Light, crate::Mode::Dark] {
             crate::set_mode(mode, None, cx);
+            let p = crate::Paint::palette(&*cx);
+            let layer = |color: gpui::Hsla, y: f32, blur: f32, spread: f32| gpui::BoxShadow {
+                color,
+                offset: gpui::point(px(0.), px(y)),
+                blur_radius: px(blur),
+                spread_radius: px(spread),
+                inset: false,
+            };
+            let black = gpui::Hsla {
+                h: 0.,
+                s: 0.,
+                l: 0.,
+                a: 0.1,
+            };
+            let mut want = div()
+                .bg(p.popover)
+                .text_color(p.popover_foreground)
+                .shadow(vec![
+                    layer(p.foreground.opacity(0.1), 0., 0., 1.),
+                    layer(black, 4., 3., -1.),
+                    layer(black, 2., 2., -2.),
+                ])
+                .rounded(p.radius);
             let mut ours = div().floating_surface(cx);
-            let mut theirs = gpui_component::ThemeStyled::popover_style(div(), cx);
             assert_eq!(
                 format!("{:?}", ours.style()),
-                format!("{:?}", theirs.style()),
+                format!("{:?}", want.style()),
                 "{mode:?}"
             );
         }
@@ -61,13 +83,11 @@ mod badge {
         Styled as _, TestAppContext, VisualTestContext, Window, div, px,
     };
 
-    /// A badge and a small tag, drawn by us and by the library side by side.
+    /// A badge and a small tag.
     struct Pairs;
 
     impl Render for Pairs {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use crate::Layout as _;
-            use gpui_component::Sizable as _;
             window.set_rem_size(px(16.));
             let p = crate::Paint::palette(&**cx);
             let tint = crate::Tint {
@@ -75,12 +95,6 @@ mod badge {
                 ink: p.secondary_foreground,
             };
             let edge = crate::badge_edge(tint);
-            let theirs_badge = gpui_component::tag::Tag::custom(tint.fill, tint.ink, edge)
-                .text_size(crate::tokens::MICRO_TEXT)
-                .font_medium()
-                .px_1p5()
-                .py_0()
-                .child("Needs review");
             let cell = |key: &'static str, child: AnyElement| {
                 div()
                     .flex_none()
@@ -94,17 +108,9 @@ mod badge {
                     "ours badge",
                     crate::badge("Needs review", tint).into_any_element(),
                 ))
-                .child(cell("theirs badge", theirs_badge.into_any_element()))
                 .child(cell(
                     "ours tag",
                     crate::outlined_tag(tint.fill, tint.ink, edge)
-                        .child("3 of 5")
-                        .into_any_element(),
-                ))
-                .child(cell(
-                    "theirs tag",
-                    gpui_component::tag::Tag::custom(tint.fill, tint.ink, edge)
-                        .small()
                         .child("3 of 5")
                         .into_any_element(),
                 ))
@@ -114,15 +120,12 @@ mod badge {
     /// A badge and a small tag take the room the library's tag took.
     #[gpui::test]
     fn a_badge_takes_the_room_the_library_tag_took(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
-        for (ours, theirs) in [("ours badge", "theirs badge"), ("ours tag", "theirs tag")] {
-            let ours = cx.debug_bounds(ours).expect("drawn").size;
-            let theirs = cx.debug_bounds(theirs).expect("drawn").size;
-            assert_eq!(ours, theirs);
-            assert!(ours.height > px(0.) && ours.width > px(0.));
+        for (name, w, h) in [("ours badge", 94., 15.5), ("ours tag", 50., 18.5)] {
+            let ours = cx.debug_bounds(name).expect("drawn").size;
+            assert_eq!(ours, gpui::size(px(w), px(h)), "{name}");
         }
     }
 }
@@ -157,20 +160,41 @@ mod key_cap {
         "home",
     ];
 
-    /// A key reads as the library's key cap read it, on this platform.
+    /// A key reads as the library's key cap read it, off macOS: macOS shows
+    /// symbols of its own, which no machine here has read.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn a_key_reads_as_the_library_cap_read_it() {
-        for stroke in STROKES {
+        const LABELS: [&str; 21] = [
+            "A",
+            "Ctrl+A",
+            "Alt+Shift+X",
+            "Win+K",
+            "Ctrl+Alt+Shift+Win+Z",
+            "Enter",
+            "Esc",
+            "Backspace",
+            "Delete",
+            "Page Down",
+            "Page Up",
+            "Left",
+            "Right",
+            "Up",
+            "Down",
+            "Space",
+            "Tab",
+            "F12",
+            "Ctrl+-",
+            "Shift+=",
+            "Home",
+        ];
+        for (stroke, label) in STROKES.iter().zip(LABELS) {
             let stroke = Keystroke::parse(stroke).expect("a keystroke");
-            assert_eq!(
-                super::super::key_label(&stroke),
-                gpui_component::kbd::Kbd::format(&stroke),
-                "{stroke:?}"
-            );
+            assert_eq!(super::super::key_label(&stroke), label, "{stroke:?}");
         }
     }
 
-    /// A cap and a bare key, drawn by us and by the library side by side.
+    /// A cap, a short one and a bare key.
     struct Pairs;
 
     impl Render for Pairs {
@@ -191,61 +215,29 @@ mod key_cap {
                     crate::key_cap(stroke()).px_2().into_any_element(),
                 ))
                 .child(cell(
-                    "theirs cap",
-                    gpui_component::kbd::Kbd::new(stroke())
-                        .px_2()
-                        .into_any_element(),
-                ))
-                .child(cell(
                     "ours short",
                     crate::key_cap(Keystroke::parse("a").expect("a keystroke")).into_any_element(),
-                ))
-                .child(cell(
-                    "theirs short",
-                    gpui_component::kbd::Kbd::new(Keystroke::parse("a").expect("a keystroke"))
-                        .into_any_element(),
                 ))
                 .child(cell(
                     "ours bare",
                     crate::key_cap(stroke()).bare().into_any_element(),
                 ))
-                .child(cell(
-                    "theirs bare",
-                    gpui_component::kbd::Kbd::new(stroke())
-                        .appearance(false)
-                        .into_any_element(),
-                ))
         }
     }
 
-    /// A cap takes the room the library's took, bare or capped, and fills
-    /// with the muted fill the library's cap read.
+    /// A cap takes the room the library's took, bare or capped.
     #[gpui::test]
     fn a_key_cap_takes_the_room_the_library_cap_took(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
-        cx.update(|cx| {
-            crate::init(cx);
-            for mode in [crate::Mode::Light, crate::Mode::Dark] {
-                crate::set_mode(mode, None, cx);
-                use gpui_component::ActiveTheme as _;
-                assert_eq!(
-                    crate::Paint::palette(&*cx).muted,
-                    cx.theme().tokens.muted.color,
-                    "{mode:?}"
-                );
-            }
-        });
+        cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
-        for (ours, theirs) in [
-            ("ours cap", "theirs cap"),
-            ("ours short", "theirs short"),
-            ("ours bare", "theirs bare"),
+        for (name, w, h) in [
+            ("ours cap", 103., 16.),
+            ("ours short", 20., 16.),
+            ("ours bare", 116., 26.),
         ] {
-            let ours = cx.debug_bounds(ours).expect("drawn").size;
-            let theirs = cx.debug_bounds(theirs).expect("drawn").size;
-            assert_eq!(ours, theirs);
-            assert!(ours.width > px(0.));
+            let ours = cx.debug_bounds(name).expect("drawn").size;
+            assert_eq!(ours, gpui::size(px(w), px(h)), "{name}");
         }
     }
 }
@@ -256,13 +248,11 @@ mod waiting {
         Styled as _, TestAppContext, VisualTestContext, Window, div, px,
     };
 
-    /// The waiting mark at each height, drawn by us and by the library.
+    /// The waiting mark at each height.
     struct Pairs;
 
     impl Render for Pairs {
         fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            use gpui_component::Sizable as _;
-            use gpui_component::spinner::Spinner;
             window.set_rem_size(px(16.));
             let cell = |key: &'static str, child: AnyElement| {
                 div()
@@ -275,22 +265,13 @@ mod waiting {
                 .items_start()
                 .text_size(px(13.))
                 .child(cell("ours plain", crate::spinner().into_any_element()))
-                .child(cell("theirs plain", Spinner::new().into_any_element()))
                 .child(cell(
                     "ours meta",
                     crate::spinner().beside_meta().into_any_element(),
                 ))
                 .child(cell(
-                    "theirs meta",
-                    Spinner::new().xsmall().into_any_element(),
-                ))
-                .child(cell(
                     "ours chrome",
                     crate::spinner().beside_chrome().into_any_element(),
-                ))
-                .child(cell(
-                    "theirs chrome",
-                    Spinner::new().small().into_any_element(),
                 ))
         }
     }
@@ -302,11 +283,13 @@ mod waiting {
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
-        for name in ["plain", "meta", "chrome"] {
-            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
-            let ours = cx.debug_bounds(key("ours")).expect("drawn").size;
-            let theirs = cx.debug_bounds(key("theirs")).expect("drawn").size;
-            assert_eq!(ours, theirs, "{name}");
+        for (name, side) in [
+            ("ours plain", 16.),
+            ("ours meta", 12.),
+            ("ours chrome", 14.),
+        ] {
+            let ours = cx.debug_bounds(name).expect("drawn").size;
+            assert_eq!(ours, gpui::size(px(side), px(side)), "{name}");
         }
     }
 }
@@ -325,20 +308,13 @@ mod bubble {
                          not the symptom, keeping every assertion that held before; say \
                          what you changed and what you could not check from here.";
 
-    /// A prompt's bubble, drawn by us and by the library side by side, each
-    /// in a parent of its own, capped by the parent and by its own width.
+    /// A prompt's bubble, each in a parent of its own, capped by the parent
+    /// and by its own width.
     struct Pairs;
 
     impl Render for Pairs {
         fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            use gpui_component::bubble::{Bubble, BubbleContent, BubbleVariant};
             window.set_rem_size(px(16.));
-            let theirs = |max_w| {
-                Bubble::new()
-                    .with_variant(BubbleVariant::Muted)
-                    .content(BubbleContent::new().max_w(max_w).text_size(rems(0.8125)))
-                    .child(WORDS)
-            };
             let ours = |max_w| crate::prompt_bubble(max_w, rems(0.8125)).child(WORDS);
             let cell = |key: &'static str, child: AnyElement| {
                 div()
@@ -351,17 +327,11 @@ mod bubble {
                 .flex()
                 .items_start()
                 .child(cell("ours capped", ours(rems(40.)).into_any_element()))
-                .child(cell("theirs capped", theirs(rems(40.)).into_any_element()))
                 .child(cell(
                     "ours full",
                     ours(rems(40.)).max_w_full().into_any_element(),
                 ))
-                .child(cell(
-                    "theirs full",
-                    theirs(rems(40.)).max_w_full().into_any_element(),
-                ))
                 .child(cell("ours narrow", ours(rems(8.)).into_any_element()))
-                .child(cell("theirs narrow", theirs(rems(8.)).into_any_element()))
         }
     }
 
@@ -369,35 +339,29 @@ mod bubble {
     /// capped by its parent, by the caller, or by its own width.
     #[gpui::test]
     fn a_prompt_bubble_takes_the_room_the_library_bubble_took(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
-        for name in ["capped", "full", "narrow"] {
-            let key = |side: &str| -> &'static str { format!("{side} {name}").leak() };
-            let ours = cx.debug_bounds(key("ours")).expect("drawn").size;
-            let theirs = cx.debug_bounds(key("theirs")).expect("drawn").size;
-            assert_eq!(ours, theirs, "{name}");
+        for (name, h) in [
+            ("ours capped", 291.),
+            ("ours full", 228.),
+            ("ours narrow", 690.),
+        ] {
+            let ours = cx.debug_bounds(name).expect("drawn").size;
+            assert_eq!(ours, gpui::size(px(300.), px(h)), "{name}");
         }
     }
 
-    /// A prompt's bubble is as round as the library's, in the fill it read.
+    /// A prompt's bubble is as round as the library's, 10px on the control
+    /// corner, in the muted fill it read.
     #[gpui::test]
     fn a_prompt_bubble_is_as_round_as_the_library_bubble(cx: &mut TestAppContext) {
-        cx.update(gpui_component::init);
         use crate::Paint as _;
-        use gpui_component::ActiveTheme as _;
         cx.update(crate::init);
         cx.update(|cx| {
             let palette = cx.palette();
-            assert_eq!(
-                palette.radius * super::super::BUBBLE_ROUNDING,
-                cx.theme().radius_2xl()
-            );
-            assert_eq!(
-                palette.bubble_fill,
-                cx.theme().semantic_tokens().colors.muted
-            );
+            assert_eq!(palette.radius * super::super::BUBBLE_ROUNDING, px(10.));
+            assert_eq!(palette.bubble_fill, palette.muted);
         });
     }
 }
