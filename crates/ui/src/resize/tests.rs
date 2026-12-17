@@ -1,15 +1,14 @@
-//! Splits against the library's, while both exist: the same panels, drags and
-//! resizes leave the same sizes and the same count of finished drags. Then
+//! Splits as a frozen table holds them: panels, drags and resizes leave the
+//! sizes and the count of finished drags the library's splits left. Then
 //! what the library's own tests hold: a drag's sizes, a covered divider, a
 //! hugging handle's line on its box's edge.
 
 use super::{SplitState, edge_handle, h_resizable, split_panel, v_resizable};
 use gpui::{
-    AppContext as _, Axis, Context, Entity, InteractiveElement as _, IntoElement, Modifiers,
-    MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext,
-    VisualTestContext, Window, div, point, px,
+    Axis, Context, Entity, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
+    ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext, VisualTestContext,
+    Window, div, point, px,
 };
-use gpui_base::ResizableState;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -55,15 +54,9 @@ enum Case {
     Rail,
 }
 
-#[derive(Clone)]
-enum Kept {
-    Ours(SplitState),
-    Theirs(Entity<ResizableState>),
-}
-
 struct Harness {
     case: Case,
-    kept: Kept,
+    state: SplitState,
     /// The split's length along its axis; the other way it is 300.
     length: Rc<Cell<Pixels>>,
     resized: Rc<Cell<usize>>,
@@ -71,10 +64,7 @@ struct Harness {
 
 impl Harness {
     fn sizes(&self, cx: &gpui::App) -> Vec<Pixels> {
-        match &self.kept {
-            Kept::Ours(state) => state.sizes(cx),
-            Kept::Theirs(state) => state.read(cx).sizes().clone(),
-        }
+        self.state.sizes(cx)
     }
 }
 
@@ -90,66 +80,35 @@ impl Render for Harness {
             Axis::Vertical => div().h(length).w(px(300.)),
         };
         let resized = self.resized.clone();
-        let split = match &self.kept {
-            Kept::Ours(state) => {
-                let group = match axis {
-                    Axis::Horizontal => h_resizable("split"),
-                    Axis::Vertical => v_resizable("split"),
-                };
-                let (first, second) = match self.case {
-                    Case::Bare | Case::Down => (split_panel(), split_panel()),
-                    Case::List => (
-                        split_panel()
-                            .size(px(240.))
-                            .size_range(px(160.)..px(480.))
-                            .flex_none(),
-                        split_panel().size_range(px(200.)..Pixels::MAX),
-                    ),
-                    Case::Rail => (
-                        split_panel()
-                            .size(px(200.))
-                            .size_range(px(150.)..px(400.))
-                            .fixed(),
-                        split_panel(),
-                    ),
-                };
-                group
-                    .with_state(state)
-                    .child(first.child(div().size_full().debug_selector(|| "first".into())))
-                    .child(second.child(div().size_full().debug_selector(|| "second".into())))
-                    .on_resize(move |_, _, _| resized.set(resized.get() + 1))
-                    .into_any_element()
-            }
-            Kept::Theirs(state) => {
-                let group = match axis {
-                    Axis::Horizontal => gpui_base::h_resizable("split"),
-                    Axis::Vertical => gpui_base::v_resizable("split"),
-                };
-                let panel = gpui_base::resizable_panel;
-                let (first, second) = match self.case {
-                    Case::Bare | Case::Down => (panel(), panel()),
-                    Case::List => (
-                        panel()
-                            .size(px(240.))
-                            .size_range(px(160.)..px(480.))
-                            .flex_none(),
-                        panel().size_range(px(200.)..Pixels::MAX),
-                    ),
-                    Case::Rail => (
-                        panel()
-                            .size(px(200.))
-                            .size_range(px(150.)..px(400.))
-                            .fixed(),
-                        panel(),
-                    ),
-                };
-                group
-                    .with_state(state)
-                    .child(first.child(div().size_full().debug_selector(|| "first".into())))
-                    .child(second.child(div().size_full().debug_selector(|| "second".into())))
-                    .on_resize(move |_, _, _| resized.set(resized.get() + 1))
-                    .into_any_element()
-            }
+        let state = &self.state;
+        let split = {
+            let group = match axis {
+                Axis::Horizontal => h_resizable("split"),
+                Axis::Vertical => v_resizable("split"),
+            };
+            let (first, second) = match self.case {
+                Case::Bare | Case::Down => (split_panel(), split_panel()),
+                Case::List => (
+                    split_panel()
+                        .size(px(240.))
+                        .size_range(px(160.)..px(480.))
+                        .flex_none(),
+                    split_panel().size_range(px(200.)..Pixels::MAX),
+                ),
+                Case::Rail => (
+                    split_panel()
+                        .size(px(200.))
+                        .size_range(px(150.)..px(400.))
+                        .fixed(),
+                    split_panel(),
+                ),
+            };
+            group
+                .with_state(state)
+                .child(first.child(div().size_full().debug_selector(|| "first".into())))
+                .child(second.child(div().size_full().debug_selector(|| "second".into())))
+                .on_resize(move |_, _, _| resized.set(resized.get() + 1))
+                .into_any_element()
         };
         frame.child(split)
     }
@@ -234,13 +193,10 @@ impl Rig<'_> {
     }
 }
 
-fn rig(cx: &mut TestAppContext, case: Case, ours: bool) -> Rig<'_> {
+fn rig(cx: &mut TestAppContext, case: Case) -> Rig<'_> {
     let (view, cx) = cx.add_window_view(|_, cx| Harness {
         case,
-        kept: match ours {
-            true => Kept::Ours(SplitState::new(cx)),
-            false => Kept::Theirs(cx.new(|_| ResizableState::default())),
-        },
+        state: SplitState::new(cx),
         length: Rc::new(Cell::new(px(800.))),
         resized: Rc::default(),
     });
@@ -256,43 +212,84 @@ fn rig(cx: &mut TestAppContext, case: Case, ours: bool) -> Rig<'_> {
 /// What a run leaves: the sizes after each step, and finished drags.
 type Trace = (Vec<Vec<Pixels>>, usize);
 
-fn both(cx: &mut TestAppContext, case: Case, play: impl Fn(&mut Rig) -> Vec<Vec<Pixels>>) {
-    let [ours, theirs]: [Trace; 2] = [true, false].map(|ours| {
-        let mut rig = rig(cx, case, ours);
-        let steps = play(&mut rig);
-        (steps, rig.resized())
-    });
-    let near = |a: &Trace, b: &Trace| {
-        a.1 == b.1
-            && a.0.len() == b.0.len()
-            && a.0.iter().zip(&b.0).all(|(a, b)| {
-                a.len() == b.len()
-                    && a.iter()
-                        .zip(b)
-                        .all(|(a, b)| (f32::from(*a) - f32::from(*b)).abs() < 0.01)
+/// A trace as the frozen table writes it: a line per step of the sizes
+/// held then each panel's length drawn, and a last line of finished drags.
+fn lines(case: Case, (steps, resized): &Trace) -> Vec<String> {
+    let mut lines: Vec<String> = steps
+        .iter()
+        .map(|step| {
+            let step: Vec<String> = step.iter().map(|p| format!("{:?}", *p / px(1.))).collect();
+            format!("{case:?}: {}", step.join(" "))
+        })
+        .collect();
+    lines.push(format!("{case:?}: drags {resized}"));
+    lines
+}
+
+/// The lines of the frozen table under `[name]`. The table was the
+/// library's splits, driven the same, while ours agreed within 0.01px.
+fn frozen(name: &str) -> Vec<&'static str> {
+    let head = format!("[{name}]");
+    include_str!("frozen.txt")
+        .lines()
+        .skip_while(|line| *line != head)
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .collect()
+}
+
+/// Two lines alike, each number within 0.01px.
+fn near(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<&str>, Vec<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    a.len() == b.len()
+        && a.iter()
+            .zip(&b)
+            .all(|(a, b)| match (a.parse::<f32>(), b.parse::<f32>()) {
+                (Ok(a), Ok(b)) => (a - b).abs() < 0.01,
+                _ => a == b,
             })
-    };
-    assert!(
-        near(&ours, &theirs),
-        "{case:?}\nours   {ours:?}\ntheirs {theirs:?}"
-    );
+}
+
+/// `play` on our split, every step and the drags finished as the frozen
+/// table's section `name` says for `case`.
+fn as_frozen(
+    cx: &mut TestAppContext,
+    name: &str,
+    case: Case,
+    play: impl Fn(&mut Rig) -> Vec<Vec<Pixels>>,
+) {
+    let mut rig = rig(cx, case);
+    let steps = play(&mut rig);
+    let drawn = lines(case, &(steps, rig.resized()));
+    let head = format!("{case:?}:");
+    let frozen: Vec<&str> = frozen(name)
+        .into_iter()
+        .filter(|line| line.starts_with(&head))
+        .collect();
+    assert_eq!(drawn.len(), frozen.len(), "[{name}] {case:?}");
+    for (drawn, frozen) in drawn.iter().zip(&frozen) {
+        assert!(
+            near(drawn, frozen),
+            "[{name}]\nours   {drawn}\nfrozen {frozen}"
+        );
+    }
 }
 
 const CASES: [Case; 4] = [Case::Bare, Case::Down, Case::List, Case::Rail];
 
 #[gpui::test]
-fn a_split_lays_its_panels_out_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_split_lays_its_panels_out_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for case in CASES {
-        both(cx, case, |rig| vec![rig.step()]);
+        as_frozen(cx, "layout", case, |rig| vec![rig.step()]);
     }
 }
 
 #[gpui::test]
-fn a_divider_drags_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_divider_drags_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for case in CASES {
-        both(cx, case, |rig| {
+        as_frozen(cx, "drag", case, |rig| {
             let seam = rig.sizes()[0];
             let mut steps = Vec::new();
             // Further, back past the least, and far past the most.
@@ -310,10 +307,10 @@ fn a_divider_drags_as_the_librarys_does(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_split_shares_a_new_length_out_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_split_shares_a_new_length_out_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for case in CASES {
-        both(cx, case, |rig| {
+        as_frozen(cx, "length", case, |rig| {
             let mut steps = Vec::new();
             for length in [px(1100.), px(500.), px(220.), px(900.)] {
                 rig.resize(length);
@@ -335,7 +332,7 @@ fn a_split_shares_a_new_length_out_as_the_librarys_does(cx: &mut TestAppContext)
 #[gpui::test]
 fn dragging_the_divider_resizes_and_is_heard_once(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let mut rig = rig(cx, Case::Bare, true);
+    let mut rig = rig(cx, Case::Bare);
     rig.resize(px(400.));
     assert_eq!(rig.sizes(), vec![px(200.), px(200.)]);
     rig.drag(&[px(210.), px(220.)]);
@@ -355,7 +352,7 @@ fn dragging_the_divider_resizes_and_is_heard_once(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_move_with_no_button_lets_go_of_a_divider(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let mut rig = rig(cx, Case::Bare, true);
+    let mut rig = rig(cx, Case::Bare);
     rig.resize(px(400.));
     rig.press_through(&[px(210.), px(220.)]);
     assert_eq!(rig.sizes(), vec![px(220.), px(180.)]);

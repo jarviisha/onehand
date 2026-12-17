@@ -413,6 +413,4 @@ impl Dock {
 }
 
 #[cfg(test)]
-mod oracle;
-#[cfg(test)]
 mod tests;

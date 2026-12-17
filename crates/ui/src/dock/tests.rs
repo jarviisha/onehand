@@ -1,14 +1,14 @@
-//! The dock against the library's area as the app drove it, while both exist:
-//! the same mounts, sizes, drags, zooms and clicks leave the three panels in
-//! the same boxes, the same sizes read back, the same layout changes heard
-//! and the same panel focused.
+//! The dock as the app drives it: mounts, sizes, drags, zooms and clicks
+//! leave the three panels in the boxes a frozen table holds, the sizes read
+//! back, the layout changes heard and the panel focused. The table was the
+//! library's area, driven the same, while ours agreed with it.
 
 use super::{DockPanel, Side};
 use gpui::{
-    AnyView, App, AppContext as _, Bounds, Context, Entity, EntityId, EventEmitter, FocusHandle,
-    Focusable, InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _,
-    Pixels, Point, Render, Styled as _, Subscription, TestAppContext, VisualTestContext, Window,
-    div, point, px, size,
+    AnyView, App, AppContext as _, Bounds, Context, Entity, EntityId, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,
+    Point, Render, Styled as _, Subscription, TestAppContext, VisualTestContext, Window, div,
+    point, px, size,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -34,18 +34,6 @@ impl DockPanel for Probe {
 }
 
 crate::dock_panel!(Probe);
-
-impl gpui_base::dock::Panel for Probe {
-    fn panel_name(&self) -> &'static str {
-        self.name
-    }
-
-    fn visible(&self, _: &App) -> bool {
-        self.shown
-    }
-}
-
-impl EventEmitter<gpui_base::dock::PanelEvent> for Probe {}
 
 impl Focusable for Probe {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -181,7 +169,6 @@ macro_rules! api {
 }
 
 api!(super::Dock);
-api!(super::oracle::Dock);
 
 /// The window's view: the dock, counting the layout changes it says.
 struct Host<D> {
@@ -211,6 +198,56 @@ struct Seen {
     boxes: [Option<Bounds<Pixels>>; 3],
     changes: usize,
     focused: Option<&'static str>,
+}
+
+impl Seen {
+    /// The step as the frozen table writes it: open, height, drawn size,
+    /// the workbench's and the chat's widths; each panel's box; the layout
+    /// changes heard; the panel focused.
+    fn line(&self) -> String {
+        let n = |p: Pixels| format!("{:?}", p / px(1.));
+        let maybe = |p: Option<Pixels>| p.map_or("-".into(), n);
+        let r = &self.reads;
+        let boxes: Vec<String> = self
+            .boxes
+            .iter()
+            .map(|b| {
+                b.map_or("-".into(), |b| {
+                    format!(
+                        "{},{},{},{}",
+                        n(b.origin.x),
+                        n(b.origin.y),
+                        n(b.size.width),
+                        n(b.size.height)
+                    )
+                })
+            })
+            .collect();
+        format!(
+            "{} {} {}x{} {} {} | {} | {} | {}",
+            r.open,
+            maybe(r.height),
+            n(r.drawn.width),
+            n(r.drawn.height),
+            maybe(r.workbench),
+            maybe(r.chat),
+            boxes.join(" "),
+            self.changes,
+            self.focused.unwrap_or("-"),
+        )
+    }
+}
+
+/// The lines of the frozen table under `[name]`. The table was taken from
+/// our dock while the library's area, driven the same, agreed with it.
+fn frozen(name: &str) -> Vec<&'static str> {
+    let head = format!("[{name}]");
+    include_str!("frozen.txt")
+        .lines()
+        .skip_while(|line| *line != head)
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .collect()
 }
 
 impl<D: Api> Rig<'_, D> {
@@ -330,14 +367,18 @@ fn rig<D: Api>(cx: &mut TestAppContext) -> Rig<'_, D> {
     rig
 }
 
-/// `play` on both docks, each in a window of its own; every step alike.
-fn both(cx: &mut TestAppContext, play: impl Fn(&mut dyn Player) -> Vec<Seen>) {
-    let ours = play(&mut rig::<super::Dock>(cx));
-    let theirs = play(&mut rig::<super::oracle::Dock>(cx));
-    assert_eq!(ours.len(), theirs.len());
-    for (step, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(ours, theirs, "step {step}");
+/// `play` on the dock in a window of its own; every step as the frozen
+/// table's section `name` says.
+fn as_frozen(cx: &mut TestAppContext, name: &str, play: impl Fn(&mut dyn Player) -> Vec<Seen>) {
+    let drawn: Vec<String> = play(&mut rig::<super::Dock>(cx))
+        .iter()
+        .map(Seen::line)
+        .collect();
+    let frozen = frozen(name);
+    for (step, (drawn, frozen)) in drawn.iter().zip(&frozen).enumerate() {
+        assert_eq!(drawn, frozen, "[{name}] step {step}");
     }
+    assert_eq!(drawn.len(), frozen.len(), "[{name}]");
 }
 
 /// A rig of either dock, as `play` drives it.
@@ -430,9 +471,9 @@ fn steps(rig: &mut dyn Player, acts: Vec<Act>) -> Vec<Seen> {
 }
 
 #[gpui::test]
-fn the_centre_lays_out_and_hides_as_the_librarys_did(cx: &mut TestAppContext) {
+fn the_centre_lays_out_and_hides_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    both(cx, |rig| {
+    as_frozen(cx, "centre", |rig| {
         steps(
             rig,
             vec![
@@ -449,9 +490,9 @@ fn the_centre_lays_out_and_hides_as_the_librarys_did(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_dividers_and_the_dock_drag_as_the_librarys_did(cx: &mut TestAppContext) {
+fn the_dividers_and_the_dock_drag_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    both(cx, |rig| {
+    as_frozen(cx, "drag", |rig| {
         steps(
             rig,
             vec![
@@ -468,9 +509,9 @@ fn the_dividers_and_the_dock_drag_as_the_librarys_did(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_dock_sizes_and_remounts_as_the_librarys_did(cx: &mut TestAppContext) {
+fn the_dock_sizes_and_remounts_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    both(cx, |rig| {
+    as_frozen(cx, "sizes", |rig| {
         steps(
             rig,
             vec![
@@ -487,9 +528,9 @@ fn the_dock_sizes_and_remounts_as_the_librarys_did(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_zoom_fills_the_area_as_the_librarys_did(cx: &mut TestAppContext) {
+fn a_zoom_fills_the_area_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    both(cx, |rig| {
+    as_frozen(cx, "zoom", |rig| {
         steps(
             rig,
             vec![
@@ -511,9 +552,9 @@ fn a_zoom_fills_the_area_as_the_librarys_did(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_press_in_a_box_gap_focuses_its_panel_as_the_librarys_did(cx: &mut TestAppContext) {
+fn a_press_in_a_box_gap_focuses_its_panel_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    both(cx, |rig| {
+    as_frozen(cx, "gap", |rig| {
         steps(
             rig,
             vec![
@@ -545,7 +586,6 @@ fn only_the_conversation_is_drawn_live(cx: &mut TestAppContext) {
     }
     let ours = redrawn::<super::Dock>(cx);
     assert!(ours[0] > 0 && ours[1..] == [0, 0], "{ours:?}");
-    assert_eq!(ours, redrawn::<super::oracle::Dock>(cx));
 }
 
 /// A move with no button pressed is a release the dock never heard, as when
@@ -674,6 +714,4 @@ fn the_workbench_keeps_its_width_while_the_rail_is_dragged(cx: &mut TestAppConte
     let (workbench, chat) = widths_through_a_rail_drag::<super::Dock>(cx);
     assert!(chat.len() > 1, "the drag moved the conversation: {chat:?}");
     assert!(workbench.len() <= 1, "the Workbench moved: {workbench:?}");
-    let (theirs, _) = widths_through_a_rail_drag::<super::oracle::Dock>(cx);
-    assert!(theirs.len() > 1, "the library's held still: {theirs:?}");
 }
