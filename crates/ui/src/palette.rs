@@ -174,5 +174,45 @@ pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// A face as a frozen table writes it: ink as `#rrggbbaa`, then the
+/// weight and the slant when set, or `-` for no face at all.
+#[cfg(test)]
+pub(crate) fn face(style: Option<gpui::HighlightStyle>) -> String {
+    let Some(style) = style else {
+        return "-".into();
+    };
+    assert_eq!(
+        gpui::HighlightStyle {
+            color: None,
+            font_weight: None,
+            font_style: None,
+            ..style
+        },
+        gpui::HighlightStyle::default(),
+        "a face sets only ink, weight and slant"
+    );
+    let mut words = vec![match style.color {
+        Some(ink) => {
+            let ink = gpui::Rgba::from(ink);
+            let byte = |c: f32| (c * 255.).round() as u8;
+            format!(
+                "#{:02x}{:02x}{:02x}{:02x}",
+                byte(ink.r),
+                byte(ink.g),
+                byte(ink.b),
+                byte(ink.a)
+            )
+        }
+        None => "none".into(),
+    }];
+    if let Some(weight) = style.font_weight {
+        words.push(format!("w{}", weight.0));
+    }
+    if let Some(slant) = style.font_style {
+        words.push(format!("{slant:?}").to_lowercase());
+    }
+    words.join(" ")
+}
+
 #[cfg(test)]
 mod tests;

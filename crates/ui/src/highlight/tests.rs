@@ -72,18 +72,6 @@ fn ours(
     highlight(language, code, syntax)
 }
 
-fn theirs(language: &str, code: &str, dark: bool) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
-    use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
-    let theme = match dark {
-        true => HighlightTheme::default_dark(),
-        false => HighlightTheme::default_light(),
-    };
-    let mut highlighter = SyntaxHighlighter::new(language);
-    let rope = gpui_component::Rope::from(code);
-    highlighter.update(None, &rope, None);
-    highlighter.styles(&(0..code.len()), &*theme)
-}
-
 fn syntax(cx: &mut TestAppContext, mode: Mode) -> Syntax {
     cx.update(|cx| {
         crate::init(cx);
@@ -128,42 +116,64 @@ fn a_language_is_found_by_its_name_or_alias() {
     }
 }
 
-/// Each language's sample is drawn exactly as the library's highlighter
-/// draws it, run for run, in both palettes.
-#[gpui::test]
-fn code_is_drawn_as_the_librarys_highlighter_draws_it(cx: &mut TestAppContext) {
-    for mode in [Mode::Dark, Mode::Light] {
-        let syntax = syntax(cx, mode);
-        for (language, code) in SAMPLES {
-            let ours = ours(language, code, &syntax);
-            let theirs = theirs(language, code, mode == Mode::Dark);
-            assert_eq!(ours, theirs, "{mode:?} {language}");
-            assert!(ours.len() > 3, "{language} names something");
+/// Each language's sample as the frozen table writes it, run by run on the
+/// dark page: the language, the run's bytes and its face.
+fn drawn(syntax: &Syntax) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (language, code) in SAMPLES {
+        let runs = ours(language, code, syntax);
+        assert!(runs.len() > 3, "{language} names something");
+        for (range, style) in runs {
+            lines.push(format!(
+                "{language} {range:?} {}",
+                crate::palette::face(Some(style))
+            ));
         }
     }
+    lines
 }
 
-/// A part of the text is drawn as the library draws that part, the rows a
-/// frame shows standing for the whole.
+/// Each language's sample is drawn run for run as the frozen table says.
+/// The table was the library's highlighter on the dark page, taken while
+/// the two agreed exactly; the light page only differs by the faces the
+/// palette's own table holds.
 #[gpui::test]
-fn a_range_is_drawn_as_the_library_draws_it(cx: &mut TestAppContext) {
-    use gpui_component::highlighter::{HighlightTheme, SyntaxHighlighter};
+fn code_is_drawn_as_the_table_says(cx: &mut TestAppContext) {
+    let syntax = syntax(cx, Mode::Dark);
+    let drawn = drawn(&syntax);
+    let frozen: Vec<&str> = include_str!("frozen.txt").lines().collect();
+    for (at, (drawn, frozen)) in drawn.iter().zip(&frozen).enumerate() {
+        assert_eq!(drawn, frozen, "line {}", at + 1);
+    }
+    assert_eq!(drawn.len(), frozen.len());
+}
+
+/// A part of the text is drawn as the whole is, cut to that part: the rows
+/// a frame shows stand for the whole.
+#[gpui::test]
+fn a_range_is_drawn_as_the_whole_cut_to_it(cx: &mut TestAppContext) {
     let syntax = syntax(cx, Mode::Dark);
     for (language, code) in SAMPLES {
         let rope = Rope::from_str(code);
         let mut mine = Highlighter::new(language);
         mine.parse(&rope, None);
-        let mut library = SyntaxHighlighter::new(language);
-        library.update(None, &gpui_component::Rope::from(*code), None);
-        let theme = HighlightTheme::default_dark();
+        let whole = mine.styles(0..code.len(), &syntax);
         let lines: Vec<usize> = std::iter::once(0)
             .chain(code.match_indices('\n').map(|(i, _)| i + 1))
             .collect();
         for pair in lines.windows(3).step_by(2) {
             let range = pair[0]..pair[2];
+            let cut: Vec<_> = whole
+                .iter()
+                .filter_map(|(run, style)| {
+                    let start = run.start.max(range.start);
+                    let end = run.end.min(range.end);
+                    (start < end).then_some((start..end, *style))
+                })
+                .collect();
             assert_eq!(
                 mine.styles(range.clone(), &syntax),
-                library.styles(&range, &*theme),
+                cut,
                 "{language} {range:?}"
             );
         }
