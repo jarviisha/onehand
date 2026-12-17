@@ -443,7 +443,6 @@ pub(crate) fn forget_closed(cx: &mut App) {
     .detach();
 }
 
-/// The windows holding a selection's state.
 /// The views the selection's two ends fell in.
 #[cfg(test)]
 pub(crate) fn ends_in(window: &Window, cx: &App) -> Vec<EntityId> {
@@ -457,6 +456,7 @@ pub(crate) fn ends_in(window: &Window, cx: &App) -> Vec<EntityId> {
     .unwrap_or_default()
 }
 
+/// The windows holding a selection's state.
 #[cfg(test)]
 pub(crate) fn windows_held(cx: &App) -> usize {
     cx.try_global::<Selections>()

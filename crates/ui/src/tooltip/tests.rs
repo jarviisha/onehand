@@ -194,3 +194,37 @@ fn a_dialog_coming_over_it_takes_it_away(cx: &mut TestAppContext) {
     draw(cx);
     assert!(!showing(cx));
 }
+
+/// A press resting in one window keeps tips away there alone; a closed
+/// window's state goes with it.
+#[gpui::test]
+fn a_press_keeps_tips_away_in_its_own_window(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let stage = |_: &mut Window, _: &mut Context<Stage>| Stage {
+        shown: true,
+        layered: false,
+    };
+    let one = cx.add_window(stage);
+    let two = cx.add_window(stage);
+    let one = VisualTestContext::from_window(one.into(), cx).into_mut();
+    draw(one);
+    one.simulate_mouse_down(
+        point(px(10.), px(10.)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    let kept_away = |window: &mut Window, cx: &mut gpui::App| {
+        tip(|w, cx| Tip::new("Says").build(w, cx))(window, cx).entity_type()
+            == std::any::TypeId::of::<super::Nothing>()
+    };
+    assert!(one.update(kept_away), "the window pressed in");
+    let two_id = two.window_id();
+    let mut two = VisualTestContext::from_window(two.into(), cx);
+    assert!(!two.update(kept_away), "another window");
+    two.update(|window, _| window.remove_window());
+    two.run_until_parked();
+    assert!(
+        !cx.read(|cx| cx.global::<super::Overlays>().layered.contains_key(&two_id)),
+        "a closed window forgotten"
+    );
+}

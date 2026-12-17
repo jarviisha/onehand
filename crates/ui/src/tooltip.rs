@@ -153,12 +153,27 @@ pub fn put_tooltips_away(cx: &mut gpui::App) {
 const PRESS_SLOP: gpui::Pixels = gpui::px(2.);
 
 /// The tips standing, whether each window last drew a dialog or sheet, and
-/// where the pointer was pressed while it has not moved away.
+/// the window and place the pointer was pressed in while it has not moved
+/// away.
 #[derive(Default)]
 struct Overlays {
     tips: Vec<gpui::WeakEntity<Tip>>,
     layered: std::collections::HashMap<gpui::WindowId, bool>,
-    pressed: Option<gpui::Point<gpui::Pixels>>,
+    pressed: Option<(gpui::WindowId, gpui::Point<gpui::Pixels>)>,
+}
+
+/// A closed window's state dropped.
+pub(crate) fn forget_closed(cx: &mut gpui::App) {
+    cx.on_window_closed(|cx, id| {
+        if cx.has_global::<Overlays>() {
+            let overlays = cx.global_mut::<Overlays>();
+            overlays.layered.remove(&id);
+            if overlays.pressed.is_some_and(|(at, _)| at == id) {
+                overlays.pressed = None;
+            }
+        }
+    })
+    .detach();
 }
 
 impl gpui::Global for Overlays {}
@@ -190,17 +205,20 @@ pub fn tooltip_guard(
     gpui::canvas(
         |_, _, _| {},
         |_, _, window, _| {
-            window.on_mouse_event(|event: &MouseDownEvent, phase, _, cx| {
+            window.on_mouse_event(|event: &MouseDownEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture {
-                    cx.default_global::<Overlays>().pressed = Some(event.position);
+                    let id = window.window_handle().window_id();
+                    cx.default_global::<Overlays>().pressed = Some((id, event.position));
                     hide_tooltips(cx);
                 }
             });
-            window.on_mouse_event(|event: &MouseMoveEvent, phase, _, cx| {
+            window.on_mouse_event(|event: &MouseMoveEvent, phase, window, cx| {
+                let id = window.window_handle().window_id();
                 let pressed = &mut cx.default_global::<Overlays>().pressed;
                 if phase == DispatchPhase::Capture
-                    && pressed
-                        .is_some_and(|at| (event.position - at).magnitude() > PRESS_SLOP.into())
+                    && pressed.is_some_and(|(window, at)| {
+                        window == id && (event.position - at).magnitude() > PRESS_SLOP.into()
+                    })
                 {
                     *pressed = None;
                 }
@@ -225,9 +243,10 @@ pub fn tip(
     build: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |window, cx| {
+        let id = window.window_handle().window_id();
         if cx
             .try_global::<Overlays>()
-            .is_some_and(|o| o.pressed.is_some())
+            .is_some_and(|o| o.pressed.is_some_and(|(window, _)| window == id))
         {
             cx.new(|_| Nothing).into()
         } else {

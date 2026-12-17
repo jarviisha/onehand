@@ -45,6 +45,7 @@ pub fn init(cx: &mut App) {
     crate::menu::bind_keys(cx);
     root::bind_keys(cx);
     crate::selection::register(cx);
+    crate::tooltip::forget_closed(cx);
     crate::motion::follow(cx);
     let (ui, mono) = crate::fonts::system(cx);
     crate::install(&ui, &mono, cx);
