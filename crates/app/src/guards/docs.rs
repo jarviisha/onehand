@@ -289,8 +289,8 @@ fn normalize(path: &std::path::Path) -> String {
 #[test]
 fn every_test_named_as_a_checker_exists() {
     let sources = sources_under(&["crates", "vendor"]);
-    // A lint's banned call is named beside its checker too, and it is the
-    // library's, not ours.
+    // A lint's banned call is named beside its checker too, and a crate or
+    // module is named as a path's head; neither is a test.
     let lints = std::fs::read_to_string(super::workspace_root().join("clippy.toml"))
         .expect("the lint configuration");
     let mut missing = Vec::new();
@@ -313,9 +313,12 @@ fn every_test_named_as_a_checker_exists() {
                         .chars()
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
                 let needle = format!("fn {name}(");
+                let head = format!("{name}::");
                 if is_fn_name
                     && !lints.contains(name)
-                    && !sources.iter().any(|(_, s)| s.contains(&needle))
+                    && !sources
+                        .iter()
+                        .any(|(_, s)| s.contains(&needle) || s.contains(&head))
                 {
                     missing.push(format!("{path}:{n}: `{name}`"));
                 }

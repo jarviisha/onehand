@@ -439,9 +439,8 @@ fn a_colour_is_written_in_the_palette_alone() {
 
 /// A weight past semibold is written once, as the title of a surface.
 ///
-/// The lint holds the named builders (`.font_bold()`); this holds the weight
-/// written out, which the lint cannot see. A weight given as a number is not
-/// seen either.
+/// GPUI names no builder for a heavy weight, so this holds the weight written
+/// out. A weight given as a number is not seen.
 #[test]
 fn a_heavy_weight_is_written_in_one_place() {
     let heavy = [

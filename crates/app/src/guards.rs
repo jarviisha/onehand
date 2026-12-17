@@ -274,7 +274,7 @@ mod tests {
     /// **Transitive, and it has to be.** The check used to read core's own
     /// manifest for lines starting with the forbidden name, which a path
     /// dependency walks straight past: adding `onehand-ui` to core
-    /// pulls `gpui` and `gpui-component` back in with the guard still green.
+    /// pulls `gpui` back in with the guard still green.
     /// Renamed dependencies (`foo = { package = "gpui" }`) go the same way,
     /// which is why the `package` key is read as well as the table's name.
     ///
@@ -286,10 +286,6 @@ mod tests {
         const FORBIDDEN: &[&str] = &[
             "gpui",
             "gpui_platform",
-            "gpui-component",
-            "gpui-component-assets",
-            "gpui-base",
-            "gpui-kit-assets",
             // What the workspace's `gpui` and `gpui_platform` resolve to, for
             // a manifest that names the package outright.
             "gpui-pre",
@@ -427,10 +423,10 @@ mod tests {
     /// It is blind to a **common field name** for the same reason. The scan
     /// looks for `.name` across every source at once, so a field whose name is
     /// spelled elsewhere reads as live however dead it is. `StatusInk.danger`
-    /// is the sharpest case here: strip every reader of it and five `.danger`
-    /// occurrences remain, from `cx.palette().danger` and the component library's
-    /// own `.danger()` builder. `warning` keeps one that way and `success`
-    /// none, so of the one struct in [`ui_sources`] that `dead_code` cannot
+    /// is the sharpest case here: strip every reader of it and `.danger`
+    /// occurrences remain, from `cx.palette().danger` and the `.danger()`
+    /// builders of a button and a row's act. `warning` keeps one that way and
+    /// `success` none, so of the one struct in [`ui_sources`] that `dead_code` cannot
     /// reach, this covers one field of three.
     ///
     /// A field that is deliberately held rather than read — an RAII guard whose

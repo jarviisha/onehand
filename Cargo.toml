@@ -25,18 +25,14 @@ members = [
 ]
 resolver = "2"
 
-# The UI stack, pinned exactly and in one place. gpui-component names its gpui
-# as `gpui-pre` at an exact version, so ours must be that same version or the
-# graph holds two gpuis ("expected gpui::App, found App"): the gpui pair and the
-# gpui-component trio move together, and only here. Every member that draws
-# takes them with `workspace = true`, the vendored terminal included.
+# The UI stack, pinned exactly and in one place. `gpui` and `gpui_platform` are
+# one `gpui-pre` snapshot and move together, only here; every member that draws
+# takes them with `workspace = true`, the vendored terminal included, so the
+# graph holds one gpui ("expected gpui::App, found App").
 [workspace.dependencies]
 # `stacker` grows the stack for deep layout trees; gpui made it opt-in.
 gpui = { package = "gpui-pre", version = "=0.3.9", features = ["profiler", "stacker"] }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
-gpui-component = "=0.8.0"
-gpui-base = "=0.8.0"
-gpui-kit-assets = "=0.8.0"
 
 # No `default-members`: bare `cargo run` / `cargo check` / `cargo test` should
 # cover everything there is.
@@ -78,16 +74,3 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
-
-# The library's bundled icons are embedded only where debug assertions are
-# off; with them on, a debug build reads the icons from the folder they sat
-# in on the machine that compiled it, so a binary built elsewhere draws no
-# icon at all. The choice is made twice and must agree: in the crate holding
-# the icons, where the derive's code is compiled, and in the embedding crate,
-# which only that crate uses. Off in those two alone, a debug build carries
-# its icons inside it, wherever it was compiled.
-[profile.dev.package.gpui-kit-assets]
-debug-assertions = false
-
-[profile.dev.package.rust-embed]
-debug-assertions = false

@@ -21,13 +21,12 @@ gpui.workspace = true
 # boundaries its caret steps by.
 ropey = { version = "1.6.1", default-features = false }
 unicode-segmentation = "1.13"
-# Markdown read into a tree, at the version the component library resolved.
+# Markdown read into a tree.
 markdown = "1.0.0"
-# An image written into Markdown as a `data:` URL, at the version the
-# component library resolved.
+# An image written into Markdown as a `data:` URL.
 data-url = "0.3.2"
 # Highlighting: the parser and the grammars of the languages this codebase is
-# edited in, at the versions the component library resolved them to.
+# edited in.
 streaming-iterator = "0.1.9"
 tree-sitter = "0.26.13"
 tree-sitter-bash = "0.23.3"
@@ -49,30 +48,6 @@ ashpd = { version = "0.13", default-features = false, features = ["async-io", "s
 futures = "0.3"
 
 [dev-dependencies]
-# The library's icon bundle, which the registry's tests hold our glyphs'
-# shapes against.
-gpui-kit-assets.workspace = true
-# The component library, which only the tests name: they hold our parts, the
-# palette and the highlighter against its own. Each language this codebase is
-# edited in, as the grammars above.
-gpui-component = { workspace = true, features = [
-    "tree-sitter",
-    "tree-sitter-rust",
-    "tree-sitter-typescript",
-    "tree-sitter-tsx",
-    "tree-sitter-javascript",
-    "tree-sitter-python",
-    "tree-sitter-go",
-    "tree-sitter-markdown",
-    "tree-sitter-toml",
-    "tree-sitter-yaml",
-    "tree-sitter-bash",
-    "tree-sitter-css",
-    "tree-sitter-html",
-] }
-# The library's resize handle and dock, which the dock's tests hold ours
-# against.
-gpui-base.workspace = true
 # The icon manifest, read by the registry's tests.
 toml = "0.8"
 # `TestAppContext` and `debug_bounds`, to draw a page's head under strain.
