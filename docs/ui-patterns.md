@@ -676,7 +676,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 #### S-15 What moves on its own stands still when the person asks
 
-- When: the person has turned on *Reduce motion*, or, on Linux, the desktop asks for less.
+- When: *Reduce motion* is on: the person's choice, or until they make one, the desktop's wish.
 - Then: every self-running motion [`S-08`](#s-08-nothing-moves-for-show) allows stands still: a `Spinner` shows its still mark,
   the band is not drawn, the words keep their ink; dialogs, popovers, sheets and
   toasts open and close unanimated. An app-drawn motion goes through gpui's `with_animation`,

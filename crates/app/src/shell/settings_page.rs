@@ -317,9 +317,10 @@ impl Shell {
         cx.notify();
     }
 
-    /// Whether what moves on its own is held still. App-wide, as the theme is.
+    /// Whether what moves on its own is held still, by the person's choice
+    /// or the desktop's wish. App-wide, as the theme is.
     pub fn reduce_motion(&self, cx: &App) -> bool {
-        Shared::global(cx).settings.reduce_motion
+        cx.reduce_motion()
     }
 
     /// Hold still what moves on its own, or let it move again; shown at once

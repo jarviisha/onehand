@@ -46,6 +46,13 @@ tree-sitter-yaml = "0.7.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
 futures = "0.3"
+# The accessibility setting asking for less motion, on macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSWorkspace"] }
+# The client-area animation setting, on Windows, at the version GPUI's
+# Windows platform takes.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # The icon manifest, read by the registry's tests.

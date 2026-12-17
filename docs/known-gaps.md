@@ -26,8 +26,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 - **Some status words and the focus ring fall under WCAG AA.** Fixing them means new values for
   the palette's status hues and ring (`HUE_INK`).
-- ***Reduce motion* and the desktop share one flag.** On Linux the desktop's wish can hold motion
-  still while the switch shows Off; other platforms' wish is not read.
+- **The desktop's wish for less motion is read once on macOS and Windows**, at launch. A choice
+  made in Settings is handed back to the desktop only by taking `reduce_motion` out of the file.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
   row.** The menus kept that look from the toolkit they were ported off.
 - **A long menu's scrollbar lies over the end of a row's fill**, kept the same way. A row's

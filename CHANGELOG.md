@@ -459,8 +459,9 @@ minor bump may break any of them.
 - The interface is drawn by onehand's own parts on GPUI alone; no UI library is linked any more.
   Code is highlighted in the dark colours of gpui-component 0.8, and Markdown in the reader, an
   issue and a review is spaced its way: paragraphs further apart, more room above a heading,
-  links underlined. Code blocks have no edge and name no language. On Linux the desktop's
-  reduced-motion setting is followed while *Reduce motion* is off.
+  links underlined. Code blocks have no edge and name no language.
+- *Reduce motion* follows the desktop's setting (Linux, macOS, Windows) until it is switched in
+  Settings, and the switch shows what is in force.
 - The Workbench editor sets code at the code size and zooms with its panel; `[font].monospace`
   now reaches code blocks in rendered Markdown too.
 - Every button drawn as an icon alone tells a screen reader what it does, in the words of its

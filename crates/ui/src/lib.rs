@@ -89,6 +89,7 @@ pub use menu::{
     menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_removal, menu_row,
     menu_still, popup, split_action,
 };
+pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};

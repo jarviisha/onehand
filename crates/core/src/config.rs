@@ -204,9 +204,11 @@ pub struct AppConfig {
     /// would start failing rather than moving the key.
     pub appearance: Appearance,
     /// Hold still what moves on its own (the shimmer over what runs, a
-    /// spinner), for a person whom motion bothers. A bare key, declared before
-    /// the sections for the reason `appearance` is.
-    pub reduce_motion: bool,
+    /// spinner), for a person whom motion bothers; unset, the desktop's wish
+    /// holds. A bare key, declared before the sections for the reason
+    /// `appearance` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reduce_motion: Option<bool>,
     pub agents: Vec<AgentSpec>,
     /// The hosts a person declared, to run projects on or to build on. A file
     /// that declares none names none.
@@ -224,7 +226,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             appearance: Appearance::default(),
-            reduce_motion: false,
+            reduce_motion: None,
             agents: default_agents(),
             hosts: Vec::new(),
             font: FontConfig::default(),

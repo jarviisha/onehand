@@ -1,29 +1,29 @@
-//! The desktop's wish for less motion, read into [`App::reduce_motion`],
-//! which every entrance, scroll and spin here consults. GPUI never reads the
-//! setting itself.
+//! Whether what moves on its own stands still, read into
+//! [`App::reduce_motion`], which every entrance, scroll and spin here
+//! consults. GPUI never reads the desktop's setting itself.
 //!
+//! The person's choice wins; until they make one, the desktop's wish holds.
 //! Linux asks the XDG desktop portal's `org.freedesktop.appearance`
 //! `reduced-motion` key, which GNOME and KDE back with their animation
-//! switches, and follows it while the app runs. Elsewhere the flag is left
-//! as it is.
-//!
-//! The app wins over the desktop: once something else has set the flag, a
-//! later reading leaves it alone. Under GPUI's test scheduler the desktop is
-//! never asked; a test that wants less motion sets the flag itself.
+//! switches, and follows it while the app runs. macOS reads its accessibility
+//! setting and Windows its client-area animation setting, once at launch.
+//! Under GPUI's test scheduler the desktop is never asked.
 //!
 //! Adapted from gpui-base 0.8.0's `reduce_motion.rs` (Apache-2.0, Longbridge).
 
 use gpui::{App, Global};
 
-/// What the desktop last asked for, as written into the flag.
+/// What the desktop last asked for and what the person chose, if either.
 #[derive(Default)]
-struct Desktop {
-    applied: Option<bool>,
+struct Wishes {
+    desktop: Option<bool>,
+    chosen: Option<bool>,
 }
 
-impl Global for Desktop {}
+impl Global for Wishes {}
 
-/// Read the desktop's wish, and follow it from here on.
+/// Read the desktop's wish, and follow it from here on where the desktop
+/// says when it changes.
 pub(crate) fn follow(cx: &mut App) {
     let on_test_scheduler = cx
         .background_executor()
@@ -36,17 +36,27 @@ pub(crate) fn follow(cx: &mut App) {
     }
 }
 
-/// One reading of the desktop's wish, written into the flag unless the app
-/// set the flag since the last reading.
+/// The person's choice: hold still what moves on its own, let it move, or,
+/// with none, do as the desktop asks.
+pub fn choose_reduce_motion(chosen: Option<bool>, cx: &mut App) {
+    cx.default_global::<Wishes>().chosen = chosen;
+    settle(cx);
+}
+
+/// One reading of the desktop's wish.
 fn apply(reduce: bool, cx: &mut App) {
-    let applied = cx
-        .try_global::<Desktop>()
-        .and_then(|desktop| desktop.applied);
-    if cx.reduce_motion() != applied.unwrap_or(false) {
-        return;
+    cx.default_global::<Wishes>().desktop = Some(reduce);
+    settle(cx);
+}
+
+/// The flag as the wishes have it, every window drawn again when it moves.
+fn settle(cx: &mut App) {
+    let wishes = cx.default_global::<Wishes>();
+    let reduce = wishes.chosen.or(wishes.desktop).unwrap_or(false);
+    if cx.reduce_motion() != reduce {
+        cx.set_reduce_motion(reduce);
+        cx.refresh_windows();
     }
-    cx.set_reduce_motion(reduce);
-    cx.default_global::<Desktop>().applied = Some(reduce);
 }
 
 #[cfg(target_os = "linux")]
@@ -73,39 +83,85 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
+mod platform {
+    use objc2_app_kit::NSWorkspace;
+
+    /// The accessibility setting, read once: macOS posts no change the app
+    /// listens for here.
+    pub(super) fn follow(cx: &mut gpui::App) {
+        let reduce = NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+        super::apply(reduce, cx);
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod platform {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    use windows::core::BOOL;
+
+    /// The client-area animation setting, read once: animations off is
+    /// motion held still.
+    pub(super) fn follow(cx: &mut gpui::App) {
+        let mut animates = BOOL(0);
+        // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through
+        // `pvParam` and ignores `uiParam`; the BOOL outlives the call.
+        let read = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                Some((&mut animates as *mut BOOL).cast()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
+            )
+        };
+        if read.is_ok() {
+            super::apply(!animates.as_bool(), cx);
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 mod platform {
     pub(super) fn follow(_: &mut gpui::App) {}
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{apply, follow};
+    use super::{apply, choose_reduce_motion, follow};
     use gpui::TestAppContext;
 
-    /// The desktop's wish sets the flag, and moves it again, until the app
-    /// sets the flag itself; then the desktop no longer moves it.
+    /// The desktop's wish sets the flag, and moves it again, while the
+    /// person has chosen nothing.
     #[gpui::test]
-    fn the_desktop_drives_the_flag_until_the_app_sets_it(cx: &mut TestAppContext) {
+    fn the_desktop_drives_the_flag_until_the_person_chooses(cx: &mut TestAppContext) {
         cx.update(|cx| {
             apply(true, cx);
             assert!(cx.reduce_motion());
             apply(false, cx);
             assert!(!cx.reduce_motion());
             apply(true, cx);
-            cx.set_reduce_motion(false);
-            apply(true, cx);
+            choose_reduce_motion(Some(false), cx);
             assert!(!cx.reduce_motion());
+            apply(true, cx);
+            assert!(!cx.reduce_motion(), "the person's Off holds");
         });
     }
 
-    /// A flag the app set before the first reading is kept.
+    /// A choice made before the desktop answers is kept when it does, and
+    /// taking the choice back hands the flag to the desktop again.
     #[gpui::test]
-    fn a_flag_set_before_the_first_reading_is_kept(cx: &mut TestAppContext) {
+    fn a_choice_holds_until_it_is_taken_back(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            cx.set_reduce_motion(true);
+            choose_reduce_motion(Some(false), cx);
+            apply(true, cx);
+            assert!(!cx.reduce_motion());
+            choose_reduce_motion(Some(true), cx);
             apply(false, cx);
-            assert!(cx.reduce_motion());
+            assert!(cx.reduce_motion(), "the person's On holds");
+            choose_reduce_motion(None, cx);
+            assert!(!cx.reduce_motion(), "the desktop's last wish");
         });
     }
 

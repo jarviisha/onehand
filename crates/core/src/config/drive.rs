@@ -52,7 +52,7 @@ pub enum Setting {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     Appearance(Appearance),
-    ReduceMotion(bool),
+    ReduceMotion(Option<bool>),
     Outside(bool),
     TelegramOn(bool),
     TelegramChats(Vec<String>),
@@ -67,7 +67,7 @@ pub enum Value {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Edit {
     Appearance(Appearance),
-    ReduceMotion(bool),
+    ReduceMotion(Option<bool>),
     Agents(Box<AgentEdit>),
     Outside(bool),
     Hosts(HostEdit),
@@ -132,8 +132,9 @@ pub enum HostProbe {
 pub struct Settings {
     pub agents: Vec<AgentSpec>,
     pub appearance: Appearance,
-    /// Whether what moves on its own is held still.
-    pub reduce_motion: bool,
+    /// Whether the person chose to hold still what moves on its own; none,
+    /// the desktop's wish holds.
+    pub reduce_motion: Option<bool>,
     /// What each agent offered when it last came up, by the spec it was
     /// started with. For this process only: a restart forgets, so an adapter
     /// upgraded meanwhile is looked at afresh.
@@ -319,9 +320,11 @@ impl SettingsDrive {
         fx
     }
 
-    /// Hold still what moves on its own, or let it move again, then write it.
+    /// Hold still what moves on its own, or let it move again, as the
+    /// person's own choice over the desktop's, then write it.
     pub fn set_reduce_motion(&mut self, on: bool) -> Vec<Effect> {
         let before = self.settings.reduce_motion;
+        let on = Some(on);
         if before == on {
             return Vec::new();
         }
@@ -477,7 +480,7 @@ impl SettingsDrive {
     }
 
     /// Take the motion setting as the config file was read at launch.
-    pub fn know_reduce_motion(&mut self, on: bool) {
+    pub fn know_reduce_motion(&mut self, on: Option<bool>) {
         self.settings.reduce_motion = on;
     }
 

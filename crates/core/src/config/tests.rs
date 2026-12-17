@@ -550,3 +550,15 @@ fn the_test_root_goes_with_its_process() {
     assert!(root.contains("onehand-test-root-"), "{root}");
     assert!(!Path::new(root).exists(), "{root} outlived its process");
 }
+
+/// No choice about motion is no key: the desktop's wish holds, and a file
+/// written before one is chosen says nothing of it. A choice reads back.
+#[test]
+fn an_unchosen_motion_is_no_key() {
+    let cfg: AppConfig = toml::from_str("").unwrap();
+    assert_eq!(cfg.reduce_motion, None);
+    let text = toml::to_string_pretty(&AppConfig::default()).unwrap();
+    assert!(!text.contains("reduce_motion"), "{text}");
+    let cfg: AppConfig = toml::from_str("reduce_motion = false").unwrap();
+    assert_eq!(cfg.reduce_motion, Some(false));
+}
