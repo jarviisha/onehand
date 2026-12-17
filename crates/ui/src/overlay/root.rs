@@ -84,7 +84,9 @@ impl Render for Root {
                     .child(self.layer.clone())
                     .child(self.toasts.clone()),
             );
-        let selecting = crate::selection::round(Frame::new(page));
+        // The selection inside the frame: the frame keeps the moves over its
+        // content to itself, and a listener painted after it hears them first.
+        let selecting = Frame::new(crate::selection::round(page));
         let Some(heard) = cx.try_global::<KeyUpHook>().map(|hook| hook.0) else {
             return selecting.into_any_element();
         };

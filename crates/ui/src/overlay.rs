@@ -20,6 +20,8 @@ use std::time::Duration;
 
 mod dialog;
 mod frame;
+#[cfg(test)]
+pub(crate) use frame::Drawn;
 mod layer;
 pub(crate) mod place;
 mod root;

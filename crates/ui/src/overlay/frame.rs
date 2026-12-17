@@ -203,9 +203,27 @@ impl Frame {
     }
 }
 
+/// Tests draw the frame as the app's own decorations would: the test
+/// platform answers the system's alone.
+#[cfg(test)]
+pub(crate) struct Drawn;
+
+#[cfg(test)]
+impl gpui::Global for Drawn {}
+
+fn decorations(window: &Window, _cx: &App) -> Decorations {
+    #[cfg(test)]
+    if _cx.has_global::<Drawn>() {
+        return Decorations::Client {
+            tiling: Tiling::default(),
+        };
+    }
+    window.window_decorations()
+}
+
 impl RenderOnce for Frame {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Decorations::Client { tiling } = window.window_decorations() else {
+        let Decorations::Client { tiling } = decorations(window, cx) else {
             return self.child;
         };
         // The platform keeps the whole room even while tiled all round:

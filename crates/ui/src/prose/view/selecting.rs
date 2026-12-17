@@ -205,6 +205,18 @@ fn a_drag_selects_across_paragraphs(cx: &mut TestAppContext) {
     assert_eq!(rig.picked(), "");
 }
 
+/// Under the app's own decorations the frame keeps a move over the page
+/// to itself; the selection, inside it, still hears the drag.
+#[gpui::test]
+fn a_drag_selects_inside_the_drawn_frame(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_global(crate::overlay::Drawn));
+    let mut rig = rig(&["alpha beta gamma\n\ndelta epsilon zeta\n"], None, cx);
+    let view = rig.bounds("view-0");
+    let from = on_first_line(view, px(60.));
+    rig.drag(from, point(view.left() + px(60.), view.bottom() - px(6.)));
+    assert!(rig.picked().contains("gamma\ndelta"), "{:?}", rig.picked());
+}
+
 /// A drag from one view into the next selects the first's words from the
 /// press on and the second's up to the release, a blank line between views
 /// as the library copied them; a drag back up selects the same words; one
