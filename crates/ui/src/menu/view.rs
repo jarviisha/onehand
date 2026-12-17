@@ -284,21 +284,22 @@ impl MenuView {
         self.activate(event, window, cx);
     }
 
-    /// The selected row's press, then the menu closes; nothing for a row
-    /// that does not act.
+    /// The menu closes, then the selected row's press runs with the keyboard
+    /// back where it was, so a dialog it opens gives it back there, not to
+    /// a menu gone; nothing for a row that does not act.
     fn activate(&mut self, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Item::Row(row)) = self.selected.and_then(|ix| self.items.get(ix)) else {
             return;
         };
-        if let Some(press) = row.press.clone() {
+        let press = row.press.clone();
+        self.dismiss(&Cancel, window, cx);
+        if let Some(press) = press {
             press(event, window, cx);
         }
-        self.dismiss(&Cancel, window, cx);
     }
 
     /// Closed, with every menu it hangs from. The keyboard goes back to what
-    /// held it, unless something outside the menu took it meanwhile (a row
-    /// that opened a dialog and focused its field).
+    /// held it, unless something outside the menu took it meanwhile.
     pub(crate) fn dismiss(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
         self.selected = None;
         cx.emit(DismissEvent);

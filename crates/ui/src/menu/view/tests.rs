@@ -219,6 +219,28 @@ fn a_row_that_moves_the_keyboard_keeps_it_moved(cx: &mut TestAppContext) {
     assert!(!rig.focused(&page));
 }
 
+/// A row's press runs with the keyboard back on the page, so a dialog it
+/// opens gives the keyboard back there, not to the menu gone.
+#[gpui::test]
+fn a_row_runs_with_the_keyboard_given_back(cx: &mut TestAppContext) {
+    let page: Rc<RefCell<Option<FocusHandle>>> = Rc::default();
+    let back = Rc::new(std::cell::Cell::new(false));
+    let mut rig = rig(cx, {
+        let (page, back) = (page.clone(), back.clone());
+        move |menu, _, _, _| {
+            let (page, back) = (page.clone(), back.clone());
+            menu.item(menu_item("Remove").on_click(move |_, window, _| {
+                let on_page = page.borrow().as_ref().is_some_and(|p| p.is_focused(window));
+                back.set(on_page);
+            }))
+        }
+    });
+    *page.borrow_mut() = Some(rig.page.clone());
+    rig.key("down");
+    rig.key("enter");
+    assert!(back.get(), "the press ran while the menu held the keyboard");
+}
+
 #[gpui::test]
 fn a_press_runs_its_row_once_and_closes_the_menu(cx: &mut TestAppContext) {
     let mut rig = rig(cx, mixed);
