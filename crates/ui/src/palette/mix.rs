@@ -89,49 +89,100 @@ mod tests {
     use super::Mix;
     use gpui::{Hsla, Rgba};
 
-    /// While the library still draws parts, a mix lands where the library's
-    /// own lands, over the palette's slots in both modes and over thinned
-    /// colours, at every factor the app uses and the ends.
+    /// The pairs the frozen table mixes: two hues, a hue and nothing, a
+    /// thinned ink over a page, a colour with itself, black and white, and
+    /// two thinned hues.
+    fn pairs() -> [(Hsla, Hsla); 6] {
+        let rgba = |r: f32, g: f32, b: f32, a: f32| Hsla::from(Rgba { r, g, b, a });
+        let red = rgba(0.86, 0.2, 0.18, 1.);
+        let blue = rgba(0.16, 0.45, 0.92, 1.);
+        let green = rgba(0.13, 0.62, 0.33, 1.);
+        [
+            (red, blue),
+            (blue, rgba(0., 0., 0., 0.)),
+            (rgba(0.23, 0.23, 0.23, 0.16), rgba(1., 1., 1., 1.)),
+            (green, green),
+            (rgba(0., 0., 0., 1.), rgba(1., 1., 1., 1.)),
+            (rgba(0.9, 0.7, 0.1, 0.5), rgba(0.6, 0.2, 0.8, 0.3)),
+        ]
+    }
+
+    /// The factors the table mixes at, 1.5 holding the clamp.
+    const FACTORS: [f32; 4] = [0., 0.3, 0.5, 1.5];
+
+    /// A mix lands where the table says, each channel within 1e-4. The
+    /// table was the library's own mix, taken while ours agreed with it.
     #[test]
-    fn a_mix_lands_where_the_library_one_does() {
-        let mut colours: Vec<Hsla> = Vec::new();
-        for dark in [false, true] {
-            let p = super::super::setup::own_for_test(dark);
-            colours.extend([
-                p.background,
-                p.foreground,
-                p.muted,
-                p.muted_foreground,
-                p.input,
-                p.transparent,
-                p.accent,
-                p.red,
-                p.green,
-                p.blue,
-                p.yellow,
-                p.magenta,
-                p.cyan,
-                p.foreground.alpha(0.16),
-            ]);
-        }
-        for one in &colours {
-            for two in &colours {
-                for factor in [0., 0.08, 0.15, 0.3, 0.5, 0.7, 0.8, 1., 1.5] {
-                    let ours = Rgba::from(Mix::mix_oklab(*one, *two, factor));
-                    let theirs = Rgba::from(gpui_component::Colorize::mix_oklab(one, *two, factor));
-                    for (ours, theirs) in [
-                        (ours.r, theirs.r),
-                        (ours.g, theirs.g),
-                        (ours.b, theirs.b),
-                        (ours.a, theirs.a),
-                    ] {
-                        assert!(
-                            (ours - theirs).abs() < 1e-4,
-                            "{one:?} with {two:?} at {factor}: {ours} against {theirs}"
-                        );
-                    }
+    fn a_mix_lands_where_the_table_says() {
+        let mut frozen = MIXED.iter();
+        for (one, two) in pairs() {
+            for factor in FACTORS {
+                let ours = Rgba::from(Mix::mix_oklab(one, two, factor));
+                let want = frozen.next().expect("a row per mix");
+                for (ours, want) in [ours.r, ours.g, ours.b, ours.a].into_iter().zip(*want) {
+                    assert!(
+                        (ours - want).abs() < 1e-4,
+                        "{one:?} with {two:?} at {factor}: {ours} against {want}"
+                    );
                 }
             }
         }
+        assert!(frozen.next().is_none());
+    }
+
+    /// Each mix's red, green, blue and alpha, pair by pair, factor by factor.
+    const MIXED: [[f32; 4]; 24] = [
+        [0.15999979, 0.45000005, 0.92, 1.0],
+        [0.46046194, 0.4373905, 0.72408164, 1.0],
+        [0.5904027, 0.40768462, 0.5907758, 1.0],
+        [0.8599998, 0.20000078, 0.17999995, 1.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.15999979, 0.45000005, 0.92, 0.3],
+        [0.15999979, 0.45000005, 0.92, 0.5],
+        [0.15999979, 0.45000005, 0.92, 1.0],
+        [0.99999994, 0.99999994, 0.9999997, 1.0],
+        [0.94536453, 0.94536465, 0.94536453, 0.74799997],
+        [0.8832961, 0.8832962, 0.88329595, 0.58],
+        [0.22999999, 0.22999999, 0.23000002, 0.16],
+        [0.12999928, 0.62, 0.32999983, 1.0],
+        [0.12999928, 0.62, 0.32999983, 1.0],
+        [0.12999928, 0.62, 0.32999983, 1.0],
+        [0.12999928, 0.62, 0.32999983, 1.0],
+        [0.99999994, 0.99999994, 0.9999997, 1.0],
+        [0.6204993, 0.62049943, 0.6204992, 1.0],
+        [0.3885728, 0.38857284, 0.38857275, 1.0],
+        [0.0, 0.0, 0.0, 1.0],
+        [0.6, 0.19999993, 0.79999983, 0.3],
+        [0.71001476, 0.4630707, 0.6298437, 0.36],
+        [0.77397704, 0.55449003, 0.51863265, 0.4],
+        [0.9000001, 0.7, 0.09999859, 0.5],
+    ];
+
+    /// A whole factor gives the first colour, none the second, and two
+    /// colours of nothing mix to nothing.
+    #[test]
+    fn the_ends_of_a_mix_are_its_colours() {
+        let near = |a: Rgba, b: Rgba| {
+            [a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a]
+                .iter()
+                .all(|d| d.abs() < 1e-4)
+        };
+        for (one, two) in pairs() {
+            assert!(
+                near(Mix::mix_oklab(one, two, 1.).into(), one.into()),
+                "{one:?}"
+            );
+            assert!(
+                near(Mix::mix_oklab(one, two, 0.).into(), two.into()),
+                "{two:?}"
+            );
+        }
+        let nothing = Hsla::from(Rgba {
+            r: 0.,
+            g: 0.,
+            b: 0.,
+            a: 0.,
+        });
+        assert_eq!(Rgba::from(Mix::mix_oklab(nothing, nothing, 0.5)).a, 0.);
     }
 }

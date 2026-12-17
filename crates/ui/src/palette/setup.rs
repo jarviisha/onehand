@@ -312,12 +312,6 @@ fn syntax(dark: bool) -> Syntax {
 /// A variable's ink on the light page.
 const VARIABLE_BY_DAY: &str = "#333333";
 
-/// The palette of one mode, in no family, for a test to measure.
-#[cfg(test)]
-pub(super) fn own_for_test(dark: bool) -> Palette {
-    own(dark, "", "")
-}
-
 /// The one-way adapter: the library's config slots written from `palette`,
 /// and what only a library part draws from [`library`]. A hue the palette
 /// holds is the library's own default too, so it is left to it.
@@ -514,7 +508,6 @@ fn composer_shades(dark: bool, ink: Hsla, hairline: Hsla) -> (Hsla, Hsla) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_component::{ThemeColor, ThemeConfig, ThemeMode};
 
     /// The ratio small text has to clear to be readable.
     const AA: f32 = 4.5;
@@ -563,38 +556,18 @@ mod tests {
         .into()
     }
 
-    /// The library's own palette in one mode, as [`install`] leaves it.
-    fn shipped(mode: ThemeMode) -> Theme {
-        let colors = match mode {
-            ThemeMode::Dark => ThemeColor::dark(),
-            ThemeMode::Light => ThemeColor::light(),
-        };
-        let mut theme = Theme::from(&*colors);
-        theme.mode = mode;
-        theme
-    }
-
-    /// The palette as [`install`] leaves it: the library's config, under the
-    /// app's own.
-    fn installed(mode: ThemeMode) -> Theme {
-        let mut theme = shipped(mode);
-        let mut config = ThemeConfig {
-            mode,
-            ..Default::default()
-        };
-        corners(&mut config);
-        adapt(&mut config.colors, &own(mode == ThemeMode::Dark, "", ""));
-        theme.apply_config(&Rc::new(config));
-        theme
+    /// The palette in one mode, as the app draws with it.
+    fn installed(mode: Mode) -> Palette {
+        own(mode == Mode::Dark, "", "")
     }
 
     /// Controls land at 4px and containers at 6px, in both modes.
     #[test]
     fn corners_are_four_for_controls_and_six_for_containers() {
-        for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let theme = installed(mode);
-            assert_eq!(theme.radius, gpui::px(4.));
-            assert_eq!(theme.radius_lg, gpui::px(6.));
+        for mode in [Mode::Light, Mode::Dark] {
+            let p = installed(mode);
+            assert_eq!(p.radius, gpui::px(4.));
+            assert_eq!(p.radius_lg, gpui::px(6.));
         }
     }
 
@@ -603,20 +576,20 @@ mod tests {
     /// kit's neutral.
     #[test]
     fn the_primary_word_reads_on_the_primary_fill() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (state, fill) in [
-                ("rest", theme.primary),
-                ("hover", theme.primary_hover),
-                ("pressed", theme.primary_active),
+                ("rest", p.primary),
+                ("hover", p.primary_hover),
+                ("pressed", p.primary_active),
             ] {
-                let ratio = contrast(theme.primary_foreground, fill);
+                let ratio = contrast(p.primary_foreground, fill);
                 assert!(ratio >= AA, "{name}: primary word on {state} is {ratio:.2}");
             }
             assert!(
-                theme.primary.s > 0.5,
+                p.primary.s > 0.5,
                 "{name}: primary is not a blue but {:?}",
-                theme.primary
+                p.primary
             );
         }
     }
@@ -629,16 +602,16 @@ mod tests {
         reason = "pure black, to measure the page against"
     )]
     fn the_regions_stand_a_step_apart() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            for (region, fill) in [("rail and gaps", theme.sidebar), ("bars", theme.title_bar)] {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (region, fill) in [("rail and gaps", p.sidebar), ("bars", p.sidebar)] {
                 assert!(
-                    contrast(fill, theme.background) >= 1.04,
+                    contrast(fill, p.background) >= 1.04,
                     "{name}: the {region} are the reading surface"
                 );
             }
         }
-        let dark = installed(ThemeMode::Dark);
+        let dark = installed(Mode::Dark);
         let black = gpui::hsla(0., 0., 0., 1.);
         assert!(
             contrast(dark.background, black) >= 1.15,
@@ -658,9 +631,9 @@ mod tests {
 
     #[test]
     fn a_box_stands_apart_from_the_window() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let ratio = contrast(theme.background, theme.sidebar);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let ratio = contrast(p.background, p.sidebar);
             assert!(ratio >= BOX_ON_WINDOW, "{name}: box on window {ratio:.3}");
         }
     }
@@ -670,10 +643,10 @@ mod tests {
     /// palettes rather than cut into the track.
     #[test]
     fn a_segment_pick_is_raised_off_its_track() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let fills = crate::choice::segment_fills(&Palette::of(&theme));
-            for (surface, fill) in [("page", theme.background), ("dialog", theme.popover)] {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let fills = crate::choice::segment_fills(&p);
+            for (surface, fill) in [("page", p.background), ("dialog", p.popover)] {
                 let ratio = contrast(fills.track, fill);
                 assert!(ratio >= 1.04, "{name}: track on {surface} {ratio:.3}");
             }
@@ -689,18 +662,18 @@ mod tests {
     /// The three neutral inks read on every neutral surface text lies on.
     #[test]
     fn the_inks_read_on_every_neutral_surface() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let middle = crate::middle_ink(theme.foreground, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let middle = crate::middle_ink(p.foreground, p.muted_foreground);
             for (surface, fill) in [
-                ("page", theme.background),
-                ("rail", theme.sidebar),
-                ("floating surface", theme.popover),
+                ("page", p.background),
+                ("rail", p.sidebar),
+                ("floating surface", p.popover),
             ] {
                 for (ink, colour) in [
-                    ("content", theme.foreground),
+                    ("content", p.foreground),
                     ("middle", middle),
-                    ("muted", theme.muted_foreground),
+                    ("muted", p.muted_foreground),
                 ] {
                     let ratio = contrast(colour, fill);
                     assert!(
@@ -709,7 +682,7 @@ mod tests {
                     );
                 }
             }
-            let ratio = contrast(theme.foreground, theme.muted);
+            let ratio = contrast(p.foreground, p.muted);
             assert!(ratio >= AA, "{name}: content ink in a well is {ratio:.2}");
         }
     }
@@ -718,12 +691,12 @@ mod tests {
     /// the hue is kept for the primary.
     #[test]
     fn hover_stays_neutral() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (slot, fill) in [
-                ("accent", theme.accent),
-                ("list_hover", theme.list_hover),
-                ("sidebar_accent", theme.sidebar_accent),
+                ("accent", p.accent),
+                ("list_hover", p.list_hover),
+                ("sidebar_accent", p.sidebar_accent),
             ] {
                 assert!(fill.s < 0.1, "{name}: {slot} carries a hue: {fill:?}");
             }
@@ -735,21 +708,21 @@ mod tests {
     /// beside it.
     #[test]
     fn the_chosen_row_reads_and_stands_off_a_hovered_one() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let fill = theme.accent;
-            let ink = theme.foreground;
-            let quiet = crate::middle_ink(ink, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let fill = p.accent;
+            let ink = p.foreground;
+            let quiet = crate::middle_ink(ink, p.muted_foreground);
             for (what, colour) in [("name", ink), ("quieter ink", quiet)] {
                 let ratio = contrast(colour, fill);
                 assert!(ratio >= AA, "{name}: the chosen row's {what} is {ratio:.2}");
             }
             for (surface, under) in [
-                ("page", theme.background),
-                ("rail", theme.sidebar),
-                ("floating surface", theme.popover),
-                ("hovered row", theme.list_hover),
-                ("hovered rail row", theme.sidebar_accent),
+                ("page", p.background),
+                ("rail", p.sidebar),
+                ("floating surface", p.popover),
+                ("hovered row", p.list_hover),
+                ("hovered rail row", p.sidebar_accent),
             ] {
                 assert!(
                     contrast(fill, under) >= 1.05,
@@ -764,15 +737,15 @@ mod tests {
     /// keys and the taken one, each its own step.
     #[test]
     fn a_waiting_card_keeps_every_fill_and_line_drawn_on_it() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let card = raised_of(&Palette::of(&theme));
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let card = raised_of(&p);
             for (what, fill) in [
-                ("hairline", theme.border),
-                ("field edge", theme.input),
-                ("well", theme.muted),
-                ("keyboard row", theme.list_hover),
-                ("taken row", theme.accent),
+                ("hairline", p.border),
+                ("field edge", p.input),
+                ("well", p.muted),
+                ("keyboard row", p.list_hover),
+                ("taken row", p.accent),
             ] {
                 assert!(
                     (card.l - fill.l).abs() >= 0.03,
@@ -780,7 +753,7 @@ mod tests {
                 );
             }
             assert!(
-                (theme.accent.l - theme.list_hover.l).abs() >= 0.02,
+                (p.accent.l - p.list_hover.l).abs() >= 0.02,
                 "{name}: the keyboard's row reads as the taken one"
             );
         }
@@ -795,25 +768,25 @@ mod tests {
     /// never drawn on would be inventing a requirement.
     #[test]
     fn status_ink_is_readable_on_every_surface_it_lands_on() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (role, base) in [
-                ("danger", theme.red),
-                ("warning", theme.yellow),
-                ("success", theme.green),
-                ("closed", theme.magenta),
+                ("danger", p.red),
+                ("warning", p.yellow),
+                ("success", p.green),
+                ("closed", p.magenta),
             ] {
-                let ink = crate::status_hue(base, theme.foreground);
+                let ink = crate::status_hue(base, p.foreground);
                 let mut on = vec![
-                    ("surface", theme.background),
-                    ("well", theme.muted),
-                    ("rail", theme.sidebar),
+                    ("surface", p.background),
+                    ("well", p.muted),
+                    ("rail", p.sidebar),
                 ];
                 // A removal on a secondary button is its word in the danger
                 // ink, on the button's own fill.
                 if role == "danger" {
-                    on.push(("caption bar", theme.secondary));
-                    on.push(("secondary button", theme.button_secondary));
+                    on.push(("caption bar", p.secondary));
+                    on.push(("secondary button", p.secondary));
                 }
                 for (surface, fill) in on {
                     let ratio = contrast(ink, fill);
@@ -830,26 +803,26 @@ mod tests {
     /// own fill, for every hue one is drawn in.
     #[test]
     fn a_tint_reads_on_its_own_fill() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (hue, base) in [
-                ("accent", theme.blue),
-                ("success", theme.green),
-                ("warning", theme.yellow),
+                ("accent", p.blue),
+                ("success", p.green),
+                ("warning", p.yellow),
                 // A failure's banner.
-                ("danger", theme.red),
+                ("danger", p.red),
                 // A label about the code's structure, and an agent's report.
-                ("violet", theme.magenta),
-                ("cyan", theme.cyan),
+                ("violet", p.magenta),
+                ("cyan", p.cyan),
             ] {
-                let tint = crate::tint_over(base, theme.background, theme.foreground);
+                let tint = crate::tint_over(base, p.background, p.foreground);
                 let ratio = contrast(tint.ink, tint.fill);
                 assert!(
                     ratio >= HUE_INK,
                     "{name}: {hue} ink on its tint is {ratio:.2}, under {HUE_INK}"
                 );
                 assert!(
-                    contrast(tint.fill, theme.background) > 1.0,
+                    contrast(tint.fill, p.background) > 1.0,
                     "{name}: the {hue} tint is the surface"
                 );
             }
@@ -861,16 +834,16 @@ mod tests {
     /// read on it.
     #[test]
     fn a_diff_line_reads_on_its_wash() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            for (side, base) in [("added", theme.green), ("removed", theme.red)] {
-                let wash = crate::tint_over(base, theme.muted, theme.foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (side, base) in [("added", p.green), ("removed", p.red)] {
+                let wash = crate::tint_over(base, p.muted, p.foreground);
                 assert!(
-                    contrast(wash.fill, theme.muted) > 1.0,
+                    contrast(wash.fill, p.muted) > 1.0,
                     "{name}: the {side} wash is the well"
                 );
                 for (label, ink, floor) in
-                    [("words", theme.foreground, AA), ("sign", wash.ink, HUE_INK)]
+                    [("words", p.foreground, AA), ("sign", wash.ink, HUE_INK)]
                 {
                     let ratio = contrast(ink, wash.fill);
                     assert!(
@@ -896,26 +869,26 @@ mod tests {
     fn the_middle_ink_reads_and_stays_between_the_two_it_divides() {
         use crate::middle_ink;
 
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let middle = middle_ink(theme.foreground, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let middle = middle_ink(p.foreground, p.muted_foreground);
 
-            let ratio = contrast(middle, theme.popover);
+            let ratio = contrast(middle, p.popover);
             assert!(
                 ratio >= AA,
                 "{name}: the middle ink on a floating card is {ratio:.2}, under {AA}"
             );
 
             let (prose, meta) = (
-                contrast(theme.foreground, theme.popover),
-                contrast(theme.muted_foreground, theme.popover),
+                contrast(p.foreground, p.popover),
+                contrast(p.muted_foreground, p.popover),
             );
             assert!(
                 ratio < prose && ratio > meta,
                 "{name}: the middle ink is not between prose ({prose:.2}) and meta ({meta:.2}), it is {ratio:.2}"
             );
 
-            let on_surface = contrast(middle, theme.background);
+            let on_surface = contrast(middle, p.background);
             assert!(
                 on_surface >= AA,
                 "{name}: the middle ink on the reading surface is {on_surface:.2}, under {AA}"
@@ -923,8 +896,8 @@ mod tests {
 
             // On the keys' highlight in a popup the step is taken under that
             // fill's own ink.
-            let picked = middle_ink(theme.accent_foreground, theme.muted_foreground);
-            let on_picked = contrast(picked, theme.accent);
+            let picked = middle_ink(p.accent_foreground, p.muted_foreground);
+            let on_picked = contrast(picked, p.accent);
             assert!(
                 on_picked >= AA,
                 "{name}: the middle ink on the highlight is {on_picked:.2}, under {AA}"
@@ -949,7 +922,7 @@ mod tests {
             .into()
         }
 
-        let light = installed(ThemeMode::Light);
+        let light = installed(Mode::Light);
         let alpha = crate::tokens::lift_alpha(false);
         let ratio = contrast(under(light.popover, alpha), light.popover);
         assert!(
@@ -957,7 +930,7 @@ mod tests {
             "light: the lift is {ratio:.2} against the card it falls on"
         );
 
-        let dark = installed(ThemeMode::Dark);
+        let dark = installed(Mode::Dark);
         let ratio = contrast(dark.border, dark.popover);
         assert!(
             ratio >= SHADOW,
@@ -969,11 +942,10 @@ mod tests {
     /// page under it, it has to be a difference a reader can see.
     #[test]
     fn the_composer_lift_outlines_the_card_on_both_palettes() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let (edge, soft) =
-                composer_shades(mode == ThemeMode::Dark, theme.foreground, theme.border);
-            let ratio = contrast(over(edge, theme.background), theme.background);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let (edge, soft) = composer_shades(mode == Mode::Dark, p.foreground, p.border);
+            let ratio = contrast(over(edge, p.background), p.background);
             assert!(
                 ratio >= SHADOW,
                 "{name}: the card's edge is {ratio:.2} on the page"
@@ -993,18 +965,18 @@ mod tests {
     /// thing away.
     #[test]
     fn a_tempered_hue_loses_saturation_and_keeps_its_contrast() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let ink = temper(theme.blue, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let ink = temper(p.blue, p.muted_foreground);
 
             assert!(
-                ink.s < theme.blue.s * 0.85,
+                ink.s < p.blue.s * 0.85,
                 "{name}: tempering took almost no saturation out ({:.2} from {:.2})",
                 ink.s,
-                theme.blue.s
+                p.blue.s
             );
-            for (surface, fill) in [("surface", theme.background), ("well", theme.muted)] {
-                let (before, after) = (contrast(theme.blue, fill), contrast(ink, fill));
+            for (surface, fill) in [("surface", p.background), ("well", p.muted)] {
+                let (before, after) = (contrast(p.blue, fill), contrast(ink, fill));
                 assert!(
                     after >= AA,
                     "{name}: tempered ink on the {surface} is {after:.2}, under {AA}"

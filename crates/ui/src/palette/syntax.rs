@@ -98,39 +98,3 @@ impl Syntax {
         }
     }
 }
-
-#[cfg(test)]
-impl Syntax {
-    /// The library's syntax colours read into our slots, to check they agree.
-    pub(super) fn of(colors: &gpui_component::highlighter::SyntaxColors) -> Self {
-        let ink = |name: &str| colors.style(name).and_then(|style| style.color);
-        Self {
-            attribute: ink("attribute"),
-            boolean: ink("boolean"),
-            comment: ink("comment"),
-            comment_doc: ink("comment.doc"),
-            constant: ink("constant"),
-            constructor: ink("constructor"),
-            embedded: ink("embedded"),
-            function: ink("function"),
-            keyword: ink("keyword"),
-            link_text: ink("link_text"),
-            link_uri: ink("link_uri"),
-            number: ink("number"),
-            property: ink("property"),
-            string: ink("string"),
-            string_escape: ink("string.escape"),
-            string_regex: ink("string.regex"),
-            string_special: ink("string.special"),
-            string_special_symbol: ink("string.special.symbol"),
-            tag: ink("tag"),
-            text_code_span: ink("text.code.span"),
-            text_literal: ink("text.literal"),
-            title: ink("title"),
-            type_: ink("type"),
-            variable: ink("variable"),
-            variable_special: ink("variable.special"),
-            title_weight: colors.style("title").and_then(|style| style.font_weight),
-        }
-    }
-}
