@@ -57,14 +57,15 @@ fn the_uncapped_style_lifts_the_height_cap() {
     assert_eq!(style.code_block.overflow.y, None);
 }
 
-/// Our style reaches the library's view as the library's own builders made
-/// it, while that view still draws.
+/// Each builder lands on its own part of the style, and a document's
+/// headings step from its rem; the unedged style takes the edge off code
+/// blocks alone.
 #[test]
-fn the_style_reaches_the_library_as_its_own_builders_made_it() {
+fn each_builder_sets_its_own_part() {
     use gpui::{HighlightStyle, StyleRefinement, Styled as _, px, rems};
-    use gpui_component::text::TextViewStyle;
     let block = StyleRefinement::default().p_3().border_0();
     let cell = StyleRefinement::default().px_3();
+    let table = StyleRefinement::default().px_1();
     let code = HighlightStyle {
         background_color: Some(gpui::transparent_black()),
         ..Default::default()
@@ -73,20 +74,17 @@ fn the_style_reaches_the_library_as_its_own_builders_made_it() {
         .paragraph_gap(rems(0.5))
         .code_block(block.clone())
         .inline_code(code)
-        .table(cell.clone())
+        .table(table.clone())
         .table_cell(cell.clone());
-    let mut theirs = TextViewStyle::default()
-        .code_block(StyleRefinement::default().border_0())
-        .heading_font_size(|level, rem| rem * crate::tokens::doc_heading(level).0)
-        .paragraph_gap(rems(0.5))
-        .code_block(block)
-        .inline_code(code)
-        .table(cell.clone())
-        .table_cell(cell);
-    theirs.heading_base_font_size = px(15.);
-    assert!(ours.library() == theirs);
-    assert!(
-        super::MarkdownStyle::unedged().library()
-            == TextViewStyle::default().code_block(StyleRefinement::default().border_0())
-    );
+    assert_eq!(ours.paragraph_gap, rems(0.5));
+    assert_eq!(ours.heading_rem, Some(px(15.)));
+    assert!(ours.code_block == block);
+    assert_eq!(ours.inline_code, code);
+    assert!(ours.table == table);
+    assert!(ours.table_cell == cell);
+    let unedged = super::MarkdownStyle::unedged();
+    let plain = super::MarkdownStyle::default();
+    assert!(unedged.code_block == StyleRefinement::default().border_0());
+    assert_eq!(unedged.heading_rem, plain.heading_rem);
+    assert!(unedged.table == plain.table && unedged.table_cell == plain.table_cell);
 }

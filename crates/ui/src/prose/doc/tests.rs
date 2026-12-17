@@ -1,6 +1,4 @@
 use super::{Align, Doc, Kind, Mark};
-use gpui::{AppContext as _, TestAppContext};
-use gpui_component::text::TextViewState;
 
 /// Every kind of block the documents here hold, written once.
 const SAMPLE: &str = "# Title\n\nWords with **strong**, *slanted*, ~~struck~~, `code` and a \
@@ -166,27 +164,27 @@ fn a_stream_shows_what_it_has_so_far() {
     assert!(matches!(doc.blocks[0].kind, Kind::Table { .. }), "{doc:?}");
 }
 
-/// What a copy of the whole takes equals what the library's view gives for
-/// the same text, block by block.
-#[gpui::test]
-fn the_whole_copies_as_the_librarys_view_copies_it(cx: &mut TestAppContext) {
-    cx.update(crate::init);
-    let samples = [
-        SAMPLE,
-        "Para one\n\nPara two\n",
-        "- a\n  - b\n\n> c\n> d\n",
-        "| x | y |\n|---|---|\n| 1 | 2 |\n\nafter\n",
-        "```\ncode\n\nmore\n```\n",
-        "# H\n\n---\n\ntext  \nbroken\n",
-    ];
-    for sample in samples {
-        let state = cx.new(|cx| TextViewState::markdown(sample, cx));
-        cx.run_until_parked();
-        let theirs = state.update(cx, |state, cx| {
-            state.select_all(cx);
-            state.selected_text()
-        });
-        assert_eq!(Doc::parse(sample).unwrap().text(), theirs, "{sample:?}");
+/// The whole document copies as the table says: a line per block, a
+/// list's items and a table's rows on lines of their own, a table's cells
+/// apart by a space. The table was the library's view's copy, taken while
+/// the two agreed exactly.
+#[test]
+fn the_whole_copies_as_the_table_says() {
+    for (sample, copied) in [
+        (
+            SAMPLE,
+            "Title\nWords with strong, slanted, struck, code and a link and a ref. A soft break, then a hard one\nhere.\nquoted words on two lines\n\none\ntwo\nnested\nthree\nfour\nopen task\ndone task\nfn x() {}\nindented code\na b c\n1 2 \n4 5 6\n\n$5 and $10, and $a b$ too.\nx^2\nA note[n].\n[n]: The note.\n after\n",
+        ),
+        ("Para one\n\nPara two\n", "Para one\nPara two\n"),
+        ("- a\n  - b\n\n> c\n> d\n", "a\nb\nc d\n\n"),
+        (
+            "| x | y |\n|---|---|\n| 1 | 2 |\n\nafter\n",
+            "x y\n1 2\n\nafter\n",
+        ),
+        ("```\ncode\n\nmore\n```\n", "code\n\nmore\n"),
+        ("# H\n\n---\n\ntext  \nbroken\n", "H\ntext\nbroken\n"),
+    ] {
+        assert_eq!(Doc::parse(sample).unwrap().text(), copied, "{sample:?}");
     }
 }
 

@@ -94,20 +94,4 @@ impl MarkdownStyle {
         self.heading_rem
             .map(|rem| rem * crate::tokens::doc_heading(level).0)
     }
-
-    /// The same style for the library's view, which tests hold ours against.
-    #[cfg(test)]
-    pub(crate) fn library(&self) -> gpui_component::text::TextViewStyle {
-        let mut style = gpui_component::text::TextViewStyle::default()
-            .paragraph_gap(self.paragraph_gap)
-            .code_block(self.code_block.clone())
-            .inline_code(self.inline_code)
-            .table(self.table.clone())
-            .table_cell(self.table_cell.clone());
-        if let Some(rem) = self.heading_rem {
-            style = style.heading_font_size(|level, rem| rem * crate::tokens::doc_heading(level).0);
-            style.heading_base_font_size = rem;
-        }
-        style
-    }
 }
