@@ -54,13 +54,11 @@ pub(super) const OPTION_MAX_W: Rems = rems(9.);
 pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &App) -> Action {
     crate::controls::action(id)
         .quiet(cx)
-        // Not for the geometry, which is set outright below and lands after the
-        // library's. A text size set on the row would not reach its words: the
-        // library letters a button from its `Size`, on the box holding the
-        // words and so closer to them than anything the call site sets, and
-        // with no size named that is a full 1rem -- so these rows were reading
-        // a step larger than the line right here asks for. The name, a
-        // step under the library's small size, is set on its own box below.
+        // Not for the geometry, which is set outright below and lands after
+        // `onehand_ui`'s. A text size set on the row would not reach its words:
+        // `onehand_ui` letters a button from its `Size`, on the box holding the
+        // words and so closer to them than anything the call site sets. The
+        // name, a step under a small button's, is set on its own box below.
         .popup_row()
         .h_flex()
         .gap_2()

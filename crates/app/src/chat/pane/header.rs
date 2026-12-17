@@ -131,7 +131,7 @@ impl ChatPane {
             // in while scrolling -- and the fade at the other end of the list is
             // the answer that shape of problem actually takes.
             // **The name gives way before the controls do, and it stops at a
-            // floor.** What held the whole row open was the library drawing a
+            // floor.** What held the whole row open was gpui-component drawing a
             // button's label in a `flex_none` box with nothing to ellipsize it:
             // the button could shrink and its label could not, so the name kept
             // its full width and what went over the right edge was every control
@@ -383,9 +383,7 @@ impl ChatPane {
 
         // The same small ghost button as the rest of the header's controls,
         // so one row keeps one kind of control. The menu goes through the
-        // below-anchored builder rather than the library's dropdown, because
-        // the dropdown's every anchor opens the menu *over* its trigger and
-        // the ask here is that the popup land under the dots that were
+        // below-anchored builder, so the popup lands under the dots that were
         // pressed.
         let trigger = strip_control("conversation-menu", Icon::EllipsisVertical, false, cx).named(
             match project.is_some() {
@@ -494,7 +492,7 @@ impl ChatPane {
                             };
                             // Nothing on disk to remove until the first turn has
                             // ended, so until then this refuses -- and a refusal
-                            // keeps the library's own cursor, since a pointer over
+                            // keeps the arrow, since a pointer over
                             // it would promise a press that does nothing.
                             match archive.is_none() {
                                 true => crate::controls::menu_still(row),

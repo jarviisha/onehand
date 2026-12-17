@@ -202,7 +202,7 @@ fn runs(
         .collect()
 }
 
-/// The widest row, by bytes as the library measured it: the text and size
+/// The widest row, by bytes as gpui-component 0.8.0 measured it: the text and size
 /// it was found for, its bytes and its shaped width.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Widest {

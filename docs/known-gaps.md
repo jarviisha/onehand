@@ -24,16 +24,16 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 ## Look and accessibility
 
-- **Some status words and the focus ring fall under WCAG AA.** The status hues and the ring are
-  the library's; fixing them means giving the palette hues and a ring of its own (`HUE_INK`).
+- **Some status words and the focus ring fall under WCAG AA.** Fixing them means new values for
+  the palette's status hues and ring (`HUE_INK`).
 - **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings starts
   off whatever the desktop asks.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
-  row.** The library draws both itself; fixing it means menus of the app's own.
+  row.** The menus kept that look from the toolkit they were ported off.
 - **A long menu's scrollbar lies over the end of a row's fill**, for the same reason. A row's
   words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
-  fill under the pointer or the keyboard is the library's and runs on under the scrollbar.
-- **A refused menu row built from the library's rows cannot say why** (*Move up* on a workflow's
+  fill under the pointer or the keyboard runs on under the scrollbar.
+- **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's
   first step). `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues

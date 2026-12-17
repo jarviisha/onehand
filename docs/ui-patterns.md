@@ -137,7 +137,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 | A state's mark leading a row's label; a mark in a line of meta text | Icon | `.xsmall()` |
 | A badge: a tag standing on its own | Tag | micro words on a slim inset, edged in its own hue ([`T-14`](../DESIGN.md#t-14-a-badge-is-the-shared-builders)) |
 | A label in a line of meta text | text | its kind's ink (`label_tint`), the line's one truncating part; the row's quieter ink on the selected fill |
-| A checkbox, a switch | Checkbox, `toggle` | a checkbox `.small()` beside chrome text, at the library's geometry; a switch at its own |
+| A checkbox, a switch | Checkbox, `toggle` | a checkbox `.small()` beside chrome text, at its own geometry; a switch at its own |
 | A row: one line; two lines | drawn by the app | `ROW_H`; at least `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)) |
 | A strip along the top of a region | `strip` | `BAR_H` |
 | A mode's own bar under a dock's strip | `mode_strip` | `MODE_BAR_H` |
@@ -175,13 +175,13 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 
 - When: a badge, a checkbox, a switch or a key cap stands in a row of controls.
 - Then: it is centred (`items_center`), never stretched to the controls' height. Spacing inside
-  a library control is the library's; between controls, `gap_2`.
+  a control is its builder's; between controls, `gap_2`.
 - Checked by: look.
 
 #### C-21 Under zoom, parts line up by centring, never by matching a number
 
-- When: a part drawn in rems stands beside a library part sized in pixels (a switch's track and
-  thumb, a field's inner padding, the library's table rows).
+- When: a part drawn in rems stands beside a part sized in pixels (a switch's track and
+  thumb, a field's inner padding, a table's rows).
 - Then: centre them; parts equal at 100% part at another zoom.
 - Checked by: look, at a zoom other than 100%.
 
@@ -318,7 +318,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a dialog holds more than the window has room for.
 - Then: it stays inside, its body scrolling under a title and footer that stay in view; its
-  buttons go in the library's footer (`.footer(..)`), never at the end of its body.
+  buttons go in its footer (`.footer(..)`), never at the end of its body.
 - Checked by: look at the smallest window ([`L-01`](#l-01-the-window-is-never-smaller-than-720-by-480)); review for the footer.
 
 ### Pages
@@ -557,7 +557,7 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-30 A dialog is sized by its role, titled and footed by its own builders
 
 - When: a dialog holds fields or something to read.
-- Then: `Dialog::size` by role (`DialogSize::Question` at the library's width, `.short()`
+- Then: `Dialog::size` by role (`DialogSize::Question` at its own width, `.short()`
   controls; `Form` at `DIALOG_FORM`, `.tall()`; `Viewer`; `Table`), inside the window. Title
   row `DialogBody::titled` (or `form`, its body scrolling); blockers above the foot
   (`problem_line`); foot `dialog_actions` at the fields' size, the danger word standing in the
@@ -670,7 +670,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: a hover, a selection, a fold or a new state lands in its own frame. No size or
   position animates; nothing pulses or slides to call the person (ink and a word do).
 - Unless: a `Spinner` on running work ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)); the band of brighter ink crossing the words of
-  what runs in the transcript, which asks for nothing; the library's own overlays and
+  what runs in the transcript, which asks for nothing; `onehand_ui`'s own overlays and
   controls; a field's caret.
 - Checked by: review.
 
@@ -678,7 +678,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: the person has turned on *Reduce motion*.
 - Then: every self-running motion [`S-08`](#s-08-nothing-moves-for-show) allows stands still: a `Spinner` shows its still mark,
-  the band is not drawn, the words keep their ink; the library's dialogs, popovers, sheets and
+  the band is not drawn, the words keep their ink; dialogs, popovers, sheets and
   toasts open and close unanimated. An app-drawn motion goes through gpui's `with_animation`,
   which reads the flag, or asks `cx.reduce_motion()`.
 - Unless: a field's caret.
@@ -718,7 +718,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a control cannot act now.
 - Then: it refuses with its reason as tooltip ([`C-05`](../DESIGN.md#c-05-a-control-that-cannot-act-refuses-and-says-why)). No toast, no line.
-- Checked by: lint ([`C-05`](../DESIGN.md#c-05-a-control-that-cannot-act-refuses-and-says-why)); review.
+- Checked by: type ([`C-05`](../DESIGN.md#c-05-a-control-that-cannot-act-refuses-and-says-why)); review.
 
 ### Toasts
 

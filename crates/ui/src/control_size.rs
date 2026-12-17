@@ -2,15 +2,14 @@
 //!
 //! What each size measures, in pixels at the 16px base: a button as
 //! [`Action`] draws it, on its extra-small, small and medium steps; a field
-//! and a checkbox as the pinned `gpui-component` draws them (its
-//! `sizing.rs`, `input`, `checkbox.rs`). **px** marks a size held in pixels,
-//! which per-panel zoom does not scale; everything else is in rems. Moving
-//! the library's version means checking a field's and a checkbox's figures.
+//! at the figures gpui-component 0.8.0 gave it (its `sizing.rs`, `input`).
+//! **px** marks a size held in pixels, which per-panel zoom does not scale;
+//! everything else is in rems.
 //!
 //! | Size | Button: height / words / icon / icon–label gap / inset | Input: height / words / inset | Icon alone |
 //! |---|---|---|---|
 //! | `.xsmall()`: an icon-only button inside a small object only | 20 / 12 / 12 / 4 / 4 | 20 / 12 / 4 **px** | 12 |
-//! | `.short()`: a button the extra-small step, a field the library's small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
+//! | `.short()`: a button the extra-small step, a field gpui-component 0.8.0's small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
 //! | `.short_icon()`: an icon-only button beside `.short()`, the small step held square | 24 / – / 14 / – / 0 | – | 14 |
 //! | `.short_icon()` in a tree row, held there by `tree_close` | 16 / – / 14 / – / 0 | – | 14 |
 //! | `.tall()`: the small step, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
@@ -18,9 +17,9 @@
 //! Their words, icons and insets are the step's, but for a tall button's
 //! words: the small step letters a label at 14 on a box a size on the
 //! button does not reach, so they go in through [`TallLabel`]. A field of
-//! several lines is the library's `Textarea`, which takes no size: its text sits at the
-//! default's inset, 10 **px**, which no wrapper reaches, so it starts 2px
-//! inside a `.short()` field's above it.
+//! several lines, [`crate::AreaField`], takes no size: its text sits at the
+//! default's inset, 10 **px**, so it starts 2px inside a `.short()` field's
+//! above it.
 //!
 //! Components that keep geometry of their own, centred in their row rather
 //! than sized to it:
@@ -28,10 +27,9 @@
 //! | Component | Geometry |
 //! |---|---|
 //! | `Tag` through `badge` | words 11 at 1.25 and medium weight, inset 6 × 0; its height follows its line |
-//! | `Checkbox` | box 12 / 14 / 16 at `.xsmall()` / `.small()` / default; its label 12 / 14 / 16 |
+//! | `choice_mark` | mark 16, its dot 8, ringed at 1.5 **px** |
 //! | [`toggle`](crate::toggle), drawn here | track 28 × 16 **px**, thumb 12 **px** inset 2; [`labelled_toggle`](crate::labelled_toggle)'s words at the chrome size |
-//! | `Kbd` | words 12, inset 4 × 2 |
-//! | The library's table rows | 26 / 30 / 32 **px** at `.xsmall()` / `.small()` / default; the app draws its own rows at [`tokens::ROW_H`] |
+//! | `KeyCap` | words 12, inset 4 × 2 |
 
 use crate::Action;
 use crate::tokens;

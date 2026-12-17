@@ -3,9 +3,9 @@
 //! Follows the design language's **structure** — the block types, the user's
 //! right-hand bubble against the agent's full-width lane —
 //! while every colour, radius and size comes from
-//! `cx.palette()`. That split is deliberate: the component library's theme is
-//! this app's look, so no token table is carried anywhere and nothing here can
-//! drift away from the rest of the window.
+//! `cx.palette()`. That split is deliberate: the palette is this app's look,
+//! so no token table is carried anywhere and nothing here can drift away from
+//! the rest of the window.
 //!
 //! Rendering stays **bounded**. Diffs and command output
 //! draw one element per line, so an unbounded result would freeze the frame.

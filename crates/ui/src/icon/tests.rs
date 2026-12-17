@@ -1,7 +1,7 @@
 use super::{Assets, Icon, embedded};
 use gpui::AssetSource as _;
 
-/// Every icon, the library's bundled shapes among them, names a path the
+/// Every icon, the shapes once bundled with gpui-component 0.8.0 among them, names a path the
 /// window's asset source serves: one that resolves to nothing draws nothing,
 /// and nothing else would say so.
 #[test]
@@ -117,12 +117,11 @@ mod glyph {
         TestAppContext, VisualTestContext, Window, div, px,
     };
 
-    /// Each way a glyph is sized, drawn by us and by the library side by side.
+    /// Each way a glyph is sized, drawn side by side.
     struct Pairs;
 
-    /// A way of sizing a glyph, and its name.
-    /// A way of sizing a glyph, and the side of the square the library's
-    /// icon took for it.
+    /// A way of sizing a glyph: its name, the way, and the side of the square
+    /// the library's icon took for it.
     type Way = (&'static str, fn(crate::Glyph) -> crate::Glyph, f32);
 
     fn ways() -> Vec<Way> {

@@ -54,7 +54,7 @@ pub fn run() {
 
 /// What the app sets up before its first window, with nothing behind it.
 pub(crate) fn setup(cx: &mut App) {
-    // Before anything else touches the component library.
+    // Before anything else draws.
     onehand_ui::init(cx);
     // A root copies the layers registered when it is built, so this runs
     // before the window; the storybook holds no keys to release.
@@ -74,7 +74,7 @@ pub(crate) fn setup(cx: &mut App) {
         cx,
     );
     // Installing only stores the two palettes; choosing a mode is what puts
-    // one in force, so without this the first frame is the library's default.
+    // one in force, so without this the first frame is `init`'s default.
     onehand_ui::set_mode(onehand_ui::Mode::Light, None, cx);
 }
 

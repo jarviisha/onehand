@@ -517,15 +517,12 @@ pub fn activity_group(
 /// do not. Keeping both on the group lets a reader identify the kind of work
 /// before reading its counts.
 ///
-/// A path rather than an icon name because the set these are drawn from is not
-/// one enum: the bundled library set has no pencil of any kind, so *Changed*
-/// comes from the app's own checked-in assets while its five neighbours do not.
-/// The path is what both kinds resolve to anyway.
+/// A path, which is what every icon resolves to.
 pub(super) fn activity_identity(group: activity::ActivityGroup) -> (&'static str, SharedString) {
     match group {
         activity::ActivityGroup::Explored => ("Explored", Icon::Search.path()),
-        // A pencil on a page. The library's nearest shape, `Replace`, is a
-        // find-and-replace mark -- one box swapped for another, which is what
+        // A pencil on a page. The old bundled set's nearest shape, `Replace`,
+        // is a find-and-replace mark -- one box swapped for another, which is what
         // this group is *not*: it edited files in place.
         activity::ActivityGroup::Changed => ("Changed", onehand_ui::Icon::SquarePen.path()),
         activity::ActivityGroup::Ran => ("Ran", Icon::SquareTerminal.path()),

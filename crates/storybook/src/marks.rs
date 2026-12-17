@@ -179,7 +179,7 @@ fn small(window: &Window, cx: &App) -> Vec<AnyElement> {
         ),
         section(
             "glyph",
-            "An icon from the library's set, in the ink around it; mark_slot holds a row's mark",
+            "An icon from onehand's set, in the ink around it; mark_slot holds a row's mark",
             states(
                 vec![
                     ("Glyph", glyph(Icon::Folder).into_any_element()),

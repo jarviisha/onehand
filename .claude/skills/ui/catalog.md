@@ -9,7 +9,7 @@ existing use may still need migration to the contract; copying it is not a consi
 
 | Need | Use | Where |
 |---|---|---|
-| A button whose words are its children | `.accessibility_label(words)` (the library names a button by `.label` alone) | e.g. `crates/app/src/chat/composer/card.rs` |
+| A button whose words are its children | `.accessibility_label(words)` (a button is named by `.label` alone) | e.g. `crates/app/src/chat/composer/card.rs` |
 | An agent setting picked from what it offers | `setting_row` | `crates/app/src/controls/setting_row.rs` |
 | A region's toggle in the title bar | `panel_toggle` | `crates/app/src/shell/frame.rs` |
 | A sunk box of machine text on a page | `mono_well` | `crates/app/src/tasks_page/detail.rs` |
@@ -33,7 +33,7 @@ A page part not listed: take the nearest; when a second page needs it, lift it i
 
 The rules are UI patterns `W-01` to `W-13`; the keymap's own tests hold where a key may be bound.
 
-- A bound control shows its key through the library's lookup: `.tooltip_with_action(tip,
+- A bound control shows its key through gpui's key lookup: `.tooltip_with_action(tip,
   &action, None)` on a button, `Tip::new(tip).action(&action, None)` elsewhere.
 - An element you draw that takes focus: `.track_focus(&handle).focus_visible(|s|
   s.border_color(cx.palette().ring))`.

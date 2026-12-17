@@ -168,10 +168,10 @@ fn segment_lift(cx: &App) -> Vec<BoxShadow> {
 /// A choice between a few views of one panel: a [`segment`] per view, every
 /// one the same width across the row.
 ///
-/// **Drawn here, after both of the library's answers were tried.** A
-/// `ButtonGroup` joins its buttons into one outlined block. A segmented
-/// `TabBar` sizes every tab to its own label inside a `flex_shrink_0` nothing
-/// outside the library can stretch, so one label came out two thirds the width
+/// **Drawn here, after both of gpui-component 0.8.0's answers were tried.** A
+/// `ButtonGroup` joined its buttons into one outlined block. A segmented
+/// `TabBar` sized every tab to its own label inside a `flex_shrink_0` nothing
+/// outside the library could stretch, so one label came out two thirds the width
 /// of the other, both against the left edge of a bar as wide as its panel. So
 /// each view is a choice at `flex_1`.
 ///

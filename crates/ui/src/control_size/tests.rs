@@ -41,8 +41,8 @@ fn a_tall_buttons_words_take_the_chrome_size(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let words = cx.debug_bounds("words").expect("words drawn").size.width;
     let tall = cx.debug_bounds("tall").expect("button drawn").size.width;
-    // `Tall`'s inset and the library's 1px edge, a side each. Lettered at
-    // the library's 14 the words alone ran 20px wider than this.
+    // `Tall`'s inset and the button's 1px edge, a side each. Lettered at
+    // 14 the words alone ran 20px wider than this.
     let inset = gpui::px((12. + 1.) * 2.);
     let off = (f32::from(tall) - f32::from(words + inset)).abs();
     assert!(

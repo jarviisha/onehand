@@ -599,7 +599,7 @@ impl Alert {
                                 .when_some(description, |this, words| {
                                     #[expect(
                                         clippy::disallowed_methods,
-                                        reason = "an alert's line under its title, as the library letters it"
+                                        reason = "an alert's line under its title, as gpui-component 0.8.0 lettered it"
                                     )]
                                     let line = div().text_sm();
                                     this.child(line.text_color(muted).child(words))
@@ -622,7 +622,7 @@ impl ParentElement for Alert {
 /// A dialog's title, as its title row holds it.
 #[expect(
     clippy::disallowed_methods,
-    reason = "a dialog title's own lettering, as the library letters it; a title row sets its own"
+    reason = "a dialog title's own lettering, as gpui-component 0.8.0 lettered it; a title row sets its own"
 )]
 pub(crate) fn dialog_title() -> gpui::Stateful<gpui::Div> {
     div()

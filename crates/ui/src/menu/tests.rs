@@ -1,5 +1,5 @@
 //! A menu under strain: long words, no spaces, a caller's own row, the
-//! library's icon and check slots, at the app's rem and a zoomed panel's.
+//! icon and check slots, at the app's rem and a zoomed panel's.
 
 use super::*;
 use gpui::{Bounds, Pixels, Render, TestAppContext, VisualTestContext};
@@ -153,8 +153,8 @@ fn a_callers_row_ends_inside_its_menu(cx: &mut TestAppContext) {
 }
 
 /// An entry's name gives way to its aside and its act, which keep their
-/// widths and end inside the menu, even beside rows that take the library's
-/// icon and check slots.
+/// widths and end inside the menu, even beside rows that take the icon and
+/// check slots.
 #[gpui::test]
 fn an_entrys_name_gives_way_to_its_act(cx: &mut TestAppContext) {
     for rem in REMS {

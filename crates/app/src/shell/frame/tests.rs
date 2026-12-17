@@ -129,7 +129,7 @@ mod strain {
                         "{at}: the field gave up its width: {field:?}"
                     );
                     // The centre of the bar's content, between the insets the
-                    // library's bar keeps at its two ends.
+                    // title bar keeps at its two ends.
                     let centre = (start.left() + toggles.right()) / 2.;
                     assert!(
                         same(field.center().x, centre),

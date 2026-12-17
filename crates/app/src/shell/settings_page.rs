@@ -437,16 +437,16 @@ impl Shell {
 
 /// Draw everything in the chosen mode.
 ///
-/// The component library ships both palettes and switching between them is one
-/// call; what this adds is the three-way choice around it. *System* is resolved
+/// `onehand_ui` keeps both palettes and switching between them is one call;
+/// what this adds is the three-way choice around it. *System* is resolved
 /// here rather than stored, so the answer is whatever the desktop says at the
 /// moment it is asked — the window's own reading when there is a window, since
 /// the platform's app-wide value can still be its default while the desktop is
 /// being queried in the background.
 ///
-/// One thing has to be repaired afterwards: the theme carries the monospace
-/// family, which the boot scan resolved against what is installed, and applying
-/// a mode re-applies a whole theme config over it.
+/// One thing has to be repaired afterwards: the palette carries the monospace
+/// family, which the boot scan resolved against what is installed, and choosing
+/// a mode puts a whole kept palette in force over it.
 ///
 /// Telling the platform as well is what keeps a window's native border and
 /// title bar in step with a forced mode; it does nothing on Linux, and passing
@@ -469,9 +469,9 @@ pub(crate) fn apply_appearance(choice: Appearance, window: Option<&mut Window>, 
     });
     onehand_ui::set_mode(mode, window, cx);
 
-    // Written after the switch, because it rebuilds the theme from its config
-    // and drops anything written before it: the config carries the library's
-    // own monospace family, so put back the one this machine resolved.
+    // Written after the switch, because it puts a kept palette in force and
+    // drops anything written before it: the kept palette carries the family it
+    // was installed with, so put back the one this machine resolved.
     if let Some(family) = Shared::global(cx).mono_family.clone() {
         onehand_ui::set_mono_family(family, cx);
     }

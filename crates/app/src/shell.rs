@@ -281,9 +281,8 @@ pub struct Shell {
     /// session closed elsewhere must not hand its index -- and with it the name
     /// being typed -- to whichever session slides into that place.
     ///
-    /// `Some` is also what puts the dialog on screen. gpui-component's `Dialog`
-    /// renders open when it carries no trigger, so "is it showing" is this
-    /// field rather than a second piece of state to keep in step with it.
+    /// `Some` is also what puts the dialog on screen, so "is it showing" is
+    /// this field rather than a second piece of state to keep in step with it.
     renaming: Option<u64>,
     /// The conversation-rename field.
     rename_input: onehand_ui::TextBox,
@@ -325,8 +324,8 @@ pub struct Shell {
     workflow_launcher: Option<WorkflowLauncher>,
     /// What held the keyboard when one of the shell's own dialogs opened, so
     /// it gets the keyboard back once the dialog is gone: those dialogs are
-    /// mounted by the shell rather than by the library, which would do this
-    /// itself. `None` when nothing held it, and the conversation takes it.
+    /// mounted by the shell rather than by `onehand_ui`'s dialog layer, which
+    /// would do this itself. `None` when nothing held it, and the conversation takes it.
     dialog_return: Option<gpui::WeakFocusHandle>,
     /// The field the new branch name is typed into.
     branch_input: onehand_ui::TextBox,

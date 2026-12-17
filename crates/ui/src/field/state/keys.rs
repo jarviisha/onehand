@@ -57,7 +57,7 @@ pub(crate) struct Enter {
     pub(super) shift: bool,
 }
 
-/// The library's bindings for a box, on Linux and on macOS.
+/// A box's bindings, gpui-component 0.8.0's, on Linux and on macOS.
 pub(crate) fn bind_keys(cx: &mut App) {
     let at = Some(INPUT_CONTEXT);
     let enter = |secondary, shift| Enter { secondary, shift };

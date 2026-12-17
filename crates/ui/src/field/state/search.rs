@@ -3,7 +3,7 @@
 //! current one marked more.
 //!
 //! A match is the words as typed, letters of either case unless the case
-//! toggle is on (ASCII letters only, as the library matched them). Moving
+//! toggle is on (ASCII letters only, as gpui-component 0.8.0 matched them). Moving
 //! between matches scrolls to them and leaves the caret where it was; an
 //! edit finds them again and starts from the first.
 

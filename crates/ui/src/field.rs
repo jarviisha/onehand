@@ -159,7 +159,7 @@ pub trait Typed: Clone + 'static {
 }
 
 /// Call `typed` on `T` whenever what `field` holds changes, a word an input
-/// method is composing included. The library's change event comes only for
+/// method is composing included. A box's change event comes only for
 /// text put in outright: a composed word, and the end of its composition,
 /// send none, so a box read on it lags behind every word typed through an
 /// input method, and may miss one for good. Enter and focus stay the

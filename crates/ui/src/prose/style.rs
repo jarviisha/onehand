@@ -3,7 +3,7 @@
 
 use gpui::{HighlightStyle, Pixels, Rems, StyleRefinement, Styled as _, rems};
 
-/// The gap between blocks unless a caller sets one: the library's.
+/// The gap between blocks unless a caller sets one: gpui-component 0.8.0's.
 const PARAGRAPH_GAP: Rems = rems(0.75);
 
 /// How Markdown is set: its headings' scale, its code, its tables.

@@ -32,8 +32,7 @@ pub(super) const MAX_BRANCH_W: Rems = rems(4.5);
 pub(super) const NAME_MIN_W: Rems = rems(6.);
 
 /// The fill a hovered rail row takes: the ramp's step the rail owns, whole.
-/// Thinned, as the library thins its hovered sidebar rows, it sank into the
-/// rail it lies on.
+/// Thinned, it sank into the rail it lies on.
 pub(super) fn hover_fill(cx: &App) -> Hsla {
     cx.palette().sidebar_accent
 }
@@ -45,11 +44,11 @@ pub(super) fn chosen_fill(cx: &App) -> Hsla {
     onehand_ui::chosen_fill(cx)
 }
 
-/// A page's row, the rail's and Settings' nav alike, as the library's sidebar
-/// draws an item, at the medium weight a page row takes whether chosen or
-/// not: while its page shows, the chosen fill in the ink paired with it;
-/// otherwise the sidebar's ink at rest and the hover fill under the pointer.
-/// The fill alone says which is chosen, so a row's words never shift.
+/// A page's row, the rail's and Settings' nav alike, at the medium weight a
+/// page row takes whether chosen or not: while its page shows, the chosen
+/// fill in the ink paired with it; otherwise the sidebar's ink at rest and
+/// the hover fill under the pointer. The fill alone says which is chosen, so
+/// a row's words never shift.
 pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &App) -> E {
     let row = row.font_weight(gpui::FontWeight::MEDIUM);
     match on {
@@ -64,11 +63,11 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
     }
 }
 
-/// The inks a row writes its name and its meta line in, as the library's
-/// sidebar letters an item: the name in the sidebar's ink and the meta line
-/// muted under it. The chosen row is where the person is: its name in the ink
-/// paired with its fill, and its meta line the step between that and muted,
-/// so the line stays a step under the name there too.
+/// The inks a row writes its name and its meta line in: the name in the
+/// sidebar's ink and the meta line muted under it. The chosen row is where
+/// the person is: its name in the ink paired with its fill, and its meta line
+/// the step between that and muted, so the line stays a step under the name
+/// there too.
 pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
     let muted = cx.palette().muted_foreground;
     match chosen {

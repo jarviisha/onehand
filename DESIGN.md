@@ -56,8 +56,8 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
    screen says how many were left out.
 7. **Calm and immediate.** What a person changes shows at once; the work behind it follows.
    Nothing moves for show: the motions are a `Spinner` on work still running and, in the
-   transcript, the band crossing the words of what runs, beside what the library's own overlays
-   and controls do ([`C-10`](#c-10-the-librarys-own-parts-are-the-librarys)), and they stand still when the person asks for less motion.
+   transcript, the band crossing the words of what runs, beside what `onehand_ui`'s own overlays
+   and controls do ([`C-10`](#c-10-a-parts-own-marks-are-its-builders)), and they stand still when the person asks for less motion.
    `docs/ui-patterns.md` (*Immediate feedback*, *Motion*) holds how.
 
 ## Layout
@@ -133,7 +133,7 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 
 Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `crates/app/src/chat/viewport.rs`, `crates/core/src/chat/model.rs`, `crates/core/src/chat/steps.rs`
 
-- **Two sides.** The user's prompt is the library's `Muted` bubble at the right edge, cut at ten
+- **Two sides.** The user's prompt is a `PromptBubble` at the right edge, cut at ten
   lines under a fade with *Show all N lines*. Everything the agent produces starts on one shared
   left axis. Nothing else is right-aligned. *Fork from here* opens a new session holding the
   transcript up to that prompt; the original stays and files are not rolled back.
@@ -207,7 +207,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   composer. Back in the history the shell is flat on the page's fill. A card is a head, a body that
   scrolls, and the answers at `.short()`, the dismissing one a quiet ghost.
   - A choice is a bare row, a radio or checkbox drawn in ink at its head and its Alt number as a
-    `Kbd`, at least a field's height, in a list scrolling between two hairlines. A typed answer is
+    `KeyCap`, at least a field's height, in a list scrolling between two hairlines. A typed answer is
     a field under the list, two lines tall at rest and growing (Shift+Enter a newline); it shows
     what an input method is still composing.
   - A permission's command sits in a well. Its answers say their kind, *Allow once*, *Always
@@ -228,7 +228,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 | Meta, hints, counts, a small label | `.text_xs()`, `muted_foreground` when meta |
 | A caption inside a small object, a badge's words | `MICRO_TEXT`, a step under meta |
 | Machine text | `CODE_TEXT`, mono |
-| Chrome: a panel's rows, boxes, forms and strips, menu rows, a `.tall()` control's words | `CHROME_TEXT`, a step under the library's control size |
+| Chrome: a panel's rows, boxes, forms and strips, menu rows, a `.tall()` control's words | `CHROME_TEXT`, a step under `text_sm` |
 | A control's words (`.short()`) | `.text_xs()` |
 | Reading text: the transcript, the composer's field, a document | the chrome size on the reading leading: the transcript's `TEXT`, else `CHROME_TEXT` |
 | The transcript's record: activity, thoughts, notices, a card's question | `TEXT_SM`, a step under reading |
@@ -254,7 +254,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   differ by medium against semibold alone: size, ink or place differs too. Line height is gpui's,
   but `LEADING` for reading text and `LEADING_TIGHT` for a wrapped title.
 - Unless: a heading or bold words in reading text keep their renderer's weight.
-- Checked by: lint for the bold builders; guard `a_heavy_weight_is_written_in_one_place`; review.
+- Checked by: guard `a_heavy_weight_is_written_in_one_place` (gpui has no bold builder); review.
 
 #### T-03 A row's weight is its kind's, never its being chosen
 
@@ -275,7 +275,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 #### T-05 Text on a fill takes the ink paired with that fill
 
 - When: text stands on a fill.
-- Then: a button's variant and the library's controls set their own; a chosen row `chosen_ink`; a
+- Then: a button's variant and `onehand_ui`'s controls set their own; a chosen row `chosen_ink`; a
   badge its `Tint`'s ink.
 - Checked by: tests `the_primary_word_reads_on_the_primary_fill`, `a_tint_reads_on_its_own_fill`.
 
@@ -313,7 +313,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - Then: a named rem constant with its reason in its doc comment, in `onehand_ui::tokens` once a
   second module needs it, else beside its use. Fixed chrome heights stay outside the zoom wrapper.
 - Unless: what zoom must not reach is in pixels: a stroke, a shadow, a bound measured against the
-  window, an inset cancelling a library pixel inset, a grid that zooms on its own (the terminal).
+  window, an inset cancelling a pixel inset, a grid that zooms on its own (the terminal).
 - Checked by: guard `a_size_is_written_once_in_a_constant`; test `the_sizes_are_the_listed_ones`.
 
 #### T-11 What a person presses takes `radius`
@@ -321,8 +321,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - When: a part is pressed, picked or typed in: a control, a field, a menu, rail or tree row, a tab
   and the open tab's fill, a chip, a choosable item's hover or chosen fill.
 - Then: `radius`.
-- Unless: a part joined to its container's edge takes its corner there; the library's small parts
-  inside a control keep its half corner ([`C-10`](#c-10-the-librarys-own-parts-are-the-librarys)).
+- Unless: a part joined to its container's edge takes its corner there; a control's small parts
+  keep its half corner ([`C-10`](#c-10-a-parts-own-marks-are-its-builders)).
 - Checked by: test `corners_are_four_for_controls_and_six_for_containers`; review.
 
 #### T-12 What wraps a block of information takes `radius_lg`
@@ -383,7 +383,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - Then: in `onehand_ui`'s `palette` (`crates/ui/src/palette/setup.rs`), which writes every slot
   of both modes, status hues and the ring included; every part reads that one palette.
 - Unless: a program's colours are its own: the terminal's sixteen stay VS Code's
-  (`onehand_terminal_ui::ansi`). Chart series and label kinds take the library's base hues.
+  (`onehand_terminal_ui::ansi`). Chart series and label kinds take the palette's base hues (`red`, `blue`...).
 - Checked by: test `the_sizes_are_the_listed_ones` (lists every hex slot); owner for the value.
 
 #### T-19 Surfaces are neutral greys, a visible step apart
@@ -426,7 +426,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - `theme::dock_surface`, `theme::meta_ink`, `theme::raised`, `chosen_fill` and `chosen_ink` say
   their roles in their doc comments.
-- Checked by: review. Several library slot names mislead (`accent` is the selected grey, `muted`
+- Checked by: review. Several palette slot names mislead (`accent` is the selected grey, `muted`
   the well, `link` the prose ink): the table says what each holds.
 
 #### T-22 Hover is a fill, a neutral step from the surface under it
@@ -497,7 +497,8 @@ Code: `crates/ui/`
 
 - When: a button or a field is drawn.
 - Then: `action`; `text_input`, `search_input`, `text_area`. They set the pointer and the corner.
-- Checked by: lint (`Button::new`, `cursor_pointer` banned outside them); review for a field.
+- Checked by: type (`action` is a button's one constructor); lint (`cursor_pointer` banned
+  outside them); review for a field.
 
 #### C-03 A field is unchanged by focus
 
@@ -519,7 +520,7 @@ Code: `crates/ui/`
 | `danger` | [`C-09`](#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm) |
 | ghost (`.quiet(cx)`) | familiar low-emphasis commands in a toolbar, strip or row; an unset picker's trigger |
 
-- Then: each is drawn as the library draws it.
+- Then: each is drawn as its variant in `action` draws it.
 - Checked by: review.
 
 #### C-05 A control that cannot act refuses, and says why
@@ -527,8 +528,9 @@ Code: `crates/ui/`
 - When: a button cannot act now.
 - Then: `.refuses(Some(why))`: no press, the arrow cursor, `why` as its tooltip, nothing else
   ([`S-11`](docs/ui-patterns.md#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else)).
-- Unless: a switch or a field is `.locked(…)`; a menu item keeps the library's `disabled`.
-- Checked by: lint (`Disableable::disabled` banned outside `Refuses` and `Locked`).
+- Unless: a switch or a field is `.locked(…)`; a menu row is `.still(…)`, or `menu_refused` with
+  its reason.
+- Checked by: type (a button has no `disabled`).
 
 #### C-06 A ghost never starts a line alone
 
@@ -562,21 +564,21 @@ Code: `crates/ui/`
 - Unless: nothing that destroys nothing takes the danger ink.
 - Checked by: review.
 
-#### C-10 The library's own parts are the library's
+#### C-10 A part's own marks are its builder's
 
-- When: a gpui-component control or overlay draws a part itself: a refusing or loading button's
+- When: an `onehand_ui` control or overlay draws a part itself: a refusing or loading button's
   alpha, a picker's caret, a badge under the pointer, a switch's thumb, its overlays' motion, the
-  `sm` radius of its small parts in a control (`Kbd`, checkbox, its tabs), an open dropdown's
+  `sm` radius of its small parts in a control (`KeyCap`, checkbox, its tabs), an open dropdown's
   pressed trigger.
-- Then: it stays as the library draws it.
-- Unless: where the library's mark vanishes on a fill the app draws on, a shared wrapper draws it
-  in ink (`choice_mark`); the app corrects the library only through a shared wrapper.
+- Then: it stays as its builder draws it; a call site does not restyle it.
+- Unless: where a mark vanishes on a fill the app draws on, the builder draws it in ink
+  (`choice_mark`).
 - Checked by: review.
 
 #### C-11 A control's size names its role, and the role follows the room
 
 - When: a control is given a size.
-- Then: one of the library's two: `.tall()` where there is room and the person reads and types
+- Then: one of two: `.tall()` where there is room and the person reads and types
   what it holds (a page's form, a dialog's form at `DIALOG_FORM`); `.short()` in dense chrome, so
   a control never outweighs what it acts on. An icon alone is square at its row's height.
   `.tall()` is the ceiling; [`C-16`](docs/ui-patterns.md#c-16-each-role-takes-its-component-and-its-size) maps roles to components and sizes.
@@ -588,7 +590,7 @@ Code: `crates/ui/`
 
 ## Icons
 
-#### C-12 Every icon is an SVG from the library's set
+#### C-12 Every icon is an SVG from the icon set
 
 - When: an icon is drawn.
 - Then: an `onehand_ui::Icon` drawn with `glyph` (`crates/ui/src/icon.rs` says where a shape

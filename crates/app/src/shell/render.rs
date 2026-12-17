@@ -249,10 +249,8 @@ impl Render for Shell {
                 let dim = cx.palette().overlay;
                 div().absolute().inset_0().bg(dim)
             }))
-            // Above the frame, below the library's own layers: this one is
-            // rendered by the shell rather than stored in `Root`, because it is
-            // opened by a menu entry rather than by a control that can carry a
-            // `Dialog::trigger`.
+            // Above the frame, below `onehand_ui`'s own layers: this one is
+            // rendered by the shell rather than opened on the dialog layer.
             .children(
                 self.renaming
                     .map(|_| crate::dialogs::rename_session(self, cx)),

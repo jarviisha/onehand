@@ -289,7 +289,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
     let closing = matches!(item.phase, Phase::Ending(_));
     #[expect(
         clippy::disallowed_methods,
-        reason = "a toast's words, as the library letters them"
+        reason = "a toast's words, as gpui-component 0.8.0 lettered them"
     )]
     let words = div().text_sm();
     div()

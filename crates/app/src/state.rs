@@ -31,9 +31,9 @@ pub struct Shared {
     pub keymap: std::collections::BTreeMap<String, Vec<String>>,
     /// The monospace family the boot-time scan settled on, if it found one.
     ///
-    /// Kept so it can be put back after a theme change: swapping the palette
-    /// re-applies a whole theme config, and one that names a font family of its
-    /// own would silently undo the scan — leaving every diff and command in the
+    /// Kept so it can be put back after a mode change: choosing a mode puts a
+    /// whole kept palette in force, and the family it names would silently
+    /// undo the scan — leaving every diff and command in the
     /// body face, which is exactly the failure the scan exists to prevent.
     pub mono_family: Option<String>,
     /// Process-wide unique session id salt. Global across windows: it is how an

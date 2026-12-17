@@ -12,8 +12,8 @@
 //!   virtual list draws, and its scroll position.
 //! - [`transcript`] — one element per `ChatItem`. Its block structure is the
 //!   transcript's own design language; every colour, radius and size in it is
-//!   read from `cx.palette()` at the call site, because the component library's
-//!   theme is this app's look and a second palette would only drift from it.
+//!   read from `cx.palette()` at the call site, because that palette is this
+//!   app's look and a second one would only drift from it.
 
 pub mod composer;
 pub mod conversation;

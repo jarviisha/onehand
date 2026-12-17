@@ -639,7 +639,7 @@ impl Flow {
     }
 }
 
-/// `source` drawn as the library draws an image: fitted whole, no wider
+/// `source` drawn as gpui-component 0.8.0 drew an image: fitted whole, no wider
 /// than its box.
 pub(crate) fn picture(source: ImageSource, key: u64) -> gpui::Stateful<gpui::Img> {
     img(source)

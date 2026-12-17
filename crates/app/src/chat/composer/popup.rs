@@ -148,7 +148,7 @@ fn anchor(overlay: &Overlay) -> Anchor {
     }
 }
 
-/// The surface every popup is drawn on: the library's own popup surface (its
+/// The surface every popup is drawn on: `onehand_ui`'s floating surface (its
 /// fill, ring edge and compact shadow), so these read as the window's other
 /// menus do, at a container's corner, and the wheel held so the conversation
 /// behind does not move with the list.

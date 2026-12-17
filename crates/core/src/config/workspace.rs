@@ -66,16 +66,17 @@ pub(crate) struct ProjectConfig {
 /// The window's panel arrangement, as far as anything outside the front end
 /// needs to know it.
 ///
-/// Deliberately **not** the front end's own layout type. gpui-component can
-/// serialize a whole `DockAreaState`, but restoring one rebuilds every panel
-/// through a process-global registry — and onehand's panels are per window and
-/// held by the shell, so the shell's handles would end up pointing at orphans.
+/// Deliberately **not** the front end's own layout type. The UI toolkit the
+/// app once drew with could serialize a whole `DockAreaState`, but restoring
+/// one rebuilt every panel through a process-global registry — and onehand's
+/// panels are per window and held by the shell, so the shell's handles would
+/// have ended up pointing at orphans.
 ///
 /// This carries the part that is actually variable. onehand's arrangement is
 /// fixed by design — conversation and Workbench side by side in the centre,
-/// the terminal under both — so what the user changes is how wide, how tall, and whether each is
-/// showing. Four facts, no GUI types, and nothing here that stops compiling
-/// when the library's layout format moves.
+/// the terminal under both — so what the user changes is how wide, how tall,
+/// and whether each is showing. Four facts, no GUI types, and nothing here
+/// that stops compiling when the front end's own layout moves.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PanelLayout {

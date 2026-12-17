@@ -179,7 +179,7 @@ impl crate::Locked for Field {
 impl RenderOnce for Field {
     #[expect(
         clippy::disallowed_methods,
-        reason = "a box letters its words as the library's did, and its clear mark is a press that acts"
+        reason = "a box letters its words as gpui-component 0.8.0's did, and its clear mark is a press that acts"
     )]
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         lock(&self.state, self.locked, cx);
@@ -303,7 +303,7 @@ impl crate::Locked for AreaField {
 impl RenderOnce for AreaField {
     #[expect(
         clippy::disallowed_methods,
-        reason = "a box letters its words as the library's did"
+        reason = "a box letters its words as gpui-component 0.8.0's did"
     )]
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         lock(&self.state, self.locked, cx);

@@ -49,15 +49,15 @@ pub const ROW_LEAD_W: Rems = rems(4.);
 /// box, one holding only an icon as tall as the icon, and side by side they
 /// came out about seven pixels apart on the same row.
 ///
-/// The library's small row, 24 at the base rem: room round a line of chrome
+/// gpui-component 0.8.0's small row, 24 at the base rem: room round a line of chrome
 /// text without a strip of chips standing as a band of its own. Every control
 /// the app sizes as small is pinned to this, so controls a few inches apart
-/// keep one floor rather than a library size beside an app one.
+/// keep one floor.
 pub const CONTROL_H: Rems = rems(1.5);
 
 /// A page's control: its head, its form, its choices and its actions. Under
-/// the library's medium 32, which stood large beside rows of 13px text; set
-/// by [`crate::Tall`] over the library's small size.
+/// gpui-component 0.8.0's medium 32, which stood large beside rows of 13px text; set
+/// by [`crate::Tall`] over the small size.
 pub const FIELD_H: Rems = rems(1.75);
 
 /// Where a tree row's content starts from a dock's edge, and how far each
@@ -103,13 +103,13 @@ pub const SCROLLBAR_THUMB_ACTIVE: Pixels = px(6.);
 
 /// Chrome text: a panel's rows, boxes, forms and strips, and the words on
 /// every control the app sizes, so a row and the controls in it letter
-/// alike. A step under the library's `text_sm`, which read heavy across a
+/// alike. A step under `text_sm`, which read heavy across a
 /// window this full of rows.
 pub const CHROME_TEXT: Rems = rems(0.8125);
 
 /// A title at the top of a surface: a page's in its head, a dialog's. A step
 /// over the chrome size, so the title of the whole stands over the headings
-/// of the boxes under it, which share its weight; under the library's 16,
+/// of the boxes under it, which share its weight; under gpui-component 0.8.0's 16,
 /// which stood loud over rows at this density.
 pub const TITLE_TEXT: Rems = rems(0.9375);
 
@@ -187,9 +187,9 @@ pub const SHELL_LIST_W: Rems = rems(10.);
 
 /// How wide a dialog that holds a form stands, its controls at a page
 /// form's height: one that starts a run says what the workflow does, where
-/// it works and what blocks it before its fields, and at the library's own
+/// it works and what blocks it before its fields, and at a dialog's default
 /// width that reads as a narrow column of wrapped lines. A dialog that asks
-/// one thing keeps the library's width and its controls short.
+/// one thing keeps the default width and its controls short.
 pub const DIALOG_FORM: Rems = rems(40.);
 
 /// The shadow a surface takes when it floats over another surface.
@@ -210,7 +210,7 @@ pub const DIALOG_FORM: Rems = rems(40.);
 /// tuned by eye in either mode is invisible in the other — the same trap the
 /// selected fill fell into, in the other direction.
 ///
-/// Two shadows for the reason the component library uses two: the tight one
+/// Two shadows for the reason gpui-component 0.8.0 used two: the tight one
 /// draws the edge and the broad one carries the elevation. Blur costs the peak
 /// opacity, so the number that matters is not the alpha written here but what
 /// lands on the surface underneath — which is what the app's palette test

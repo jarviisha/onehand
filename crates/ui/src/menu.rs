@@ -712,15 +712,10 @@ pub fn menu_below(
 }
 
 /// An action and the menu of its alternatives as one control: `main` and a
-/// caret half that opens `build`, joined edge to edge like the library's
-/// `ButtonGroup`, the inner corners square.
-///
-/// **Not the library's `ButtonGroup` or `DropdownButton`.** A group takes
-/// only buttons, so neither half can carry a menu; the split button builds
-/// its caret half itself, past [`crate::action`], with the arrow cursor and
-/// the library's size rather than the role's. So both halves come from the
-/// caller, through `action`, at their role's size and one variant, and only
-/// the joining and the menu are done here.
+/// caret half that opens `build`, joined edge to edge, the inner corners
+/// square. Both halves come from the caller, through [`crate::action`], at
+/// their role's size and one variant, and only the joining and the menu are
+/// done here.
 ///
 /// A caret standing apart beside its action reads as a second, unrelated
 /// button; this is the one way to offer one.

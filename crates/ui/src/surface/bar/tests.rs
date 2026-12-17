@@ -1,6 +1,6 @@
 //! The bar as presses and drags on a region move its scroll: each play ends
 //! where the library's bar ended it, taken while the two agreed. Then the
-//! figures the library's own tests hold: the thumb's place and its fade.
+//! figures the library's own tests held: the thumb's place and its fade.
 
 use super::{Axes, Element, Entrance, Handle, Mode, Showing, Thumb, wanted};
 use gpui::{

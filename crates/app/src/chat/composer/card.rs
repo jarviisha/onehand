@@ -33,9 +33,8 @@ impl Composer {
     /// The card: the field and the row of controls under it. What is staged
     /// to go with the text waits above the card, in the tray.
     ///
-    /// **An edged card with a lift**, as the library draws an input: the
-    /// field's edge says where typing goes, and the lift sets it off the
-    /// transcript it floats over. The caret alone shows focus.
+    /// **An edged card with a lift**: the field's edge says where typing goes,
+    /// and the lift sets it off the transcript it floats over. The caret alone shows focus.
     ///
     /// `waits`: the run driving this session waits at an approval, whose
     /// *Continue* is the view's primary while it does.
@@ -528,8 +527,8 @@ fn option_action(
         .max_w(OPTION_MAX_W)
         .flex_shrink_1()
         .min_w_0()
-        // Children and not the button's `label`, which the library boxes
-        // `flex_none`: against the cap it would push the caret past the clip,
+        // Children and not the button's `label`, which gpui-component 0.8.0
+        // boxed `flex_none`: against the cap it would push the caret past the clip,
         // so the words are named for a screen reader here.
         .accessibility_label(format!("Model: {label}"))
         .child(chip_text(label))

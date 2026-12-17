@@ -1,5 +1,5 @@
 //! A table in Markdown: its columns measured by their words, sharing the
-//! width as the library shares it, cut down to a floor and then clipped, or
+//! width as gpui-component 0.8.0 shared it, cut down to a floor and then clipped, or
 //! scrolled sideways when its style asks; its head filled, the caller's row
 //! under it.
 
@@ -368,7 +368,7 @@ impl Frame {
                 }
                 drawn = drawn.border_color(self.border).flex().flex_row();
                 if row_ix == 0 {
-                    // The head as the library's theme set it: its own fill
+                    // The head as gpui-component 0.8.0's theme set it: its own fill
                     // and the muted ink.
                     drawn = drawn.bg(self.table_head).text_color(self.muted);
                     if let Some(radius) = inset(corners.top_left) {

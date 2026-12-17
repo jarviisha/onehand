@@ -3,7 +3,7 @@
 //!
 //! The input handler and its UTF-16 seam start from GPUI's `examples/input.rs`
 //! (Copyright 2022 - 2025 Zed Industries, Inc., Apache-2.0), grown to the
-//! contracts the library's boxes kept.
+//! contracts gpui-component 0.8.0's boxes kept.
 
 mod code;
 pub(super) mod keys;

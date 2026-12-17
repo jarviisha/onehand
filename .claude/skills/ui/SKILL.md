@@ -38,7 +38,7 @@ and into the pull request; a rule you cannot name is one you have not read.
    corner and states against the contract, not only the code.
 2. **Reuse, in this order**: an `onehand_ui` builder or type, gpui's own elements, a builder of
    your own. A part that lacks a role gets the method in `crates/ui`, named for the role, never
-   a library knob. When a second place needs something drawn inline, lift it into a shared
+   a size knob. When a second place needs something drawn inline, lift it into a shared
    builder in that change (into `crates/ui` when a feature crate draws it too), give it a doc
    comment.
 3. **Pick the pattern** by what the content is ([`K-01`](../../../docs/ui-patterns.md#k-01-the-container-follows-the-contents-role)), in the least decorated container that
@@ -79,7 +79,7 @@ their builder.
 Each pair: the wrong line, then the right one.
 
 ```rust
-// No variant and no size: the library's default
+// No variant and no size: the builder's default
 action("run-check").label("Run check")
 action("run-check").secondary().short().label("Run check")
 // Refuses the press yet keeps the pointer, and never says why
@@ -118,7 +118,7 @@ app. It gets the diff (`git diff BASE...HEAD -- crates .claude docs DESIGN.md AG
 GLOSSARY.md`, BASE usually main), what the change is for, the rules it touches by id, and these
 risks, each to be checked in the source rather than taken on trust:
 
-- a layout under strain: how the library divides a shortfall, rounds a width or truncates text
+- a layout under strain: how a builder divides a shortfall, rounds a width or truncates text
   (in gpui's and taffy's source); any width where a part is cut early, overlaps or leaves its
   row; anything decided from an earlier frame;
 - a control that can now be cut or wrapped: whether its tooltip says its words whole ([`L-13`](../../../docs/ui-patterns.md#l-13-a-name-that-is-cut-is-said-whole-in-its-tooltip))

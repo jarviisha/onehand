@@ -641,7 +641,7 @@ impl RenderOnce for View {
                                     .inset_0()
                                     // Heard before the list: a wheel past an
                                     // edge goes no further, as the library's
-                                    // does, so the list does not draw the
+                                    // did, so the list does not draw the
                                     // document again for a scroll that
                                     // moves nothing.
                                     .on_scroll_wheel(move |event, window, cx| {

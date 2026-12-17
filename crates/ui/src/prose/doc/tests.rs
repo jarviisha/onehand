@@ -125,7 +125,7 @@ fn every_block_kind_is_read() {
 fn text_read_as_it_grows_equals_it_read_whole() {
     let streams = [
         // A reference or a note named before its definition streams in
-        // is read as words, as the library reads it: not held here.
+        // is read as words, as the library read it: not held here.
         SAMPLE
             .replace("[a ref][r]", "a ref")
             .replace("A note[^n].", "A note."),

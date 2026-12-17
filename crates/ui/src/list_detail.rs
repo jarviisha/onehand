@@ -149,7 +149,7 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Acti
         .label(list)
 }
 
-/// A page's trail, as the library's breadcrumb draws one: `back` (a
+/// A page's trail, as gpui-component 0.8.0's breadcrumb drew one: `back` (a
 /// [`crumb_link`]), then each of `steps` after a chevron, the steps muted but
 /// the last, which is the page itself. A step that runs long truncates; the
 /// way back never does.

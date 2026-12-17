@@ -30,7 +30,7 @@ gpui::actions!(
 /// The context a view of text takes, where its keys are bound.
 pub(crate) const VIEW_CONTEXT: &str = "Prose";
 /// The context round a window's root, where Copy is bound: shallower than
-/// the library's own, so its Copy is tried first while it still draws text.
+/// a box's, so a box's own Copy is tried first.
 pub(crate) const WINDOW_CONTEXT: &str = "Selection";
 
 /// A view's whole text as a selection of all of it copies it.

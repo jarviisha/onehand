@@ -1,7 +1,7 @@
-//! A vertical stepper, as the library's draws one: a dot per step, its
+//! A vertical stepper, as gpui-component 0.8.0 drew one: a dot per step, its
 //! number in it (a check once done), on a rail running from dot to dot, the
 //! step's own content beside it. The rows are the caller's, so a step can
-//! open, be picked or hold controls, which the library's stepper cannot.
+//! open, be picked or hold controls, which that stepper could not.
 
 use crate::Layout as _;
 use crate::Paint as _;

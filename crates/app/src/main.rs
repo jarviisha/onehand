@@ -72,7 +72,7 @@ fn main() {
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx: &mut App| {
-            // Must run before anything else touches gpui-component.
+            // Must run before the first window.
             onehand_ui::init(cx);
             cx.activate(true);
             shell::boot(cx);

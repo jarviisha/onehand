@@ -69,7 +69,7 @@ impl Render for Tip {
     /// then the key in the muted ink.
     #[expect(
         clippy::disallowed_methods,
-        reason = "a tooltip's words a step over chrome, as the library letters them"
+        reason = "a tooltip's words a step over chrome, as gpui-component 0.8.0 lettered them"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         use crate::Layout as _;
@@ -126,8 +126,8 @@ impl Render for Tip {
 /// pressed, as gpui's own tooltips do, a press of the pointer, and one of the
 /// window's dialogs or sheets coming or going ([`tooltip_guard`]).
 ///
-/// The library's tooltip is put away when its trigger reports the pointer
-/// left, and a trigger that stops being drawn reports nothing. A row's
+/// A tooltip put away only when its trigger reports the pointer left stays
+/// on when a trigger stops being drawn, which reports nothing. A row's
 /// actions are drawn only while the row is hovered, and a key pressed ends
 /// the hover (the window stops counting the pointer once the keyboard is
 /// used); a dialog closes by itself under a pointer resting on its button.
@@ -214,8 +214,8 @@ pub fn tooltip_guard(
 /// A native tooltip's builder (`div().tooltip(..)`), kept away while a press
 /// rests where it landed.
 ///
-/// The overlay above shows only the library's controls' tooltips; a `div`'s
-/// own is gpui's, which a press puts away only once it is showing. One still
+/// A `div`'s tooltip is gpui's, which a press puts away only once it is
+/// showing. One still
 /// waiting out its delay when the press lands shows after it, over whatever
 /// the press opened, and one put away is asked for again by the next tremble
 /// of the pointer. Its builder is the one thing of it this side can reach, so

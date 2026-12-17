@@ -1,6 +1,6 @@
 //! Splits as a frozen table holds them: panels, drags and resizes leave the
 //! sizes and the count of finished drags the library's splits left. Then
-//! what the library's own tests hold: a drag's sizes, a covered divider, a
+//! what the library's own tests held: a drag's sizes, a covered divider, a
 //! hugging handle's line on its box's edge.
 
 use super::{SplitState, edge_handle, h_resizable, split_panel, v_resizable};

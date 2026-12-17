@@ -1,7 +1,7 @@
 //! The app command registry, persisted overrides and the Settings editor.
 //!
 //! Contexts belong to commands, not user input. Rebinding replaces only this
-//! registry's actions, preserving the component library and terminal bindings.
+//! registry's actions, preserving `onehand_ui`'s and the terminal's bindings.
 
 use std::collections::BTreeMap;
 
@@ -335,7 +335,7 @@ pub fn init(cx: &mut App) {
         cx.update_global::<Shared, _>(|shared, _| shared.keymap.clear());
     }
     cx.set_global(LoadWarning(warning));
-    // Suppress the library's focus traversal only inside a PTY. These are
+    // Suppress `onehand_ui`'s focus traversal only inside a PTY. These are
     // routing rules, not editable commands, and are installed just once.
     cx.bind_keys(fixed_bindings());
     install(cx);
@@ -359,7 +359,7 @@ mod tests {
     use crate::shell::*;
     use gpui::{KeyContext, Keymap};
 
-    // What a field binds in its own context, as the library's field actions
+    // What a field binds in its own context, as `onehand_ui`'s field actions
     // are bound: a key a field holds, which the app's bindings must not take.
     gpui::actions!(keymap_test, [FieldKey]);
 

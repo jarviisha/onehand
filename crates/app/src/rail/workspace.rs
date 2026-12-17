@@ -65,8 +65,8 @@ pub(super) fn workspace_menu(
                 .when(listed.unreadable.is_some(), |entry| {
                     entry.aside("Cannot be read")
                 });
-            // The workspace already on screen keeps the library's own row, and so
-            // its cursor: it is checked and unpickable, and a pointer over it
+            // The workspace already on screen is a still row, with the arrow:
+            // it is checked and unpickable, and a pointer over it
             // would promise a press that is refused.
             menu = menu.item(
                 match is_current {

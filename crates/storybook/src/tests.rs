@@ -57,7 +57,7 @@ fn every_view_draws_in_both_palettes(cx: &mut TestAppContext) {
     }
 }
 
-/// The window opens in onehand's own palette, not the library's default: the
+/// The window opens in onehand's own palette, not `init`'s default: the
 /// palette after setup is the one choosing Light puts in force.
 #[gpui::test]
 fn the_palette_is_in_force_from_the_start(cx: &mut TestAppContext) {

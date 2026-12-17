@@ -49,9 +49,9 @@ const MONO_FALLBACKS: &[&str] = &[
 ///
 /// **A font family is a request, not a guarantee, and a missing one fails
 /// silently** — the text renders in whatever the fallback face is and nothing
-/// says why. That is not hypothetical: the component library's default mono
-/// family is one name per platform, and on Linux it is DejaVu Sans Mono, which
-/// plenty of distributions do not ship. Every diff, every command, every line
+/// says why. That is not hypothetical: the UI toolkit the app once drew with
+/// had one default mono family per platform, and on Linux it was DejaVu Sans
+/// Mono, which plenty of distributions do not ship. Every diff, every command, every line
 /// of terminal output then draws in the body face, and the code asking for
 /// mono looks correct while the screen says otherwise.
 ///

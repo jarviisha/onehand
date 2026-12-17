@@ -22,7 +22,7 @@ pub(crate) type CodeActions =
 
 /// A code block's room above and below its code.
 const CODE_BLOCK_PAD_Y: Pixels = px(14.);
-/// A code block's text size unless its style sets one: the library's.
+/// A code block's text size unless its style sets one: gpui-component 0.8.0's.
 const CODE_BLOCK_TEXT: Pixels = px(13.);
 /// A code block's line height, as a share of its size.
 const CODE_BLOCK_LINE: f32 = 1.6;

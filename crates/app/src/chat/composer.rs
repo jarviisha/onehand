@@ -8,16 +8,14 @@
 //!
 //! ## Why the popup is ours, and how the arrow keys reach it
 //!
-//! gpui-component's own completion menu lives *inside* the input, but the hook
-//! to reach it (`CompletionProvider`) is editor-only — an ordinary input or
-//! textarea has no language server and no field to reach one through. So the
-//! list here is this file's.
+//! A field in `onehand_ui` has no completion menu of its own, so the list here
+//! is this file's.
 //!
 //! That leaves `up`/`down`, which the input binds for the caret. A binding wins
 //! by the *depth* in the focus stack at which its predicate holds, and only
 //! then by being registered later; a predicate written `A > B` is scored at
 //! `B`'s depth, so `ChatComposer > Input` ties with the input's own `Input` and
-//! the tie goes to the app, which binds after the library. The card claims
+//! the tie goes to the app, which binds after `onehand_ui`. The card claims
 //! `ChatComposer` **only while a list is open**, so with nothing to walk the
 //! keys go back to moving the caret.
 //!

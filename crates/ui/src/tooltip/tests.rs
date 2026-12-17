@@ -1,4 +1,4 @@
-//! A tooltip's box against the library's, while both exist, and how a
+//! A tooltip's box at the room gpui-component 0.8.0's took, and how a
 //! tooltip on gpui's own `.tooltip()` comes and goes: shown after its delay,
 //! put away by a key, by a press until the pointer moves on, by its trigger
 //! leaving the frame, and by a dialog or sheet coming over it.

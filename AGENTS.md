@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`onehand` is a Rust desktop GUI (**GPUI** + gpui-component) that hosts AI coding agents: a left
+`onehand` is a Rust desktop GUI (**GPUI**) that hosts AI coding agents: a left
 **rail**, a central **agent pane** (a native chat), a right **Workbench** dock (editor, file tree,
 Markdown, Neovim, Issues, Plugins) and a bottom **terminal** dock. A *workspace* groups
 *projects*; each project runs *sessions*, and every session is an ACP agent
@@ -60,14 +60,14 @@ make clippy CLIPPY_EXTRA="-- -D warnings"  # what CI runs
 
 Each member's `src/lib.rs` header says what it holds; `Cargo.toml` lists them. Two seams to know:
 `crates/core` is GUI-free logic (models, drives, the workflow engine); `crates/ui` (`onehand_ui`)
-is what every crate draws with and the only door to gpui-component. Workbench modes are one crate
+is what every crate draws with, on GPUI alone. Workbench modes are one crate
 each, composed by hand in `crates/app/src/features.rs`; there is no plugin system ("Plugins" in the
 UI means Claude Code's plugins).
 
 ## Invariants
 
-Held whole by a check: core, io and host link no GUI (CI's `cargo tree` steps); only `crates/ui`
-names the component library (manifest guards); the app exposes only `assets` and `shell`; every
+Held whole by a check: core, io and host link no GUI (CI's `cargo tree` steps); no crate, dev or
+vendored, pulls the gpui-kit toolkit back (lock guard); the app exposes only `assets` and `shell`; every
 library warns on `unreachable_pub`; no file passes 1200 code lines (split around 1000).
 
 Held in part. The guards are source scans that see only the spelling they look for, so the rule
@@ -88,8 +88,8 @@ Held by no check, so by the author and review:
   another drive's model; the app matches on core's enums, never on the labels core shows. The
   standard is [docs/drives.md](docs/drives.md); what a front end still keeps is in
   [docs/known-gaps.md](docs/known-gaps.md).
-- **A method on an `onehand_ui` type names the role it plays**, never a library knob (`.small()`).
-  A builder lacking a role gets the method in `crates/ui`, never the library reached around it.
+- **A method on an `onehand_ui` type names the role it plays**, never a size knob (`.small()`).
+  A builder lacking a role gets the method in `crates/ui`, never a raw style reached around it.
 
 ## GPUI model
 
@@ -128,10 +128,10 @@ Reasons, and the gotchas of single areas, are in
 - **Dock panels track their own focus**: a panel's `render` calls `track_focus`.
 - **Closing a panel that holds focus kills the whole keymap.** Call `ChatPane::reclaim_focus`
   *before* the panel leaves the frame.
-- **Overlay layers** are copied into a window root when it is built: `onehand_ui::init` runs before
-  the first window, which is built through `onehand_ui::window_root`.
-- **"expected gpui::App, found App"** means a second gpui: `gpui` moves only with the `gpui-pre`
-  gpui-component pins, in `[workspace.dependencies]`.
+- **`onehand_ui::init` runs before the first window**: it binds the keys and installs the palette
+  every window's layers use; a window is built through `onehand_ui::window_root`.
+- **"expected gpui::App, found App"** means a second gpui: `gpui` and `gpui_platform` move together,
+  pinned once in `[workspace.dependencies]`.
 - **Telegram token** is never in `onehand.toml`: `$ONEHAND_TELEGRAM_TOKEN` or
   `<config_dir>/onehand/telegram.token` (0600), never shown back.
 

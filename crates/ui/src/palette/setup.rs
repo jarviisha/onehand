@@ -183,7 +183,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         transparent: "#00000000", "#00000000";
         // The band behind the code editor's line with the caret.
         code_active_line: "#171717", "#f5f5f5";
-        // Behind a Markdown table's head row, as the library drew it.
+        // Behind a Markdown table's head row, as gpui-component 0.8.0 drew it.
         table_head: "#1f1f1f66", "#fafafa";
         // The line round the window's content in a frame the app draws.
         frame_line: "#333333", "#cccccc";
@@ -195,7 +195,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
         danger_foreground: hsl(0., 72.2, 50.6), hsl(0., 0., 98.);
         // Behind a match find shows, not the current one: the selection's
-        // fill greyed to a tenth of its saturation, as the library drew it.
+        // fill greyed to a tenth of its saturation, as gpui-component 0.8.0 drew it.
         code_match: greyed(hex("#1c4dd84c"), 0.1), greyed(hex("#54a0fc4c"), 0.1);
         // The danger fill darkened a fifth by night, a tenth by day.
         danger_active: darken(hsl(0., 90.6, 70.8), 0.2), darken(hsl(0., 84.2, 60.2), 0.1);
@@ -346,7 +346,7 @@ mod tests {
     /// The floor for hue ink: status words and marks, a tint's words, a diff
     /// line's sign.
     ///
-    /// Under AA on purpose: the hues are the library's and are not lightened
+    /// Under AA on purpose: the hues are gpui-component 0.8.0's and are not lightened
     /// here. Held at this, so a hue that drops further shows.
     const HUE_INK: f32 = 2.7;
 
@@ -738,8 +738,8 @@ mod tests {
 
     /// A floating surface has to be told from the card it falls on: by its
     /// lift on the light palette, and on the dark one, whose surfaces are near
-    /// black and show no shadow, by its edge, which the library draws round
-    /// every floating surface.
+    /// black and show no shadow, by its edge, the 1px ring every floating
+    /// surface is drawn with.
     #[test]
     fn a_floating_surface_stands_off_what_it_floats_on() {
         fn under(surface: Hsla, alpha: f32) -> Hsla {

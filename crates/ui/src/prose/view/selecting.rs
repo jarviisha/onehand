@@ -207,7 +207,7 @@ fn a_drag_selects_across_paragraphs(cx: &mut TestAppContext) {
 
 /// A drag from one view into the next selects the first's words from the
 /// press on and the second's up to the release, a blank line between views
-/// as the library copies them; a drag back up selects the same words; one
+/// as the library copied them; a drag back up selects the same words; one
 /// let go below both reaches the second's end.
 #[gpui::test]
 fn a_drag_selects_across_views(cx: &mut TestAppContext) {
@@ -471,7 +471,7 @@ fn only_words_are_selectable(cx: &mut TestAppContext) {
 }
 
 /// A wheel past a scrolling view's top or bottom goes no further than the
-/// view, as the library's does; one that scrolls it goes on.
+/// view, as the library's did; one that scrolls it goes on.
 #[gpui::test]
 fn a_wheel_past_the_edge_goes_no_further(cx: &mut TestAppContext) {
     let text = paragraphs(40);

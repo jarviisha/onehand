@@ -1,6 +1,6 @@
 //! The radio or checkbox at the head of a choice row, drawn in ink.
 //!
-//! The library's radio rings its mark in the field's edge colour, which is
+//! gpui-component 0.8.0's radio ringed its mark in the field's edge colour, which is
 //! the selected step's own grey in the dark palette, so the mark vanished on
 //! the very row being hovered or taken. In the muted ink it shows on a row's
 //! rest, hover and selected fills alike, and in full ink once taken.

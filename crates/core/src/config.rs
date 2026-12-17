@@ -69,9 +69,9 @@ pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {
 /// switches to dark at sunset has to be able to say so once, and a machine
 /// whose owner wants dark regardless has to be able to override it.
 ///
-/// The look itself is the component library's — this only chooses which of its
-/// two palettes is loaded, so there is nothing here to keep in step with a
-/// colour written anywhere else.
+/// The look itself is the front end's — this only chooses which of its two
+/// palettes is loaded, so there is nothing here to keep in step with a colour
+/// written anywhere else.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Appearance {

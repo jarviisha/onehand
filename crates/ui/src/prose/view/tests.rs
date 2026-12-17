@@ -137,7 +137,7 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
     }
 }
 
-/// An item's mark as the library writes it: numbers at the top level or a
+/// An item's mark as the library wrote it: numbers at the top level or a
 /// list counting from zero, capitals one level down, small letters deeper,
 /// bullets stepping by depth and holding at the last.
 #[test]
