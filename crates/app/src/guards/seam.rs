@@ -1,18 +1,15 @@
 //! The workspace's shape: its members, the gpui-kit toolkit kept out of it,
-//! and the files that draw a row from its parts.
+//! the icons' licence shipped with the binary they are built into, and the
+//! files that draw a row from its parts.
 //!
 //! The app was ported off gpui-kit onto plain GPUI; these guards hold that the
 //! toolkit does not come back, neither in the resolved graph nor in a source.
 
 use super::{sources_under, ui_sources, workspace_root};
 
-/// The toolkit's crates, as the lock names them.
-const TOOLKIT: &[&str] = &[
-    "gpui-component",
-    "gpui-base",
-    "gpui-kit-assets",
-    "gpui-component-macros",
-];
+/// The toolkit's crates begin so, as the lock names them: `gpui-component`,
+/// `gpui-component-macros`, `gpui-base`, `gpui-kit-assets` and their kin.
+const TOOLKIT: &[&str] = &["gpui-component", "gpui-base", "gpui-kit"];
 
 /// The workspace members, as written in the root manifest.
 pub(super) fn members() -> Vec<String> {
@@ -30,13 +27,13 @@ pub(super) fn members() -> Vec<String> {
 /// The lines of code in `text` naming one of the toolkit's crates, comments
 /// left out.
 fn toolkit_lines(text: &str) -> Vec<String> {
-    const CRATES: &[&str] = &["gpui_component", "gpui_base", "gpui_kit_assets"];
+    const CRATES: &[&str] = &["gpui_component", "gpui_base", "gpui_kit"];
     text.lines()
         .map(str::trim)
         .filter(|line| !line.starts_with("//"))
         .filter(|line| {
             line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .any(|word| CRATES.contains(&word))
+                .any(|word| CRATES.iter().any(|name| word.starts_with(name)))
         })
         .map(str::to_string)
         .collect()
@@ -47,12 +44,14 @@ fn the_toolkit_scan_reads_code_not_comments() {
     let text = "use gpui_component::{Icon, Sizable};\n\
         // gpui_component's own icon, said in a comment\n\
         let a = ::gpui_base::h_resizable(id);\n\
-        let b = my_gpui_component_shim();\n";
+        let b = my_gpui_component_shim();\n\
+        use gpui_component_macros::IntoPlot;\n";
     assert_eq!(
         toolkit_lines(text),
         vec![
             "use gpui_component::{Icon, Sizable};".to_string(),
             "let a = ::gpui_base::h_resizable(id);".to_string(),
+            "use gpui_component_macros::IntoPlot;".to_string(),
         ]
     );
 }
@@ -69,11 +68,28 @@ fn no_toolkit_crate_is_in_the_lock() {
         .expect("packages")
         .iter()
         .filter_map(|p| p["name"].as_str())
-        .filter(|name| TOOLKIT.contains(name) || name.starts_with("gpui-kit"))
+        .filter(|name| TOOLKIT.iter().any(|toolkit| name.starts_with(toolkit)))
         .collect();
     assert!(
         found.is_empty(),
         "the toolkit is back in Cargo.lock: {found:?}"
+    );
+}
+
+/// The icons built into the binary are Lucide's, whose licence asks its
+/// notice go with every copy: the release archive carries it.
+#[test]
+fn the_release_carries_the_icons_licence() {
+    let release = std::fs::read_to_string(workspace_root().join(".github/workflows/release.yml"))
+        .expect("release workflow");
+    assert!(
+        workspace_root()
+            .join("assets/icons/licenses/LUCIDE.txt")
+            .is_file()
+    );
+    assert!(
+        release.contains("cp assets/icons/licenses/LUCIDE.txt"),
+        "the release archive no longer carries Lucide's licence"
     );
 }
 

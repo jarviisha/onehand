@@ -130,6 +130,8 @@ jobs:
           cp assets/onehand.svg "$name"/
           cp scripts/install-desktop.sh "$name"/
           cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name"/
+          mkdir "$name"/licenses
+          cp assets/icons/licenses/LUCIDE.txt "$name"/licenses/
           tar czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
           echo "ARCHIVE=$name.tar.gz" >> "$GITHUB_ENV"

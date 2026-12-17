@@ -31,7 +31,8 @@ network; every SVG is committed.
 ## Sources and licenses
 
 - [Lucide](https://github.com/lucide-icons/lucide), ISC. See
-  `licenses/LUCIDE.txt`, which travels with the binary.
+  `licenses/LUCIDE.txt`, which the release archive carries
+  beside the binary (`licenses/LUCIDE.txt`).
 
 Nothing here currently comes from
 [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0-1.0), but
