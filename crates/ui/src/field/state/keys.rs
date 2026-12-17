@@ -430,7 +430,9 @@ impl FieldState {
             moves.push((start, moved));
         }
         let Selection { range, reversed } = self.selection.clone();
-        self.edit(first..self.text.line_end(last), &block, Intent::Alone, cx);
+        let lines = first..self.text.line_end(last);
+        let changed = self.text.slice(lines.clone()) != block;
+        self.edit(lines, &block, Intent::Alone, cx);
         // A place moves with the lines up to its own; one inside the blanks
         // taken off its line goes to that line's start.
         let place = |at: usize| {
@@ -448,5 +450,9 @@ impl FieldState {
             range: place(range.start)..place(range.end),
             reversed,
         };
+        // Undone and done again, the block comes back selected.
+        if changed {
+            self.history.reselect_last(self.selection.clone());
+        }
     }
 }

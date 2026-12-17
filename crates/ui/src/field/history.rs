@@ -156,6 +156,14 @@ impl<S: Clone> History<S> {
         Some(after)
     }
 
+    /// The last step ends with `selection` in place of the one it was kept
+    /// with: an edit that places the selection after it is recorded.
+    pub(crate) fn reselect_last(&mut self, selection: S) {
+        if let Some(last) = self.undo.last_mut() {
+            last.after.1 = selection;
+        }
+    }
+
     /// Forget every step: the text was set from outside.
     pub(crate) fn clear(&mut self) {
         *self = Self::default();

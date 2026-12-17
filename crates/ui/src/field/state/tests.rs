@@ -408,6 +408,27 @@ fn tab_indents_in_an_area_that_does_not_grow(cx: &mut TestAppContext) {
     assert_eq!(rig.with(|field, _| field.selection.range.clone()), 0..2);
 }
 
+/// A block indented, undone and done again, comes back selected whole.
+#[gpui::test]
+fn a_block_indented_comes_back_selected_on_redo(cx: &mut TestAppContext) {
+    let mut rig = rig(
+        cx,
+        Mode::Area {
+            grow: None,
+            submit_on_enter: false,
+        },
+    );
+    rig.type_text("a\nb");
+    rig.with(|field, cx| field.select(0..3, cx));
+    rig.keys("tab");
+    let indented = rig.with(|field, _| field.selection.range.clone());
+    assert_eq!(rig.says(), "  a\n  b");
+    rig.keys("ctrl-z");
+    rig.keys("ctrl-y");
+    assert_eq!(rig.says(), "  a\n  b");
+    assert_eq!(rig.with(|field, _| field.selection.range.clone()), indented);
+}
+
 #[gpui::test]
 fn an_edit_mid_composition_is_a_step_of_its_own(cx: &mut TestAppContext) {
     let mut rig = rig(cx, AREA);
