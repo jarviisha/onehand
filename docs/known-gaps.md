@@ -26,15 +26,15 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 - **Some status words and the focus ring fall under WCAG AA.** Fixing them means new values for
   the palette's status hues and ring (`HUE_INK`).
-- **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings starts
-  off whatever the desktop asks.
+- ***Reduce motion* and the desktop share one flag.** On Linux the desktop's wish can hold motion
+  still while the switch shows Off; other platforms' wish is not read.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
   row.** The menus kept that look from the toolkit they were ported off.
-- **A long menu's scrollbar lies over the end of a row's fill**, for the same reason. A row's
+- **A long menu's scrollbar lies over the end of a row's fill**, kept the same way. A row's
   words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
   fill under the pointer or the keyboard runs on under the scrollbar.
-- **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's
-  first step). `row_menu_items` rows and the Issues menus say theirs on hover.
+- **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's first step);
+  `menu_refused` can. `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
   tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a

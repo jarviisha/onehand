@@ -321,7 +321,7 @@ fn the_pointer_on_a_submenus_row_opens_it_beside(cx: &mut TestAppContext) {
     assert_eq!(rig.heard(), ["x", "closed"]);
 }
 
-/// What a menu's rows are, for the layout oracle.
+/// What a menu's rows are, for the layout table.
 #[derive(Clone, Copy)]
 enum Line {
     Item(&'static str),
@@ -332,7 +332,7 @@ enum Line {
     Submenu(&'static str),
 }
 
-/// A row's content, the same in both menus.
+/// A row's content.
 fn content(name: &'static str) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::Div + 'static {
     move |_, _| row_box().child(div().debug_selector(move || name.into()).child(name))
 }

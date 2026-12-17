@@ -497,8 +497,8 @@ Code: `crates/ui/`
 
 - When: a button or a field is drawn.
 - Then: `action`; `text_input`, `search_input`, `text_area`. They set the pointer and the corner.
-- Checked by: type (`action` is a button's one constructor); lint (`cursor_pointer` banned
-  outside them); review for a field.
+- Checked by: lint (`cursor_pointer` banned outside them); review for a button drawn by hand
+  and for a field.
 
 #### C-03 A field is unchanged by focus
 
@@ -530,7 +530,7 @@ Code: `crates/ui/`
   ([`S-11`](docs/ui-patterns.md#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else)).
 - Unless: a switch or a field is `.locked(…)`; a menu row is `.still(…)`, or `menu_refused` with
   its reason.
-- Checked by: type (a button has no `disabled`).
+- Checked by: review (`Action` has no `disabled`; a control drawn by hand is not held).
 
 #### C-06 A ghost never starts a line alone
 
@@ -583,9 +583,8 @@ Code: `crates/ui/`
   a control never outweighs what it acts on. An icon alone is square at its row's height.
   `.tall()` is the ceiling; [`C-16`](docs/ui-patterns.md#c-16-each-role-takes-its-component-and-its-size) maps roles to components and sizes.
 - Unless: inside a fixed object smaller than a row of controls (an attachment's plate, a
-  thumbnail) an icon-only control takes `.xsmall()` and a caption `MICRO_TEXT`. Elsewhere
-  `.short()`, `.short_icon()` and the meta size are the floor, and a worded control never takes
-  `.xsmall()`.
+  thumbnail) an icon-only control takes `.on_plate()` and a caption `MICRO_TEXT`. Elsewhere
+  `.short()`, `.short_icon()` and the meta size are the floor; `.on_plate()` is for an icon alone.
 - Checked by: review; test `the_sizes_are_the_listed_ones` for `CONTROL_H` and `FIELD_H`.
 
 ## Icons

@@ -12,16 +12,15 @@
 /// the wrong one. This is here because nothing else said no -- the slot
 /// existed, compiled, and did nothing.
 #[test]
-fn no_dialog_names_itself_through_the_library_slot() {
+fn no_dialog_names_itself_through_a_title_slot() {
     // Assembled at run time so this test is not a match for itself.
     let slot = format!(".{}(", "title");
     for (file, text) in [("dialogs.rs", include_str!("../dialogs.rs"))] {
         for (n, line) in text.lines().enumerate() {
             assert!(
                 !line.contains(&slot),
-                "{file}:{}: names the dialog through the library's title \
-                 slot, which a triggered dialog drops on its way back open. \
-                 Put the name in the content instead.\n    {}",
+                "{file}:{}: names the dialog through a title slot. Put the \
+                 name in the content instead.\n    {}",
                 n + 1,
                 line.trim()
             );

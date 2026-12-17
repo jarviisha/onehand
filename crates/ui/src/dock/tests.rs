@@ -65,7 +65,7 @@ impl Render for Probe {
     }
 }
 
-/// What the shell asks of a dock, said once for both.
+/// What the shell asks of a dock.
 trait Api: Clone + 'static {
     fn make(chat: EntityId, window: &mut Window, cx: &mut App) -> Self;
     fn view(&self) -> AnyView;
@@ -381,7 +381,7 @@ fn as_frozen(cx: &mut TestAppContext, name: &str, play: impl Fn(&mut dyn Player)
     assert_eq!(drawn.len(), frozen.len(), "[{name}]");
 }
 
-/// A rig of either dock, as `play` drives it.
+/// A dock's rig, as `play` drives it.
 trait Player {
     fn seen(&mut self) -> Seen;
     fn act(&mut self, act: Act);

@@ -316,9 +316,12 @@ fn every_test_named_as_a_checker_exists() {
                 let head = format!("{name}::");
                 if is_fn_name
                     && !lints.contains(name)
-                    && !sources
-                        .iter()
-                        .any(|(_, s)| s.contains(&needle) || s.contains(&head))
+                    && !sources.iter().any(|(_, s)| {
+                        s.contains(&needle)
+                            || s.match_indices(&head).any(|(at, _)| {
+                                !s[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                            })
+                    })
                 {
                     missing.push(format!("{path}:{n}: `{name}`"));
                 }

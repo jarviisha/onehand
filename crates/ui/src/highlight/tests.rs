@@ -116,8 +116,8 @@ fn a_language_is_found_by_its_name_or_alias() {
     }
 }
 
-/// Each language's sample as the frozen table writes it, run by run on the
-/// dark page: the language, the run's bytes and its face.
+/// Each language's sample as a frozen table writes it, run by run: the
+/// language, the run's bytes and its face.
 fn drawn(syntax: &Syntax) -> Vec<String> {
     let mut lines = Vec::new();
     for (language, code) in SAMPLES {
@@ -133,19 +133,24 @@ fn drawn(syntax: &Syntax) -> Vec<String> {
     lines
 }
 
-/// Each language's sample is drawn run for run as the frozen table says.
-/// The table was the library's highlighter on the dark page, taken while
-/// the two agreed exactly; the light page only differs by the faces the
-/// palette's own table holds.
+/// Each language's sample is drawn run for run as the frozen tables say, on
+/// either page. The tables were the library's highlighter, taken while the
+/// two agreed exactly. The pages differ in more than faces: neighbouring runs
+/// of one look are joined, so where a run ends follows the palette.
 #[gpui::test]
 fn code_is_drawn_as_the_table_says(cx: &mut TestAppContext) {
-    let syntax = syntax(cx, Mode::Dark);
-    let drawn = drawn(&syntax);
-    let frozen: Vec<&str> = include_str!("frozen.txt").lines().collect();
-    for (at, (drawn, frozen)) in drawn.iter().zip(&frozen).enumerate() {
-        assert_eq!(drawn, frozen, "line {}", at + 1);
+    for (mode, table) in [
+        (Mode::Dark, include_str!("frozen.txt")),
+        (Mode::Light, include_str!("frozen_light.txt")),
+    ] {
+        let syntax = syntax(cx, mode);
+        let drawn = drawn(&syntax);
+        let frozen: Vec<&str> = table.lines().collect();
+        for (at, (drawn, frozen)) in drawn.iter().zip(&frozen).enumerate() {
+            assert_eq!(drawn, frozen, "{mode:?} line {}", at + 1);
+        }
+        assert_eq!(drawn.len(), frozen.len(), "{mode:?}");
     }
-    assert_eq!(drawn.len(), frozen.len());
 }
 
 /// A part of the text is drawn as the whole is, cut to that part: the rows

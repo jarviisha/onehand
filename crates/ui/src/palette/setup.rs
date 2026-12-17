@@ -435,12 +435,11 @@ mod tests {
     fn the_regions_stand_a_step_apart() {
         for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
             let p = installed(mode);
-            for (region, fill) in [("rail and gaps", p.sidebar), ("bars", p.sidebar)] {
-                assert!(
-                    contrast(fill, p.background) >= 1.04,
-                    "{name}: the {region} are the reading surface"
-                );
-            }
+            // The title bar stands on the rail's fill at its foot.
+            assert!(
+                contrast(p.sidebar, p.background) >= 1.04,
+                "{name}: the rail, gaps and bars are the reading surface"
+            );
         }
         let dark = installed(Mode::Dark);
         let black = gpui::hsla(0., 0., 0., 1.);
