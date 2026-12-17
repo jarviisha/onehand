@@ -332,3 +332,36 @@ fn the_view_widens_as_a_row_is_typed_and_narrows_when_it_goes(cx: &mut TestAppCo
     rig.redraw();
     assert_eq!(rig.read(|state| state.scroll.max_offset().x), px(0.));
 }
+
+/// Words taken off a row other than the widest leave the widest as it was
+/// measured; taken off the widest, or a line break taken, every row is
+/// looked at again.
+#[gpui::test]
+fn a_row_narrowed_keeps_the_widest_unless_it_was_the_widest(cx: &mut TestAppContext) {
+    let wide = format!("ab\ncd\n{}\nef", "x".repeat(80));
+    let mut rig = rig(cx, &wide);
+    // A width no row has: kept, it shows; looked at again, it goes.
+    let mark = |rig: &mut Rig| {
+        rig.read(|state| {
+            let code = state.code.as_ref().expect("code");
+            let kept = code.widest.get().expect("measured");
+            code.widest.set(Some(super::Widest {
+                width: px(5000.),
+                ..kept
+            }));
+        })
+    };
+    let far = |rig: &mut Rig| rig.read(|state| state.scroll.max_offset().x) > px(4000.);
+    mark(&mut rig);
+    rig.keys("ctrl-end backspace");
+    rig.redraw();
+    assert!(far(&mut rig), "a row not the widest narrowed");
+    rig.keys("up backspace");
+    rig.redraw();
+    assert!(!far(&mut rig), "the widest narrowed");
+    // Two short rows above the widest joined: it stands a row higher.
+    mark(&mut rig);
+    rig.keys("up home backspace");
+    rig.redraw();
+    assert!(!far(&mut rig), "a line break taken");
+}

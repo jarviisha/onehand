@@ -203,18 +203,23 @@ fn runs(
 }
 
 /// The widest row, by bytes as gpui-component 0.8.0 measured it: the text and size
-/// it was found for, its bytes and its shaped width.
+/// it was found for, the rows the text had, which row it is, its bytes and
+/// its shaped width.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Widest {
     stamp: u64,
     size: Pixels,
+    rows: usize,
+    row: usize,
     bytes: usize,
     width: Pixels,
 }
 
-/// The widest row's width, from `kept` where it still holds: the same text,
-/// or one a run of typing with no line break made from it, which can only
-/// widen the rows it touched. Any other change looks at every row.
+/// The widest row's width, from `kept` where it still holds: the same text;
+/// one a run of typing with no line break made from it, which can only
+/// widen the row it touched; or one with words taken off a row other than
+/// the widest, no line break among them, which leaves the widest as it was.
+/// Any other change looks at every row.
 fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window) -> Widest {
     let rows = Rows {
         text: text.clone(),
@@ -228,14 +233,19 @@ fn widest(kept: Option<Widest>, text: &Text, measure: &Measure, window: &Window)
     let found = |row: usize, bytes: usize| Widest {
         stamp: text.stamp(),
         size: measure.size,
+        rows: text.rows(),
+        row,
         bytes,
         width: rows.line(row).1.width(),
     };
     let typed = text.edit().and_then(|edit| {
         let kept = kept.filter(|kept| kept.stamp == edit.from && kept.size == measure.size)?;
         let inserted = edit.range.start..edit.range.start + edit.len;
-        (edit.range.is_empty() && !text.slice(inserted.clone()).contains('\n'))
-            .then_some((kept, text.row_of(inserted.start)))
+        let row = text.row_of(inserted.start);
+        let typed = edit.range.is_empty() && !text.slice(inserted).contains('\n');
+        // A line break taken off would leave one row fewer.
+        let taken = edit.len == 0 && kept.rows == text.rows() && row != kept.row;
+        (typed || taken).then_some((kept, row))
     });
     match (kept, typed) {
         (Some(kept), _) if kept.stamp == text.stamp() && kept.size == measure.size => kept,
