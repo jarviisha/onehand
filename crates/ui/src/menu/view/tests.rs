@@ -361,44 +361,6 @@ fn ours(lines: &'static [Line], scrolls: Option<Pixels>) -> Build {
     })
 }
 
-fn library(
-    lines: &'static [Line],
-    scrolls: Option<Pixels>,
-    max_w: Pixels,
-) -> impl Fn(
-    gpui_component::menu::PopupMenu,
-    &mut Window,
-    &mut Context<gpui_component::menu::PopupMenu>,
-) -> gpui_component::menu::PopupMenu
-+ 'static {
-    use gpui_component::menu::PopupMenuItem;
-    move |menu, window, cx| {
-        let mut menu = menu.max_w(max_w);
-        if let Some(h) = scrolls {
-            menu = menu.scrollable(true).max_h(h);
-        }
-        for line in lines {
-            menu = match *line {
-                Line::Item(n) => {
-                    menu.item(PopupMenuItem::element(content(n)).on_click(|_, _, _| {}))
-                }
-                Line::Still(n) => menu.item(PopupMenuItem::element(content(n)).disabled(true)),
-                Line::Checked(n) => menu.item(
-                    PopupMenuItem::element(content(n))
-                        .checked(true)
-                        .on_click(|_, _, _| {}),
-                ),
-                Line::Separator => menu.separator(),
-                Line::Heading(n) => menu.label(n),
-                Line::Submenu(n) => menu.submenu(n, window, cx, |m, _, _| {
-                    m.item(PopupMenuItem::element(content("inner")))
-                }),
-            };
-        }
-        menu
-    }
-}
-
 /// A menu drawn in place at a rem, measured.
 struct Measured(gpui::AnyView, Pixels);
 
@@ -414,53 +376,72 @@ impl Render for Measured {
     }
 }
 
-/// The bounds of the menu and of every named line, ours then the library's.
-fn both(
+/// The bounds of the menu and of every named line.
+fn drawn(
     cx: &mut TestAppContext,
     rem: f32,
     lines: &'static [Line],
     scrolls: Option<Pixels>,
     names: &[&'static str],
-) -> (Vec<Bounds<Pixels>>, Vec<Bounds<Pixels>>) {
+) -> Vec<Bounds<Pixels>> {
     cx.update(crate::init);
-    let mut out = Vec::new();
-    for library_side in [false, true] {
-        let (_, vcx) = cx.add_window_view(move |window, cx| {
-            window.set_rem_size(px(rem));
-            let view: gpui::AnyView = if library_side {
-                let max_w = Menu::new(window).max_w;
-                gpui_component::menu::PopupMenu::build(window, cx, library(lines, scrolls, max_w))
-                    .into()
-            } else {
-                super::build(&ours(lines, scrolls), window, cx).into()
-            };
-            Measured(view, px(rem))
-        });
-        vcx.simulate_resize(size(px(1000.), px(800.)));
-        vcx.run_until_parked();
-        let mut drawn = vec![vcx.debug_bounds("menu").expect("the menu")];
-        for name in names {
-            drawn.push(
-                vcx.debug_bounds(name)
-                    .unwrap_or_else(|| panic!("nothing drawn as {name}")),
-            );
-        }
-        out.push(drawn);
+    let (_, vcx) = cx.add_window_view(move |window, cx| {
+        window.set_rem_size(px(rem));
+        let view: gpui::AnyView = super::build(&ours(lines, scrolls), window, cx).into();
+        Measured(view, px(rem))
+    });
+    vcx.simulate_resize(size(px(1000.), px(800.)));
+    vcx.run_until_parked();
+    let mut drawn = vec![vcx.debug_bounds("menu").expect("the menu")];
+    for name in names {
+        drawn.push(
+            vcx.debug_bounds(name)
+                .unwrap_or_else(|| panic!("nothing drawn as {name}")),
+        );
     }
-    let library = out.pop().expect("two sides");
-    (out.pop().expect("two sides"), library)
+    drawn
 }
 
+/// Each case's menu and named lines as the library's menu laid them, taken
+/// while ours agreed within half a pixel: x, y, width and height.
+const LAID: &str = "\
+    plain at 16: 0.0,0.0,128.0,90.0 12.0,6.5,24.0,21.0 12.0,34.5,24.0,21.0 12.0,62.5,39.0,21.0
+    marked at 16: 0.0,0.0,128.0,62.0 28.0,6.5,24.0,21.0 28.0,34.5,24.0,21.0
+    parted at 16: 0.0,0.0,128.0,94.5 12.0,31.0,24.0,21.0 12.0,67.0,24.0,21.0
+    nested at 16: 0.0,0.0,128.0,90.0 12.0,6.5,24.0,21.0 12.0,62.5,24.0,21.0
+    scrolling at 16: 0.0,0.0,128.0,100.0 12.0,6.5,24.0,21.0 12.0,34.5,24.0,21.0
+    plain at 24: 0.0,0.0,192.0,112.5 14.0,6.0,36.0,31.5 14.0,40.5,36.0,31.5 14.0,75.0,59.0,31.5
+    marked at 24: 0.0,0.0,192.0,78.0 38.0,6.0,36.0,31.5 38.0,40.5,36.0,31.5
+    parted at 24: 0.0,0.0,192.0,126.0 14.0,43.0,36.0,31.5 14.0,88.5,36.0,31.5
+    nested at 24: 0.0,0.0,192.0,115.0 14.0,6.0,36.0,31.5 14.0,77.5,36.0,31.5
+    scrolling at 24: 0.0,0.0,192.0,100.0 14.0,6.0,36.0,31.5 14.0,40.5,36.0,31.5
+";
+
+/// `ours` is the frozen case's boxes, each side within half a pixel.
 #[track_caller]
-fn same(case: &str, ours: &[Bounds<Pixels>], library: &[Bounds<Pixels>]) {
-    for (i, (a, b)) in ours.iter().zip(library).enumerate() {
-        let near = |x: Pixels, y: Pixels| (f32::from(x) - f32::from(y)).abs() <= 0.5;
+fn same(case: &str, ours: &[Bounds<Pixels>]) {
+    let head = format!("{case}:");
+    let frozen = LAID
+        .lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix(&head))
+        .unwrap_or_else(|| panic!("no frozen line for {case}"));
+    let frozen: Vec<[f32; 4]> = frozen
+        .split_whitespace()
+        .map(|part| {
+            let n: Vec<f32> = part.split(',').map(|n| n.parse().unwrap()).collect();
+            [n[0], n[1], n[2], n[3]]
+        })
+        .collect();
+    assert_eq!(ours.len(), frozen.len(), "{case}");
+    for (i, (a, [x, y, w, h])) in ours.iter().zip(&frozen).enumerate() {
+        let near = |a: Pixels, b: f32| (a / px(1.) - b).abs() <= 0.5;
         assert!(
-            near(a.origin.x, b.origin.x)
-                && near(a.origin.y, b.origin.y)
-                && near(a.size.width, b.size.width)
-                && near(a.size.height, b.size.height),
-            "{case}, part {i}: ours {a:?}, the library's {b:?}"
+            near(a.origin.x, *x)
+                && near(a.origin.y, *y)
+                && near(a.size.width, *w)
+                && near(a.size.height, *h),
+            "{case}, part {i}: ours {a:?}, frozen {x},{y},{w},{h}"
         );
     }
 }
@@ -469,8 +450,7 @@ fn same(case: &str, ours: &[Bounds<Pixels>], library: &[Bounds<Pixels>]) {
 /// and a zoomed panel's: rows, a still row, the mark slot a check opens, a
 /// separator, a heading, a submenu's row, and a menu that scrolls.
 #[gpui::test]
-fn a_menu_is_laid_out_as_the_librarys(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+fn a_menu_is_laid_out_as_the_table_says(cx: &mut TestAppContext) {
     const PLAIN: &[Line] = &[Line::Item("one"), Line::Still("two"), Line::Item("three")];
     const MARKED: &[Line] = &[Line::Checked("one"), Line::Item("two")];
     const PARTED: &[Line] = &[
@@ -491,15 +471,15 @@ fn a_menu_is_laid_out_as_the_librarys(cx: &mut TestAppContext) {
         Line::Item("seven"),
     ];
     for rem in [16., 24.] {
-        let (a, b) = both(cx, rem, PLAIN, None, &["one", "two", "three"]);
-        same(&format!("plain at {rem}"), &a, &b);
-        let (a, b) = both(cx, rem, MARKED, None, &["one", "two"]);
-        same(&format!("marked at {rem}"), &a, &b);
-        let (a, b) = both(cx, rem, PARTED, None, &["one", "two"]);
-        same(&format!("parted at {rem}"), &a, &b);
-        let (a, b) = both(cx, rem, NESTED, None, &["one", "two"]);
-        same(&format!("nested at {rem}"), &a, &b);
-        let (a, b) = both(cx, rem, LONG, Some(px(100.)), &["one", "two"]);
-        same(&format!("scrolling at {rem}"), &a, &b);
+        let a = drawn(cx, rem, PLAIN, None, &["one", "two", "three"]);
+        same(&format!("plain at {rem}"), &a);
+        let a = drawn(cx, rem, MARKED, None, &["one", "two"]);
+        same(&format!("marked at {rem}"), &a);
+        let a = drawn(cx, rem, PARTED, None, &["one", "two"]);
+        same(&format!("parted at {rem}"), &a);
+        let a = drawn(cx, rem, NESTED, None, &["one", "two"]);
+        same(&format!("nested at {rem}"), &a);
+        let a = drawn(cx, rem, LONG, Some(px(100.)), &["one", "two"]);
+        same(&format!("scrolling at {rem}"), &a);
     }
 }
