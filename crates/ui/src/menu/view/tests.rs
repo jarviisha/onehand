@@ -1,4 +1,4 @@
-//! An open menu: laid out as the library's was, its keys, its presses, its
+//! An open menu: laid out as gpui-component's was, its keys, its presses, its
 //! going away and the keyboard given back, and its submenus.
 
 use super::super::{Build, Menu, MenuCx, menu_item, menu_label, menu_still, row_box};
@@ -161,7 +161,7 @@ fn up_from_nothing_goes_to_the_last_row_that_acts(cx: &mut TestAppContext) {
 }
 
 /// From nothing, Down goes to the first row whatever it is, as the
-/// library's did.
+/// gpui-component's did.
 #[gpui::test]
 fn down_from_nothing_goes_to_the_first_row_even_a_still_one(cx: &mut TestAppContext) {
     let mut rig = rig(cx, |menu, _, _, heard| {
@@ -424,7 +424,7 @@ fn drawn(
     drawn
 }
 
-/// Each case's menu and named lines as the library's menu laid them, taken
+/// Each case's menu and named lines as gpui-component's menu laid them, taken
 /// while ours agreed within half a pixel: x, y, width and height.
 const LAID: &str = "\
     plain at 16: 0.0,0.0,128.0,90.0 12.0,6.5,24.0,21.0 12.0,34.5,24.0,21.0 12.0,62.5,39.0,21.0
@@ -468,7 +468,7 @@ fn same(case: &str, ours: &[Bounds<Pixels>]) {
     }
 }
 
-/// Our menu lays its lines out where the library's did, at the app's rem
+/// Our menu lays its lines out where gpui-component's did, at the app's rem
 /// and a zoomed panel's: rows, a still row, the mark slot a check opens, a
 /// separator, a heading, a submenu's row, and a menu that scrolls.
 #[gpui::test]

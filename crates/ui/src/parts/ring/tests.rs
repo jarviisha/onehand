@@ -18,7 +18,7 @@ impl Render for Pair {
     }
 }
 
-/// The ring takes the room the library's small ring took, 12px square.
+/// The ring takes the room gpui-component's small ring took, 12px square.
 #[gpui::test]
 fn a_ring_takes_the_room_the_library_ring_took(cx: &mut TestAppContext) {
     cx.update(crate::init);
@@ -47,7 +47,7 @@ fn a_screen_reader_hears_the_ring_by_name_and_percent(cx: &mut TestAppContext) {
 }
 
 /// The move curve is gpui-component 0.8.0's `cubic-bezier(0.2, 0, 0, 1)`: at each
-/// tenth as the library's easing gave it, within 1e-3, and never falling.
+/// tenth as gpui-component's easing gave it, within 1e-3, and never falling.
 #[test]
 fn the_ring_eases_on_the_library_move_curve() {
     const MOVE: [f32; 11] = [

@@ -1,6 +1,6 @@
 //! The bar as presses and drags on a region move its scroll: each play ends
-//! where the library's bar ended it, taken while the two agreed. Then the
-//! figures the library's own tests held: the thumb's place and its fade.
+//! where gpui-component's bar ended it, taken while the two agreed. Then the
+//! figures gpui-component's own tests held: the thumb's place and its fade.
 
 use super::{Axes, Element, Entrance, Handle, Mode, Showing, Thumb, wanted};
 use gpui::{
@@ -320,7 +320,7 @@ fn a_press_on_a_box_over_the_strip_is_left_to_it(cx: &mut TestAppContext) {
 #[test]
 fn the_thumb_maps_what_scrolls_onto_its_track() {
     let thumb = Thumb::new(px(20.), px(96.), px(80.), px(160.), px(0.));
-    // The library's figures, with its inset and least length: 4 and 48.
+    // gpui-component's figures, with its inset and least length: 4 and 48.
     assert_eq!(thumb.length, px(40.));
     assert_eq!(thumb.travel, px(48.));
     assert_eq!(thumb.offset(px(20.) + px(4.) + px(48.), px(0.)), px(-80.));

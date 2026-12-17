@@ -45,7 +45,7 @@ fn appearance_picker(
 }
 
 /// The switch that holds still what moves on its own. App-wide, as the
-/// theme is: the window toolkit keeps one such flag for every window.
+/// theme is: `onehand_ui` keeps one such flag for every window.
 fn motion_toggle(shell: &Entity<Shell>, cx: &App) -> impl IntoElement + use<> {
     let shell = shell.clone();
     let on = shell.read(cx).reduce_motion(cx);

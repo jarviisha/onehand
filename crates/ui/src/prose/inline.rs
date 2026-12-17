@@ -1,5 +1,8 @@
 //! A run of Markdown's words drawn: its marks as runs of one shaped text,
 //! its links in the link ink, opened on a release over them.
+//!
+//! The classes a double press takes as one word are taken from
+//! gpui-component 0.8.0 (Apache-2.0, Longbridge).
 
 use super::doc::{Inline, Link, Mark};
 use gpui::{
@@ -214,8 +217,8 @@ pub(crate) fn marks(
 fn highlight(mark: &Mark, inks: &Inks) -> Highlight {
     let mut style = HighlightStyle::default();
     if mark.bold {
-        // Strong words take the heaviest weight there is, the title's, as the
-        // library sets them.
+        // Strong words take the heaviest weight there is, the title's, as
+        // gpui-component set them.
         style.font_weight = Some(crate::tokens::TITLE_WEIGHT);
     }
     if mark.italic {

@@ -294,7 +294,7 @@ fn bounds_of(
         .collect()
 }
 
-/// Each dialog stands where the library's stood: a question's width centred
+/// Each dialog stands where gpui-component's stood: a question's width centred
 /// a tenth down, a tall one held a margin inside, a narrow window's width,
 /// each stacked one a step lower. Taken while the two agreed exactly; each
 /// case is tall, stacked, narrow as its bits say, x, y, width and height.

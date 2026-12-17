@@ -8,6 +8,9 @@
 //! Its strip is [`tokens::SCROLLBAR_W`] wide; its thumb stands [`INSET`] in
 //! from the edge and from either end of its travel, at least [`MIN_THUMB`]
 //! long.
+//!
+//! Its timings and the thumb's arithmetic are adapted from gpui-component
+//! 0.8.0's scrollbar (Apache-2.0, Longbridge).
 
 use crate::Paint as _;
 use crate::tokens;

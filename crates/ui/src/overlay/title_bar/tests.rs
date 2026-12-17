@@ -58,7 +58,7 @@ fn laid(cx: &mut VisualTestContext) -> Vec<Option<Bounds<Pixels>>> {
         .collect()
 }
 
-/// The bar lays its parts where the library's bar laid them: the start
+/// The bar lays its parts where gpui-component's bar laid them: the start
 /// grown from the bar's inset, the middle and the end after it, each held
 /// to the bar's middle. Taken on Linux while the two agreed; another
 /// platform's own controls move them, so there only that they are laid.

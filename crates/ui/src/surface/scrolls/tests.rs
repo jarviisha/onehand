@@ -1,4 +1,4 @@
-//! A scrolling box on the library's own layouts, where the library's box
+//! A scrolling box on gpui-component's own layouts, where gpui-component's box
 //! left them: where it and what stands around it land, before and after a
 //! wheel, and whether a wheel at its end reaches what holds it.
 
@@ -187,7 +187,7 @@ fn line(case: Case, (boxes, outer): &Seen) -> String {
     format!("{case:?}: {} | {}", boxes.join(" "), n(*outer))
 }
 
-/// Each case's run as the library's scrolling box left it, taken while
+/// Each case's run as gpui-component's scrolling box left it, taken while
 /// ours agreed exactly.
 const SEEN: &str = "\
     AutoHeight: - - 0.0,100.0,200.0,10.0 | 0.0

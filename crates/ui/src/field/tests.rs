@@ -163,7 +163,7 @@ fn a_watched_box_is_released_when_dropped(cx: &mut TestAppContext) {
     );
 }
 
-/// A field takes the fill the library gave its own one-line field: the
+/// A field takes the fill gpui-component gave its own one-line field: the
 /// page on the light page, a thinned input fill on the dark one.
 #[gpui::test]
 fn a_field_fills_as_the_library_field(cx: &mut TestAppContext) {

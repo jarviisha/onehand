@@ -508,7 +508,7 @@ impl AskForm<'_> {
                 }
             })
             // **Only where the card itself holds the caret.** A choice row is a
-            // library `Button`, and a focused one already turns Enter into its
+            // `Button`, and a focused one already turns Enter into its
             // own click -- so answering here as well is two answers, which on a
             // multi-select is the choice toggled on and straight back off. The
             // row that has the caret settles itself; this is the walk's Enter,

@@ -205,7 +205,7 @@ mod switch {
         });
     }
 
-    /// A switch is a 28 by 16 track, the library's small switch's; the
+    /// A switch is a 28 by 16 track, gpui-component's small switch's; the
     /// thumb, 12 across, rests at the track's start off and its end on.
     #[gpui::test]
     fn a_switch_is_its_track_and_its_thumb_rests_at_an_end(cx: &mut TestAppContext) {

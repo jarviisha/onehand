@@ -51,7 +51,7 @@ fn installing_keeps_the_mode(cx: &mut TestAppContext) {
 
 /// Every name a query can capture is drawn in its frozen face, in both
 /// modes, a dotted name falling back to the name before its last dot. The
-/// table was the library's theme, taken while the two agreed exactly.
+/// table was gpui-component's theme, taken while the two agreed exactly.
 #[gpui::test]
 fn code_is_coloured_as_the_table_says(cx: &mut TestAppContext) {
     const NAMES: [&str; 41] = [

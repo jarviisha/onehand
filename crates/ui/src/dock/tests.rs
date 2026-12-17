@@ -1,7 +1,7 @@
 //! The dock as the app drives it: mounts, sizes, drags, zooms and clicks
 //! leave the three panels in the boxes a frozen table holds, the sizes read
 //! back, the layout changes heard and the panel focused. The table was the
-//! library's area, driven the same, while ours agreed with it.
+//! gpui-component's area, driven the same, while ours agreed with it.
 
 use super::{DockPanel, Side};
 use gpui::{
@@ -239,7 +239,7 @@ impl Seen {
 }
 
 /// The lines of the frozen table under `[name]`. The table was taken from
-/// our dock while the library's area, driven the same, agreed with it.
+/// our dock while gpui-component's area, driven the same, agreed with it.
 fn frozen(name: &str) -> Vec<&'static str> {
     let head = format!("[{name}]");
     include_str!("frozen.txt")
@@ -362,7 +362,7 @@ fn rig<D: Api>(cx: &mut TestAppContext) -> Rig<'_, D> {
     rig.draw();
     // As the shell does on every frame once the area is measured: until then
     // the conversation's slot has no size, and the two docks share the centre
-    // differently (the library's let the Workbench's slot grow).
+    // differently (gpui-component's let the Workbench's slot grow).
     rig.act(|dock, window, cx| dock.set_workbench_width(px(500.), window, cx));
     rig
 }
@@ -567,7 +567,7 @@ fn a_press_in_a_box_gap_focuses_its_panel_as_the_table_says(cx: &mut TestAppCont
 }
 
 /// The dock drawn again draws the conversation again, and every other panel
-/// from its last frame, as the library's area did.
+/// from its last frame, as gpui-component's area did.
 #[gpui::test]
 fn only_the_conversation_is_drawn_live(cx: &mut TestAppContext) {
     cx.update(crate::init);
@@ -590,7 +590,7 @@ fn only_the_conversation_is_drawn_live(cx: &mut TestAppContext) {
 
 /// A move with no button pressed is a release the dock never heard, as when
 /// its edge was not drawn at the time: the drag ends there, heard once, and
-/// later moves resize nothing. The library's area kept following.
+/// later moves resize nothing. gpui-component's area kept following.
 #[gpui::test]
 fn a_move_with_no_button_lets_go_of_the_dock_edge(cx: &mut TestAppContext) {
     cx.update(crate::init);
@@ -706,7 +706,7 @@ fn widths_through_a_rail_drag<D: Api>(cx: &mut TestAppContext) -> (Vec<Pixels>, 
 }
 
 /// Dragging the rail's divider moves only the conversation: the Workbench
-/// keeps the width the shell asks for on every frame. The library's area let
+/// keeps the width the shell asks for on every frame. gpui-component's area let
 /// the Workbench's slot take each change first, for a frame, and back.
 #[gpui::test]
 fn the_workbench_keeps_its_width_while_the_rail_is_dragged(cx: &mut TestAppContext) {

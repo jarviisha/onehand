@@ -99,7 +99,7 @@ fn every_icon_resolves_through_the_prefixed_path() {
 }
 
 /// The close mark is Lucide's `x`: both its strokes. The other marks are
-/// held as files of our own, which came byte for byte from the library's
+/// held as files of our own, which came byte for byte from gpui-component's
 /// bundle.
 #[test]
 fn the_close_mark_draws_both_strokes() {
@@ -121,7 +121,7 @@ mod glyph {
     struct Pairs;
 
     /// A way of sizing a glyph: its name, the way, and the side of the square
-    /// the library's icon took for it.
+    /// gpui-component's icon took for it.
     type Way = (&'static str, fn(crate::Glyph) -> crate::Glyph, f32);
 
     fn ways() -> Vec<Way> {
@@ -156,7 +156,7 @@ mod glyph {
         }
     }
 
-    /// A glyph stands as tall and as wide as the library's icon did, in each
+    /// A glyph stands as tall and as wide as gpui-component's icon did, in each
     /// way it is sized: as tall as its text, at a step, or at a set size.
     #[gpui::test]
     fn a_glyph_takes_the_room_the_library_icon_took(cx: &mut TestAppContext) {

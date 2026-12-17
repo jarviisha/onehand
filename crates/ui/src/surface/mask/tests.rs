@@ -1,4 +1,4 @@
-//! The mask on the library's own cases, where the library's mask left
+//! The mask on gpui-component's own cases, where gpui-component's mask left
 //! them: a box scrolling down inside a scrolling box, and inside a list.
 
 use super::Mask;

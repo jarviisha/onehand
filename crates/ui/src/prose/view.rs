@@ -640,7 +640,7 @@ impl RenderOnce for View {
                                     .absolute()
                                     .inset_0()
                                     // Heard before the list: a wheel past an
-                                    // edge goes no further, as the library's
+                                    // edge goes no further, as gpui-component's
                                     // did, so the list does not draw the
                                     // document again for a scroll that
                                     // moves nothing.

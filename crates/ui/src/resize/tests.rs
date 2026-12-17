@@ -1,6 +1,6 @@
 //! Splits as a frozen table holds them: panels, drags and resizes leave the
-//! sizes and the count of finished drags the library's splits left. Then
-//! what the library's own tests held: a drag's sizes, a covered divider, a
+//! sizes and the count of finished drags gpui-component's splits left. Then
+//! what gpui-component's own tests held: a drag's sizes, a covered divider, a
 //! hugging handle's line on its box's edge.
 
 use super::{SplitState, edge_handle, h_resizable, split_panel, v_resizable};
@@ -227,7 +227,7 @@ fn lines(case: Case, (steps, resized): &Trace) -> Vec<String> {
 }
 
 /// The lines of the frozen table under `[name]`. The table was the
-/// library's splits, driven the same, while ours agreed within 0.01px.
+/// gpui-component's splits, driven the same, while ours agreed within 0.01px.
 fn frozen(name: &str) -> Vec<&'static str> {
     let head = format!("[{name}]");
     include_str!("frozen.txt")
@@ -327,7 +327,7 @@ fn a_split_shares_a_new_length_out_as_the_table_says(cx: &mut TestAppContext) {
     }
 }
 
-/// The library's own figures: 150 and 250 measured, a drag of the divider to
+/// gpui-component's own figures: 150 and 250 measured, a drag of the divider to
 /// 220 leaves 220 and 180, and the drag is heard as finished once.
 #[gpui::test]
 fn dragging_the_divider_resizes_and_is_heard_once(cx: &mut TestAppContext) {

@@ -37,7 +37,7 @@ fn sideways() -> gpui::StyleRefinement {
     table
 }
 
-/// Marks take the palette's inks and the faces the library gave them: links in the link ink with an
+/// Marks take the palette's inks and the faces gpui-component gave them: links in the link ink with an
 /// underline at 0.4 of it, a reference's target looked up, strong words at
 /// the bold weight, code in the mono family on the accent fill unless the
 /// style gives its own.
@@ -137,7 +137,7 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
     }
 }
 
-/// An item's mark as the library wrote it: numbers at the top level or a
+/// An item's mark as gpui-component wrote it: numbers at the top level or a
 /// list counting from zero, capitals one level down, small letters deeper,
 /// bullets stepping by depth and holding at the last.
 #[test]
@@ -418,7 +418,7 @@ fn heights(
 }
 
 /// The lines of the frozen table under `[name]`. The table was taken from
-/// our view while the library's agreed with it exactly.
+/// our view while gpui-component's agreed with it exactly.
 fn frozen(name: &str) -> Vec<&'static str> {
     let head = format!("[{name}]");
     include_str!("frozen.txt")

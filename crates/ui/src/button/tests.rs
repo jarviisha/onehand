@@ -79,7 +79,7 @@ fn a_removing_action_words_take_the_danger_ink(cx: &mut gpui::TestAppContext) {
     });
 }
 
-/// Each variant's colours at every step agree with what the library's button
+/// Each variant's colours at every step agree with what gpui-component's button
 /// drew from the same palette, in both modes.
 mod looks {
     use super::super::look::{Colors, Step, Variant};
@@ -98,7 +98,7 @@ mod looks {
     }
 
     /// Every variant's fill, edge and ink at rest, hovered, pressed, chosen
-    /// and refusing, in both modes, as the library's buttons coloured them:
+    /// and refusing, in both modes, as gpui-component's buttons coloured them:
     /// taken while ours agreed within 2e-3 a channel.
     #[gpui::test]
     fn every_variant_takes_the_table_colours(cx: &mut TestAppContext) {
@@ -165,7 +165,7 @@ mod looks {
     }
 }
 
-/// A button takes the room the library's button took, at each size, with
+/// A button takes the room gpui-component's button took, at each size, with
 /// words and as an icon alone, as a frozen table holds it.
 mod room {
     use super::super::{Action, action};
@@ -214,7 +214,7 @@ mod room {
     }
 
     /// Width and height at each step, with words, alone, and as a link,
-    /// as the library's button took them.
+    /// as gpui-component's button took them.
     #[gpui::test]
     fn a_button_takes_the_table_room(cx: &mut TestAppContext) {
         cx.update(crate::init);

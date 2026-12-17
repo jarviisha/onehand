@@ -83,8 +83,8 @@ pub(crate) fn carry_settings(fx: Vec<Effect>, window: &mut Window, cx: &mut App)
             Effect::Show(Value::Appearance(choice)) => {
                 crate::shell::apply_appearance(choice, Some(&mut *window), cx)
             }
-            // The person's choice over the desktop's wish: the window
-            // toolkit's flag, which every part that moves reads.
+            // The person's choice over the desktop's wish: `onehand_ui`'s
+            // flag, which every part that moves reads.
             Effect::Show(Value::ReduceMotion(on)) => onehand_ui::choose_reduce_motion(on, cx),
             Effect::Show(value @ Value::Outside(_)) => {
                 onehand_core::control::link::shown(&mut crate::control::drive(), &value);
