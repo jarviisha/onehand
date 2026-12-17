@@ -1,5 +1,5 @@
-//! A scrolling box against the library's, while both exist, on the library's
-//! own layouts: where it and what stands around it land, before and after a
+//! A scrolling box on the library's own layouts, where the library's box
+//! left them: where it and what stands around it land, before and after a
 //! wheel, and whether a wheel at its end reaches what holds it.
 
 use crate::Layout as _;
@@ -10,20 +10,8 @@ use gpui::{
     Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Whose {
-    Ours,
-    Theirs,
-}
-
-fn scrolling(whose: Whose, d: gpui::Div) -> AnyElement {
-    match whose {
-        Whose::Ours => d.scroll_y_with_bar(),
-        Whose::Theirs => {
-            use gpui_component::scroll::ScrollableElement as _;
-            d.overflow_y_scrollbar().into_any_element()
-        }
-    }
+fn scrolling(d: gpui::Div) -> AnyElement {
+    d.scroll_y_with_bar()
 }
 
 fn row(selector: &'static str, height: f32) -> gpui::Div {
@@ -52,14 +40,12 @@ enum Case {
 }
 
 struct View {
-    whose: Whose,
     case: Case,
     outer: ScrollHandle,
 }
 
 impl Render for View {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let w = self.whose;
         match self.case {
             Case::AutoHeight => div()
                 .size_full()
@@ -70,7 +56,6 @@ impl Render for View {
                         .child(
                             div().v_flex().flex_1().overflow_hidden().child(
                                 div().flex_1().overflow_hidden().child(scrolling(
-                                    w,
                                     div()
                                         .v_flex()
                                         .size_full()
@@ -89,7 +74,6 @@ impl Render for View {
                 .child(
                     div().v_flex().flex_1().overflow_hidden().child(
                         div().flex_1().overflow_hidden().child(scrolling(
-                            w,
                             div()
                                 .v_flex()
                                 .size_full()
@@ -107,7 +91,6 @@ impl Render for View {
                 .h(px(100.))
                 .child(row("header", 20.))
                 .child(scrolling(
-                    w,
                     div()
                         .v_flex()
                         .flex_1()
@@ -120,7 +103,6 @@ impl Render for View {
                 .w(px(100.))
                 .h(px(100.))
                 .child(scrolling(
-                    w,
                     div()
                         .p(px(10.))
                         .child(row("last", 30.))
@@ -135,7 +117,6 @@ impl Render for View {
                 .track_scroll(&self.outer)
                 .child(
                     div().h(px(60.)).child(scrolling(
-                        w,
                         div()
                             .size_full()
                             .child(row("last", 50.))
@@ -168,11 +149,11 @@ fn wheel(cx: &mut VisualTestContext, dy: f32) {
 /// and where what holds the box has scrolled to.
 type Seen = (Vec<Option<Bounds<Pixels>>>, Pixels);
 
-fn seen(cx: &mut TestAppContext, whose: Whose, case: Case, wheels: &[f32]) -> Seen {
+fn seen(cx: &mut TestAppContext, case: Case, wheels: &[f32]) -> Seen {
     let outer = ScrollHandle::new();
     let (_, vcx) = cx.add_window_view({
         let outer = outer.clone();
-        move |_, _| View { whose, case, outer }
+        move |_, _| View { case, outer }
     });
     draw(vcx);
     let probe =
@@ -185,15 +166,48 @@ fn seen(cx: &mut TestAppContext, whose: Whose, case: Case, wheels: &[f32]) -> Se
     (all, outer.offset().y)
 }
 
+/// A run as the frozen table writes it: the case, each probe's box or `-`,
+/// and where what holds the box stands.
+fn line(case: Case, (boxes, outer): &Seen) -> String {
+    let n = |p: Pixels| format!("{:?}", p / px(1.));
+    let boxes: Vec<String> = boxes
+        .iter()
+        .map(|b| {
+            b.map_or("-".into(), |b| {
+                format!(
+                    "{},{},{},{}",
+                    n(b.origin.x),
+                    n(b.origin.y),
+                    n(b.size.width),
+                    n(b.size.height)
+                )
+            })
+        })
+        .collect();
+    format!("{case:?}: {} | {}", boxes.join(" "), n(*outer))
+}
+
+/// Each case's run as the library's scrolling box left it, taken while
+/// ours agreed exactly.
+const SEEN: &str = "\
+    AutoHeight: - - 0.0,100.0,200.0,10.0 | 0.0
+    MaxHeight: - 0.0,100.0,200.0,50.0 0.0,90.0,200.0,10.0 - 0.0,50.0,200.0,50.0 0.0,90.0,200.0,10.0 | 0.0
+    FlexItem: 0.0,0.0,100.0,20.0 0.0,20.0,100.0,50.0 0.0,80.0,100.0,20.0 0.0,0.0,100.0,20.0 0.0,-30.0,100.0,50.0 0.0,80.0,100.0,20.0 | 0.0
+    Padded: - 10.0,10.0,80.0,30.0 - - 10.0,-30.0,80.0,30.0 - | 0.0
+    Nested: - 0.0,0.0,100.0,50.0 - - 0.0,-40.0,100.0,50.0 - - 0.0,-140.0,100.0,50.0 - - 0.0,-140.0,100.0,50.0 - | 0.0
+";
+
+/// `case` run on our box, as the frozen table says.
 fn alike(cx: &mut TestAppContext, case: Case, wheels: &[f32]) -> Seen {
-    let ours = seen(cx, Whose::Ours, case, wheels);
-    let theirs = seen(cx, Whose::Theirs, case, wheels);
-    assert_eq!(ours, theirs, "{case:?}");
+    let ours = seen(cx, case, wheels);
+    let head = format!("{case:?}:");
+    let frozen = SEEN.lines().map(str::trim).find(|l| l.starts_with(&head));
+    assert_eq!(Some(line(case, &ours).as_str()), frozen);
     ours
 }
 
 #[gpui::test]
-fn it_lays_out_and_scrolls_as_the_librarys_does(cx: &mut TestAppContext) {
+fn it_lays_out_and_scrolls_as_the_table_says(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let (auto, _) = alike(cx, Case::AutoHeight, &[]);
     assert_eq!(auto[2].unwrap().top(), px(100.), "grown to its content");

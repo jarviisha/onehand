@@ -1,6 +1,6 @@
-//! The bar against the library's, while both exist: the same presses and
-//! drags on the same region move the scroll alike. Then the figures the
-//! library's own tests hold: the thumb's place and its fade.
+//! The bar as presses and drags on a region move its scroll: each play ends
+//! where the library's bar ended it, taken while the two agreed. Then the
+//! figures the library's own tests hold: the thumb's place and its fade.
 
 use super::{Axes, Element, Entrance, Handle, Mode, Showing, Thumb, wanted};
 use gpui::{
@@ -8,7 +8,6 @@ use gpui::{
     ParentElement as _, Pixels, Point, Render, Size, Styled as _, TestAppContext, TouchDragEvent,
     TouchPhase, VisualTestContext, Window, div, point, px, size,
 };
-use gpui_component::scroll::{Scrollbar, ScrollbarAxis, ScrollbarHandle, ScrollbarMode};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -54,35 +53,7 @@ impl Handle for Probe {
     }
 }
 
-impl ScrollbarHandle for Probe {
-    fn viewport_bounds(&self) -> Bounds<Pixels> {
-        Handle::viewport(self)
-    }
-    fn offset(&self) -> Point<Pixels> {
-        self.offset.get()
-    }
-    fn set_offset(&self, offset: Point<Pixels>) {
-        self.offset.set(offset)
-    }
-    fn content_size(&self) -> Size<Pixels> {
-        self.content
-    }
-    fn start_drag(&self) {
-        self.starts.set(self.starts.get() + 1)
-    }
-    fn end_drag(&self) {
-        self.ends.set(self.ends.get() + 1)
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Whose {
-    Ours,
-    Theirs,
-}
-
 struct Harness {
-    whose: Whose,
     probe: Probe,
     axes: Axes,
     always: bool,
@@ -92,28 +63,14 @@ struct Harness {
 
 impl Render for Harness {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let bar = match self.whose {
-            Whose::Ours => Element {
-                id: "bar".into(),
-                handle: Rc::new(self.probe.clone()),
-                axes: self.axes,
-                always: self.always,
-                rest: crate::tokens::SCROLLBAR_THUMB,
-                active: crate::tokens::SCROLLBAR_THUMB_ACTIVE,
-                over_layout: false,
-            }
-            .into_any_element(),
-            Whose::Theirs => Scrollbar::new(&self.probe)
-                .axis(match self.axes {
-                    Axes::Vertical => ScrollbarAxis::Vertical,
-                    Axes::Horizontal => ScrollbarAxis::Horizontal,
-                    Axes::Both => ScrollbarAxis::Both,
-                })
-                .mode(match self.always {
-                    true => ScrollbarMode::Always,
-                    false => ScrollbarMode::Hover,
-                })
-                .into_any_element(),
+        let bar = Element {
+            id: "bar".into(),
+            handle: Rc::new(self.probe.clone()),
+            axes: self.axes,
+            always: self.always,
+            rest: crate::tokens::SCROLLBAR_THUMB,
+            active: crate::tokens::SCROLLBAR_THUMB_ACTIVE,
+            over_layout: false,
         };
         div()
             .relative()
@@ -133,7 +90,6 @@ impl Render for Harness {
 
 fn open(
     cx: &mut TestAppContext,
-    whose: Whose,
     content: Size<Pixels>,
     axes: Axes,
     always: bool,
@@ -143,7 +99,6 @@ fn open(
     let (_, cx) = cx.add_window_view({
         let probe = probe.clone();
         move |_, _| Harness {
-            whose,
             probe,
             axes,
             always,
@@ -165,20 +120,18 @@ fn outcome(p: &Probe) -> Outcome {
     (p.offset.get(), p.starts.get(), p.ends.get())
 }
 
-/// `play` on both bars, each in a window of its own, and what each leaves.
-fn both(
+/// `play` on the bar in a window of its own, and what it leaves.
+fn played(
     cx: &mut TestAppContext,
     content: Size<Pixels>,
     axes: Axes,
     always: bool,
     cover: Option<Bounds<Pixels>>,
     play: impl Fn(&mut VisualTestContext),
-) -> [Outcome; 2] {
-    [Whose::Ours, Whose::Theirs].map(|whose| {
-        let (vcx, probe) = open(cx, whose, content, axes, always, cover);
-        play(vcx);
-        outcome(&probe)
-    })
+) -> Outcome {
+    let (vcx, probe) = open(cx, content, axes, always, cover);
+    play(vcx);
+    outcome(&probe)
 }
 
 fn click(cx: &mut VisualTestContext, at: Point<Pixels>) {
@@ -206,34 +159,46 @@ const TALL: Size<Pixels> = size(px(100.), px(500.));
 const WIDE: Size<Pixels> = size(px(500.), px(100.));
 
 #[gpui::test]
-fn a_press_on_the_track_brings_the_thumb_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_press_on_the_track_brings_the_thumb(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, None, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, true, None, |cx| {
         click(cx, point(px(95.), px(80.)))
     });
     assert!(ours.0.y < px(0.) && ours.0.x == px(0.), "{ours:?}");
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (point(px(0.), px(-400.)), 0, 0));
 
-    let [ours, theirs] = both(cx, WIDE, Axes::Horizontal, true, None, |cx| {
+    let ours = played(cx, WIDE, Axes::Horizontal, true, None, |cx| {
         click(cx, point(px(80.), px(95.)))
     });
     assert!(ours.0.x < px(0.) && ours.0.y == px(0.), "{ours:?}");
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (point(px(-400.), px(0.)), 0, 0));
 }
 
 #[gpui::test]
-fn a_thumb_drags_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_thumb_drags(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    for (from, to) in [
-        (point(px(95.), px(20.)), point(px(95.), px(70.))),
-        (point(px(95.), px(20.)), point(px(95.), px(99.))),
-        (point(px(95.), px(20.)), point(px(95.), px(-40.))),
+    for (from, to, want) in [
+        (
+            point(px(95.), px(20.)),
+            point(px(95.), px(70.)),
+            (point(px(0.), px(-384.6154)), 1, 1),
+        ),
+        (
+            point(px(95.), px(20.)),
+            point(px(95.), px(99.)),
+            (point(px(0.), px(-400.)), 1, 1),
+        ),
+        (
+            point(px(95.), px(20.)),
+            point(px(95.), px(-40.)),
+            (point(px(0.), px(0.)), 1, 1),
+        ),
     ] {
-        let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, None, |cx| {
+        let ours = played(cx, TALL, Axes::Vertical, true, None, |cx| {
             drag(cx, from, to)
         });
         assert_eq!((ours.1, ours.2), (1, 1), "one drag begun and ended");
-        assert_eq!(ours, theirs, "{from:?} to {to:?}");
+        assert_eq!(ours, want, "{from:?} to {to:?}");
     }
 }
 
@@ -262,92 +227,86 @@ fn touch(cx: &mut VisualTestContext, from: Point<Pixels>, through: &[Point<Pixel
 }
 
 #[gpui::test]
-fn a_finger_drags_the_thumb_as_the_librarys_does(cx: &mut TestAppContext) {
+fn a_finger_drags_the_thumb(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let from = point(px(95.), px(20.));
     let through = [point(px(95.), px(45.)), point(px(95.), px(70.))];
     for lift in [true, false] {
-        let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, None, |cx| {
+        let ours = played(cx, TALL, Axes::Vertical, true, None, |cx| {
             touch(cx, from, &through, lift)
         });
         assert!(ours.0.y < px(0.), "{ours:?}");
         assert_eq!((ours.1, ours.2), (1, 1), "one drag begun and ended");
-        assert_eq!(ours, theirs, "lift {lift}");
+        assert_eq!(ours, (point(px(0.), px(-384.6154)), 1, 1), "lift {lift}");
     }
 
     // Hidden, or off the thumb, the finger is left to scroll the region.
     for (always, from) in [(false, from), (true, point(px(95.), px(80.)))] {
-        let [ours, theirs] = both(cx, TALL, Axes::Vertical, always, None, |cx| {
+        let ours = played(cx, TALL, Axes::Vertical, always, None, |cx| {
             touch(cx, from, &through, true)
         });
         assert_eq!(ours, (Point::default(), 0, 0));
-        assert_eq!(ours, theirs);
     }
 }
 
 #[gpui::test]
-fn both_ways_the_bottom_bar_stops_short_of_the_side_one_as_the_librarys_does(
-    cx: &mut TestAppContext,
-) {
+fn both_ways_the_bottom_bar_stops_short_of_the_side_one(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let content = size(px(500.), px(500.));
-    let [ours, theirs] = both(cx, content, Axes::Both, true, None, |cx| {
+    let ours = played(cx, content, Axes::Both, true, None, |cx| {
         click(cx, point(px(80.), px(95.)));
         click(cx, point(px(95.), px(60.)));
     });
     assert!(ours.0.x < px(0.) && ours.0.y < px(0.), "{ours:?}");
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (point(px(-400.), px(-276.9231)), 0, 0));
 }
 
 #[gpui::test]
 fn with_nothing_to_scroll_it_takes_no_press(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let [ours, theirs] = both(cx, size(px(100.), px(100.)), Axes::Both, true, None, |cx| {
+    let ours = played(cx, size(px(100.), px(100.)), Axes::Both, true, None, |cx| {
         click(cx, point(px(95.), px(80.)))
     });
     assert_eq!(ours, (Point::default(), 0, 0));
-    assert_eq!(ours, theirs);
 }
 
 #[gpui::test]
 fn hidden_it_takes_no_press_and_the_pointer_on_its_strip_shows_it(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, false, None, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, false, None, |cx| {
         click(cx, point(px(95.), px(80.)));
         drag(cx, point(px(95.), px(20.)), point(px(95.), px(70.)));
     });
     assert_eq!(ours, (Point::default(), 0, 0));
-    assert_eq!(ours, theirs);
 
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, false, None, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, false, None, |cx| {
         hover(cx, point(px(95.), px(50.)));
         click(cx, point(px(95.), px(80.)));
     });
     assert!(ours.0.y < px(0.), "{ours:?}");
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (point(px(0.), px(-400.)), 0, 0));
 }
 
 #[gpui::test]
 fn a_press_on_a_box_over_the_strip_is_left_to_it(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let cover = Some(Bounds::new(point(px(50.), px(60.)), size(px(50.), px(40.))));
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, cover, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, true, cover, |cx| {
         click(cx, point(px(95.), px(80.)))
     });
     assert_eq!(ours, (Point::default(), 0, 0));
-    assert_eq!(ours, theirs);
 
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, true, cover, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, true, cover, |cx| {
         click(cx, point(px(95.), px(50.)))
     });
     assert!(
         ours.0.y < px(0.),
         "the strip left uncovered still takes a press"
     );
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (point(px(0.), px(-200.)), 0, 0));
 
     let hover_cover = Some(Bounds::new(point(px(50.), px(0.)), size(px(50.), px(50.))));
-    let [ours, theirs] = both(cx, TALL, Axes::Vertical, false, hover_cover, |cx| {
+    let ours = played(cx, TALL, Axes::Vertical, false, hover_cover, |cx| {
         hover(cx, point(px(95.), px(20.)));
         click(cx, point(px(95.), px(80.)));
     });
@@ -356,7 +315,6 @@ fn a_press_on_a_box_over_the_strip_is_left_to_it(cx: &mut TestAppContext) {
         (Point::default(), 0, 0),
         "hovering the box shows no bar"
     );
-    assert_eq!(ours, theirs);
 }
 
 #[test]
