@@ -347,6 +347,9 @@ fn fixed_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("escape", CancelShortcut, Some("ShortcutEditor > Input")),
         KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
         KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
+        // A selection standing elsewhere in the window must not take a
+        // PTY's interrupt for a Copy.
+        KeyBinding::new("ctrl-c", gpui::NoAction, Some("Terminal")),
     ]
 }
 
@@ -689,6 +692,23 @@ mod tests {
                 &["Shell", "ChatComposerCard", "ChatComposer", "Input"]
             ),
             Some(CompletionAccept.name().into())
+        );
+    }
+
+    /// Ctrl+C in a grid reaches the PTY though a selection round the window
+    /// binds it to Copy; elsewhere the selection keeps it.
+    #[test]
+    fn a_terminal_keeps_ctrl_c_from_the_windows_selection() {
+        let mut bindings = vec![KeyBinding::new("ctrl-c", FieldKey, Some("Selection"))];
+        bindings.extend(fixed_bindings());
+        let map = Keymap::new(bindings);
+        assert_eq!(
+            action_at(&map, "ctrl-c", &["Selection", "Shell", "Terminal"]),
+            None
+        );
+        assert_eq!(
+            action_at(&map, "ctrl-c", &["Selection", "Shell"]),
+            Some(FieldKey.name().into())
         );
     }
 
