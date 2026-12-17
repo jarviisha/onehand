@@ -10,8 +10,15 @@ impl FieldState {
     /// The offset under `at`, as last drawn; the start before any drawing.
     pub(super) fn offset_at(&self, at: Point<Pixels>) -> usize {
         let at = self.laid.as_ref().map_or(0, |laid| laid.index_for(at));
-        // An area draws a `\r` as a blank, which a point past it lands after.
-        self.text.outside_crlf(at)
+        self.landed(at)
+    }
+
+    /// An offset read off the last drawing, onto the text as it is now: the
+    /// text may have changed since, and an offset may fall inside a
+    /// character. An area draws a `\r` as a blank, which a point past it
+    /// lands after.
+    fn landed(&self, at: usize) -> usize {
+        self.text.outside_crlf(self.text.clip(at))
     }
 
     pub(crate) fn press(
@@ -96,7 +103,7 @@ impl FieldState {
         let x = *self.column.get_or_insert(head.x);
         let line_height = laid.line_height();
         let target = point(x, head.y + line_height * (rows as f32 + 0.5));
-        let at = self.text.outside_crlf(laid.index_for(target));
+        let at = self.landed(laid.index_for(target));
         let landed = laid.point_for(at);
         (landed.y != head.y).then_some(at)
     }

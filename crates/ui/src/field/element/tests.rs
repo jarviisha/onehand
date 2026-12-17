@@ -398,3 +398,27 @@ fn a_hidden_box_answers_an_input_method_before_it_is_drawn_again(cx: &mut TestAp
     rig.cx.run_until_parked();
     assert!(mark(&mut rig, "ab").is_some(), "no panic, a place");
 }
+
+/// A press read off a drawing older than the text lands on a character's
+/// edge inside the text, never within a character.
+#[gpui::test]
+fn a_press_on_an_old_drawing_lands_on_a_characters_edge(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, Mode::Line, 400., "aaaa");
+    let at = rig.point_for(2);
+    let field = rig.field.clone();
+    let caret = rig.cx.update(|window, cx| {
+        field.update(cx, |field, cx| {
+            field.set_value("ế", cx);
+            let down = MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::none(),
+                click_count: 1,
+                first_mouse: false,
+            };
+            field.press(&down, window, cx);
+            field.cursor()
+        })
+    });
+    assert!("ế".is_char_boundary(caret), "caret at {caret}");
+}
