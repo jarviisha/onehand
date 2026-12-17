@@ -29,12 +29,15 @@ struct Page {
     /// Wheels that reached past a view to the box round it.
     wheeled: Arc<AtomicUsize>,
     opened: Arc<AtomicUsize>,
+    /// The view no longer drawn, its text kept alive.
+    hidden: Rc<std::cell::Cell<Option<usize>>>,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let opened = self.opened.clone();
         let wheeled = self.wheeled.clone();
+        let hidden = self.hidden.get();
         div()
             .w(px(360.))
             .child(
@@ -45,32 +48,38 @@ impl Render for Page {
                         crate::selection::hold_off(window, cx)
                     }),
             )
-            .children(self.views.iter().enumerate().map(|(ix, prose)| {
-                let read = prose.read(cx);
-                let opened = opened.clone();
-                let mut view = View::new(read.doc.clone(), read.error.clone());
-                if self.scrolled == Some(ix) {
-                    view = view.scrollable(read.scroll.clone());
-                }
-                let view = view
-                    .participant(prose, cx)
-                    .on_link(Arc::new(move |_, _, _, _| {
-                        opened.fetch_add(1, Ordering::SeqCst);
-                    }));
-                let mut drawn = div()
-                    .debug_selector(move || format!("view-{ix}"))
-                    .child(view);
-                if self.scrolled == Some(ix) {
-                    let wheeled = wheeled.clone();
-                    drawn = drawn.h(SCROLLED_BOX).on_scroll_wheel(move |_, _, _| {
-                        wheeled.fetch_add(1, Ordering::SeqCst);
-                    });
-                }
-                match self.aside == Some(ix) {
-                    true => drawn.in_selection_scope(SelectionScope::new()),
-                    false => drawn.into_any_element(),
-                }
-            }))
+            .children(
+                self.views
+                    .iter()
+                    .enumerate()
+                    .filter(move |(ix, _)| hidden != Some(*ix))
+                    .map(|(ix, prose)| {
+                        let read = prose.read(cx);
+                        let opened = opened.clone();
+                        let mut view = View::new(read.doc.clone(), read.error.clone());
+                        if self.scrolled == Some(ix) {
+                            view = view.scrollable(read.scroll.clone());
+                        }
+                        let view =
+                            view.participant(prose, cx)
+                                .on_link(Arc::new(move |_, _, _, _| {
+                                    opened.fetch_add(1, Ordering::SeqCst);
+                                }));
+                        let mut drawn = div()
+                            .debug_selector(move || format!("view-{ix}"))
+                            .child(view);
+                        if self.scrolled == Some(ix) {
+                            let wheeled = wheeled.clone();
+                            drawn = drawn.h(SCROLLED_BOX).on_scroll_wheel(move |_, _, _| {
+                                wheeled.fetch_add(1, Ordering::SeqCst);
+                            });
+                        }
+                        match self.aside == Some(ix) {
+                            true => drawn.in_selection_scope(SelectionScope::new()),
+                            false => drawn.into_any_element(),
+                        }
+                    }),
+            )
     }
 }
 
@@ -79,6 +88,7 @@ struct Rig<'a> {
     opened: Arc<AtomicUsize>,
     wheeled: Arc<AtomicUsize>,
     views: Vec<Entity<Prose>>,
+    hidden: Rc<std::cell::Cell<Option<usize>>>,
 }
 
 /// A scrolling view's box is this tall.
@@ -97,10 +107,16 @@ fn rig_with<'a>(
     cx.update(crate::init);
     let opened = Arc::new(AtomicUsize::new(0));
     let wheeled = Arc::new(AtomicUsize::new(0));
+    let hidden: Rc<std::cell::Cell<Option<usize>>> = Rc::default();
     let texts: Vec<String> = texts.iter().map(|text| text.to_string()).collect();
     let made = Rc::new(RefCell::new(Vec::new()));
     let window = crate::add_root_window(cx, {
-        let (opened, made, wheeled) = (opened.clone(), made.clone(), wheeled.clone());
+        let (opened, made, wheeled, hidden) = (
+            opened.clone(),
+            made.clone(),
+            wheeled.clone(),
+            hidden.clone(),
+        );
         move |_, cx| {
             let views: Vec<_> = texts
                 .iter()
@@ -113,6 +129,7 @@ fn rig_with<'a>(
                 scrolled,
                 wheeled,
                 opened,
+                hidden,
             })
         }
     });
@@ -124,6 +141,7 @@ fn rig_with<'a>(
         opened,
         wheeled,
         views,
+        hidden,
     }
 }
 
@@ -215,6 +233,27 @@ fn a_drag_selects_inside_the_drawn_frame(cx: &mut TestAppContext) {
     let from = on_first_line(view, px(60.));
     rig.drag(from, point(view.left() + px(60.), view.bottom() - px(6.)));
     assert!(rig.picked().contains("gamma\ndelta"), "{:?}", rig.picked());
+}
+
+/// A view no longer drawn, its text still alive, takes no end: a drag from
+/// where it stood ends in the views drawn.
+#[gpui::test]
+fn a_view_no_longer_drawn_takes_no_end(cx: &mut TestAppContext) {
+    let mut rig = rig(&["shown words here\n", "gone words there\n"], None, cx);
+    let (one, two) = (rig.bounds("view-0"), rig.bounds("view-1"));
+    rig.hidden.set(Some(1));
+    rig.cx.update(|window, _| window.refresh());
+    rig.cx.run_until_parked();
+    rig.drag(on_first_line(two, px(80.)), on_first_line(one, px(40.)));
+    let gone = rig.views[1].entity_id();
+    let ends = rig
+        .cx
+        .update(|window, cx| crate::selection::window::ends_in(window, cx));
+    assert!(
+        !ends.is_empty() && !ends.contains(&gone),
+        "an end in the view gone"
+    );
+    assert!(!rig.picked().contains("gone"), "{:?}", rig.picked());
 }
 
 /// A drag from one view into the next selects the first's words from the
@@ -661,4 +700,63 @@ fn a_closed_window_keeps_no_selection(cx: &mut TestAppContext) {
     rig.cx.update(|window, _| window.remove_window());
     rig.cx.run_until_parked();
     assert_eq!(held(&rig.cx.cx), 0);
+}
+
+/// A view of text drawn on its own, kept from frame to frame as a dock
+/// panel is.
+struct Held(Entity<Prose>);
+
+impl Render for Held {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let read = self.0.read(cx);
+        div()
+            .debug_selector(|| "held-view".into())
+            .child(View::new(read.doc.clone(), read.error.clone()).participant(&self.0, cx))
+    }
+}
+
+/// A page round a view it draws cached.
+struct Holding(Entity<Held>);
+
+impl Render for Holding {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w(px(360.))
+            .h(px(200.))
+            .child(gpui::AnyView::from(self.0.clone()).cached(gpui::StyleRefinement::default()))
+    }
+}
+
+/// A view kept from an earlier frame, not painted again, still takes a drag.
+#[gpui::test]
+fn a_view_kept_from_an_earlier_frame_takes_a_drag(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let window = crate::add_root_window(cx, |_, cx| {
+        let prose = cx.new(|cx| Prose::new("kept words here\n", cx));
+        // As `use_keyed_state` does: the text's change draws its holder again.
+        let held = cx.new(|cx| {
+            cx.observe(&prose, |_, _, cx| cx.notify()).detach();
+            Held(prose)
+        });
+        cx.new(|_| Holding(held))
+    });
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
+    cx.run_until_parked();
+    let view = cx.debug_bounds("held-view").expect("drawn");
+    // A move, then a frame with the view kept: it paints nothing anew.
+    cx.simulate_mouse_move(view.center(), None, Modifiers::none());
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (from, to) = (on_first_line(view, px(5.)), on_first_line(view, px(60.)));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert!(
+        picked_in(cx).contains("kept"),
+        "{:?} in {view:?}",
+        picked_in(cx)
+    );
 }

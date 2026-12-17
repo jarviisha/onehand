@@ -10,7 +10,10 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, Style, Window, WindowId,
 };
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 mod scroll;
 
@@ -107,6 +110,11 @@ struct Selection {
     sequence: Vec<EntityId>,
     /// The view painted last in this frame.
     last_painted: Option<EntityId>,
+    /// The views drawn at the last press or move, or painted since: only
+    /// these take an end. A view kept from an earlier frame (a cached
+    /// panel) hears the event though it does not paint; one no longer drawn
+    /// does neither.
+    drawn: HashSet<EntityId>,
     /// The scopes being drawn, the innermost last.
     scopes: Vec<SelectionScope>,
     active: SelectionScope,
@@ -161,7 +169,10 @@ impl Selection {
     /// first painted), else the nearest view whose top is above it, else the
     /// topmost.
     fn end_at(&self, point: Point<Pixels>, window: &Window) -> Option<End> {
-        let views = self.views.iter().filter(|(id, _)| self.live(id).is_some());
+        let views = self
+            .views
+            .iter()
+            .filter(|(id, _)| self.drawn.contains(id) && self.live(id).is_some());
         let hit = views
             .clone()
             .filter(|(_, view)| view.hitbox.is_hovered(window))
@@ -433,6 +444,19 @@ pub(crate) fn forget_closed(cx: &mut App) {
 }
 
 /// The windows holding a selection's state.
+/// The views the selection's two ends fell in.
+#[cfg(test)]
+pub(crate) fn ends_in(window: &Window, cx: &App) -> Vec<EntityId> {
+    read(window, cx, |selection| {
+        [selection.anchor, selection.cursor]
+            .into_iter()
+            .flatten()
+            .map(|end| end.view)
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 #[cfg(test)]
 pub(crate) fn windows_held(cx: &App) -> usize {
     cx.try_global::<Selections>()
@@ -557,6 +581,7 @@ impl Element for Layer {
             if phase.capture() {
                 // Any left press clears, even one a part holds off.
                 let had = with(window, cx, |selection| {
+                    selection.drawn.clear();
                     selection.held_off = false;
                     selection.clear()
                 });
@@ -597,7 +622,12 @@ impl Element for Layer {
             }
         });
         window.on_mouse_event(|event: &MouseMoveEvent, phase, window, cx| {
-            if !phase.bubble() || cx.has_active_drag() {
+            if phase.capture() {
+                // Painted first, heard first: the views drawn mark themselves after.
+                with(window, cx, |selection| selection.drawn.clear());
+                return;
+            }
+            if cx.has_active_drag() {
                 return;
             }
             let moved = with(window, cx, |selection| {
@@ -814,6 +844,7 @@ impl<E: Element> Element for Participant<E> {
         // Its place in the order is taken before its words paint, so they
         // read it.
         let ended = with(window, cx, |selection| {
+            selection.drawn.insert(view);
             selection.place(view);
             let scope = selection.scopes.last().copied().unwrap_or_default();
             selection.painting = Some(Painting {
@@ -862,6 +893,15 @@ impl<E: Element> Element for Participant<E> {
         if ended {
             redraw(window, cx);
         }
+        // Replayed with a view kept from an earlier frame, so it marks a
+        // view drawn though it does not paint again.
+        let mark = move |phase: gpui::DispatchPhase, window: &mut Window, cx: &mut App| {
+            if phase.capture() {
+                with(window, cx, |selection| selection.drawn.insert(view));
+            }
+        };
+        window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| mark(phase, window, cx));
+        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| mark(phase, window, cx));
         self.child
             .paint(id, inspector, bounds, layout, prepainted, window, cx);
         with(window, cx, |selection| {
