@@ -137,28 +137,13 @@ impl Render for Tip {
 /// control counts as hovered again once the press is over, or once the menu
 /// it opened has settled, and asks for the same tooltip anew, which then
 /// stood over the menu. So a tooltip asked for while the pointer rests where
-/// it was pressed is put away as it shows. The library's tooltips live in
-/// one overlay per window, kept as each is made.
+/// it was pressed is put away as it shows.
 ///
 /// A [`Tip`] stands on gpui's own tooltip, which goes when its trigger stops
 /// being drawn or a press lands, but not when a dialog comes over a pointer
 /// resting still: each tip made is kept too, and draws nothing once put
 /// away, till the pointer leaves its trigger and a fresh one is asked for.
 pub fn put_tooltips_away(cx: &mut gpui::App) {
-    cx.observe_new(|_: &mut gpui_base::TooltipOverlay, _, cx| {
-        let overlay = cx.weak_entity();
-        cx.default_global::<Overlays>().overlays.push(overlay);
-        cx.observe_self(|overlay, cx| {
-            if cx
-                .try_global::<Overlays>()
-                .is_some_and(|o| o.pressed.is_some())
-            {
-                overlay.hide(cx);
-            }
-        })
-        .detach();
-    })
-    .detach();
     cx.intercept_keystrokes(|_, _, cx| hide_tooltips(cx))
         .detach();
 }
@@ -167,12 +152,10 @@ pub fn put_tooltips_away(cx: &mut gpui::App) {
 /// show again: past a hand's tremble, short of reaching another control.
 const PRESS_SLOP: gpui::Pixels = gpui::px(2.);
 
-/// Every window's tooltip overlay, the tips standing, whether each window
-/// last drew a dialog or sheet, and where the pointer was pressed while it
-/// has not moved away.
+/// The tips standing, whether each window last drew a dialog or sheet, and
+/// where the pointer was pressed while it has not moved away.
 #[derive(Default)]
 struct Overlays {
-    overlays: Vec<gpui::WeakEntity<gpui_base::TooltipOverlay>>,
     tips: Vec<gpui::WeakEntity<Tip>>,
     layered: std::collections::HashMap<gpui::WindowId, bool>,
     pressed: Option<gpui::Point<gpui::Pixels>>,
@@ -181,12 +164,6 @@ struct Overlays {
 impl gpui::Global for Overlays {}
 
 fn hide_tooltips(cx: &mut gpui::App) {
-    let overlays = std::mem::take(&mut cx.default_global::<Overlays>().overlays);
-    let live = overlays
-        .into_iter()
-        .filter(|overlay| overlay.update(cx, |o, cx| o.hide(cx)).is_ok())
-        .collect();
-    cx.default_global::<Overlays>().overlays = live;
     for tip in std::mem::take(&mut cx.default_global::<Overlays>().tips) {
         _ = tip.update(cx, |tip, cx| {
             tip.away = true;

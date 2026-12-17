@@ -49,6 +49,7 @@ fn measured(
 
 #[gpui::test]
 fn a_tip_takes_the_librarys_room(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     use gpui_component::tooltip::Tooltip;
     cx.update(crate::init);
     cx.update(|cx| cx.bind_keys([KeyBinding::new("ctrl-o", Open, Some("Tips"))]));

@@ -67,8 +67,6 @@ pub(crate) struct PopoverState {
     open: bool,
     changed: Option<Changed>,
     _dismissed: Option<Subscription>,
-    /// Held while open: the library's own field steps aside for an open box.
-    _deferred: Option<gpui_base::DeferredPopover>,
 }
 
 impl PopoverState {
@@ -79,7 +77,6 @@ impl PopoverState {
             open: false,
             changed: None,
             _dismissed: None,
-            _deferred: None,
         }
     }
 
@@ -102,7 +99,6 @@ impl PopoverState {
             self.before = window.focused(cx);
         }
         self.open = open;
-        self._deferred = open.then(|| gpui_base::GlobalState::register_deferred_popover(cx));
         if open {
             self.focus.focus(window, cx);
             // Weak: the subscription is held here.

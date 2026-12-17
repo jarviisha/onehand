@@ -73,6 +73,7 @@ fn laid(cx: &mut VisualTestContext) -> Vec<Option<Bounds<Pixels>>> {
 
 #[gpui::test]
 fn the_bar_lays_its_parts_as_the_librarys(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     let ours = laid(open(cx, || Ours));
     let theirs = laid(open(cx, || Theirs));
     assert!(ours.iter().all(Option::is_some), "{ours:?}");
@@ -163,6 +164,7 @@ fn the_fill_blends_the_page_into_its_top() {
 
 #[gpui::test]
 fn the_controls_take_the_librarys_colours(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(crate::init);
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
         cx.update(|cx| {

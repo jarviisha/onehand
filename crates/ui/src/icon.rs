@@ -22,8 +22,8 @@
 //! split by *how big a glyph is drawn*, which is a rule, rather than by which
 //! glyph it is, which would be taste.
 //!
-//! Icons are served under an `onehand/` prefix. The bare `icons/…` paths stay
-//! the UI library's, which its own components still reach for.
+//! Icons are served under an `onehand/` prefix; a path outside it serves
+//! nothing.
 
 use gpui::{
     AnyElement, App, Hsla, IntoElement, Radians, Rems, RenderOnce, SharedString, StyleRefinement,
@@ -34,8 +34,7 @@ mod assets;
 
 pub use assets::Assets;
 
-/// Path prefix for onehand's own assets inside the merged [`Assets`]
-/// source. Must not collide with the library's set at `icons/`.
+/// Path prefix for onehand's own assets inside [`Assets`].
 pub(crate) const PREFIX: &str = "onehand/icons/";
 
 macro_rules! icons {
@@ -381,7 +380,9 @@ impl From<Icon> for Glyph {
     }
 }
 
-/// A glyph handed to one of the library's own parts, which takes its icon.
+/// A glyph handed to one of the library's own parts, for a test that draws
+/// both side by side.
+#[cfg(test)]
 impl From<Glyph> for gpui_component::Icon {
     fn from(glyph: Glyph) -> Self {
         use gpui_component::Sizable as _;

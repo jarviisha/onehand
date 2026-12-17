@@ -315,6 +315,7 @@ fn bounds_of(
 /// each stacked one a step lower.
 #[gpui::test]
 fn a_dialog_stands_where_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(init);
     cx.update(|cx| cx.set_reduce_motion(true));
     for case in 0..8 {

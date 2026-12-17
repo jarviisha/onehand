@@ -206,6 +206,7 @@ mod looks {
 
     #[gpui::test]
     fn every_variant_takes_the_library_buttons_colours(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         cx.update(|cx| {
             crate::init(cx);
             for mode in [Mode::Dark, Mode::Light] {
@@ -328,6 +329,7 @@ mod room {
 
     #[gpui::test]
     fn a_button_takes_the_library_buttons_room(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         cx.update(crate::init);
         for step in [Step::XSmall, Step::Small, Step::Medium] {
             for (words, link) in [(true, false), (false, false), (true, true)] {

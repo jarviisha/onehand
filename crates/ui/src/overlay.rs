@@ -1,5 +1,5 @@
 //! What opens over a window: dialogs, alerts, sheets and toasts, the root
-//! every window is drawn under, and the library set up before the first.
+//! every window is drawn under, and the parts set up before the first.
 //!
 //! The layers sit beside the window's view, not inside it: the root mounts
 //! them, so every window is built through [`window_root`], after [`init`].
@@ -34,19 +34,17 @@ pub use toasts::Toast;
 
 pub use dialog::{DialogActions, DialogSize, dialog_actions};
 
-/// Set the library up: its theme, its key bindings, its layers, and the
-/// palette in the library's own families, light, until the app installs its
-/// fonts and chooses a mode. Runs once, before the first window.
+/// Set the parts up: their key bindings, the desktop's wish for less motion,
+/// and the palette in the system's families, light, until the app installs
+/// its fonts and chooses a mode. Runs once, before the first window.
 pub fn init(cx: &mut App) {
-    gpui_component::init(cx);
-    // After the library's, so a box's keys win where both bind one.
     crate::field::bind_keys(cx);
     layer::bind_keys(cx);
     crate::menu::bind_keys(cx);
     root::bind_keys(cx);
     crate::selection::register(cx);
-    let theme = gpui_component::Theme::global(cx);
-    let (ui, mono) = (theme.font_family.clone(), theme.mono_font_family.clone());
+    crate::motion::follow(cx);
+    let (ui, mono) = crate::fonts::system(cx);
     crate::install(&ui, &mono, cx);
     crate::set_mode(crate::Mode::Light, None, cx);
 }

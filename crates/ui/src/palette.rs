@@ -3,11 +3,11 @@
 //! a switch of mode shows on the next frame everywhere.
 //!
 //! The values are written once, in [`setup`], and kept in onehand's own
-//! global; the mode is chosen with [`set_mode`]. The component library's theme
-//! is written from them, one way, for the parts the library still draws.
+//! global; the mode is chosen with [`set_mode`].
 
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
-use gpui_component::{Theme, ThemeMode};
+#[cfg(test)]
+use gpui_component::Theme;
 
 mod mix;
 mod setup;
@@ -229,35 +229,39 @@ pub enum Mode {
 impl Mode {
     /// The mode the desktop's appearance asks for.
     pub fn of_appearance(appearance: WindowAppearance) -> Self {
-        match ThemeMode::from(appearance) {
-            ThemeMode::Light => Self::Light,
-            ThemeMode::Dark => Self::Dark,
+        match appearance {
+            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::Dark,
+            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::Light,
         }
     }
 }
 
 /// Draw everything in `mode`, refreshing `window` when there is one.
 ///
-/// Choosing a mode applies a whole config, so a family written over the
-/// theme before this call is gone after it: put it back with
-/// [`set_mono_family`].
+/// Choosing a mode puts that mode's whole palette in force, as [`install`]
+/// kept it, so a family written over the palette before this call is gone
+/// after it: put it back with [`set_mono_family`].
 pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
     let now = setup::kept(mode, cx);
     cx.global_mut::<Palettes>().now = now;
-    let mode = match mode {
-        Mode::Light => ThemeMode::Light,
-        Mode::Dark => ThemeMode::Dark,
-    };
-    Theme::change(mode, window, cx);
+    #[cfg(test)]
+    setup::follow_in_library(mode, cx);
+    if let Some(window) = window {
+        window.refresh();
+    }
+    cx.refresh_windows();
 }
 
 /// The monospace family every part sets machine text in, rendered Markdown's
-/// code included: written through the theme's update, which hands it on to
-/// the layer under the library, where Markdown reads its family.
+/// code included.
 pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
     let family = family.into();
     cx.global_mut::<Palettes>().now.mono_font_family = family.clone();
-    Theme::update(cx, |theme| theme.mono_font_family = family);
+    #[cfg(test)]
+    if cx.has_global::<Theme>() {
+        Theme::update(cx, |theme| theme.mono_font_family = family);
+    }
+    cx.refresh_windows();
 }
 
 #[cfg(test)]

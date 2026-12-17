@@ -31,6 +31,7 @@ mod lead_row;
 mod lines;
 mod list_detail;
 mod menu;
+mod motion;
 mod named_row;
 mod notice;
 mod overlay;

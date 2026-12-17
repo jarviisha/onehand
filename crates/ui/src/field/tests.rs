@@ -167,6 +167,7 @@ fn a_watched_box_is_released_when_dropped(cx: &mut TestAppContext) {
 /// field, in both modes, while the two still sit side by side.
 #[gpui::test]
 fn a_field_fills_as_the_library_field(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     use gpui_component::ActiveTheme as _;
     cx.update(|cx| {
         crate::init(cx);

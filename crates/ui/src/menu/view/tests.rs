@@ -470,6 +470,7 @@ fn same(case: &str, ours: &[Bounds<Pixels>], library: &[Bounds<Pixels>]) {
 /// separator, a heading, a submenu's row, and a menu that scrolls.
 #[gpui::test]
 fn a_menu_is_laid_out_as_the_librarys(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     const PLAIN: &[Line] = &[Line::Item("one"), Line::Still("two"), Line::Item("three")];
     const MARKED: &[Line] = &[Line::Checked("one"), Line::Item("two")];
     const PARTED: &[Line] = &[

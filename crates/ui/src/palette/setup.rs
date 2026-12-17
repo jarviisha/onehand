@@ -1,15 +1,11 @@
-//! The palette's values: onehand's own, in both modes, and the one-way
-//! adapter that writes them into the component library's theme for the parts
-//! the library still draws.
+//! The palette's values: onehand's own, in both modes. A test that holds a
+//! part against the component library's drawing writes them into the
+//! library's theme too.
 //!
 //! ## Where every value comes from
 //!
 //! [`own`] is the one place a slot of the [`Palette`] is written, in both
-//! modes. [`install`] keeps the two palettes in onehand's own global and lays
-//! them over the library's two shipped configs, so a library part and the
-//! app's own parts read one palette. What only a library part draws (its
-//! scrollbar, its zebra rows) is written in [`library`] and
-//! leaves with the library. The steps no slot holds (the composer's lift, a
+//! modes. [`install`] keeps the two palettes in onehand's own global. The steps no slot holds (the composer's lift, a
 //! well on a floating card, a hue tempered for ink, the chosen row's fill) are
 //! derived from the slots, here or in `onehand_ui`, never written as values of
 //! their own. The terminal's sixteen colours are not the palette's: they stay
@@ -26,26 +22,19 @@
 use super::{Mix as _, Paint as _};
 use super::{Mode, Palette, Palettes, Syntax};
 use gpui::{App, Hsla, SharedString};
+#[cfg(test)]
 use gpui_component::{Theme, ThemeConfigColors, ThemeRegistry};
+#[cfg(test)]
 use std::rc::Rc;
 
-/// Keep onehand's two palettes, set in `ui_family` and `mono_family`, and lay
-/// them over the library's two configs, named for the app.
+/// Keep onehand's two palettes, set in `ui_family` and `mono_family`.
 ///
-/// **The configs, not the theme.** Choosing a mode applies a whole config, so
-/// a family or a colour set only on the theme would last until the first
-/// switch. **Corners by role**: `radius`, 4, is a control's (a button, a
-/// field, a row, a tab) and `radius_lg`, 6, a container's (a card, a box, a
-/// region, a dialog), a step rounder so what holds controls never looks
-/// sharper than they are. The library's configs leave both unset at 6 and 8.
-/// Dialogs, toasts and the library's command palette read `radius_lg`;
-/// tooltips, popup menus, the library's select and completion lists and
-/// popovers read `radius`, and a popover the app builds with its own
-/// appearance sets `radius_lg` on it. What the library draws at half its corner (checkboxes,
-/// `Kbd`, a small menu row, its tabs) comes out at 2 and is left to it.
+/// **Corners by role**: `radius`, 4, is a control's (a button, a field, a
+/// row, a tab) and `radius_lg`, 6, a container's (a card, a box, a region, a
+/// dialog), a step rounder so what holds controls never looks sharper than
+/// they are.
 ///
-/// Runs at boot, before a mode is chosen, because choosing one applies whichever
-/// of these two configs the mode names. The mode in force is kept.
+/// Runs at boot, before a mode is chosen; the mode in force is kept.
 pub fn install(ui_family: &str, mono_family: &str, cx: &mut App) {
     let light_palette = own(false, ui_family, mono_family);
     let dark_palette = own(true, ui_family, mono_family);
@@ -55,26 +44,50 @@ pub fn install(ui_family: &str, mono_family: &str, cx: &mut App) {
         false => light_palette.clone(),
     };
 
-    let registry = ThemeRegistry::global(cx);
-    let mut light = (**registry.default_light_theme()).clone();
-    let mut dark = (**registry.default_dark_theme()).clone();
-    light.name = "onehand Light".into();
-    dark.name = "onehand Dark".into();
-    for (config, palette) in [(&mut light, &light_palette), (&mut dark, &dark_palette)] {
-        corners(config);
-        config.font_family = Some(palette.font_family.clone());
-        config.mono_font_family = Some(palette.mono_font_family.clone());
-        adapt(&mut config.colors, palette);
+    // A test that holds a part against the library sets the library up
+    // first, so its theme is here to be written over.
+    #[cfg(test)]
+    if cx.has_global::<Theme>() {
+        lay_over_library(&light_palette, &dark_palette, cx);
     }
-
     cx.set_global(Palettes {
         light: light_palette,
         dark: dark_palette,
         now,
     });
+}
+
+/// The palettes written into the library's two configs, for a test that
+/// holds a part of ours against the library's drawing the same.
+#[cfg(test)]
+fn lay_over_library(light_palette: &Palette, dark_palette: &Palette, cx: &mut App) {
+    let registry = ThemeRegistry::global(cx);
+    let mut light = (**registry.default_light_theme()).clone();
+    let mut dark = (**registry.default_dark_theme()).clone();
+    light.name = "onehand Light".into();
+    dark.name = "onehand Dark".into();
+    for (config, palette) in [(&mut light, light_palette), (&mut dark, dark_palette)] {
+        corners(config);
+        config.font_family = Some(palette.font_family.clone());
+        config.mono_font_family = Some(palette.mono_font_family.clone());
+        adapt(&mut config.colors, palette);
+    }
     let theme = Theme::global_mut(cx);
     theme.light_theme = Rc::new(light);
     theme.dark_theme = Rc::new(dark);
+}
+
+/// The library's theme put in `mode`, when a test set the library up.
+#[cfg(test)]
+pub(super) fn follow_in_library(mode: Mode, cx: &mut App) {
+    if !cx.has_global::<Theme>() {
+        return;
+    }
+    let mode = match mode {
+        Mode::Light => gpui_component::ThemeMode::Light,
+        Mode::Dark => gpui_component::ThemeMode::Dark,
+    };
+    Theme::change(mode, None, cx);
 }
 
 /// The palette of `mode`, as [`install`] kept it.
@@ -91,6 +104,7 @@ const CONTROL_CORNER: usize = 4;
 const CONTAINER_CORNER: usize = 6;
 
 /// A control's corner and a container's, set on a config like a family.
+#[cfg(test)]
 fn corners(config: &mut gpui_component::ThemeConfig) {
     config.radius = Some(CONTROL_CORNER);
     config.radius_lg = Some(CONTAINER_CORNER);
@@ -307,6 +321,7 @@ pub(super) fn own_for_test(dark: bool) -> Palette {
 /// The one-way adapter: the library's config slots written from `palette`,
 /// and what only a library part draws from [`library`]. A hue the palette
 /// holds is the library's own default too, so it is left to it.
+#[cfg(test)]
 fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
     let ink = |colour: Hsla| -> Option<SharedString> {
         let c = gpui::Rgba::from(colour);
@@ -404,6 +419,7 @@ fn adapt(colors: &mut ThemeConfigColors, palette: &Palette) {
 
 /// What only a library part draws, each slot's value on the dark page, then
 /// on the light one. Leaves with the library.
+#[cfg(test)]
 fn library(colors: &mut ThemeConfigColors, dark: bool) {
     macro_rules! set {
         ($($slot:ident: $dark:literal, $light:literal;)*) => {$(

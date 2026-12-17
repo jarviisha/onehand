@@ -123,6 +123,7 @@ const SAMPLES: &[&str] = &[
 /// and the body's, a caller's text size.
 #[gpui::test]
 fn blocks_land_where_the_librarys_land(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(crate::init);
     let styles = [
         None,
@@ -184,6 +185,7 @@ fn sideways() -> gpui::StyleRefinement {
 /// style gives its own.
 #[gpui::test]
 fn marks_take_the_librarys_inks(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     use crate::Paint as _;
     use gpui_component::ActiveTheme as _;
     cx.update(crate::init);
@@ -285,6 +287,7 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
 /// not, and a span wider than the line breaks within itself.
 #[gpui::test]
 fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(crate::init);
     for rem in [px(16.), px(20.)] {
         for n in 20..64 {
@@ -301,6 +304,7 @@ fn code_near_the_line_width_wraps_where_the_librarys_does(cx: &mut TestAppContex
 /// inset, the mark column, its gap and a task's box are the library's.
 #[gpui::test]
 fn nested_words_wrap_where_the_librarys_do(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(crate::init);
     let text = "> A quote of words that wrap, again and again, as the box narrows.\n\n\
         - An item of words that wrap, again and again, as the box narrows.\n  \
@@ -579,6 +583,7 @@ fn top(list: &gpui::ListState) -> (usize, Pixels) {
 /// scrolled to and measures as the library's.
 #[gpui::test]
 fn a_scrolling_document_scrolls_as_the_librarys(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     let text: String = SAMPLES.concat();
     for rem in [px(16.), px(20.)] {
         let (_, vcx, views) = scrolled(&text, rem, cx);
@@ -623,6 +628,7 @@ fn a_scrolling_document_scrolls_as_the_librarys(cx: &mut TestAppContext) {
 /// scrolls as far as one drawn at that rem from the start.
 #[gpui::test]
 fn a_new_rem_measures_the_blocks_again(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     let text: String = SAMPLES.concat();
     let (_, vcx, views) = scrolled(&text, px(20.), cx);
     let fresh = lists(vcx, &views);
@@ -644,6 +650,7 @@ fn a_new_rem_measures_the_blocks_again(cx: &mut TestAppContext) {
 /// the start, though the list kept its count.
 #[gpui::test]
 fn a_replaced_text_measures_the_blocks_again(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     let short = "Short.\n\n".repeat(40);
     for words in [12, 40] {
         let long = format!("{}\n\n", "words ".repeat(words)).repeat(40);

@@ -11,6 +11,7 @@ fn projected(cx: &App) -> Palette {
 /// of the window keeps the old one for a frame or for good.
 #[gpui::test]
 fn a_switch_shows_in_the_next_read(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(|cx| {
         crate::init(cx);
         set_mode(Mode::Light, None, cx);
@@ -27,6 +28,7 @@ fn a_switch_shows_in_the_next_read(cx: &mut TestAppContext) {
 /// of family, in either order.
 #[gpui::test]
 fn the_library_theme_agrees_with_the_palette(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(|cx| {
         crate::init(cx);
         crate::install("Ui Family", "Mono Family", cx);
@@ -47,6 +49,7 @@ fn the_library_theme_agrees_with_the_palette(cx: &mut TestAppContext) {
 /// Installing again keeps the mode in force, as the library's theme does.
 #[gpui::test]
 fn installing_keeps_the_mode(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(|cx| {
         crate::init(cx);
         set_mode(Mode::Dark, None, cx);
@@ -61,6 +64,7 @@ fn installing_keeps_the_mode(cx: &mut TestAppContext) {
 /// faces included, in both modes, a dotted name falling back as it does.
 #[gpui::test]
 fn code_is_coloured_as_the_library_colours_it(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     const NAMES: [&str; 41] = [
         "attribute",
         "boolean",
@@ -122,4 +126,37 @@ fn code_is_coloured_as_the_library_colours_it(cx: &mut TestAppContext) {
             }
         }
     });
+}
+
+/// What a window drew last: its fill and its machine type.
+struct Drawn(std::rc::Rc<std::cell::Cell<(gpui::Hsla, gpui::SharedString)>>);
+
+impl gpui::Render for Drawn {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        let p = cx.palette();
+        self.0.set((p.background, p.mono_font_family.clone()));
+        gpui::div()
+    }
+}
+
+/// A switch of mode or of family draws every open window again, though no
+/// view of its own was told: nothing waits for a hover to show it.
+#[gpui::test]
+fn a_switch_draws_the_open_windows_again(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let drawn = std::rc::Rc::new(std::cell::Cell::new(Default::default()));
+    let seen = drawn.clone();
+    cx.add_window(|_, _| Drawn(seen));
+    cx.run_until_parked();
+    cx.update(|cx| set_mode(Mode::Dark, None, cx));
+    cx.run_until_parked();
+    let dark = cx.update(|cx| cx.palette().background);
+    assert_eq!(drawn.take().0, dark);
+    cx.update(|cx| set_mono_family("Probe Mono", cx));
+    cx.run_until_parked();
+    assert_eq!(drawn.take().1, "Probe Mono");
 }

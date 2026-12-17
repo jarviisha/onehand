@@ -237,6 +237,7 @@ fn landed(
 /// the window's right edge and foot, and with its button filling its slot.
 #[gpui::test]
 fn a_box_hangs_where_the_librarys_did(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     let corners = [
         Anchor::TopLeft,
         Anchor::TopRight,

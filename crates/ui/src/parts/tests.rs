@@ -37,6 +37,7 @@ fn a_key_cap_follows_a_rebinding(cx: &mut TestAppContext) {
 /// its own beside it.
 #[gpui::test]
 fn a_floating_surface_matches_the_library_popover(cx: &mut gpui::TestAppContext) {
+    cx.update(gpui_component::init);
     use super::FloatingSurface as _;
     use gpui::Styled as _;
     cx.update(|cx| {
@@ -113,6 +114,7 @@ mod badge {
     /// A badge and a small tag take the room the library's tag took.
     #[gpui::test]
     fn a_badge_takes_the_room_the_library_tag_took(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
@@ -220,6 +222,7 @@ mod key_cap {
     /// with the muted fill the library's cap read.
     #[gpui::test]
     fn a_key_cap_takes_the_room_the_library_cap_took(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         cx.update(|cx| {
             crate::init(cx);
             for mode in [crate::Mode::Light, crate::Mode::Dark] {
@@ -366,6 +369,7 @@ mod bubble {
     /// capped by its parent, by the caller, or by its own width.
     #[gpui::test]
     fn a_prompt_bubble_takes_the_room_the_library_bubble_took(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
@@ -380,6 +384,7 @@ mod bubble {
     /// A prompt's bubble is as round as the library's, in the fill it read.
     #[gpui::test]
     fn a_prompt_bubble_is_as_round_as_the_library_bubble(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
         use crate::Paint as _;
         use gpui_component::ActiveTheme as _;
         cx.update(crate::init);

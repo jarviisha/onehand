@@ -34,6 +34,7 @@ impl Render for Pair {
 /// The ring takes the room the library's small ring took.
 #[gpui::test]
 fn a_ring_takes_the_room_the_library_ring_took(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(crate::init);
     let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pair);
     cx.run_until_parked();

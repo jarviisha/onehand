@@ -254,6 +254,7 @@ fn the_curve_is_css_ease() {
 
 #[gpui::test]
 fn each_kind_takes_the_librarys_hue(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
     cx.update(init);
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
         cx.update(|cx| {
