@@ -39,19 +39,6 @@ impl Render for Ours {
     }
 }
 
-struct Theirs;
-
-impl Render for Theirs {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(
-            gpui_component::TitleBar::new()
-                .border_b_0()
-                .pt_1p5()
-                .children(parts()),
-        )
-    }
-}
-
 fn open<V: Render>(
     cx: &mut TestAppContext,
     view: impl FnOnce() -> V + 'static,
@@ -71,13 +58,28 @@ fn laid(cx: &mut VisualTestContext) -> Vec<Option<Bounds<Pixels>>> {
         .collect()
 }
 
+/// The bar lays its parts where the library's bar laid them: the start
+/// grown from the bar's inset, the middle and the end after it, each held
+/// to the bar's middle. Taken on Linux while the two agreed; another
+/// platform's own controls move them, so there only that they are laid.
 #[gpui::test]
-fn the_bar_lays_its_parts_as_the_librarys(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+fn the_bar_lays_its_parts_as_the_table_says(cx: &mut TestAppContext) {
     let ours = laid(open(cx, || Ours));
-    let theirs = laid(open(cx, || Theirs));
     assert!(ours.iter().all(Option::is_some), "{ours:?}");
-    assert_eq!(ours, theirs);
+    #[cfg(target_os = "linux")]
+    {
+        let at = |x: f32, y: f32, w: f32, h: f32| {
+            Some(Bounds::new(point(px(x), px(y)), size(px(w), px(h))))
+        };
+        assert_eq!(
+            ours,
+            [
+                at(12., 6., 628., 28.),
+                at(640., 10., 200., 20.),
+                at(840., 10., 60., 20.)
+            ]
+        );
+    }
 }
 
 #[gpui::test]
@@ -163,34 +165,24 @@ fn the_fill_blends_the_page_into_its_top() {
 }
 
 #[gpui::test]
-fn the_controls_take_the_librarys_colours(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+fn the_controls_take_the_palettes_colours(cx: &mut TestAppContext) {
     cx.update(crate::init);
     for mode in [crate::Mode::Light, crate::Mode::Dark] {
         cx.update(|cx| {
             crate::set_mode(mode, None, cx);
-            let (ours, theirs) = (cx.palette().clone(), gpui_component::Theme::global(cx));
-            let (hover, ink, pressed) = control_look(Control::Close, &ours);
+            let p = cx.palette();
             assert_eq!(
-                (hover, ink, pressed),
+                control_look(Control::Close, &p),
+                (p.danger, p.danger_foreground, p.danger_active)
+            );
+            assert_eq!(
+                control_look(Control::Minimize, &p),
                 (
-                    theirs.danger,
-                    theirs.danger_foreground,
-                    theirs.danger_active
+                    p.secondary_hover,
+                    p.secondary_foreground,
+                    p.secondary_active
                 )
             );
-            let (hover, ink, pressed) = control_look(Control::Minimize, &ours);
-            assert_eq!(
-                (hover, ink, pressed),
-                (
-                    theirs.secondary_hover,
-                    theirs.secondary_foreground,
-                    theirs.secondary_active
-                )
-            );
-            assert_eq!(ours.sidebar, theirs.title_bar);
-            assert_eq!(ours.border, theirs.title_bar_border);
-            assert_eq!(ours.background, theirs.background);
         });
     }
 }

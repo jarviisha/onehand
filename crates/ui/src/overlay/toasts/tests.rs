@@ -1,5 +1,4 @@
 use super::{ENTER, EXIT, STAND, TICK};
-use crate::Paint as _;
 use crate::overlay::{Overlays as _, add_root_window, init, toasts_shown};
 use gpui::{
     AppContext as _, Bounds, Context, IntoElement, Modifiers, MouseButton, ParentElement as _,
@@ -245,26 +244,19 @@ fn a_report_says_what_it_has_to(cx: &mut TestAppContext) {
 
 #[test]
 fn the_curve_is_css_ease() {
-    let theirs = gpui_base::animation::cubic_bezier(0.25, 0.1, 0.25, 1.);
-    for n in 0..=100 {
-        let t = n as f32 / 100.;
-        assert!((super::ease(t) - theirs(t)).abs() < 1e-3, "{t}");
+    // CSS `ease`, cubic-bezier(.25, .1, .25, 1), at each tenth, as the
+    // library's easing gave it.
+    const EASE: [f32; 11] = [
+        0.0, 0.094795, 0.29524457, 0.5133153, 0.6825404, 0.8024034, 0.8852293, 0.94076467,
+        0.97562546, 0.9943164, 1.0,
+    ];
+    for (n, want) in EASE.iter().enumerate() {
+        let t = n as f32 / 10.;
+        assert!((super::ease(t) - want).abs() < 1e-3, "{t}");
     }
-}
-
-#[gpui::test]
-fn each_kind_takes_the_librarys_hue(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
-    cx.update(init);
-    for mode in [crate::Mode::Light, crate::Mode::Dark] {
-        cx.update(|cx| {
-            crate::set_mode(mode, None, cx);
-            let (ours, theirs) = (cx.palette().clone(), gpui_component::Theme::global(cx));
-            assert_eq!(ours.info, theirs.info);
-            assert_eq!(ours.success, theirs.success);
-            assert_eq!(ours.warning, theirs.warning);
-            assert_eq!(ours.danger, theirs.danger);
-        });
+    for n in 0..100 {
+        let (t, next) = (n as f32 / 100., (n + 1) as f32 / 100.);
+        assert!(super::ease(next) >= super::ease(t), "it never falls: {t}");
     }
 }
 

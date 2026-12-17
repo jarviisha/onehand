@@ -267,25 +267,14 @@ fn a_question_runs_its_answer_once(cx: &mut TestAppContext) {
     assert_eq!((rig.dialogs(), ran.get()), (0, 1));
 }
 
-/// A window under the root, and its root's opened dialogs, as the library
-/// opens them: the oracle the geometry is held to while it exists.
+/// A window under the root, and the boxes of the dialogs it opens.
 fn bounds_of(
     cx: &mut TestAppContext,
-    ours: bool,
     tall: bool,
     stacked: bool,
     narrow: bool,
 ) -> Vec<gpui::Bounds<gpui::Pixels>> {
-    let window = match ours {
-        true => add_root_window(cx, |_, cx| cx.new(|cx| Page(cx.focus_handle()))),
-        // The library's dialogs stand in its own root.
-        false => cx
-            .add_window(|window, cx| {
-                let page = cx.new(|cx| Page(cx.focus_handle()));
-                gpui_component::Root::new(page, window, cx)
-            })
-            .into(),
-    };
+    let window = add_root_window(cx, |_, cx| cx.new(|cx| Page(cx.focus_handle())));
     let cx = &mut VisualTestContext::from_window(window, cx);
     let width = if narrow { px(400.) } else { px(1000.) };
     cx.simulate_resize(size(width, px(800.)));
@@ -295,12 +284,7 @@ fn bounds_of(
     for _ in 0..shown {
         cx.update(move |window, cx| {
             let body = move || div().w(px(200.)).h(height);
-            match ours {
-                true => window.open_dialog(cx, move |d, _, _| d.close_button(false).child(body())),
-                false => gpui_component::WindowExt::open_dialog(window, cx, move |d, _, _| {
-                    d.close_button(false).child(body())
-                }),
-            }
+            window.open_dialog(cx, move |d, _, _| d.close_button(false).child(body()));
         });
         cx.run_until_parked();
     }
@@ -312,18 +296,33 @@ fn bounds_of(
 
 /// Each dialog stands where the library's stood: a question's width centred
 /// a tenth down, a tall one held a margin inside, a narrow window's width,
-/// each stacked one a step lower.
+/// each stacked one a step lower. Taken while the two agreed exactly; each
+/// case is tall, stacked, narrow as its bits say, x, y, width and height.
 #[gpui::test]
-fn a_dialog_stands_where_the_librarys_did(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+fn a_dialog_stands_where_the_table_says(cx: &mut TestAppContext) {
+    const STANDS: [&[[f32; 4]]; 8] = [
+        &[[276., 80., 448., 134.]],
+        &[[276., 16., 448., 768.]],
+        &[[276., 80., 448., 134.], [276., 96., 448., 134.]],
+        &[[276., 16., 448., 768.], [276., 32., 448., 752.]],
+        &[[16., 80., 368., 134.]],
+        &[[16., 16., 368., 768.]],
+        &[[16., 80., 368., 134.], [16., 96., 368., 134.]],
+        &[[16., 16., 368., 768.], [16., 32., 368., 752.]],
+    ];
     cx.update(init);
     cx.update(|cx| cx.set_reduce_motion(true));
-    for case in 0..8 {
+    for (case, stands) in STANDS.iter().enumerate() {
         let (tall, stacked, narrow) = (case & 1 != 0, case & 2 != 0, case & 4 != 0);
-        let ours = bounds_of(cx, true, tall, stacked, narrow);
-        let theirs = bounds_of(cx, false, tall, stacked, narrow);
+        let want: Vec<_> = stands
+            .iter()
+            .map(|[x, y, w, h]| {
+                gpui::Bounds::new(gpui::point(px(*x), px(*y)), size(px(*w), px(*h)))
+            })
+            .collect();
         assert_eq!(
-            ours, theirs,
+            bounds_of(cx, tall, stacked, narrow),
+            want,
             "tall {tall}, stacked {stacked}, narrow {narrow}"
         );
     }
