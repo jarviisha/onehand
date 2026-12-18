@@ -1,8 +1,9 @@
 # onehand
 
 Native desktop host for AI coding agents over the
-[Agent Client Protocol](https://agentclientprotocol.com). Rust + [GPUI](https://github.com/zed-industries/zed),
-many concurrent sessions per project, with a quick editor and terminal built in.
+[Agent Client Protocol](https://agentclientprotocol.com). Rust on [GPUI](https://github.com/zed-industries/zed)
+alone, drawn by its own parts with no UI library, many concurrent sessions per project, with a
+quick editor and terminal built in.
 
 > [!WARNING]
 > **Early and unstable. Not ready to depend on.**
@@ -142,7 +143,9 @@ What this build does not do yet, with the reason for each, is listed in
 
 The crates are the workspace members in `Cargo.toml`, each `src/lib.rs` saying
 what it holds. `crates/core` has no dependency on any UI framework, deliberately: it is the half that
-survived one front-end rewrite. Every feature is a crate built into the same
+survived one front-end rewrite. `crates/ui` (`onehand_ui`) is what every crate draws with: its
+palette, controls, overlays, text fields, code highlighting and Markdown, on GPUI and nothing
+between. Every feature is a crate built into the same
 binary and composed at compile time; there is no plugin system: no plugin
 process, dynamic loading, IPC or marketplace. The Plugins mode manages Claude
 Code's plugins, not onehand's.
@@ -175,4 +178,7 @@ Unless you state otherwise, any contribution you deliberately submit for
 inclusion in this work is licensed the same way, with no additional terms.
 
 The vendored terminal keeps its upstream licences in `vendor/gpui-terminal/`,
-and the checked-in icons carry their own notices in `assets/icons/licenses/`.
+and the checked-in icons carry their own notices in `assets/icons/licenses/`; a
+release ships the icons' licence in its `licenses/` folder. A few files in
+`crates/ui`, and its highlight queries, are adapted from gpui-component and
+gpui-base 0.8.0 or from GPUI's examples, all Apache-2.0; each says so at its head.
