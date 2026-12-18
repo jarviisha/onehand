@@ -476,7 +476,13 @@ impl EntityInputHandler for FieldState {
     ) -> Option<String> {
         let range = self.target(Some(units));
         actual.replace(self.to_utf16(&range));
-        Some(self.text.slice(range))
+        let text = self.text.slice(range);
+        // A masked box tells the input method no secret: a dot in place of
+        // each unit, so its ranges still count the same.
+        Some(match self.masked {
+            true => "•".repeat(text.encode_utf16().count()),
+            false => text,
+        })
     }
 
     fn selected_text_range(

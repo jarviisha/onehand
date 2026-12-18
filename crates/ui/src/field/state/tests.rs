@@ -365,6 +365,18 @@ fn a_hidden_box_keeps_its_words_off_the_clipboard(cx: &mut TestAppContext) {
     assert_eq!(held.as_deref(), Some("before"));
     rig.keys("end ctrl-left");
     assert_eq!(rig.caret(), 0, "a word step takes all of it");
+    rig.with(|field, cx| field.insert("😀", cx));
+    let field = rig.field.clone();
+    let told = rig.cx.update(|window, cx| {
+        field.update(cx, |field, cx| {
+            field.text_for_range(0..20, &mut None, window, cx)
+        })
+    });
+    assert_eq!(
+        told.as_deref(),
+        Some("•••••••••"),
+        "the input method is told dots"
+    );
 }
 
 #[gpui::test]
