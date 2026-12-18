@@ -256,6 +256,36 @@ fn a_view_no_longer_drawn_takes_no_end(cx: &mut TestAppContext) {
     assert!(!rig.picked().contains("gone"), "{:?}", rig.picked());
 }
 
+/// A drag draws again the views drawn now, never one no longer drawn.
+#[gpui::test]
+fn a_drag_draws_again_only_the_views_drawn(cx: &mut TestAppContext) {
+    let mut rig = rig(&["shown words here\n", "gone words there\n"], None, cx);
+    let one = rig.bounds("view-0");
+    rig.hidden.set(Some(1));
+    rig.cx.update(|window, _| window.refresh());
+    rig.cx.run_until_parked();
+    let told = Rc::new(std::cell::Cell::new((0, 0)));
+    for (ix, prose) in rig.views.clone().into_iter().enumerate() {
+        let told = told.clone();
+        rig.cx.update(|_, cx| {
+            cx.observe(&prose, move |_, _| {
+                let (shown, gone) = told.get();
+                told.set(if ix == 0 {
+                    (shown + 1, gone)
+                } else {
+                    (shown, gone + 1)
+                });
+            })
+            .detach()
+        });
+    }
+    rig.drag(on_first_line(one, px(5.)), on_first_line(one, px(80.)));
+    rig.drag(on_first_line(one, px(80.)), on_first_line(one, px(5.)));
+    let (shown, gone) = told.get();
+    assert!(shown > 0, "the view drawn is drawn again");
+    assert_eq!(gone, 0, "the view gone is left be");
+}
+
 /// A drag from one view into the next selects the first's words from the
 /// press on and the second's up to the release, a blank line between views
 /// as gpui-component copied them; a drag back up selects the same words; one

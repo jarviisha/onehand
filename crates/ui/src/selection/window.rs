@@ -108,6 +108,8 @@ struct Selection {
     /// last stood among the rest: a row scrolled out of a list keeps its
     /// place before or after the rows painted now.
     sequence: Vec<EntityId>,
+    /// Each view's place in `sequence`, read many times a frame.
+    orders: HashMap<EntityId, usize>,
     /// The view painted last in this frame.
     last_painted: Option<EntityId>,
     /// The views drawn at the last press or move, or painted since: only
@@ -212,10 +214,14 @@ impl Selection {
 
     /// `view`'s place in the paint order.
     fn order_of(&self, view: &EntityId) -> usize {
-        self.sequence
-            .iter()
-            .position(|id| id == view)
-            .unwrap_or(usize::MAX)
+        self.orders.get(view).copied().unwrap_or(usize::MAX)
+    }
+
+    /// `orders` read again from `sequence`, after it changed.
+    fn reorder(&mut self) {
+        self.orders = (self.sequence.iter().enumerate())
+            .map(|(at, id)| (*id, at))
+            .collect();
     }
 
     /// `view` painted now: after the view painted before it this frame, else
@@ -223,20 +229,21 @@ impl Selection {
     // ponytail: a frame whose views were all never painted (a jump far up a
     // list) puts them after the rest; order by content place if that bites.
     fn place(&mut self, view: EntityId) {
-        let at = self.sequence.iter().position(|id| *id == view);
+        let at = self.orders.get(&view).copied();
         let after = self
             .last_painted
             .replace(view)
-            .and_then(|last| self.sequence.iter().position(|id| *id == last));
+            .and_then(|last| self.orders.get(&last).copied());
         match (at, after) {
             (Some(at), Some(after)) if at < after => {
                 self.sequence.remove(at);
                 self.sequence.insert(after, view);
             }
-            (Some(_), _) => {}
+            (Some(_), _) => return,
             (None, Some(after)) => self.sequence.insert(after + 1, view),
             (None, None) => self.sequence.push(view),
         }
+        self.reorder();
     }
 
     /// Nothing selected.
@@ -308,9 +315,10 @@ impl Selection {
                 .any(|end| end.view == view)
     }
 
-    /// Every view a selection reaches, to be drawn again.
+    /// The views drawn now, to be drawn again: one not drawn paints afresh
+    /// when it is.
     fn views_to_draw(&self) -> Vec<EntityId> {
-        self.views.keys().copied().collect()
+        self.drawn.iter().copied().collect()
     }
 }
 
@@ -560,7 +568,11 @@ impl Element for Layer {
                 .views
                 .retain(|_, view| view.alive.upgrade().is_some());
             let views = &selection.views;
+            let had = selection.sequence.len();
             selection.sequence.retain(|id| views.contains_key(id));
+            if selection.sequence.len() != had {
+                selection.reorder();
+            }
         });
     }
 
@@ -579,14 +591,17 @@ impl Element for Layer {
                 return;
             }
             if phase.capture() {
-                // Any left press clears, even one a part holds off.
-                let had = with(window, cx, |selection| {
-                    selection.drawn.clear();
+                // Any left press clears, even one a part holds off; the
+                // views drawn till now are drawn again, before the views
+                // drawn at this press mark themselves.
+                let drawn = with(window, cx, |selection| {
                     selection.held_off = false;
-                    selection.clear()
+                    let had = selection.clear();
+                    let drawn = std::mem::take(&mut selection.drawn);
+                    had.then_some(drawn)
                 });
-                if had {
-                    redraw(window, cx);
+                for view in drawn.into_iter().flatten() {
+                    cx.notify(view);
                 }
                 return;
             }
