@@ -104,3 +104,40 @@ fn an_image_stands_centred_on_its_line(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// A paragraph with code in it, drawn again unchanged, is not laid out
+/// again; changed, it is.
+#[gpui::test]
+fn a_flow_drawn_again_unchanged_keeps_its_layout(cx: &mut TestAppContext) {
+    use crate::prose::state::Prose;
+    use crate::prose::view::View;
+    use gpui::{
+        AppContext as _, Entity, IntoElement, ParentElement as _, Render, Styled as _, Window, div,
+    };
+
+    struct Page(Entity<Prose>);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let read = self.0.read(cx);
+            div()
+                .w(px(300.))
+                .child(View::new(read.doc.clone(), read.error.clone()))
+        }
+    }
+    cx.update(crate::init);
+    let (page, cx) = cx.add_window_view(|_, cx| {
+        let prose = cx.new(|cx| Prose::new("words with `code` in them\n", cx));
+        Page(prose)
+    });
+    cx.run_until_parked();
+    let laid = || super::LAID_OUT.get();
+    let before = laid();
+    assert!(before > 0, "laid out once drawn");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(laid(), before, "drawn again, unchanged");
+    let prose = page.read_with(cx, |page, _| page.0.clone());
+    cx.update(|_, cx| prose.update(cx, |prose, cx| prose.set_text("other `code`\n", cx)));
+    cx.run_until_parked();
+    assert!(laid() > before, "changed");
+}

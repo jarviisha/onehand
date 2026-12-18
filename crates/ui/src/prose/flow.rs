@@ -26,6 +26,59 @@ const CODE_FILL_REACH: f32 = 0.125;
 /// it less than this.
 const IMAGE_LINE_SHARE: f32 = 0.75;
 const IMAGE_LEAST: Pixels = px(1.);
+/// The settings whose layouts are kept from frame to frame.
+const KEPT_FLOWS: usize = 256;
+/// The widths one setting's layouts are kept at.
+const KEPT_WIDTHS: usize = 4;
+
+#[cfg(test)]
+thread_local! {
+    /// How many times a setting was laid out.
+    static LAID_OUT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    static FLOWS: RefCell<std::collections::HashMap<u64, Vec<(TextStyle, Layouts)>>> =
+        RefCell::default();
+}
+
+/// The layouts kept for `setting`, every width it was laid out at: kept by
+/// its words, marks, images and size, then its style. All dropped when full.
+fn kept_layouts(setting: &Setting) -> Layouts {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    setting.text.hash(&mut hasher);
+    for (range, mark) in setting.highlights.iter() {
+        range.hash(&mut hasher);
+        mark.style.hash(&mut hasher);
+        mark.family.hash(&mut hasher);
+        mark.scale.map(f32::to_bits).hash(&mut hasher);
+    }
+    for (range, size) in setting.images.iter() {
+        range.hash(&mut hasher);
+        f32::from(size.width).to_bits().hash(&mut hasher);
+        f32::from(size.height).to_bits().hash(&mut hasher);
+    }
+    f32::from(setting.rem).to_bits().hash(&mut hasher);
+    let key = hasher.finish();
+    FLOWS.with_borrow_mut(|kept| {
+        if let Some((_, found)) = kept
+            .get(&key)
+            .and_then(|all| all.iter().find(|(style, _)| *style == setting.style))
+        {
+            return found.clone();
+        }
+        // ponytail: dropped whole when full, as the other caches.
+        if kept.values().map(Vec::len).sum::<usize>() >= KEPT_FLOWS {
+            kept.clear();
+        }
+        let fresh = Layouts::default();
+        kept.entry(key)
+            .or_default()
+            .push((setting.style.clone(), fresh.clone()));
+        fresh
+    })
+}
 /// What an image takes the place of in the words' text.
 pub(crate) const STAND_IN: &str = "\u{FFFC}";
 
@@ -358,6 +411,8 @@ impl Setting {
     }
 
     fn lay_out(&self, wrap: Option<Pixels>, window: &Window) -> Laid {
+        #[cfg(test)]
+        LAID_OUT.set(LAID_OUT.get() + 1);
         if self.text.is_empty() {
             return Laid::default();
         }
@@ -710,9 +765,7 @@ impl Element for Flow {
             style,
             rem,
         };
-        // ponytail: laid out again each frame (the text system caches the
-        // shaping); keep layouts across frames if long answers scroll slowly.
-        let layouts = Layouts::default();
+        let layouts = kept_layouts(&setting);
         let current = Rc::new(RefCell::new(None));
         let id = window.request_measured_layout(Default::default(), {
             let (layouts, current) = (layouts.clone(), current.clone());
@@ -732,7 +785,13 @@ impl Element for Flow {
                     .map(|(_, laid)| laid.clone());
                 let laid = found.unwrap_or_else(|| {
                     let laid = Rc::new(setting.lay_out(wrap, window));
-                    layouts.borrow_mut().push((wrap, laid.clone()));
+                    let mut kept = layouts.borrow_mut();
+                    // A window dragged wider lays out at every width it
+                    // passes: the last few are enough.
+                    if kept.len() >= KEPT_WIDTHS {
+                        kept.remove(0);
+                    }
+                    kept.push((wrap, laid.clone()));
                     laid
                 });
                 let size = laid.size;
