@@ -119,7 +119,6 @@ struct Selection {
     drawn: HashSet<EntityId>,
     /// The scopes being drawn, the innermost last.
     scopes: Vec<SelectionScope>,
-    active: SelectionScope,
     anchor: Option<End>,
     cursor: Option<End>,
     selecting: bool,
@@ -162,9 +161,9 @@ impl Selection {
     }
 
     fn live(&self, view: &EntityId) -> Option<&Registration> {
-        self.views
-            .get(view)
-            .filter(|view| view.scope == self.active && view.alive.upgrade().is_some())
+        self.views.get(view).filter(|view| {
+            view.scope == SelectionScope::default() && view.alive.upgrade().is_some()
+        })
     }
 
     /// The end at `point`: in the view under it (the smallest, then the
@@ -941,7 +940,7 @@ impl<E: Element> Element for Participant<E> {
 }
 
 /// `child` drawn under `scope`: what registers in it takes part in a
-/// selection only while `scope` is the window's active one.
+/// selection only while `scope` is the window's own, the default.
 pub(crate) struct Scoped<E> {
     pub(crate) scope: SelectionScope,
     pub(crate) child: E,

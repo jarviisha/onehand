@@ -7,13 +7,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod window;
 
-/// A scope a text selection keeps to: text drawn under one takes part in a
-/// selection only while that scope is the window's active one.
+/// A scope a text selection keeps to: only text drawn under the window's
+/// own, the default, takes part; text under any other waits aside.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct SelectionScope(u64);
 
 impl SelectionScope {
-    /// A scope of its own, never the window's active one unless made so.
+    /// A scope of its own, never the window's, so what is drawn under it
+    /// waits aside.
     pub fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         Self(NEXT.fetch_add(1, Ordering::Relaxed))

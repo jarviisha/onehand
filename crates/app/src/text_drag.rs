@@ -6,10 +6,10 @@
 //! drag begun in the conversation therefore ran on into the Workbench's
 //! Markdown, and one begun there ran back into the conversation.
 //!
-//! The partition it offers is a scope, and only the window's active scope,
-//! the window's own, takes part. So the other regions are not given a
-//! scope of their own at rest: while a drag that began in one region is held,
-//! every other region is drawn under a scope that is never active, and its
+//! The partition it offers is a scope, and only the window's own scope, the
+//! default, takes part. So the other regions are not given a scope of their
+//! own at rest: while a drag that began in one region is held, every other
+//! region is drawn under a scope of its own, and its
 //! blocks drop out of the drag. Releasing the button gives them back, so the
 //! next press anywhere starts as it always did. While a dialog or sheet is
 //! up every region waits aside, so a drag begun in it keeps to it.
