@@ -226,8 +226,10 @@ fn lines(case: Case, (steps, resized): &Trace) -> Vec<String> {
     lines
 }
 
-/// The lines of the frozen table under `[name]`. The table was the
-/// gpui-component's splits, driven the same, while ours agreed within 0.01px.
+/// The lines of the frozen table under `[name]`. The table was
+/// gpui-component's splits, driven the same, while ours agreed within 0.01px;
+/// but for the `[length]` rows where a squeeze held a panel at its least,
+/// whose sizes held are now the sizes drawn.
 fn frozen(name: &str) -> Vec<&'static str> {
     let head = format!("[{name}]");
     include_str!("frozen.txt")

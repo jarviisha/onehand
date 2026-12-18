@@ -17,6 +17,10 @@ pub(crate) const PANEL_MIN: Pixels = px(100.);
 pub(super) struct Slot {
     /// The size it is drawn at, once one is known.
     pub(super) size: Option<Pixels>,
+    /// The size last asked of it (its first, a drag's, an owner's): a new
+    /// length is shared out by these, so a squeeze that held a panel at its
+    /// least gives the shares back as the split grows.
+    share: Option<Pixels>,
     bounds: Bounds<Pixels>,
     range: Range<Pixels>,
     fixed: bool,
@@ -83,6 +87,7 @@ impl Sizes {
             let size = size.map(|size| px(f32::from(size) * scale));
             changed |= slot.size != size;
             slot.size = size;
+            slot.share = size;
         }
         changed
     }
@@ -137,7 +142,10 @@ impl Sizes {
         let Some(slot) = self.slots.get_mut(ix) else {
             return;
         };
-        slot.size.get_or_insert(bounds.size.along(axis));
+        if slot.size.is_none() {
+            slot.size = Some(bounds.size.along(axis));
+            slot.share = slot.size;
+        }
         slot.bounds = bounds;
         slot.range = range;
         slot.fixed = fixed;
@@ -155,7 +163,8 @@ impl Sizes {
     }
 
     /// Share the split's room out again: fixed panels keep their sizes, the
-    /// rest take what is left in the shares they had. Nothing moves while a
+    /// rest take what is left in the shares they had, none below its least
+    /// (one held there gives the others its share). Nothing moves while a
     /// panel has no size yet (flex fits those already), or while the fixed
     /// panels alone overfill the room, so the shares survive till it grows.
     fn fit(&mut self) {
@@ -171,13 +180,41 @@ impl Sizes {
                 .sum()
         };
         let (kept, shared) = (total(true), total(false));
-        let left = f32::from(self.room()) - kept;
+        let mut left = f32::from(self.room()) - kept;
         if !shared.is_finite() || shared <= 0. || left <= 0. {
             return;
         }
-        for slot in self.slots.iter_mut().filter(|slot| !slot.fixed) {
-            let size = slot.size.map(f32::from).unwrap_or_default();
-            slot.size = Some(px(left * size / shared));
+        let mut sharing: Vec<usize> = (0..self.slots.len())
+            .filter(|&ix| !self.slots[ix].fixed)
+            .collect();
+        let was: Vec<f32> = (self.slots.iter())
+            .map(|slot| slot.share.or(slot.size).map(f32::from).unwrap_or_default())
+            .collect();
+        let leasts: Vec<f32> = (self.slots.iter())
+            .map(|slot| f32::from(slot.range.start))
+            .collect();
+        let least = |ix: usize| leasts[ix];
+        // Each round holds at their least the panels a share would take
+        // below it, until the rest all keep above theirs.
+        loop {
+            let shared: f32 = sharing.iter().map(|&ix| was[ix]).sum();
+            let held: Vec<usize> = (sharing.iter().copied())
+                .filter(|&ix| shared <= 0. || left * was[ix] / shared < least(ix))
+                .collect();
+            if held.is_empty() {
+                for &ix in &sharing {
+                    self.slots[ix].size = Some(px(left * was[ix] / shared));
+                }
+                return;
+            }
+            for ix in held {
+                self.slots[ix].size = Some(px(least(ix)));
+                left -= least(ix);
+                sharing.retain(|&other| other != ix);
+            }
+            if sharing.is_empty() {
+                return;
+            }
         }
     }
 
@@ -216,6 +253,7 @@ impl Sizes {
         }
         for (slot, size) in self.slots.iter_mut().zip(new) {
             slot.size = Some(size);
+            slot.share = Some(size);
         }
     }
 }
