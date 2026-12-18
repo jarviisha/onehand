@@ -340,11 +340,10 @@ impl FieldState {
         });
     }
 
+    /// Passes on, and leaves a word being composed to the input method:
+    /// gpui cannot tell the platform a composition ended, so one dropped
+    /// here would see the next preedit land beside the word left behind.
     fn escape(&mut self, _: &Escape, _: &mut Window, cx: &mut Context<Self>) {
-        if self.marked.take().is_some() {
-            self.history.end_composition();
-            cx.notify();
-        }
         cx.propagate();
     }
 

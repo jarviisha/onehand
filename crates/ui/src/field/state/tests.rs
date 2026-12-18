@@ -228,15 +228,21 @@ fn submit_on_enter_sends_and_shift_enter_starts_a_line(cx: &mut TestAppContext) 
     assert!(rig.passed().is_empty());
 }
 
+/// Escape passes on and leaves a composition to the input method: its next
+/// preedit replaces the word, not lands beside it.
 #[gpui::test]
-fn escape_ends_a_composition_and_always_passes_on(cx: &mut TestAppContext) {
+fn escape_leaves_a_composition_and_always_passes_on(cx: &mut TestAppContext) {
     let mut rig = rig(cx, Mode::Line);
     rig.mark("việ");
     assert!(rig.events().is_empty(), "a mark tells no change");
     rig.keys("escape");
     assert_eq!(rig.passed(), ["escape"]);
-    assert_eq!(rig.says(), "việ", "the composed words stay");
-    assert!(rig.with(|field, _| field.marked.is_none()));
+    rig.mark("việt");
+    assert_eq!(
+        rig.says(),
+        "việt",
+        "the next preedit takes the word's place"
+    );
     rig.keys("escape");
     assert_eq!(rig.passed(), ["escape"]);
 }
