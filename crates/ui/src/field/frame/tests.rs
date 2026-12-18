@@ -242,6 +242,14 @@ fn a_press_in_the_padding_reaches_the_words(cx: &mut TestAppContext) {
     rig.click(MouseButton::Left, point(px(3.), px(16.)));
     assert!(rig.focused());
     assert_eq!(rig.with(|field, _| field.cursor()), 0);
+    // A mark an earlier press left, no frame having taken it off, is not
+    // this press's.
+    rig.with(|field, cx| {
+        field.took_press = true;
+        field.move_to(4, cx);
+    });
+    rig.click(MouseButton::Left, point(px(3.), px(16.)));
+    assert_eq!(rig.with(|field, _| field.cursor()), 0);
 }
 
 #[gpui::test]

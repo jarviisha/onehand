@@ -661,7 +661,15 @@ pub(super) fn listen(state: &Entity<FieldState>, hitbox: &Hitbox, window: &mut W
     let pressed = state.clone();
     let hitbox = hitbox.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-        if phase.bubble() && hitbox.is_hovered(window) {
+        // A mark no frame took off (a box drawn without one) is the last
+        // press's: every press starts without it.
+        if phase.capture() {
+            if pressed.read(cx).took_press {
+                pressed.update(cx, |state, _| state.took_press = false);
+            }
+            return;
+        }
+        if hitbox.is_hovered(window) {
             pressed.update(cx, |state, cx| {
                 state.took_press = true;
                 state.press(event, window, cx)
