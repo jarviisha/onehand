@@ -129,7 +129,7 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/onehand-host "$name"/
           cp assets/onehand.svg "$name"/
           cp scripts/install-desktop.sh "$name"/
-          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name"/
+          cp README.md CHANGELOG.md LICENSE "$name"/
           mkdir "$name"/licenses
           cp assets/icons/licenses/LUCIDE.txt "$name"/licenses/
           tar czf "$name.tar.gz" "$name"

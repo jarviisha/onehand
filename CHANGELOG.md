@@ -11,6 +11,8 @@ minor bump may break any of them.
 
 ### Breaking
 
+- onehand is licensed under Apache-2.0 alone; the MIT option is gone. The vendored terminal
+  keeps its upstream licences.
 - Nothing an earlier build kept is moved or read in at launch any more: `pipelines/`,
   `pipeline-runs/`, workspace folders named in `state.toml`, workspace entries not yet projects,
   issues kept per workspace, and a board kept in `project.toml`. A workspace file's old `roots`
