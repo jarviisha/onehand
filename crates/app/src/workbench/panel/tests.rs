@@ -371,3 +371,77 @@ fn the_mode_showing_picked_again_is_told_again(cx: &mut TestAppContext) {
         [(MARKDOWN.id, "shown"), (MARKDOWN.id, "shown")]
     );
 }
+
+/// Beside the way back to the conversation or not, at any width the modes
+/// either stand whole side by side or fold into one control: the last never
+/// runs under the controls at the strip's end.
+#[gpui::test]
+fn the_modes_stand_whole_or_fold_at_every_width(cx: &mut TestAppContext) {
+    use gpui::{Pixels, VisualTestContext, px};
+    const MODES: [WorkbenchModeSpec; 4] = [
+        WorkbenchModeSpec::element(ModeId::new("editor"), "Editor"),
+        WorkbenchModeSpec::element(ModeId::new("markdown"), "Markdown"),
+        WorkbenchModeSpec::element(ModeId::new("issues"), "Issues"),
+        WorkbenchModeSpec::element(ModeId::new("neovim"), "Neovim"),
+    ];
+    struct Holder {
+        panel: Entity<Workbench>,
+        width: Rc<std::cell::Cell<Pixels>>,
+    }
+    impl Render for Holder {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().h_full().w(self.width.get()).child(self.panel.clone())
+        }
+    }
+    cx.update(onehand_ui::init);
+    let panel = cx.update(|cx| {
+        Workbench::new(
+            |_, _, cx| {
+                let view: AnyView = cx.new(|_| Body).into();
+                MODES
+                    .into_iter()
+                    .map(|spec| -> Box<dyn WorkbenchMode> {
+                        Box::new(Stub {
+                            spec,
+                            view: view.clone(),
+                            roots: Roots::default(),
+                            told: Told::default(),
+                            takes: false,
+                        })
+                    })
+                    .collect()
+            },
+            cx,
+        )
+    });
+    let width = Rc::new(std::cell::Cell::new(px(900.)));
+    let (_, cx) = cx.add_window_view(|_, _| Holder {
+        panel: panel.clone(),
+        width: width.clone(),
+    });
+    let cx: &mut VisualTestContext = cx;
+    for back in [false, true] {
+        panel.update(cx, |panel, cx| panel.set_fills_area(back, cx));
+        for w in (300..=900).step_by(10) {
+            width.set(px(w as f32));
+            // The strip reads the width the panel was last laid out at.
+            for _ in 0..2 {
+                panel.update(cx, |_, cx| cx.notify());
+                cx.run_until_parked();
+            }
+            let Some(modes) = cx.debug_bounds("workbench-modes") else {
+                panic!("no modes at {w}");
+            };
+            for spec in MODES {
+                let sel = format!("workbench-mode-tab-{}", spec.id.as_str());
+                if let Some(tab) = cx.debug_bounds(Box::leak(sel.into_boxed_str())) {
+                    assert!(
+                        tab.right() <= modes.right() + px(0.5),
+                        "{} cut at {w}, back {back}: {tab:?} in {modes:?}",
+                        spec.label
+                    );
+                }
+            }
+        }
+    }
+}

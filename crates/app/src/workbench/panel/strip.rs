@@ -5,7 +5,9 @@ use super::{Workbench, WorkbenchEvent};
 use crate::controls::Named as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div};
+use gpui::{
+    App, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, Window, div,
+};
 use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -18,6 +20,10 @@ use onehand_workbench::{ModeId, WorkbenchModeSpec};
 /// others, rather than letting clipping decide which survive. The Workbench
 /// opens wider than this, so the modes start side by side.
 const MODES_MIN_W: gpui::Rems = gpui::rems(26.);
+/// The room the way back to the conversation takes at the strip's start,
+/// in rems, added to [`MODES_MIN_W`] while it is there: the modes give way
+/// sooner beside it, or its width cuts the last of them.
+const BACK_LINK_W: gpui::Rems = gpui::rems(8.);
 
 impl Workbench {
     pub(super) fn strip(
@@ -27,7 +33,12 @@ impl Workbench {
     ) -> impl IntoElement + use<> {
         let showing = self.showing();
         let full = self.maximized;
-        let compact = self.width.get().0 < MODES_MIN_W.0;
+        let back = self.fills_area && !full;
+        let least = match back {
+            true => MODES_MIN_W.0 + BACK_LINK_W.0,
+            false => MODES_MIN_W.0,
+        };
+        let compact = self.width.get().0 < least;
         // While the panel refuses, there is no mode to switch to: the space
         // stays, so the controls at the row's end do not move.
         let offered = self.refused.is_none();
@@ -37,7 +48,7 @@ impl Workbench {
             // The way back to the conversation, while this panel has taken the
             // area because the window cannot hold the two side by side. A
             // maximized panel has its own way back at the other end.
-            .when(self.fills_area && !full, |strip| {
+            .when(back, |strip| {
                 strip.child(div().h_flex().items_center().px_1().child(
                     onehand_ui::back_link("step-aside", "Conversation", cx).on_click(cx.listener(
                         |_: &mut Self, _, _, cx| {
@@ -50,6 +61,7 @@ impl Workbench {
             // controls at its end are on screen at any width.
             .child(
                 div()
+                    .debug_selector(|| "workbench-modes".into())
                     .h_flex()
                     .flex_1()
                     .min_w_0()
@@ -143,6 +155,7 @@ fn mode_tab(
     )
     .max_w(onehand_ui::TAB_MAX_W)
     .px_1()
+    .debug_selector(move || format!("workbench-mode-tab-{}", which.as_str()))
     .child(
         crate::controls::action(which.as_str())
             .words_only()
