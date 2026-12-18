@@ -3,7 +3,7 @@
 //! field read only.
 
 use super::super::{FieldState, Mode};
-use super::find;
+use super::{find, refind};
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
     TestAppContext, VisualTestContext, Window, div, px, size,
@@ -111,6 +111,44 @@ fn a_match_is_the_words_in_either_ascii_case() {
     // Only ASCII letters are folded, as the library folded them.
     assert!(find("École", "école", false).is_empty());
     assert_eq!(find("École", "cole", false), vec![2..6]);
+}
+
+/// Found again round one edit, the matches are those a look over the
+/// whole finds: overlapping words, edits inside, across and far from a
+/// match, a text past the first reach, in either case.
+#[test]
+fn matches_found_round_an_edit_are_the_wholes() {
+    use crate::field::text::Text;
+    let long = format!("{}aa x aa{}", "b aa ".repeat(3000), "aaa ".repeat(10));
+    let far = format!("aa{}aa", "b".repeat(10_000));
+    let made = format!("ab{}aa", "b".repeat(10_000));
+    let edits: [(&str, std::ops::Range<usize>, &str); 11] = [
+        (&far, 0..1, ""),
+        (&made, 1..1, "a"),
+        ("aaaa aa", 1..1, "a"),
+        ("aaaa aa", 0..1, ""),
+        ("xaay aa", 1..3, "AA"),
+        ("foo bar foo", 4..7, "foo"),
+        ("foo bar foo", 2..9, ""),
+        ("aaaaaaaa", 3..3, "a"),
+        (&long, 7..8, ""),
+        (&long, 15_000..15_001, "a"),
+        (&long, 4..4, "aa"),
+    ];
+    for (text, range, put) in edits {
+        for (query, case) in [("aa", false), ("aa", true), ("foo", false), ("a", false)] {
+            let mut edited = Text::new(text);
+            let before = find(text, query, case);
+            edited.replace(range.clone(), put);
+            let edit = edited.edit().expect("an edit").clone();
+            assert_eq!(
+                refind(&before, &edit, &edited, query, case),
+                find(&edited.to_string(), query, case),
+                "{query:?} in {:?} at {range:?} -> {put:?}",
+                &text[..text.len().min(20)]
+            );
+        }
+    }
 }
 
 #[gpui::test]

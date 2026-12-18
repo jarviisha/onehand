@@ -89,6 +89,54 @@ pub(crate) fn find(text: &str, query: &str, case: bool) -> Vec<Range<usize>> {
     }
 }
 
+/// The matches in `text` after one edit, from `before`, those it had:
+/// those ending before the edit kept, then found again from there until one
+/// found past the edit stands where one the edit moved does, the rest
+/// moved. The same as [`find`] over the whole, at the cost of what the
+/// edit touched.
+pub(crate) fn refind(
+    before: &[Range<usize>],
+    edit: &crate::field::text::Edit,
+    text: &crate::field::text::Text,
+    query: &str,
+    case: bool,
+) -> Vec<Range<usize>> {
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let shift = |at: usize| at - edit.range.end + edit.range.start + edit.len;
+    let split = before.partition_point(|found| found.end <= edit.range.start);
+    let moved: Vec<Range<usize>> = before[split..]
+        .iter()
+        .filter(|found| found.start >= edit.range.end)
+        .map(|found| shift(found.start)..shift(found.end))
+        .collect();
+    let mut matches = before[..split].to_vec();
+    let from = matches.last().map_or(0, |found| found.end);
+    let edited = edit.range.start + edit.len;
+    let mut reach = 4096;
+    loop {
+        let end = text.clip(edited + query.len() + reach);
+        let fresh = find(&text.slice(from..end), query, case);
+        let fresh = fresh
+            .into_iter()
+            .map(|found| found.start + from..found.end + from);
+        for found in fresh {
+            // Every match moved stands past the edit.
+            if let Ok(at) = moved.binary_search_by_key(&found.start, |moved| moved.start) {
+                matches.extend_from_slice(&moved[at..]);
+                return matches;
+            }
+            matches.push(found);
+        }
+        if end == text.len() {
+            return matches;
+        }
+        matches.truncate(split);
+        reach *= 2;
+    }
+}
+
 impl FieldState {
     /// Open the band, with the box of what to put in place too if
     /// `replace` and the code is not read only: its words the selection's,
@@ -173,7 +221,15 @@ impl FieldState {
             .found
             .as_ref()
             .is_none_or(|(_, kept, case)| *kept != words || *case != search.case);
-        search.matches = find(&self.text.to_string(), &words, search.case);
+        // One edit since the last look: found again round it alone.
+        let edit = self
+            .text
+            .edit()
+            .filter(|edit| !new_words && search.found.as_ref().is_some_and(|f| f.0 == edit.from));
+        search.matches = match edit {
+            Some(edit) => refind(&search.matches, edit, &self.text, &words, search.case),
+            None => find(&self.text.to_string(), &words, search.case),
+        };
         search.current = match (new_words, keep) {
             (true, _) => search
                 .matches
