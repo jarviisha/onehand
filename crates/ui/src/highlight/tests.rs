@@ -444,6 +444,43 @@ fn the_difference_of_two_texts_is_one_edit() {
     assert_eq!(edit.new_end_position, tree_sitter::Point::new(1, 1));
 }
 
+/// In a large text edited from an earlier copy, the pieces both share are
+/// passed and the edit found is the one made.
+#[test]
+fn the_difference_of_a_large_text_and_its_edit_is_the_edit() {
+    let line = "let value = compute(input, other) + 1;\n";
+    let before = Rope::from_str(&line.repeat(4000));
+    for (at, removed, inserted) in [
+        (80_000, 0, "x"),
+        (80_000, 5, ""),
+        (0, 1, "Y"),
+        (before.len_bytes() - 1, 1, ""),
+        (75_000, 3, "ấé"),
+    ] {
+        let mut after = before.clone();
+        let chars = |rope: &Rope, at: usize| rope.byte_to_char(at);
+        after.remove(chars(&before, at)..chars(&before, at + removed));
+        after.insert(chars(&after, at), inserted);
+        let edit = super::source::difference(&before, &after);
+        let expected = after.to_string();
+        let rebuilt = [
+            &before.to_string()[..edit.start_byte],
+            &expected[edit.start_byte..edit.new_end_byte],
+            &before.to_string()[edit.old_end_byte..],
+        ]
+        .concat();
+        assert_eq!(rebuilt, expected, "at {at}");
+        assert!(
+            edit.start_byte <= at && edit.old_end_byte >= at + removed.min(1),
+            "at {at}"
+        );
+        assert!(
+            edit.old_end_byte - edit.start_byte <= removed + 3,
+            "at {at}: {edit:?}"
+        );
+    }
+}
+
 #[test]
 fn the_embedded_languages_keep_to_the_budget_and_a_job_ends_them() {
     let code = format!(

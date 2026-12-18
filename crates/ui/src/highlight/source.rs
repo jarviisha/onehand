@@ -105,20 +105,37 @@ pub(crate) fn edit(before: &Rope, range: Range<usize>, inserted: &str) -> tree_s
 }
 
 /// The one edit that makes `after` from `before`: the bytes between the
-/// longest start and end they share, both on characters.
+/// longest start and end they share, both on characters. Pieces the two
+/// ropes hold in common (one an earlier copy of the other) are passed whole,
+/// so a small change in a large text reads little more than the change.
 pub(crate) fn difference(before: &Rope, after: &Rope) -> tree_sitter::InputEdit {
     let shortest = before.len_bytes().min(after.len_bytes());
-    let mut start = before
-        .bytes()
-        .zip(after.bytes())
+    let same = |a: &str, b: &str| std::ptr::eq(a, b);
+    let mut start: usize = before
+        .chunks()
+        .zip(after.chunks())
+        .take_while(|(a, b)| same(a, b))
+        .map(|(a, _)| a.len())
+        .sum();
+    start += before
+        .bytes_at(start)
+        .zip(after.bytes_at(start))
         .take_while(|(a, b)| a == b)
         .count();
     start = floor(before, start);
-    let mut back = (
-        before.bytes_at(before.len_bytes()),
-        after.bytes_at(after.len_bytes()),
-    );
+    let (mut ends, ..) = before.chunks_at_byte(before.len_bytes());
+    let (mut after_ends, ..) = after.chunks_at_byte(after.len_bytes());
     let mut shared = 0;
+    while let (Some(a), Some(b)) = (ends.prev(), after_ends.prev()) {
+        if !same(a, b) || shared + a.len() > shortest - start {
+            break;
+        }
+        shared += a.len();
+    }
+    let mut back = (
+        before.bytes_at(before.len_bytes() - shared),
+        after.bytes_at(after.len_bytes() - shared),
+    );
     while shared < shortest - start {
         match (back.0.prev(), back.1.prev()) {
             (Some(a), Some(b)) if a == b => shared += 1,
