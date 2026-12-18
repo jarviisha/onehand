@@ -38,6 +38,8 @@ pub(crate) struct Highlighter {
     /// The text the tree was last brought to, parsed or only edited.
     text: Rope,
     layers: Vec<Layer>,
+    /// The tree or its layers are a step behind `text`, for a job to finish.
+    behind: bool,
 }
 
 /// What a parse off the window's thread starts from.
@@ -79,6 +81,7 @@ impl Highlighter {
             tree: None,
             text: Rope::new(),
             layers: Vec::new(),
+            behind: false,
         }
     }
 
@@ -114,7 +117,7 @@ impl Highlighter {
             self.text = text.clone();
             return true;
         };
-        if self.tree.is_some() && self.text == *text {
+        if self.tree.is_some() && !self.behind && self.text == *text {
             return true;
         }
         let began = Instant::now();
@@ -133,6 +136,7 @@ impl Highlighter {
             Some(options),
         );
         self.text = text.clone();
+        self.behind = true;
         let tree = match tree {
             Some(tree) if !late => tree,
             _ => {
@@ -151,6 +155,7 @@ impl Highlighter {
         match layers {
             Some(layers) => {
                 self.layers = layers;
+                self.behind = false;
                 true
             }
             None => false,
@@ -161,6 +166,7 @@ impl Highlighter {
     /// text too long to parse on the window's thread does after an edit.
     pub(crate) fn follow(&mut self, text: &Rope) {
         self.text = text.clone();
+        self.behind = true;
     }
 
     /// A whole parse of the text as it stands, to run off the window's
@@ -180,6 +186,7 @@ impl Highlighter {
         if self.text == parsed.text {
             self.tree = Some(parsed.tree);
             self.layers = parsed.layers;
+            self.behind = false;
         }
     }
 

@@ -512,3 +512,29 @@ fn the_embedded_languages_keep_to_the_budget_and_a_job_ends_them() {
     highlighter.take(parsed);
     assert_eq!(highlighter.layers.len(), whole);
 }
+
+/// A parse that ran out of time leaves the tree behind: asked again for the
+/// same text, it is not done until it has parsed, so a job still finishes it.
+#[gpui::test]
+fn a_parse_left_behind_is_not_done_when_asked_again(cx: &mut TestAppContext) {
+    let syntax = syntax(cx, Mode::Dark);
+    let code = "Some *em* and **strong** and [a link](http://x.y).\n".repeat(400);
+    let mut text = Rope::from_str(&code);
+    let mut highlighter = Highlighter::new("markdown");
+    highlighter.parse(&text, None);
+    let input = edit(&text, 10..10, " more");
+    text.insert(text.byte_to_char(10), " more");
+    highlighter.edit(&input);
+    assert!(
+        !highlighter.parse(&text, Some(Duration::ZERO)),
+        "out of time"
+    );
+    assert!(
+        !highlighter.parse(&text, Some(Duration::ZERO)),
+        "the same text again, still behind"
+    );
+    assert!(highlighter.job().is_some());
+    assert!(highlighter.parse(&text, None));
+    let fresh = highlight("markdown", &text.to_string(), &syntax);
+    assert_eq!(highlighter.styles(0..text.len_bytes(), &syntax), fresh);
+}
