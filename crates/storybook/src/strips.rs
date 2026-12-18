@@ -52,6 +52,10 @@ pub(crate) fn issue_tabs(key: &str, title: &str, cx: &App) -> AnyElement {
             chosen,
             cx,
         )
+        .debug_selector({
+            let marked = format!("{key}-tab-{i}");
+            move || marked
+        })
         .pr_2()
     };
     div()

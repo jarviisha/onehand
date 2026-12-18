@@ -72,6 +72,12 @@ impl Column {
             Column::AtWork => "Busy",
         }
     }
+
+    /// The case's name in the place a run writes down: its short name, in
+    /// lower case and run together.
+    pub(crate) fn slug(self) -> String {
+        self.short_label().to_lowercase().replace(' ', "")
+    }
 }
 
 /// Which widths, zooms and cases the grid shows: each `None` for all of
@@ -91,10 +97,10 @@ pub(crate) enum Band {
 }
 
 impl Band {
-    const ALL: [Band; 2] = [Band::Wide, Band::Narrow];
+    pub(crate) const ALL: [Band; 2] = [Band::Wide, Band::Narrow];
 
-    /// The band's name in a cell's key.
-    fn key(self) -> &'static str {
+    /// The band's name in a cell's key, and in the place a run writes down.
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Band::Wide => "wide",
             Band::Narrow => "narrow",
@@ -103,7 +109,7 @@ impl Band {
 }
 
 /// The zooms a part is drawn at.
-const ZOOMS: [u32; 2] = [100, 150];
+pub(crate) const ZOOMS: [u32; 2] = [100, 150];
 
 impl Focus {
     fn bands(self) -> impl Iterator<Item = Band> {

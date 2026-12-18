@@ -204,3 +204,109 @@ fn the_bar_stays_while_the_grid_scrolls(cx: &mut TestAppContext) {
         "the bar moved from {bar:?} to {moved:?}"
     );
 }
+
+/// What marks a part's pieces in its cell, after the cell's key, or after
+/// the key and the part's name for a row: the marks the builders give their
+/// pieces, and the storybook's own on a tree row's name and an issue's tabs,
+/// whose builders give none.
+const MARKS: [&str; 12] = [
+    "",
+    "-title",
+    "-line-0",
+    "-slot",
+    "-answer-0",
+    "-meta",
+    "-part-0",
+    "-detail",
+    "-name",
+    "-tab-0",
+    "-tab-1",
+    "-tab-2",
+];
+
+/// A page's head marks its pieces by the same names wherever it stands, so
+/// these are read with the grid narrowed to one cell.
+const PAGE_HEAD_MARKS: [&str; 3] = ["page-head", "page-head-title", "page-head-actions"];
+
+/// The pieces that leave their cell today: findings in their builders, left
+/// for the owner to decide. A fixed one fails the test until it is taken off,
+/// so the list only shrinks with the fix it names.
+const KNOWN: [&str; 4] = [
+    "cell-named_row-Refusing-narrow-150-named_row-slot",
+    "cell-named_row-AtWork-narrow-150-named_row-slot",
+    "cell-lead_row-Refusing-narrow-150-lead_row-slot",
+    "cell-lead_row-AtWork-narrow-150-lead_row-slot",
+];
+
+/// Every piece of every part, in every case, width and zoom, stays inside its
+/// cell: a cell cuts what runs past it, which hides an overflow from the eye
+/// as often as it shows it.
+#[gpui::test]
+fn every_piece_stays_inside_its_cell(cx: &mut TestAppContext) {
+    let (storybook, cx) = shown(View::Matrix, Part::NamedRow, 2000., 1000., cx);
+    let mut out = Vec::new();
+    for part in Part::ALL {
+        for column in Column::ALL.into_iter().filter(|c| applies(part, *c)) {
+            // An issue's tabs are named by onehand, in a word each, never by
+            // a person: a long name is a case the app never draws there.
+            if part == Part::TabChip && matches!(column, Column::Words | Column::Unbroken) {
+                continue;
+            }
+            for band in [Band::Wide, Band::Narrow] {
+                for zoom in [100, 150] {
+                    let focus = Focus {
+                        band: Some(band),
+                        zoom: Some(zoom),
+                        case: Some(column),
+                    };
+                    storybook.update(cx, |storybook, cx| {
+                        storybook.show(View::Matrix, part, cx);
+                        storybook.set_focus(focus, cx);
+                    });
+                    cx.run_until_parked();
+                    let key = format!("cell-{}-{column:?}-{}-{zoom}", part.label(), band.key());
+                    let cell = bounds(cx, key.clone()).unwrap_or_else(|| panic!("no {key}"));
+                    let marks = MARKS
+                        .iter()
+                        .flat_map(|mark| {
+                            [
+                                format!("{key}{mark}"),
+                                format!("{key}-{}{mark}", part.label()),
+                            ]
+                        })
+                        .filter(|mark| mark != &key)
+                        .chain(PAGE_HEAD_MARKS.iter().map(|mark| mark.to_string()));
+                    let mut read = 0;
+                    for mark in marks {
+                        let Some(piece) = bounds(cx, mark.clone()) else {
+                            continue;
+                        };
+                        read += 1;
+                        if piece.origin.x < cell.origin.x - SLACK
+                            || piece.right() > cell.right() + SLACK
+                        {
+                            out.push(mark);
+                        }
+                    }
+                    assert!(
+                        read > 0,
+                        "{key}: no piece of it is marked, so nothing is read"
+                    );
+                }
+            }
+        }
+    }
+    let new: Vec<&String> = out
+        .iter()
+        .filter(|m| !KNOWN.contains(&m.as_str()))
+        .collect();
+    let fixed: Vec<&&str> = KNOWN
+        .iter()
+        .filter(|k| !out.iter().any(|m| m == *k))
+        .collect();
+    assert!(new.is_empty(), "these leave their cell: {new:#?}");
+    assert!(
+        fixed.is_empty(),
+        "these stay inside now; take them off KNOWN: {fixed:#?}"
+    );
+}

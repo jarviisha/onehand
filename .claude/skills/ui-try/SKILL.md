@@ -40,8 +40,10 @@ any commit belong to `ui-ship`.
 - **Trying**: what changed, each size in px at the 16px rem, the rule ids.
 - **Checked**: the fast checks and their results, then: *Full checks and review wait for your
   approval.*
-- **To look at**: `make storybook` → page → row → cell, and what to see in it; where `make dev`
-  shows it in the app.
+- **To look at**: the command that opens the storybook there, e.g. `make storybook VIEW=matrix
+  PART=named_row WIDTH=narrow ZOOM=150 CASE=nospaces`, then the row or cell and what to see
+  in it; where `make dev` shows it in the app. `make storybook-watch` keeps the window on that
+  place across the next rounds.
 - **Cases**: of those the `ui` skill's *To look at* lists, the ones the change touches (both
   palettes, another zoom, the narrowest container, the keyboard on a row).
 - **Choices**, when the look is a matter of taste: two or three alternatives, each with its
