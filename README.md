@@ -166,16 +166,10 @@ Code's plugins, not onehand's.
 
 ## Licence
 
-Dual licensed under either
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT License ([LICENSE-MIT](LICENSE-MIT))
-
-at your option. This is the Rust ecosystem's usual pair, and it is what the
-vendored terminal already carried.
+Licensed under the Apache License, Version 2.0 ([LICENSE](LICENSE)).
 
 Unless you state otherwise, any contribution you deliberately submit for
-inclusion in this work is licensed the same way, with no additional terms.
+inclusion in this work is licensed under Apache-2.0, with no additional terms.
 
 The vendored terminal keeps its upstream licences in `vendor/gpui-terminal/`,
 and the checked-in icons carry their own notices in `assets/icons/licenses/`; a

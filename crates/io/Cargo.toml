@@ -3,7 +3,7 @@ name = "onehand-io"
 version = "0.1.0"
 edition = "2024"
 description = "The runtimes onehand's I/O runs on, apart from the window that draws it"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 
 # GUI-free, as core is: a front end other than GPUI takes this crate as it is.
 # Core dictates no runtime; this is where the runtime is chosen.
