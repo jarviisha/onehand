@@ -490,8 +490,9 @@ Code: `crates/ui/`
   lifts it into a shared builder in that change.
 - Unless: the app owns what its parts do not draw: the transcript renderers, the terminal
   panel, per-panel zoom, the input surface's popup.
-- Checked by: guard (`no_toolkit_crate_is_in_the_lock`, `no_source_names_the_toolkit`); review
-  for the order.
+- Checked by: review, for the builder reached for and the order. The guards
+  (`no_toolkit_crate_is_in_the_lock`, `no_source_names_the_toolkit`) hold only that no toolkit
+  is there to reach for instead.
 
 #### C-02 A button is made by `action`, a field by the field builders
 
