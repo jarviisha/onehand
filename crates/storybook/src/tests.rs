@@ -28,7 +28,8 @@ pub(crate) fn shown(
     (storybook, cx)
 }
 
-/// Every view, with every part the matrix offers, in both palettes, through
+/// Every view, with every part the matrix offers, in both palettes and at
+/// each zoom a page is drawn at, outlined at the second, through
 /// layout, prepaint and paint: a mistake that only shows when an element is
 /// laid out or painted (a zoom's rem override, a cell's bounds) panics here,
 /// where only building the elements would not reach it.
@@ -45,13 +46,21 @@ fn every_view_draws_in_both_palettes(cx: &mut TestAppContext) {
     let cx = &mut VisualTestContext::from_window(window, cx);
     for mode in [Mode::Light, Mode::Dark] {
         cx.update(|window, cx| onehand_ui::set_mode(mode, Some(window), cx));
-        for view in View::ALL {
-            for part in Part::ALL {
-                storybook.update(cx, |storybook, cx| storybook.show(view, part, cx));
-                let drawn = storybook.clone();
-                cx.draw(point(px(0.), px(0.)), size(px(1280.), px(800.)), |_, _| {
-                    drawn.into_any_element()
-                });
+        for zoom in crate::matrix::ZOOMS {
+            storybook.update(cx, |storybook, cx| {
+                let mut focus = storybook.focus();
+                focus.zoom = Some(zoom);
+                storybook.set_focus(focus, cx);
+                storybook.set_outlines(zoom != crate::matrix::ZOOMS[0], cx);
+            });
+            for view in View::ALL {
+                for part in Part::ALL {
+                    storybook.update(cx, |storybook, cx| storybook.show(view, part, cx));
+                    let drawn = storybook.clone();
+                    cx.draw(point(px(0.), px(0.)), size(px(1280.), px(800.)), |_, _| {
+                        drawn.into_any_element()
+                    });
+                }
             }
         }
     }

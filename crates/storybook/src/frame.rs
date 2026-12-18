@@ -3,8 +3,9 @@
 //! holds nothing else.
 
 use crate::controls::Fields;
+use crate::launch::{self, Place};
 use crate::layouts::Layouts;
-use crate::matrix::Focus;
+use crate::matrix::{Focus, ZOOMS};
 use crate::sample::VIEWS_W;
 use crate::scenes::Scenes;
 use crate::splits::Splits;
@@ -16,7 +17,7 @@ use gpui::{
 };
 use onehand_ui::tokens::SCROLLBAR_W;
 use onehand_ui::{
-    ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, scrollbar, switch,
+    ControlSize, Layout as _, Mode, Paint as _, meta_line, pick_row, scrollbar, switch, zoom::Zoom,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -64,6 +65,23 @@ impl View {
             View::Layouts => "Layouts",
             View::Matrix => "Strain matrix",
         }
+    }
+
+    /// The view's name in the place a run writes down and `VIEW=` takes.
+    pub(crate) fn slug(self) -> String {
+        match self {
+            View::Rows => "rows",
+            View::Strips => "strips",
+            View::Controls => "controls",
+            View::Containers => "boxes",
+            View::Layers => "layers",
+            View::Marks => "marks",
+            View::Prose => "markdown",
+            View::Splits => "splits",
+            View::Layouts => "layouts",
+            View::Matrix => "matrix",
+        }
+        .into()
     }
 }
 
@@ -147,6 +165,11 @@ pub(crate) struct Storybook {
     layouts: Option<Layouts>,
     /// The row builders' scenes as their presses left them.
     scenes: Scenes,
+    /// Whether every box on the page is outlined.
+    outlines: bool,
+    /// The place last written to [`launch::file`], in a window that writes
+    /// it down; a test's window writes nothing.
+    remembered: Option<String>,
 }
 
 impl Storybook {
@@ -164,7 +187,60 @@ impl Storybook {
             splits: None,
             layouts: None,
             scenes: Scenes::default(),
+            outlines: false,
+            remembered: None,
         }
+    }
+
+    /// `self` opened at `place`, writing down each place it moves to after.
+    pub(crate) fn remembering(mut self, place: Place) -> Self {
+        self.view = place.view;
+        self.part = place.part;
+        self.focus = place.focus;
+        self.mode = place.mode;
+        self.outlines = place.outlines;
+        self.remembered = Some(place.written());
+        self
+    }
+
+    /// Only a debug build's switch calls this, as only it can outline.
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub(crate) fn set_outlines(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.outlines = on;
+        cx.notify();
+    }
+
+    fn place(&self) -> Place {
+        Place {
+            view: self.view,
+            part: self.part,
+            focus: self.focus,
+            mode: self.mode,
+            outlines: self.outlines,
+        }
+    }
+
+    /// Write the place down when it moved since it last was, off the UI's
+    /// thread.
+    fn remember(&mut self, cx: &mut Context<Self>) {
+        let now = self.place().written();
+        let Some(last) = &mut self.remembered else {
+            return;
+        };
+        if *last == now {
+            return;
+        }
+        *last = now.clone();
+        // A write that fails costs only where the next run opens.
+        cx.background_executor()
+            .spawn(async move { std::fs::write(launch::file(), now).ok() })
+            .detach();
+    }
+
+    /// The zoom every page but the matrix draws at: the one the matrix is
+    /// narrowed to, or 100% while it shows both.
+    fn page_zoom(&self) -> u32 {
+        self.focus.zoom.unwrap_or(ZOOMS[0])
     }
 
     pub(crate) fn scenes_mut(&mut self) -> &mut Scenes {
@@ -232,6 +308,48 @@ impl Storybook {
             },
             cx,
         );
+        // The matrix's bar narrows its own zoom, so the switch stands only
+        // beside the other pages.
+        let zoom = (self.view != View::Matrix).then(|| {
+            let this = cx.entity().downgrade();
+            let zooms: Vec<SharedString> = ZOOMS.iter().map(|z| format!("{z}%").into()).collect();
+            let chosen = ZOOMS.iter().position(|z| *z == self.page_zoom());
+            switch(
+                "zoom",
+                &zooms,
+                chosen.unwrap_or(0),
+                ControlSize::Short,
+                move |chosen, _, cx| {
+                    this.update(cx, |this, cx| {
+                        let mut focus = this.focus();
+                        focus.zoom = Some(ZOOMS[*chosen]);
+                        this.set_focus(focus, cx);
+                    })
+                    .ok();
+                },
+                cx,
+            )
+        });
+        // gpui outlines boxes only in a debug build, so a release build
+        // offers no switch that would do nothing.
+        #[cfg(debug_assertions)]
+        let outlines = {
+            let this = cx.entity().downgrade();
+            let labels: [SharedString; 2] = ["Plain".into(), "Outlines".into()];
+            Some(switch(
+                "outlines",
+                &labels,
+                usize::from(self.outlines),
+                ControlSize::Short,
+                move |chosen, _, cx| {
+                    this.update(cx, |this, cx| this.set_outlines(*chosen == 1, cx))
+                        .ok();
+                },
+                cx,
+            ))
+        };
+        #[cfg(not(debug_assertions))]
+        let outlines: Option<AnyElement> = None;
         let views: Vec<AnyElement> = View::ALL
             .iter()
             .map(|&view| {
@@ -265,6 +383,8 @@ impl Storybook {
             .p_2()
             .pr(SCROLLBAR_W)
             .child(mode)
+            .children(zoom)
+            .children(outlines)
             .children(views)
             .when(!parts.is_empty(), |list| {
                 list.child(div().pt_2().child(meta_line("Parts", cx)))
@@ -324,6 +444,7 @@ impl Storybook {
 
 impl Render for Storybook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.remember(cx);
         let list = self.list(cx);
         let shown = self.shown(window, cx);
         // The matrix scrolls its own grid under a bar that stays; every
@@ -342,7 +463,7 @@ impl Render for Storybook {
                         .items_start()
                         .overflow_scroll()
                         .track_scroll(&self.page_scroll)
-                        .child(shown),
+                        .child(Zoom::at(self.page_zoom() as f32 / 100.).scale(shown)),
                 )
                 .child(scrollbar(&self.page_scroll).both_ways())
                 .into_any_element(),
@@ -354,8 +475,23 @@ impl Render for Storybook {
             .bg(cx.palette().background)
             .text_color(cx.palette().foreground)
             .child(list)
-            .child(div().flex_1().min_w_0().h_full().child(shown))
+            .child(outlined(
+                div().flex_1().min_w_0().h_full().child(shown),
+                self.outlines,
+            ))
     }
+}
+
+/// `page` with every box under it outlined while `on`: gpui's own debug
+/// outlines, which name a box on a hover and open its source on a
+/// secondary-click of the name.
+fn outlined(page: gpui::Div, on: bool) -> gpui::Div {
+    #[cfg(debug_assertions)]
+    if on {
+        return page.debug_below();
+    }
+    let _ = on;
+    page
 }
 
 /// A tab stop for each row, kept by the row's key so it lives from frame to

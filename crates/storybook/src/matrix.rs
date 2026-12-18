@@ -19,7 +19,8 @@ use crate::frame::{Handles, Part, Storybook};
 use crate::layout::{heading, label, titled};
 use crate::rows::{Case, row};
 use crate::sample::{
-    DOCK_NARROWEST, DOCK_WIDE, LABEL_W, NARROW, PAGE_NARROWEST, SHORT, WIDE, unbroken, words,
+    BOARD_COLUMN, DOCK_NARROWEST, DOCK_WIDE, LABEL_W, NARROW, PAGE_NARROWEST, SHORT, WIDE,
+    unbroken, words,
 };
 use crate::strips::{head, issue_tabs};
 use gpui::{
@@ -72,6 +73,12 @@ impl Column {
             Column::AtWork => "Busy",
         }
     }
+
+    /// The case's name in the place a run writes down: its short name, in
+    /// lower case and run together.
+    pub(crate) fn slug(self) -> String {
+        self.short_label().to_lowercase().replace(' ', "")
+    }
 }
 
 /// Which widths, zooms and cases the grid shows: each `None` for all of
@@ -91,10 +98,10 @@ pub(crate) enum Band {
 }
 
 impl Band {
-    const ALL: [Band; 2] = [Band::Wide, Band::Narrow];
+    pub(crate) const ALL: [Band; 2] = [Band::Wide, Band::Narrow];
 
-    /// The band's name in a cell's key.
-    fn key(self) -> &'static str {
+    /// The band's name in a cell's key, and in the place a run writes down.
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Band::Wide => "wide",
             Band::Narrow => "narrow",
@@ -103,7 +110,7 @@ impl Band {
 }
 
 /// The zooms a part is drawn at.
-const ZOOMS: [u32; 2] = [100, 150];
+pub(crate) const ZOOMS: [u32; 2] = [100, 150];
 
 impl Focus {
     fn bands(self) -> impl Iterator<Item = Band> {
@@ -169,9 +176,12 @@ pub(crate) fn widths(part: Part) -> (Rems, Rems) {
     match part {
         Part::PageHead => (PAGE_WIDE, PAGE_NARROWEST),
         Part::TabChip => (DOCK_WIDE, DOCK_NARROWEST),
-        Part::NamedRow | Part::LeadRow | Part::FoldRow | Part::PickRow | Part::TreeRow => {
-            (WIDE, NARROW)
-        }
+        // A named row stands no narrower than a board's column, a lead row
+        // than the Workbench (an issue's files); the rest as narrow as a
+        // list pane goes.
+        Part::NamedRow => (WIDE, BOARD_COLUMN),
+        Part::LeadRow => (WIDE, DOCK_NARROWEST),
+        Part::FoldRow | Part::PickRow | Part::TreeRow => (WIDE, NARROW),
     }
 }
 
@@ -183,11 +193,13 @@ fn width(part: Part, band: Band) -> Rems {
     }
 }
 
-/// Where the app draws `part`, which its widths are taken from.
-fn place(part: Part) -> &'static str {
-    match part {
-        Part::PageHead => "agent pane",
-        Part::TabChip => "Workbench",
+/// Where the app draws `part` at `band`'s end, which its width is taken
+/// from.
+fn place(part: Part, band: Band) -> &'static str {
+    match (part, band) {
+        (Part::PageHead, _) => "agent pane",
+        (Part::TabChip, _) | (Part::LeadRow, Band::Narrow) => "Workbench",
+        (Part::NamedRow, Band::Narrow) => "board column",
         _ => "list pane",
     }
 }
@@ -198,7 +210,7 @@ fn band_name(part: Part, band: Band) -> String {
         Band::Wide => "Widest",
         Band::Narrow => "Narrowest",
     };
-    format!("{end} {} · {} rem", place(part), width(part, band).0)
+    format!("{end} {} · {} rem", place(part, band), width(part, band).0)
 }
 
 /// A column's slot: `inner` with a line at each side, which marks where a
