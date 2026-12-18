@@ -670,8 +670,14 @@ pub(super) fn listen(state: &Entity<FieldState>, hitbox: &Hitbox, window: &mut W
     });
     let dragged = state.clone();
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-        if phase.bubble() && event.pressed_button == Some(MouseButton::Left) {
+        if !phase.bubble() {
+            return;
+        }
+        if event.pressed_button == Some(MouseButton::Left) {
             dragged.update(cx, |state, cx| state.drag(event.position, cx));
+        } else if dragged.read(cx).selecting {
+            // Let go outside the window, the release was never heard.
+            dragged.update(cx, |state, _| state.release());
         }
     });
     let released = state.clone();

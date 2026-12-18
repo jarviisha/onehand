@@ -126,7 +126,7 @@ pub(crate) struct FieldState {
     /// A press the words took, so the frame around them leaves it.
     pub(super) took_press: bool,
     /// A press held, and the word a double-click took.
-    selecting: bool,
+    pub(super) selecting: bool,
     drag_word: Option<Range<usize>>,
     /// The x the keys moving by row keep to.
     column: Option<Pixels>,

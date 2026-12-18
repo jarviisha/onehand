@@ -178,6 +178,25 @@ fn a_drag_selects_and_keeps_a_double_clicked_word(cx: &mut TestAppContext) {
     assert_eq!(rig.selected(), 1..7, "back to the drag, two kept whole");
 }
 
+/// A drag let go outside the window, its release never heard, ends at the
+/// next move with no button held: a later left drag elsewhere leaves the
+/// field's selection be.
+#[gpui::test]
+fn a_drag_let_go_outside_ends_at_the_next_move(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, Mode::Line, 400., "one two three");
+    let (from, to) = (rig.on(1), rig.on(5));
+    rig.cx
+        .simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    rig.cx
+        .simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    rig.cx.simulate_mouse_move(to, None, Modifiers::none());
+    let far = rig.on(12);
+    rig.cx
+        .simulate_mouse_move(far, MouseButton::Left, Modifiers::none());
+    rig.cx.run_until_parked();
+    assert_eq!(rig.selected(), 1..5);
+}
+
 #[gpui::test]
 fn a_line_slides_to_keep_the_caret_in_view(cx: &mut TestAppContext) {
     let text = "a long line of words that runs far past the right edge of the box";
