@@ -104,6 +104,21 @@ fn the_pointer_over_the_column_holds_its_toasts(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_pointer_leaving_the_window_lets_its_toasts_go(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    rig.push(crate::toast::info("Copied"));
+    let card = rig.bounds("toast-1").expect("drawn");
+    rig.hover(card.center());
+    rig.cx.simulate_event(gpui::MouseExitEvent {
+        position: card.center(),
+        ..Default::default()
+    });
+    rig.cx.run_until_parked();
+    rig.wait(ENTER + STAND + EXIT);
+    assert_eq!(rig.shown(), 0, "gone though no move left the column");
+}
+
+#[gpui::test]
 fn a_way_out_stays_until_pressed_and_runs_once(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     let presses = Rc::new(Cell::new(0));
@@ -175,9 +190,10 @@ fn the_newest_stands_on_top_and_ten_are_shown(cx: &mut TestAppContext) {
     for n in 1..=12 {
         rig.push(crate::toast::info(format!("Toast {n}")));
     }
-    assert_eq!(rig.shown(), 12, "older ones wait unseen");
+    rig.wait(EXIT);
+    assert_eq!(rig.shown(), 10, "the oldest two went as the newest came");
     for n in 1..=2 {
-        assert!(rig.bounds(&format!("toast-{n}")).is_none(), "{n} unseen");
+        assert!(rig.bounds(&format!("toast-{n}")).is_none(), "{n} gone");
     }
     let mut above = None::<Bounds<Pixels>>;
     for n in (3..=12).rev() {

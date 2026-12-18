@@ -5,7 +5,7 @@
 //! only while it stands, and wait while the pointer is over the column or
 //! the keyboard is inside it. A toast with a way out stays until it is
 //! answered or closed. The same failure again takes the place of the one
-//! standing. The column is drawn over the dialogs, and beside a sheet rather
+//! standing. Past ten, the oldest leaves as the newest comes in. The column is drawn over the dialogs, and beside a sheet rather
 //! than over it.
 
 use super::{TITLE_BAND, layer};
@@ -26,7 +26,7 @@ const EXIT: Duration = Duration::from_millis(200);
 const STAND: Duration = Duration::from_secs(5);
 /// How often the seconds are counted.
 const TICK: Duration = Duration::from_millis(50);
-/// How many toasts the column shows; older ones run out their time unseen.
+/// How many toasts the column holds; one more sends the oldest away.
 const SHOWN: usize = 10;
 
 /// The column's width, how far in from the window's side it stands, how far
@@ -99,6 +99,8 @@ pub(crate) struct Toasts {
     items: Vec<Item>,
     next: u64,
     hovered: bool,
+    /// The pointer left the window and has not moved in it since.
+    outside: bool,
     ticking: bool,
 }
 
@@ -108,6 +110,7 @@ impl Toasts {
             items: Vec::new(),
             next: 0,
             hovered: false,
+            outside: false,
             ticking: false,
         }
     }
@@ -138,6 +141,14 @@ impl Toasts {
                 toast,
                 phase: Phase::Entering(Duration::ZERO),
             });
+            let mut staying = toasts
+                .items
+                .iter_mut()
+                .rev()
+                .filter(|item| !matches!(item.phase, Phase::Ending(_)));
+            if let Some(oldest) = staying.nth(SHOWN) {
+                oldest.phase = Phase::Ending(Duration::ZERO);
+            }
             toasts.tick_on(window, cx);
             cx.notify();
         });
@@ -164,7 +175,9 @@ impl Toasts {
         cx.spawn_in(window, async move |toasts, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
-                let more = toasts.update_in(cx, |toasts, _, cx| toasts.tick(toasts.hovered, cx));
+                let more = toasts.update_in(cx, |toasts, _, cx| {
+                    toasts.tick(toasts.hovered && !toasts.outside, cx)
+                });
                 if !matches!(more, Ok(true)) {
                     break;
                 }
@@ -214,21 +227,26 @@ impl Render for Toasts {
         if self.items.is_empty() {
             return div().into_any_element();
         }
-        // The newest that are not going, and every one going, newest on top.
-        let mut standing = 0;
-        let shown: Vec<_> = self
-            .items
-            .iter()
-            .rev()
-            .filter(|item| match item.phase {
-                Phase::Ending(_) => true,
-                _ => {
-                    standing += 1;
-                    standing <= SHOWN
-                }
-            })
-            .map(|item| card(item, cx))
-            .collect();
+        // Newest on top.
+        let shown: Vec<_> = self.items.iter().rev().map(|item| card(item, cx)).collect();
+        // The pointer that leaves the window over the column stays where it
+        // was to the column, so its going is heard here, and its next move.
+        let (gone, back) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let left = gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |_: &gpui::MouseExitEvent, phase, _, cx| {
+                    if phase.bubble() {
+                        gone.update(cx, |toasts, _| toasts.outside = true).ok();
+                    }
+                });
+                window.on_mouse_event(move |_: &gpui::MouseMoveEvent, phase, _, cx| {
+                    if phase.bubble() {
+                        back.update(cx, |toasts, _| toasts.outside = false).ok();
+                    }
+                });
+            },
+        );
         #[expect(
             clippy::disallowed_methods,
             reason = "the toast column stands against the whole window"
@@ -257,6 +275,7 @@ impl Render for Toasts {
             .inset_0()
             .when_some(sheet, |this, width| this.mr(width))
             .child(column)
+            .child(left)
             .into_any_element()
     }
 }
