@@ -262,7 +262,7 @@ pub(crate) fn page_head(
 /// The scope tag for a page whose settings reach every window and workspace.
 pub(crate) const APP: &str = "App";
 
-/// A group of settings on a page, in the library's setting-page shape: a box
+/// A group of settings on a page: a box
 /// with an edge at `radius_lg`, its heading and its line about itself at the
 /// top inside it, then its settings. A group with no title is the page's
 /// first, and its box holds only its settings, the page's head naming them.

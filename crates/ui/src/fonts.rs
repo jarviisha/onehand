@@ -46,3 +46,34 @@ pub fn register(cx: &mut App) {
         eprintln!("onehand: the bundled fonts did not load: {err}");
     }
 }
+
+/// The family GPUI resolves on every platform.
+const SYSTEM_UI: &str = ".SystemUIFont";
+
+/// The monospace families tried, in order, before any are shipped or chosen:
+/// the platform's own, then others commonly installed.
+const SYSTEM_MONO: &[&str] = if cfg!(target_os = "macos") {
+    &["Menlo", "Monaco", "Courier New"]
+} else if cfg!(target_os = "windows") {
+    &["Consolas", "Cascadia Mono", "Courier New"]
+} else {
+    &[
+        "DejaVu Sans Mono",
+        "Noto Sans Mono",
+        "Liberation Mono",
+        "Ubuntu Mono",
+    ]
+};
+
+/// The interface and monospace families the palette starts in: the system's
+/// interface face and the first monospace one installed, else the
+/// interface face, since GPUI panics on a line laid in a family it lacks.
+pub(crate) fn system(cx: &App) -> (gpui::SharedString, gpui::SharedString) {
+    let installed = cx.text_system().all_font_names();
+    let mono = SYSTEM_MONO
+        .iter()
+        .find(|family| installed.iter().any(|name| name == *family))
+        .copied()
+        .unwrap_or(SYSTEM_UI);
+    (SYSTEM_UI.into(), mono.into())
+}

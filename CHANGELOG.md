@@ -272,9 +272,8 @@ minor bump may break any of them.
 - A host's sessions on a project page and the folders in *Add a project on a host* are rows
   pressed whole: anywhere on the row, or Enter while the keyboard holds it, opens it, a long name
   is cut before the facts beside it, and a session's acts stay behind its `⋯` and a right-click.
-- Under the window, everything the app draws goes through one crate of its own, so a release of
-  the component library it is built on, or its replacement, changes that crate alone. Nothing is
-  meant to look different.
+- Under the window, everything the app draws goes through one crate of its own, so a change to
+  how it is drawn changes that crate alone. Nothing is meant to look different.
 - *Reduce motion* in Settings ▸ Appearance holds still what moves on its own: the shimmer over
   what runs, the spinners, and the dialogs, popovers and toasts as they open and close. It is kept
   as `reduce_motion` in `onehand.toml`.
@@ -403,8 +402,8 @@ minor bump may break any of them.
 - The conversation now sits on the deepest surface, and the rail, the Workbench, the terminal and the
   bars a step over it, the other way round from before: on the dark palette the conversation is
   `#181818` under `#1f1f1f` chrome, on the light one a pale grey under white.
-- The whole interface is redrawn after gpui-kit's components: its own Default Light and Default
-  Dark palette with a blue primary (the terminal keeps its own sixteen ANSI colours), its corners,
+- The whole interface is redrawn in one look: a Default Light and Default Dark palette with a
+  blue primary (the terminal keeps its own sixteen ANSI colours), its corners,
   its edged buttons and fields, and its tags for states and labels, at an editor's density: 13px
   text (12px for code and the transcript's record), 26 and 22px controls, 24px rows, 35px bars.
 - The window draws its own frame: a title bar holding onehand's mark and name, File, View, Go and
@@ -415,7 +414,7 @@ minor bump may break any of them.
   dock buttons.
 - The rail's workspace strip opens the workspace menu wherever it is pressed, and *New* fills its
   row.
-- The rail takes the library's sidebar look. The transcript is flat: the prompt in a grey bubble,
+- The rail is drawn as a sidebar. The transcript is flat: the prompt in a grey bubble,
   folding blocks bare with no box or rule, a run of answered cards under one hairline, a remark
   or an error as a divider across the column. A waiting permission or question is a neutral
   card, its tone in its mark and title, as wide as the composer and tucked under it, the ones
@@ -456,9 +455,20 @@ minor bump may break any of them.
 - The interface font is Be Vietnam Pro, shipped inside the binary in place of Inter.
 - Copilot is a built-in agent: `copilot --acp`, found on first launch and offered in Settings. Its
   unattended runs ask before each step unless `unattended.mode` names *Autopilot*.
-- The UI library moved to gpui-component 0.8. Code is highlighted in its new dark colours, and
-  Markdown in the reader, an issue and a review is spaced its new way: paragraphs further apart,
-  more room above a heading, links underlined. Code blocks have no edge and name no language.
+- The interface is drawn by onehand's own parts on GPUI alone; no UI library is linked any more.
+  Code is highlighted in the dark colours of gpui-component 0.8, and Markdown in the reader, an
+  issue and a review is spaced its way: paragraphs further apart, more room above a heading,
+  links underlined. Code blocks have no edge and name no language.
+- The Workbench editor shows, edits and colours code, finds and replaces (`Ctrl+F`, `Ctrl+H`) and
+  indents a new line to suit the code around it. It no longer has several carets, folding, indent guides or
+  brackets closed as you type, and `Ctrl+[`, `Ctrl+]`, `Ctrl+.` and the `Ctrl+Alt` and `Shift+Alt`
+  arrows do nothing in it.
+- Raw HTML in Markdown reads as its words: tags are dropped, `<br>` breaks the line and `<img>`
+  shows its image.
+- The window's minimise, maximise and close buttons take the same Lucide marks as every other
+  icon, and a text box's scrollbar is the app's own, with no spring at its ends.
+- *Reduce motion* follows the desktop's setting (Linux, macOS, Windows) until it is switched in
+  Settings, and the switch shows what is in force.
 - The Workbench editor sets code at the code size and zooms with its panel; `[font].monospace`
   now reaches code blocks in rendered Markdown too.
 - Every button drawn as an icon alone tells a screen reader what it does, in the words of its

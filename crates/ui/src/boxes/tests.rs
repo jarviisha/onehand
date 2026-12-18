@@ -33,7 +33,7 @@ impl Render for Boxed {
 }
 
 fn drawn(rows: usize, cut: Cut, cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(move |_, _| Boxed {
         rows,
         cut: cut.clone(),
@@ -90,7 +90,7 @@ impl Render for Waiting {
 /// its note stands under it either way.
 #[gpui::test]
 fn a_waiting_list_box_says_it_waits_not_that_it_is_empty(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Waiting);
     cx.run_until_parked();
     assert!(cx.debug_bounds("Things-waiting").is_some());
@@ -118,7 +118,7 @@ impl Render for Failed {
 /// A read that failed says so over what it still lists.
 #[gpui::test]
 fn a_failed_read_stands_over_the_rows(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Failed);
     cx.run_until_parked();
     let failed = cx.debug_bounds("Things-failed").expect("failed line");
@@ -129,7 +129,7 @@ fn a_failed_read_stands_over_the_rows(cx: &mut TestAppContext) {
 /// A form with nothing in its way draws no box and no bar.
 #[gpui::test]
 fn problems_draw_nothing_when_there_are_none(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.update(|cx| {
         assert!(super::problems(Vec::<String>::new(), cx).is_none());
         assert!(super::problems_bar(Vec::<String>::new(), cx).is_none());
@@ -166,7 +166,7 @@ impl Render for Titled {
 
 #[gpui::test]
 fn a_long_box_title_gives_way_before_its_control(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let at = |title: String, cx: &mut TestAppContext| {
         let (_, cx) = cx.add_window_view(move |_, _| Titled {
             title: title.clone(),

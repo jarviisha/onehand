@@ -6,13 +6,14 @@
 //! each frame, never the window's: a dock is dragged and zoomed apart from the
 //! window it sits in. Going back keeps what was picked.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, IntoElement, ParentElement as _, Pixels, Rems, SharedString, Styled as _, div,
 };
-use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _};
 use std::ops::Range;
 
 /// The least room a detail is still readable in beside its list.
@@ -144,18 +145,18 @@ pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Acti
         .quiet(cx)
         .short()
         .flex_none()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .label(list)
 }
 
-/// A page's trail, as the library's breadcrumb draws one: `back` (a
+/// A page's trail, as gpui-component 0.8.0's breadcrumb drew one: `back` (a
 /// [`crumb_link`]), then each of `steps` after a chevron, the steps muted but
 /// the last, which is the page itself. A step that runs long truncates; the
 /// way back never does.
 pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>, cx: &App) -> Div {
     let steps: Vec<SharedString> = steps.into_iter().collect();
     let last = steps.len().saturating_sub(1);
-    let (muted, ink) = (cx.theme().muted_foreground, cx.theme().foreground);
+    let (muted, ink) = (cx.palette().muted_foreground, cx.palette().foreground);
     div()
         .h_flex()
         .items_center()
@@ -169,7 +170,7 @@ pub fn crumbs(back: crate::Action, steps: impl IntoIterator<Item = SharedString>
                 .items_center()
                 .gap_1()
                 .min_w_0()
-                .child(Icon::new(IconName::ChevronRight).xsmall().text_color(muted))
+                .child(crate::glyph(crate::Icon::ChevronRight).beside_meta())
                 .child(
                     div()
                         .min_w_0()

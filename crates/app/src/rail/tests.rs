@@ -299,10 +299,10 @@ fn a_group_past_the_cap_says_how_many_more_until_shown_whole() {
     }));
 }
 
-/// A project's row has to be named by the project, because the library
-/// keys a row's expanded state by whatever name the row is rendered under
-/// — and the name it hands out by default is the row's *position*, which
-/// moves when a project is pinned or another one is removed. What moved
+/// A project's row has to be named by the project, because the window
+/// keys a row's state by whatever name the row is rendered under — and a
+/// row named by its *position* is renamed when a project is pinned or
+/// another one is removed. What moved
 /// with it was the wrong project's expanded state.
 ///
 /// The folder name is not enough on its own: two checkouts of one

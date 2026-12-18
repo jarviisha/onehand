@@ -69,9 +69,9 @@ pub fn native_of(agents: &[AgentSpec], agent: &str) -> Option<&'static Native> {
 /// switches to dark at sunset has to be able to say so once, and a machine
 /// whose owner wants dark regardless has to be able to override it.
 ///
-/// The look itself is the component library's — this only chooses which of its
-/// two palettes is loaded, so there is nothing here to keep in step with a
-/// colour written anywhere else.
+/// The look itself is the front end's — this only chooses which of its two
+/// palettes is loaded, so there is nothing here to keep in step with a colour
+/// written anywhere else.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Appearance {
@@ -204,9 +204,11 @@ pub struct AppConfig {
     /// would start failing rather than moving the key.
     pub appearance: Appearance,
     /// Hold still what moves on its own (the shimmer over what runs, a
-    /// spinner), for a person whom motion bothers. A bare key, declared before
-    /// the sections for the reason `appearance` is.
-    pub reduce_motion: bool,
+    /// spinner), for a person whom motion bothers; unset, the desktop's wish
+    /// holds. A bare key, declared before the sections for the reason
+    /// `appearance` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reduce_motion: Option<bool>,
     pub agents: Vec<AgentSpec>,
     /// The hosts a person declared, to run projects on or to build on. A file
     /// that declares none names none.
@@ -224,7 +226,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             appearance: Appearance::default(),
-            reduce_motion: false,
+            reduce_motion: None,
             agents: default_agents(),
             hosts: Vec::new(),
             font: FontConfig::default(),

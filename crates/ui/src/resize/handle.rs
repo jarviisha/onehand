@@ -1,0 +1,226 @@
+//! The band a divider or a dock's edge is dragged by: nine pixels across a
+//! split's seam, half on either side, or five inside a box hugging its
+//! leading edge, its line on the box's outermost pixel. It occludes what is behind it, takes
+//! the resize cursor, and draws its line only while held.
+
+use super::seam_line;
+use crate::Paint as _;
+use gpui::{
+    AnyElement, App, Axis, Bounds, DefiniteLength, Div, Element, ElementId, Entity,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement as _,
+    IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
+    Pixels, Point, Render, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+use std::cell::Cell;
+use std::rc::Rc;
+
+/// The band's room either side of its line.
+const PAD: Pixels = px(4.);
+
+/// Whether a handle is held, shared by the element and its listeners: a bare
+/// `Cell` would be copied into each listener and the stored hold never move.
+#[derive(Clone, Default)]
+struct Held(Rc<Cell<bool>>);
+
+impl Held {
+    /// True when it changed, so a listener redraws only for news: the line is
+    /// all a hold draws, and the pointer merely resting on the band draws
+    /// nothing (GPUI sets the cursor as the pointer comes over it).
+    fn set(&self, held: bool) -> bool {
+        self.0.replace(held) != held
+    }
+}
+
+type Drag = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
+
+/// A band that resizes along `axis` when dragged; what the drag resizes is
+/// the caller's.
+pub(crate) struct Handle {
+    id: ElementId,
+    axis: Axis,
+    /// Hugging its box's leading edge, the left or the top, rather than
+    /// straddling a seam.
+    hugs: bool,
+    inset: DefiniteLength,
+    drag: Option<Drag>,
+}
+
+impl Handle {
+    pub(super) fn new(id: impl Into<ElementId>, axis: Axis) -> Self {
+        Self {
+            id: id.into(),
+            axis,
+            hugs: false,
+            inset: px(0.).into(),
+            drag: None,
+        }
+    }
+
+    /// Hugging its box's leading edge, the left or the top, rather than
+    /// straddling a seam.
+    pub(super) fn hugging(mut self) -> Self {
+        self.hugs = true;
+        self
+    }
+
+    /// The box beyond it stands a region gap after its line, so its held
+    /// line is drawn down the middle of that gap.
+    pub(crate) fn between_regions(self) -> Self {
+        self.held_line_at((crate::tokens::REGION_GAP / 2.).into())
+    }
+
+    /// Its held line drawn `inset` further along than the band's line.
+    pub(super) fn held_line_at(mut self, inset: DefiniteLength) -> Self {
+        self.inset = inset;
+        self
+    }
+
+    /// A press moved on it starts a drag carrying `value`, as GPUI's own drag
+    /// does, so a listener following a `T` hears it.
+    pub(crate) fn on_drag<T: 'static, E: Render + 'static>(
+        mut self,
+        value: T,
+        view: impl Fn(&T, &Point<Pixels>, &mut Window, &mut App) -> Entity<E> + 'static,
+    ) -> Self {
+        self.drag = Some(Box::new(move |band| {
+            band.on_drag(value, move |value, at, window, cx| {
+                view(value, &at, window, cx)
+            })
+        }));
+        self
+    }
+
+    fn band(&mut self, held: bool, cx: &App) -> AnyElement {
+        let (axis, inset) = (self.axis, self.inset);
+        let hug = super::SEAM_LINE + PAD;
+        let across = super::SEAM_LINE + PAD * 2.;
+        div()
+            .id(self.id.clone())
+            .occlude()
+            .absolute()
+            .flex_shrink_0()
+            .when_some(self.drag.take(), |band, drag| drag(band))
+            .map(|band| match (self.hugs, axis) {
+                (true, Axis::Horizontal) => band.top_0().left_0().h_full().w(hug).pr(PAD),
+                (true, Axis::Vertical) => band.top_0().left_0().w_full().h(hug).pb(PAD),
+                (false, Axis::Horizontal) => band.top_0().left(-PAD).h_full().w(across).px(PAD),
+                (false, Axis::Vertical) => band.top(-PAD).left_0().w_full().h(across).py(PAD),
+            })
+            .map(|band| match axis {
+                Axis::Horizontal => band.cursor_col_resize(),
+                Axis::Vertical => band.cursor_row_resize(),
+            })
+            .child(
+                seam_line(axis, held, cx.palette().ring)
+                    .debug_selector(move || if held { "seam-held" } else { "seam" }.into())
+                    .map(|line| match axis {
+                        Axis::Horizontal => line.ml(inset),
+                        Axis::Vertical => line.mt(inset),
+                    }),
+            )
+            .into_any_element()
+    }
+}
+
+impl IntoElement for Handle {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for Handle {
+    type RequestLayoutState = AnyElement;
+    /// Its own hitbox: whether the pointer is really on it, not merely within
+    /// its bounds under something drawn over it.
+    type PrepaintState = Hitbox;
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.id.clone())
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, AnyElement) {
+        let id = id.expect("a handle has an id");
+        window.with_element_state(id, |hold: Option<Held>, window| {
+            let hold = hold.unwrap_or_default();
+            let mut band = self.band(hold.0.get(), cx);
+            let layout = band.request_layout(window, cx);
+            ((layout, band), hold)
+        })
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        band: &mut AnyElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Hitbox {
+        band.prepaint(window, cx);
+        // After the band, whose own box occludes: inserted before it, this
+        // would lie under it and never read as hovered.
+        window.insert_hitbox(bounds, HitboxBehavior::Normal)
+    }
+
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        band: &mut AnyElement,
+        hitbox: &mut Hitbox,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        band.paint(window, cx);
+        let id = id.expect("a handle has an id");
+        let hitbox = hitbox.clone();
+        window.with_element_state(id, |hold: Option<Held>, window| {
+            let hold = hold.unwrap_or_default();
+            window.on_mouse_event({
+                let hold = hold.clone();
+                move |e: &MouseDownEvent, phase, window, _| {
+                    if phase.bubble() && hitbox.is_hovered_at(e.position, window) && hold.set(true)
+                    {
+                        window.refresh();
+                    }
+                }
+            });
+            // Held, it stays held till the button comes up, wherever the
+            // pointer goes: a drag leaves the band within a frame or two. A
+            // move with no button pressed is a release this band never heard,
+            // as when it was not drawn at the time.
+            window.on_mouse_event({
+                let hold = hold.clone();
+                move |e: &MouseMoveEvent, phase, window, _| {
+                    if phase.bubble() && e.pressed_button.is_none() && hold.set(false) {
+                        window.refresh();
+                    }
+                }
+            });
+            window.on_mouse_event({
+                let hold = hold.clone();
+                move |_: &MouseUpEvent, _, window, _| {
+                    if hold.set(false) {
+                        window.refresh();
+                    }
+                }
+            });
+            ((), hold)
+        });
+    }
+}

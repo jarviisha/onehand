@@ -1,23 +1,41 @@
 //! Popup menus a feature crate can draw as the app does: rows that answer the
 //! pointer, and a menu that opens below its trigger.
 
+use crate::Layout as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Action, Anchor, AnyElement, App, Context, DismissEvent, ElementId, Entity, Focusable as _,
+    Action, Anchor, AnyElement, App, Context, DismissEvent, ElementId, Entity,
     InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
-use gpui_component::StyledExt as _;
-use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use gpui_component::popover::Popover;
 use std::rc::Rc;
 
+mod context;
+mod popover;
+mod view;
+
+use popover::Popover;
+
+pub use context::ContextMenu;
+pub(crate) use view::MenuView;
+
+/// Bind the keys a menu and a box opened from a button hear.
+pub(crate) fn bind_keys(cx: &mut App) {
+    view::bind_keys(cx);
+    popover::bind_keys(cx);
+}
+
 /// A popup menu being built: its rows, top to bottom.
-pub struct Menu(PopupMenu);
+pub struct Menu {
+    items: Vec<Item>,
+    scrollable: bool,
+    max_h: Option<gpui::Pixels>,
+    max_w: gpui::Pixels,
+}
 
 /// What a menu's builder is handed with its window: the app, and the menu
 /// itself for a submenu to hang from.
-pub struct MenuCx<'a, 'b>(&'a mut Context<'b, PopupMenu>);
+pub struct MenuCx<'a, 'b>(&'a mut Context<'b, MenuView>);
 
 impl std::ops::Deref for MenuCx<'_, '_> {
     type Target = App;
@@ -36,58 +54,99 @@ impl std::ops::DerefMut for MenuCx<'_, '_> {
 /// What builds a menu's rows when it opens, shared by every open.
 pub(crate) type Build = Rc<dyn Fn(Menu, &mut Window, &mut MenuCx) -> Menu>;
 
-/// A menu's builder: the rows a menu holds, built when it opens.
-///
-/// **The rows bound a menu's width, and the menu's own bound stays out of
-/// their way.** The library's bound is in pixels, short of the rows at a
-/// larger rem, and a row cannot shrink below what it asks for, so a menu
-/// narrower than its rows has them run past its edge. A right-click menu is
-/// built where no panel's zoom reaches, at the window's rem, while its rows
-/// are drawn at the panel's; so the bound here is the rows' and the library's
-/// slots around them at the largest zoom a panel takes. The library also
-/// reads it to decide which side a submenu opens on, so a submenu opens
-/// towards the window's middle a little early rather than off its edge.
-pub(crate) fn built(
-    build: Build,
-) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
-    move |menu, window, cx| {
-        let rem = window.rem_size() * crate::zoom::MAX;
-        let menu = menu.max_w(MENU_ROW_MAX.to_pixels(rem) + MENU_CHROME.to_pixels(rem));
-        build(Menu(menu), window, &mut MenuCx(cx)).0
-    }
+/// What a row's press runs.
+type Press = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
+
+/// One line of a menu.
+enum Item {
+    /// A line parting the rows above from those below.
+    Separator,
+    /// Words heading a group, read, never pressed.
+    Heading(SharedString),
+    Row(Box<Row>),
+    /// A row opening `menu` beside it.
+    Submenu {
+        label: SharedString,
+        menu: Entity<MenuView>,
+    },
+}
+
+/// What draws a row's content, on each frame.
+type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// A row a caller draws, drawn on each frame.
+struct Row {
+    render: Draw,
+    icon: Option<crate::Glyph>,
+    still: bool,
+    checked: bool,
+    press: Option<Press>,
 }
 
 impl Menu {
-    /// `row` under the rows before it.
-    pub fn item(self, row: MenuRow) -> Self {
-        Self(self.0.item(row.0))
+    /// An empty menu, bounded for the window it opens in.
+    ///
+    /// **The rows bound a menu's width, and the menu's own bound stays out of
+    /// their way.** A row cannot shrink below what it asks for, so a menu
+    /// narrower than its rows has them run past its edge. A right-click menu
+    /// is built where no panel's zoom reaches, at the window's rem, while its
+    /// rows are drawn at the panel's; so the bound here is the rows' and the
+    /// slots around them at the largest zoom a panel takes. It also decides
+    /// which side a submenu opens on, so a submenu opens towards the window's
+    /// middle a little early rather than off its edge.
+    fn new(window: &Window) -> Self {
+        let rem = window.rem_size() * crate::zoom::MAX;
+        Self {
+            items: Vec::new(),
+            scrollable: false,
+            max_h: None,
+            max_w: MENU_ROW_MAX.to_pixels(rem) + MENU_CHROME.to_pixels(rem),
+        }
     }
 
-    /// A line parting the rows above from those below.
-    pub fn separator(self) -> Self {
-        Self(self.0.separator())
+    /// `row` under the rows before it.
+    pub fn item(mut self, row: MenuRow) -> Self {
+        self.items.push(Item::Row(Box::new(row.0)));
+        self
+    }
+
+    /// A line parting the rows above from those below: none at its top, and
+    /// never two in a row.
+    pub fn separator(mut self) -> Self {
+        if !matches!(self.items.last(), None | Some(Item::Separator)) {
+            self.items.push(Item::Separator);
+        }
+        self
     }
 
     /// A row opening a menu of its own, `build`'s rows, beside this one.
     pub fn submenu(
-        self,
+        mut self,
         label: impl Into<SharedString>,
         window: &mut Window,
         cx: &mut MenuCx,
         build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
     ) -> Self {
         let build: Build = Rc::new(build);
-        Self(self.0.submenu(label, window, cx.0, built(build)))
+        let menu = view::submenu(&build, window, cx.0);
+        self.items.push(Item::Submenu {
+            label: label.into(),
+            menu,
+        });
+        self
     }
 
     /// Scrolling its rows once they pass its height.
-    pub fn scrollable(self, scrollable: bool) -> Self {
-        Self(self.0.scrollable(scrollable))
+    pub fn scrollable(mut self, scrollable: bool) -> Self {
+        self.scrollable = scrollable;
+        self
     }
 
-    /// At most `height` tall.
-    pub fn max_h(self, height: impl Into<gpui::Pixels>) -> Self {
-        Self(self.0.max_h(height))
+    /// At most `height` tall, once it scrolls; else half the window's
+    /// height, up to a bound.
+    pub fn max_h(mut self, height: impl Into<gpui::Pixels>) -> Self {
+        self.max_h = Some(height.into());
+        self
     }
 }
 
@@ -104,9 +163,10 @@ impl Menu {
         self.item(menu_removal(label).on_click(press))
     }
 
-    /// A heading in the library's own lettering, a step over the rows.
-    pub fn heading(self, words: impl Into<SharedString>) -> Self {
-        Self(self.0.label(words))
+    /// A heading, lettered a step over the rows.
+    pub fn heading(mut self, words: impl Into<SharedString>) -> Self {
+        self.items.push(Item::Heading(words.into()));
+        self
     }
 
     /// What the menu's cap left out, said where its rows end; nothing when
@@ -120,31 +180,45 @@ impl Menu {
 }
 
 /// One row of a menu: what [`menu_item`] and its neighbours make.
-pub struct MenuRow(PopupMenuItem);
+pub struct MenuRow(Row);
 
 impl MenuRow {
-    /// With `icon` leading its words.
-    pub fn icon(self, icon: impl Into<crate::Glyph>) -> Self {
-        let glyph: crate::Glyph = icon.into();
-        Self(self.0.icon(gpui_component::Icon::from(glyph)))
+    /// A row drawing `render`'s content.
+    fn drawing<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        Self(Row {
+            render: Rc::new(move |window, cx| render(window, cx).into_any_element()),
+            icon: None,
+            still: false,
+            checked: false,
+            press: None,
+        })
     }
 
-    /// Taking no press while `still`, in the library's resting look.
-    pub fn still(self, still: bool) -> Self {
-        Self(self.0.disabled(still))
+    /// With `icon` leading its words.
+    pub fn icon(mut self, icon: impl Into<crate::Glyph>) -> Self {
+        self.0.icon = Some(icon.into());
+        self
+    }
+
+    /// Taking no press while `still`, in the muted ink.
+    pub fn still(mut self, still: bool) -> Self {
+        self.0.still = still;
+        self
     }
 
     /// Marked as the choice in force.
-    pub fn checked(self, checked: bool) -> Self {
-        Self(self.0.checked(checked))
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.0.checked = checked;
+        self
     }
 
     /// What a press on it runs.
     pub fn on_click(
-        self,
+        mut self,
         press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        Self(self.0.on_click(press))
+        self.0.press = Some(Rc::new(press));
+        self
     }
 }
 
@@ -153,15 +227,15 @@ impl MenuRow {
 pub struct MenuBelow(Popover);
 
 impl MenuBelow {
-    /// Opened from `anchor`, the trigger's corner it hangs from.
+    /// Hung by its `anchor` corner from the trigger's opposite edge.
     pub fn anchor(self, anchor: Anchor) -> Self {
-        Self(self.0.anchor(anchor))
+        Self(self.0.corner(anchor))
     }
 
     /// How the box holding the trigger is laid out by its parent: a trigger
     /// that fills its slot or gives way takes `flex_1` or `min_w_0` here.
     pub fn trigger_style(self, style: gpui::StyleRefinement) -> Self {
-        Self(self.0.trigger_style(style))
+        Self(self.0.button_style(style))
     }
 
     /// What opening or closing it runs, with whether it is now open.
@@ -174,18 +248,18 @@ impl MenuBelow {
 #[derive(IntoElement)]
 pub struct Popup(Popover);
 
-/// `trigger`, opening `content` under it on a press, its open state and
-/// focus hand-off the library's.
+/// `trigger`, opening `content` under it on a press, on a floating surface:
+/// it takes the keyboard, and Escape or a press outside closes it.
 pub fn popup<E: IntoElement + 'static>(
     id: impl Into<ElementId>,
     trigger: crate::Action,
     content: impl Fn(&mut Window, &mut App) -> E + 'static,
 ) -> Popup {
-    Popup(
-        Popover::new(id)
-            .trigger(trigger.into_inner())
-            .content(move |_, window, cx| content(window, cx)),
-    )
+    Popup(Popover::new(
+        id,
+        trigger,
+        Rc::new(move |window, cx| content(window, cx).into_any_element()),
+    ))
 }
 
 impl Popup {
@@ -224,35 +298,11 @@ impl gpui::RenderOnce for MenuBelow {
     }
 }
 
-/// A right-click opening a menu of `build`'s rows.
-pub trait ContextMenu:
-    gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + Sized + 'static
-{
-    /// Its right-click opens `build`'s rows.
-    fn context_menu(
-        self,
-        build: impl Fn(Menu, &mut Window, &mut MenuCx) -> Menu + 'static,
-    ) -> gpui::AnyElement {
-        let build: Build = Rc::new(build);
-        let build = built(build);
-        gpui_component::menu::ContextMenuExt::context_menu(self, move |menu, window, cx| {
-            build(menu, window, cx)
-        })
-        .into_any_element()
-    }
-}
-
-impl<T: gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + 'static>
-    ContextMenu for T
-{
-}
-
-/// The inset a `PopupMenu` puts between its edge and a row's content.
+/// The inset a menu's row puts between its edge and its content.
 ///
-/// The library's own number, hard-coded there in pixels rather than read from a
-/// theme, and matched here in pixels for that reason — a rem would follow this
-/// panel's zoom while the row it is cancelling out would not, and the two would
-/// come apart at every size but one.
+/// In pixels, as the row's own inset is: a rem would follow this panel's zoom
+/// while the inset it is cancelling out would not, and the two would come
+/// apart at every size but one.
 const MENU_INSET: gpui::Pixels = px(8.);
 
 /// The widest a menu's row grows, its inset counted: past it, its name is cut.
@@ -262,7 +312,7 @@ const MENU_INSET: gpui::Pixels = px(8.);
 /// a list that wants a page or a dialog.
 const MENU_ROW_MAX: Rems = rems(28.);
 
-/// What the library draws around a row inside the menu: the menu's own inset
+/// What a menu draws around a row: the menu's own inset
 /// (a quarter rem a side), an icon's or a check's slot before the row (three
 /// quarters and its gap) and a check after it (three quarters and its
 /// margin), with room to spare. The menu's bound is a row's and this, so the
@@ -271,38 +321,35 @@ const MENU_CHROME: Rems = rems(3.5);
 
 /// One row of a popup menu that does something, drawn with the pointer.
 ///
-/// The same problem [`crate::action`] solves for buttons, in the one other place the
-/// library leaves it: a `PopupMenu` row sets no cursor at all, so every menu in
-/// this app drew the arrow over rows that act while the buttons an inch away
-/// drew the pointer. Half the actions answering the pointer and half not is what
-/// makes the cursor stop meaning anything.
+/// The same problem [`crate::action`] solves for buttons: a menu row sets no
+/// cursor of its own, and a menu drawing the arrow over rows that act while
+/// the buttons an inch away draw the pointer is half the actions answering
+/// the pointer and half not, which makes the cursor stop meaning anything.
 ///
 /// **The content carries the cursor, stretched back over the row's own inset.**
-/// The library gives no hook on the row itself — only on what goes inside it —
-/// and content sitting within that inset leaves a strip at each end of every row
+/// The row is the menu's, and a caller reaches only what goes inside it;
+/// content sitting within that inset leaves a strip at each end of every row
 /// still drawing the arrow, which is the same half-rule one step smaller. So the
 /// negative margin is not a layout trick: it is what makes the pointer's region
 /// and the clickable region the same shape.
 ///
-/// **Only for a row that acts.** A disabled entry keeps the library's default
-/// and should, for the reason [`resting`] exists: a pointer over something that
+/// **Only for a row that acts.** A disabled entry keeps the arrow, and
+/// should, for the reason [`resting`] exists: a pointer over something that
 /// refuses is a promise the control cannot keep.
 #[expect(
     clippy::disallowed_methods,
     reason = "a menu row is a shared builder, and it gives the pointer"
 )]
 pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
-    MenuRow(PopupMenuItem::element(move |window, cx| {
-        row_box().cursor_pointer().child(render(window, cx))
-    }))
+    MenuRow::drawing(move |window, cx| row_box().cursor_pointer().child(render(window, cx)))
 }
 
 /// The box a row's content stands in: one line at the chrome size, as the
-/// rows and controls around the menu are (the library letters every row a
-/// step larger), never wider than [`MENU_ROW_MAX`], and free to shrink below
+/// rows and controls around the menu are (a menu letters every row a step
+/// larger), never wider than [`MENU_ROW_MAX`], and free to shrink below
 /// its content, which it clips.
 ///
-/// **The bound is on the row, not only on the menu.** The library wraps each
+/// **The bound is on the row, not only on the menu.** The menu wraps each
 /// row in boxes that grow to whatever their content asks, and a line of words
 /// asks for its whole length, so a menu bounded alone stops at its edge while
 /// its rows run on past it. Bounded here, a row asks for no more than the
@@ -311,12 +358,12 @@ pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 's
 /// give way is clipped at the row's end rather than drawn over the menu's
 /// edge.
 ///
-/// **It stretches back over the library's inset at both ends**, grown rather
+/// **It stretches back over the row's inset at both ends**, grown rather
 /// than given the full width: a full width with a negative margin only moves
 /// the box, and left a strip at the row's end outside it, drawing the arrow.
 /// Inside, its content stands off the start by the inset again, and off the
 /// end by the scrollbar's lane ([`crate::tokens::SCROLLBAR_W`]) rather than
-/// the inset: the library lays a scrolling menu's scrollbar over the end of
+/// the inset: a scrolling menu lays its scrollbar over the end of
 /// its rows, so the end of every row's content is kept clear of it. Every menu
 /// keeps the lane, scrolling or not, so a menu that grows long enough to
 /// scroll does not move its rows' ends.
@@ -370,30 +417,25 @@ pub(crate) fn removal_words(label: SharedString, cx: &App) -> gpui::Div {
 }
 
 /// A menu row that does not act now: a refusal, or a line that is only
-/// read. At the size [`menu_row`] letters its words, and with the library's
-/// own cursor, since a pointer over it would promise a press.
+/// read. At the size [`menu_row`] letters its words, and with the
+/// arrow, since a pointer over it would promise a press.
 pub fn menu_still<E: IntoElement>(
     render: impl Fn(&mut Window, &mut App) -> E + 'static,
 ) -> MenuRow {
-    MenuRow(
-        PopupMenuItem::element(move |window, cx| row_box().child(render(window, cx)))
-            .disabled(true),
-    )
+    MenuRow::drawing(move |window, cx| row_box().child(render(window, cx))).still(true)
 }
 
 /// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
 /// in its tooltip wherever on the row the pointer rests, its inset counted.
 pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> MenuRow {
     let (label, why) = (label.into(), why.into());
-    MenuRow(
-        PopupMenuItem::element(move |_, _| {
-            row_box()
-                .id(ElementId::Name(format!("refused-{label}").into()))
-                .child(worded(&label))
-                .tooltip(crate::wrapping_tip(why.clone()))
-        })
-        .disabled(true),
-    )
+    MenuRow::drawing(move |_, _| {
+        row_box()
+            .id(ElementId::Name(format!("refused-{label}").into()))
+            .child(worded(&label))
+            .tooltip(crate::wrapping_tip(why.clone()))
+    })
+    .still(true)
 }
 
 /// A plain worded menu row that does something.
@@ -407,9 +449,9 @@ pub fn menu_item(label: impl Into<SharedString>) -> MenuRow {
 
 /// The box a worded row's words stand in, named for assistive technology.
 ///
-/// The library names its own rows by their label, but a row drawn as an
-/// element has none to give, so a menu of the app's rows read as nameless
-/// items; the words' box carries the name instead.
+/// A row drawn by its caller has no label of its own to be named by, so a
+/// menu of the app's rows would read as nameless items; the words' box
+/// carries the name instead.
 fn said(label: &SharedString) -> gpui::Stateful<gpui::Div> {
     div()
         .id(ElementId::Name(label.clone()))
@@ -417,9 +459,9 @@ fn said(label: &SharedString) -> gpui::Stateful<gpui::Div> {
 }
 
 /// A line in a menu that heads a group or says what the menu leaves out:
-/// read, never pressed, at the size the menu's rows take. The library's own
-/// label letters a step larger, over the rows it heads. It stands as tall as
-/// a row, which the library sets for every row drawn as an element.
+/// read, never pressed, at the size the menu's rows take. A menu's own
+/// [`Menu::heading`] letters a step larger, over the rows it heads. It stands
+/// as tall as a row, which the menu sets for every row.
 pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
     menu_still(move |_, _| worded(&label))
@@ -428,9 +470,8 @@ pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
 /// A worded menu row that runs what a keymap command runs, showing that
 /// command's key at its end, as a control bound to a command shows its key.
 ///
-/// The library's own rows show a key only for its plain items, which take no
-/// pointer; this is [`menu_item`] with the key looked up the way the library
-/// looks it up, so a rebound key is the one shown. The row's press still goes
+/// This is [`menu_item`] with the key looked up as the keymap binds it, so a
+/// rebound key is the one shown. The row's press still goes
 /// through `on_click`, which acts on what the menu is about. The key is
 /// looked up as `action` is bound in `context`, for the reason
 /// [`Named::named_with_action`](crate::Named::named_with_action) gives.
@@ -452,7 +493,7 @@ pub fn menu_command(
     })
 }
 
-/// A key at the end of a row, as a menu row letters it: the library's key in
+/// A key at the end of a row, as a menu row letters it: the key in
 /// its own quiet ink and small size, bare, with no fill and no edge, so a key
 /// reads the same in every list.
 pub fn key_hint(key: crate::KeyCap) -> crate::KeyCap {
@@ -547,7 +588,7 @@ impl MenuEntry {
     }
 
     /// The row's parts. Its aside takes the meta ink only on a row that acts:
-    /// the library sets a still row's words in the muted ink, and the aside in
+    /// a menu sets a still row's words in the muted ink, and the aside in
     /// the meta ink there would stand out over the name it is beside.
     fn drawn(self, acting: bool) -> impl Fn(&mut Window, &mut App) -> gpui::Div + 'static {
         let Self {
@@ -597,21 +638,10 @@ impl MenuEntry {
 
 /// A menu that opens *below* its trigger, left-aligned to it.
 ///
-/// **Below is where the library's top-left anchor already puts it**, with
-/// its own quarter-rem nudge between the two, so this adds no offset. The
-/// anchor names the trigger's top-left corner, but the positioner holding the
-/// menu is an absolutely placed child of the block that also holds the
-/// trigger, and its place in that block is under the trigger. An inset of a
-/// trigger's height on top of that, written when the menu still landed over
-/// its trigger, left every menu a whole button's height away from it.
-/// The open state, the second-press close and the focus hand-off stay the
-/// library's, and the click-out dismiss is the menu's own mouse-down-out.
-///
-/// **This mirrors the popover wiring inside
-/// [`gpui_component::menu::DropdownMenu`]** -- the slot, the build-on-open,
-/// the focus, the dismiss subscription -- and has to, because that wiring is
-/// private to the library. Bumping the `gpui-component` rev means diffing
-/// this function against it.
+/// **Below is where the top-left anchor already puts it**: the menu's
+/// top-left corner hangs from the trigger's bottom-left, a quarter rem off.
+/// A second press on the trigger closes it, the keyboard goes to the menu
+/// and back to what held it, and the click-out dismiss is the menu's own.
 ///
 /// The menu entity is kept in window state and built once per open, not once
 /// per frame: the content closure runs on every render while the popup is up,
@@ -630,7 +660,7 @@ impl MenuEntry {
 /// thing underneath changes is a menu that survives the change with its old
 /// rows and its old captures, now aimed at something else -- which for a row
 /// that deletes is the wrong thing deleted. Nothing here can detect that, and
-/// closing on any change is not the library's behaviour to give: what an `id`
+/// closing on any change is not a menu's behaviour to give: what an `id`
 /// carrying the session's or the project's identity buys instead is that the
 /// key stops being accessed, so the window collects the state and the menu is
 /// simply gone.
@@ -638,8 +668,7 @@ impl MenuEntry {
 /// It must also differ from the trigger's own id, since the popover wraps the
 /// trigger and two nested elements under one id collide.
 ///
-/// The trigger is a button, or another of the library's pressable elements (a
-/// sidebar header); a trigger that has to fill its slot gets `flex_1` or
+/// The trigger is a button; one that has to fill its slot gets `flex_1` or
 /// `w_full` through the popover's `trigger_style`, which styles the wrapper
 /// its parent lays out.
 pub fn menu_below(
@@ -650,55 +679,43 @@ pub fn menu_below(
     let build: Build = Rc::new(build);
     let id = id.into();
     let slot_key = id.clone();
-    MenuBelow(
-        Popover::new(id)
-            .appearance(false)
-            .overlay_closable(false)
-            .trigger(trigger.into_inner())
-            .content(move |_, window, cx| {
-                let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
-                    None::<Entity<PopupMenu>>
-                });
-                match slot.read(cx).clone() {
-                    Some(menu) => menu,
-                    None => {
-                        let build = built(build.clone());
-                        let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
-                            build(menu, window, cx)
-                        });
-                        slot.update(cx, |state, _| *state = Some(menu.clone()));
-                        menu.focus_handle(cx).focus(window, cx);
-                        // Weak, both: the listener lives as long as the menu,
-                        // which the slot holds, so a strong capture of the slot
-                        // is a cycle that keeps a menu open on a trigger that
-                        // has gone from the frame alive for good.
-                        let popover = cx.entity().downgrade();
-                        window
-                            .subscribe(&menu, cx, {
-                                let slot = slot.downgrade();
-                                move |_, _: &DismissEvent, window, cx| {
-                                    _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
-                                    _ = slot.update(cx, |state, _| *state = None);
-                                }
-                            })
-                            .detach();
-                        menu
-                    }
-                }
-            }),
-    )
+    let content: popover::Content = Rc::new(move |window, cx| {
+        let slot = window.use_keyed_state((slot_key.clone(), "menu-below"), cx, |_, _| {
+            None::<Entity<MenuView>>
+        });
+        let menu = match slot.read(cx).clone() {
+            Some(menu) => menu,
+            None => {
+                let menu = view::build(&build, window, cx);
+                slot.update(cx, |state, _| *state = Some(menu.clone()));
+                menu.read(cx).focus_handle().clone().focus(window, cx);
+                // Weak, both: the listener lives as long as the menu, which
+                // the slot holds, so a strong capture of the slot is a cycle
+                // that keeps a menu open on a trigger that has gone from the
+                // frame alive for good.
+                let popover = cx.entity().downgrade();
+                window
+                    .subscribe(&menu, cx, {
+                        let slot = slot.downgrade();
+                        move |_, _: &DismissEvent, window, cx| {
+                            _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
+                            _ = slot.update(cx, |state, _| *state = None);
+                        }
+                    })
+                    .detach();
+                menu
+            }
+        };
+        menu.into_any_element()
+    });
+    MenuBelow(Popover::new(id, trigger, content).for_menu())
 }
 
 /// An action and the menu of its alternatives as one control: `main` and a
-/// caret half that opens `build`, joined edge to edge like the library's
-/// `ButtonGroup`, the inner corners square.
-///
-/// **Not the library's `ButtonGroup` or `DropdownButton`.** A group takes
-/// only buttons, so neither half can carry a menu; the split button builds
-/// its caret half itself, past [`crate::action`], with the arrow cursor and
-/// the library's size rather than the role's. So both halves come from the
-/// caller, through `action`, at their role's size and one variant, and only
-/// the joining and the menu are done here.
+/// caret half that opens `build`, joined edge to edge, the inner corners
+/// square. Both halves come from the caller, through [`crate::action`], at
+/// their role's size and one variant, and only the joining and the menu are
+/// done here.
 ///
 /// A caret standing apart beside its action reads as a second, unrelated
 /// button; this is the one way to offer one.
@@ -710,13 +727,13 @@ pub fn menu_below(
 /// than an edge on it, so no button gains an edge.
 ///
 /// The seam is drawn by a box around the caret half, not by the caret's own
-/// border: the library sets a button's border colour again on hover and on
-/// press, which would fill the seam in exactly when the pointer is on it.
-/// Outside the caret it also leaves the caret its whole square.
+/// border: a button sets its border colour again on hover and on press,
+/// which would fill the seam in exactly when the pointer is on it. Outside
+/// the caret it also leaves the caret its whole square.
 ///
-/// The caret half brings its own chevron as its icon. The library's dropdown
-/// caret is turned off here, whatever the caller asked: a second chevron
-/// crowds the square and pushes the first off centre.
+/// The caret half brings its own chevron as its icon. Its dropdown caret is
+/// turned off here, whatever the caller asked: a second chevron crowds the
+/// square and pushes the first off centre.
 ///
 /// It keeps its own width; a caller that wants it to fill a row widens the
 /// joined pair and grows `main`, so the caret stays square.

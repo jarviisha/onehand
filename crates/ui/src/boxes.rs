@@ -1,13 +1,14 @@
 //! A box on a page: its title row, and the box that lists things, whose
 //! empty line, rows parted by hairlines and cut line it lays out itself.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::{Cut, cut_line, meta_line};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Rems, RenderOnce, SharedString, Styled as _, Window, div, rems,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// The height of a box's title row.
 const PAGE_TITLE_H: Rems = rems(1.75);
@@ -65,7 +66,7 @@ pub fn card_title(
     control: Option<AnyElement>,
     cx: &App,
 ) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.palette().muted_foreground;
     let title = match title.into() {
         CardTitle::Words(words) => {
             crate::cut_name(ElementId::Name(format!("card-title-{words}").into()), words)
@@ -104,7 +105,7 @@ pub fn card_title(
 /// Rows in a box, a hairline between each two: the line on a wrapper of the
 /// row's own, so a row's focus ring moves nothing.
 pub fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
-    let rule = cx.theme().border;
+    let rule = cx.palette().border;
     div()
         .v_flex()
         .children(rows.into_iter().enumerate().map(|(i, row)| {
@@ -279,7 +280,7 @@ pub fn problems(
         .w_full()
         .px_3()
         .py_2()
-        .rounded(cx.theme().radius_lg)
+        .rounded(cx.palette().radius_lg)
         .into_any_element()
     })
 }
@@ -306,7 +307,7 @@ pub fn problems_bar(
 /// a bar along the page's foot on the accent's tint, led by the info mark.
 pub fn note_bar(lines: impl IntoIterator<Item = impl Into<SharedString>>, cx: &App) -> AnyElement {
     let lines = lines.into_iter().map(Into::into).collect();
-    foot_bar(crate::Icon::Info, cx.theme().foreground, lines, cx)
+    foot_bar(crate::Icon::Info, cx.palette().foreground, lines, cx)
 }
 
 /// Across the page's foot, on its kind's tint, so it reads as one standing

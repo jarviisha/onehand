@@ -6,8 +6,8 @@
 //! the Workbench's edge. Beside the conversation in one split, it spans both.
 //!
 //! A slot is put away by its panel answering `visible` with `false`, never by
-//! taking it out of the tree: a hidden slot takes no room, and the tab group
-//! around it, its focus and the split's sizes all survive until it comes back.
+//! taking it out of the dock: a hidden slot takes no room, and its box, its
+//! focus and the split's sizes all survive until it comes back.
 //! The same switch on the conversation's slot is how the Workbench takes the
 //! whole centre, narrow or maximized, with the terminal left under it.
 //!

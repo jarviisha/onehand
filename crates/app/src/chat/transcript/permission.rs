@@ -255,7 +255,7 @@ fn permission_keys(
         .track_focus(&focus)
         // **Enter only while the card itself holds the caret**, which is the
         // question card's rule and matters more here. Every button in the
-        // footer is a library `Button`, and a focused one already turns Enter
+        // footer is a `Button`, and a focused one already turns Enter
         // into its own click -- so answering here as well races it. Somebody
         // who has tabbed to Deny and pressed Enter would have granted the call:
         // the grant lands, and Deny's own click arrives afterwards to find the
@@ -301,7 +301,7 @@ fn permission_footer(
 
     // Work that deletes something takes no primary, and its grants say their
     // words in the danger ink: on the words rather than the button, which
-    // would give it back to the library's ink under the pointer.
+    // would give it back to the button's own ink under the pointer.
     let destroys = p.req.kind == ToolKind::Delete;
     let danger = crate::theme::status_ink(cx).danger;
     card_foot()

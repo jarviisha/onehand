@@ -16,7 +16,7 @@ fn pick_row_parts_are_joined_by_a_middot() {
 
 #[gpui::test]
 fn a_picked_row_quietens_its_parts_once(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.update(|cx| {
         let picked_muted = crate::row_muted(true, cx);
         let label = crate::label_tint("bug", cx).ink;
@@ -27,7 +27,7 @@ fn a_picked_row_quietens_its_parts_once(cx: &mut TestAppContext) {
         assert_eq!(ink_of(PartInk::Warning, true, cx), warning);
         assert_eq!(
             ink_of(PartInk::Facts, false, cx),
-            gpui_component::ActiveTheme::theme(cx).muted_foreground
+            crate::Paint::palette(cx).muted_foreground
         );
     });
 }
@@ -48,7 +48,7 @@ impl Render for Picked {
 /// The title stands over its meta line, both inside the row.
 #[gpui::test]
 fn a_pick_row_stands_its_title_over_its_meta(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Picked);
     cx.run_until_parked();
     let row = cx.debug_bounds("one").expect("row");
@@ -79,7 +79,7 @@ impl Render for Narrow {
 /// its number and its time stay whole.
 #[gpui::test]
 fn a_pick_rows_facts_stay_whole_where_a_label_gives_way(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (view, cx) = cx.add_window_view(|_, _| Narrow(60.));
     cx.run_until_parked();
     let whole = |cx: &mut gpui::VisualTestContext| {

@@ -5,8 +5,8 @@
 //! "nothing here" are the same on every page. A line takes no inset of its
 //! own: the container that holds it sets it on its neighbours' text axis.
 
+use crate::Paint as _;
 use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
-use gpui_component::ActiveTheme as _;
 
 /// What a line says, which decides its ink.
 #[derive(Clone, Copy, Debug)]
@@ -21,7 +21,7 @@ enum Line {
 
 fn drawn(line: Line, words: impl Into<SharedString>, cx: &App) -> Div {
     let ink = match line {
-        Line::Meta | Line::Waiting => cx.theme().muted_foreground,
+        Line::Meta | Line::Waiting => cx.palette().muted_foreground,
         Line::Problem => crate::status_ink(cx).danger,
     };
     div().text_xs().text_color(ink).child(words.into())

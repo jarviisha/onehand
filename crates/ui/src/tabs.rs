@@ -2,7 +2,9 @@
 //! select that names one of several and opens the rest, and the cross that
 //! closes one.
 
+use crate::Layout as _;
 use crate::Named as _;
+use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use crate::ShortIcon as _;
@@ -11,8 +13,7 @@ use gpui::{
     App, ElementId, InteractiveElement as _, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, rems,
 };
-use gpui_component::tooltip::Tooltip;
-use gpui_component::{ActiveTheme as _, StyledExt as _};
+
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -90,7 +91,7 @@ pub fn tab_chip(
     chosen: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let theme = cx.theme();
+    let theme = cx.palette();
     gpui::div()
         .id(id)
         .h_flex()
@@ -112,7 +113,7 @@ pub fn tab_chip(
         .when(chosen, |tab| tab.bg(crate::chosen_fill(cx)))
         .when(!chosen, |tab| tab.hover(|tab| tab.bg(theme.list_hover)))
         .tooltip(crate::tip(move |window, cx| {
-            Tooltip::new(hint.clone()).build(window, cx)
+            crate::Tip::new(hint.clone()).build(window, cx)
         }))
         // `min_w_0` lets the name shrink far enough to ellipsize at all.
         .child(gpui::div().min_w_0().truncate().child(label))
@@ -127,7 +128,7 @@ pub fn tab_bar(cx: &App) -> gpui::Div {
         .px_1()
         .gap_1()
         .border_b_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.palette().border)
 }
 
 /// One tab of a [`tab_bar`], for a tab whose press is a control of its own (a
@@ -140,7 +141,7 @@ pub fn panel_tab_frame(
     chosen: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
-    let theme = cx.theme();
+    let theme = cx.palette();
     let lit = theme.tab_active_foreground;
     gpui::div()
         .id(id)

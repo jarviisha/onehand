@@ -22,13 +22,16 @@ mod dock;
 mod field;
 mod fold_row;
 pub mod fonts;
+mod highlight;
 mod icon;
+mod inert;
 mod ink;
 mod layout;
 mod lead_row;
 mod lines;
 mod list_detail;
 mod menu;
+mod motion;
 mod named_row;
 mod notice;
 mod overlay;
@@ -40,6 +43,7 @@ mod prose;
 mod resize;
 mod row;
 mod row_actions;
+mod selection;
 mod stepper;
 mod strip;
 mod surface;
@@ -85,6 +89,7 @@ pub use menu::{
     menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_removal, menu_row,
     menu_still, popup, split_action,
 };
+pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
 pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
@@ -98,14 +103,14 @@ pub use overlay::{
 pub use overlay::{add_root_window, toasts_shown};
 pub use page::{page_head, page_search, page_top, surface_title};
 pub use palette::{
-    Mode, Paint, Palette, composer_lift, hue_ink, inset, install, paint_code_gutter, raised,
-    set_mode, set_mono_family,
+    Mode, Paint, Palette, Syntax, composer_lift, hue_ink, inset, install, raised, set_mode,
+    set_mono_family,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use parts::OnLanded;
 pub use parts::{
-    Badge, FloatingSurface, InSelectionScope, KeyCap, PromptBubble, SelectionScope, Tip, Waiting,
-    key_cap, key_cap_for, outlined_tag, progress_ring, prompt_bubble, spinner,
+    Badge, FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, outlined_tag,
+    progress_ring, prompt_bubble, spinner,
 };
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
 pub use prose::{
@@ -123,6 +128,9 @@ pub mod row_parts {
     pub use crate::row::row as surface;
     pub use crate::row_actions::hover_slot;
 }
+#[cfg(any(test, feature = "test-support"))]
+pub use selection::selected_text;
+pub use selection::{InSelectionScope, SelectionScope};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
@@ -134,4 +142,4 @@ pub use tabs::{
     unmeasured,
 };
 pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
-pub use tooltip::{lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub use tooltip::{Tip, lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};

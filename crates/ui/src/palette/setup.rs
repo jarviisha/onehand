@@ -1,17 +1,13 @@
-//! The palette's values: onehand's own, in both modes, installed through the
-//! component library's theme with the app's fonts.
+//! The palette's values: onehand's own, in both modes.
 //!
 //! ## Where every value comes from
 //!
-//! [`palette`] is the one place a colour is written. [`install`] lays it over
-//! the library's two shipped configs, so a library part and the app's own
-//! parts read one palette, and a slot it leaves alone (a status hue, the
-//! ring, a chart's series) stays the library's. The steps no slot holds (the
-//! composer's lift, a well on a floating card, a hue tempered for ink, the
-//! chosen row's fill) are derived from the slots, here or in `onehand_ui`,
-//! never written as values of their own. The terminal's sixteen colours are
-//! not the palette's: they stay `onehand_terminal_ui::ansi`, as a program's
-//! colours are its own.
+//! [`own`] is the one place a slot of the [`Palette`] is written, in both
+//! modes. [`install`] keeps the two palettes in onehand's own global. The steps no slot holds (the composer's lift, a
+//! well on a floating card, a hue tempered for ink, the chosen row's fill) are
+//! derived from the slots, here or in `onehand_ui`, never written as values of
+//! their own. The terminal's sixteen colours are not the palette's: they stay
+//! `onehand_terminal_ui::ansi`, as a program's colours are its own.
 //!
 //! ## Status colour is still not a surface
 //!
@@ -21,55 +17,80 @@
 //! That is a property of what the tokens mean, not of which palette is loaded,
 //! so it is repaired once rather than at every call site: see [`crate::status_ink`].
 
-use gpui::{App, Hsla};
-use gpui_component::{ActiveTheme as _, Colorize as _, Theme, ThemeRegistry};
-use std::rc::Rc;
+use super::{Mix as _, Paint as _};
+use super::{Mode, Palette, Palettes, Syntax};
+use gpui::{App, Hsla, SharedString};
 
-/// Take the library's two configs, named for the app, set in `ui_family` and
-/// `mono_family` and
-/// laid over with its palette.
+/// Keep onehand's two palettes, set in `ui_family` and `mono_family`.
 ///
-/// **The configs, not the theme.** Choosing a mode applies a whole config, so
-/// a family or a colour set only on the theme would last until the first
-/// switch. **Corners by role**: `radius`, 4, is a control's (a button, a
-/// field, a row, a tab) and `radius_lg`, 6, a container's (a card, a box, a
-/// region, a dialog), a step rounder so what holds controls never looks
-/// sharper than they are. The library's configs leave both unset at 6 and 8.
-/// The library's dialogs, toasts and command palette read `radius_lg`; its
-/// tooltips, popup menus, select and completion lists and popovers read
-/// `radius`, and a popover the app builds with its own appearance sets
-/// `radius_lg` on it. What the library draws at half its corner (checkboxes,
-/// `Kbd`, a small menu row, its tabs) comes out at 2 and is left to it.
+/// **Corners by role**: `radius`, 4, is a control's (a button, a field, a
+/// row, a tab) and `radius_lg`, 6, a container's (a card, a box, a region, a
+/// dialog), a step rounder so what holds controls never looks sharper than
+/// they are.
 ///
-/// Runs at boot, before a mode is chosen, because choosing one applies whichever
-/// of these two configs the mode names.
+/// Runs at boot, before a mode is chosen; the mode in force is kept.
 pub fn install(ui_family: &str, mono_family: &str, cx: &mut App) {
-    let registry = ThemeRegistry::global(cx);
-    let mut light = (**registry.default_light_theme()).clone();
-    let mut dark = (**registry.default_dark_theme()).clone();
+    let light_palette = own(false, ui_family, mono_family);
+    let dark_palette = own(true, ui_family, mono_family);
+    let dark_now = cx.try_global::<Palettes>().is_some_and(|own| own.now.dark);
+    let now = match dark_now {
+        true => dark_palette.clone(),
+        false => light_palette.clone(),
+    };
 
-    light.name = "onehand Light".into();
-    dark.name = "onehand Dark".into();
-    for config in [&mut light, &mut dark] {
-        corners(config);
-        config.font_family = Some(ui_family.into());
-        config.mono_font_family = Some(mono_family.into());
+    cx.set_global(Palettes {
+        light: light_palette,
+        dark: dark_palette,
+        now,
+    });
+}
+
+/// The palette of `mode`, as [`install`] kept it.
+pub(super) fn kept(mode: Mode, cx: &App) -> Palette {
+    let own = cx.global::<Palettes>();
+    match mode {
+        Mode::Light => own.light.clone(),
+        Mode::Dark => own.dark.clone(),
     }
-    palette(&mut light.colors, false);
-    palette(&mut dark.colors, true);
-
-    let theme = Theme::global_mut(cx);
-    theme.light_theme = Rc::new(light);
-    theme.dark_theme = Rc::new(dark);
 }
 
-/// A control's corner and a container's, set on a config like a family.
-fn corners(config: &mut gpui_component::ThemeConfig) {
-    config.radius = Some(4);
-    config.radius_lg = Some(6);
+/// A control's corner and a container's, in pixels.
+const CONTROL_CORNER: usize = 4;
+const CONTAINER_CORNER: usize = 6;
+
+/// A colour written as `#rrggbb` or `#rrggbbaa`.
+fn hex(value: &str) -> Hsla {
+    gpui::Rgba::try_from(value)
+        .unwrap_or_else(|_| panic!("{value} is not a colour"))
+        .into()
 }
 
-/// The palette, the only place a colour value is written: each slot's value
+/// `colour` at `saturation`, its hue, lightness and alpha kept.
+fn greyed(colour: Hsla, saturation: f32) -> Hsla {
+    Hsla {
+        s: saturation,
+        ..colour
+    }
+}
+
+/// `colour` with its lightness cut by `share`.
+fn darken(colour: Hsla, share: f32) -> Hsla {
+    Hsla {
+        l: colour.l * (1. - share),
+        ..colour
+    }
+}
+
+/// A colour written as hue in degrees, saturation and lightness in percent.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the palette's own file, where a colour is written"
+)]
+fn hsl(hue: f32, saturation: f32, lightness: f32) -> Hsla {
+    gpui::hsla(hue / 360., saturation / 100., lightness / 100., 1.)
+}
+
+/// The palette, the only place a slot's value is written: each slot's value
 /// on the dark page, then on the light one.
 ///
 /// **The page under the chrome.** The reading surface is the deepest of the
@@ -84,56 +105,50 @@ fn corners(config: &mut gpui_component::ThemeConfig) {
 /// grey (`accent`), a step past what the pointer rests on (`list_hover`,
 /// `sidebar_accent`), as VS Code marks a selection in a list that does not
 /// hold the keys.
-fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
-    macro_rules! set {
-        ($($slot:ident: $dark:literal, $light:literal;)*) => {$(
-            colors.$slot = Some(if dark { $dark } else { $light }.into());
-        )*};
+///
+/// **The hues** are Tailwind's: the 400 step on the dark page and the 600 on
+/// the light one, a step lighter for `*_light`, and the 500 for the light
+/// page's `info`, `warning` and `danger`.
+fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
+    macro_rules! own {
+        (
+            { $($slot:ident: $dark:literal, $light:literal;)* }
+            { $($hue:ident: $hue_dark:expr, $hue_light:expr;)* }
+        ) => {
+            Palette {
+                dark,
+                $($slot: hex(if dark { $dark } else { $light }),)*
+                $($hue: if dark { $hue_dark } else { $hue_light },)*
+                syntax: syntax(dark),
+                radius: gpui::px(CONTROL_CORNER as f32),
+                radius_lg: gpui::px(CONTAINER_CORNER as f32),
+                font_family: SharedString::from(ui_family.to_string()),
+                mono_font_family: SharedString::from(mono_family.to_string()),
+            }
+        };
     }
-    set! {
-        // The reading surface, and what the library draws as part of it.
+    own! {{
+        // The reading surface.
         background: "#181818", "#ffffff";
-        list: "#181818", "#ffffff";
-        table: "#181818", "#ffffff";
-        accordion: "#181818", "#ffffff";
-        group_box: "#181818", "#ffffff";
-        tab_active: "#181818", "#ffffff";
-        slider_thumb: "#181818", "#ffffff";
-        scrollbar: "#18181800", "#ffffff00";
         // The window's fill under the title bar, the rail and the gaps
         // between the boxes: a step off the reading surface, over it in the
         // dark palette and under it in the light one, so the boxes are the
         // brighter surface by day.
         sidebar: "#1f1f1f", "#f8f8f8";
-        title_bar: "#1f1f1f", "#f8f8f8";
-        status_bar: "#1f1f1f", "#f8f8f8";
-        tab_bar: "#1f1f1f", "#f8f8f8";
-        tab_bar_segmented: "#1f1f1f", "#f3f3f3";
-        description_list_label: "#1f1f1f", "#f8f8f8";
-        list_even: "#1f1f1f66", "#f8f8f8";
-        list_head: "#1f1f1f66", "#f8f8f8";
         // A floating surface: a step over it.
         popover: "#252526", "#ffffff";
         // The well, the step past it, and what rests under the pointer.
         muted: "#2b2b2b", "#f3f3f3";
-        skeleton: "#2b2b2b", "#f3f3f3";
+        bubble_fill: "#2b2b2b", "#f3f3f3";
+        // A switch's track while off.
+        switch_track: "#4d4d4d", "#c4c4c4";
         secondary: "#313131", "#e5e5e5";
-        secondary_hover: "#3c3c3c", "#dcdcdc";
-        secondary_active: "#2b2b2b", "#d0d0d0";
         accent: "#37373d", "#e4e4e4";
         list_hover: "#2a2d2e", "#f2f2f2";
         sidebar_accent: "#2a2d2e", "#ebebeb";
-        switch: "#4d4d4d", "#c4c4c4";
-        scrollbar_thumb: "#79797966", "#64646466";
-        scrollbar_thumb_hover: "#646464b3", "#646464b3";
         // Lines.
         border: "#333333", "#e5e5e5";
         input: "#3c3c3c", "#cecece";
-        sidebar_border: "#333333", "#e5e5e5";
-        title_bar_border: "#333333", "#e5e5e5";
-        status_bar_border: "#333333", "#e5e5e5";
-        window_border: "#333333", "#e5e5e5";
-        table_row_border: "#333333b3", "#e5e5e5b3";
         // Inks.
         foreground: "#cccccc", "#3b3b3b";
         popover_foreground: "#cccccc", "#3b3b3b";
@@ -141,29 +156,109 @@ fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
         secondary_foreground: "#cccccc", "#3b3b3b";
         sidebar_foreground: "#cccccc", "#3b3b3b";
         sidebar_accent_foreground: "#cccccc", "#3b3b3b";
-        group_box_foreground: "#cccccc", "#3b3b3b";
-        description_list_label_foreground: "#cccccc", "#3b3b3b";
-        tab_active_foreground: "#ffffff", "#3b3b3b";
         tab_foreground: "#9d9d9d", "#616161";
+        tab_active_foreground: "#ffffff", "#3b3b3b";
         caret: "#cccccc", "#3b3b3b";
         link: "#cccccc", "#3b3b3b";
-        link_active: "#cccccc", "#3b3b3b";
-        link_hover: "#ffffff", "#616161";
         muted_foreground: "#9d9d9d", "#616161";
-        table_head_foreground: "#9d9d9d", "#616161";
-        // The one blue, darker under the pointer and pressed in either mode;
-        // its word reads on all three.
+        // The one blue, and its word.
         primary: "#0078d4", "#005fb8";
+        primary_foreground: "#ffffff", "#ffffff";
+        // The one blue's steps under the pointer and pressed, darker in
+        // either mode; its word reads on all three.
         primary_hover: "#026ec1", "#0258a8";
         primary_active: "#0264ad", "#014c91";
-        primary_foreground: "#ffffff", "#ffffff";
-        // The library's own chosen list row, at the fill the app's rows take.
-        list_active: "#37373d", "#e4e4e4";
-        list_active_border: "#37373d", "#e4e4e4";
-        table_active: "#37373d", "#e4e4e4";
-        table_active_border: "#37373d", "#e4e4e4";
+        // The secondary's steps under the pointer and pressed.
+        secondary_hover: "#3c3c3c", "#dcdcdc";
+        secondary_active: "#2b2b2b", "#d0d0d0";
+        // A link under the pointer.
+        link_hover: "#ffffff", "#616161";
+        // A scrollbar's thumb at rest, and under the pointer or dragged.
+        scrollbar_thumb: "#79797966", "#64646466";
+        scrollbar_thumb_hover: "#646464b3", "#646464b3";
+        // Behind the words selected in a field.
+        selection: "#1c4dd84c", "#54a0fc4c";
+        // What a dialog dims the window with, and nothing at all.
+        overlay: "#00000033", "#0000000d";
+        transparent: "#00000000", "#00000000";
+        // The band behind the code editor's line with the caret.
+        code_active_line: "#171717", "#f5f5f5";
+        // Behind a Markdown table's head row, as gpui-component 0.8.0 drew it.
+        table_head: "#1f1f1f66", "#fafafa";
+        // The line round the window's content in a frame the app draws.
+        frame_line: "#333333", "#cccccc";
+    } {
+        ring: hsl(0., 0., 45.1), hsl(0., 0., 63.9);
+        info: hsl(187.9, 85.7, 53.3), hsl(188.7, 94.5, 42.7);
+        success: hsl(141.9, 69.2, 58.), hsl(142.1, 70.6, 45.3);
+        warning: hsl(47.9, 95.8, 53.1), hsl(45.4, 93.4, 47.5);
+        danger: hsl(0., 90.6, 70.8), hsl(0., 84.2, 60.2);
+        danger_foreground: hsl(0., 72.2, 50.6), hsl(0., 0., 98.);
+        // Behind a match find shows, not the current one: the selection's
+        // fill greyed to a tenth of its saturation, as gpui-component 0.8.0 drew it.
+        code_match: greyed(hex("#1c4dd84c"), 0.1), greyed(hex("#54a0fc4c"), 0.1);
+        // The danger fill darkened a fifth by night, a tenth by day.
+        danger_active: darken(hsl(0., 90.6, 70.8), 0.2), darken(hsl(0., 84.2, 60.2), 0.1);
+        red: hsl(0., 90.6, 70.8), hsl(0., 72.2, 50.6);
+        green: hsl(141.9, 69.2, 58.), hsl(142.1, 76.2, 36.3);
+        blue: hsl(213.1, 93.9, 67.8), hsl(221.2, 83.2, 53.3);
+        magenta: hsl(270., 95.2, 75.3), hsl(271.5, 81.3, 55.9);
+        cyan: hsl(187.9, 85.7, 53.3), hsl(191.6, 91.4, 36.5);
+        yellow: hsl(47.9, 95.8, 53.1), hsl(40.6, 96.1, 40.4);
+        red_light: hsl(0., 93.5, 81.8), hsl(0., 90.6, 70.8);
+        green_light: hsl(141.7, 76.6, 73.1), hsl(141.9, 69.2, 58.);
+        blue_light: hsl(211.7, 96.4, 78.4), hsl(213.1, 93.9, 67.8);
+        cyan_light: hsl(187., 92.4, 69.), hsl(187.9, 85.7, 53.3);
+        magenta_light: hsl(269.2, 97.4, 85.1), hsl(270., 95.2, 75.3);
+        yellow_light: hsl(50.4, 97.8, 63.5), hsl(47.9, 95.8, 53.1);
+    }}
+}
+
+/// How code is coloured, each captured name's ink on the dark page, then on
+/// the light one: blues for words of the language, greens for strings, a
+/// gold or red for constants, the comments muted by night and a clear blue by
+/// day. A title in highlighted Markdown is semibold by night.
+fn syntax(dark: bool) -> Syntax {
+    macro_rules! inks {
+        ($($slot:ident: $dark:literal, $light:literal;)*) => {
+            Syntax {
+                $($slot: Some(hex(if dark { $dark } else { $light })),)*
+                // A variable keeps the plain ink by night.
+                variable: (!dark).then(|| hex(VARIABLE_BY_DAY)),
+                title_weight: dark.then_some(gpui::FontWeight::SEMIBOLD),
+            }
+        };
+    }
+    inks! {
+        attribute: "#7faef9", "#957931";
+        boolean: "#cc9e00", "#c5060b";
+        comment: "#9d9d9d", "#007fff";
+        comment_doc: "#9d9d9d", "#007fff";
+        constant: "#cc9e00", "#c5060b";
+        constructor: "#cba6f7", "#0433ff";
+        embedded: "#caccca", "#333333";
+        function: "#b3c5f3", "#0000a2";
+        keyword: "#87b1f6", "#0433ff";
+        link_text: "#419cff", "#0000a2";
+        link_uri: "#7faef9", "#6a7293";
+        number: "#cc9e00", "#0433ff";
+        property: "#bcc4e0", "#333333";
+        string: "#a3e09f", "#036a07";
+        string_escape: "#68dc7c", "#036a07";
+        string_regex: "#68dc7c", "#036a07";
+        string_special: "#a3e09f", "#d21f07";
+        string_special_symbol: "#a3e09f", "#d21f07";
+        tag: "#419cff", "#0433ff";
+        text_code_span: "#a3e09f", "#6f42c1";
+        text_literal: "#a3e09f", "#6f42c1";
+        title: "#cc9e00", "#0433ff";
+        type_: "#cba6f7", "#6f42c1";
+        variable_special: "#419cff", "#c5060b";
     }
 }
+
+/// A variable's ink on the light page.
+const VARIABLE_BY_DAY: &str = "#333333";
 
 /// A base hue tempered for use as ink where it is already legible.
 ///
@@ -174,7 +269,7 @@ fn palette(colors: &mut gpui_component::ThemeConfigColors, dark: bool) {
 /// toward the *meta ink* instead, a neutral of about its own lightness, takes a
 /// third of the saturation out and keeps the contrast where it was.
 pub fn hue_ink(base: Hsla, cx: &App) -> Hsla {
-    temper(base, cx.theme().muted_foreground)
+    temper(base, cx.palette().muted_foreground)
 }
 
 fn temper(base: Hsla, neutral: Hsla) -> Hsla {
@@ -190,17 +285,17 @@ fn temper(base: Hsla, neutral: Hsla) -> Hsla {
 /// off the page sat among those steps and ran them together: on the light page
 /// the pointer's row, the keys' row and the taken one came out one grey.
 pub fn raised(cx: &App) -> Hsla {
-    raised_of(cx.theme())
+    raised_of(&cx.palette())
 }
 
-fn raised_of(theme: &Theme) -> Hsla {
-    theme.background
+fn raised_of(palette: &Palette) -> Hsla {
+    palette.background
 }
 
 /// The fill of a field on the rail, and of a badge in the rail, which has to
 /// stand off the rail, a hovered row and a chosen one at once: the page's.
 pub fn inset(cx: &App) -> Hsla {
-    cx.theme().background
+    cx.palette().background
 }
 
 /// The composer's lift, in pixels as a hairline is: the tight shadow's blur,
@@ -212,8 +307,8 @@ const COMPOSER_BLUR: f32 = 8.;
 /// The composer card's lift: a tight shadow drawn where an edge would be, and a
 /// soft one under it.
 pub fn composer_lift(cx: &App) -> Vec<gpui::BoxShadow> {
-    let theme = cx.theme();
-    let (edge, soft) = composer_shades(theme.mode.is_dark(), theme.foreground, theme.border);
+    let palette = cx.palette();
+    let (edge, soft) = composer_shades(palette.dark, palette.foreground, palette.border);
     let shadow = |color: Hsla, y: f32, blur: f32| gpui::BoxShadow {
         color,
         offset: gpui::point(gpui::px(0.), gpui::px(y)),
@@ -244,7 +339,6 @@ fn composer_shades(dark: bool, ink: Hsla, hairline: Hsla) -> (Hsla, Hsla) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_component::{ThemeColor, ThemeConfig, ThemeMode};
 
     /// The ratio small text has to clear to be readable.
     const AA: f32 = 4.5;
@@ -252,7 +346,7 @@ mod tests {
     /// The floor for hue ink: status words and marks, a tint's words, a diff
     /// line's sign.
     ///
-    /// Under AA on purpose: the hues are the library's and are not lightened
+    /// Under AA on purpose: the hues are gpui-component 0.8.0's and are not lightened
     /// here. Held at this, so a hue that drops further shows.
     const HUE_INK: f32 = 2.7;
 
@@ -293,38 +387,18 @@ mod tests {
         .into()
     }
 
-    /// The library's own palette in one mode, as [`install`] leaves it.
-    fn shipped(mode: ThemeMode) -> Theme {
-        let colors = match mode {
-            ThemeMode::Dark => ThemeColor::dark(),
-            ThemeMode::Light => ThemeColor::light(),
-        };
-        let mut theme = Theme::from(&*colors);
-        theme.mode = mode;
-        theme
-    }
-
-    /// The palette as [`install`] leaves it: the library's config, under the
-    /// app's own.
-    fn installed(mode: ThemeMode) -> Theme {
-        let mut theme = shipped(mode);
-        let mut config = ThemeConfig {
-            mode,
-            ..Default::default()
-        };
-        corners(&mut config);
-        palette(&mut config.colors, mode == ThemeMode::Dark);
-        theme.apply_config(&Rc::new(config));
-        theme
+    /// The palette in one mode, as the app draws with it.
+    fn installed(mode: Mode) -> Palette {
+        own(mode == Mode::Dark, "", "")
     }
 
     /// Controls land at 4px and containers at 6px, in both modes.
     #[test]
     fn corners_are_four_for_controls_and_six_for_containers() {
-        for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let theme = installed(mode);
-            assert_eq!(theme.radius, gpui::px(4.));
-            assert_eq!(theme.radius_lg, gpui::px(6.));
+        for mode in [Mode::Light, Mode::Dark] {
+            let p = installed(mode);
+            assert_eq!(p.radius, gpui::px(4.));
+            assert_eq!(p.radius_lg, gpui::px(6.));
         }
     }
 
@@ -333,20 +407,20 @@ mod tests {
     /// kit's neutral.
     #[test]
     fn the_primary_word_reads_on_the_primary_fill() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (state, fill) in [
-                ("rest", theme.primary),
-                ("hover", theme.primary_hover),
-                ("pressed", theme.primary_active),
+                ("rest", p.primary),
+                ("hover", p.primary_hover),
+                ("pressed", p.primary_active),
             ] {
-                let ratio = contrast(theme.primary_foreground, fill);
+                let ratio = contrast(p.primary_foreground, fill);
                 assert!(ratio >= AA, "{name}: primary word on {state} is {ratio:.2}");
             }
             assert!(
-                theme.primary.s > 0.5,
+                p.primary.s > 0.5,
                 "{name}: primary is not a blue but {:?}",
-                theme.primary
+                p.primary
             );
         }
     }
@@ -359,16 +433,15 @@ mod tests {
         reason = "pure black, to measure the page against"
     )]
     fn the_regions_stand_a_step_apart() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            for (region, fill) in [("rail and gaps", theme.sidebar), ("bars", theme.title_bar)] {
-                assert!(
-                    contrast(fill, theme.background) >= 1.04,
-                    "{name}: the {region} are the reading surface"
-                );
-            }
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            // The title bar stands on the rail's fill at its foot.
+            assert!(
+                contrast(p.sidebar, p.background) >= 1.04,
+                "{name}: the rail, gaps and bars are the reading surface"
+            );
         }
-        let dark = installed(ThemeMode::Dark);
+        let dark = installed(Mode::Dark);
         let black = gpui::hsla(0., 0., 0., 1.);
         assert!(
             contrast(dark.background, black) >= 1.15,
@@ -388,9 +461,9 @@ mod tests {
 
     #[test]
     fn a_box_stands_apart_from_the_window() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let ratio = contrast(theme.background, theme.sidebar);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let ratio = contrast(p.background, p.sidebar);
             assert!(ratio >= BOX_ON_WINDOW, "{name}: box on window {ratio:.3}");
         }
     }
@@ -400,10 +473,10 @@ mod tests {
     /// palettes rather than cut into the track.
     #[test]
     fn a_segment_pick_is_raised_off_its_track() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let fills = crate::choice::segment_fills(&theme);
-            for (surface, fill) in [("page", theme.background), ("dialog", theme.popover)] {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let fills = crate::choice::segment_fills(&p);
+            for (surface, fill) in [("page", p.background), ("dialog", p.popover)] {
                 let ratio = contrast(fills.track, fill);
                 assert!(ratio >= 1.04, "{name}: track on {surface} {ratio:.3}");
             }
@@ -419,18 +492,18 @@ mod tests {
     /// The three neutral inks read on every neutral surface text lies on.
     #[test]
     fn the_inks_read_on_every_neutral_surface() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let middle = crate::middle_ink(theme.foreground, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let middle = crate::middle_ink(p.foreground, p.muted_foreground);
             for (surface, fill) in [
-                ("page", theme.background),
-                ("rail", theme.sidebar),
-                ("floating surface", theme.popover),
+                ("page", p.background),
+                ("rail", p.sidebar),
+                ("floating surface", p.popover),
             ] {
                 for (ink, colour) in [
-                    ("content", theme.foreground),
+                    ("content", p.foreground),
                     ("middle", middle),
-                    ("muted", theme.muted_foreground),
+                    ("muted", p.muted_foreground),
                 ] {
                     let ratio = contrast(colour, fill);
                     assert!(
@@ -439,7 +512,7 @@ mod tests {
                     );
                 }
             }
-            let ratio = contrast(theme.foreground, theme.muted);
+            let ratio = contrast(p.foreground, p.muted);
             assert!(ratio >= AA, "{name}: content ink in a well is {ratio:.2}");
         }
     }
@@ -448,12 +521,12 @@ mod tests {
     /// the hue is kept for the primary.
     #[test]
     fn hover_stays_neutral() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (slot, fill) in [
-                ("accent", theme.accent),
-                ("list_hover", theme.list_hover),
-                ("sidebar_accent", theme.sidebar_accent),
+                ("accent", p.accent),
+                ("list_hover", p.list_hover),
+                ("sidebar_accent", p.sidebar_accent),
             ] {
                 assert!(fill.s < 0.1, "{name}: {slot} carries a hue: {fill:?}");
             }
@@ -465,21 +538,21 @@ mod tests {
     /// beside it.
     #[test]
     fn the_chosen_row_reads_and_stands_off_a_hovered_one() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let fill = theme.accent;
-            let ink = theme.foreground;
-            let quiet = crate::middle_ink(ink, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let fill = p.accent;
+            let ink = p.foreground;
+            let quiet = crate::middle_ink(ink, p.muted_foreground);
             for (what, colour) in [("name", ink), ("quieter ink", quiet)] {
                 let ratio = contrast(colour, fill);
                 assert!(ratio >= AA, "{name}: the chosen row's {what} is {ratio:.2}");
             }
             for (surface, under) in [
-                ("page", theme.background),
-                ("rail", theme.sidebar),
-                ("floating surface", theme.popover),
-                ("hovered row", theme.list_hover),
-                ("hovered rail row", theme.sidebar_accent),
+                ("page", p.background),
+                ("rail", p.sidebar),
+                ("floating surface", p.popover),
+                ("hovered row", p.list_hover),
+                ("hovered rail row", p.sidebar_accent),
             ] {
                 assert!(
                     contrast(fill, under) >= 1.05,
@@ -494,15 +567,15 @@ mod tests {
     /// keys and the taken one, each its own step.
     #[test]
     fn a_waiting_card_keeps_every_fill_and_line_drawn_on_it() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let card = raised_of(&theme);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let card = raised_of(&p);
             for (what, fill) in [
-                ("hairline", theme.border),
-                ("field edge", theme.input),
-                ("well", theme.muted),
-                ("keyboard row", theme.list_hover),
-                ("taken row", theme.accent),
+                ("hairline", p.border),
+                ("field edge", p.input),
+                ("well", p.muted),
+                ("keyboard row", p.list_hover),
+                ("taken row", p.accent),
             ] {
                 assert!(
                     (card.l - fill.l).abs() >= 0.03,
@@ -510,7 +583,7 @@ mod tests {
                 );
             }
             assert!(
-                (theme.accent.l - theme.list_hover.l).abs() >= 0.02,
+                (p.accent.l - p.list_hover.l).abs() >= 0.02,
                 "{name}: the keyboard's row reads as the taken one"
             );
         }
@@ -525,25 +598,25 @@ mod tests {
     /// never drawn on would be inventing a requirement.
     #[test]
     fn status_ink_is_readable_on_every_surface_it_lands_on() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (role, base) in [
-                ("danger", theme.red),
-                ("warning", theme.yellow),
-                ("success", theme.green),
-                ("closed", theme.magenta),
+                ("danger", p.red),
+                ("warning", p.yellow),
+                ("success", p.green),
+                ("closed", p.magenta),
             ] {
-                let ink = crate::status_hue(base, theme.foreground);
+                let ink = crate::status_hue(base, p.foreground);
                 let mut on = vec![
-                    ("surface", theme.background),
-                    ("well", theme.muted),
-                    ("rail", theme.sidebar),
+                    ("surface", p.background),
+                    ("well", p.muted),
+                    ("rail", p.sidebar),
                 ];
                 // A removal on a secondary button is its word in the danger
                 // ink, on the button's own fill.
                 if role == "danger" {
-                    on.push(("caption bar", theme.secondary));
-                    on.push(("secondary button", theme.button_secondary));
+                    on.push(("caption bar", p.secondary));
+                    on.push(("secondary button", p.secondary));
                 }
                 for (surface, fill) in on {
                     let ratio = contrast(ink, fill);
@@ -560,26 +633,26 @@ mod tests {
     /// own fill, for every hue one is drawn in.
     #[test]
     fn a_tint_reads_on_its_own_fill() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
             for (hue, base) in [
-                ("accent", theme.blue),
-                ("success", theme.green),
-                ("warning", theme.yellow),
+                ("accent", p.blue),
+                ("success", p.green),
+                ("warning", p.yellow),
                 // A failure's banner.
-                ("danger", theme.red),
+                ("danger", p.red),
                 // A label about the code's structure, and an agent's report.
-                ("violet", theme.magenta),
-                ("cyan", theme.cyan),
+                ("violet", p.magenta),
+                ("cyan", p.cyan),
             ] {
-                let tint = crate::tint_over(base, theme.background, theme.foreground);
+                let tint = crate::tint_over(base, p.background, p.foreground);
                 let ratio = contrast(tint.ink, tint.fill);
                 assert!(
                     ratio >= HUE_INK,
                     "{name}: {hue} ink on its tint is {ratio:.2}, under {HUE_INK}"
                 );
                 assert!(
-                    contrast(tint.fill, theme.background) > 1.0,
+                    contrast(tint.fill, p.background) > 1.0,
                     "{name}: the {hue} tint is the surface"
                 );
             }
@@ -591,16 +664,16 @@ mod tests {
     /// read on it.
     #[test]
     fn a_diff_line_reads_on_its_wash() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            for (side, base) in [("added", theme.green), ("removed", theme.red)] {
-                let wash = crate::tint_over(base, theme.muted, theme.foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (side, base) in [("added", p.green), ("removed", p.red)] {
+                let wash = crate::tint_over(base, p.muted, p.foreground);
                 assert!(
-                    contrast(wash.fill, theme.muted) > 1.0,
+                    contrast(wash.fill, p.muted) > 1.0,
                     "{name}: the {side} wash is the well"
                 );
                 for (label, ink, floor) in
-                    [("words", theme.foreground, AA), ("sign", wash.ink, HUE_INK)]
+                    [("words", p.foreground, AA), ("sign", wash.ink, HUE_INK)]
                 {
                     let ratio = contrast(ink, wash.fill);
                     assert!(
@@ -626,26 +699,26 @@ mod tests {
     fn the_middle_ink_reads_and_stays_between_the_two_it_divides() {
         use crate::middle_ink;
 
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let middle = middle_ink(theme.foreground, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let middle = middle_ink(p.foreground, p.muted_foreground);
 
-            let ratio = contrast(middle, theme.popover);
+            let ratio = contrast(middle, p.popover);
             assert!(
                 ratio >= AA,
                 "{name}: the middle ink on a floating card is {ratio:.2}, under {AA}"
             );
 
             let (prose, meta) = (
-                contrast(theme.foreground, theme.popover),
-                contrast(theme.muted_foreground, theme.popover),
+                contrast(p.foreground, p.popover),
+                contrast(p.muted_foreground, p.popover),
             );
             assert!(
                 ratio < prose && ratio > meta,
                 "{name}: the middle ink is not between prose ({prose:.2}) and meta ({meta:.2}), it is {ratio:.2}"
             );
 
-            let on_surface = contrast(middle, theme.background);
+            let on_surface = contrast(middle, p.background);
             assert!(
                 on_surface >= AA,
                 "{name}: the middle ink on the reading surface is {on_surface:.2}, under {AA}"
@@ -653,8 +726,8 @@ mod tests {
 
             // On the keys' highlight in a popup the step is taken under that
             // fill's own ink.
-            let picked = middle_ink(theme.accent_foreground, theme.muted_foreground);
-            let on_picked = contrast(picked, theme.accent);
+            let picked = middle_ink(p.accent_foreground, p.muted_foreground);
+            let on_picked = contrast(picked, p.accent);
             assert!(
                 on_picked >= AA,
                 "{name}: the middle ink on the highlight is {on_picked:.2}, under {AA}"
@@ -664,8 +737,8 @@ mod tests {
 
     /// A floating surface has to be told from the card it falls on: by its
     /// lift on the light palette, and on the dark one, whose surfaces are near
-    /// black and show no shadow, by its edge, which the library draws round
-    /// every floating surface.
+    /// black and show no shadow, by its edge, the 1px ring every floating
+    /// surface is drawn with.
     #[test]
     fn a_floating_surface_stands_off_what_it_floats_on() {
         fn under(surface: Hsla, alpha: f32) -> Hsla {
@@ -679,7 +752,7 @@ mod tests {
             .into()
         }
 
-        let light = installed(ThemeMode::Light);
+        let light = installed(Mode::Light);
         let alpha = crate::tokens::lift_alpha(false);
         let ratio = contrast(under(light.popover, alpha), light.popover);
         assert!(
@@ -687,7 +760,7 @@ mod tests {
             "light: the lift is {ratio:.2} against the card it falls on"
         );
 
-        let dark = installed(ThemeMode::Dark);
+        let dark = installed(Mode::Dark);
         let ratio = contrast(dark.border, dark.popover);
         assert!(
             ratio >= SHADOW,
@@ -699,11 +772,10 @@ mod tests {
     /// page under it, it has to be a difference a reader can see.
     #[test]
     fn the_composer_lift_outlines_the_card_on_both_palettes() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let (edge, soft) =
-                composer_shades(mode == ThemeMode::Dark, theme.foreground, theme.border);
-            let ratio = contrast(over(edge, theme.background), theme.background);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let (edge, soft) = composer_shades(mode == Mode::Dark, p.foreground, p.border);
+            let ratio = contrast(over(edge, p.background), p.background);
             assert!(
                 ratio >= SHADOW,
                 "{name}: the card's edge is {ratio:.2} on the page"
@@ -723,18 +795,18 @@ mod tests {
     /// thing away.
     #[test]
     fn a_tempered_hue_loses_saturation_and_keeps_its_contrast() {
-        for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-            let theme = installed(mode);
-            let ink = temper(theme.blue, theme.muted_foreground);
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let ink = temper(p.blue, p.muted_foreground);
 
             assert!(
-                ink.s < theme.blue.s * 0.85,
+                ink.s < p.blue.s * 0.85,
                 "{name}: tempering took almost no saturation out ({:.2} from {:.2})",
                 ink.s,
-                theme.blue.s
+                p.blue.s
             );
-            for (surface, fill) in [("surface", theme.background), ("well", theme.muted)] {
-                let (before, after) = (contrast(theme.blue, fill), contrast(ink, fill));
+            for (surface, fill) in [("surface", p.background), ("well", p.muted)] {
+                let (before, after) = (contrast(p.blue, fill), contrast(ink, fill));
                 assert!(
                     after >= AA,
                     "{name}: tempered ink on the {surface} is {after:.2}, under {AA}"

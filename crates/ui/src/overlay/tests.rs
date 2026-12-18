@@ -49,10 +49,7 @@ fn a_key_released_is_heard_on_a_window_built_after(cx: &mut TestAppContext) {
     cx.run_until_parked();
     // Focus a part of the window's view, as the app always holds it.
     cx.update(|window, cx| {
-        let view = window
-            .root::<gpui_component::Root>()
-            .flatten()
-            .expect("root");
+        let view = window.root::<super::root::Root>().flatten().expect("root");
         let focus = view
             .read(cx)
             .view()
@@ -123,7 +120,7 @@ impl Render for Footed {
 /// the one that dismisses, then the primary at the end.
 #[gpui::test]
 fn dialog_actions_stand_in_order(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Footed);
     cx.run_until_parked();
     let third = cx.debug_bounds("dialog-third").expect("third");

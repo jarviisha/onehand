@@ -35,7 +35,7 @@ impl Render for Folds {
 }
 
 fn mounted(cx: &mut TestAppContext) -> (gpui::Entity<Folds>, &mut VisualTestContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.add_window_view(|_, cx| Folds {
         focus: cx.focus_handle().tab_stop(true),
         still: cx.focus_handle().tab_stop(true),
@@ -132,7 +132,7 @@ impl Render for Detailed {
 /// fits whole there, it is drawn whole.
 #[gpui::test]
 fn a_fold_rows_detail_takes_the_room_left(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, _| Detailed);
     cx.run_until_parked();
     let whole = cx.debug_bounds("natural").expect("words").size.width;

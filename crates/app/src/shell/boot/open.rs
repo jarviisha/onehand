@@ -72,7 +72,7 @@ fn open_window(workspace: Workspace, write: bool, cx: &mut App) {
             window_min_size: Some(WINDOW_MIN),
             // The title bar is the app's, holding its menus, so the window asks
             // the compositor to leave its decoration to the app; one that will
-            // not keeps its own, and the library's title bar draws no window
+            // not keeps its own, and the title bar draws no window
             // controls of its own beside it.
             #[cfg(target_os = "linux")]
             window_decorations: Some(gpui::WindowDecorations::Client),

@@ -256,9 +256,9 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
     div().w_full().min_w_0().pl(FOLD_INDENT).pt_1().child(body)
 }
 
-/// The ink of what runs, and of a way into more: the library's blue (`info`),
-/// the one the rail marks a running session with. Not `link`, which the
-/// library draws in the prose ink.
+/// The ink of what runs, and of a way into more: the palette's blue (`info`),
+/// the one the rail marks a running session with. Not `link`, which is the
+/// prose ink.
 pub(in crate::chat) fn accent(cx: &App) -> gpui::Hsla {
     cx.palette().info
 }
@@ -406,14 +406,14 @@ impl RenderOnce for ScrollBody {
 /// there, an opened detail is a dead patch of the transcript, where hovering
 /// stops the conversation moving for a box that was not going to move either.
 ///
-/// **Then contained, not chained.** The component library's mask stops at the
+/// **Then contained, not chained.** `onehand_ui`'s scroll mask stops at the
 /// edge and lets the delta bubble — which is what a browser does by default, and is
 /// wrong here: these boxes are a few lines tall inside a transcript that is
 /// hundreds, so a reader who reaches the end of one command's output has the
 /// whole conversation take off under their finger. What they were doing was
 /// reading *this*, and arriving at its last line is not a request to leave it.
 ///
-/// Registered in the **capture** phase for the reason the library's is: the
+/// Registered in the **capture** phase for the reason that mask is: the
 /// transcript is a `gpui::list`, which registers its own wheel listener after
 /// its children paint, so in the bubble phase it runs first and has already
 /// spent the delta. `should_handle_scroll` rather than a bare bounds test, so
@@ -496,8 +496,8 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
 
 /// Let a control take the height its own text needs.
 ///
-/// The component library sizes every button to **one fixed row** — 32px at the
-/// default size — which is right for a control the app worded and wrong for
+/// `onehand_ui` sizes every button to **one fixed row** — 32px at the
+/// medium size — which is right for a control the app worded and wrong for
 /// every control on the two blocking cards, where the wording is the agent's:
 /// a permission's options, a question's choices and their explanations are
 /// sentences, in whatever language the conversation is being held in. A

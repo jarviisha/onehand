@@ -2,7 +2,8 @@
 //! rename, the workflow launcher, the agent form, the form that adds a
 //! project on a host and *Start task…* on an issue.
 //!
-//! The component library owns overlays, focus traps and Escape handling.
+//! The window's dialog layer (`onehand_ui`) owns overlays, focus traps and
+//! Escape handling.
 
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
@@ -64,9 +65,9 @@ const FINDING_LINE: gpui::Rems = gpui::rems(0.75 * crate::tokens::LEADING);
 /// `fields`, what its primary button does, while that button `takes` a
 /// press; nothing while it refuses or works, nor from anywhere else.
 ///
-/// Enter in a one-line field is not the field's: it reaches the library's
+/// Enter in a one-line field is not the field's: it reaches the dialog's
 /// own confirm, which closes the dialog, and closing one of these clears
-/// what put it on screen. Left to the library, a name typed and confirmed
+/// what put it on screen. Left to the dialog, a name typed and confirmed
 /// with Enter was thrown away. Only from a field, because the confirm comes
 /// before a focused button's own key: Enter on *Cancel* must not offload a
 /// project. The dialog is never closed from here: the press clears the

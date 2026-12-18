@@ -1,27 +1,26 @@
-/// No dialog here names itself through the library's own title slot.
+/// No dialog here names itself through a title slot.
 ///
-/// A dialog opened from a trigger is rebuilt when that trigger is pressed,
-/// out of its content builder, its style and its props. Its title, header
-/// and footer are elements, which cannot be cloned into a builder that runs
-/// again on every open, so they do not survive the trip -- and every dialog
-/// the rail opened lost its name and its buttons that way, in silence,
-/// while otherwise working.
+/// gpui-component 0.8.0 rebuilt a dialog opened from a trigger when that
+/// trigger was pressed, out of its content builder, its style and its props.
+/// Its title, header and footer were elements, which cannot be cloned into a
+/// builder that runs again on every open, so they did not survive the trip --
+/// and every dialog the rail opened lost its name and its buttons that way,
+/// in silence, while otherwise working.
 ///
 /// The name goes in the content instead, and on every dialog rather than
 /// only the triggered ones: one shape is what stops the next dialog picking
-/// the wrong one. This is here because nothing else says no -- the slot
-/// exists, compiles, and does nothing.
+/// the wrong one. This is here because nothing else said no -- the slot
+/// existed, compiled, and did nothing.
 #[test]
-fn no_dialog_names_itself_through_the_library_slot() {
+fn no_dialog_names_itself_through_a_title_slot() {
     // Assembled at run time so this test is not a match for itself.
     let slot = format!(".{}(", "title");
     for (file, text) in [("dialogs.rs", include_str!("../dialogs.rs"))] {
         for (n, line) in text.lines().enumerate() {
             assert!(
                 !line.contains(&slot),
-                "{file}:{}: names the dialog through the library's title \
-                 slot, which a triggered dialog drops on its way back open. \
-                 Put the name in the content instead.\n    {}",
+                "{file}:{}: names the dialog through a title slot. Put the \
+                 name in the content instead.\n    {}",
                 n + 1,
                 line.trim()
             );
@@ -29,9 +28,8 @@ fn no_dialog_names_itself_through_the_library_slot() {
     }
 }
 
-/// Enter in a dialog's field does what its primary button does: the
-/// library's own confirm closed the dialog, and closing it threw away what
-/// was typed.
+/// Enter in a dialog's field does what its primary button does: a dialog's
+/// own confirm closes it, and closing it throws away what was typed.
 #[gpui::test]
 fn enter_in_a_dialogs_field_presses_its_primary(cx: &mut gpui::TestAppContext) {
     use crate::shell::rig::{folder, shell};
@@ -137,7 +135,7 @@ fn the_host_builds_form_says_what_it_refuses(cx: &mut gpui::TestAppContext) {
 }
 
 /// Every dialog the shell builds says what Enter does in it. One left to
-/// the library closes on Enter, and closing a shell dialog clears what was
+/// `Dialog`'s default closes on Enter, and closing a shell dialog clears what was
 /// typed in it.
 #[test]
 fn every_shell_dialog_says_what_enter_does() {
@@ -317,7 +315,7 @@ fn a_form_taller_than_the_window_scrolls_to_its_end(cx: &mut gpui::TestAppContex
 }
 
 /// Every dialog here builds its content through `form`, so its body scrolls
-/// in a short window. One built on the library's content alone is a column
+/// in a short window. One built on a bare `content` is a column
 /// that never shrinks, and is cut off at the window's foot.
 #[test]
 fn every_dialog_builds_its_content_through_form() {

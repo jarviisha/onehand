@@ -265,9 +265,8 @@ impl ChatPane {
                             false => row.aside.clone(),
                         });
                     match row.open {
-                        // Already open keeps the library's own cursor with its
-                        // refusal, so the pointer stays a promise a row can
-                        // keep.
+                        // Already open keeps the arrow with its refusal, so the
+                        // pointer stays a promise a row can keep.
                         true => menu.item(entry.still()),
                         false => {
                             let (start, resume) = (this.clone(), row.resume.clone());

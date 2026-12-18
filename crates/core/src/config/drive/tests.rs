@@ -126,11 +126,15 @@ fn a_failed_appearance_write_puts_it_back_and_says_once() {
 fn a_failed_motion_write_puts_it_back_and_says_once() {
     let mut drive = drive();
     let fx = drive.set_reduce_motion(true);
-    assert_eq!(shown(&fx), [Value::ReduceMotion(true)]);
+    assert_eq!(shown(&fx), [Value::ReduceMotion(Some(true))]);
     let fx = written(&mut drive, fx, Err("disk full".into()));
-    assert_eq!(shown(&fx), [Value::ReduceMotion(false)]);
+    assert_eq!(
+        shown(&fx),
+        [Value::ReduceMotion(None)],
+        "back to the desktop's"
+    );
     assert_eq!(failed(&fx), ["Saving the motion setting"]);
-    assert!(!drive.reduce_motion);
+    assert_eq!(drive.reduce_motion, None);
 }
 
 /// A failure whose setting a later write carries puts nothing back: that

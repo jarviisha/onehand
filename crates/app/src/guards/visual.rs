@@ -407,12 +407,18 @@ fn a_colour_is_written_in_the_palette_alone() {
     for (path, lines) in production() {
         let home = path.ends_with("crates/ui/src/palette/setup.rs")
             || path.ends_with("crates/terminal-ui/src/ansi.rs");
+        // The mixer builds the colour it returns; it holds no colour of its own.
+        let mixer = path.ends_with("crates/ui/src/palette/mix.rs");
         for (n, line) in lines {
             if line.trim_start().starts_with("//") {
                 continue;
             }
             match home {
                 true => palette += usize::from(holds_hex_colour(&line)),
+                false if mixer && holds_hex_colour(&line) => {
+                    offenders.push(format!("{path}:{n}"));
+                }
+                false if mixer => {}
                 false if holds_hex_colour(&line) || holds_colour_literal(&line) => {
                     offenders.push(format!("{path}:{n}"));
                 }
@@ -421,7 +427,7 @@ fn a_colour_is_written_in_the_palette_alone() {
         }
     }
     assert!(
-        palette > 50,
+        palette > 38,
         "found {palette} colours in the palette -- this scan has stopped scanning"
     );
     assert!(
@@ -433,9 +439,8 @@ fn a_colour_is_written_in_the_palette_alone() {
 
 /// A weight past semibold is written once, as the title of a surface.
 ///
-/// The lint holds the named builders (`.font_bold()`); this holds the weight
-/// written out, which the lint cannot see. A weight given as a number is not
-/// seen either.
+/// GPUI names no builder for a heavy weight, so this holds the weight written
+/// out. A weight given as a number is not seen.
 #[test]
 fn a_heavy_weight_is_written_in_one_place() {
     let heavy = [

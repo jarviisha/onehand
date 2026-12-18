@@ -8,13 +8,14 @@
 //! tooltip; and every quieter ink
 //! taken once under the chosen fill, so it stays a step quieter there.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::Press;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// The ink a part of a picked row's meta line takes, by what it says.
 #[derive(Clone, Copy, Debug)]
@@ -35,8 +36,8 @@ pub enum PartInk {
 /// the fill.
 pub fn row_muted(picked: bool, cx: &App) -> Hsla {
     match picked {
-        true => crate::middle_ink(crate::chosen_ink(cx), cx.theme().muted_foreground),
-        false => cx.theme().muted_foreground,
+        true => crate::middle_ink(crate::chosen_ink(cx), cx.palette().muted_foreground),
+        false => cx.palette().muted_foreground,
     }
 }
 

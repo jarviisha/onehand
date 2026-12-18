@@ -89,6 +89,12 @@ pub struct Workbench {
     /// decide whether its modes fit side by side. Infinite until measured, so
     /// the first frame draws them side by side.
     width: onehand_ui::Measured,
+    /// The strip's room for its modes, and what they take side by side,
+    /// each as last laid out: the modes fold into one control while they
+    /// would take more than the room. What they take is kept while folded,
+    /// when they are not drawn.
+    modes_room: onehand_ui::Measured,
+    modes_need: onehand_ui::Measured,
 }
 
 impl Workbench {
@@ -124,6 +130,8 @@ impl Workbench {
                 fills_area: false,
                 shown: false,
                 width: onehand_ui::unmeasured(),
+                modes_room: onehand_ui::unmeasured(),
+                modes_need: onehand_ui::unmeasured(),
             }
         })
     }
@@ -533,7 +541,7 @@ onehand_ui::dock_panel!(Workbench);
 
 /// What this panel asks the shell for, having no way to do either itself.
 ///
-/// The `DockArea` is the shell's, and so is which panel is blown up to the
+/// The `Dock` is the shell's, and so is which panel is blown up to the
 /// frame. [`Self::Hide`] is not a toggle, because the control is drawn only
 /// where the panel already shows; [`Self::ToggleMaximize`] is, and it names
 /// *this* panel rather than the focused one -- the button sits in the
@@ -565,7 +573,7 @@ impl Focusable for Workbench {
 }
 
 impl Render for Workbench {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let showing = self.showing();
         let specs: Vec<WorkbenchModeSpec> = self
             .modes
@@ -618,9 +626,7 @@ impl Render for Workbench {
                 self.width.clone(),
                 cx.entity().downgrade(),
             ))
-            // Mounted bare, so nothing else tracks this handle. A `TabPanel`
-            // calls `track_focus` on the panel it holds, which is what normally
-            // makes `contains_focused` answer for a dock panel at all -- and
+            // Tracked here as well as by the dock's frame around the panel:
             // without it the three-state panel keymap silently reads "the caret
             // is not in the Workbench" however deep inside it the caret is.
             .track_focus(&self.focus_handle)
@@ -634,6 +640,6 @@ impl Render for Workbench {
             .key_context(showing.key_context)
             .child(strip)
             .child(body);
-        crate::text_drag::region(crate::text_drag::Region::Workbench, panel, cx)
+        crate::text_drag::region(crate::text_drag::Region::Workbench, panel, window, cx)
     }
 }

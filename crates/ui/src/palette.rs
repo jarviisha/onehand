@@ -2,18 +2,22 @@
 //! its fill, line, ink, corner and family from, read afresh on every call so
 //! a switch of mode shows on the next frame everywhere.
 //!
-//! The values are written once, in [`setup`]; the mode is chosen with
-//! [`set_mode`].
+//! The values are written once, in [`setup`], and kept in onehand's own
+//! global; the mode is chosen with [`set_mode`].
 
 use gpui::{App, Hsla, Pixels, SharedString, Window, WindowAppearance};
-use gpui_component::{ActiveTheme as _, Theme, ThemeMode};
 
+mod mix;
 mod setup;
+mod syntax;
+
+pub(crate) use mix::Mix;
 
 pub use setup::{composer_lift, hue_ink, inset, install, raised};
+pub use syntax::Syntax;
 
 /// The slots of the palette in force, by the names the parts read them by.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
     /// Whether the dark palette is in force.
     pub dark: bool,
@@ -34,8 +38,14 @@ pub struct Palette {
     pub transparent: Hsla,
     pub link: Hsla,
     pub info: Hsla,
+    /// A long or background action finished well: a toast's mark.
+    pub success: Hsla,
     pub warning: Hsla,
     pub danger: Hsla,
+    /// The word on the danger fill: a pressed or hovered window close.
+    pub danger_foreground: Hsla,
+    /// The danger fill pressed.
+    pub danger_active: Hsla,
     pub red: Hsla,
     pub green: Hsla,
     pub blue: Hsla,
@@ -45,7 +55,15 @@ pub struct Palette {
     pub sidebar_accent: Hsla,
     pub sidebar_accent_foreground: Hsla,
     pub tab_foreground: Hsla,
+    /// The chosen tab's ink.
+    pub tab_active_foreground: Hsla,
+    /// The one blue: the action to press, and a step done.
+    pub primary: Hsla,
+    /// The word on the primary fill.
+    pub primary_foreground: Hsla,
     pub caret: Hsla,
+    /// The fill behind selected words in a field.
+    pub selection: Hsla,
     pub popover_foreground: Hsla,
     pub cyan: Hsla,
     pub yellow: Hsla,
@@ -57,6 +75,29 @@ pub struct Palette {
     pub yellow_light: Hsla,
     /// The surface of the bubble a person's prompt is drawn in.
     pub bubble_fill: Hsla,
+    /// A switch's track while it is off; on, it takes the primary.
+    pub switch_track: Hsla,
+    /// The primary's fill under the pointer, and pressed or chosen.
+    pub primary_hover: Hsla,
+    pub primary_active: Hsla,
+    /// The secondary's fill under the pointer, and pressed or chosen.
+    pub secondary_hover: Hsla,
+    pub secondary_active: Hsla,
+    /// A link's ink under the pointer.
+    pub link_hover: Hsla,
+    /// A scrollbar's thumb at rest, and under the pointer or dragged.
+    pub scrollbar_thumb: Hsla,
+    pub scrollbar_thumb_hover: Hsla,
+    /// The band behind the code editor's line with the caret.
+    pub code_active_line: Hsla,
+    /// Behind a match find shows that is not the current one.
+    pub code_match: Hsla,
+    /// Behind a Markdown table's head row.
+    pub table_head: Hsla,
+    /// The line round the window's content in a frame the app draws.
+    pub frame_line: Hsla,
+    /// How code is coloured.
+    pub syntax: Syntax,
     /// A control's corner: a button, a field, a row, a tab.
     pub radius: Pixels,
     /// A container's corner, a step rounder: a card, a box, a region.
@@ -65,56 +106,14 @@ pub struct Palette {
     pub mono_font_family: SharedString,
 }
 
-impl Palette {
-    fn of(theme: &Theme) -> Self {
-        Self {
-            dark: theme.mode.is_dark(),
-            background: theme.background,
-            foreground: theme.foreground,
-            muted: theme.muted,
-            muted_foreground: theme.muted_foreground,
-            border: theme.border,
-            input: theme.input,
-            ring: theme.ring,
-            secondary: theme.secondary,
-            secondary_foreground: theme.secondary_foreground,
-            accent: theme.accent,
-            accent_foreground: theme.accent_foreground,
-            list_hover: theme.list_hover,
-            popover: theme.popover,
-            overlay: theme.overlay,
-            transparent: theme.transparent,
-            link: theme.link,
-            info: theme.info,
-            warning: theme.warning,
-            danger: theme.danger,
-            red: theme.red,
-            green: theme.green,
-            blue: theme.blue,
-            magenta: theme.magenta,
-            sidebar: theme.sidebar,
-            sidebar_foreground: theme.sidebar_foreground,
-            sidebar_accent: theme.sidebar_accent,
-            sidebar_accent_foreground: theme.sidebar_accent_foreground,
-            tab_foreground: theme.tab_foreground,
-            caret: theme.caret,
-            popover_foreground: theme.popover_foreground,
-            cyan: theme.cyan,
-            yellow: theme.yellow,
-            red_light: theme.red_light,
-            green_light: theme.green_light,
-            blue_light: theme.blue_light,
-            cyan_light: theme.cyan_light,
-            magenta_light: theme.magenta_light,
-            yellow_light: theme.yellow_light,
-            bubble_fill: theme.semantic_tokens().colors.muted,
-            radius: theme.radius,
-            radius_lg: theme.radius_lg,
-            font_family: theme.font_family.clone(),
-            mono_font_family: theme.mono_font_family.clone(),
-        }
-    }
+/// The two palettes [`install`] keeps, and the one in force.
+struct Palettes {
+    light: Palette,
+    dark: Palette,
+    now: Palette,
 }
+
+impl gpui::Global for Palettes {}
 
 /// Reading the palette in force.
 pub trait Paint {
@@ -124,7 +123,7 @@ pub trait Paint {
 
 impl Paint for App {
     fn palette(&self) -> Palette {
-        Palette::of(self.theme())
+        self.global::<Palettes>().now.clone()
     }
 }
 
@@ -138,53 +137,72 @@ pub enum Mode {
 impl Mode {
     /// The mode the desktop's appearance asks for.
     pub fn of_appearance(appearance: WindowAppearance) -> Self {
-        match ThemeMode::from(appearance) {
-            ThemeMode::Light => Self::Light,
-            ThemeMode::Dark => Self::Dark,
+        match appearance {
+            WindowAppearance::Dark | WindowAppearance::VibrantDark => Self::Dark,
+            WindowAppearance::Light | WindowAppearance::VibrantLight => Self::Light,
         }
     }
 }
 
 /// Draw everything in `mode`, refreshing `window` when there is one.
 ///
-/// Choosing a mode applies a whole config, so a family written over the
-/// theme before this call is gone after it: put it back with
-/// [`set_mono_family`].
+/// Choosing a mode puts that mode's whole palette in force, as [`install`]
+/// kept it, so a family written over the palette before this call is gone
+/// after it: put it back with [`set_mono_family`].
 pub fn set_mode(mode: Mode, window: Option<&mut Window>, cx: &mut App) {
-    let mode = match mode {
-        Mode::Light => ThemeMode::Light,
-        Mode::Dark => ThemeMode::Dark,
-    };
-    Theme::change(mode, window, cx);
+    let now = setup::kept(mode, cx);
+    cx.global_mut::<Palettes>().now = now;
+    if let Some(window) = window {
+        window.refresh();
+    }
+    cx.refresh_windows();
 }
 
 /// The monospace family every part sets machine text in, rendered Markdown's
-/// code included: written through the theme's update, which hands it on to
-/// the layer under the library, where Markdown reads its family.
+/// code included.
 pub fn set_mono_family(family: impl Into<SharedString>, cx: &mut App) {
-    let family = family.into();
-    Theme::update(cx, |theme| theme.mono_font_family = family);
+    cx.global_mut::<Palettes>().now.mono_font_family = family.into();
+    cx.refresh_windows();
 }
 
-/// The code editor's gutter and line numbers, painted from the palette.
-///
-/// The editor paints its line numbers on an opaque gutter, in whatever the
-/// syntax theme names. The only editor with line numbers is the Workbench's,
-/// so the gutter takes the dock's surface, the box's own: any other fill is a
-/// band down the box beside the code, and squares the box's corner at its
-/// foot. Its numbers are a margin read only when looked for, so they rest in
-/// the muted ink; the caret's line keeps the full one, so where the caret is
-/// still reads down the column. Applied again after every switch of mode,
-/// which rebuilds the syntax theme.
-pub fn paint_code_gutter(cx: &mut App) {
-    let gutter = crate::dock_surface(cx);
-    Theme::update(cx, |theme| {
-        let mut highlight = (*theme.highlight_theme).clone();
-        highlight.style.editor_gutter_background = Some(gutter);
-        highlight.style.editor_line_number = Some(theme.muted_foreground);
-        highlight.style.editor_active_line_number = Some(theme.foreground);
-        theme.highlight_theme = std::sync::Arc::new(highlight);
-    });
+/// A face as a frozen table writes it: ink as `#rrggbbaa`, then the
+/// weight and the slant when set, or `-` for no face at all.
+#[cfg(test)]
+pub(crate) fn face(style: Option<gpui::HighlightStyle>) -> String {
+    let Some(style) = style else {
+        return "-".into();
+    };
+    assert_eq!(
+        gpui::HighlightStyle {
+            color: None,
+            font_weight: None,
+            font_style: None,
+            ..style
+        },
+        gpui::HighlightStyle::default(),
+        "a face sets only ink, weight and slant"
+    );
+    let mut words = vec![match style.color {
+        Some(ink) => {
+            let ink = gpui::Rgba::from(ink);
+            let byte = |c: f32| (c * 255.).round() as u8;
+            format!(
+                "#{:02x}{:02x}{:02x}{:02x}",
+                byte(ink.r),
+                byte(ink.g),
+                byte(ink.b),
+                byte(ink.a)
+            )
+        }
+        None => "none".into(),
+    }];
+    if let Some(weight) = style.font_weight {
+        words.push(format!("w{}", weight.0));
+    }
+    if let Some(slant) = style.font_style {
+        words.push(format!("{slant:?}").to_lowercase());
+    }
+    words.join(" ")
 }
 
 #[cfg(test)]

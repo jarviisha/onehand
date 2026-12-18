@@ -11,66 +11,52 @@
 //! crate's press can fail too, and says so the way the app's does.
 
 use crate::Toast;
+use crate::overlay::ToastKind as Kind;
 use gpui::{App, Window};
-use gpui_component::notification::Notification;
 use std::fmt::Display;
 
 /// An action a person started that failed: *<What> failed: <why>*.
 pub fn failed(what: &str, why: impl Display) -> Toast {
-    Toast(Notification::error(failed_line(what, &why.to_string())))
+    Toast::new(Kind::Error, failed_line(what, &why.to_string()))
 }
 
 /// An action a person started that failed, with the one way out the person
 /// has from here: a button saying `then`, which does `press` and closes the
 /// toast. The toast stays until it is answered or closed, since a way out
 /// that hid itself would be gone before it was read; the same failure again
-/// takes the place of the one standing rather than piling up beside it. The
-/// library sizes the button to the toast's words.
+/// takes the place of the one standing rather than piling up beside it.
 pub fn failed_then(
     what: &str,
     why: impl Display,
     then: impl Into<gpui::SharedString>,
     press: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Toast {
-    struct WayOut;
-    let (then, press) = (then.into(), std::rc::Rc::new(press));
-    Toast(
-        failed(what, why)
-            .0
-            .id1::<WayOut>(gpui::SharedString::from(what.to_string()))
-            .action(move |_, _, cx| {
-                let press = press.clone();
-                crate::action("toast-way-out")
-                    .secondary()
-                    .label(then.clone())
-                    .on_click(cx.listener(move |note: &mut Notification, _, window, cx| {
-                        press(window, cx);
-                        note.dismiss(window, cx);
-                    }))
-                    .into_inner()
-            }),
-    )
+    Toast {
+        key: Some(what.to_string().into()),
+        way_out: Some((then.into(), std::rc::Rc::new(press))),
+        ..failed(what, why)
+    }
 }
 
 /// An action that failed with no reason to give beyond its own name.
 pub fn error(text: impl Display) -> Toast {
-    Toast(Notification::error(line(&text.to_string())))
+    Toast::new(Kind::Error, line(&text.to_string()))
 }
 
 /// Done only in part, or something that now needs the person.
 pub fn warning(text: impl Display) -> Toast {
-    Toast(Notification::warning(line(&text.to_string())))
+    Toast::new(Kind::Warning, line(&text.to_string()))
 }
 
 /// A long or background action finished, which the screen does not already
 /// show.
 pub fn success(text: impl Display) -> Toast {
-    Toast(Notification::success(line(&text.to_string())))
+    Toast::new(Kind::Success, line(&text.to_string()))
 }
 
 /// News that asks for nothing.
 pub fn info(text: impl Display) -> Toast {
-    Toast(Notification::info(line(&text.to_string())))
+    Toast::new(Kind::Info, line(&text.to_string()))
 }
 
 /// Say how a write went, once: what `doing` failed at and why, or `done`

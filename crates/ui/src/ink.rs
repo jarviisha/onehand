@@ -1,8 +1,9 @@
 //! The colours derived from the palette: status ink, the middle ink, the
 //! faint rule, the control fill and the pale tints.
 
+use crate::Paint as _;
+use crate::palette::Mix as _;
 use gpui::{App, Hsla};
-use gpui_component::{ActiveTheme as _, Colorize as _};
 
 /// Status colours used as ink on the app's normal surfaces.
 ///
@@ -32,7 +33,7 @@ pub struct StatusInk {
 /// drawn on the sunk fill rather than on the surface, and light amber is the
 /// one that runs out of margin there first.
 pub fn status_ink(cx: &App) -> StatusInk {
-    let theme = cx.theme();
+    let theme = cx.palette();
     StatusInk {
         danger: status_hue(theme.red, theme.foreground),
         warning: status_hue(theme.yellow, theme.foreground),
@@ -83,7 +84,7 @@ pub fn status_hue(base: Hsla, foreground: Hsla) -> Hsla {
 /// version beside its name), and a second copy of the derivation is a second
 /// place for the step to drift.
 pub fn meta_ink(cx: &App) -> Hsla {
-    middle_ink(cx.theme().foreground, cx.theme().muted_foreground)
+    middle_ink(cx.palette().foreground, cx.palette().muted_foreground)
 }
 
 /// The step halfway from `full` to `meta`, mixed rather than thinned so it is
@@ -101,7 +102,7 @@ pub fn middle_ink(full: Hsla, meta: Hsla) -> Hsla {
 /// parted by, from the header over it and the foot under it, which the full
 /// hairline would draw as a frame round the page.
 pub fn faint_rule(cx: &App) -> Hsla {
-    let theme = cx.theme();
+    let theme = cx.palette();
     theme.border.mix_oklab(theme.background, 0.5)
 }
 
@@ -115,7 +116,7 @@ const CONTROL_FILL: f32 = 0.8;
 /// was the heaviest fill on screen. The selected step is left to a chosen row,
 /// beside the hovered rows it has to stand out from.
 pub fn control_fill(cx: &App) -> Hsla {
-    let theme = cx.theme();
+    let theme = cx.palette();
     control_fill_of(theme.list_hover, theme.accent)
 }
 
@@ -131,13 +132,13 @@ pub fn control_fill_of(hover: Hsla, selected: Hsla) -> Hsla {
 /// the chosen row's weight. Solid, as a row's fade and the controls laid over
 /// a row are painted in its fill and have to cover what is under them.
 pub fn chosen_fill(cx: &App) -> Hsla {
-    cx.theme().accent
+    cx.palette().accent
 }
 
 /// The ink of the chosen item's name, on [`chosen_fill`]: the content ink. A quieter ink beside it is [`middle_ink`]
 /// under this one.
 pub fn chosen_ink(cx: &App) -> Hsla {
-    cx.theme().foreground
+    cx.palette().foreground
 }
 
 /// How much of a hue a pale fill keeps; the rest is the surface it sits on.
@@ -159,13 +160,13 @@ pub struct Tint {
 /// neither. Mixed here, the fill is one colour wherever it lands, and the
 /// app's contrast test holds the ink to it.
 pub fn tint(base: Hsla, cx: &App) -> Tint {
-    tint_over(base, cx.theme().background, cx.theme().foreground)
+    tint_over(base, cx.palette().background, cx.palette().foreground)
 }
 
 /// The tint of a badge that says nothing about state: a plain tag, or a
 /// count of nothing, which in a state's hue would draw the eye to it.
 pub fn neutral_tint(cx: &App) -> Tint {
-    let theme = cx.theme();
+    let theme = cx.palette();
     Tint {
         fill: theme.secondary,
         ink: theme.secondary_foreground,

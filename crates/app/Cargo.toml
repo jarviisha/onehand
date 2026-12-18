@@ -6,9 +6,6 @@ description = "A desktop GUI host for AI coding agents"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jarviisha/onehand"
 
-# Edition 2024 matches gpui-component upstream, so its macros and async
-# closures behave the same here as they do in its own workspace.
-
 # Library + thin binary: the registry and asset plumbing stay reachable from
 # tests without opening a window.
 [lib]
@@ -38,8 +35,7 @@ onehand-markdown = { path = "../markdown" }
 onehand-neovim = { path = "../neovim" }
 onehand-claude-plugins = { path = "../claude-plugins" }
 
-# The UI stack is pinned once, in the workspace manifest, and reached through
-# onehand-ui alone.
+# The UI stack is pinned once, in the workspace manifest.
 
 gpui.workspace = true
 gpui_platform.workspace = true
@@ -47,8 +43,7 @@ gpui_platform.workspace = true
 anyhow = "1"
 # The machine's own time zone, which a schedule's cron expression is read in.
 chrono = "0.4"
-# Writes the base hues into a theme config: gpui-component keeps those slots
-# private, so the config's own serde form is the only way in.
+# The `mcpServers` entry an agent is handed.
 serde_json = "1"
 
 # The ACP adapter's serve loop is tokio-based, so it needs a tokio reactor to be

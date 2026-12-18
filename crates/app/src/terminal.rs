@@ -155,7 +155,7 @@ pub struct TerminalPanel {
     terminal_theme: TerminalThemeKey,
     /// Whether this panel is the one currently blown up to the whole frame.
     ///
-    /// Pushed down by the shell, which owns the `DockArea` and the fact. Here
+    /// Pushed down by the shell, which owns the `Dock` and the fact. Here
     /// only because the strip draws the control that toggles it, and a toggle
     /// that cannot see its own state draws the same icon in both — so pressing
     /// it to restore looks like pressing it to maximize again.
@@ -589,7 +589,7 @@ onehand_ui::dock_panel!(TerminalPanel);
 
 /// What this panel asks the shell for, having no way to do it itself.
 ///
-/// Taking the dock off screen is the shell's: it owns the `DockArea`, and it is
+/// Taking the dock off screen is the shell's: it owns the `Dock`, and it is
 /// the half that files the open state under the project being left. One variant,
 /// because there is exactly one thing the strip cannot do from in here.
 pub enum TerminalPanelEvent {
@@ -633,12 +633,11 @@ impl Render for TerminalPanel {
             // rather than a plate laid on it.
             .v_flex()
             .overflow_hidden()
-            // Tracked here because this panel is mounted bare. A `TabPanel` calls
-            // `track_focus` on the panel it holds, which is what normally puts
-            // that handle in the focus tree; without a tab group nothing does,
-            // and `contains_focused` would answer "no" however deep in the grid
-            // the caret is -- silently pointing the three-state panel keymap and
-            // every "which panel is this" question at some other panel.
+            // Tracked here as well as by the dock's frame around the panel:
+            // without it `contains_focused` would answer "no" however deep in
+            // the grid the caret is -- silently pointing the three-state panel
+            // keymap and every "which panel is this" question at some other
+            // panel.
             .track_focus(&self.focus_handle)
             .key_context("Terminal")
             .child(self.body(window, cx))

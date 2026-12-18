@@ -1,5 +1,5 @@
 //! A menu under strain: long words, no spaces, a caller's own row, the
-//! library's icon and check slots, at the app's rem and a zoomed panel's.
+//! icon and check slots, at the app's rem and a zoomed panel's.
 
 use super::*;
 use gpui::{Bounds, Pixels, Render, TestAppContext, VisualTestContext};
@@ -8,7 +8,7 @@ use gpui::{Bounds, Pixels, Render, TestAppContext, VisualTestContext};
 #[gpui::test]
 fn a_menu_removal_is_drawn_in_the_danger_ink(cx: &mut gpui::TestAppContext) {
     use gpui::Styled as _;
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     cx.update(|cx| {
         let mut words = super::removal_words("Delete…".into(), cx);
         assert_eq!(words.style().text.color, Some(crate::status_ink(cx).danger));
@@ -29,7 +29,7 @@ fn unbroken() -> String {
 
 /// A menu drawn open, in place, at a rem size, so its rows can be measured.
 struct Host {
-    menu: Entity<PopupMenu>,
+    menu: Entity<MenuView>,
     rem: Pixels,
 }
 
@@ -64,13 +64,12 @@ fn drawn_zoomed(
     rem: f32,
     build: impl Fn(Menu) -> Menu + 'static,
 ) -> &mut VisualTestContext {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let build: Build = Rc::new(move |menu, _, _| build(menu));
-    let build = built(build);
     let (_, cx) = cx.add_window_view(move |window, cx| {
         window.set_rem_size(px(built_at));
         Host {
-            menu: PopupMenu::build(window, cx, |menu, window, cx| build(menu, window, cx)),
+            menu: view::build(&build, window, cx),
             rem: px(rem),
         }
     });
@@ -154,8 +153,8 @@ fn a_callers_row_ends_inside_its_menu(cx: &mut TestAppContext) {
 }
 
 /// An entry's name gives way to its aside and its act, which keep their
-/// widths and end inside the menu, even beside rows that take the library's
-/// icon and check slots.
+/// widths and end inside the menu, even beside rows that take the icon and
+/// check slots.
 #[gpui::test]
 fn an_entrys_name_gives_way_to_its_act(cx: &mut TestAppContext) {
     for rem in REMS {
@@ -278,7 +277,7 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_row_is_one_line_cut_on_an_ellipsis(cx: &mut TestAppContext) {
     use gpui::{Overflow, Styled as _, TextOverflow, WhiteSpace};
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let mut row = row_box();
     let style = row.style();
     assert_eq!(style.overflow.x, Some(Overflow::Hidden), "a row clips");

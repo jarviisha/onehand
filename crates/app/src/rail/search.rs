@@ -3,7 +3,7 @@
 
 use super::RailState;
 use super::model::{Filter, toggle_attention};
-use super::row::{MAX_LABEL, ellipsize, labelled};
+use super::row::{MAX_LABEL, ellipsize, keeps_press};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Short as _;
@@ -152,9 +152,8 @@ pub(super) fn sessions_header(
         })
         .child(div().flex_1())
         // The keys go to the title bar's palette, as its own key puts them.
-        .child(labelled(
+        .child(keeps_press(
             "rail-search-name",
-            "Search sessions, projects and commands",
             crate::controls::action("rail-search")
                 .quiet_icon(false, cx)
                 .short_icon()
@@ -168,9 +167,8 @@ pub(super) fn sessions_header(
                     window.dispatch_action(Box::new(super::FocusRailSearch), cx)
                 }),
         ))
-        .child(labelled(
+        .child(keeps_press(
             "rail-filter-name",
-            "Filter sessions",
             // On while it holds anything but the list by project, so a
             // narrowed list says so where it is narrowed.
             crate::controls::action("rail-filter")

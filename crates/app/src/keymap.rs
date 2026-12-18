@@ -1,7 +1,7 @@
 //! The app command registry, persisted overrides and the Settings editor.
 //!
 //! Contexts belong to commands, not user input. Rebinding replaces only this
-//! registry's actions, preserving the component library and terminal bindings.
+//! registry's actions, preserving `onehand_ui`'s and the terminal's bindings.
 
 use std::collections::BTreeMap;
 
@@ -335,7 +335,7 @@ pub fn init(cx: &mut App) {
         cx.update_global::<Shared, _>(|shared, _| shared.keymap.clear());
     }
     cx.set_global(LoadWarning(warning));
-    // Suppress the library's focus traversal only inside a PTY. These are
+    // Suppress `onehand_ui`'s focus traversal only inside a PTY. These are
     // routing rules, not editable commands, and are installed just once.
     cx.bind_keys(fixed_bindings());
     install(cx);
@@ -347,6 +347,9 @@ fn fixed_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("escape", CancelShortcut, Some("ShortcutEditor > Input")),
         KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
         KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
+        // A selection standing elsewhere in the window must not take a
+        // PTY's interrupt for a Copy.
+        KeyBinding::new("ctrl-c", gpui::NoAction, Some("Terminal")),
     ]
 }
 
@@ -359,7 +362,7 @@ mod tests {
     use crate::shell::*;
     use gpui::{KeyContext, Keymap};
 
-    // What a field binds in its own context, as the library's field actions
+    // What a field binds in its own context, as `onehand_ui`'s field actions
     // are bound: a key a field holds, which the app's bindings must not take.
     gpui::actions!(keymap_test, [FieldKey]);
 
@@ -689,6 +692,23 @@ mod tests {
                 &["Shell", "ChatComposerCard", "ChatComposer", "Input"]
             ),
             Some(CompletionAccept.name().into())
+        );
+    }
+
+    /// Ctrl+C in a grid reaches the PTY though a selection round the window
+    /// binds it to Copy; elsewhere the selection keeps it.
+    #[test]
+    fn a_terminal_keeps_ctrl_c_from_the_windows_selection() {
+        let mut bindings = vec![KeyBinding::new("ctrl-c", FieldKey, Some("Selection"))];
+        bindings.extend(fixed_bindings());
+        let map = Keymap::new(bindings);
+        assert_eq!(
+            action_at(&map, "ctrl-c", &["Selection", "Shell", "Terminal"]),
+            None
+        );
+        assert_eq!(
+            action_at(&map, "ctrl-c", &["Selection", "Shell"]),
+            Some(FieldKey.name().into())
         );
     }
 

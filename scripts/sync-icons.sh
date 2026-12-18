@@ -3,10 +3,9 @@ set -euo pipefail
 
 # Refetch every checked-in SVG from its pinned upstream.
 #
-# The manifest holds what gpui-component's bundled set cannot supply: brand
-# marks, plus the occasional glyph that set holds no equivalent of. Everything
-# else is reached through its `IconName` enum and is never fetched here. That is
-# why this script knows two providers and no more.
+# The manifest lists every icon the app draws: Lucide's UI glyphs and the odd
+# brand mark from Simple Icons. That is why this script knows two providers and
+# no more.
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "$script_dir/.." && pwd)"
@@ -56,7 +55,6 @@ while IFS=$'\t' read -r local_name source_spec; do
             ;;
         *)
             echo "unknown icon provider: $provider" >&2
-            echo "UI glyphs come from gpui-component's IconName, not from here." >&2
             exit 1
             ;;
     esac

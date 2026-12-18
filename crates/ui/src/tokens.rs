@@ -5,8 +5,8 @@
 //! crate, which cannot reach into the binary hosting it — and two copies of
 //! one number are two places for it to drift.
 
+use crate::Paint as _;
 use gpui::{App, BoxShadow, Pixels, Rems, px, rems};
-use gpui_component::ActiveTheme as _;
 
 /// The height every bar along the top of a region shares: the conversation's
 /// header, the Workbench's mode strip and a page's column heads, so bars side
@@ -49,15 +49,15 @@ pub const ROW_LEAD_W: Rems = rems(4.);
 /// box, one holding only an icon as tall as the icon, and side by side they
 /// came out about seven pixels apart on the same row.
 ///
-/// The library's small row, 24 at the base rem: room round a line of chrome
+/// gpui-component 0.8.0's small row, 24 at the base rem: room round a line of chrome
 /// text without a strip of chips standing as a band of its own. Every control
 /// the app sizes as small is pinned to this, so controls a few inches apart
-/// keep one floor rather than a library size beside an app one.
+/// keep one floor.
 pub const CONTROL_H: Rems = rems(1.5);
 
 /// A page's control: its head, its form, its choices and its actions. Under
-/// the library's medium 32, which stood large beside rows of 13px text; set
-/// by [`crate::Tall`] over the library's small size.
+/// gpui-component 0.8.0's medium 32, which stood large beside rows of 13px text; set
+/// by [`crate::Tall`] over the small size.
 pub const FIELD_H: Rems = rems(1.75);
 
 /// Where a tree row's content starts from a dock's edge, and how far each
@@ -90,26 +90,26 @@ pub const TREE_ROW_FILL: Rems = rems(1.4375);
 pub const TREE_ROW_ABOVE: Rems = rems(0.0625);
 pub const TREE_ROW_BELOW: Rems = rems(0.125);
 
-/// The room held clear beside text the library's scrollbar scrolls, so the
-/// thumb never lies over the words. In pixels, as the library draws the thumb:
-/// its width and inset do not follow a panel's zoom, so neither does this.
+/// The room held clear beside text a scrollbar scrolls, so the thumb never
+/// lies over the words. In pixels, as the bar draws its thumb: its width and
+/// inset do not follow a panel's zoom, so neither does this.
 pub const SCROLLBAR_W: Pixels = px(16.);
 
 /// The scrollbar's thumb at rest, and under the pointer or dragged. A step
-/// thinner than the library's own, which drew a bar heavier than the text it
-/// scrolls; in pixels, as [`SCROLLBAR_W`] is, since the library draws it so.
+/// thinner than a box's own bar, which is heavier than the text it scrolls;
+/// in pixels, as [`SCROLLBAR_W`] is, since the bar draws it so.
 pub const SCROLLBAR_THUMB: Pixels = px(4.);
 pub const SCROLLBAR_THUMB_ACTIVE: Pixels = px(6.);
 
 /// Chrome text: a panel's rows, boxes, forms and strips, and the words on
 /// every control the app sizes, so a row and the controls in it letter
-/// alike. A step under the library's `text_sm`, which read heavy across a
+/// alike. A step under `text_sm`, which read heavy across a
 /// window this full of rows.
 pub const CHROME_TEXT: Rems = rems(0.8125);
 
 /// A title at the top of a surface: a page's in its head, a dialog's. A step
 /// over the chrome size, so the title of the whole stands over the headings
-/// of the boxes under it, which share its weight; under the library's 16,
+/// of the boxes under it, which share its weight; under gpui-component 0.8.0's 16,
 /// which stood loud over rows at this density.
 pub const TITLE_TEXT: Rems = rems(0.9375);
 
@@ -187,9 +187,9 @@ pub const SHELL_LIST_W: Rems = rems(10.);
 
 /// How wide a dialog that holds a form stands, its controls at a page
 /// form's height: one that starts a run says what the workflow does, where
-/// it works and what blocks it before its fields, and at the library's own
+/// it works and what blocks it before its fields, and at a dialog's default
 /// width that reads as a narrow column of wrapped lines. A dialog that asks
-/// one thing keeps the library's width and its controls short.
+/// one thing keeps the default width and its controls short.
 pub const DIALOG_FORM: Rems = rems(40.);
 
 /// The shadow a surface takes when it floats over another surface.
@@ -210,7 +210,7 @@ pub const DIALOG_FORM: Rems = rems(40.);
 /// tuned by eye in either mode is invisible in the other — the same trap the
 /// selected fill fell into, in the other direction.
 ///
-/// Two shadows for the reason the component library uses two: the tight one
+/// Two shadows for the reason gpui-component 0.8.0 used two: the tight one
 /// draws the edge and the broad one carries the elevation. Blur costs the peak
 /// opacity, so the number that matters is not the alpha written here but what
 /// lands on the surface underneath — which is what the app's palette test
@@ -220,7 +220,7 @@ pub const DIALOG_FORM: Rems = rems(40.);
     reason = "the lift is black thinned, the one colour a shadow is made of"
 )]
 pub fn lift(cx: &App) -> Vec<BoxShadow> {
-    let alpha = lift_alpha(cx.theme().mode.is_dark());
+    let alpha = lift_alpha(cx.palette().dark);
     let shadow = |y: f32, blur: f32, spread: f32, alpha: f32| BoxShadow {
         color: gpui::black().alpha(alpha),
         offset: gpui::point(gpui::px(0.), gpui::px(y)),

@@ -302,7 +302,7 @@ impl Render for Editor {
     }
 }
 
-/// A command's keys as the component library's key caps, or a muted word
+/// A command's keys as `onehand_ui`'s key caps, or a muted word
 /// where it has none.
 fn keys<'a>(
     keys: impl IntoIterator<Item = &'a str>,

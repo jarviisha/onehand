@@ -1,10 +1,11 @@
 //! What a mode says in words of its own: its empty state, and the line
 //! under its body for a standing condition.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use gpui::{
     AnyElement, App, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
 
 /// A mode's empty state: one line of meta text, centred in the body it would
 /// fill.
@@ -20,7 +21,7 @@ pub fn hint(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .items_center()
         .justify_center()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.palette().muted_foreground)
         .child(text.into())
         .into_any_element()
 }

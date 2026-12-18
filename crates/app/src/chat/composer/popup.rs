@@ -83,7 +83,7 @@ pub(super) fn popup_chrome() -> Rems {
     rems(POPUP_HEADER_H.0 + CONTROL_H.0 + POPUP_INSET_H.0)
 }
 
-/// The inset every popup surface pads its contents by: the library menu's.
+/// The inset every popup surface pads its contents by: a popup menu's.
 pub(super) const POPUP_INSET: Rems = rems(0.25);
 
 /// A popup's scrolling list, with its scrollbar on the popup's own right edge.
@@ -148,7 +148,7 @@ fn anchor(overlay: &Overlay) -> Anchor {
     }
 }
 
-/// The surface every popup is drawn on: the library's own popup surface (its
+/// The surface every popup is drawn on: `onehand_ui`'s floating surface (its
 /// fill, ring edge and compact shadow), so these read as the window's other
 /// menus do, at a container's corner, and the wheel held so the conversation
 /// behind does not move with the list.

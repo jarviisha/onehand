@@ -371,3 +371,99 @@ fn the_mode_showing_picked_again_is_told_again(cx: &mut TestAppContext) {
         [(MARKDOWN.id, "shown"), (MARKDOWN.id, "shown")]
     );
 }
+
+/// Beside the way back to the conversation or not, at any width the modes
+/// either stand whole side by side or fold into one control: the last never
+/// runs under the controls at the strip's end.
+#[gpui::test]
+fn the_modes_stand_whole_or_fold_at_every_width(cx: &mut TestAppContext) {
+    use gpui::{Pixels, VisualTestContext, px};
+    // The app's five, Plugins included, and one name longer than any.
+    const MODES: [WorkbenchModeSpec; 6] = [
+        WorkbenchModeSpec::element(ModeId::new("editor"), "Editor"),
+        WorkbenchModeSpec::element(ModeId::new("markdown"), "Markdown"),
+        WorkbenchModeSpec::element(ModeId::new("issues"), "Issues"),
+        WorkbenchModeSpec::element(ModeId::new("plugins"), "Plugins"),
+        WorkbenchModeSpec::element(ModeId::new("neovim"), "Neovim"),
+        WorkbenchModeSpec::element(ModeId::new("long"), "A mode named at length"),
+    ];
+    struct Holder {
+        panel: Entity<Workbench>,
+        width: Rc<std::cell::Cell<Pixels>>,
+    }
+    impl Render for Holder {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().h_full().w(self.width.get()).child(self.panel.clone())
+        }
+    }
+    cx.update(onehand_ui::init);
+    let panel = cx.update(|cx| {
+        Workbench::new(
+            |_, _, cx| {
+                let view: AnyView = cx.new(|_| Body).into();
+                MODES
+                    .into_iter()
+                    .map(|spec| -> Box<dyn WorkbenchMode> {
+                        Box::new(Stub {
+                            spec,
+                            view: view.clone(),
+                            roots: Roots::default(),
+                            told: Told::default(),
+                            takes: false,
+                        })
+                    })
+                    .collect()
+            },
+            cx,
+        )
+    });
+    let width = Rc::new(std::cell::Cell::new(px(900.)));
+    let (_, cx) = cx.add_window_view(|_, _| Holder {
+        panel: panel.clone(),
+        width: width.clone(),
+    });
+    let cx: &mut VisualTestContext = cx;
+    let (mut folded, mut side_by_side) = (0, 0);
+    // At the side, with the way back, and maximized (which hides it).
+    for (back, full) in [(false, false), (true, false), (true, true)] {
+        panel.update(cx, |panel, cx| {
+            panel.set_fills_area(back, cx);
+            panel.set_maximized(full, cx);
+        });
+        for w in (300..=1400).step_by(10) {
+            width.set(px(w as f32));
+            // The strip reads what was measured on the frame before.
+            for _ in 0..3 {
+                panel.update(cx, |_, cx| cx.notify());
+                cx.run_until_parked();
+            }
+            let Some(modes) = cx.debug_bounds("workbench-modes") else {
+                panic!("no modes at {w}");
+            };
+            for spec in MODES {
+                let sel = format!("workbench-mode-tab-{}", spec.id.as_str());
+                if let Some(tab) = cx.debug_bounds(Box::leak(sel.into_boxed_str())) {
+                    assert!(
+                        tab.right() <= modes.right() + px(0.5),
+                        "{} cut at {w}, back {back}, full {full}: {tab:?} in {modes:?}",
+                        spec.label
+                    );
+                }
+            }
+            match cx.debug_bounds("workbench-mode-tab-editor") {
+                Some(_) => side_by_side += 1,
+                None => folded += 1,
+            }
+            if let Some(select) = cx.debug_bounds("workbench-mode-select") {
+                assert!(
+                    select.right() <= modes.right() + px(0.5),
+                    "the folded modes cut at {w}: {select:?} in {modes:?}"
+                );
+            }
+        }
+    }
+    assert!(
+        folded > 0 && side_by_side > 0,
+        "{folded} folded, {side_by_side} side by side"
+    );
+}

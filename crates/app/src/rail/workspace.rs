@@ -1,4 +1,4 @@
-use super::row::{MAX_LABEL, ellipsize, labelled, menu_button, on_hover, row_control};
+use super::row::{MAX_LABEL, ellipsize, keeps_press, menu_button, on_hover, row_control};
 use crate::shell::Shell;
 use crate::state::WorkspaceWindow;
 use crate::tokens::ROW_H;
@@ -65,8 +65,8 @@ pub(super) fn workspace_menu(
                 .when(listed.unreadable.is_some(), |entry| {
                     entry.aside("Cannot be read")
                 });
-            // The workspace already on screen keeps the library's own row, and so
-            // its cursor: it is checked and unpickable, and a pointer over it
+            // The workspace already on screen is a still row, with the arrow:
+            // it is checked and unpickable, and a pointer over it
             // would promise a press that is refused.
             menu = menu.item(
                 match is_current {
@@ -219,9 +219,8 @@ pub(super) fn new_session_row(
             on_hover(
                 &group,
                 false,
-                labelled(
+                keeps_press(
                     "new-session-target-name",
-                    "Start a session in another project, or with another agent",
                     menu_button(
                         row_control("new-session-target", Icon::ChevronDown, cx),
                         "Start a session in another project, or with another agent",

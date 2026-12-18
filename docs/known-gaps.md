@@ -24,17 +24,17 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 ## Look and accessibility
 
-- **Some status words and the focus ring fall under WCAG AA.** The status hues and the ring are
-  the library's; fixing them means giving the palette hues and a ring of its own (`HUE_INK`).
-- **The platform's reduced-motion preference is not read.** *Reduce motion* in Settings starts
-  off whatever the desktop asks.
+- **Some status words and the focus ring fall under WCAG AA.** Fixing them means new values for
+  the palette's status hues and ring (`HUE_INK`).
+- **The desktop's wish for less motion is read once on macOS and Windows**, at launch. A choice
+  in Settings goes back to the desktop only by taking `reduce_motion` out of the file, as does an
+  older file holding `reduce_motion = false`, which now reads as a chosen Off.
 - **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
-  row.** The library draws both itself; fixing it means menus of the app's own.
-- **A long menu's scrollbar lies over the end of a row's fill**, for the same reason. A row's
-  words stand clear of it, since every menu row keeps the scrollbar's lane at its end, but the
-  fill under the pointer or the keyboard is the library's and runs on under the scrollbar.
-- **A refused menu row built from the library's rows cannot say why** (*Move up* on a workflow's
-  first step). `row_menu_items` rows and the Issues menus say theirs on hover.
+  row.** The menus kept that look from the toolkit they were ported off.
+- **A long menu's scrollbar lies over the end of a row's fill**, kept the same way; a row's
+  words keep clear of it.
+- **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's first step);
+  `menu_refused` can. `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
   tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a
@@ -43,7 +43,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   cannot be asked again from outside.
 - **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
   the cut leaves it out of view, and a refusal at the body's end is not scrolled to; a list
-  inside the form scrolls the form with it. The library's inputs never ask to be scrolled to.
+  inside the form scrolls the form with it. A field never asks to be scrolled to.
 - **An agent's row of actions outruns its box** at 150% zoom in a 720-wide window. Which actions
   go behind a menu is the owner's call.
 - **The project page's head keeps its actions whole at the narrowest pane**, so the project's
@@ -56,8 +56,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Most failure toasts give their way out in words.** Only opening a local shell, opening a
   document, exporting a conversation and restarting a host's service offer *Try again*; a
   document too large or not text offers one that fails the same way.
-- **A toast that waits on its button cannot be reached from the keyboard**: its button and close
-  mark take no tab stop.
+- **A toast takes no tab stop**: its close mark and *Try again* take the pointer only.
 - **An icon button's spinner shows the moment its work starts**; a worded button draws none and
   refuses at once.
 - **A waiting line that showed and then left the screen with its view shows at once** if that view
@@ -72,7 +71,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 ## Rail, transcript and composer
 
-- **The Workbench's file tree has no search.**
+- **The Workbench's file tree has no search**, its editor no multi-cursor, folding, indent
+  guides, auto-closing or block indent; an edit other than typing or deleting within a row
+  measures every row again.
 - **A level is the agent's closest mode, and a declared agent keeps its own.** Copilot has no
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
@@ -92,7 +93,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
   carry a Copy instead; a prompt is drawn as typed on purpose.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
-  cannot be retinted; the renderer exposes neither. The language sits in the corner box; a block
+  is not retinted. The language sits in the corner box; a block
   past its cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
@@ -108,8 +109,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   `delete` kind drops it; telling which commands destroy means guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace
   back to the list, and `Tab` accepts rather than completing a common prefix.
-- **An accepted mention is plain text, not a token**: no single-unit deletion and no hover with the
-  full path. `Input` owns no atomic span.
+- **An accepted mention is plain text, not a token**: no single-unit deletion, no hover with the
+  full path.
 - **`#N` in the composer is not a completion trigger.**
 - **A fork splits the conversation, not the files.** Only a prompt forks; there is no switching
   between branches; a prompt of attachments only, a conversation saved before message ids were

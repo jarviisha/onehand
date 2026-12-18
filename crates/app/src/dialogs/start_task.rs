@@ -53,7 +53,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
         // No field to type in: Enter presses nothing, and leaves the dialog
-        // up rather than closing it as the library's own confirm would.
+        // up rather than closing it as the dialog's own confirm would.
         .on_ok(super::enter_presses(
             weak.clone(),
             false,

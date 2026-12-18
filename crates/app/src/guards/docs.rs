@@ -289,10 +289,11 @@ fn normalize(path: &std::path::Path) -> String {
 #[test]
 fn every_test_named_as_a_checker_exists() {
     let sources = sources_under(&["crates", "vendor"]);
-    // A lint's banned call is named beside its checker too, and it is the
-    // library's, not ours.
+    // A lint's banned call is named beside its checker too, and a crate or
+    // module as what a rule's checks sit in; neither is a test.
     let lints = std::fs::read_to_string(super::workspace_root().join("clippy.toml"))
         .expect("the lint configuration");
+    let crates = crate_names();
     let mut missing = Vec::new();
     for (path, text) in scanned() {
         let mut within = false;
@@ -312,11 +313,7 @@ fn every_test_named_as_a_checker_exists() {
                     && name
                         .chars()
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-                let needle = format!("fn {name}(");
-                if is_fn_name
-                    && !lints.contains(name)
-                    && !sources.iter().any(|(_, s)| s.contains(&needle))
-                {
+                if is_fn_name && !lints.contains(name) && !names_code(name, &sources, &crates) {
                     missing.push(format!("{path}:{n}: `{name}`"));
                 }
             }
@@ -327,6 +324,56 @@ fn every_test_named_as_a_checker_exists() {
         "checkers that do not exist:\n{}",
         missing.join("\n")
     );
+}
+
+/// The workspace's crates as code names them: `onehand-ui` is `onehand_ui`.
+fn crate_names() -> Vec<String> {
+    let root = super::workspace_root();
+    let mut names = Vec::new();
+    for dir in ["crates", "vendor"] {
+        let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(manifest) = std::fs::read_to_string(entry.path().join("Cargo.toml")) else {
+                continue;
+            };
+            let name = manifest
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("name = \""))
+                .and_then(|rest| rest.strip_suffix('"'));
+            names.extend(name.map(|name| name.replace('-', "_")));
+        }
+    }
+    names
+}
+
+/// Whether `name` is a function, a module or a crate in `sources` and
+/// `crates`: a path that merely starts with it names none of them.
+fn names_code(name: &str, sources: &[(String, String)], crates: &[String]) -> bool {
+    let (function, module) = (format!("fn {name}("), format!("mod {name}"));
+    crates.iter().any(|c| c == name)
+        || sources.iter().any(|(_, s)| {
+            s.contains(&function)
+                || s.match_indices(&module).any(|(at, _)| {
+                    s[at + module.len()..].starts_with([';', ' ', '{'])
+                        && !s[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                })
+        })
+}
+
+#[test]
+fn a_name_used_only_as_a_paths_head_is_no_checker() {
+    let sources = [(
+        "lib.rs".to_string(),
+        "mod rows;\nfn a_row_wraps() {}\nlet _ = gone_test::thing;".to_string(),
+    )];
+    let crates = ["onehand_ui".to_string()];
+    assert!(names_code("a_row_wraps", &sources, &crates));
+    assert!(names_code("rows", &sources, &crates));
+    assert!(names_code("onehand_ui", &sources, &crates));
+    assert!(!names_code("gone_test", &sources, &crates));
+    assert!(!names_code("row", &sources, &crates), "a module's start");
 }
 
 #[test]

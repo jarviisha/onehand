@@ -5,19 +5,14 @@ use super::{Workbench, WorkbenchEvent};
 use crate::controls::Named as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div};
+use gpui::{
+    App, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, Window, div,
+};
 use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
-
-/// The least width, in rems, at which the modes sit side by side as tabs:
-/// under it they cannot each keep their name beside the controls at the bar's
-/// end, so they fold into one control naming the showing mode and opening the
-/// others, rather than letting clipping decide which survive. The Workbench
-/// opens wider than this, so the modes start side by side.
-const MODES_MIN_W: gpui::Rems = gpui::rems(26.);
 
 impl Workbench {
     pub(super) fn strip(
@@ -27,7 +22,13 @@ impl Workbench {
     ) -> impl IntoElement + use<> {
         let showing = self.showing();
         let full = self.maximized;
-        let compact = self.width.get().0 < MODES_MIN_W.0;
+        let back = self.fills_area && !full;
+        // Side by side while the modes, as last drawn so, fit the room the
+        // strip leaves them; else one control naming the showing mode and
+        // opening the others, rather than letting clipping decide which
+        // survive. Measured, not reckoned: a name's width is the font's.
+        let compact = self.modes_need.get().0 > self.modes_room.get().0;
+        let view = cx.entity().downgrade();
         // While the panel refuses, there is no mode to switch to: the space
         // stays, so the controls at the row's end do not move.
         let offered = self.refused.is_none();
@@ -37,7 +38,7 @@ impl Workbench {
             // The way back to the conversation, while this panel has taken the
             // area because the window cannot hold the two side by side. A
             // maximized panel has its own way back at the other end.
-            .when(self.fills_area && !full, |strip| {
+            .when(back, |strip| {
                 strip.child(div().h_flex().items_center().px_1().child(
                     onehand_ui::back_link("step-aside", "Conversation", cx).on_click(cx.listener(
                         |_: &mut Self, _, _, cx| {
@@ -50,21 +51,36 @@ impl Workbench {
             // controls at its end are on screen at any width.
             .child(
                 div()
+                    .debug_selector(|| "workbench-modes".into())
                     .h_flex()
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
+                    .relative()
+                    .child(onehand_ui::measure_width(
+                        self.modes_room.clone(),
+                        view.clone(),
+                    ))
                     .when(offered, |modes| match compact {
-                        true => modes.items_center().px_1().child(mode_select(
-                            specs,
-                            showing.label,
-                            showing.id,
-                            cx,
-                        )),
-                        false => modes.gap_1().children(
-                            specs
-                                .into_iter()
-                                .map(|spec| mode_tab(spec.label, spec.id, showing.id, cx)),
+                        true => modes.items_center().px_1().child(
+                            div()
+                                .debug_selector(|| "workbench-mode-select".into())
+                                .min_w_0()
+                                .child(mode_select(specs, showing.label, showing.id, cx)),
+                        ),
+                        // At their own width, which is what they take.
+                        false => modes.child(
+                            div()
+                                .h_flex()
+                                .flex_none()
+                                .gap_1()
+                                .relative()
+                                .child(onehand_ui::measure_width(self.modes_need.clone(), view))
+                                .children(
+                                    specs
+                                        .into_iter()
+                                        .map(|spec| mode_tab(spec.label, spec.id, showing.id, cx)),
+                                ),
                         ),
                     }),
             )
@@ -143,6 +159,7 @@ fn mode_tab(
     )
     .max_w(onehand_ui::TAB_MAX_W)
     .px_1()
+    .debug_selector(move || format!("workbench-mode-tab-{}", which.as_str()))
     .child(
         crate::controls::action(which.as_str())
             .words_only()

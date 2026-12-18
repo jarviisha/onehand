@@ -8,6 +8,8 @@
 //! the trailing slot holding its width so nothing moves when it shows. The
 //! caller says what the row holds; it never lays the row out.
 
+use crate::Layout as _;
+use crate::Paint as _;
 use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
 use crate::row_actions::{more_slot, with_menu};
 use crate::{Press, Quiet as _, Refuses as _, RowAct, Short as _, tokens};
@@ -17,7 +19,7 @@ use gpui::{
     Pixels, Point, Render, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _,
     Styled as _, Window, div,
 };
-use gpui_component::{ActiveTheme as _, StyledExt as _};
+
 use std::rc::Rc;
 
 /// The hover group of the row [`named_row`] draws keyed `name`, for what
@@ -186,7 +188,7 @@ impl RenderOnce for NamedRow {
             drag: _,
             lands,
         } = self;
-        let theme = cx.theme();
+        let theme = cx.palette();
         let ink = |ink: LineInk| match ink {
             LineInk::Facts => theme.muted_foreground,
             LineInk::Detail => crate::meta_ink(cx),

@@ -32,8 +32,7 @@ pub(super) const MAX_BRANCH_W: Rems = rems(4.5);
 pub(super) const NAME_MIN_W: Rems = rems(6.);
 
 /// The fill a hovered rail row takes: the ramp's step the rail owns, whole.
-/// Thinned, as the library thins its hovered sidebar rows, it sank into the
-/// rail it lies on.
+/// Thinned, it sank into the rail it lies on.
 pub(super) fn hover_fill(cx: &App) -> Hsla {
     cx.palette().sidebar_accent
 }
@@ -45,11 +44,11 @@ pub(super) fn chosen_fill(cx: &App) -> Hsla {
     onehand_ui::chosen_fill(cx)
 }
 
-/// A page's row, the rail's and Settings' nav alike, as the library's sidebar
-/// draws an item, at the medium weight a page row takes whether chosen or
-/// not: while its page shows, the chosen fill in the ink paired with it;
-/// otherwise the sidebar's ink at rest and the hover fill under the pointer.
-/// The fill alone says which is chosen, so a row's words never shift.
+/// A page's row, the rail's and Settings' nav alike, at the medium weight a
+/// page row takes whether chosen or not: while its page shows, the chosen
+/// fill in the ink paired with it; otherwise the sidebar's ink at rest and
+/// the hover fill under the pointer. The fill alone says which is chosen, so
+/// a row's words never shift.
 pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &App) -> E {
     let row = row.font_weight(gpui::FontWeight::MEDIUM);
     match on {
@@ -64,11 +63,11 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
     }
 }
 
-/// The inks a row writes its name and its meta line in, as the library's
-/// sidebar letters an item: the name in the sidebar's ink and the meta line
-/// muted under it. The chosen row is where the person is: its name in the ink
-/// paired with its fill, and its meta line the step between that and muted,
-/// so the line stays a step under the name there too.
+/// The inks a row writes its name and its meta line in: the name in the
+/// sidebar's ink and the meta line muted under it. The chosen row is where
+/// the person is: its name in the ink paired with its fill, and its meta line
+/// the step between that and muted, so the line stays a step under the name
+/// there too.
 pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
     let muted = cx.palette().muted_foreground;
     match chosen {
@@ -176,9 +175,9 @@ pub(super) fn covering(actions: Stateful<Div>, group: &SharedString) -> Stateful
 /// A tooltip built by `tip` for something row `group`'s hover actions lie
 /// over, drawn as nothing while the pointer is on those actions.
 ///
-/// Under them the pointer is on both: the covered text's tooltip is gpui's
-/// own and an action's is the library's, two kinds that neither replaces the
-/// other, so both stood side by side.
+/// Under them the pointer is on both the covered text and an action, each
+/// with a tooltip of its own; this keeps the text's from standing while the
+/// pointer is on an action.
 pub(super) fn covered_tip(
     group: &SharedString,
     tip: impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static,
@@ -206,22 +205,16 @@ impl Render for CoveredTip {
 }
 
 /// A control inside a row whose own click means something — opening a
-/// session, folding a project — named for assistive technology, which the
-/// library's button takes only from a text label.
+/// session, folding a project.
 ///
 /// A press on it stays on it: the row would otherwise take the same click on
 /// its way past. Stopped on the way up rather than by occluding the row, which
 /// would also take the pointer off the row and hide a control shown only
 /// while the row is hovered, under the pointer reaching for it.
-pub(super) fn labelled(
-    id: impl Into<ElementId>,
-    label: &'static str,
-    control: impl IntoElement,
-) -> Stateful<Div> {
+pub(super) fn keeps_press(id: impl Into<ElementId>, control: impl IntoElement) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
-        .aria_label(label)
         .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(control)
 }

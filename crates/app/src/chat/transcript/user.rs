@@ -23,11 +23,11 @@ const MAX_ATTACHMENT_ROWS: usize = 8;
 // A prompt is drawn as typed, not through the Markdown renderer that makes an
 // answer selectable: rendering it would turn `**/*.rs` into bold, misquoting
 // the person. So it cannot be drag-selected and carries a Copy instead. Two
-// ways out were weighed and declined for now: a read-only library editor per
-// prompt (an entity cached per prompt, a click taking focus off the composer,
-// selection still stopping at the block's edge), or a custom element on the
-// library's window-wide selection handle (`gpui_base::SelectableText` for
-// plain text), which a diff's columns would also need.
+// ways out were weighed and declined for now: a read-only editor per prompt
+// (an entity cached per prompt, a click taking focus off the composer,
+// selection still stopping at the block's edge), or plain text taking part in
+// the window-wide selection as Markdown's runs do, which a diff's columns
+// would also need.
 
 /// What the user asked, on its own side of the column.
 ///
@@ -144,8 +144,8 @@ impl RenderOnce for Prompt {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let key = self.key;
         let hovered = window.use_keyed_state(("prompt-hovered", key), cx, |_, _| false);
-        // The button's own focus handle, which the library keys by the button's
-        // id under the element that holds it: a control reached by the keyboard
+        // The button's own focus handle, which the button keys by its id
+        // under the element that holds it: a control reached by the keyboard
         // shows without the pointer.
         let copy_id = ("prompt-copy", key);
         let fork_id = ("prompt-fork", key);
@@ -220,15 +220,15 @@ impl RenderOnce for Prompt {
                     cx.notify();
                 });
             })
-            // The library's muted bubble: a grey surface, so the reader's
+            // The prompt's muted bubble: a grey surface, so the reader's
             // own words stand out of a column that is otherwise the agent's
             // without taking the primary's blue, which is for the one thing to
             // press.
             .child(
-                // The size on the surface itself: the library letters a
-                // bubble at its own control size, a step over the prose.
+                // The size on the surface itself, the prose's, so the
+                // bubble's words read at the transcript's size.
                 onehand_ui::prompt_bubble(BUBBLE_MAX, super::metrics::TEXT)
-                    // The library caps a bubble at four fifths of its parent;
+                    // A bubble caps itself at four fifths of its parent;
                     // the share above and the content's own cap already bound
                     // the width.
                     .max_w_full()

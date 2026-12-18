@@ -5,7 +5,7 @@ code, guard or lint that holds each one.
 
 ## Rules
 
-- **Icons are SVGs synced from the library or `assets/icons/manifest.toml`.** An unresolved icon
+- **Icons are SVGs synced from `assets/icons/manifest.toml`.** An unresolved icon
   draws nothing, and `scripts/sync-icons.sh` refetches every checked-in SVG, so a hand edit is
   lost; `crates/ui/src/icon.rs` says how one is added.
 - **Code describes; it never cites.** A citation decays when the document is reorganized, and it
@@ -13,8 +13,8 @@ code, guard or lint that holds each one.
   documents on purpose, since a stale comment points at exactly those.
 - **Sizes are rems; colours come from the palette.** Zoom overrides the rem base per panel, so a
   pixel size does not follow it, and a literal colour does not follow the palette.
-- **Reuse the library inside `crates/ui` before building.** A hand-rolled part follows neither
-  the theme nor the focus rules, and becomes ours to maintain.
+- **Reuse `onehand_ui` before building.** A hand-rolled part follows neither the palette nor the
+  focus rules, and is one more part to maintain.
 - **Split a file around 1000 code lines**, along a seam that stands alone (a strip, a dialog, a
   parser), never mid-thought; tests move to `foo/tests.rs` first. The guard fails only past 1200,
   so a file a little past the mark waits for its seam; the change that crosses 1200 splits it.
@@ -39,10 +39,9 @@ when changing the area:
 | An archived conversation is adopted in one place | A loader reached through an alias |
 | An atomic write is written in one place | A rename spelled another way, or reached through another API |
 | A scrolling box is not a flex column | A flex set through a helper, a variable or `.map`, or on a line that also opens a nested element |
-| A colour is made in the palette (lint) | `transparent_black` and `transparent_white` are free, since they draw nothing; a colour made by a library helper the list does not name |
-| A button is made by the wrapper (lint) | A button made by another of the library's constructors |
+| A colour is made in the palette (lint) | `transparent_black` and `transparent_white` are free, since they draw nothing; a colour made by a gpui helper the list does not name |
 | The pointer comes from the shared builders (lint) | Where no statement holds the call (it stands in the function's returned chain or in a closure inside it), the `expect` is on the whole function: `add_project`, `new_session_row`, `schedule_row`, `about_section`, `outside_section`, `telegram_section`, `fold_line`, `opens`, `subagent`, `activity_row`, `card`, `installed_row` and `reference_link` |
-| A button refuses, it is not disabled (lint) | A menu item's and a field's `disabled` are their own and are not seen |
+| The toolkit stays out (lock and source guard) | A fork re-published under another crate name; a toolkit file copied in without its name |
 | A colour is written in the palette alone | A three-digit hex; a hex code inside a longer string; a colour built from numbers some other way. A pattern or a rest on `Hsla {` (`Hsla { h, .. }`, `..ink`) is flagged and takes a rewrite |
 | A size is written once, in a constant | A call written over several lines, a helper of another name (`*_px(`), a size computed from numbers, a bare `f32`, the spacing and type steps; a `=` inside a const's type (`Foo<Item = Rems>`) is taken for the start of its value, and a `;` inside a string over several lines ends the const early |
 | The size census | A size typed as a bare `f32` outside `tokens`; a size held inside a constant of another type (`const P: Pad = Pad { w: px(4.) }`), which the size guard also passes |

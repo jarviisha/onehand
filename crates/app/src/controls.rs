@@ -1,20 +1,18 @@
-//! The app's own defaults over the component library's controls.
+//! The app's names for `onehand_ui`'s controls.
 //!
 //! ## The pointer is the only thing that says "this does something"
 //!
-//! gpui-component draws every button variant except `link` and `text` with the
-//! **arrow** cursor (`button.rs`: `cursor_default()`, then `cursor_pointer()`
-//! only for those two). That is the platform convention this app is not
-//! following: a session row, a completion candidate, a selector chip, an ask
-//! choice and a fold strip are all hand-made `div`s that show a pointer,
-//! because that is the one feedback a control gets *before* it is pressed.
+//! The platform convention draws a button with the **arrow** cursor. This app
+//! does not follow it: a session row, a completion candidate, a selector chip,
+//! an ask choice and a fold strip all show a pointer, because that is the one
+//! feedback a control gets *before* it is pressed.
 //! Half the actions answering the pointer and half not is worse than either
 //! rule applied whole — the cursor stops meaning anything, and the only way
 //! left to find out whether something is clickable is to click it.
 //!
 //! So actions go through [`action`]. One place decides it, a guard keeps it
-//! that way, and the library's own default is overridden exactly once rather
-//! than at forty call sites that each have to remember.
+//! that way, and the pointer is given exactly once rather than at forty call
+//! sites that each have to remember.
 
 use gpui::ElementId;
 
@@ -27,8 +25,8 @@ pub(crate) use setting_row::{Picked, SettingPick, level_row, plan_row, setting_r
 /// The rule and its reasoning live with the definition in
 /// [`onehand_ui::action`], which is where a feature crate can reach
 /// them too — a feature crate draws buttons and cannot reach into the binary hosting
-/// it, and two copies of this is two places for the library's default to be let
-/// through. This is the name the app's own call sites already use.
+/// it, and two copies of this is two places for the arrow cursor to come back.
+/// This is the name the app's own call sites already use.
 ///
 /// **Refuse through [`Refuses`] on anything that can be disabled.** A pointer
 /// over a control that refuses is the same lie as a Send that stays lit over a

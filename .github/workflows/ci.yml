@@ -1,14 +1,14 @@
 # CI for onehand.
 #
 # The shape of this file is dictated by one number: the app's dependency graph
-# is 616 crates, and `[profile.dev.package."*"]` builds every one of them at
+# is about 500 crates, and `[profile.dev.package."*"]` builds every one of them at
 # opt-level 3. On a 4-vCPU hosted runner a cold build of that is half an hour.
 # So the work is split by what it costs rather than by what it is:
 #
 #   fmt     — no compilation at all (cargo-fmt asks for metadata `--no-deps`),
 #             so it answers in seconds and catches the cheapest mistakes first.
-#   core    — `onehand-core` is framework-free by design: 120 crates instead of
-#             616. Most of the test suite lives there, so this job is where a
+#   core    — `onehand-core` is framework-free by design: about 60 crates instead
+#             of 500. Most of the test suite lives there, so this job is where a
 #             real failure usually shows up, minutes before the heavy ones land.
 #   app     — all other workspace members, including the feature crates and the vendored
 #             terminal. Pays the full gpui build.

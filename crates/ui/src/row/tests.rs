@@ -32,7 +32,7 @@ impl Render for Tree {
 /// so its own hover fill reads as inside the row's.
 #[gpui::test]
 fn the_close_stands_inside_the_fill(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
+    cx.update(crate::init);
     let (_, cx) = cx.add_window_view(|_, cx| Tree {
         focus: cx.focus_handle(),
     });

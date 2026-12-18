@@ -346,7 +346,7 @@ impl Shell {
         })
         .detach();
         // The panel has one thing to ask for: its own dock taken off screen.
-        // It cannot do that itself -- the `DockArea` is here, and so is the
+        // It cannot do that itself -- the `Dock` is here, and so is the
         // rule that files the open state under the project being left.
         cx.subscribe_in(
             &terminal,
@@ -367,9 +367,8 @@ impl Shell {
         )
         .detach();
 
-        // The same two, from the Workbench's mode strip. It is mounted bare
-        // too, so the library's own dock subscription never sees it -- and
-        // neither of these is the panel's to do: the `DockArea` is here.
+        // The same two, from the Workbench's mode strip: neither is the
+        // panel's to do, the `Dock` is here.
         cx.subscribe_in(
             &workbench,
             window,
@@ -570,7 +569,7 @@ pub fn boot(cx: &mut App) {
     let (cfg, config_path) = AppConfig::load_resolved();
     let mono = cfg.font.monospace.clone();
     let appearance = cfg.appearance;
-    cx.set_reduce_motion(cfg.reduce_motion);
+    onehand_ui::choose_reduce_motion(cfg.reduce_motion, cx);
     let remote = cfg.remote.clone();
     crate::control::boot(&cfg.control);
     cx.set_global(Shared::from_config(cfg, config_path));
@@ -655,16 +654,16 @@ pub fn boot(cx: &mut App) {
 /// `IN`/`OUT` wells, the permission card's command — asks for it by
 /// `cx.palette().mono_font_family`, and a family the system does not have is not
 /// an error: the text simply comes out in the body face, with nothing on screen
-/// or in the log to say the request went nowhere. The component library's
-/// default is one hard-coded name per platform, and on Linux that name is
-/// DejaVu Sans Mono, which many distributions do not ship — so on those
-/// machines every well in the transcript was sans while the code that drew it
-/// was, correctly, asking for mono. The theme now names the family the app
-/// ships instead, so the scan's real job is checking a configured one.
+/// or in the log to say the request went nowhere. The UI toolkit the app once
+/// drew with defaulted to one hard-coded name per platform, on Linux DejaVu
+/// Sans Mono, which many distributions do not ship — so on those machines
+/// every well in the transcript was sans while the code that drew it was,
+/// correctly, asking for mono. The palette now names the family the app ships
+/// instead, so the scan's real job is checking a configured one.
 ///
-/// The scan is done once at boot, before any window exists, because the theme
-/// is a global — but the answer is kept, since changing the appearance loads a
-/// fresh theme config and [`apply_appearance`] has to put it back.
+/// The scan is done once at boot, before any window exists, because the
+/// palette is a global — but the answer is kept, since changing the appearance
+/// puts a kept palette in force and [`apply_appearance`] has to put it back.
 /// `[font].monospace` from the config file is the first preference — this is
 /// the one part of that section the app now reads; `size`, `scale`, `sans` and
 /// `fallbacks` still parse and go nowhere.
@@ -679,8 +678,7 @@ fn use_installed_mono(configured: Option<&str>, cx: &mut App) {
         .chain(std::iter::once(default.as_str()));
 
     if let Some(family) = onehand_core::config::resolve_monospace(preferred, &installed) {
-        // Through `update`, so the layer under the library, where rendered
-        // Markdown reads its family, has it too.
+        // Into the palette, where rendered Markdown reads its family too.
         onehand_ui::set_mono_family(family.clone(), cx);
         cx.update_global::<Shared, _>(|shared, _| shared.mono_family = Some(family));
     }
