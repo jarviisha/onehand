@@ -14,17 +14,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
 
-/// The least width, in rems, at which the modes sit side by side as tabs:
-/// under it they cannot each keep their name beside the controls at the bar's
-/// end, so they fold into one control naming the showing mode and opening the
-/// others, rather than letting clipping decide which survive. The Workbench
-/// opens wider than this, so the modes start side by side.
-const MODES_MIN_W: gpui::Rems = gpui::rems(26.);
-/// The room the way back to the conversation takes at the strip's start,
-/// in rems, added to [`MODES_MIN_W`] while it is there: the modes give way
-/// sooner beside it, or its width cuts the last of them.
-const BACK_LINK_W: gpui::Rems = gpui::rems(8.);
-
 impl Workbench {
     pub(super) fn strip(
         &self,
@@ -34,11 +23,12 @@ impl Workbench {
         let showing = self.showing();
         let full = self.maximized;
         let back = self.fills_area && !full;
-        let least = match back {
-            true => MODES_MIN_W.0 + BACK_LINK_W.0,
-            false => MODES_MIN_W.0,
-        };
-        let compact = self.width.get().0 < least;
+        // Side by side while the modes, as last drawn so, fit the room the
+        // strip leaves them; else one control naming the showing mode and
+        // opening the others, rather than letting clipping decide which
+        // survive. Measured, not reckoned: a name's width is the font's.
+        let compact = self.modes_need.get().0 > self.modes_room.get().0;
+        let view = cx.entity().downgrade();
         // While the panel refuses, there is no mode to switch to: the space
         // stays, so the controls at the row's end do not move.
         let offered = self.refused.is_none();
@@ -66,17 +56,31 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
+                    .relative()
+                    .child(onehand_ui::measure_width(
+                        self.modes_room.clone(),
+                        view.clone(),
+                    ))
                     .when(offered, |modes| match compact {
-                        true => modes.items_center().px_1().child(mode_select(
-                            specs,
-                            showing.label,
-                            showing.id,
-                            cx,
-                        )),
-                        false => modes.gap_1().children(
-                            specs
-                                .into_iter()
-                                .map(|spec| mode_tab(spec.label, spec.id, showing.id, cx)),
+                        true => modes.items_center().px_1().child(
+                            div()
+                                .debug_selector(|| "workbench-mode-select".into())
+                                .min_w_0()
+                                .child(mode_select(specs, showing.label, showing.id, cx)),
+                        ),
+                        // At their own width, which is what they take.
+                        false => modes.child(
+                            div()
+                                .h_flex()
+                                .flex_none()
+                                .gap_1()
+                                .relative()
+                                .child(onehand_ui::measure_width(self.modes_need.clone(), view))
+                                .children(
+                                    specs
+                                        .into_iter()
+                                        .map(|spec| mode_tab(spec.label, spec.id, showing.id, cx)),
+                                ),
                         ),
                     }),
             )

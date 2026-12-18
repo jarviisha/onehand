@@ -378,11 +378,14 @@ fn the_mode_showing_picked_again_is_told_again(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_modes_stand_whole_or_fold_at_every_width(cx: &mut TestAppContext) {
     use gpui::{Pixels, VisualTestContext, px};
-    const MODES: [WorkbenchModeSpec; 4] = [
+    // The app's five, Plugins included, and one name longer than any.
+    const MODES: [WorkbenchModeSpec; 6] = [
         WorkbenchModeSpec::element(ModeId::new("editor"), "Editor"),
         WorkbenchModeSpec::element(ModeId::new("markdown"), "Markdown"),
         WorkbenchModeSpec::element(ModeId::new("issues"), "Issues"),
+        WorkbenchModeSpec::element(ModeId::new("plugins"), "Plugins"),
         WorkbenchModeSpec::element(ModeId::new("neovim"), "Neovim"),
+        WorkbenchModeSpec::element(ModeId::new("long"), "A mode named at length"),
     ];
     struct Holder {
         panel: Entity<Workbench>,
@@ -420,12 +423,17 @@ fn the_modes_stand_whole_or_fold_at_every_width(cx: &mut TestAppContext) {
         width: width.clone(),
     });
     let cx: &mut VisualTestContext = cx;
-    for back in [false, true] {
-        panel.update(cx, |panel, cx| panel.set_fills_area(back, cx));
-        for w in (300..=900).step_by(10) {
+    let (mut folded, mut side_by_side) = (0, 0);
+    // At the side, with the way back, and maximized (which hides it).
+    for (back, full) in [(false, false), (true, false), (true, true)] {
+        panel.update(cx, |panel, cx| {
+            panel.set_fills_area(back, cx);
+            panel.set_maximized(full, cx);
+        });
+        for w in (300..=1400).step_by(10) {
             width.set(px(w as f32));
-            // The strip reads the width the panel was last laid out at.
-            for _ in 0..2 {
+            // The strip reads what was measured on the frame before.
+            for _ in 0..3 {
                 panel.update(cx, |_, cx| cx.notify());
                 cx.run_until_parked();
             }
@@ -437,11 +445,25 @@ fn the_modes_stand_whole_or_fold_at_every_width(cx: &mut TestAppContext) {
                 if let Some(tab) = cx.debug_bounds(Box::leak(sel.into_boxed_str())) {
                     assert!(
                         tab.right() <= modes.right() + px(0.5),
-                        "{} cut at {w}, back {back}: {tab:?} in {modes:?}",
+                        "{} cut at {w}, back {back}, full {full}: {tab:?} in {modes:?}",
                         spec.label
                     );
                 }
             }
+            match cx.debug_bounds("workbench-mode-tab-editor") {
+                Some(_) => side_by_side += 1,
+                None => folded += 1,
+            }
+            if let Some(select) = cx.debug_bounds("workbench-mode-select") {
+                assert!(
+                    select.right() <= modes.right() + px(0.5),
+                    "the folded modes cut at {w}: {select:?} in {modes:?}"
+                );
+            }
         }
     }
+    assert!(
+        folded > 0 && side_by_side > 0,
+        "{folded} folded, {side_by_side} side by side"
+    );
 }

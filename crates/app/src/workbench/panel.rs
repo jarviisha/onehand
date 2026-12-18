@@ -89,6 +89,12 @@ pub struct Workbench {
     /// decide whether its modes fit side by side. Infinite until measured, so
     /// the first frame draws them side by side.
     width: onehand_ui::Measured,
+    /// The strip's room for its modes, and what they take side by side,
+    /// each as last laid out: the modes fold into one control while they
+    /// would take more than the room. What they take is kept while folded,
+    /// when they are not drawn.
+    modes_room: onehand_ui::Measured,
+    modes_need: onehand_ui::Measured,
 }
 
 impl Workbench {
@@ -124,6 +130,8 @@ impl Workbench {
                 fills_area: false,
                 shown: false,
                 width: onehand_ui::unmeasured(),
+                modes_room: onehand_ui::unmeasured(),
+                modes_need: onehand_ui::unmeasured(),
             }
         })
     }
