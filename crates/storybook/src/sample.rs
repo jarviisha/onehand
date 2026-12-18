@@ -44,8 +44,12 @@ pub(crate) const LABEL_W: Rems = rems(9.);
 pub(crate) const ROW_LABEL_W: Rems = rems(5.5);
 
 /// The narrowest pane the app gives a row: the least the Files tree and the
-/// Markdown list may be dragged to.
+/// Markdown list may be dragged to, where tree rows stand.
 pub(crate) const NARROW: Rems = rems(8.75);
+
+/// A board's column, the narrowest place a named row stands: `COLUMN_W` in
+/// `crates/app/src/board_page/column.rs`.
+pub(crate) const BOARD_COLUMN: Rems = rems(17.);
 
 /// The widest the app's list panes may be dragged to.
 pub(crate) const WIDE: Rems = rems(26.25);
