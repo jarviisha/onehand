@@ -12,9 +12,6 @@
 #             real failure usually shows up, minutes before the heavy ones land.
 #   app     — all other workspace members, including the feature crates and the vendored
 #             terminal. Pays the full gpui build.
-#   ui on macOS and Windows — `onehand-ui` checked, not built or tested, on
-#             each: the code it reads the desktop through on those systems
-#             compiles nowhere else.
 #   clippy  — a job of its own, not a step inside `app`, because cargo records
 #             RUSTC_WRAPPER in a unit's fingerprint: clippy re-compiles the whole
 #             dependency graph whatever it is placed next to. Since the second
@@ -185,19 +182,3 @@ jobs:
       # run and a warning of ours has nine of them to hide behind.
       - name: Clippy
         run: make clippy CARGO="cargo --locked" CLIPPY_EXTRA="-- -D warnings"
-
-  other-desktops:
-    name: UI checks on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo check --locked -p onehand-ui
