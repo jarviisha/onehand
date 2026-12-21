@@ -97,6 +97,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Option<u64> {
         let idx = self.root_index(root)?;
+        // Listed here and not started yet: that session, started.
+        let waiting = (self.chat.read(cx).holding(&archive, cx))
+            .filter(|uid| self.session_entity(*uid, cx).is_none());
+        if let Some(uid) = waiting {
+            self.show_session(uid, window, cx);
+            return Some(uid);
+        }
         if self.refuse_open_twice(&archive, window, cx) {
             return None;
         }

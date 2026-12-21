@@ -557,7 +557,16 @@ impl Shell {
     /// from the first prompt: accepting a prefilled guess would freeze that
     /// guess in place as an explicit choice, and the derived title is supposed
     /// to keep tracking the conversation.
+    ///
+    /// One not up yet is shown first: its name is its conversation's, which
+    /// is read as it is shown.
     pub fn begin_rename(&mut self, uid: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.session_entity(uid, cx).is_none() {
+            self.show_session(uid, window, cx);
+            return self.once_up(uid, window, cx, move |shell, window, cx| {
+                shell.begin_rename(uid, window, cx)
+            });
+        }
         self.remember_focus(window, cx);
         let current = self.chat.read(cx).custom_title(uid, cx).unwrap_or_default();
         self.rename_input.set_value(current, window, cx);

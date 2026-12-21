@@ -38,6 +38,7 @@ pub(crate) use host_project::{Browse, Way};
 pub(crate) use offload::offload_refusal;
 mod issue_work;
 mod issues_page;
+mod kept_sessions;
 mod off_screen;
 pub(crate) use off_screen::open_step_session;
 mod offload;
@@ -348,6 +349,8 @@ pub struct Shell {
     /// The attach a host project on screen waits on for its files; replaced
     /// on every arrival, so one for a project left behind stops.
     _host_files: Option<gpui::Task<()>>,
+    /// What waits for a session shown for the first time to be up.
+    _once_up: Option<gpui::Subscription>,
     /// The rail's session rows as of the last repaint, so a chat notify that
     /// changes nothing the rail shows does not cost a rail rebuild.
     rail_sessions: Vec<(u64, RailSession)>,

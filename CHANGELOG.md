@@ -271,6 +271,11 @@ minor bump may break any of them.
 
 ### The window
 
+- A launch lists the sessions that were open in the workspace's window again, under their
+  projects, in their order and by their names, and shows the one that was on screen. Only that one
+  connects; the others do when shown. A session never prompted is not listed again, nor is one a
+  run was working in; a worker comes back with its lead. The workspace file holds them, under
+  `[[projects.sessions]]`.
 - Lists, boxes, rows and dialogs that played the same part across the window now look and behave
   as one. A list cut at its cap says so in one way everywhere, its count agreeing with its noun
   (*1 more step not shown*, *4 earlier visits not shown*). The line in an empty or loading box,

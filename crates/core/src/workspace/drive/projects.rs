@@ -250,8 +250,9 @@ impl WorkspaceDrive {
             Some(into) => {
                 let shown = ws.active_root == bare;
                 let gone = &mut ws.roots[bare];
-                let (sessions, active, pinned) = (
+                let (sessions, kept, active, pinned) = (
                     std::mem::take(&mut gone.sessions),
+                    std::mem::take(&mut gone.kept),
                     gone.active_session,
                     gone.pinned,
                 );
@@ -259,6 +260,7 @@ impl WorkspaceDrive {
                 let first = target.sessions.len();
                 let moved = !sessions.is_empty();
                 target.sessions.extend(sessions);
+                target.kept.extend(kept);
                 target.pinned |= pinned;
                 if shown && moved {
                     // The bare row's page on screen stays the page.

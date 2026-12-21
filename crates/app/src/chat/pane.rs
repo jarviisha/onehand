@@ -601,11 +601,16 @@ impl ChatPane {
     }
 
     /// The session holding the conversation keyed `id`, if one in
-    /// this pane does, one held while a past conversation is chosen too.
+    /// this pane does, one held while a past conversation is chosen too, and
+    /// one listed to resume it and not up yet.
     pub fn uid_of_conversation(&self, id: &str, cx: &App) -> Option<u64> {
-        self.conversations.iter().find_map(|(uid, conversation)| {
+        let up = self.conversations.iter().find_map(|(uid, conversation)| {
             let session = conversation.up()?;
             (session.read(cx).chat().conversation_key() == Some(id)).then_some(*uid)
+        });
+        up.or_else(|| {
+            self.not_up()
+                .find_map(|(uid, kept)| (kept == id).then_some(uid))
         })
     }
 }

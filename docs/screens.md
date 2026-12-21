@@ -13,16 +13,15 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 - The palette (`Ctrl+K` outside a terminal) lists the sessions whose title or project holds every
   word typed, then the projects whose name does, going to the one picked. Led by `>`, the window's
   commands, each with its key, the one picked running where the keyboard was, as its key would.
-- Up and Down move the row, Enter or a click takes it, Escape empties the field and gives the
-  keyboard back. At most 50: *Showing 50 of N; type more to narrow*; *No session or project
+- Up and Down move the row, Enter or a click takes it, Escape empties the field and returns the
+  keyboard. At most 50: *Showing 50 of N; type more to narrow*; *No session or project
   matches*; *No command matches*. A press in the field selects words rather than moving the window.
 - The palette does not narrow the rail.
 - The toggles, in order: the terminal's, the Workbench's, Settings'. Settings' opens Settings and,
   pressed again, closes it onto the page or the session it was opened over. The terminal's carries
   a dot while its dock is closed over a shell running a command.
 - The window's close asks first what the compositor's close asks (a workflow being written).
-- Nothing else. Nothing along the window's foot: the branch stands under the composer, a transient
-  state is a toast.
+- Nothing else, and nothing along the window's foot: a transient state is a toast.
 
 ## Rail
 
@@ -41,7 +40,9 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 - *By project* lists pinned projects first. A project row: the fold chevron, folder, name, git line
   (each count only above zero), the pin, and while folded its sessions' most urgent state.
   Narrowed, the branch or the host gives way before the name.
-- A project is one row: its worktrees have no rows, their sessions listed under it.
+- A project is one row, its worktrees' sessions listed under it.
+- A launch lists the sessions left open; the one on screen connects, the rest once shown.
+  Not one unprompted or in a run.
 - Its chevron alone folds it (not during a search). The rest of the row shows the project's page
   over its open sessions, which run on. Its `+` shows the page ready for its folder, a worktree's
   entry ready for that worktree. No session is made until a prompt is sent from the page.

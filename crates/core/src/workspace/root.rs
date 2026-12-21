@@ -31,6 +31,10 @@ pub struct ProjectRoot {
     /// session may run in.
     pub worktrees: Vec<RowFolder>,
     pub sessions: Vec<Session>,
+    /// Sessions the workspace file names that are not open: all of them until
+    /// the window opens them, then those whose agent is not set up. Written
+    /// back as they were read.
+    pub(crate) kept: Vec<crate::config::KeptSession>,
     /// The session on screen when this row is reached, or none: the
     /// project's own page, which can be on screen while its sessions run.
     pub active_session: Option<usize>,
@@ -131,6 +135,7 @@ impl ProjectRoot {
             project: None,
             worktrees: Vec::new(),
             sessions: Vec::new(),
+            kept: Vec::new(),
             active_session: None,
             pinned: false,
             transient: false,

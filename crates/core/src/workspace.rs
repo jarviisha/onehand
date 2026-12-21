@@ -262,8 +262,8 @@ impl Workspace {
         }
     }
 
-    /// Rebuild a workspace from its persisted shape, bound to `storage_dir`
-    ///. Sessions start empty (they re-spawn);
+    /// Rebuild a workspace from its persisted shape, bound to `storage_dir`.
+    /// Its sessions are opened by its window ([`WorkspaceDrive::reopen`]);
     /// root paths are normalized + deduped (a hand-edited config may hold
     /// aliases) and `active_root` follows its path through the dedup, clamped
     /// in-bounds.
@@ -295,6 +295,7 @@ impl Workspace {
             });
             if let Some(at) = at {
                 roots[at].pinned |= project.pinned;
+                roots[at].kept.extend(project.sessions);
                 continue;
             }
             let mut root = match named {
@@ -311,6 +312,7 @@ impl Workspace {
                 }
             };
             root.pinned = project.pinned;
+            root.kept = project.sessions;
             roots.push(root);
         }
         // The active row by its project's id, or, written by an earlier
@@ -348,7 +350,8 @@ impl Workspace {
     ///
     /// Transient roots are left out, and the active index is counted among the
     /// roots that remain — pointing at the first of them when the active root
-    /// is itself one of those left out.
+    /// is itself one of those left out. Open sessions are the drive's to add,
+    /// which knows what each is on.
     pub fn to_config(&self) -> WorkspaceConfig {
         let kept: Vec<&ProjectRoot> = self.roots.iter().filter(|r| !r.transient).collect();
         let active = self
@@ -376,6 +379,7 @@ impl Workspace {
                         check: root.check.clone().filter(|_| own),
                         offload: root.offload.clone().filter(|_| own && root.host.is_none()),
                         builds: root.builds.clone().into_iter().filter(|_| own).collect(),
+                        sessions: root.kept.clone(),
                     }
                 })
                 .collect(),

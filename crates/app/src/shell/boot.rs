@@ -309,11 +309,16 @@ impl Shell {
                 shell.rail_sessions = sessions;
                 cx.notify();
             }
+            shell.keep_open_sessions(cx);
             // Filed only when one of them stands elsewhere than it did.
             let live = shell.chat.read(cx).live_sessions(cx);
             crate::live_sessions::set(cx.entity_id(), live, cx);
         })
         .detach();
+        // A session added, moved, closed or shown changes the tree alone,
+        // which this window's own redraw tells.
+        cx.observe_self(|shell: &mut Self, cx| shell.keep_open_sessions(cx))
+            .detach();
         // What an issue says about the session holding it follows that
         // session in whichever window has it.
         cx.observe_global::<crate::live_sessions::LiveSessions>(|shell: &mut Self, cx| {
@@ -530,6 +535,7 @@ impl Shell {
             terminal_live: false,
             _pending_warm: None,
             _host_files: None,
+            _once_up: None,
             rail_sessions: Vec::new(),
             live_sessions: Default::default(),
             #[cfg(test)]

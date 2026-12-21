@@ -354,6 +354,7 @@ impl WorkspaceDrive {
     fn let_go(&mut self, uid: u64) {
         self.starts.remove(&uid);
         self.watches.remove(&uid);
+        self.known.remove(&uid);
     }
 
     /// Close every session running in `dir`, a folder here, showing what is
@@ -412,8 +413,8 @@ impl WorkspaceDrive {
         }
     }
 
-    /// Session `uid` runs `spec` now: its row says so. Nothing is written,
-    /// as the workspace keeps no session's agent; its conversation does.
+    /// Session `uid` runs `spec` now: its row says so, and the file at the
+    /// next [`Self::sessions_told`].
     #[must_use = "its effects are to be carried"]
     pub fn switch_agent(&mut self, uid: u64, spec: AgentSpec) -> Vec<Effect> {
         let Some((root, session)) = self.locate(uid) else {
@@ -470,8 +471,8 @@ impl WorkspaceDrive {
         vec![Effect::Show, Effect::Changed]
     }
 
-    /// Move a session within its project. Nothing is written: sessions are
-    /// not kept in the file; they start again.
+    /// Move a session within its project; the file follows at the next
+    /// [`Self::sessions_told`].
     #[must_use = "its effects are to be carried"]
     pub fn move_session(&mut self, root: usize, from: usize, to: usize) -> Vec<Effect> {
         self.workspace.move_session(root, from, to);
