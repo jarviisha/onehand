@@ -19,9 +19,9 @@ impl Shell {
         let resuming = cx.update_global::<Shared, _>(|shared, _| {
             (self.window.workspace).reopen(&agents, open, || shared.next_uid())
         });
-        self.chat.update(cx, |pane, _| {
+        self.chat.update(cx, |pane, cx| {
             for (uid, conversation) in resuming {
-                pane.hold(uid, Vec::new(), conversation);
+                pane.hold(uid, Vec::new(), conversation, cx);
             }
         });
         // A project nobody has folded is drawn folded until it is arrived

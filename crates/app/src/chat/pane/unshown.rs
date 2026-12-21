@@ -42,9 +42,16 @@ impl ChatPane {
 
     /// Session `uid`, added and not connected, resumes `conversation`, and
     /// may also write `dirs` once it connects.
-    pub fn hold(&mut self, uid: u64, dirs: Vec<PathBuf>, conversation: String) {
+    pub fn hold(
+        &mut self,
+        uid: u64,
+        dirs: Vec<PathBuf>,
+        conversation: String,
+        cx: &mut Context<Self>,
+    ) {
         self.held_dirs.insert(uid, dirs);
         self.resuming.insert(uid, conversation);
+        cx.notify();
     }
 
     /// Connect `uid` on `root` without putting it on screen, starting on

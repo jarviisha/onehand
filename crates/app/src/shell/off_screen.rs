@@ -235,7 +235,7 @@ impl Shell {
             .workspace
             .add_run_session_on(&dir, spec, uid, project.as_ref(), starts)?;
         self.chat
-            .update(cx, |pane, _| pane.hold(uid, dirs, conversation));
+            .update(cx, |pane, cx| pane.hold(uid, dirs, conversation, cx));
         self.refresh_git(cx);
         cx.notify();
         Some(uid)
