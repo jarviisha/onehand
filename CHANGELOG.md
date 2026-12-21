@@ -553,8 +553,8 @@ minor bump may break any of them.
 
 ### Fixed
 
-- A button's focus ring is drawn inside its edge, so no scroll area or dialog cuts it off, and it
-  shows only when the keyboard was used last: a dialog opened with the mouse shows none.
+- A workflow's run stops at a step, saying why, when its agent stays looser than the step's
+  *Permissions*, instead of prompting it at *Bypass* with nobody watching.
 - *New conversation* and `/clear` start at the project's own *Permissions* default instead of always
   at *Manual*. A worker's still starts at *Manual*.
 - *Permissions* no longer says a level the agent is not held at. Until the agent takes a lower
@@ -800,6 +800,8 @@ minor bump may break any of them.
   be unsupported, and refuses to start. Before, the whole file was set aside for defaults.
 - A settings save writes only what it changed: comments, formatting and keys from a newer build
   stay in `onehand.toml`.
+- A button's focus ring is drawn inside its edge, so no scroll area or dialog cuts it off, and it
+  shows only when the keyboard was used last: a dialog opened with the mouse shows none.
 
 ### Project
 

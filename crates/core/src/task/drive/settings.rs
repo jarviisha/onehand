@@ -3,8 +3,10 @@
 //! put in force one pick at a time, each answered by the agent before the
 //! next is planned, since an answer can change what the agent offers. The
 //! prompt waits until they all are; a setting the step names not offered,
-//! or any pick refused, fails the run at that step. One the step only takes from the start and the agent no longer offers is
-//! left as the agent has it.
+//! or any pick refused, fails the run at that step. A level refused falls
+//! back to the agent's asking mode, and fails the run only where the agent
+//! stays looser than it. One the step only takes from the start and the
+//! agent no longer offers is left as the agent has it.
 
 use super::{Asked, Effect, Lane, RunDrive};
 use crate::chat::{Chat, MODE_SELECTOR};
@@ -203,6 +205,19 @@ fn plan(
     }
     if level_sent && matches!(next_pick, Next::Done) {
         d.here.picking = Some(picking);
+        return None;
+    }
+    // The level was picked and answered, and the agent stayed looser: nobody
+    // may be there to see what it does, so no prompt goes. A raw mode of the
+    // run's own is meant to differ.
+    let stays = want
+        .permissions
+        .filter(|_| want.mode.is_none() && !level_sent)
+        .and_then(|level| Some((level, chat.looser_than(level)?)));
+    if let Some((level, at)) = stays {
+        let (level, at) = (level.label(), at.label());
+        let why = format!("the agent did not take permissions {level}: it is still at {at}");
+        fail(d, why, chat, now, fx);
         return None;
     }
     match next_pick {
