@@ -27,10 +27,10 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 
 Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
-- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, nothing at
-  zero), *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card
-  counted under *Tasks* alone), its search and its filter menu; the list, ending on *Add project…* and *Add a project on a host…*. Settings is the
-  title bar's.
+- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, nothing at zero),
+  *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card counted
+  under *Tasks* alone), its search and filter menu; the list, ending on *Add project…* and *Add a
+  project on a host…*.
 - *New session* shows the page of the keyboard's project, else the one on screen, ready to start
   in the folder of the session on screen. Its menu: *Start in*, each project and, under the one it
   would start in, an *In <branch>* per worktree on disk; *With agent*, that agent picked.
@@ -41,10 +41,10 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
   (each count only above zero), the pin, and while folded its sessions' most urgent state.
   Narrowed, the branch or the host gives way before the name.
 - A project is one row, its worktrees' sessions listed under it.
-- A launch lists the sessions left open; the one on screen connects, the rest once shown.
-  Not one unprompted or in a run.
-- Its chevron alone folds it (not during a search). The rest of the row shows the project's page
-  over its open sessions, which run on. Its `+` shows the page ready for its folder, a worktree's
+- A launch lists the sessions left open, but one never prompted or in a run. The one on screen
+  connects; the rest do once shown.
+- Its chevron alone folds it (not during a search); the rest of the row shows the project's page,
+  its sessions running on. Its `+` shows the page ready for its folder, a worktree's
   entry ready for that worktree. No session is made until a prompt is sent from the page.
 - Its menu offers *Rename project…* after the pin's entry; the folder keeps its name. A local
   project offers *Offload to a host…*; an offloaded one *Run here again* while this machine holds
@@ -56,26 +56,25 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
   age`, a worktree's branch after the state, giving way first; *waiting Nm* while it needs input, a
   card or its run's approval; *Running · N in background · M subagents* while background work or a
   subagent outlives the turn, which keeps it running.
-- Over a row lie *Stop* (only while a turn is in flight, never for background work alone), *Send the
-  last prompt again* (failed) and *Close*. The keyboard lays them on any session but the one shown,
-  so a row the keys only pass through stays still.
+- Over a row lie *Stop* (while a turn is in flight, never for background work alone), *Send the last
+  prompt again* (failed) and *Close*. The keyboard lays them on any session but the one shown.
 - A group lists six sessions, then *N more*. *No open sessions*; *No sessions match*.
 - One mark per thing the person can do, none animated: failed and disconnected share one, both
-  answered by trying again, their words telling them apart.
-- A host session waiting for its host's busy sessions, or out of reach, is calm: never counted as
-  needing attention.
+  answered by trying again; their words differ.
+- A host session waiting for its host's busy sessions, or out of reach, never counts as needing
+  attention.
 - `↑`/`↓` move the row, `Enter` and `←`/`→` act on it, `Alt+↑`/`↓` step through sessions in its
   order. `Ctrl+Shift+B` hides the rail.
-- A worker is listed under its lead, whatever project it runs in, in the order the lead opened
-  them, never dragged; one level deep.
-- The lead's row keeps its own state, age and place in *Recent activity*, never reading as failed
-  for a worker that did, and counts *N workers need you*. A lead and its workers are listed and
-  capped as one: a match on any lists the whole tree, which the cap never cuts.
+- A worker is listed under its lead, whatever its project, in the order opened, never dragged; one
+  level deep.
+- The lead's row keeps its own state, age and place in *Recent activity*, whatever its workers', and
+  counts *N workers need you*. A match on a lead or a worker lists the whole tree, which the cap
+  counts as one and never cuts.
 - *Needs attention* and a folded project's badge read the most urgent of the lead and its workers
   (lost, failed, needs input, running, done unread, waiting for its host), on the lead's project.
 - A worker stands for its lead's project: folding from its row folds it, *New session* beside it
-  starts in it, closing the worker on screen shows its lead. A project row brought in for workers
-  alone is left out, and goes with the last of them.
+  starts in it, closing the one on screen shows its lead. A project brought in for workers alone
+  has no row, and goes with the last of them.
 
 ## Agent pane header
 
@@ -83,11 +82,11 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
 
 - Left to right: the name; the dots menu; a spacer; the issue the conversation holds (*#42*, to
   the Workbench); *N in background*; past conversations; *Close session* (only while a session
-  shows). The rail's and the docks' toggles are the title bar's.
+  shows).
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
-  conversation*, refused mid-turn and while a run works in the session; *Restart the
-  agent* and *Switch agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused until the first turn ends;
-  on a host's session *End on <host>…* after it.
+  conversation*, refused mid-turn and while a run works there; *Restart the agent* and *Switch
+  agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused
+  until the first turn ends; on a host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
   *Background work finished after 2m 14s: npm test*, an error, or *interrupted*.
@@ -95,15 +94,14 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
 - On a worker its standing comes first in that cluster: *<lead> is coordinating this worker* and
   *Back to lead* (*Its lead*, no button, while the lead is another window's); once the person has
   sent it a prompt, *You hold this worker* and *Give back to the lead* while that is offered.
-- Over a page that names itself, no name and no dots menu. Over a project's page, no name, but the
+- Over a page that names itself, no name and no dots menu; over a project's page, only the
   project's dots menu, less *New session* and *Open terminal*.
 
 ## Empty session
 
 Code: `crates/app/src/chat/pane/greeting.rs`
 
-- The composer under the heading is itself, holding what it always does; the header stays. The
-  heading names no one.
+- The composer under the heading is as ever; the header stays. The heading names no one.
 - While the session connects or failed to, or a reconnect, the queue, staged files or a waiting
   card stands above the composer, the pane draws as with a transcript.
 

@@ -5,19 +5,18 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 ## Runs
 
 - **A step's session lost while the run is elsewhere loses its context.** The next visit opens a
-  new session, with a note, but what the agent knew is not carried over, nor the lane's baseline
-  of settings.
+  new session, with a note, without what the agent knew or the lane's baseline of settings.
 - **Resume is not offered for a run whose step's agent will not start.** It is a configuration
   failure; the way out is *Retry with current settings*.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports each
   step pending until it ends.
-- **A workflow being written is lost to a signal or a logout.** Closing a window asks first, but
-  GPUI gives no hook that can refuse a process ended from outside.
-- ***Continue* is offered in a run's session too.** A session does not know a run drives it;
-  pressing it is a person's prompt there, after the run already read the turn as failed.
+- **A workflow being written is lost to a signal or a logout.** Closing a window asks first; GPUI
+  has no hook to refuse a process ended from outside.
+- ***Continue* is offered in a run's session too**, which does not know a run drives it: pressed,
+  it is a person's prompt, after the run read the turn as failed.
 - **A run takes its steps in a straight line.** No branching on a step's answer, no step that
-  runs only sometimes, no two steps at once; a command's failure going back to an earlier step is
-  the only way back, besides a revision.
+  runs only sometimes, no two steps at once; the only ways back are a command's failure and a
+  revision.
 - **No cap on concurrency across every task.** A task waits only for its place.
 - **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
@@ -41,9 +40,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   session's in the pane header and a page title do not yet.
 - **A tooltip comes back only once the pointer leaves the control after a press.** gpui's tooltip
   cannot be asked again from outside.
-- **A form dialog's body does not follow the keyboard.** In a short window, Tab to a field below
-  the cut leaves it out of view, and a refusal at the body's end is not scrolled to; a list
-  inside the form scrolls the form with it. A field never asks to be scrolled to.
+- **A form dialog's body does not follow the keyboard.** In a short window, a field tabbed to below
+  the cut stays out of view, and a refusal at the body's end is not scrolled to: a field never
+  asks to be. A list inside the form scrolls the form with it.
 - **An agent's row of actions outruns its box** at 150% zoom in a 720-wide window. Which actions
   go behind a menu is the owner's call.
 - **The project page's head keeps its actions whole at the narrowest pane**, so the project's
@@ -53,15 +52,14 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 
 ## Waiting and failing
 
-- **Most failure toasts give their way out in words.** Only opening a local shell, opening a
-  document, exporting a conversation and restarting a host's service offer *Try again*; a
-  document too large or not text offers one that fails the same way.
+- **Most failure toasts give their way out in words.** Only opening a local shell or a document,
+  exporting a conversation and restarting a host's service offer *Try again*, which a document too
+  large or not text fails again.
 - **A toast takes no tab stop**: its close mark and *Try again* take the pointer only.
 - **An icon button's spinner shows the moment its work starts**; a worded button draws none and
   refuses at once.
-- **A waiting line that showed and then left the screen with its view shows at once** if that view
-  comes back still waiting: a line that stands still draws no frames, so nothing tells a place gone
-  from one waiting quietly.
+- **A waiting line that left the screen with its view shows at once** if the view comes back still
+  waiting: a still line draws no frames, so nothing tells a place gone from one waiting quietly.
 - **Of the waiting lines that do wait, only some keep their place.** The Issues page's
   issues, status words beside rows, menu and box notes, the workflows' foot and a
   host's folders take no place until shown, so what stands under them moves.
@@ -78,33 +76,31 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
 - **Dragging a rail row has no edge autoscroll**, and the keyboard's row is not scrolled into view.
-- **A launch restarts a rail session's age, and loses an unsent prompt.** It opens one window only.
+- **A launch restarts a rail session's age and loses an unsent prompt.** It opens one window.
 - **A rail session row says nothing about the lines it changed.** The git status is the project's,
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere: a desktop notice would repeat at every reconnection attempt, a header mark for
-  that one condition or a rate-limited one not.
+  said nowhere: a desktop notice would repeat at every reconnection attempt; a header mark or a
+  rate-limited notice would not.
 - **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
   focus; buttons take Tab only while drawn, since the list draws only visible rows.
-- **There is no search in the transcript**, deliberately: the removed one matched whole items, not
-  occurrences, and counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets
-  through the Markdown renderer, as cross-block selection does.
+- **There is no search in the transcript**, deliberately: the removed one matched whole items and
+  counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the
+  Markdown renderer, as cross-block selection does.
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
   carry a Copy instead; a prompt is drawn as typed on purpose.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
-  is not retinted. The language sits in the corner box; a block
-  past its cap opens whole in a dialog.
+  is not retinted. The language sits in the corner box; a block past its
+  cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
 - **A subagent's words read as the agent's do in its float**, at the transcript's size and ink.
-- **A turn's closing summary has no renames, test results, undo or suggested commit**, and its
-  *Deleted* is a guess: an emptied and a removed file arrive alike. The protocol carries none of
-  the rest.
+- **A turn's closing summary has no renames, test results, undo or suggested commit**: the protocol
+  carries none. Its *Deleted* is a guess: an emptied and a removed file arrive alike.
 - **An exit status shows only for a command run through ACP's terminal extension**, or in a
-  terminal of the agent's own that reports its exit (Codex); elsewhere the row says `failed`,
-  since the protocol carries no code and parsing our own footer back would break when its
-  wording moves.
+  terminal of the agent's own that reports its exit (Codex); elsewhere the row says `failed`:
+  the protocol carries no code, and parsing our own footer would break when its wording moves.
 - **A shell command that deletes still offers *Allow once* as the primary.** Only the protocol's
   `delete` kind drops it; telling which commands destroy means guessing from shell text.
 - **The completion popup has no argument step**: no chip for the chosen command, no Backspace
