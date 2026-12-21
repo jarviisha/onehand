@@ -74,8 +74,8 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   *Show prompt* reads whole, the person's words last. Under *Start in* the page says what becomes of
   the changes: only in a worktree cut for the issue does the agent commit; pushing is the person's.
 - **The page's *Send* takes the issue for that start**, by an id of its own, before a worktree is
-  cut or a session made, and sends it as it then reads. Refused, or when nothing comes of the start,
-  the page says why and keeps the words, adding *The board may start it next* when it waits there.
+  cut or a session made, and sends it as it then reads. Refused, or with no session or agent coming
+  up, the page says why and keeps the words, adding *The board may start it next* when it is so.
   Once the agent names the conversation, that start's hold becomes the conversation's, then a note
   says the session took it up; handed on meanwhile, the issue stays so and neither is written. A
   start that comes to nothing gives it back, even after its window has gone: that frees only the
