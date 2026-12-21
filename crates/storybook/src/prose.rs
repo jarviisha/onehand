@@ -1,7 +1,10 @@
 //! Markdown samples, one of each kind of block, as onehand draws them.
 
-use crate::layout::{page_at_least, titled};
-use gpui::{AnyElement, App, IntoElement, ParentElement as _, Rems, Styled as _, div, rems};
+use crate::layout::{AROUND, SECTION_SIDES, page_at_least, titled};
+use gpui::{
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Rems, Styled as _,
+    div, rems,
+};
 use onehand_ui::{Layout as _, MarkdownStyle, markdown, meta_line};
 
 /// The samples' column.
@@ -53,7 +56,20 @@ fn sample(id: usize, text: &str, style: MarkdownStyle) -> AnyElement {
     let drawn = markdown(("prose", id), text.to_string())
         .style(style)
         .table_actions(|table, _, cx| under(table.rows, cx));
-    div().w(COLUMN_W).child(drawn).into_any_element()
+    div()
+        .debug_selector(move || format!("prose-{id}"))
+        .w(COLUMN_W)
+        .child(drawn)
+        .into_any_element()
+}
+
+/// The titles of the page's sections, in order: a sample's index is its own.
+#[cfg(test)]
+pub(crate) fn titles() -> impl Iterator<Item = &'static str> {
+    SAMPLES
+        .iter()
+        .map(|(title, _)| *title)
+        .chain(["Tables, as the chat sets them"])
 }
 
 /// Each sample in the default setting, then the tables in the chat's.
@@ -80,8 +96,10 @@ pub(crate) fn prose(cx: &App) -> AnyElement {
     page_at_least(
         "Markdown",
         "One sample of each kind of block, as the chat and the Workbench draw it",
-        COLUMN_W,
-        Some(rems(COLUMN_W.0 + crate::layout::AROUND.0)),
+        // The samples keep their column, so the page holds it and the
+        // section around it.
+        rems(COLUMN_W.0 + SECTION_SIDES.0),
+        Some(rems(COLUMN_W.0 + AROUND.0)),
         div().v_flex().gap_6().children(sections),
         cx,
     )
