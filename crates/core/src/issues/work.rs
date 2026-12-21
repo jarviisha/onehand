@@ -3,6 +3,7 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
+use super::standing::{Live, Standing};
 use super::{Hold, Holder};
 use crate::project::file::issues_file;
 use crate::task::work::{Held, Work};
@@ -55,15 +56,31 @@ pub enum Mark {
     Queued,
     /// Its task waits on a person, or ended where one should look.
     NeedsPerson,
+    /// The session holding it, at this standing, needs a person.
+    Session(Standing),
+}
+
+/// The mark on the row of an issue, `open` or closed: the session's holding
+/// it while that one needs a person, else its tasks' (`work`), if any.
+pub fn row_mark(open: bool, held: Held, work: Option<&OnIssue>) -> Option<Mark> {
+    match held {
+        Held::Session(Some(standing)) if open && standing.needs_person() => {
+            Some(Mark::Session(standing))
+        }
+        Held::Free | Held::Task { .. } | Held::Session(_) => work?.mark(open),
+    }
 }
 
 impl OnIssue {
     /// What holds the issue, from `hold` as its file keeps it: a task's hold
-    /// is at work while that task, in hand, is queued, running or waiting.
-    pub fn held(&self, hold: Option<&Hold>) -> Held {
+    /// is at work while that task, in hand, is queued, running or waiting,
+    /// and a session stands where `live` says.
+    pub fn held(&self, hold: Option<&Hold>, live: &Live) -> Held {
         match hold.map(|hold| &hold.by) {
             None => Held::Free,
-            Some(Holder::Starting { .. } | Holder::Session { .. }) => Held::Session,
+            Some(by @ (Holder::Starting { .. } | Holder::Session { .. })) => {
+                Held::Session(by.standing(live))
+            }
             Some(Holder::Task { task, .. }) => Held::Task {
                 at_work: (self.in_hand.as_ref())
                     .is_some_and(|worked| &worked.task == task && worked.work.active()),

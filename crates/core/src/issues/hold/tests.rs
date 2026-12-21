@@ -1,5 +1,6 @@
 use super::*;
 use crate::issues::drive::{write_blocking, Applied, Change};
+use crate::issues::standing::Standing;
 use crate::issues::{ClosedAs, Draft, OpenAs, State};
 
 const AT_WORK: &str = "It is at work: Stop it first";
@@ -778,4 +779,76 @@ fn a_start_on_an_issue_gone_is_stale() {
     let mut none = Issues::default();
     assert_eq!(name(&mut none, "a", "c1"), Ok(Applied::Stale(1)));
     assert_eq!(give_back_start(&mut none, "a"), Ok(Applied::Stale(1)));
+}
+
+fn finish(issues: &mut Issues, standing: Standing) -> Result<Applied, String> {
+    Change::FinishBySession {
+        number: 1,
+        conversation: "c1".into(),
+        standing,
+    }
+    .apply(issues, 9)
+}
+
+fn held_by(by: Holder) -> Issues {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    take(&mut issues, by, 2).unwrap();
+    issues
+}
+
+fn conversation(id: &str) -> Holder {
+    Holder::Session {
+        conversation: Some(id.into()),
+    }
+}
+
+#[test]
+fn finishing_a_sessions_work_leaves_the_issue_in_review_and_free() {
+    for standing in [Standing::Stopped, Standing::Failed, Standing::Closed] {
+        let mut issues = held_by(conversation("c1"));
+        let notes = issues.get(1).unwrap().notes.len();
+        assert_eq!(finish(&mut issues, standing), Ok(Applied::Named(1)));
+        let issue = issues.get(1).unwrap();
+        assert_eq!(issue.state(), State::Open(OpenAs::InReview));
+        assert_eq!(issue.held(), None);
+        assert_eq!(issue.notes.len(), notes + 1);
+        let note = issue.notes.last().unwrap();
+        assert_eq!(note.text, "Work finished by its session");
+        assert_eq!(note.session.as_deref(), Some("c1"));
+    }
+}
+
+#[test]
+fn finishing_refuses_while_the_session_works() {
+    for standing in [Standing::Starting, Standing::Waiting, Standing::Working] {
+        let mut issues = held_by(conversation("c1"));
+        let before = issues.clone();
+        assert_eq!(
+            finish(&mut issues, standing),
+            Err("Its session is still working".into())
+        );
+        assert_eq!(issues, before);
+    }
+}
+
+#[test]
+fn finishing_after_the_issue_moved_on_is_stale() {
+    let mut free = held_by(conversation("c1"));
+    release(&mut free, None, false).unwrap();
+    let mut closed = held_by(conversation("c1"));
+    closed
+        .set_state(1, State::Closed(ClosedAs::Done), false, 3)
+        .unwrap();
+    for moved in [
+        free,
+        closed,
+        held_by(conversation("c2")),
+        held_by(task("t1", "r1")),
+    ] {
+        for standing in [Standing::Stopped, Standing::Working] {
+            let mut issues = moved.clone();
+            assert_eq!(finish(&mut issues, standing), Ok(Applied::Stale(1)));
+            assert_eq!(issues, moved);
+        }
+    }
 }

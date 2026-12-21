@@ -30,6 +30,7 @@ mod holds;
 mod hosts;
 mod instance;
 mod keymap;
+mod live_sessions;
 mod offload;
 mod page_parts;
 mod palette;

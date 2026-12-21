@@ -249,14 +249,19 @@ impl Shell {
 
     /// Close session `uid` and its agent, no question asked.
     ///
-    /// No toast: the row leaving the rail and the pane moving to whatever is
-    /// left say it, where removing a project has to announce itself because
-    /// most of what it destroys was never on screen.
+    /// No toast but for an issue it still holds: the row leaving the rail and
+    /// the pane moving to whatever is left say the rest, where removing a
+    /// project has to announce itself because most of what it destroys was
+    /// never on screen.
     pub(crate) fn end_session(&mut self, uid: u64, window: &mut Window, cx: &mut Context<Self>) {
         // A worker on screen closing gives the pane back to its lead rather
         // than to its worktree, emptied.
+        let conversation = (self.session_entity(uid, cx))
+            .and_then(|session| Some(session.read(cx).chat().conversation_key()?.to_string()));
+        let left = self.leaving(uid, conversation, cx);
         let fx = self.window.workspace.end(uid, crate::control::lead_of(uid));
         self.carry_workspace(fx, window, cx);
+        self.say_still_held(left, super::still_held::Left::Closed, window, cx);
     }
 
     /// Move `uid` to the front of its root's recency list.

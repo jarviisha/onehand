@@ -221,6 +221,13 @@ minor bump may break any of them.
   and offers *Retry with current text*: a new run from the first step on what it reads now.
 - Two sessions can no longer start on one issue, and an issue whose session was cut off while
   starting is free again after a restart. An issue handed on while its session starts stays so.
+- An issue a session holds says how that session goes, in whichever window it is: starting, working,
+  needing you, failed, stopped or closed, with *Open session* or *Resume session*, and its row rings
+  the bell while the session needs you. *Finish work*, in its `⋯`, puts the issue *In review* and
+  frees it in one press, refused while the session works. The session's header names the issue it
+  holds and opens it. Closing the session, or starting a new conversation in it, says the issue is
+  still held, with *Show issue*. A session that only worked an issue earlier no longer stands on it:
+  it stays in *Activity*.
 
 ### Hosts
 

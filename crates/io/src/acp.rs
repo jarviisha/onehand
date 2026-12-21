@@ -29,6 +29,7 @@ use onehand_core::workspace::HostName;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Instant;
 
@@ -51,7 +52,7 @@ pub trait Pass {
 }
 
 pub struct AcpRuntime<P> {
-    rt: tokio::runtime::Runtime,
+    rt: Arc<tokio::runtime::Runtime>,
     /// Mints the pass each agent started here is given.
     mint: fn() -> P,
     /// At most one adapter started ahead of the session that will use it. See
@@ -100,14 +101,21 @@ fn nameless(spec: &AgentSpec) -> AgentSpec {
 impl<P: Pass> AcpRuntime<P> {
     /// A runtime whose agents are each given a pass from `mint`.
     pub fn new(mint: fn() -> P) -> std::io::Result<Self> {
-        Ok(Self {
-            rt: tokio::runtime::Builder::new_multi_thread()
-                .enable_all()
-                .thread_name("onehand-acp")
-                .build()?,
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name("onehand-acp")
+            .build()?;
+        Ok(Self::on(Arc::new(rt), mint))
+    }
+
+    /// [`Self::new`], on a runtime others run on too: a test process makes
+    /// hundreds of these, and each runtime of its own holds four files open.
+    pub fn on(rt: Arc<tokio::runtime::Runtime>, mint: fn() -> P) -> Self {
+        Self {
+            rt,
             mint,
             warm: RefCell::new(None),
-        })
+        }
     }
 
     /// Start `spec` against `cwd` now, and park it for the session that has not

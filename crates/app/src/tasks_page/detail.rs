@@ -569,6 +569,8 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
         | Act::StartTask
         | Act::HandOn
         | Act::OpenWorkingSession
+        | Act::ResumeSession
+        | Act::FinishWork
         | Act::Edit
         | Act::OpenSession
         | Act::AnswerInSession

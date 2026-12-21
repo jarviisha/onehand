@@ -79,6 +79,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   go, so what that work reports later is stale; *In progress* or *In review* keep it. *Hand on* lets
   the hold go alone, noted *Handed on from <what>*. Both are refused while the holding task is
   queued, running or waiting (*It is at work: Stop it first*); a session's hold is never at work.
+- **A session's hold says where that session stands**, in whichever window it is: starting, working,
+  needing a person, failed, stopped or closed. *Finish work* moves the issue to *In review* and lets
+  the hold go in one write; it refuses while the session works or waits (*Its session is still
+  working*), and is stale once other work holds the issue. Closing the session keeps the hold, said
+  in a notice with *Show issue*.
 - **A run's end reports to its issue**, for every task naming one: done lets it go, *In progress*
   moving to *In review*; taken over passes it to that session's conversation; any other end keeps it
   held. Each leaves a note (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a

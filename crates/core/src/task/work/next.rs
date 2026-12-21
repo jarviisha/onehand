@@ -4,6 +4,7 @@
 
 use super::{Act, Around, Held, PrSeen, Stand, Work};
 use crate::connector::PrState;
+use crate::issues::standing::Standing;
 use crate::workflow::Failure;
 
 /// What an issue waits on, and what to do about it.
@@ -34,39 +35,20 @@ impl Next {
 /// issue, which no task works: a session on it, and what is done to the
 /// issue itself.
 ///
-/// A *Work here* session on the issue is offered to be shown whatever its
-/// task is doing; with none, one is offered to be started unless a task is
-/// at work on the issue, which would put two agents on one checkout. With a
-/// task in hand these follow its own acts, its primary staying the primary.
-///
-/// What holds the issue decides the rest. Free and open, *Start task…*
-/// stands beside *Work here*. Held, neither is offered, since either would
-/// be refused; *Hand on* is, refusing while the holding task is at work,
-/// with *Stop* at hand. A session holding it is said, and shown when known.
+/// What holds the issue decides the rest. Free and open, *Work here* and
+/// *Start task…* are offered, after a task's own acts, its primary staying
+/// the primary. Held, neither is, since either would be refused; *Hand on*
+/// is, refusing while the holding task is at work, with *Stop* at hand. Held
+/// by a session, where that session stands is said, with the way to it and
+/// *Finish work*, which refuses while it works.
 ///
 /// **The issue's state never hides what an active run needs.**
 pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     let mut next = match (around.held, work) {
-        (Held::Session, _) => {
-            let mut next = row(Some("A session holds it".into()), None, &[]);
-            if around.session {
-                next.secondary.push(Act::OpenWorkingSession);
-            }
-            next
-        }
-        (Held::Free | Held::Task { .. }, None) => {
-            let mut next = row(None, None, &[]);
-            match (around.session, around.held) {
-                (true, _) => next.secondary.push(Act::OpenWorkingSession),
-                (false, Held::Free) => next.secondary.push(Act::WorkHere),
-                (false, Held::Task { .. } | Held::Session) => {}
-            }
-            // A closed issue is not worked; marking its state opens it again.
-            if !around.open {
-                next.secondary.clear();
-            }
-            next
-        }
+        (Held::Session(standing), _) => by_session(standing, around.open),
+        // A closed issue is not worked; marking its state opens it again.
+        (Held::Free, None) if around.open => row(None, None, &[Act::WorkHere]),
+        (Held::Free | Held::Task { .. }, None) => row(None, None, &[]),
         (Held::Free | Held::Task { .. }, Some(work)) => with_work(work, around),
     };
     // The issue reads otherwise than the text its holding task started
@@ -90,9 +72,31 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             }
             next.secondary.push(Act::HandOn);
         }
-        Held::Session => next.secondary.push(Act::HandOn),
+        Held::Session(_) => next.secondary.push(Act::HandOn),
     }
     next.secondary.push(Act::Edit);
+    next
+}
+
+/// What an issue a session holds says and offers, by where that session
+/// stands. One on its way has nothing to show or finish yet, and one that
+/// names no conversation nothing to open.
+fn by_session(standing: Option<Standing>, open: bool) -> Next {
+    let Some(standing) = standing else {
+        return row(Some("A session holds it".into()), None, &[]);
+    };
+    let way = match standing {
+        Standing::Starting => None,
+        Standing::Failed | Standing::Waiting | Standing::Working | Standing::Stopped => {
+            Some(Act::OpenWorkingSession)
+        }
+        Standing::Closed => Some(Act::ResumeSession),
+    };
+    let mut next = row(Some(standing.said().into()), None, way.as_slice());
+    if open && way.is_some() {
+        next.secondary.push(Act::FinishWork);
+        next.refusal = standing.unfinished().map(|why| (Act::FinishWork, why));
+    }
     next
 }
 
@@ -119,10 +123,9 @@ fn with_work(work: &Work, around: Around<'_>) -> Next {
             }
         }
     }
-    match (around.session, work.active(), around.held) {
-        (true, _, _) => next.secondary.push(Act::OpenWorkingSession),
-        (false, false, Held::Free) => next.secondary.push(Act::WorkHere),
-        (false, true, _) | (false, false, Held::Task { .. } | Held::Session) => {}
+    // Never a second agent beside a task at work.
+    if !work.active() && around.held == Held::Free {
+        next.secondary.push(Act::WorkHere);
     }
     next
 }

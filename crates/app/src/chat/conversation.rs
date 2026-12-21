@@ -150,6 +150,11 @@ impl Conversation {
         }
     }
 
+    /// The session whose agent is up, on screen or held out of sight.
+    pub fn up(&self) -> Option<&Entity<ChatSession>> {
+        self.session().or_else(|| self.held())
+    }
+
     /// The past conversations to choose from, while that is what is showing.
     pub fn choices(&self) -> Option<&[ConvMeta]> {
         match &self.phase {

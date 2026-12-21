@@ -56,6 +56,9 @@ pub(crate) fn register(
             crate::control::window_closed(shell.session_uids(), cx)
         })
         .detach();
+        let id = alive.entity_id();
+        cx.observe_release(&alive, move |_, cx| crate::live_sessions::forget(id, cx))
+            .detach();
     }
     cx.default_global::<Windows>().0.push(OpenWindow {
         storage_dir,
@@ -76,6 +79,7 @@ pub(crate) fn forget(closed: WindowId, cx: &mut App) {
     if let Some(shell) = shell {
         let uids = shell.read(cx).session_uids();
         crate::control::window_closed(uids, cx);
+        crate::live_sessions::forget(shell.entity_id(), cx);
     }
     cx.default_global::<Windows>()
         .0

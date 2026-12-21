@@ -185,10 +185,9 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   time.
 - **Settings says a column's gone workflow in muted ink**, not the board's warning ink.
 - **A refused quiet button on a board row reads close to plain words.**
-- **An issue *In review* reads *Done* at the next sync, not at the merge**; syncs run only while
-  an Issues view is on the file.
-- **A session holding an issue says nothing of its progress**, and its header does not lead back
-  to the issue.
+- **An issue *In review* reads *Done* at the next sync, not at the merge**; syncs run when the
+  file is first read, then only while an Issues view is on it.
+- **A turn begun just after *Finish work* is pressed** leaves an agent at work on a free issue.
 - **A failing forge probe at a board's read reads as no forge**, so an issue entering Done is
   closed rather than held at *In review*.
 - **A *Hand on* written in the one frame between a refused renewal's take and re-take is

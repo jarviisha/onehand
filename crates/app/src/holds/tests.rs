@@ -50,7 +50,11 @@ pub(crate) fn project(
     let root = dir.join("project");
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
-    let project = Project::new(ProjectId::mint(mint), None, root.clone());
+    // Tests run side by side and keep their projects in one store: two on
+    // one number would share an issues file.
+    static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let project = Project::new(ProjectId::mint(mint * 1_000_000 + made), None, root.clone());
     let id = project.id.clone();
     let file = onehand_core::project::file::issues_file(&id);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -76,6 +80,39 @@ pub(crate) fn other() -> Holder {
         task: "other".into(),
         run: "r0".into(),
     }
+}
+
+/// The conversation the rig's agent names, as a holder.
+pub(crate) fn by_s1() -> Option<Holder> {
+    Some(Holder::Session {
+        conversation: Some("s1".into()),
+    })
+}
+
+/// A session on conversation `s1` on screen, in project `mint`, whose issue
+/// 4 `by` holds: the shell, the session, its project's folder and its issues
+/// file.
+pub(crate) fn session_on(
+    mint: u64,
+    by: Option<Holder>,
+    cx: &mut TestAppContext,
+) -> (
+    gpui::Entity<crate::shell::Shell>,
+    u64,
+    PathBuf,
+    PathBuf,
+    &mut VisualTestContext,
+) {
+    use crate::shell::rig::{nowhere, shown_session};
+    let dir = folder(&format!("session-on-{mint}"));
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    let (_, root, file) = project(mint, &dir, by, handle, &shell, cx);
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let (uid, events, requests) = shown_session(&shell, root.clone(), nowhere(), cx);
+    // Kept up for as long as the test runs: dropped, the agent is lost.
+    std::mem::forget((events, requests));
+    (shell, uid, root, file, cx)
 }
 
 /// Take issue 4 of `project` for `by`, and answer what the take came to.

@@ -210,6 +210,7 @@ fn an_issue_is_marked_by_its_work_and_a_closed_one_only_while_it_works() {
 
 #[test]
 fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
+    use crate::issues::standing::{Live, Standing};
     use crate::issues::Hold;
     use crate::task::work::Held;
     let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
@@ -230,16 +231,32 @@ fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
         .unwrap()
     };
     let (t10, t30) = (task("t10"), task("t30"));
-    assert_eq!(on(&t10).held(Some(&t10)), Held::Task { at_work: true });
-    assert_eq!(on(&t30).held(Some(&t30)), Held::Task { at_work: false });
+    let live = Live::default();
+    assert_eq!(
+        on(&t10).held(Some(&t10), &live),
+        Held::Task { at_work: true }
+    );
+    assert_eq!(
+        on(&t30).held(Some(&t30), &live),
+        Held::Task { at_work: false }
+    );
     // A hold naming a task no longer kept is not at work, whatever is in hand.
     let gone = task("gone");
-    assert_eq!(on(&gone).held(Some(&gone)), Held::Task { at_work: false });
+    assert_eq!(
+        on(&gone).held(Some(&gone), &live),
+        Held::Task { at_work: false }
+    );
     let session = hold(Holder::Session { conversation: None });
-    assert_eq!(on(&session).held(Some(&session)), Held::Session);
+    assert_eq!(
+        on(&session).held(Some(&session), &live),
+        Held::Session(None)
+    );
     let starting = hold(Holder::Starting { start: "a".into() });
-    assert_eq!(on(&starting).held(Some(&starting)), Held::Session);
-    assert_eq!(on(&t10).held(None), Held::Free);
+    assert_eq!(
+        on(&starting).held(Some(&starting), &live),
+        Held::Session(Some(Standing::Starting))
+    );
+    assert_eq!(on(&t10).held(None, &live), Held::Free);
 }
 
 #[test]

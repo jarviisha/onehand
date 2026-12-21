@@ -5,8 +5,10 @@ use super::super::IssuesView;
 use super::super::detail::work::work_mark;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, ClickEvent, Context, IntoElement};
+use onehand_core::issues::standing::Standing;
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{self, LocalIssue};
+use onehand_core::task::work::Held;
 use onehand_ui::PartInk;
 
 /// What a row says of an issue that changed since the task holding it
@@ -17,9 +19,10 @@ const CHANGED: &str = "changed";
 impl IssuesView {
     /// One issue: its title, up to two lines of it, over a muted line saying
     /// how it is named, its first label and how many more, and when it last
-    /// changed, and a mark while a task works it or waits on a person, from
-    /// `work`; and, in the warning ink, that it changed since the task
-    /// holding it started.
+    /// changed, and that a session works it; a mark while a task works it or
+    /// waits on a person, from `work`, or the session holding it waits on
+    /// one; and, in the warning ink, that it changed since the task holding
+    /// it started.
     /// While the list chooses, `choice` says whether it is chosen and, on an
     /// open issue, what keeps it from being; a press then chooses it.
     pub(super) fn row(
@@ -34,8 +37,8 @@ impl IssuesView {
         let number = issue.number();
         let muted = onehand_ui::row_muted(selected, cx);
         let conflicted = issue.link().is_some_and(|l| l.conflict.is_some());
-        let working = issue.working_in(&self.live).is_some();
-        let mark = work.and_then(|work| work.mark(issue.open()));
+        let (held, mark) = self.held_and_mark(issue, work);
+        let working = held == Held::Session(Some(Standing::Working));
         let changed = issue.open()
             && work.is_some_and(|work| {
                 work.changed_since_started(issue.held(), issue.title(), issue.body())

@@ -269,8 +269,8 @@ fn handle(view: &Entity<IssuesView>, request: &Request<'_>, cx: &mut App) -> boo
             view.update(cx, |view, cx| view.page_shown(cx));
             true
         }
-        Request::LiveConversations(ids) => {
-            view.update(cx, |view, cx| view.set_live(ids, cx));
+        Request::LiveSessions(live) => {
+            view.update(cx, |view, cx| view.set_live(live, cx));
             true
         }
         Request::ShowIssue(number) => {
