@@ -553,6 +553,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A workflow's run stops at a step, saying why, when its agent stays looser than the step's
+  *Permissions*, instead of prompting it at *Bypass* with nobody watching.
 - *New conversation* and `/clear` start at the project's own *Permissions* default instead of always
   at *Manual*. A worker's still starts at *Manual*.
 - *Permissions* no longer says a level the agent is not held at. Until the agent takes a lower

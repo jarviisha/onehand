@@ -331,11 +331,17 @@ impl Chat {
     /// this session is set to a lower one: a lowering it has not taken yet or
     /// refused, or a mode it went to by itself.
     pub fn looser(&self) -> Option<Permissions> {
+        self.looser_than(self.permissions)
+    }
+
+    /// The level the agent is in, by the mode it last confirmed, where that
+    /// is looser than `level`.
+    pub fn looser_than(&self, level: Permissions) -> Option<Permissions> {
         self.tx.as_ref()?;
         let mode = self.confirmed.get(super::MODE_SELECTOR)?;
         self.native?
             .level_of(mode)
-            .filter(|at| at.rank() > self.permissions.rank())
+            .filter(|at| at.rank() > level.rank())
     }
 
     /// The level in a word or two, as its chip shows it: never one the agent
