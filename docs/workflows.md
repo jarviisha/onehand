@@ -345,9 +345,11 @@ through the link that joins it with its session. The rules a contributor meets:
   background work its turns started**; work from before the run is left alone, and so is
   everything when the run was taken over or its session went.
 - **The level.** A prompt asked for before the adapter is up waits for it. Each visit puts the
-  step's level and plan, else the run's, else *Manual*, in force first; a level never fails the run
-  (the agent falls back to its Manual mode, onehand answering cards at the level), and the prompt
-  waits for the agent to answer the mode it sends. A raw mode the setup names is put in force before the first prompt; an agent that does not offer or refuses it
+  step's level and plan, else the run's, else *Manual*, in force first, and the prompt
+  waits for the agent to answer the mode it sends. An agent without the level's mode, or refusing
+  it, falls back to its Manual mode, onehand answering cards at the level. One that stays looser
+  than the level fails the run at that step, before its prompt: *the agent did not take permissions
+  Manual: it is still at Bypass*. A raw mode the setup names is put in force before the first prompt; an agent that does not offer or refuses it
   fails the run on its mode. A run resumed into a wait (approval,
   status checks, room) is put in its mode as soon as its session is up, not at its next prompt, so
   a person working there meanwhile meets the run's mode. Then the mode and every option value in
@@ -367,7 +369,7 @@ through the link that joins it with its session. The rules a contributor meets:
 - **Every visit to an agent step starts with its settings in force**: the step's own over the run's
   starting ones, picked one at a time before the first prompt (the level, a raw mode, then `model`,
   then the rest by id), each answered before the next is planned, since an answer can change what the agent
-  offers. **A setting the step names that the agent does not offer**, or any pick refused, fails
+  offers. **A setting the step names that the agent does not offer**, or any pick refused but a level's, fails
   the run at that step as a configuration failure naming the setting and the agent's reason. One
   only taken from the starting settings is left as the agent has it when no longer offered, so a
   step changing only the model is not failed on an effort the new model lacks. An offer carried in

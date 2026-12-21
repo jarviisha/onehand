@@ -553,6 +553,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A workflow's run stops at a step, saying why, when its agent stays looser than the step's
+  *Permissions*, instead of prompting it at *Bypass* with nobody watching.
 - *Permissions* no longer says a level the agent is not held at. Until the agent takes a lower
   level the chip says *Lowering…*, and *Agent at Bypass* if it refused; picking the level again
   asks again. An agent that loosens its own mode no longer raises the session's level.

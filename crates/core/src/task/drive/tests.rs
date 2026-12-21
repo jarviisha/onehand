@@ -2763,6 +2763,61 @@ fn a_visit_waits_for_a_mode_refused_before() {
     assert!(!rig.submitted());
 }
 
+/// The agent refuses the mode last sent for the level, and the run hears.
+fn mode_refused(rig: &mut Rig) -> Vec<Effect> {
+    rig.chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "not now".into(),
+    });
+    let mut fx = rig.on(Input::PickRefused("not now".into()));
+    fx.extend(rig.on(Input::PicksAnswered));
+    fx
+}
+
+/// An agent that stays looser than the step's level fails the run there, no
+/// prompt sent.
+#[test]
+fn a_run_stops_on_an_agent_that_stays_looser_than_its_level() {
+    let mut rig = start_at(
+        Some(crate::chat::Permissions::Manual),
+        gone_to("bypassPermissions"),
+    );
+    let fx = mode_refused(&mut rig);
+    assert_eq!(
+        failed(&fx),
+        Some("the agent did not take permissions Manual: it is still at Bypass"),
+        "{fx:?}"
+    );
+    assert!(!rig.submitted());
+}
+
+/// A level's mode refused is not the end while the asking mode is taken in
+/// its place; that one refused too is.
+#[test]
+fn a_run_goes_on_in_the_asking_mode_and_stops_without_it() {
+    let refused_once = || {
+        let mut rig = start_at(
+            Some(crate::chat::Permissions::AllowEdits),
+            gone_to("bypassPermissions"),
+        );
+        let fx = mode_refused(&mut rig);
+        assert!(failed(&fx).is_none(), "{fx:?}");
+        assert!(!rig.submitted(), "the asking mode is still out");
+        rig
+    };
+    let mut taken = refused_once();
+    taken.chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    let fx = taken.on(Input::PicksAnswered);
+    assert!(failed(&fx).is_none() && taken.submitted(), "{fx:?}");
+    let mut stayed = refused_once();
+    let fx = mode_refused(&mut stayed);
+    assert!(failed(&fx).is_some_and(|why| why.contains("still at Bypass")));
+    assert!(!stayed.submitted());
+}
+
 /// A run whose setup asks for `permissions`, in a session under a board's
 /// `cap`.
 fn under_cap(
