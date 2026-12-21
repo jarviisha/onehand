@@ -22,6 +22,7 @@ use std::sync::Mutex;
 pub mod drive;
 mod hold;
 pub mod link;
+pub mod prompt;
 pub mod standing;
 mod state;
 pub mod sync;
