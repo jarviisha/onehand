@@ -143,14 +143,27 @@ impl Permissions {
     }
 }
 
-/// Folders whose files decide what runs or what an agent may do: git's
-/// hooks and settings, and the agents' own settings. Work in one is never
-/// allowed by a level that allows edits.
-const GUARDED: [&str; 4] = [".git", ".claude", ".codex", ".gemini"];
+/// What decides what runs or what an agent may do: git's hooks and
+/// settings, the agents' own, the servers they start, and an editor's tasks.
+/// Work there is never allowed by a level that allows edits. Names, whatever
+/// their case, since a disk may not tell cases apart.
+const GUARDED: [&str; 8] = [
+    ".git",
+    ".claude",
+    ".codex",
+    ".gemini",
+    ".copilot",
+    ".mcp.json",
+    ".husky",
+    ".vscode",
+];
+
+/// A guarded folder inside one that is not: its parent's name, then its own.
+const GUARDED_IN: [(&str, &str); 1] = [(".github", "hooks")];
 
 /// Whether `paths` are all work a level that allows edits may allow: named,
 /// absolute, inside `root` with no step out of it, and in none of the
-/// guarded folders. Nothing named is nothing allowed.
+/// guarded places. Nothing named is nothing allowed.
 fn inside(paths: &[std::path::PathBuf], root: &Path) -> bool {
     // Where the folder really is, links resolved: a path spelled inside it
     // through a link that leads out lands out of it.
@@ -166,15 +179,22 @@ fn inside(paths: &[std::path::PathBuf], root: &Path) -> bool {
 }
 
 /// Whether `path` is under `root` with no step out of it and in none of the
-/// guarded folders, as it is spelled.
+/// guarded places, as it is spelled.
 fn within(path: &Path, root: &Path) -> bool {
     let Ok(rest) = path.strip_prefix(root) else {
         return false;
     };
+    let mut parent: Option<&std::ffi::OsStr> = None;
     rest.components().all(|part| match part {
-        Component::Normal(name) => !GUARDED
-            .iter()
-            .any(|guarded| name == std::ffi::OsStr::new(guarded)),
+        Component::Normal(name) => {
+            let guarded = GUARDED.iter().any(|g| name.eq_ignore_ascii_case(g))
+                || GUARDED_IN.iter().any(|(outer, inner)| {
+                    name.eq_ignore_ascii_case(inner)
+                        && parent.is_some_and(|parent| parent.eq_ignore_ascii_case(outer))
+                });
+            parent = Some(name);
+            !guarded
+        }
         Component::CurDir => true,
         Component::ParentDir | Component::RootDir | Component::Prefix(_) => false,
     })
@@ -349,6 +369,26 @@ impl Chat {
         self.native?
             .level_of(mode)
             .filter(|at| at.rank() > level.rank())
+    }
+
+    /// Why the agent is not held at `level`, asked for and answered: it
+    /// stayed looser.
+    pub fn not_taken(&self, level: Permissions) -> Option<String> {
+        let at = self.looser_than(level)?;
+        Some(format!(
+            "the agent did not take permissions {}: it is still at {}",
+            level.label(),
+            at.label()
+        ))
+    }
+
+    /// The level set and, where the agent is looser, what its chip says of
+    /// it: for whoever has no chip to read.
+    pub fn level_in_full(&self) -> String {
+        match self.looser() {
+            Some(_) => format!("{} · {}", self.permissions.label(), self.level_said()),
+            None => self.level_said(),
+        }
     }
 
     /// The level in a word or two, as its chip shows it: never one the agent

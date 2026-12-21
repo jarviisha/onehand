@@ -362,3 +362,31 @@ fn a_waiting_permission_is_announced_with_its_buttons() {
     let lost = announcement(&drive, 1, Away::LinkLost);
     assert!(lost.detail.is_none() && lost.buttons.is_empty());
 }
+
+/// The list from afar says an agent looser than its level, as the chip does.
+#[test]
+fn options_say_an_agent_looser_than_its_level() {
+    use crate::acp::Mode;
+    let (mut session, _rx) = connected();
+    session.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    feed(
+        &mut session,
+        AcpEvent::Modes {
+            current: Some("default".into()),
+            available: vec![Mode {
+                id: "default".into(),
+                name: "Default".into(),
+            }],
+        },
+    );
+    assert!(options(&session, 1).0.contains("Permissions · Manual\n"));
+    feed(
+        &mut session,
+        AcpEvent::ModeChanged("bypassPermissions".into()),
+    );
+    let (text, _) = options(&session, 1);
+    assert!(
+        text.contains("Permissions · Manual · Agent at Bypass\n"),
+        "{text}"
+    );
+}

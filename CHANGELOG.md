@@ -219,6 +219,8 @@ minor bump may break any of them.
   oldest first, as team places free, after runs coming back and before new starts.
 - An issue whose text changed since the task holding it started says so on its facts line and row,
   and offers *Retry with current text*: a new run from the first step on what it reads now.
+- Two sessions can no longer start on one issue, and an issue whose session was cut off while
+  starting is free again after a restart. An issue handed on while its session starts stays so.
 
 ### Hosts
 
@@ -554,6 +556,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A lead's worker no longer works past its level: an agent that stays looser refuses the open or the
+  turn, saying where it is. Telegram's `/options` and a lead's answers say *Agent at Bypass* too.
 - A workflow's run stops at a step, saying why, when its agent stays looser than the step's
   *Permissions*, instead of prompting it at *Bypass* with nobody watching.
 - *New conversation* and `/clear` start at the project's own *Permissions* default instead of always
@@ -564,6 +568,8 @@ minor bump may break any of them.
 - Shift-Tab no longer steps onto *Bypass*, which allowed whatever was waiting on the way back to
   *Manual*. *Bypass* is picked from the list.
 - *Allow edits* never answers a permission with *Always allow*; one offering nothing narrower waits.
+- *Allow edits* also waits for you on `.mcp.json`, `.copilot`, `.husky`, `.vscode` and
+  `.github/hooks`, whose files decide what runs.
 - Two tasks started in the same instant no longer share an id, and so a hold.
 - A wide table in an issue, a Markdown document or an answer waiting for approval scrolls sideways,
   as one in a conversation does, instead of losing its last columns. A scrollbar along the table's

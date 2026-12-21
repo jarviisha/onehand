@@ -525,6 +525,7 @@ impl Chat {
                         self.permissions.label()
                     ));
                 }
+                return Some(format!("{} → {}", selector.name, self.level_in_full()));
             }
             PLAN_SELECTOR => self.set_plan(picked.value == "on"),
             _ if self.option_held(group, &picked.value).is_some() => {

@@ -81,13 +81,15 @@ fn an_issue_held_by_a_task_starts_nothing(cx: &mut TestAppContext) {
 }
 
 /// Issue 4 of project `mint`, free, worked here with `agents` configured:
-/// the window's shell, the issues file and the test's folder.
+/// the window's shell, the project's folder, the issues file and the test's
+/// folder.
 fn taken_here(
     mint: u64,
     agents: Vec<onehand_core::config::AgentSpec>,
     cx: &mut TestAppContext,
 ) -> (
     gpui::Entity<super::Shell>,
+    std::path::PathBuf,
     std::path::PathBuf,
     std::path::PathBuf,
     &mut VisualTestContext,
@@ -104,7 +106,16 @@ fn taken_here(
             shell.work_issue_here(&root, 4, "work it", window, cx)
         })
     });
-    (shell, file, dir, cx)
+    (shell, root, file, dir, cx)
+}
+
+/// The start holding issue 4 of `file`, if one does.
+fn starting(file: &Path) -> Option<String> {
+    use onehand_core::issues::Holder;
+    match crate::holds::tests::holder(file)? {
+        Holder::Starting { start } => Some(start),
+        Holder::Task { .. } | Holder::Session { .. } => None,
+    }
 }
 
 /// Whether issue 4 of `file` was taken by a session at some point.
@@ -119,7 +130,7 @@ fn was_taken(file: &Path) -> bool {
 #[gpui::test]
 fn an_issue_taken_with_no_session_to_hold_it_is_given_back(cx: &mut TestAppContext) {
     use crate::holds::tests::{holder, until};
-    let (shell, file, dir, cx) = taken_here(78, Vec::new(), cx);
+    let (shell, _, file, dir, cx) = taken_here(78, Vec::new(), cx);
     until(cx, |_| was_taken(&file) && holder(&file).is_none());
     let sessions = cx.update(|_, cx| {
         let roots = &shell.read(cx).window.workspace.roots;
@@ -134,11 +145,9 @@ fn an_issue_taken_with_no_session_to_hold_it_is_given_back(cx: &mut TestAppConte
 #[gpui::test]
 fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppContext) {
     use crate::holds::tests::{holder, until};
-    use onehand_core::issues::Holder;
     let agent = crate::shell::rig::nowhere();
-    let (shell, file, dir, cx) = taken_here(79, vec![agent], cx);
-    let unnamed = Holder::Session { conversation: None };
-    until(cx, |_| holder(&file) == Some(unnamed.clone()));
+    let (shell, _, file, dir, cx) = taken_here(79, vec![agent], cx);
+    until(cx, |_| starting(&file).is_some());
     let uid = cx.update(|_, cx| {
         let roots = &shell.read(cx).window.workspace.roots;
         roots
@@ -158,15 +167,39 @@ fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppCon
 #[gpui::test]
 fn a_window_closed_before_its_session_was_named_gives_the_issue_back(cx: &mut TestAppContext) {
     use crate::holds::tests::{holder, until};
-    use onehand_core::issues::Holder;
     let agent = crate::shell::rig::nowhere();
-    let (shell, file, dir, cx) = taken_here(80, vec![agent], cx);
-    let unnamed = Holder::Session { conversation: None };
-    until(cx, |_| holder(&file) == Some(unnamed.clone()));
+    let (shell, _, file, dir, cx) = taken_here(80, vec![agent], cx);
+    until(cx, |_| starting(&file).is_some());
     cx.update(|window, _| window.remove_window());
     drop(shell);
     // An update of the app's own, so what was let go is released.
     cx.cx.update(|_| {});
     until(cx, |_| holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Pressed again while the first session's agent has not named its
+/// conversation: refused with who works it, and no second session.
+#[gpui::test]
+fn a_second_press_before_the_agent_is_named_starts_nothing(cx: &mut TestAppContext) {
+    use crate::holds::tests::until;
+    let agent = crate::shell::rig::nowhere();
+    let (shell, root, file, dir, cx) = taken_here(918_003, vec![agent], cx);
+    until(cx, |_| starting(&file).is_some());
+    cx.run_until_parked();
+    let first = starting(&file);
+    let before = standing(&shell, cx).0;
+    said(&shell, cx);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.work_issue_here(&root, 4, "work it", window, cx)
+        })
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| !shell.read(cx).refused.is_empty())
+    });
+    assert_eq!(said(&shell, cx), ["#4 is being worked by a session"]);
+    assert_eq!((before, standing(&shell, cx).0), (1, 1));
+    assert_eq!(starting(&file), first, "the first still holds it");
     let _ = std::fs::remove_dir_all(dir);
 }

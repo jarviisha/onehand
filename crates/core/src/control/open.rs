@@ -6,7 +6,7 @@
 //! before the next. An agent that refuses one puts its old value back, so
 //! "every pick answered" is not enough: the open is ready only when what is
 //! in force is what was wanted, and refused otherwise. A worker never runs
-//! silently on another model.
+//! silently on another model, nor looser than its level.
 
 use crate::acp::Role;
 use crate::chat::model::Link;
@@ -27,8 +27,10 @@ pub enum Step {
 }
 
 /// The next step of an open wanting `level` (without plan) and `model` on
-/// `chat`, the groups in `picked` already sent. A level is never refused:
-/// the chat falls back where the agent lacks its mode.
+/// `chat`, the groups in `picked` already sent; no `level` wants the session's
+/// own, picked again where the agent went looser. An agent without the
+/// level's mode falls back to the one that asks; one that stays looser than
+/// the level is refused.
 pub fn step(
     chat: &Chat,
     level: Option<Permissions>,
@@ -43,9 +45,14 @@ pub fn step(
     if chat.picks_waiting() {
         return Step::Wait;
     }
+    let looser = chat.looser().is_some();
+    let (level, plan) = match level {
+        Some(level) => (Some(level), false),
+        None => (looser.then(|| chat.permissions()), chat.plan()),
+    };
     let mut want = Settings {
         permissions: level,
-        plan: level.map(|_| false),
+        plan: level.map(|_| plan),
         ..Settings::default()
     };
     if let Some(model) = model {
@@ -63,7 +70,20 @@ pub fn step(
         .map(|_| crate::chat::PERMISSIONS_SELECTOR.to_string())
         .chain(want.options.keys().cloned())
         .collect();
-    match next(&want, &named, &chat.offer(), &chat.in_force(), picked) {
+    let mut in_force = chat.in_force();
+    if looser {
+        // The level set is not the one the agent runs at: picked again.
+        in_force.permissions = None;
+    }
+    if picked
+        .iter()
+        .any(|g| g == crate::chat::PERMISSIONS_SELECTOR)
+    {
+        if let Some(why) = level.and_then(|level| chat.not_taken(level)) {
+            return Step::Refused(why);
+        }
+    }
+    match next(&want, &named, &chat.offer(), &in_force, picked) {
         Next::Pick(pick) => Step::Pick(pick),
         Next::Refused(why) => Step::Refused(why),
         Next::Done => match missed(&want, &chat.in_force()) {

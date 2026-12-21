@@ -28,7 +28,7 @@
 //! closes it. How many events a front end takes at most is its own cap.
 
 use super::attention::Attention;
-use super::model::{Away, Chat, Link, QueuedPrompt, SubmitBlock, UserAsk};
+use super::model::{Away, Chat, Link, Permissions, QueuedPrompt, SubmitBlock, UserAsk};
 use super::store::PendingWrite;
 use crate::acp::{AcpEvent, AcpRequest};
 use crate::attachment::StagedAttachment;
@@ -105,6 +105,8 @@ pub enum Refusal {
     Blocked(SubmitBlock),
     /// A prompt already waits behind this turn.
     AlreadyQueued,
+    /// A tool's prompt, to an agent looser than its session's level.
+    Looser { at: Permissions, level: Permissions },
     /// Nothing stood in the way, and the agent still did not take it: its
     /// request channel closed as the prompt went.
     NotTaken,
@@ -116,6 +118,11 @@ impl Refusal {
         match self {
             Self::Blocked(block) => block.hint(),
             Self::AlreadyQueued => "A prompt is already waiting behind this turn".to_string(),
+            Self::Looser { at, level } => format!(
+                "the agent is at {}, not its level {}",
+                at.label(),
+                level.label()
+            ),
             Self::NotTaken => "The prompt was not accepted".to_string(),
         }
     }
@@ -457,6 +464,12 @@ impl SessionDrive {
                 Vec::new(),
             );
         }
+        // No person reads what a tool sends, so none goes to an agent looser
+        // than its level.
+        if let Some(at) = self.chat.looser().filter(|_| origin == Origin::Tools) {
+            let level = self.chat.permissions();
+            return (Intake::Refused(Refusal::Looser { at, level }), Vec::new());
+        }
         // Read before sending: a send that went clears what refused it.
         let blocker = self.chat.submit_blocker(text, staged);
         let carried = match owes {
@@ -573,7 +586,7 @@ impl SessionDrive {
             );
         }
         match self.chat.link {
-            Link::Connected => self.prompt_held(
+            Link::Connected if !self.level_awaited(origin) => self.prompt_held(
                 Held {
                     text: text.to_string(),
                     staged: staged.to_vec(),
@@ -581,7 +594,7 @@ impl SessionDrive {
                 },
                 now,
             ),
-            Link::Connecting => {
+            Link::Connecting | Link::Connected => {
                 self.held = Some(Held {
                     text: text.to_string(),
                     staged: staged.to_vec(),
@@ -594,6 +607,14 @@ impl SessionDrive {
                 Vec::new(),
             ),
         }
+    }
+
+    /// Whether a prompt from `origin` waits for the agent to answer the mode
+    /// sent to bring it down to its level.
+    fn level_awaited(&self, origin: Origin) -> bool {
+        origin == Origin::Tools
+            && self.chat.looser().is_some()
+            && self.chat.pick_waiting(super::MODE_SELECTOR)
     }
 
     fn prompt_held(&mut self, held: Held, now: Now) -> (Intake, Vec<Effect>) {
@@ -615,6 +636,12 @@ impl SessionDrive {
                 text: held.text,
                 attachments: held.staged,
             }));
+        }
+        // A tool was answered as its session opened, so the session says it.
+        if let Intake::Refused(why @ Refusal::Looser { .. }) = &intake {
+            let said = format!("The first prompt was not sent: {}", why.hint());
+            self.chat.items.push(super::ChatItem::notice(said));
+            fx.push(Effect::Changed);
         }
         (intake, fx)
     }
@@ -713,7 +740,8 @@ impl SessionDrive {
                 }
             }
         }
-        if let Some(held) = self.held.take_if(|_| self.chat.link != Link::Connecting) {
+        let waits = (self.held.as_ref()).is_some_and(|held| self.level_awaited(held.origin));
+        if let Some(held) = (self.held).take_if(|_| !waits && self.chat.link != Link::Connecting) {
             match self.chat.link {
                 Link::Connected => fx.extend(self.prompt_held(held, now).1),
                 Link::Lost if held.origin == Origin::Person => {

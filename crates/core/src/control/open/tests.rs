@@ -138,6 +138,47 @@ fn a_worker_on_copilot_opens_at_allow_edits_by_fallback() {
     );
 }
 
+/// A worker whose agent came up looser than its level, and will not go down,
+/// never opens.
+#[test]
+fn an_agent_that_stays_looser_is_refused() {
+    let (mut chat, _rx) = connected();
+    chat.set_native(Some(&Preset::ClaudeCode.info().native));
+    chat.apply(AcpEvent::Modes {
+        current: Some("bypassPermissions".into()),
+        available: ["default", "acceptEdits", "bypassPermissions"]
+            .map(|id| Mode {
+                id: id.into(),
+                name: id.into(),
+            })
+            .to_vec(),
+    });
+    let refuse = |chat: &mut Chat| {
+        chat.apply(AcpEvent::PickRefused {
+            group: MODE_SELECTOR.into(),
+            why: "no".into(),
+        })
+    };
+    let level = Some(Permissions::AllowEdits);
+    refuse(&mut chat);
+    assert_eq!(step(&chat, level, None, &[]), Step::Pick(ALLOW_EDITS));
+    chat.pick(&ALLOW_EDITS);
+    let picked = [PERMISSIONS_SELECTOR.to_string()];
+    refuse(&mut chat);
+    assert_eq!(
+        step(&chat, level, None, &picked),
+        Step::Wait,
+        "the asking mode is out"
+    );
+    refuse(&mut chat);
+    assert_eq!(
+        step(&chat, level, None, &picked),
+        Step::Refused(
+            "the agent did not take permissions Allow edits: it is still at Bypass".into()
+        )
+    );
+}
+
 #[test]
 fn a_model_not_offered_is_refused_naming_the_offer() {
     let (chat, _rx) = offering();

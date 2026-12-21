@@ -1,6 +1,7 @@
 //! A lead's turn, from its `send_prompt` to its answer. A turn checked
 //! by `turns::send` goes at once, or, when it names its worker's model,
-//! once that model is in force. The model is picked as the composer picks
+//! once that model is in force. A worker whose agent went looser than its
+//! level is put back at it the same way first, model or none. The model is picked as the composer picks
 //! it, and the turn goes only once that model is in force:
 //! an agent that offers no such model, or refuses the pick, refuses the
 //! turn, and nothing is sent. The pick stays in force for the worker's next
@@ -13,13 +14,25 @@
 use super::super::open::{self, Step};
 use super::super::turns::{self, When};
 use super::{ControlDrive, Effect, Sending, OPEN_DEADLINE};
-use crate::chat::Chat;
+use crate::chat::{Chat, PERMISSIONS_SELECTOR};
 
-/// A turn waiting on its model's pick.
+impl Turning {
+    /// What it waits on, as its lead is told.
+    fn waits_on(&self) -> &'static str {
+        let last = self.picked.last().map(String::as_str);
+        match self.model {
+            Some(_) if last != Some(PERMISSIONS_SELECTOR) => "model pick",
+            Some(_) | None => "permissions pick",
+        }
+    }
+}
+
+/// A turn waiting on its picks.
 pub(super) struct Turning {
     turn: u64,
     text: String,
-    model: String,
+    /// The model it names, if it does.
+    model: Option<String>,
     /// The deadline's wait.
     token: u64,
     /// The groups already picked.
@@ -61,7 +74,7 @@ impl ControlDrive {
         match (send, model) {
             (turns::Send::AlreadySent(turn), _) => said(Ok(format!("turn {turn} already sent"))),
             (turns::Send::Queue, model) => self.queue(uid, turn, text, model, when, last.turn),
-            (turns::Send::Go, None) => (
+            (turns::Send::Go, None) if chat.is_none_or(|chat| chat.looser().is_none()) => (
                 Sending::Later,
                 vec![Effect::Send {
                     uid,
@@ -69,21 +82,22 @@ impl ControlDrive {
                     text: text.to_string(),
                 }],
             ),
-            (turns::Send::Go, Some(model)) => (
+            (turns::Send::Go, model) => (
                 Sending::Later,
-                self.turn_with_model(uid, turn, text.to_string(), model),
+                self.turn_with_picks(uid, turn, text.to_string(), model),
             ),
         }
     }
 
-    /// Give worker `uid` turn `turn`, `text`, once `model` is in force.
+    /// Give worker `uid` turn `turn`, `text`, once its level, and `model`
+    /// when it names one, are in force.
     /// A turn waiting already for that worker is replaced.
-    pub(super) fn turn_with_model(
+    pub(super) fn turn_with_picks(
         &mut self,
         uid: u64,
         turn: u64,
         text: String,
-        model: String,
+        model: Option<String>,
     ) -> Vec<Effect> {
         self.minted += 1;
         let token = self.minted;
@@ -112,7 +126,7 @@ impl ControlDrive {
             return Some(self.turn_over(uid, gone()));
         };
         Some(
-            match open::step(chat, None, Some(&turning.model), &turning.picked) {
+            match open::step(chat, None, turning.model.as_deref(), &turning.picked) {
                 Step::Wait => Vec::new(),
                 Step::Pick(pick) => {
                     turning.picked.push(pick.group().to_string());
@@ -132,12 +146,12 @@ impl ControlDrive {
     /// The wait armed with `token` ran out: the turn it timed is refused,
     /// or `None` when it timed none.
     pub(super) fn turn_elapsed(&mut self, token: u64) -> Option<Vec<Effect>> {
-        let uid = self
+        let (uid, waits_on) = self
             .turning
             .iter()
             .find(|(_, turning)| turning.token == token)
-            .map(|(uid, _)| *uid)?;
-        let why = "the agent did not answer the model pick in time".to_string();
+            .map(|(uid, turning)| (*uid, turning.waits_on()))?;
+        let why = format!("the agent did not answer the {waits_on} in time");
         Some(self.turn_over(uid, Err(why)))
     }
 
@@ -152,7 +166,11 @@ impl ControlDrive {
         text: &str,
     ) -> Option<Result<String, String>> {
         let waiting = self.turning.get(&uid)?;
-        let said = format!("turn {} is waiting on its model pick", waiting.turn);
+        let said = format!(
+            "turn {} is waiting on its {}",
+            waiting.turn,
+            waiting.waits_on()
+        );
         Some(match waiting.turn == turn && waiting.text == text {
             true => Ok(said),
             false => Err(said),
