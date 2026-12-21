@@ -571,6 +571,12 @@ impl ChatPane {
         self.conversations.get(&uid)?.session()
     }
 
+    /// Session `uid`'s session whose agent is up, on screen or held while a
+    /// past conversation is chosen.
+    fn up(&self, uid: u64) -> Option<&Entity<ChatSession>> {
+        self.conversations.get(&uid)?.up()
+    }
+
     /// Session `uid`'s live session, for a caller outside the pane that has to
     /// watch it.
     pub fn session_entity(&self, uid: u64) -> Option<Entity<ChatSession>> {
@@ -578,9 +584,9 @@ impl ChatPane {
     }
 
     /// The conversations open in this pane, each with where its session
-    /// stands, one whose agent is lost among them, and one held while a past
-    /// conversation is chosen. A session whose conversation is not named yet
-    /// is left out.
+    /// stands, one whose agent is lost among them, one held while a past
+    /// conversation is chosen, and one listed to resume its own and not up
+    /// yet. A session whose conversation is not named yet is left out.
     pub fn live_sessions(&self, cx: &App) -> Live {
         let mut live = Live::default();
         for (uid, conversation) in &self.conversations {
@@ -598,7 +604,22 @@ impl ChatPane {
                 live.add(key.to_string(), standing);
             }
         }
+        for (uid, conversation) in self.not_up() {
+            // One held while a past conversation is chosen is up, and said.
+            if self.up(uid).is_none() {
+                live.add_not_started(conversation.to_string());
+            }
+        }
         live
+    }
+
+    /// The conversation session `uid` is on, or resumes once it is up.
+    pub fn conversation_of(&self, uid: u64, cx: &App) -> Option<String> {
+        if let Some(session) = self.up(uid) {
+            return session.read(cx).chat().conversation_key().map(String::from);
+        }
+        self.not_up()
+            .find_map(|(listed, id)| (listed == uid).then(|| id.to_string()))
     }
 
     /// The session holding the conversation keyed `id`, if one in

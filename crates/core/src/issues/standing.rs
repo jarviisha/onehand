@@ -20,7 +20,7 @@ pub enum Standing {
     Waiting,
     /// A turn or background work runs.
     Working,
-    /// It is up, with nothing running.
+    /// It is up with nothing running, or listed and not started yet.
     Stopped,
     /// No window has its conversation open.
     Closed,
@@ -112,6 +112,12 @@ impl Live {
         if standing.rank() > kept.rank() {
             *kept = standing;
         }
+    }
+
+    /// `conversation` is what a session listed and not started yet goes on
+    /// with: open, with nothing running.
+    pub fn add_not_started(&mut self, conversation: String) {
+        self.add(conversation, Standing::Stopped);
     }
 
     /// Those of `other`, another window's, too.

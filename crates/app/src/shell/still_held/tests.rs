@@ -1,8 +1,10 @@
 //! What leaving a conversation says of the issue it holds, on a real shell.
 
-use crate::holds::tests::{by_s1, holder, session_on, until};
+use crate::holds::tests::{by_s1, holder, project, session_on, until};
 use crate::shell::Shell;
+use crate::shell::rig;
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use onehand_core::issues::standing::Standing;
 
 fn close(shell: &Entity<Shell>, uid: u64, cx: &mut VisualTestContext) {
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.end_session(uid, window, cx)));
@@ -30,6 +32,35 @@ fn closing_a_session_says_its_issue_is_still_held(cx: &mut TestAppContext) {
         ["Session closed; its draft issue is still held"]
     );
     assert_eq!(holder(&file), by_s1(), "and it is");
+}
+
+/// One listed again at launch holds its issue before it is ever shown: the
+/// issue says it is there, and closing it says what it leaves.
+#[gpui::test]
+fn a_session_not_started_yet_stands_and_closes_as_one_that_is(cx: &mut TestAppContext) {
+    let dir = rig::folder("still-held-not-started");
+    let (handle, shell, cx) = rig::shell(cx, dir.join("tasks"), vec![rig::nowhere()]);
+    let (_, root, file) = project(918_010, &dir, by_s1(), handle, &shell, cx);
+    let uid = cx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            let archive = dir.join("archive");
+            shell.add_unshown_resuming(root, rig::nowhere(), vec![], archive, "s1".into(), cx)
+        })
+    });
+    let uid = uid.expect("listed");
+    let stands = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        shell.read_with(cx, |shell, _| shell.live_sessions.of("s1"))
+    };
+    assert_eq!(stands(cx), Standing::Stopped);
+    close(&shell, uid, cx);
+    until(cx, |cx| !said(&shell, cx).is_empty());
+    assert_eq!(
+        said(&shell, cx),
+        ["Session closed; its draft issue is still held"]
+    );
+    assert_eq!(stands(cx), Standing::Closed);
+    assert_eq!(holder(&file), by_s1());
 }
 
 #[gpui::test]

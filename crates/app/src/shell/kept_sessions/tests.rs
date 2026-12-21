@@ -3,6 +3,7 @@ use crate::shell::rig;
 use crate::state::Shared;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use onehand_core::config::WorkspaceConfig;
+use onehand_core::issues::standing::Standing;
 use onehand_core::workspace::Workspace;
 use onehand_core::workspace::drive::SAVE_DEBOUNCE;
 use std::path::Path;
@@ -83,6 +84,15 @@ fn a_launch_lists_the_sessions_and_starts_the_one_on_screen(cx: &mut TestAppCont
     assert_eq!(names, ["Fix the parser", "Write the docs"]);
     cx.run_until_parked();
     assert_eq!(up(&shell, cx), [true, false]);
+}
+
+/// Every window is told of a session listed and not started.
+#[gpui::test]
+fn a_session_not_started_is_open_to_the_issue_it_holds(cx: &mut TestAppContext) {
+    let (shell, cx) = launched("kept-stands", false, cx);
+    cx.run_until_parked();
+    let stands = shell.read_with(cx, |shell, _| shell.live_sessions.of("onehand-kept-two"));
+    assert_eq!(stands, Standing::Stopped);
 }
 
 /// One closed leaves the file, and one not started stays in it.
