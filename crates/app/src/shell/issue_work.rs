@@ -1,100 +1,90 @@
-//! An issue worked by hand in the checkout its project is open on.
+//! An issue worked by a person's own session: put on its project's page, then
+//! taken for the session that page sends, and given back when none comes.
 
 use super::Shell;
-use crate::chat::session::ChatEvent;
-use gpui::{Context, Window};
-use onehand_core::chat::drive::Origin;
-use onehand_core::issues::link::{NotHere, TakenUp, work_here};
+use crate::chat::pane::StartIn;
+use crate::chat::session::{ChatEvent, ChatSession};
+use gpui::{App, AsyncApp, Context, Entity, Window};
+use onehand_core::issues::LocalIssue;
+use onehand_core::issues::link::TakenUp;
+use onehand_core::workbench::KeptIssues;
 use onehand_ui::Overlays as _;
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 
-impl Shell {
-    /// Start a session on project `root` with `prompt` as its first message,
-    /// and say on issue `number` which session took it up.
-    ///
-    /// **No worktree, no branch, no run.** This is the checkout the person is
-    /// working in: it is an ordinary session that was handed its first
-    /// message. The prompt goes once the agent is up, since
-    /// a session refuses one before; it is not sent at all if somebody typed
-    /// into the session first, which makes it theirs. The issue hears about it
-    /// once the agent has named the conversation, which is what lets the issue
-    /// open it again after a restart.
-    pub(super) fn work_issue_here(
-        &mut self,
-        root: &Path,
-        number: u64,
-        prompt: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let kept = self.issues_file(root, cx);
-        // The note is written as from the project's own folder.
-        let place = kept
-            .as_ref()
-            .map_or(root.to_path_buf(), |kept| kept.home.clone());
-        let (_, file) = match work_here(self.root_index(root), kept.map(|kept| kept.file)) {
-            Ok(here) => here,
-            Err(why) => {
-                let said = not_here(why);
-                #[cfg(test)]
-                self.refused.push(said.into());
-                window.toast(crate::toast::warning(said), cx);
-                return;
-            }
-        };
-        // Taken first, under an id of this start's own until the agent names
-        // the conversation: held by other work, another start among it,
-        // nothing is started. Taken, and then no session to hold it, it is
-        // given back.
-        let owed = TakenUp::new(file.clone(), number, onehand_core::task::new_id());
-        let (by, back) = (owed.take(), owed.gone());
-        let (prompt, root) = (prompt.to_string(), root.to_path_buf());
-        cx.spawn_in(window, async move |shell, cx| {
-            let taken = crate::holds::take_in(&place, file, number, by, cx).await;
-            let refused = taken.as_ref().err().cloned();
-            let given = shell.update_in(cx, |shell: &mut Self, window, cx| match taken {
-                Ok(()) => shell.work_taken_issue(&root, place.clone(), owed, &prompt, window, cx),
-                Err(why) => {
-                    #[cfg(test)]
-                    shell.refused.push(why.clone());
-                    window.toast(crate::toast::warning(why), cx);
-                }
-            });
-            // Taken, and the window went before a session could be started.
-            if given.is_err() && refused.is_none() {
-                let (file, back) = back;
-                gpui::AsyncApp::update(cx, |cx| give_back(&place, file, back, cx));
-            }
-        })
-        .detach();
+/// Why an issue cannot be worked where its project keeps none.
+pub(super) const NO_ISSUES: &str =
+    "That folder's project keeps no issues here, so that issue cannot be noted";
+
+/// An issue taken for a session, until that session's end gives it back.
+#[derive(Clone)]
+pub(super) struct Owed {
+    kept: KeptIssues,
+    number: u64,
+    start: Rc<RefCell<TakenUp>>,
+}
+
+impl Owed {
+    /// Issue `number` of `kept`, for a start with an id of its own; nothing
+    /// is taken yet.
+    pub(super) fn new(kept: KeptIssues, number: u64) -> Self {
+        let start = TakenUp::new(kept.file.clone(), number, onehand_core::task::new_id());
+        Self {
+            kept,
+            number,
+            start: Rc::new(RefCell::new(start)),
+        }
     }
 
-    /// Start a session on the project at `root`, kept at `place`, with
-    /// `prompt`, the issue `owed` names being taken for it: what is still
-    /// owed if no session comes of it, or it closes before its conversation is
-    /// named, given back.
-    fn work_taken_issue(
-        &mut self,
-        root: &Path,
-        place: PathBuf,
-        owed: TakenUp,
-        prompt: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let session = self.start_issue_session(root, prompt, window, cx);
-        let Some(session) = session else {
-            let (file, back) = owed.gone();
-            give_back(&place, file, back, cx);
-            return;
-        };
-        let owed = Rc::new(RefCell::new(owed));
-        let heard = (owed.clone(), place.clone());
-        cx.subscribe(&session, move |_, session, _: &ChatEvent, cx| {
-            let (owed, place) = &heard;
-            let Some((file, named, note)) = owed.borrow_mut().heard(session.read(cx).chat()) else {
+    /// The issues file it is kept in.
+    pub(super) fn file(&self) -> &Path {
+        &self.kept.file
+    }
+
+    /// Take the issue, refused with why while other work holds it or it is
+    /// closed, then read it as it says now that it is held.
+    pub(super) async fn take(&self, cx: &mut AsyncApp) -> Result<LocalIssue, String> {
+        let by = self.start.borrow().take();
+        let (home, file) = (&self.kept.home, self.kept.file.clone());
+        let taken = crate::holds::take_in(home, file.clone(), self.number, by, cx).await;
+        let number = self.number;
+        let read = cx
+            .background_executor()
+            .spawn(async move {
+                let issues = onehand_core::issues::load_blocking(&file)?;
+                (issues.get(number).cloned())
+                    .ok_or_else(|| "That issue is no longer here".to_string())
+            })
+            .await;
+        match (taken, read) {
+            (Ok(()), Err(why)) => {
+                // Taken and then not read: nothing will hold it.
+                cx.update(|cx| self.give_back(cx));
+                Err(why)
+            }
+            (Ok(()), Ok(issue)) => Ok(issue),
+            // Gone is said as the page says it, before why it was refused.
+            (Err(_), Err(why)) => Err(why),
+            (Err(why), Ok(_)) => Err(why),
+        }
+    }
+
+    /// Give the issue back, if this start holds it still, a failure said in a
+    /// window holding its project.
+    pub(super) fn give_back(&self, cx: &mut App) {
+        let (file, back) = self.start.borrow().gone();
+        crate::holds::write_in(&self.kept.home, file, back, "Giving the issue back", cx);
+    }
+
+    /// `session` works the issue: named on it once its agent has named the
+    /// conversation, which is what lets the issue open it again after a
+    /// restart, and given back if it closes before that is written.
+    pub(super) fn follow(self, session: &Entity<ChatSession>, cx: &mut Context<Shell>) {
+        let heard = self.clone();
+        cx.subscribe(session, move |_, session, _: &ChatEvent, cx| {
+            let told = heard.start.borrow_mut().heard(session.read(cx).chat());
+            let Some((file, named, note)) = told else {
                 return;
             };
             // Through the file's drive, which every view of it shares, in
@@ -103,52 +93,40 @@ impl Shell {
             // session works on, holding nothing.
             for change in [named, note] {
                 let what = "Noting the session on the issue";
-                crate::holds::write_in(place, file.clone(), change, what, cx);
+                crate::holds::write_in(&heard.kept.home, file.clone(), change, what, cx);
             }
         })
         .detach();
-        // Closed before its conversation was named, or with that naming never
-        // written: nothing will ever name the hold, so it is given back.
         // Observed by the app, not the shell: a closing window lets its shell
         // go before its sessions.
-        gpui::App::observe_release(cx, &session, move |_, cx| {
-            let (file, back) = owed.borrow().gone();
-            give_back(&place, file, back, cx);
-        })
-        .detach();
+        App::observe_release(cx, session, move |_, cx| self.give_back(cx)).detach();
     }
+}
 
-    /// Start a session on the project at `root`, in the window, with
-    /// `prompt` sent once its agent is up: the session, or none, said.
-    fn start_issue_session(
+impl Shell {
+    /// Show the page of the project holding `root` with `issue` on it, for a
+    /// session the person starts from there: in `root` when that is one of
+    /// the project's other folders, else where the page was to start.
+    /// Nothing is taken before they send.
+    pub(super) fn work_on_issue(
         &mut self,
         root: &Path,
-        prompt: &str,
+        issue: LocalIssue,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<gpui::Entity<crate::chat::session::ChatSession>> {
-        // Looked up again: the project may have left the window meanwhile.
+    ) {
         let Some(idx) = self.root_index(root) else {
-            let said = not_here(NotHere::ProjectGone);
+            let said = super::carry::PROJECT_GONE;
             #[cfg(test)]
             self.refused.push(said.into());
             window.toast(crate::toast::warning(said), cx);
-            return None;
+            return;
         };
-        self.select_root(idx, window, cx);
-        let uid = self.start_session(None, None, window, cx)?;
-        let Some(session) = self.chat.read(cx).session_entity(uid) else {
-            window.toast(
-                crate::toast::error("Starting the session for this issue failed"),
-                cx,
-            );
-            return None;
-        };
-        // Sent once the agent is up, unless a person prompted it first.
-        session.update(cx, |session, cx| {
-            session.prompt_when_up(prompt, &[], Origin::Issue, cx)
-        });
-        Some(session)
+        let other = self.window.workspace.roots[idx].path != root;
+        let start = other.then(|| StartIn::Folder(root.to_path_buf()));
+        self.show_project_page(idx, window, cx);
+        self.chat
+            .update(cx, |pane, cx| pane.work_on_page(issue, start, window, cx));
     }
 
     /// Tell the pages that list projects which projects this window has:
@@ -157,27 +135,6 @@ impl Shell {
     pub(super) fn tell_pages_projects(&mut self, cx: &mut Context<Self>) {
         self.tell_issues_page_projects(cx);
         self.tell_workflows_page_projects(cx);
-    }
-}
-
-/// Write `back`, giving an issue a session took back, in `file` of the
-/// project at `place`, a failure said in a window holding it.
-fn give_back(
-    place: &Path,
-    file: PathBuf,
-    back: onehand_core::issues::drive::Change,
-    cx: &mut gpui::App,
-) {
-    crate::holds::write_in(place, file, back, "Giving the issue back", cx);
-}
-
-/// Why an issue cannot be worked by hand here, in the words the window says.
-fn not_here(why: NotHere) -> &'static str {
-    match why {
-        NotHere::ProjectGone => super::carry::PROJECT_GONE,
-        NotHere::NoIssuesFile => {
-            "That folder's project keeps no issues here, so that issue cannot be noted"
-        }
     }
 }
 

@@ -22,6 +22,7 @@ use std::sync::Mutex;
 pub mod drive;
 mod hold;
 pub mod link;
+pub mod prompt;
 pub mod standing;
 mod state;
 pub mod sync;
@@ -606,34 +607,6 @@ pub(crate) fn save_blocking(file: &Path, issues: &Issues) -> Result<(), String> 
         .map_err(|err| format!("the issues could not be written out: {err}"))?;
     crate::config::write_atomic(file, &text)
         .map_err(|err| format!("{} could not be written: {err}", file.display()))
-}
-
-/// The prompt that works `issue` in the checkout the project is open on, with
-/// no branch or worktree of its own, and leaves what it changed for a person
-/// to read before anything is committed — the checkout is somebody's working
-/// copy, with whatever else they had going in it.
-pub fn work_here_prompt(issue: &LocalIssue) -> String {
-    let named = match &issue.link {
-        Some(link) => format!("{} issue {}", link.connector, link.reference),
-        None => "this issue, which is kept in onehand rather than on a forge".to_string(),
-    };
-    format!(
-        "Work {named} in this checkout.\n\n\
-         Title: {title}\n\n\
-         {body}\n\n\
-         ---\n\n\
-         Work on the branch that is checked out, in this directory.\n\n\
-         1. Do not create a branch or a worktree, and do not switch branches.\n\
-         2. Read the repository's own agent instructions, and whatever they point at, \
-         and follow its conventions.\n\
-         3. Run the repository's checks.\n\
-         4. Leave your changes uncommitted for review: do not commit, push or open a \
-         pull request.\n\
-         5. If the issue needs a decision from a person, ask it with your tool for \
-         asking the user a question. Do not guess.\n",
-        title = issue.title,
-        body = issue.body.trim(),
-    )
 }
 
 /// The time now, in the unit issues are stamped in.

@@ -38,12 +38,10 @@ pub const SPEC: WorkbenchModeSpec =
 /// Issues page. Issues are the app's own, so these go to the
 /// shell directly rather than through what every Workbench mode may answer.
 pub enum IssuesEvent {
-    /// Work issue `number` of project `root` in the checkout it is open on,
-    /// with `prompt` as the new session's first message.
-    WorkIssueHere {
+    /// Put `issue` on the page of the project at `root`, for a session on it.
+    WorkOnIssue {
         root: PathBuf,
-        number: u64,
-        prompt: String,
+        issue: Box<onehand_core::issues::LocalIssue>,
     },
     /// Show the conversation the agent named `session`, live or saved.
     OpenConversation(String),
@@ -104,6 +102,8 @@ pub type BoardOf = Rc<dyn Fn(&Path, &App) -> Option<OnBoard>>;
 pub struct OnBoard {
     /// The issues on any of its entries: in its Backlog, a column or Done.
     pub issues: HashSet<u64>,
+    /// Those of them it may start by itself once nothing holds them.
+    pub may_start: HashSet<u64>,
     /// Why nothing can be added to it, when it cannot be read.
     pub refused: Option<String>,
     /// Why each issue on it that cannot be queued where it stands cannot.

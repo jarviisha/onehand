@@ -61,8 +61,13 @@ pub struct QueuedPrompt {
 
 /// What is wrong with a prompt as written, before any agent is asked:
 /// nothing in it, or a staged file that cannot be read. One rule for a
-/// session's Send and for a page's, which has no session yet.
-pub fn draft_blocker(text: &str, staged: &[StagedAttachment]) -> Option<SubmitBlock> {
+/// session's Send and for a page's, which has no session yet; a page that
+/// `carries` a prompt of its own, an issue's, sends with nothing added.
+pub fn draft_blocker(
+    text: &str,
+    staged: &[StagedAttachment],
+    carries: bool,
+) -> Option<SubmitBlock> {
     // Named, because "one of your attachments" sends the user looking
     // through the whole tray for the one with the red edge.
     if let Some(bad) = staged
@@ -71,7 +76,7 @@ pub fn draft_blocker(text: &str, staged: &[StagedAttachment]) -> Option<SubmitBl
     {
         return Some(SubmitBlock::UnreadableAttachment(bad.name.clone()));
     }
-    if text.trim().is_empty() && staged.is_empty() {
+    if text.trim().is_empty() && staged.is_empty() && !carries {
         return Some(SubmitBlock::Empty);
     }
     None
@@ -406,7 +411,7 @@ impl Chat {
     /// is what queueing is *for*, while an unreadable attachment is no more
     /// sendable in a minute than it is now.
     fn prompt_blocker(&self, text: &str, staged: &[StagedAttachment]) -> Option<SubmitBlock> {
-        if let Some(block) = draft_blocker(text, staged) {
+        if let Some(block) = draft_blocker(text, staged, false) {
             return Some(block);
         }
         if self.tx.is_none() {

@@ -3,8 +3,10 @@
 //! its words held as the first prompt until the agent is up.
 
 use super::Shell;
+use super::carry::PROJECT_GONE;
+use super::issue_work::Owed;
 use super::sessions::agent_index;
-use crate::chat::pane::{PageSend, StartIn};
+use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, SharedString, Window};
 use onehand_core::chat::drive::Origin;
@@ -23,6 +25,8 @@ struct Ask {
     plan: bool,
     /// The past conversation to hand over first, when there is one.
     continuing: Option<crate::chat::pane::Continuing>,
+    /// The issue taken for it, when it works one.
+    owed: Option<Owed>,
     /// The title of the conversation it continues, once handed over.
     continued: Option<String>,
     /// Whether the page's project is a host's row.
@@ -70,7 +74,7 @@ impl Shell {
             staged,
             permissions,
             plan,
-            continuing,
+            carried,
         } = send;
         // The page on screen is the active project's; whether the send is
         // taken is the page starts' to say.
@@ -86,6 +90,11 @@ impl Shell {
         }
         // A host's row is told from a row here on the same path by its host.
         let on_host = self.window.workspace.roots[idx].host.is_some();
+        let (continuing, issue) = match carried {
+            Some(Carried::Conversation(carried)) => (Some(carried), None),
+            Some(Carried::Issue(on)) => (None, Some(on)),
+            None => (None, None),
+        };
         let ask = Ask {
             agent,
             text,
@@ -94,6 +103,7 @@ impl Shell {
             permissions,
             plan,
             continuing,
+            owed: None,
             continued: None,
             on_host,
         };
@@ -102,11 +112,78 @@ impl Shell {
             true => StartIn::Project,
             false => start,
         };
+        match issue {
+            Some(on) => self.take_for_page(root, on, start, branch, ask, window, cx),
+            None => self.place_send(root, start, branch, ask, window, cx),
+        }
+    }
+
+    /// Take the issue `on` for `root`'s send, then read it: what is sent is
+    /// what it says once it is held, in the rules of where it is worked and
+    /// with the person's words last.
+    #[allow(clippy::too_many_arguments)]
+    fn take_for_page(
+        &mut self,
+        root: PathBuf,
+        on: FromIssue,
+        start: StartIn,
+        branch: Option<String>,
+        mut ask: Ask,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(kept) = self.issues_file(&root, cx) else {
+            return self.give_up(&root, super::issue_work::NO_ISSUES.into(), window, cx);
+        };
+        let number = on.issue.number();
+        let named = on.issue.reference().unwrap_or("the issue");
+        let fx = self.page_starts.taking(&root, named);
+        self.carry_page(fx, window, cx);
+        let owed = Owed::new(kept, number);
+        cx.spawn_in(window, async move |shell, cx| {
+            let read = owed.take(cx).await;
+            let held = read.is_ok().then(|| owed.clone());
+            let given = shell.update_in(cx, |shell: &mut Self, window, cx| match read {
+                // Removed meanwhile: started, its session would bring the
+                // project back.
+                Ok(_) if !shell.holds_root(&root) => {
+                    owed.give_back(cx);
+                    shell.give_up(&root, PROJECT_GONE.into(), window, cx)
+                }
+                Ok(issue) => {
+                    let place = on.place(&start, |folder| folder.display().to_string());
+                    ask.text = onehand_core::issues::prompt::work_prompt(&issue, &place, &ask.text);
+                    ask.owed = Some(owed.clone());
+                    let on_board = crate::board::may_start(owed.file(), number, cx);
+                    shell.page_starts.issue_taken(&root, on_board);
+                    shell.page_owed.insert(root.clone(), owed);
+                    shell.place_send(root, start, branch, ask, window, cx);
+                }
+                Err(why) => shell.give_up(&root, why, window, cx),
+            });
+            // Taken, and the window went before a session could be started.
+            if let Some(owed) = held.filter(|_| given.is_err()) {
+                gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Start `root`'s send where it asked, the worktree cut first.
+    fn place_send(
+        &mut self,
+        root: PathBuf,
+        start: StartIn,
+        branch: Option<String>,
+        ask: Ask,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match start {
             // The row's own folder: a host's runs there, an offloaded one's
             // in its mirror, as the session's start finds.
             StartIn::Project => {
-                let folder = self.window.workspace.roots[idx].path.clone();
+                let folder = root.clone();
                 self.start_unshown(root, folder, ask, window, cx)
             }
             StartIn::Folder(folder) => self.start_unshown(root, folder, ask, window, cx),
@@ -134,6 +211,7 @@ impl Shell {
         let parent = crate::projects::worktree_parent(&root, cx);
         let fx = self.page_starts.cutting(&root, &branch);
         self.carry_page(fx, window, cx);
+        let owed = ask.owed.clone();
         cx.spawn_in(window, async move |shell, cx| {
             let made = {
                 let (root, branch) = (root.clone(), branch.clone());
@@ -155,8 +233,16 @@ impl Shell {
                     })
                     .await
             };
-            let _ = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
+            let given = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
                 Ok((dir, from)) => {
+                    shell.page_starts.cut(&root, &dir);
+                    if !shell.holds_root(&root) {
+                        // The worktree stands, so its project keeps it, but
+                        // no row is opened on it.
+                        let made = super::drafts::split_worktree(dir, branch, from);
+                        crate::projects::record(&root, made, cx);
+                        return shell.give_up(&root, PROJECT_GONE.into(), window, cx);
+                    }
                     match shell.record_split(&root, dir.clone(), branch, from, window, cx) {
                         Some(_) => shell.start_unshown(root, dir, ask, window, cx),
                         None => shell.give_up(
@@ -172,6 +258,11 @@ impl Shell {
                 }
                 Err(why) => shell.give_up(&root, why, window, cx),
             });
+            // The window went while it was cut: no session will hold the
+            // issue.
+            if let Some(owed) = owed.filter(|_| given.is_err()) {
+                gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
+            }
         })
         .detach();
     }
@@ -232,6 +323,7 @@ impl Shell {
             plan,
             continued,
             on_host,
+            owed,
             ..
         } = ask;
         let Some(spec) = Shared::global(cx)
@@ -284,6 +376,10 @@ impl Shell {
             );
             return;
         };
+        // The issue is this session's from here, its end giving it back too.
+        if let Some(owed) = owed {
+            owed.follow(&session, cx);
+        }
         let fx = self.page_starts.started(&root, uid, &spec.name);
         self.carry_page(fx, window, cx);
         // Armed before the words, so what was picked is in force when the
@@ -345,11 +441,21 @@ impl Shell {
                 PageEffect::Failed { root, why } => self
                     .chat
                     .update(cx, |pane, cx| pane.page_failed(&root, why, cx)),
-                PageEffect::Sent { root } => self
-                    .chat
-                    .update(cx, |pane, cx| pane.page_sent(&root, window, cx)),
+                PageEffect::Sent { root } => {
+                    self.page_owed.remove(&root);
+                    self.chat
+                        .update(cx, |pane, cx| pane.page_sent(&root, window, cx))
+                }
                 PageEffect::Show { uid } => self.show_session(uid, window, cx),
                 PageEffect::Close { uid } => self.close_finished(uid, window, cx),
+                PageEffect::GiveBack { root } => {
+                    if let Some(owed) = self.page_owed.remove(&root) {
+                        owed.give_back(cx);
+                    }
+                }
+                PageEffect::StartIn { root, folder } => self
+                    .chat
+                    .update(cx, |pane, cx| pane.page_starts_in(&root, folder, cx)),
             }
         }
     }

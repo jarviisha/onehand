@@ -1132,7 +1132,10 @@ fn the_page_sends_what_it_continues(cx: &mut gpui::TestAppContext) {
         cx.subscribe(&pane, move |_, event: &ChatPaneEvent, _| {
             if let ChatPaneEvent::StartFromPage(send) = event {
                 into.borrow_mut().push((
-                    send.continuing.as_ref().map(|c| c.title.clone()),
+                    match &send.carried {
+                        Some(crate::chat::pane::Carried::Conversation(c)) => Some(c.title.clone()),
+                        Some(crate::chat::pane::Carried::Issue(_)) | None => None,
+                    },
                     send.agent.as_ref().map(ToString::to_string),
                 ));
             }

@@ -99,3 +99,117 @@ fn a_session_closed_while_it_waits_frees_its_page() {
     assert!(starts.take(&p("/a"), Some(&p("/a"))));
     assert!(starts.closed(8).is_empty(), "a session no page waits on");
 }
+
+fn failed(why: &str) -> Effect {
+    Effect::Failed {
+        root: p("/a"),
+        why: why.into(),
+    }
+}
+
+fn given_back() -> Effect {
+    Effect::GiveBack { root: p("/a") }
+}
+
+fn starts_in_the_cut() -> Effect {
+    Effect::StartIn {
+        root: p("/a"),
+        folder: p("/a-cut"),
+    }
+}
+
+#[test]
+fn a_send_given_up_before_its_session_gives_the_issue_back_once() {
+    let mut starts = PageStarts::default();
+    starts.take(&p("/a"), Some(&p("/a")));
+    starts.issue_taken(&p("/a"), false);
+    assert_eq!(
+        starts.gave_up(&p("/a"), "no".into()),
+        [given_back(), failed("no")]
+    );
+    assert_eq!(starts.gave_up(&p("/a"), "no".into()), [failed("no")]);
+}
+
+#[test]
+fn a_send_refused_its_issue_gives_nothing_back() {
+    let mut starts = PageStarts::default();
+    starts.take(&p("/a"), Some(&p("/a")));
+    assert_eq!(
+        starts.taking(&p("/a"), "#42"),
+        [Effect::Busy {
+            root: p("/a"),
+            said: Some("Taking #42…".into())
+        }]
+    );
+    assert_eq!(starts.gave_up(&p("/a"), "held".into()), [failed("held")]);
+}
+
+/// Started, the issue is its session's: a close gives it back by itself, one
+/// that came up keeps it. An agent lost gives it back whether or not its
+/// session goes, as the person may be looking at it.
+#[test]
+fn a_started_send_gives_the_issue_back_once_its_agent_is_lost() {
+    let started = || {
+        let mut starts = PageStarts::default();
+        starts.take(&p("/a"), Some(&p("/a")));
+        starts.issue_taken(&p("/a"), false);
+        starts.started(&p("/a"), 7, "Claude");
+        starts
+    };
+    let mut lost = started();
+    assert!(lost.link(7, Link::Lost, None, true).contains(&given_back()));
+    let mut up = started();
+    let fx = up.link(7, Link::Connected, None, true);
+    assert!(!fx.contains(&given_back()));
+    assert!(!started().closed(7).contains(&given_back()));
+}
+
+#[test]
+fn a_cut_worktree_is_started_in_next() {
+    let cut = || {
+        let mut starts = PageStarts::default();
+        starts.take(&p("/a"), Some(&p("/a")));
+        starts.cut(&p("/a"), &p("/a-cut"));
+        starts
+    };
+    assert_eq!(
+        cut().gave_up(&p("/a"), "no".into()),
+        [starts_in_the_cut(), failed("no")]
+    );
+    let mut starts = cut();
+    starts.started(&p("/a"), 7, "Claude");
+    assert!(starts.closed(7).contains(&starts_in_the_cut()));
+    starts.take(&p("/a"), Some(&p("/a")));
+    assert_eq!(
+        starts.gave_up(&p("/a"), "no".into()),
+        [failed("no")],
+        "the next send cut none"
+    );
+    for (link, moves) in [(Link::Lost, true), (Link::Connected, false)] {
+        let mut starts = cut();
+        starts.started(&p("/a"), 7, "Claude");
+        let fx = starts.link(7, link, None, true);
+        assert_eq!(fx.contains(&starts_in_the_cut()), moves);
+    }
+}
+
+/// An issue let go that a board waits to start says so, whichever way the
+/// send came to nothing; one that was never taken says only why.
+#[test]
+fn a_failed_send_says_the_board_may_start_its_issue() {
+    let taken = |on_board| {
+        let mut starts = PageStarts::default();
+        starts.take(&p("/a"), Some(&p("/a")));
+        starts.issue_taken(&p("/a"), on_board);
+        starts
+    };
+    let both = failed("It broke. The board may start it next");
+    let fx = taken(true).gave_up(&p("/a"), "It broke.".into());
+    assert_eq!(fx, [given_back(), both.clone()]);
+    let mut starts = taken(true);
+    starts.started(&p("/a"), 7, "Claude");
+    let fx = starts.link(7, Link::Lost, Some("It broke".into()), true);
+    assert_eq!(fx, [Effect::Close { uid: 7 }, given_back(), both]);
+    let fx = taken(false).gave_up(&p("/a"), "It broke".into());
+    assert_eq!(fx, [given_back(), failed("It broke")]);
+}

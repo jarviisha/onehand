@@ -3784,3 +3784,16 @@ fn a_start_pick_of_the_model_goes_first() {
     });
     assert_eq!(first.as_deref(), Some("model"));
 }
+
+/// A page carrying an issue sends with nothing written, never past a file
+/// that cannot be read.
+#[test]
+fn a_draft_carrying_a_prompt_of_its_own_needs_no_words() {
+    assert_eq!(draft_blocker(" ", &[], false), Some(SubmitBlock::Empty));
+    assert_eq!(draft_blocker(" ", &[], true), None);
+    let bad = StagedAttachment::inspect(
+        PathBuf::from("/tmp/onehand-no-such-file.png"),
+        crate::attachment::AttachmentSource::Picker,
+    );
+    assert!(draft_blocker("go", &[bad], true).is_some());
+}

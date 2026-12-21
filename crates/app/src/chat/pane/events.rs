@@ -77,7 +77,7 @@ pub enum StartIn {
 pub struct PageSend {
     /// The project's folder.
     pub root: PathBuf,
-    /// The first prompt.
+    /// What the person wrote: the first prompt, or what goes with the issue.
     pub text: String,
     /// The agent to run it.
     pub agent: Option<gpui::SharedString>,
@@ -93,8 +93,26 @@ pub struct PageSend {
     pub permissions: onehand_core::chat::Permissions,
     /// Whether the session plans before it changes anything.
     pub plan: bool,
-    /// The past conversation it continues, when it continues one.
-    pub continuing: Option<Continuing>,
+    /// What the session starts from, when it is not the words alone.
+    pub carried: Option<Carried>,
+}
+
+/// What a page's session starts from: one thing at a time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Carried {
+    /// A past conversation it continues.
+    Conversation(Continuing),
+    /// An issue it works.
+    Issue(FromIssue),
+}
+
+/// An issue put on a project's page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FromIssue {
+    /// As it read when it was put there.
+    pub issue: Box<onehand_core::issues::LocalIssue>,
+    /// The worktree an earlier send cut for it, whose session never came up.
+    pub cut: Option<PathBuf>,
 }
 
 /// A past conversation carried into a new session from a project's page.

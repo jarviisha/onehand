@@ -140,7 +140,7 @@ fn ready(column: &Column, entry: &Entry) -> bool {
 }
 
 /// The workflow `column` starts on an issue entering it, if it starts one so.
-fn starting(column: &Column) -> Option<&str> {
+pub(super) fn starting(column: &Column) -> Option<&str> {
     match (&column.work, column.starts) {
         (Work::Workflow { id }, Starts::OnEntry) => Some(id),
         (Work::Workflow { .. }, Starts::OnPress) | (Work::Person, _) => None,

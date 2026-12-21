@@ -360,7 +360,7 @@ fn pr_step(run: &Run) -> PrStep {
 /// Something a person can do from an issue's view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
-    WorkHere,
+    WorkOnIssue,
     /// Start a task on the issue, picking its workflow first.
     StartTask,
     /// Let the issue go from the work that holds it.
@@ -403,7 +403,7 @@ impl Act {
     /// What its button says.
     pub fn label(self) -> &'static str {
         match self {
-            Self::WorkHere => "Work here",
+            Self::WorkOnIssue => "Work on issue…",
             Self::StartTask => "Start task…",
             Self::HandOn => "Hand on",
             Self::OpenWorkingSession => "Open session",
@@ -512,7 +512,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
     let acts: Vec<Act> = (next.primary.into_iter().chain(next.secondary))
         .filter(|act| match act {
             Act::RetryCurrent | Act::Refresh => true,
-            Act::WorkHere
+            Act::WorkOnIssue
             | Act::StartTask
             | Act::HandOn
             | Act::OpenWorkingSession

@@ -565,7 +565,7 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
         Act::RetryCurrent => cx.emit(TasksPageEvent::RetryTaskCurrent(id.to_string())),
         Act::Refresh => page.refresh_pr(cx),
         // Core offers nothing else in a task's way out.
-        Act::WorkHere
+        Act::WorkOnIssue
         | Act::StartTask
         | Act::HandOn
         | Act::OpenWorkingSession

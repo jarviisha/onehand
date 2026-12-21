@@ -21,14 +21,14 @@ fn offered(held: Held) -> Next {
 
 fn said(rows: &[MoreRow]) -> Vec<String> {
     rows.iter()
-        .map(|row| row.said().unwrap_or_else(|| "—".into()))
+        .map(|row| row.said(false).unwrap_or_else(|| "—".into()))
         .collect()
 }
 
 #[test]
 fn an_open_issues_more_menu_holds_no_close_issue() {
     let rows = more_rows(
-        &[Act::WorkHere, Act::Edit],
+        &[Act::WorkOnIssue, Act::Edit],
         &offered(Held::Free),
         None,
         Some(&Ok(())),
@@ -39,7 +39,7 @@ fn an_open_issues_more_menu_holds_no_close_issue() {
     assert_eq!(
         said(&rows),
         [
-            "Work here: a session on this checkout",
+            "Work on issue…",
             "Edit",
             "Add to Backlog",
             "Open in Issues",
@@ -73,20 +73,18 @@ fn hand_on_refuses_in_the_menu_while_the_holding_task_is_at_work() {
     let rows = more_rows(&at_rest.secondary, &at_rest, None, None, None, false, None);
     assert_eq!(said(&rows), ["Hand on", "Edit"]);
     assert!(rows.contains(&MoreRow::Act(Act::HandOn)));
+    let waits = MoreRow::Act(Act::HandOn).said(true);
+    assert_eq!(
+        waits.as_deref(),
+        Some("Hand on: the board may start it next")
+    );
 }
 
 #[test]
-fn a_free_issue_offers_start_task_after_work_here() {
+fn a_free_issue_offers_start_task_after_working_on_it() {
     let free = offered(Held::Free);
     let rows = more_rows(&free.secondary, &free, None, None, None, false, None);
-    assert_eq!(
-        said(&rows),
-        [
-            "Work here: a session on this checkout",
-            "Start task…",
-            "Edit"
-        ]
-    );
+    assert_eq!(said(&rows), ["Work on issue…", "Start task…", "Edit"]);
 }
 
 /// *Queue* has the button while offered; refused, it stands in ⋯ with its

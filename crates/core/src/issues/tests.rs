@@ -82,16 +82,6 @@ fn a_session_taking_an_issue_up_is_kept_with_it() {
 }
 
 #[test]
-fn working_here_keeps_to_the_checkout_and_commits_nothing() {
-    let mut issue = Issues::default();
-    let n = issue.create(draft("Fix the footer"), 1).unwrap();
-    let prompt = work_here_prompt(issue.get(n).unwrap());
-    assert!(prompt.contains("Title: Fix the footer"));
-    assert!(prompt.contains("Do not create a branch or a worktree"));
-    assert!(prompt.contains("do not commit, push or open a pull request"));
-}
-
-#[test]
 fn issues_are_numbered_from_one_and_never_reuse_a_number() {
     let mut issues = Issues::default();
     assert_eq!(issues.create(draft("a"), 10), Ok(1));

@@ -78,6 +78,21 @@ impl ChatPane {
         )
     }
 
+    /// Issue `number` as the file of the project at `root` holds it, while
+    /// that project is on screen and its file read.
+    pub(super) fn issue_now<'a>(
+        &self,
+        root: &std::path::Path,
+        number: u64,
+        cx: &'a gpui::App,
+    ) -> Option<&'a onehand_core::issues::LocalIssue> {
+        let project = self
+            .issues
+            .as_ref()
+            .filter(|project| project.root == root)?;
+        project.held.kept(cx).issues.as_ref()?.get(number)
+    }
+
     /// The issue the header leads to, for a test.
     #[cfg(test)]
     pub(crate) fn issue_marked(&self, cx: &gpui::App) -> Option<u64> {

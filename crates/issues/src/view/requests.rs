@@ -41,21 +41,17 @@ impl IssuesView {
         window.defer(cx, move |window, cx| tell(put(&root), window, cx));
     }
 
-    /// Start a session on the project on screen, in the checkout it is open
-    /// on, with issue `number` as its first message.
-    pub(super) fn work_here(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(prompt) = self
-            .root
-            .as_deref()
+    /// Put issue `number` on its project's page, to start a session on it.
+    pub(super) fn ask_to_work(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(issue) = (self.root.as_deref())
             .and_then(|root| self.issues_of(root, cx)?.get(number))
-            .map(issues::work_here_prompt)
+            .cloned()
         else {
             return;
         };
-        self.tell_later(window, cx, move |root| IssuesEvent::WorkIssueHere {
+        self.tell_later(window, cx, move |root| IssuesEvent::WorkOnIssue {
             root: root.to_path_buf(),
-            number,
-            prompt,
+            issue: Box::new(issue),
         });
     }
 

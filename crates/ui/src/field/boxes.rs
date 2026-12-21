@@ -57,7 +57,13 @@ macro_rules! a_box {
                 self.0.update(cx, |state, cx| state.set_value(&text, cx));
             }
 
-            /// What it says while empty.
+            /// What it says while empty, for a test to read.
+            #[cfg(any(test, feature = "test-support"))]
+            pub fn placeholder(&self, cx: &App) -> SharedString {
+                self.0.read(cx).placeholder.clone()
+            }
+
+            /// Say `words` while empty.
             pub fn set_placeholder(
                 &self,
                 words: impl Into<SharedString>,

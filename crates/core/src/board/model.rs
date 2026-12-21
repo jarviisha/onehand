@@ -274,6 +274,18 @@ impl Board {
             .then(|| format!("It is already past {}", self.columns[0].name))
     }
 
+    /// Whether the board may start `issue` by itself while nothing holds it:
+    /// it waits with no task in a column that starts what enters it, or
+    /// that passes it on by itself to one.
+    pub fn may_start(&self, issue: u64) -> bool {
+        let Some((at, entry)) = self.at(issue) else {
+            return false;
+        };
+        let passes = |c: &&Column| c.work == Work::Person && c.moves_on == MovesOn::ByItself;
+        let stops = self.columns[at..].iter().find(|column| !passes(column));
+        entry.task.is_none() && stops.is_some_and(|c| super::flow::starting(c).is_some())
+    }
+
     /// Whether `issue` stands in the Backlog.
     pub(crate) fn in_backlog(&self, issue: u64) -> bool {
         self.backlog.iter().any(|e| e.issue == issue)

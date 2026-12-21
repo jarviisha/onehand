@@ -42,6 +42,7 @@ mod lead_strip;
 mod offload_send;
 mod overlay;
 mod page_draft;
+mod page_issue;
 mod page_options;
 mod pages;
 mod project_facts;
@@ -59,8 +60,8 @@ mod turns;
 mod unshown;
 mod worker_band;
 pub use events::{
-    ChatPaneEvent, Continuing, PageSend, ProjectAction, Restart, SessionSignal, StartIn,
-    WorktreeAct,
+    Carried, ChatPaneEvent, Continuing, FromIssue, PageSend, ProjectAction, Restart, SessionSignal,
+    StartIn, WorktreeAct,
 };
 use header::Archives;
 pub use pages::PageKind;

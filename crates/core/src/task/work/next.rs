@@ -35,7 +35,7 @@ impl Next {
 /// issue, which no task works: a session on it, and what is done to the
 /// issue itself.
 ///
-/// What holds the issue decides the rest. Free and open, *Work here* and
+/// What holds the issue decides the rest. Free and open, *Work on issue…* and
 /// *Start task…* are offered, after a task's own acts, its primary staying
 /// the primary. Held, neither is, since either would be refused; *Hand on*
 /// is, refusing while the holding task is at work, with *Stop* at hand. Held
@@ -47,7 +47,7 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     let mut next = match (around.held, work) {
         (Held::Session(standing), _) => by_session(standing, around.open),
         // A closed issue is not worked; marking its state opens it again.
-        (Held::Free, None) if around.open => row(None, None, &[Act::WorkHere]),
+        (Held::Free, None) if around.open => row(None, None, &[Act::WorkOnIssue]),
         (Held::Free | Held::Task { .. }, None) => row(None, None, &[]),
         (Held::Free | Held::Task { .. }, Some(work)) => with_work(work, around),
     };
@@ -125,7 +125,7 @@ fn with_work(work: &Work, around: Around<'_>) -> Next {
     }
     // Never a second agent beside a task at work.
     if !work.active() && around.held == Held::Free {
-        next.secondary.push(Act::WorkHere);
+        next.secondary.push(Act::WorkOnIssue);
     }
     next
 }
