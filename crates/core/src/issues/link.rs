@@ -165,11 +165,11 @@ fn give_back_start(number: u64, start: &str) -> Change {
 /// dismissed, and of each session's start cut off before its conversation
 /// was named, which nothing will name now. Each of those changes the hold,
 /// so once written it is owed no more; an end that keeps the issue is not
-/// reported here, since it would be owed again at every boot. Nothing is ever taken here: a hold
-/// is only a start's, so one a person let go stays let go. A hold taken at
-/// or after `booted`, the second the boot began, is a start's racing it,
-/// its task perhaps not kept yet or its session starting: never given back
-/// here.
+/// reported here, since it would be owed again at every boot. Nothing is
+/// ever taken here: a hold is only a start's, so one a person let go stays
+/// let go. A hold taken at or after `booted`, the second the boot began, is
+/// a start's racing it, its task perhaps not kept yet or its session
+/// starting: never given back here.
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
