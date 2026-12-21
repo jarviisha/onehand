@@ -184,7 +184,7 @@ fn a_window_closed_before_its_session_was_named_gives_the_issue_back(cx: &mut Te
 fn a_second_press_before_the_agent_is_named_starts_nothing(cx: &mut TestAppContext) {
     use crate::holds::tests::until;
     let agent = crate::shell::rig::nowhere();
-    let (shell, root, file, dir, cx) = taken_here(81, vec![agent], cx);
+    let (shell, root, file, dir, cx) = taken_here(918_003, vec![agent], cx);
     until(cx, |_| starting(&file).is_some());
     cx.run_until_parked();
     let first = starting(&file);

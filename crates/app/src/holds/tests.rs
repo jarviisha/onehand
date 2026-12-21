@@ -192,7 +192,7 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
 fn the_boot_frees_a_start_cut_off(cx: &mut TestAppContext) {
     let dir = folder("holds-boot-start");
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
-    let (_, _, file) = project(106, &dir, None, handle, &shell, cx);
+    let (_, _, file) = project(918_004, &dir, None, handle, &shell, cx);
     let booted = 100;
     let held = |start: &str, since: u64| serde_json::json!({"by": {"kind": "starting", "start": start}, "since": since});
     let issues = serde_json::json!({"next": 6, "issues": [
