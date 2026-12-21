@@ -121,17 +121,6 @@ pub(super) fn status_mark(
     }
 }
 
-/// A signal's mark where a page names a session, outside the rail.
-pub(crate) fn signal_mark(signal: SessionSignal, cx: &App) -> impl IntoElement + use<> {
-    status_mark(
-        "signal".into(),
-        Some(signal),
-        signal_hint(Some(signal)).into(),
-        None,
-        cx,
-    )
-}
-
 /// More characters than the widest rail can draw, fewer than a paste.
 ///
 /// A cost bound and not a fit rule: what fits is decided in pixels by the

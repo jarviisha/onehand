@@ -199,14 +199,13 @@ impl Scrolls for gpui::Stateful<Div> {
     }
 }
 
-/// The box a page groups one thing's facts in: a card on the overview or
-/// Tasks, a project tile, a task's row, an issue's conflict or review.
-/// Padded `p_3`, its parts `gap_2` apart, edged in a control's edge: the
+/// The box a page groups one thing's facts in: a card on Tasks,
+/// a task's row, an issue's conflict or review. Padded `p_3`, its parts `gap_2` apart, edged in a control's edge: the
 /// hairline is too near the page's fill in the dark palette to group
 /// anything.
 ///
 /// Here rather than in the app for the reason [`action`](crate::action) is: the Issues page
-/// draws the same box as the overview's.
+/// draws the same box as the app's.
 pub fn card_box(cx: &App) -> Div {
     div()
         .v_flex()

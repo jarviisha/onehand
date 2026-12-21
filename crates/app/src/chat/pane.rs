@@ -243,9 +243,9 @@ pub struct ChatPane {
     page_files: HashMap<std::path::PathBuf, page_draft::PageFiles>,
     /// The branch a new worktree is cut on, written on a project's page.
     page_branch: onehand_ui::TextBox,
-    /// The workspace page or the Tasks page, while one is what the pane
-    /// shows. Set only with no session showing, and cleared by anything that
-    /// shows a session or a project.
+    /// The page the pane shows in place of a conversation, while it does.
+    /// Set only with no session showing, and cleared by anything that shows a
+    /// session or a project.
     page: Option<Page>,
     /// The past conversations of the project that *is* showing, for the
     /// header's menu. Separate from `empty` above, which is the same listing for

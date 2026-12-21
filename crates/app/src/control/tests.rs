@@ -112,7 +112,6 @@ fn a_tools_issue_is_written_once_and_not_again_while_open(cx: &mut TestAppContex
     );
     rig::keep_projects(handle, &shell, vec![project.clone()], cx);
     let file = onehand_core::project::file::issues_file(&project.id);
-    rig::show_workspace(&shell, cx);
     // An Issues view open on the project, which no rescan will reach.
     let view =
         cx.update(|_, cx| onehand_issues::testing::OpenView::new(Path::new("/tmp"), &file, cx));
@@ -130,15 +129,6 @@ fn a_tools_issue_is_written_once_and_not_again_while_open(cx: &mut TestAppContex
         ask(Peer::Outside, call("Crash"), cx),
         Ok("Wrote issue #1: Crash".to_string())
     );
-    // The workspace page, which reads the file itself, is told.
-    for _ in 0..100 {
-        if !rig::workspace_issues(&shell, cx).is_empty() {
-            break;
-        }
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(rig::workspace_issues(&shell, cx), ["Crash"]);
     let shown = cx.update(|_, cx| view.shown(cx)).unwrap();
     let titles: Vec<_> = shown
         .listed()
@@ -338,7 +328,7 @@ fn a_sessions_call_lands_in_its_window_not_the_one_in_front(cx: &mut TestAppCont
 }
 
 /// A project's folders share its one issues file: an issue written through
-/// the project's name is the project's, and the workspace page lists it once.
+/// the project's name is the project's, whichever folder is asked.
 #[gpui::test]
 fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
     use crate::shell::rig;
@@ -380,7 +370,6 @@ fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
         Some(&kept),
         "one file for both folders"
     );
-    rig::show_workspace(&shell, cx);
     let call = Call::CreateIssue {
         project: Some("p".into()),
         title: "Crash".into(),
@@ -392,14 +381,6 @@ fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
     );
     let kept = onehand_core::issues::load_blocking(&file).unwrap();
     assert_eq!(kept.listed().len(), 1);
-    for _ in 0..100 {
-        if !rig::workspace_issues(&shell, cx).is_empty() {
-            break;
-        }
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(rig::workspace_issues(&shell, cx), ["Crash"], "listed once");
     let _ = std::fs::remove_dir_all(dir);
 }
 

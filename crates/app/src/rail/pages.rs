@@ -1,4 +1,4 @@
-//! The rail's pages, Overview through Schedules, under *New session*: rows
+//! The rail's pages, Tasks through Schedules, under *New session*: rows
 //! that each open a page, filled while it shows. Settings is the title bar's.
 
 use super::page_fill;
@@ -14,9 +14,9 @@ use onehand_ui::Paint;
 use onehand_ui::{Tint, badge, mark_slot};
 
 /// How many page rows the rail draws, each with a focus of its own.
-pub(super) const PAGES: usize = 5;
+pub(super) const PAGES: usize = 4;
 
-/// Overview, Tasks with how many tasks need a person, Issues, Workflows and
+/// Tasks with how many tasks need a person, Issues, Workflows and
 /// Schedules, in the order of `focus`.
 pub(super) fn pages(
     shell: &Shell,
@@ -24,7 +24,7 @@ pub(super) fn pages(
     window: &Window,
     cx: &mut Context<Shell>,
 ) -> impl IntoElement + use<> {
-    let [overview, tasks_focus, issues, workflows, schedules] = focus;
+    let [tasks_focus, issues, workflows, schedules] = focus;
     let ring = |focus: &FocusHandle| focus.is_focused(window) && window.last_input_was_keyboard();
     let tasks = attention_pill(crate::task::attention(&shell.page_roots(), cx));
     div()
@@ -33,18 +33,6 @@ pub(super) fn pages(
         .px_1p5()
         .pb_3()
         .gap_0p5()
-        .child(page_row(
-            (overview, ring(overview), "rail-overview", "Overview"),
-            onehand_ui::glyph(Icon::LayoutDashboard),
-            shell.workspace_shown(cx),
-            None,
-            (
-                "What is waiting, working and open across every project",
-                None,
-            ),
-            cx,
-            |shell, window, cx| shell.show_workspace(window, cx),
-        ))
         .child(page_row(
             (tasks_focus, ring(tasks_focus), "rail-tasks", "Tasks"),
             onehand_ui::glyph(Icon::Inbox),

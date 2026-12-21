@@ -133,7 +133,7 @@ pub(crate) fn used_in(part: Part) -> Option<&'static str> {
     match part {
         Part::NamedRow => Some("Used in Tasks, Schedules, the board and an issue's work"),
         Part::LeadRow => Some(
-            "Used in the workspace page, a project's page, the resume picker, a host's folders and an issue's files",
+            "Used in a project's page, the resume picker, a host's folders and an issue's files",
         ),
         Part::FoldRow => Some("Used in a task's runs and visits"),
         Part::PickRow => Some("Used in the Issues list"),

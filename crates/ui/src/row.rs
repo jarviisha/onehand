@@ -97,7 +97,7 @@ pub fn tree_close(
 }
 
 /// The least a row's name keeps before what stands beside it (its answers,
-/// its badges, its facts) gives way: about ten characters, enough of its
+/// its facts) gives way: about ten characters, enough of its
 /// start to tell it from its neighbours, and little enough that a board's
 /// narrow column keeps its one answer beside a long name.
 pub(crate) const NAME_LEAST: Rems = rems(5.);

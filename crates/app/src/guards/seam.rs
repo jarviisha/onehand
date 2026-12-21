@@ -122,10 +122,6 @@ const ROW_BUILDERS: &[(&str, &str)] = &[
         "the rail's kit: its rows drag, fade where they are cut and stand chosen",
     ),
     (
-        "crates/app/src/workspace_page.rs",
-        "a project's tile in a wrapping grid, the one tile in the app",
-    ),
-    (
         "crates/claude-plugins/src/view/rows.rs",
         "a menu of sections, checks and submenus, and a split button for a control",
     ),

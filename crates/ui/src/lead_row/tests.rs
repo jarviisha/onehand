@@ -134,54 +134,40 @@ fn enter_on_a_lead_row_in_a_dialog_opens_the_row(cx: &mut TestAppContext) {
     assert_eq!(confirmed.get(), 0, "the dialog's confirm stays its own");
 }
 
-struct Badged {
+struct Fits {
     focus: FocusHandle,
     other: FocusHandle,
 }
 
-impl Render for Badged {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Render for Fits {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(px(16.));
-        let badges = |n: usize| {
-            (0..n)
-                .map(|i| crate::label_badge(format!("label-{i}"), cx))
-                .collect::<Vec<_>>()
-        };
         div()
             .w(rems(20.))
             .child(
-                lead_row("badged", &self.focus, "x".repeat(80))
+                lead_row("long", &self.focus, "x".repeat(80))
                     .lead_words("2m")
-                    .badges(badges(3))
                     .facts("2h ago"),
             )
             .child(lead_row("timed", &self.other, "short").lead_words("3d 4h"))
     }
 }
 
-/// At a narrow width the facts keep their whole width, the badges give
-/// way, and the name keeps its least.
+/// At a narrow width the facts keep their whole width, and the name keeps
+/// its least.
 #[gpui::test]
-fn lead_row_badges_give_way_before_the_name(cx: &mut TestAppContext) {
+fn lead_row_keeps_its_facts_whole_beside_a_long_name(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let (_, cx) = cx.add_window_view(|_, cx| Badged {
+    let (_, cx) = cx.add_window_view(|_, cx| Fits {
         focus: cx.focus_handle(),
         other: cx.focus_handle(),
     });
     cx.run_until_parked();
-    let row = cx.debug_bounds("badged").expect("row");
-    let title = cx.debug_bounds("badged-title").expect("title");
-    let badges = cx.debug_bounds("badged-badges").expect("badges");
-    let facts = cx.debug_bounds("badged-facts").expect("facts");
+    let row = cx.debug_bounds("long").expect("row");
+    let title = cx.debug_bounds("long-title").expect("title");
+    let facts = cx.debug_bounds("long-facts").expect("facts");
     assert!(facts.right() <= row.right(), "{facts:?} inside {row:?}");
-    assert!(
-        badges.right() <= facts.left(),
-        "{badges:?} before {facts:?}"
-    );
-    assert!(
-        title.right() <= badges.left(),
-        "{title:?} before {badges:?}"
-    );
+    assert!(title.right() <= facts.left(), "{title:?} before {facts:?}");
     assert!(
         title.size.width >= px(80.),
         "the name keeps its least: {title:?}"
@@ -193,12 +179,12 @@ fn lead_row_badges_give_way_before_the_name(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_lead_words_holds_its_column(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let (_, cx) = cx.add_window_view(|_, cx| Badged {
+    let (_, cx) = cx.add_window_view(|_, cx| Fits {
         focus: cx.focus_handle(),
         other: cx.focus_handle(),
     });
     cx.run_until_parked();
-    let one = cx.debug_bounds("badged-title").expect("title");
+    let one = cx.debug_bounds("long-title").expect("title");
     let two = cx.debug_bounds("timed-title").expect("title");
     assert_eq!(one.left(), two.left());
 }

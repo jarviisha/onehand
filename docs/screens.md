@@ -28,7 +28,7 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 
 Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
-- Top to bottom: *New session*; *Overview*, *Tasks* (counting tasks that need attention, nothing at
+- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, nothing at
   zero), *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card
   counted under *Tasks* alone), its search and its filter menu; the list, ending on *Add project…* and *Add a project on a host…*. Settings is the
   title bar's.
@@ -62,7 +62,7 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 - One mark per thing the person can do, none animated: failed and disconnected share one, both
   answered by trying again, their words telling them apart.
 - A host session waiting for its host's busy sessions, or out of reach, is calm: never counted as
-  needing attention; a waiting one is listed on the overview under *Working*.
+  needing attention.
 - `↑`/`↓` move the row, `Enter` and `←`/`→` act on it, `Alt+↑`/`↓` step through sessions in its
   order. `Ctrl+Shift+B` hides the rail.
 - A worker is listed under its lead, whatever project it runs in, in the order the lead opened
@@ -215,7 +215,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 
 ## Pages without a session
 
-Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page.rs`, `crates/app/src/schedules_page.rs`, `crates/app/src/shell/issues_page.rs`, `crates/core/src/workspace/page_starts.rs`, `crates/core/src/project/worktrees.rs`
+Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page.rs`, `crates/app/src/shell/issues_page.rs`, `crates/core/src/workspace/page_starts.rs`, `crates/core/src/project/worktrees.rs`
 
 - No agent set up: `docs/agents.md`. Tasks: `docs/tasks.md`. A board: `docs/board.md`. Workflows:
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
@@ -258,8 +258,6 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/workspace_page
   Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin (as a
   worktree's picker); then *Build on hosts*, the machine's switch, also
   the palette's *Toggle builds on hosts*.
-- The overview: *Waiting on you* (waiting, failed, finished or lost), *Working*, *Projects*,
-  *Recent conversations*, *Open issues* (its project picker kept), each listed once.
 - *Schedules*: a project picker; a row per schedule, with its switch. Read again every minute. A
   row's text opens the form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over
   changes; problems stand along its foot, none on a new form nobody has changed.

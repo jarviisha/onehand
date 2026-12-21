@@ -291,7 +291,6 @@ mod lifecycle {
         pane.read_with(cx, |pane, cx| {
             assert_eq!(pane.open_ids(cx), ["s1"]);
             assert_eq!(pane.holding(&dir, cx), Some(1));
-            assert!(pane.open_conversations(cx).contains("s1"));
             assert_eq!(pane.uid_of_conversation("s1", cx), Some(1));
         });
     }

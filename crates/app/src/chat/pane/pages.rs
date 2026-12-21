@@ -9,8 +9,6 @@ use onehand_ui::Layout;
 /// Which page the pane shows in place of a conversation.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PageKind {
-    /// The overview: what waits, what works, every project and its issues.
-    Workspace,
     Tasks,
     /// One project's board.
     Board,
@@ -47,23 +45,6 @@ impl ChatPane {
         self.active = None;
         self.put_project_page(None, cx);
         cx.notify();
-    }
-
-    /// The ids of the conversations open in a session here, which the
-    /// workspace page leaves out of those it offers to resume.
-    pub fn open_conversations(&self, cx: &gpui::App) -> std::collections::HashSet<String> {
-        self.conversations
-            .values()
-            .filter_map(|conv| {
-                Some(
-                    conv.session()?
-                        .read(cx)
-                        .chat()
-                        .conversation_key()?
-                        .to_string(),
-                )
-            })
-            .collect()
     }
 
     /// A page, every one a view of its own, under the pane's header, which
@@ -116,20 +97,7 @@ impl ChatPane {
     /// Take the focus back before a page leaves the frame: a field or a row
     /// on it may hold it, and a focus on nothing answers no key.
     pub fn leave_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let holds_fields = match self.shown_page() {
-            Some(
-                PageKind::Tasks
-                | PageKind::Board
-                | PageKind::Issues
-                | PageKind::Workflows
-                | PageKind::Schedules
-                | PageKind::Settings,
-            ) => true,
-            // The overview holds nothing that takes focus, and a
-            // conversation keeps its own.
-            Some(PageKind::Workspace) | None => false,
-        };
-        if holds_fields {
+        if self.page.is_some() {
             self.focus_handle.clone().focus(window, cx);
         }
     }

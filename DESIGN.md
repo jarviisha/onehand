@@ -74,11 +74,11 @@ box-drawing, so it stays aligned in any mono font.
 ┌────────────────────────────────────────────────────────────────────────────────────┐
 │ rail W Workspace v            [ Search sessions ^K ]           term wb set  _ [] x │
 │ + New session ^N ┌────────────────────────────┐ ┌────────────────────────────────┐ │
-│ Overview         │ Title (...)     past close │ │ Editor Markdown ...   max hide │ │
-│ Tasks         2  │ workflow > step >     Stop │ │ open file v               tree │ │
-│ Issues           │                            │ │                                │ │
+│ Tasks         2  │ Title (...)     past close │ │ Editor Markdown ...   max hide │ │
+│ Issues           │ workflow > step >     Stop │ │ open file v               tree │ │
 │ Workflows        │                            │ │                                │ │
-│ Schedules        │        agent pane          │ │           Workbench            │ │
+│ Schedules        │                            │ │                                │ │
+│                  │        agent pane          │ │           Workbench            │ │
 │ Sessions  Q 2 v  │      (centre, flexes)      │ │     (beside the agent pane)    │ │
 │ ──────────────── │                            │ │                                │ │
 │ v project  main  │ ┌──────── composer ──────┐ │ │                                │ │
@@ -115,10 +115,9 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 - **Docks**: the Workbench beside the agent pane and the terminal under both, each a box opening
   on its bar. The terminal never takes the conversation's readable height; maximizing the
   Workbench takes the conversation's room alone. Hiding a dock keeps its buffers and processes.
-- **Pages without a session**: a project's page, the overview, Tasks, Issues, Workflows,
-  Schedules and a project's board. Issues is the one list page. Column pages: the overview,
-  Tasks, Workflows' cards and Schedules at `PAGE_WIDE`; a project's page, a task and an issue
-  read in full at `PAGE_PROSE`. Two pages are neither and keep a layout of their own: a
+- **Pages without a session**: a project's page, Tasks, Issues, Workflows, Schedules and
+  a project's board. Issues is the one list page. Column pages: Tasks, Workflows' cards and
+  Schedules at `PAGE_WIDE`; a project's page, a task and an issue read in full at `PAGE_PROSE`. Two pages are neither and keep a layout of their own: a
   project's board, its columns side by side, scrolling sideways, each column scrolling its own
   rows (`docs/board.md`); and a workflow opened from its card, three columns of its own that
   stack where they do not fit (`docs/workflows.md`).
@@ -246,7 +245,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 | Role | Weight |
 |---|---|
 | What is read: a body, meta, a second line, a control's words, a session's title | regular |
-| The name of one thing among its like: a list row's name and the column read down it, a page row, a project's row or tile, a name in a header, a field's title, a badge's words | `font_medium` |
+| The name of one thing among its like: a list row's name and the column read down it, a page row, a project's row, a name in a header, a field's title, a badge's words | `font_medium` |
 | A group's heading: a box's or card's title, a form group's heading, a section label, the rail's workspace row and *Sessions* head, a transcript card's or notice's title; a search's matched run in a menu row | `font_semibold` |
 | A whole surface's title: a page's, a dialog's, one thing read in full, the display heading | `TITLE_WEIGHT`, bold |
 

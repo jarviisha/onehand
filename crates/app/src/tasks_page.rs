@@ -185,8 +185,8 @@ impl TasksPage {
         cx.notify();
     }
 
-    /// The Tasks page. Rows are read per frame, as the workspace page reads
-    /// runs: a task moving already refreshes every window.
+    /// The Tasks page. Rows are read per frame: a task moving
+    /// already refreshes every window.
     fn page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let page = self;
         let roots: Vec<PathBuf> = match &page.filter {

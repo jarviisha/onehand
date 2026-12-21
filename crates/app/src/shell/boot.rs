@@ -57,16 +57,6 @@ impl Shell {
             },
         )
         .detach();
-        let workspace_page =
-            cx.new(|_| crate::workspace_page::WorkspacePage::new(chat.downgrade()));
-        cx.subscribe_in(
-            &workspace_page,
-            window,
-            |shell: &mut Self, _, event: &crate::workspace_page::WorkspacePageEvent, window, cx| {
-                shell.on_workspace_page(event, window, cx)
-            },
-        )
-        .detach();
         let board_page = cx.new(crate::board_page::BoardPage::new);
         cx.subscribe_in(
             &board_page,
@@ -523,7 +513,6 @@ impl Shell {
             schedules_page: crate::schedules_page::SchedulesPage::new(cx),
             tasks_page,
             board_page,
-            workspace_page,
             terminal,
             _pending_save: None,
             layout_saved: None,

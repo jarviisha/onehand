@@ -11,33 +11,6 @@ fn draft(title: &str) -> Draft {
 }
 
 #[test]
-fn open_across_lists_open_issues_newest_changed_first_and_counts_closed() {
-    let mut a = Issues::default();
-    a.create(draft("a1"), 10).unwrap();
-    a.create(draft("a2"), 30).unwrap();
-    a.create(draft("a3"), 5).unwrap();
-    a.set_state(3, CLOSED, false, 40).unwrap();
-    let mut b = Issues::default();
-    b.create(draft("b1"), 20).unwrap();
-    let files = vec![(PathBuf::from("/a"), a), (PathBuf::from("/b"), b)];
-
-    let all = open_across(files.clone(), 10);
-    let seen: Vec<(&str, u64)> = all
-        .rows
-        .iter()
-        .map(|row| (row.title.as_str(), row.updated))
-        .collect();
-    // One row per open issue across both files, the closed one counted.
-    assert_eq!(seen, [("a2", 30), ("b1", 20), ("a1", 10)]);
-    assert_eq!(all.rows[1].root, PathBuf::from("/b"));
-    assert_eq!((all.closed, all.left_out), (1, 0));
-
-    let capped = open_across(files, 2);
-    assert_eq!(capped.rows.len(), 2);
-    assert_eq!(capped.left_out, 1);
-}
-
-#[test]
 fn an_issue_is_named_by_its_forge_reference_and_a_draft_by_nothing() {
     let mut issues = Issues::default();
     let n = issues.create(draft("a"), 1).unwrap();

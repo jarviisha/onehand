@@ -155,9 +155,7 @@ pub const LEADING: f32 = 1.6;
 /// and enough that a clipped line keeps its descenders.
 pub const LEADING_TIGHT: f32 = 1.4;
 
-/// The column a one-column page keeps to: the resume picker and the
-/// workspace page's list. One figure, so moving between them
-/// does not move the column.
+/// The column a one-column page keeps to: the resume picker's.
 pub const PAGE_NARROW: Rems = rems(35.);
 
 /// The column for one thing read or written in full: a workflow's editor, an
@@ -165,7 +163,7 @@ pub const PAGE_NARROW: Rems = rems(35.);
 /// no wider, or a line runs too long to find the start of the next.
 pub const PAGE_PROSE: Rems = rems(48.);
 
-/// The widest a workspace-wide page grows (the overview, Tasks, Workflows'
+/// The widest a workspace-wide page grows (Tasks, Workflows'
 /// cards, Schedules): room for two cards side by side, or a row's facts in columns,
 /// without lines too long to read. One figure, so moving between the pages
 /// does not move the column.

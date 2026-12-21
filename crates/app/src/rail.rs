@@ -44,7 +44,7 @@ mod workspace;
 pub(crate) use model::needs_attention;
 pub(crate) use row::{key_ring, page_fill};
 pub(crate) use search::workspace_control;
-pub(crate) use session::{session_label, signal_mark, status_icon, word_ink};
+pub(crate) use session::{session_label, status_icon, word_ink};
 pub(crate) use workspace::ellipsize_front;
 
 /// A name as a menu row or the workspace control cuts it at a character.
@@ -87,7 +87,7 @@ pub(crate) struct RailState {
     /// *New session*'s focus: a tab stop, so the keyboard reaches the
     /// chevron that opens its menu.
     new_focus: FocusHandle,
-    /// The page rows' focus, Overview to Schedules: a tab stop each, Enter
+    /// The page rows' focus, Tasks to Schedules: a tab stop each, Enter
     /// or Space opening its page.
     page_focus: [FocusHandle; pages::PAGES],
     /// Says every session's age again while the rail shows.

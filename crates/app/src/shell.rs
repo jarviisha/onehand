@@ -383,7 +383,7 @@ pub struct Shell {
     last_panel: FocusedPanel,
     /// The terminal dock's state per project, and whose is on screen.
     terminal_homes: dock_rules::TerminalHomes,
-    /// Whether the Workbench was open when the workspace page put it away, so
+    /// Whether the Workbench was open when a page put it away, so
     /// leaving the page puts it back.
     page_hid_workbench: bool,
     /// The page Settings was opened over, or `None` for a session, so closing
@@ -438,8 +438,6 @@ pub struct Shell {
     /// The board page, made once likewise, on whichever project's board
     /// it last showed.
     board_page: Entity<crate::board_page::BoardPage>,
-    /// The workspace page, made once likewise.
-    workspace_page: Entity<crate::workspace_page::WorkspacePage>,
 }
 
 /// A `Ctrl+Tab` walk in progress.

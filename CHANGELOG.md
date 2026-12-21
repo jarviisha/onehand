@@ -267,9 +267,8 @@ minor bump may break any of them.
   (*1 more step not shown*, *4 earlier visits not shown*). The line in an empty or loading box,
   the box that lists, a dialog's title, size and buttons, a page form's problems and a menu's
   removal are each drawn once. Rows the pointer could open but the keyboard could not now take
-  Tab, Enter and Space: the Workspace page's sessions, conversations and issues, the resume
-  picker, a task's earlier runs, visits and changed files, and the files an issue names. A past
-  conversation's row on a project page keeps its facts whole or drops them whole, and says what
+  Tab, Enter and Space: the resume picker, a task's earlier runs, visits and changed
+  files, and the files an issue names. A past conversation's row on a project page keeps its facts whole or drops them whole, and says what
   it continued in its tooltip.
 - A host's sessions on a project page and the folders in *Add a project on a host* are rows
   pressed whole: anywhere on the row, or Enter while the keyboard holds it, opens it, a long name
@@ -287,8 +286,8 @@ minor bump may break any of them.
   building?*, so the name of the whole stands over the headings of the boxes under it. A heading
   in an answer, a document or an issue's description takes one of those sizes rather than one of
   its own, and a confirmation's title letters as every other dialog's does.
-- A project's page is where its sessions start. A project's row on the rail, and its tile on the
-  overview, show its page even while it has sessions open, and every *New session* lands there
+- A project's page is where its sessions start. A project's row on the rail shows its page
+  even while it has sessions open, and every *New session* lands there
   with its place and agent picked; no session is made until a prompt is sent. The page carries a
   composer under *What are we building?*: the agent, its model, effort and fast switch as a
   session of it last offered them (kept across launches in `agents-seen.toml`), files to attach,
@@ -442,7 +441,6 @@ minor bump may break any of them.
   checked as the editor's *Save* checks it; a shipped workflow is only copied. The same tools reach a session's own agent when *Agent controls onehand* is on in the
   composer's `+` menu, off by default; the status row says so while it is. No tool
   answers a card, a permission or an approval.
-- A workspace overview of sessions, projects and recent conversations as cards.
 - A Plugins mode in the Workbench manages Claude Code's plugins per project and globally.
 - Settings is one paged modal: Appearance, Workspace, Agents (with a default agent and a test),
   Connections, Workflows and Shortcuts. Shortcuts are edited there and persisted under `[keymap]`.
@@ -491,7 +489,7 @@ minor bump may break any of them.
 - The Editor's tab bar and the Markdown reader's bar are a step lower than the Workbench's strip.
   Editor tabs no longer shrink when crowded: the newest that fit stay, the current file among
   them, and the older ones are in an *N more* menu after them.
-- The overview, Tasks, Issues, Workflows, Schedules and Settings start alike: the page's name at the
+- Tasks, Issues, Workflows, Schedules and Settings start alike: the page's name at the
   size of the chrome around it with a line under it saying what the page is for, a hairline, then
   its search and filters, staying in place while the rest scrolls. The buttons, search and filters
   there are the small size, so they never outweigh the page's name. Issues still spans the whole
