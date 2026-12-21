@@ -800,6 +800,8 @@ minor bump may break any of them.
   be unsupported, and refuses to start. Before, the whole file was set aside for defaults.
 - A settings save writes only what it changed: comments, formatting and keys from a newer build
   stay in `onehand.toml`.
+- A button's focus ring is drawn inside its edge, so no scroll area or dialog cuts it off, and it
+  shows only when the keyboard was used last: a dialog opened with the mouse shows none.
 
 ### Project
 

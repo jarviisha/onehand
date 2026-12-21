@@ -40,9 +40,10 @@ const ICON_XS: gpui::Rems = gpui::rems(0.75);
 pub(crate) const ICON_S: gpui::Rems = gpui::rems(0.875);
 const ICON_M: gpui::Rems = gpui::rems(1.);
 
-/// How far outside a keyboard-focused button its ring stands, and how
-/// strongly it shows.
+/// How far into a keyboard-focused button its ring reaches from its edge, how
+/// far on a link or words alone, and how strongly it shows.
 const RING_W: gpui::Pixels = px(3.);
+const BARE_RING_W: gpui::Pixels = px(1.);
 const RING_ALPHA: f32 = 0.5;
 
 /// A button Onehand draws, made by [`action`]: its words, its icon, what it
@@ -67,6 +68,8 @@ pub struct Action {
     refused: bool,
     loading: bool,
     pointer_only: bool,
+    /// Shows no ring, as a list whose arrows move its own fill.
+    ringless: bool,
 }
 
 impl Action {
@@ -193,8 +196,10 @@ impl Action {
     }
 
     /// A row of a popup's list drawn as a button: the small step, with the
-    /// caller lettering its words and setting its geometry.
-    pub fn popup_row(self) -> Self {
+    /// caller lettering its words and setting its geometry. It shows no focus
+    /// ring: the list's own fill says where the arrow keys are.
+    pub fn popup_row(mut self) -> Self {
+        self.ringless = true;
         self.sized(Size::Small)
     }
 
@@ -268,7 +273,7 @@ impl RenderOnce for Action {
     /// step's colours over all of it, the caller's style still last. A press
     /// neither focuses it nor starts a selection; a refusing one keeps the
     /// press from what is under it, and a loading one too, keeping its
-    /// focus. Focused, a ring stands just outside it.
+    /// focus. Focused from the keyboard, a ring stands just inside its edge.
     #[expect(
         clippy::disallowed_methods,
         reason = "the button itself: words a step over chrome at its two larger sizes, the pointer on a link"
@@ -289,7 +294,8 @@ impl RenderOnce for Action {
             .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle())
             .read(cx)
             .clone();
-        let focused = focus.is_focused(window);
+        let focused =
+            !self.ringless && focus.is_focused(window) && window.last_input_was_keyboard();
         let caller = self.style;
 
         let mut root = self
@@ -339,7 +345,11 @@ impl RenderOnce for Action {
         if focused {
             root = root.border_color(p.ring);
         }
-        let ring = focused.then(|| ring(root.style(), window, p.ring.alpha(RING_ALPHA)));
+        let ring_w = match variant.bare() {
+            true => BARE_RING_W,
+            false => RING_W,
+        };
+        let ring = focused.then(|| ring(root.style(), ring_w, variant.ring(&p).alpha(RING_ALPHA)));
         if chosen {
             let step = variant.chosen(&p);
             root = root
@@ -444,31 +454,26 @@ impl RenderOnce for Action {
     }
 }
 
-/// A focus ring for a box of `style`: a band [`RING_W`] wide just outside
-/// its edge, its corners grown to stay concentric.
-fn ring(style: &StyleRefinement, window: &Window, color: gpui::Hsla) -> Div {
-    let rem = window.rem_size();
-    let len = |l: Option<gpui::AbsoluteLength>| l.map(|l| l.to_pixels(rem)).unwrap_or_default();
+/// A focus ring for a box of `style`: a band `width` wide laid over its edge
+/// and reaching inwards, at its own corners. Nothing of it stands outside the
+/// box, so a scroll area or a cut flush against the button never cuts it.
+fn ring(style: &StyleRefinement, width: gpui::Pixels, color: gpui::Hsla) -> Div {
     let edge = &style.border_widths;
-    let corner = &style.corner_radii;
+    // Placed from inside the box's own line, so it steps back over that line.
+    let over = |line: Option<gpui::AbsoluteLength>| -line.unwrap_or_default();
     let mut band = div()
         .when(cfg!(test), |band| {
             band.debug_selector(|| "focus-ring".into())
         })
         .flex_none()
         .absolute()
-        .top(-(RING_W + len(edge.top)))
-        .left(-(RING_W + len(edge.left)))
-        .right(-(RING_W + len(edge.right)))
-        .bottom(-(RING_W + len(edge.bottom)))
-        .border(RING_W)
+        .top(over(edge.top))
+        .left(over(edge.left))
+        .right(over(edge.right))
+        .bottom(over(edge.bottom))
+        .border(width)
         .border_color(color);
-    band.style().corner_radii = gpui::CornersRefinement {
-        top_left: Some((len(corner.top_left) + RING_W).into()),
-        top_right: Some((len(corner.top_right) + RING_W).into()),
-        bottom_left: Some((len(corner.bottom_left) + RING_W).into()),
-        bottom_right: Some((len(corner.bottom_right) + RING_W).into()),
-    };
+    band.style().corner_radii = style.corner_radii.clone();
     band
 }
 
@@ -510,6 +515,7 @@ pub fn action(id: impl Into<ElementId>) -> Action {
         refused: false,
         loading: false,
         pointer_only: false,
+        ringless: false,
     }
     .cursor_pointer()
 }

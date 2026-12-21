@@ -127,6 +127,15 @@ impl Variant {
         }
     }
 
+    /// Its focus ring, laid over its fill: the ring's grey, or on the primary
+    /// fill, where that grey is lost, the button's own ink.
+    pub(crate) fn ring(self, p: &Palette) -> Hsla {
+        match self {
+            Self::Primary => p.primary_foreground,
+            _ => p.ring,
+        }
+    }
+
     fn edge(self, p: &Palette) -> Hsla {
         match self {
             Self::Plain => p.input,
