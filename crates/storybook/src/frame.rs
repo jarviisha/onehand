@@ -421,7 +421,11 @@ impl Storybook {
             View::Containers => crate::containers::containers(&self.handles, cx),
             View::Layers => crate::layers::layers(&cx.entity(), cx),
             View::Marks => crate::marks::marks(window, cx),
-            View::Prose => crate::prose::prose(cx),
+            View::Prose => {
+                // The page is built outside the zoom that scales it.
+                let rem = window.rem_size() * (self.page_zoom() as f32 / 100.);
+                crate::prose::prose(rem, cx)
+            }
             View::Splits => {
                 let splits = self.splits.get_or_insert_with(|| Splits::new(cx));
                 crate::splits::splits(splits, window, cx)
