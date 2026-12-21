@@ -68,6 +68,17 @@ pub enum Change {
     /// or closed first. Stale for any other hold, a named session's or a
     /// task's, which it never drops.
     GiveBackUnnamed { number: u64 },
+    /// Issue `number`, taken by the session start `start`, now worked in
+    /// `conversation`, which its agent named. Stale unless that start
+    /// still holds it: handed on meanwhile, it stays handed on.
+    NameStart {
+        number: u64,
+        start: String,
+        conversation: String,
+    },
+    /// Issue `number`'s hold let go if the session start `start` holds it,
+    /// its conversation not named. Stale for any other hold, and for none.
+    GiveBackStart { number: u64, start: String },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -174,6 +185,12 @@ impl Change {
                 at_work,
             } => kept.release(number, task.as_deref(), at_work, at),
             Self::GiveBackUnnamed { number } => Ok(kept.give_back_unnamed(number)),
+            Self::NameStart {
+                number,
+                start,
+                conversation,
+            } => Ok(kept.name_start(number, &start, conversation)),
+            Self::GiveBackStart { number, start } => Ok(kept.give_back_start(number, &start)),
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -218,6 +235,8 @@ impl Change {
             | Self::Report { .. }
             | Self::Release { .. }
             | Self::GiveBackUnnamed { .. }
+            | Self::NameStart { .. }
+            | Self::GiveBackStart { .. }
             | Self::TakenUp { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }
