@@ -4,7 +4,6 @@ use super::Shell;
 use crate::chat::session::ChatEvent;
 use gpui::{Context, Window};
 use onehand_core::chat::drive::Origin;
-use onehand_core::issues::Holder;
 use onehand_core::issues::link::{NotHere, TakenUp, work_here};
 use onehand_ui::Overlays as _;
 use std::cell::RefCell;
@@ -45,14 +44,15 @@ impl Shell {
                 return;
             }
         };
-        // Taken first, as a session whose conversation is named once heard:
-        // held by other work, nothing is started. Taken, and then no session
-        // to hold it, it is given back.
-        let by = Holder::Session { conversation: None };
+        // Taken first, under an id of this start's own until the agent names
+        // the conversation: held by other work, another start among it,
+        // nothing is started. Taken, and then no session to hold it, it is
+        // given back.
+        let owed = TakenUp::new(file.clone(), number, onehand_core::task::new_id());
+        let (by, back) = (owed.take(), owed.gone());
         let (prompt, root) = (prompt.to_string(), root.to_path_buf());
         cx.spawn_in(window, async move |shell, cx| {
-            let taken = crate::holds::take_in(&place, file.clone(), number, by, cx).await;
-            let owed = TakenUp::new(file.clone(), number);
+            let taken = crate::holds::take_in(&place, file, number, by, cx).await;
             let refused = taken.as_ref().err().cloned();
             let given = shell.update_in(cx, |shell: &mut Self, window, cx| match taken {
                 Ok(()) => shell.work_taken_issue(&root, place.clone(), owed, &prompt, window, cx),
@@ -64,7 +64,7 @@ impl Shell {
             });
             // Taken, and the window went before a session could be started.
             if given.is_err() && refused.is_none() {
-                let back = onehand_core::issues::link::give_back_unnamed(number);
+                let (file, back) = back;
                 gpui::AsyncApp::update(cx, |cx| give_back(&place, file, back, cx));
             }
         })
@@ -86,12 +86,10 @@ impl Shell {
     ) {
         let session = self.start_issue_session(root, prompt, window, cx);
         let Some(session) = session else {
-            if let Some((file, back)) = owed.gone() {
-                give_back(&place, file, back, cx);
-            }
+            let (file, back) = owed.gone();
+            give_back(&place, file, back, cx);
             return;
         };
-        let at = self.chat.read(cx).window_handle();
         let owed = Rc::new(RefCell::new(owed));
         let heard = (owed.clone(), place.clone());
         cx.subscribe(&session, move |_, session, _: &ChatEvent, cx| {
@@ -100,42 +98,22 @@ impl Shell {
                 return;
             };
             // Through the file's drive, which every view of it shares, in
-            // order: the take naming the conversation, then the note, which
-            // lands only if the take went through. Each said once: written
-            // once per session.
-            let said = move |done: Result<_, String>, cx: &mut gpui::App, note: bool| {
-                let Err(why) = done else {
-                    return;
-                };
-                let _ = at.update(cx, |_, window, cx| {
-                    // A refused take is the issue handed on meanwhile: the
-                    // session works on, holding nothing.
-                    let toast = match note {
-                        true => crate::toast::failed("Noting the session on the issue", why),
-                        false => crate::toast::warning(why),
-                    };
-                    window.toast(toast, cx)
-                });
-            };
-            for (change, note) in [(named, false), (note, true)] {
-                onehand_issues::write(
-                    place,
-                    file.clone(),
-                    change,
-                    crate::features::connectors(),
-                    move |done, cx| said(done, cx, note),
-                    cx,
-                );
+            // order: the naming, then the note, which lands only if the
+            // naming did. An issue handed on meanwhile makes both stale: the
+            // session works on, holding nothing.
+            for change in [named, note] {
+                let what = "Noting the session on the issue";
+                crate::holds::write_in(place, file.clone(), change, what, cx);
             }
         })
         .detach();
-        // Closed before its conversation was named: nothing will ever name
-        // the hold, so it is given back. Observed by the app, not the shell:
-        // a closing window lets its shell go before its sessions.
+        // Closed before its conversation was named, or with that naming never
+        // written: nothing will ever name the hold, so it is given back.
+        // Observed by the app, not the shell: a closing window lets its shell
+        // go before its sessions.
         gpui::App::observe_release(cx, &session, move |_, cx| {
-            if let Some((file, back)) = owed.borrow().gone() {
-                give_back(&place, file, back, cx);
-            }
+            let (file, back) = owed.borrow().gone();
+            give_back(&place, file, back, cx);
         })
         .detach();
     }

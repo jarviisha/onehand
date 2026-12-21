@@ -18,35 +18,45 @@ use std::path::PathBuf;
 /// What the note says, as a person reading the issue's history sees it.
 const TAKEN_UP_HERE: &str = "Taken up by a session on this checkout";
 
-/// The note a session owes issue `number` of `file`, until it is told.
+/// A session's start on issue `number` of `file`, and the note it owes it
+/// until it is told. `start` is the id its hold names until the agent names
+/// the conversation, so no other start's hold is ever named or freed by it.
 pub struct TakenUp {
     file: PathBuf,
     number: u64,
+    start: String,
     told: bool,
 }
 
 impl TakenUp {
-    pub fn new(file: PathBuf, number: u64) -> Self {
+    pub fn new(file: PathBuf, number: u64, start: String) -> Self {
         Self {
             file,
             number,
+            start,
             told: false,
+        }
+    }
+
+    /// What takes the issue for this start.
+    pub fn take(&self) -> Holder {
+        Holder::Starting {
+            start: self.start.clone(),
         }
     }
 
     /// The session is as `chat` says: the file and the changes to write in
     /// it, in this order, the first time its conversation is named, and
-    /// never again: the session's hold naming that conversation, then the
-    /// note, which lands only if that take went through.
+    /// never again: the start's hold made that conversation's, then the
+    /// note, which lands only if that naming did.
     #[must_use = "the changes are to be written"]
     pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change, Change)> {
         let session = chat.session_id.clone().filter(|_| !self.told)?;
         self.told = true;
-        let named = Change::Take {
+        let named = Change::NameStart {
             number: self.number,
-            by: Holder::Session {
-                conversation: Some(session.clone()),
-            },
+            start: self.start.clone(),
+            conversation: session.clone(),
         };
         let note = Change::TakenUp {
             number: self.number,
@@ -57,11 +67,16 @@ impl TakenUp {
     }
 
     /// The session closed, or never came up: the file and the change giving
-    /// the issue back, unless its conversation was named, after which the
-    /// hold is that conversation's and outlives the session.
+    /// the issue back. Owed whether or not the conversation was named, since
+    /// the naming may not have been written: written, the hold is that
+    /// conversation's and outlives the session, and this changes nothing.
     #[must_use = "the change is to be written"]
-    pub fn gone(&self) -> Option<(PathBuf, Change)> {
-        (!self.told).then(|| (self.file.clone(), give_back_unnamed(self.number)))
+    pub fn gone(&self) -> (PathBuf, Change) {
+        let back = Change::GiveBackStart {
+            number: self.number,
+            start: self.start.clone(),
+        };
+        (self.file.clone(), back)
     }
 }
 
@@ -137,13 +152,6 @@ pub fn give_back(number: u64, task: &str) -> Change {
         task: Some(task.to_string()),
         at_work: false,
     }
-}
-
-/// Issue `number`'s hold given back by a session that took it and closed,
-/// or never came up, before its conversation was named: it lets go only a
-/// hold of a session not named yet.
-pub fn give_back_unnamed(number: u64) -> Change {
-    Change::GiveBackUnnamed { number }
 }
 
 /// What a cut-off write left owed to `issues`, the tasks `kept` as read at

@@ -63,11 +63,6 @@ pub enum Change {
         task: Option<String>,
         at_work: bool,
     },
-    /// Issue `number`'s hold let go if a session holds it whose
-    /// conversation is not named yet: one that took it and never came up,
-    /// or closed first. Stale for any other hold, a named session's or a
-    /// task's, which it never drops.
-    GiveBackUnnamed { number: u64 },
     /// Issue `number`, taken by the session start `start`, now worked in
     /// `conversation`, which its agent named. Stale unless that start
     /// still holds it: handed on meanwhile, it stays handed on.
@@ -184,7 +179,6 @@ impl Change {
                 task,
                 at_work,
             } => kept.release(number, task.as_deref(), at_work, at),
-            Self::GiveBackUnnamed { number } => Ok(kept.give_back_unnamed(number)),
             Self::NameStart {
                 number,
                 start,
@@ -234,7 +228,6 @@ impl Change {
             | Self::Admit { .. }
             | Self::Report { .. }
             | Self::Release { .. }
-            | Self::GiveBackUnnamed { .. }
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }
             | Self::TakenUp { .. } => false,

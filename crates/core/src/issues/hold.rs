@@ -152,10 +152,9 @@ impl Issues {
             {
                 Holder::Starting { start }
             }
-            // The same session: one whose conversation is not named yet,
-            // or named as the taker's.
+            // The same conversation: one not named is no other's.
             (Some(Holder::Session { conversation: held }), Holder::Session { conversation })
-                if held.is_none() || *held == conversation =>
+                if held.is_some() && *held == conversation =>
             {
                 Holder::Session { conversation }
             }
@@ -169,17 +168,6 @@ impl Issues {
         };
         if held == Some(&by) {
             return Ok(Applied::Already(number));
-        }
-        // A session naming its conversation is the same work, held as long.
-        if let Some(
-            hold @ Hold {
-                by: Holder::Session { .. },
-                ..
-            },
-        ) = &mut issue.held
-        {
-            hold.by = by;
-            return Ok(Applied::Named(number));
         }
         issue.held = Some(Hold {
             by: by.clone(),
@@ -323,26 +311,6 @@ impl Issues {
             Holder::Starting { start: held } => held == start,
             Holder::Task { .. } | Holder::Session { .. } => false,
         })
-    }
-
-    /// Issue `number`'s hold let go if it is a session's not named yet: see
-    /// [`super::drive::Change::GiveBackUnnamed`]. Said nowhere, as a failed
-    /// start's give-back is.
-    pub(super) fn give_back_unnamed(&mut self, number: u64) -> Applied {
-        let Ok(issue) = self.find_mut(number) else {
-            return Applied::Stale(number);
-        };
-        match &issue.held {
-            None => Applied::Already(number),
-            Some(Hold {
-                by: Holder::Session { conversation: None },
-                ..
-            }) => {
-                issue.held = None;
-                Applied::Named(number)
-            }
-            Some(_) => Applied::Stale(number),
-        }
     }
 }
 
