@@ -10,7 +10,7 @@
 
 use super::items::ChatItem;
 use super::Chat;
-use crate::acp::types::BYPASS_ANSWER;
+use crate::acp::types::{PermissionWeight, BYPASS_ANSWER};
 use crate::acp::{AcpRequest, PermissionRequest, ToolKind};
 use crate::config::{Native, PlanSwitch};
 use serde::{Deserialize, Serialize};
@@ -76,10 +76,14 @@ impl Permissions {
         Self::ALL.into_iter().find(|level| level.id() == id)
     }
 
-    /// The level after this one, wrapping at the end.
+    /// The level a key steps to from this one, wrapping before *Bypass*:
+    /// that one answers all that waits, so it is only ever picked by name.
     pub fn next(self) -> Self {
-        let at = Self::ALL.iter().position(|l| *l == self).unwrap_or(0);
-        Self::ALL[(at + 1) % Self::ALL.len()]
+        match self {
+            Self::Manual => Self::AllowEdits,
+            Self::AllowEdits => Self::Auto,
+            Self::Auto | Self::Bypass => Self::Manual,
+        }
     }
 
     pub fn label(self) -> &'static str {
@@ -102,19 +106,21 @@ impl Permissions {
     }
 
     /// The grant this level gives `req`, asked in a session working in
-    /// `root`, by itself: its narrowest, once before always; none where the
-    /// level leaves it to the person.
+    /// `root`, by itself; none where the level leaves it to the person. A
+    /// level that allows edits grants once only: a grant for always would
+    /// let later work past the check of where it lands.
     fn grants(self, req: &PermissionRequest, root: &Path) -> Option<String> {
-        let answers = match self {
-            Self::Manual | Self::Auto => false,
-            Self::AllowEdits => {
-                matches!(req.kind, ToolKind::Read | ToolKind::Edit) && inside(&req.locations, root)
-            }
-            Self::Bypass => true,
-        };
-        match req.bypass_answer().filter(|_| answers)? {
-            AcpRequest::PermissionResponse { option_id, .. } => option_id,
-            _ => None,
+        match self {
+            Self::Manual | Self::Auto => None,
+            Self::AllowEdits => (matches!(req.kind, ToolKind::Read | ToolKind::Edit)
+                && inside(&req.locations, root))
+            .then(|| req.keyed(PermissionWeight::AllowOnce))
+            .flatten()
+            .map(|option| option.id.clone()),
+            Self::Bypass => match req.bypass_answer()? {
+                AcpRequest::PermissionResponse { option_id, .. } => option_id,
+                _ => None,
+            },
         }
     }
 }
@@ -281,9 +287,11 @@ impl Chat {
     }
 
     /// Set the level, never above the ceiling, put the agent in its mode, and
-    /// answer what already waits that it answers.
+    /// answer what already waits that it answers. A mode refused before is
+    /// asked for again: the level was picked anew.
     pub(crate) fn set_permissions(&mut self, level: Permissions) {
         self.permissions = level.capped(self.cap);
+        self.refused_modes.clear();
         self.send_native();
         for idx in 0..self.items.len() {
             self.answer_alone(idx);
@@ -296,7 +304,7 @@ impl Chat {
         self.send_native();
     }
 
-    /// Step to the next level, wrapping: the level now set.
+    /// Step to the next level a key reaches, wrapping: the level now set.
     pub(crate) fn cycle_permissions(&mut self) -> Permissions {
         let next = self.permissions.next();
         // Past a board's ceiling the chip wraps to the start.
@@ -306,6 +314,27 @@ impl Chat {
         };
         self.set_permissions(next);
         self.permissions
+    }
+
+    /// The looser level the agent is in, by the mode it last confirmed, while
+    /// this session is set to a lower one: a lowering it has not taken yet or
+    /// refused, or a mode it went to by itself.
+    pub fn looser(&self) -> Option<Permissions> {
+        self.tx.as_ref()?;
+        let mode = self.confirmed.get(super::MODE_SELECTOR)?;
+        self.native?
+            .level_of(mode)
+            .filter(|at| at.rank() > self.permissions.rank())
+    }
+
+    /// The level in a word or two, as its chip shows it: never one the agent
+    /// is looser than as if it held.
+    pub fn level_said(&self) -> String {
+        match self.looser() {
+            Some(_) if self.pick_waiting(super::MODE_SELECTOR) => "Lowering…".to_string(),
+            Some(at) => format!("Agent at {}", at.label()),
+            None => self.permissions.label().to_string(),
+        }
     }
 
     /// What the level's chip says beside it, when the agent is not in the
@@ -326,6 +355,16 @@ impl Chat {
                 name_of(current)
             ));
         };
+        if let Some(at) = self.looser() {
+            let (at, level) = (at.label(), self.permissions.label());
+            return Some(match self.pick_waiting(super::MODE_SELECTOR) {
+                true => format!("{} is at {at} until it takes {level}", self.agent),
+                false => format!(
+                    "{} is at {at}, not {level}. Pick {level} again to put it back",
+                    self.agent
+                ),
+            });
+        }
         if self.permissions == Permissions::Auto && !native.auto.is_some_and(|id| self.offered(id))
         {
             return Some(format!("Auto is not offered by {}: Manual", self.agent));
@@ -437,22 +476,31 @@ impl Chat {
     }
 
     /// The agent refused the mode last sent for the level: never ask for it
-    /// again, say so, and put it in the asking mode.
+    /// again until a level is picked anew, put it in the asking mode, and say
+    /// where that leaves it.
     pub(super) fn native_refused(&mut self) {
         let Some(id) = self.native_sent.take() else {
             return;
         };
-        self.items.push(ChatItem::notice(format!(
-            "The agent refused its mode {id}; it runs in the mode that asks"
-        )));
-        self.refused_modes.push(id);
+        self.refused_modes.push(id.clone());
         self.send_native();
+        let asking = self.native.map(|native| native.manual);
+        let left = match self.current_mode.as_deref() {
+            mode if mode == asking => "it runs in the mode that asks".to_string(),
+            Some(mode) => format!("it is still in {mode}"),
+            None => "the mode it is in is not known".to_string(),
+        };
+        self.items.push(ChatItem::notice(format!(
+            "The agent refused its mode {id}; {left}"
+        )));
     }
 
-    /// The agent changed its own mode to `id`: plan follows it, and a level's
-    /// mode is shown as the level in force. Leaving its plan by itself puts
-    /// the level's mode back.
-    pub(super) fn native_changed(&mut self, id: &str) {
+    /// The agent changed its own mode to `id`, which it was not in before if
+    /// it `moved`: plan follows it, and so does the level down, never up,
+    /// since only a person raises it. A looser mode is left, as a person's
+    /// answer on a card may have asked for it, and said. Leaving its plan by
+    /// itself puts the level's mode back.
+    pub(super) fn native_changed(&mut self, id: &str, moved: bool) {
         let Some(native) = self.native else {
             return;
         };
@@ -471,8 +519,17 @@ impl Chat {
             }
         }
         match native.level_of(id) {
-            // Within the ceiling: the level in force follows the agent.
-            Some(level) if level.capped(self.cap) == level => self.permissions = level,
+            Some(level) if level.rank() <= self.permissions.rank() => self.permissions = level,
+            // Looser than the level, within the ceiling.
+            Some(level) if level.capped(self.cap) == level => {
+                if moved && self.tx.is_some() {
+                    self.items.push(ChatItem::notice(format!(
+                        "The agent went to {} by itself; onehand still answers cards at {}",
+                        level.label(),
+                        self.permissions.label()
+                    )));
+                }
+            }
             // Past the ceiling, or a mode onehand cannot rank under one: the
             // level stays, and its mode is asked for again.
             Some(_) => self.send_native(),

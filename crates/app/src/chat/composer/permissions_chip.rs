@@ -28,26 +28,28 @@ pub(super) fn permissions_chip(
     let said = chat
         .level_note()
         .unwrap_or_else(|| level.about().to_string());
-    let ink = match level {
+    let shown = chat.level_said();
+    // The ink is of what the agent may do now, not of the level asked for.
+    let ink = match chat.looser().unwrap_or(level) {
         Permissions::Manual => cx.palette().muted_foreground,
         Permissions::AllowEdits | Permissions::Auto | Permissions::Bypass => {
             crate::theme::status_ink(cx).warning
         }
     };
-    let tip = SharedString::from(format!("Permissions: {}. {said}", level.label()));
+    let tip = SharedString::from(format!("Permissions: {shown}. {said}"));
     let session = session.clone();
     Some(
         chip("session-permissions", open, cx)
             .max_w(super::rows::OPTION_MAX_W)
             .flex_shrink_1()
             .min_w_0()
-            .accessibility_label(format!("Permissions: {}", level.label()))
+            .accessibility_label(format!("Permissions: {shown}"))
             .child(
                 onehand_ui::glyph(onehand_ui::Icon::Shield)
                     .beside_chrome()
                     .text_color(ink),
             )
-            .child(super::card::chip_text(level.label()))
+            .child(super::card::chip_text(shown))
             .dropdown_caret(true)
             // The level has a key that steps through it, which its tooltip
             // says.
