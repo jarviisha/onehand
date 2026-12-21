@@ -140,9 +140,17 @@ impl ChatPane {
             // while one is open is the case that would be silent, and that is
             // answered at the event instead: parking an ask closes the popup.
             .children(self.composer.update(cx, |composer, cx| {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "a popup floats over the window and fits the room the window leaves it"
+                )]
+                let window_w = window.viewport_size().width;
+                // Less the frame's own room at both sides, which the menu is kept clear of.
+                let room_w = window_w - window.client_inset().unwrap_or_default() * 2.;
                 composer.anchored_menu(
                     &crate::chat::composer::Lists::Session(session.clone()),
                     room.popup,
+                    room_w,
                     window.rem_size(),
                     cx,
                 )

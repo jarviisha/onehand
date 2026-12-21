@@ -129,6 +129,22 @@ fn every_worded_row_is_cut_inside_its_menu(cx: &mut TestAppContext) {
     });
 }
 
+/// At the narrowest window and the largest zoom, a long row is cut at the
+/// window's room rather than running off it.
+#[gpui::test]
+fn a_long_item_is_cut_inside_a_narrow_window(cx: &mut TestAppContext) {
+    let cx = drawn(cx, 16. * crate::zoom::MAX, |menu| {
+        menu.item(menu_item(unbroken()))
+    });
+    let narrow = px(720.);
+    cx.simulate_resize(gpui::size(narrow, px(480.)));
+    cx.run_until_parked();
+    for sel in ["menu", "menu-row", "menu-words"] {
+        let at = part(cx, sel);
+        assert!(at.right() <= narrow, "{sel} runs off the window: {at:?}");
+    }
+}
+
 /// A refusal's words are its row: they end inside the menu.
 #[gpui::test]
 fn a_long_refusal_is_cut_inside_its_menu(cx: &mut TestAppContext) {
@@ -278,7 +294,8 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
 fn a_row_is_one_line_cut_on_an_ellipsis(cx: &mut TestAppContext) {
     use gpui::{Overflow, Styled as _, TextOverflow, WhiteSpace};
     cx.update(crate::init);
-    let mut row = row_box();
+    let cx = cx.add_empty_window();
+    let mut row = cx.update(|window, _| row_box(window));
     let style = row.style();
     assert_eq!(style.overflow.x, Some(Overflow::Hidden), "a row clips");
     assert_eq!(

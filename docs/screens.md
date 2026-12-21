@@ -145,8 +145,8 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   or *Stop* and *Queue* over a draft. Under it the branch, then the context and limit meters (absent
   for an agent that reports neither), *Switch agent…* while a limit refuses, *Plan*, *Permissions*.
 - *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Auto*, *Bypass*, for this
-  session alone, each with its line; a level the agent's mode cannot carry says what it runs at.
-  Shift-Tab skips *Bypass*. A looser agent shows as *Lowering…* or *Agent at
+  session alone, each with what it means on its agent; a level the agent's mode cannot carry says
+  what it runs at. Shift-Tab skips *Bypass*. A looser agent shows as *Lowering…* or *Agent at
   <level>*. *Allow edits* never reaches outside the session's folder, nor into git's, an agent's or an
   editor's settings, hooks or `.mcp.json`. *Plan*, on a preset's agent, a press flipping it.
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
@@ -235,7 +235,8 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
   sessions run here *New worktree…*, which adds a *Branch name* field. *Plan* (a preset's agent) and
-  *Permissions: <level>* set what a session sent from the page starts with.
+  *Permissions: <level>*, each level said for the picked agent, set what a session sent from the
+  page starts with.
 - *Continue in a new session…* puts *Continues “<title>”* over the card, with *Summarise first*
   (off) and *Start fresh instead*. The new conversation keeps the title.
 - What is written, staged and picked is kept per project while the person is elsewhere.

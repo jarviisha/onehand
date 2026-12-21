@@ -944,3 +944,33 @@ fn a_board_below_everything_holds_a_permissions_switch_off() {
     chat.set_config_option("allow_all", "on");
     assert!(sets_allow_all(&mut chat, "on"));
 }
+
+/// A level is said as the session's agent takes it; one whose mode the agent
+/// does not offer is said as onehand answers it, and an agent no preset
+/// describes is promised nothing of its own.
+#[test]
+fn a_level_is_said_as_its_agent_takes_it() {
+    let (mut chat, _rx) = up();
+    for level in Permissions::ALL {
+        assert_eq!(chat.level_means(level), level.about());
+    }
+    chat.set_native(Some(claude()));
+    // Not known yet: what the preset says.
+    for level in Permissions::ALL {
+        assert_eq!(chat.level_means(level), claude().meaning(level));
+    }
+    chat.set_permissions(Permissions::Auto);
+    assert_eq!(chat.level_note(), None);
+    chat.set_permissions(Permissions::Manual);
+    chat.apply(modes(&["default", "bypassPermissions"], "default"));
+    let said = Permissions::ALL.map(|level| chat.level_means(level));
+    assert_eq!(
+        said,
+        [
+            claude().meaning(Permissions::Manual),
+            Permissions::AllowEdits.about(),
+            "Not offered: works as Manual",
+            claude().meaning(Permissions::Bypass),
+        ]
+    );
+}

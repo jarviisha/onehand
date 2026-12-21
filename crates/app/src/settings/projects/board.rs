@@ -389,10 +389,7 @@ fn runs_may_field(
     let agent = onehand_core::config::agent_or_first(agents, None);
     let meaning = level.zip(agent).map(|(level, agent)| {
         let native = agent.preset().map(|preset| &preset.info().native);
-        match native {
-            Some(native) => format!("{}: {}", agent.name, native.meaning(level)),
-            None => format!("{}: {}", agent.name, level.about()),
-        }
+        format!("{}: {}", agent.name, level.means(native))
     });
     let about = match meaning {
         Some(meaning) => format!("{meaning}. Questions always wait for you"),

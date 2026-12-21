@@ -116,6 +116,13 @@ impl Permissions {
         }
     }
 
+    /// What the level means on an agent whose modes are `native`, in a line:
+    /// that agent's own behaviour, or onehand's part alone where no preset
+    /// describes the agent.
+    pub fn means(self, native: Option<&Native>) -> &'static str {
+        native.map_or(self.about(), |native| native.meaning(self))
+    }
+
     /// The grant this level gives `req`, asked in a session working in
     /// `root`, by itself; none where the level leaves it to the person. A
     /// level that allows edits grants once only: a grant for always would
@@ -394,6 +401,21 @@ impl Chat {
         }
     }
 
+    /// What `level` means in this session, in a line: what its agent does at
+    /// it, unless the agent turns out not to offer the mode it stands for,
+    /// when it asks and onehand answers at the level.
+    pub fn level_means(&self, level: Permissions) -> &'static str {
+        let missing = self
+            .native
+            .and_then(|native| native.mode(level))
+            .is_some_and(|id| !self.modes.is_empty() && !self.offered(id));
+        match (missing, level) {
+            (true, Permissions::Auto) => "Not offered: works as Manual",
+            (true, _) => level.about(),
+            (false, _) => level.means(self.native),
+        }
+    }
+
     /// Mode `id` as the agent names it.
     fn mode_name(&self, id: &str) -> String {
         self.modes
@@ -424,8 +446,9 @@ impl Chat {
                 ),
             });
         }
-        if self.permissions == Permissions::Auto && !native.auto.is_some_and(|id| self.offered(id))
-        {
+        // Not said before the agent has listed its modes, unless it never has one.
+        let auto = (native.auto).is_some_and(|id| self.modes.is_empty() || self.offered(id));
+        if self.permissions == Permissions::Auto && !auto {
             return Some(format!("Auto is not offered by {}: Manual", self.agent));
         }
         let current = self.current_mode.as_deref()?;

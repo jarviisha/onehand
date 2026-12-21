@@ -155,10 +155,10 @@ static CLAUDE_CODE: PresetInfo = PresetInfo {
         bypass: Some("bypassPermissions"),
         plan: PlanSwitch::Mode("plan"),
         meaning: [
-            "Asks before edits and commands; read-only commands run",
-            "Edits in the folder by itself; the network, outside writes and pushes ask",
-            "Its own reviewer decides: the network, outside writes and pushes went through",
-            "Asks nothing: no card is shown",
+            "Asks before edits and all but read-only commands",
+            "Edits in the folder; asks for the network and a push",
+            "Its reviewer may allow network, outside writes, pushes",
+            "Allows everything without asking",
         ],
     },
     runs: Runs::Adapter {
@@ -186,10 +186,10 @@ static CODEX: PresetInfo = PresetInfo {
             off: "default",
         },
         meaning: [
-            "Reads only; asks before editing files or using the network",
-            "Works in the workspace by itself; asks for the network and a push",
-            "Its own reviewer decides: the network and outside writes went through",
-            "Asks nothing: no card is shown",
+            "Reads only; asks before edits and the network",
+            "Works in the folder; asks for the network and a push",
+            "Its reviewer may allow the network and outside writes",
+            "Allows everything without asking",
         ],
     },
     runs: Runs::Adapter {
@@ -234,10 +234,10 @@ static COPILOT: PresetInfo = PresetInfo {
         bypass: Some("https://agentclientprotocol.com/protocol/session-modes#autopilot"),
         plan: PlanSwitch::Mode("https://agentclientprotocol.com/protocol/session-modes#plan"),
         meaning: [
-            "Asks before edits and commands; read-only commands run",
+            "Asks before edits and all but read-only commands",
             "Asks; onehand allows edits in the folder",
             "Not offered: asks before edits and commands",
-            "Asks nothing: no card is shown",
+            "Allows everything without asking",
         ],
     },
     runs: Runs::Native {
