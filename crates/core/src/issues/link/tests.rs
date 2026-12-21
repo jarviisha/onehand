@@ -309,6 +309,27 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
     assert!(!owed.iter().any(|c| matches!(c, Change::Take { .. })));
 }
 
+/// A session's start the last exit cut off before its conversation was named
+/// is given back: nothing is left to name it. One the boot raced and one
+/// named are kept.
+#[test]
+fn at_boot_a_start_cut_off_before_it_is_given_back() {
+    let start = Holder::Starting { start: "a".into() };
+    let named = Holder::Session {
+        conversation: Some("c1".into()),
+    };
+    let issues = issues_held(&[(1, start), (2, named)]);
+    let back = Change::GiveBackStart {
+        number: 1,
+        start: "a".into(),
+    };
+    assert_eq!(owed_at_boot(&issues, &[], 3), vec![back], "the named kept");
+    assert!(
+        owed_at_boot(&issues, &[], 2).is_empty(),
+        "taken as it began"
+    );
+}
+
 /// A run taken over by a person is reported with the conversation it
 /// passed to, and a hold of a dismissed task is given back.
 #[test]

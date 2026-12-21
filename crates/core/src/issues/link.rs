@@ -72,11 +72,7 @@ impl TakenUp {
     /// conversation's and outlives the session, and this changes nothing.
     #[must_use = "the change is to be written"]
     pub fn gone(&self) -> (PathBuf, Change) {
-        let back = Change::GiveBackStart {
-            number: self.number,
-            start: self.start.clone(),
-        };
-        (self.file.clone(), back)
+        (self.file.clone(), give_back_start(self.number, &self.start))
     }
 }
 
@@ -154,23 +150,41 @@ pub fn give_back(number: u64, task: &str) -> Change {
     }
 }
 
+/// Issue `number`'s hold given back by the session start `start`: it lets go
+/// only that start's hold.
+fn give_back_start(number: u64, start: &str) -> Change {
+    Change::GiveBackStart {
+        number,
+        start: start.to_string(),
+    }
+}
+
 /// What a cut-off write left owed to `issues`, the tasks `kept` as read at
 /// boot: the report of each holding task's last run that ended done or
 /// taken over, and the hold given back of each task no longer kept, or
-/// dismissed. Each of those changes the hold, so once written it is owed
-/// no more; an end that keeps the issue is not reported here, since it
-/// would be owed again at every boot. Nothing is ever taken here: a hold
+/// dismissed, and of each session's start cut off before its conversation
+/// was named, which nothing will name now. Each of those changes the hold,
+/// so once written it is owed no more; an end that keeps the issue is not
+/// reported here, since it would be owed again at every boot. Nothing is ever taken here: a hold
 /// is only a start's, so one a person let go stays let go. A hold taken at
 /// or after `booted`, the second the boot began, is a start's racing it,
-/// its task perhaps not kept yet: never given back here.
+/// its task perhaps not kept yet or its session starting: never given back
+/// here.
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
         let Some(hold) = issue.held() else {
             continue;
         };
-        let Holder::Task { task, run } = &hold.by else {
-            continue;
+        let (task, run) = match &hold.by {
+            Holder::Task { task, run } => (task, run),
+            Holder::Starting { start } => {
+                if hold.since < booted {
+                    owed.push(give_back_start(issue.number, start));
+                }
+                continue;
+            }
+            Holder::Session { .. } => continue,
         };
         let Some(held_by) = kept.iter().find(|t| t.id == *task && !t.dismissed) else {
             if hold.since < booted {
