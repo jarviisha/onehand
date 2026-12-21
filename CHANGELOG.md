@@ -556,6 +556,8 @@ minor bump may break any of them.
 ### Fixed
 
 - Two tasks started in the same instant no longer share an id, and so a hold.
+- A wide table in an issue, a Markdown document or an answer waiting for approval scrolls sideways,
+  as one in a conversation does, instead of losing its last columns.
 - A menu's words no longer run past its edge. Each row stays on one line and a long name ends on
   `…`, said whole in its tooltip; a menu is as wide as its rows need, up to a bound that follows
   the zoom, so a right-click menu in a zoomed panel holds its rows too. The words at a row's end

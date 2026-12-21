@@ -182,17 +182,6 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
         // pixels short and its widest text breaks ("8 / nhân"). Set, it is
         // measured at the rem size it is drawn at.
         .table_cell(StyleRefinement::default().py_1p5().px_3())
-        .table(sideways())
-}
-
-/// A table wider than the column scrolls sideways in its own track rather
-/// than squeezing every column to fit: the renderer's scroll layout measures
-/// each column by its text and stops shrinking at a floor. Only the sideways
-/// axis is taken, so the vertical wheel still reaches the conversation.
-fn sideways() -> StyleRefinement {
-    let mut table = StyleRefinement::default();
-    table.overflow.x = Some(gpui::Overflow::Scroll);
-    table
 }
 
 // ── thought — the agent's reasoning, a block of its own ─────────────────────

@@ -88,18 +88,25 @@ fn marks_take_the_palettes_inks(cx: &mut TestAppContext) {
 
 struct Linked {
     text: &'static str,
+    style: MarkdownStyle,
+    rem: Pixels,
     on_link: OnLink,
     landed: Landed,
 }
 
 impl Render for Linked {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(self.rem);
         let landed = self.landed.clone();
         let doc = Arc::new(Doc::parse(self.text).unwrap());
         div().w(px(360.)).child(
             div()
                 .on_landed(move |bounds, _, _| landed.set(Some(bounds)))
-                .child(View::new(doc, None).on_link(self.on_link.clone())),
+                .child(
+                    View::new(doc, None)
+                        .style(self.style.clone())
+                        .on_link(self.on_link.clone()),
+                ),
         )
     }
 }
@@ -124,6 +131,8 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
             let (opened, landed) = (opened.clone(), landed.clone());
             move |_, _| Linked {
                 text,
+                style: MarkdownStyle::default(),
+                rem: px(16.),
                 on_link: Arc::new(move |url, _, _, _| opened.lock().unwrap().push(url.to_string())),
                 landed,
             }
@@ -134,6 +143,78 @@ fn a_release_over_a_link_opens_it(cx: &mut TestAppContext) {
         assert_eq!(*opened.lock().unwrap(), ["https://go"], "{text:?}");
         vcx.simulate_click(at + gpui::point(px(300.), px(10.)), gpui::Modifiers::none());
         assert_eq!(opened.lock().unwrap().len(), 1, "{text:?}");
+    }
+}
+
+/// The last column of a table wider than its box is reached by a sideways
+/// wheel, at 100% and at 150%, and stays put under a plain one: read by where
+/// a link in the last cell can be pressed.
+#[gpui::test]
+fn a_wide_tables_last_column_is_reached(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    use std::sync::Mutex;
+    const WIDE: &str = "| a | b | c | d | e |\n|---|---|---|---|---|\n| a cell of many words in a row | another cell of many words | a third cell of many words | a fourth cell of many words | [go](https://go) |\n";
+    cx.update(crate::init);
+    for rem in [px(16.), px(24.)] {
+        for style in [
+            MarkdownStyle::document(rem),
+            MarkdownStyle::unedged().wide_tables_scroll(),
+        ] {
+            let opened = Arc::new(Mutex::new(0));
+            let landed = Landed::default();
+            let (_, vcx) = cx.add_window_view({
+                let (opened, landed) = (opened.clone(), landed.clone());
+                move |_, _| Linked {
+                    text: WIDE,
+                    style,
+                    rem,
+                    on_link: Arc::new(move |_, _, _, _| *opened.lock().unwrap() += 1),
+                    landed,
+                }
+            });
+            vcx.run_until_parked();
+            let table = landed.get().unwrap();
+            // Whether a press anywhere on the table finds the link.
+            let found = |vcx: &mut gpui::VisualTestContext| {
+                *opened.lock().unwrap() = 0;
+                for y in (4..table.size.height.as_f32() as usize).step_by(8) {
+                    for x in (4..356).step_by(8) {
+                        let at = table.origin + point(px(x as f32), px(y as f32));
+                        vcx.simulate_click(at, Modifiers::none());
+                    }
+                }
+                *opened.lock().unwrap() > 0
+            };
+            let wheel = |vcx: &mut gpui::VisualTestContext, x: f32, y: f32| {
+                vcx.simulate_event(ScrollWheelEvent {
+                    position: table.center(),
+                    delta: ScrollDelta::Pixels(point(px(x), px(y))),
+                    modifiers: Modifiers::none(),
+                    touch_phase: TouchPhase::Moved,
+                });
+                vcx.run_until_parked();
+            };
+            assert!(!found(vcx), "the table fits, so this tests nothing");
+            wheel(vcx, 0., -2000.);
+            assert!(!found(vcx), "a plain wheel moved the table at {rem:?}");
+            wheel(vcx, -2000., 0.);
+            assert!(found(vcx), "the last column is out of reach at {rem:?}");
+        }
+    }
+}
+
+/// A column as wide as its words keeps them on one line at 150% as at 100%:
+/// its cells' sides are measured at the rem they are drawn at.
+#[gpui::test]
+fn a_documents_table_keeps_its_words_whole_under_zoom(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    for rem in [px(16.), px(24.)] {
+        let mut at = |cell: &str| {
+            let text = format!("| a |\n|---|\n| {cell} |\n");
+            let style = Some(MarkdownStyle::document(rem));
+            heights(&text, style, rem, None, px(360.), cx)
+        };
+        assert_eq!(at("8 of them"), at("x"), "the words broke at {rem:?}");
     }
 }
 
@@ -452,25 +533,34 @@ fn breakpoints(head: &str, steps: impl IntoIterator<Item = (String, String)>) ->
     lines
 }
 
+/// `style` with the renderer's own tables, which cut what does not fit: what
+/// the frozen table was taken from.
+fn cut(style: MarkdownStyle) -> MarkdownStyle {
+    style
+        .table(gpui::StyleRefinement::default())
+        .table_cell(gpui::StyleRefinement::default())
+}
+
 /// The styles the blocks are measured in: none, the unedged, a document's,
-/// the chat's code block, a document's table and a sideways table.
+/// the chat's code block, the chat's table and a tight sideways table; a
+/// document's own blocks with the renderer's tables.
 fn styles() -> [Option<MarkdownStyle>; 6] {
     [
         None,
         Some(MarkdownStyle::unedged()),
-        Some(MarkdownStyle::document(px(16.)).paragraph_gap(rems(0.5))),
-        Some(
-            MarkdownStyle::document(px(16.)).code_block(
-                gpui::StyleRefinement::default()
-                    .max_h(rems(21.))
-                    .overflow_hidden()
-                    .p(rems(0.75))
-                    .rounded(px(8.))
-                    .border_0()
-                    .text_size(rems(0.75))
-                    .line_height(gpui::relative(1.6)),
-            ),
-        ),
+        Some(cut(
+            MarkdownStyle::document(px(16.)).paragraph_gap(rems(0.5))
+        )),
+        Some(cut(MarkdownStyle::document(px(16.)).code_block(
+            gpui::StyleRefinement::default()
+                .max_h(rems(21.))
+                .overflow_hidden()
+                .p(rems(0.75))
+                .rounded(px(8.))
+                .border_0()
+                .text_size(rems(0.75))
+                .line_height(gpui::relative(1.6)),
+        ))),
         Some(
             MarkdownStyle::document(px(16.))
                 .table_cell(gpui::StyleRefinement::default().py_1p5().px_3())

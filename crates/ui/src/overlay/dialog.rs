@@ -128,6 +128,9 @@ impl DialogBody {
                         .id(id)
                         .pr(lane)
                         .overflow_y_scroll()
+                        // Else a sideways swipe over a wide table in it
+                        // would scroll it down as well.
+                        .restrict_scroll_to_axis()
                         .track_scroll(&scroll)
                         .child(div().debug_selector(move || id.to_string()).child(body)),
                 )

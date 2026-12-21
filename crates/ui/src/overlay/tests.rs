@@ -149,3 +149,40 @@ fn an_alert_has_no_close_mark(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("dialog-actions").is_some());
     assert!(cx.debug_bounds("dialog-close").is_none());
 }
+
+/// A form's body scrolls under a plain wheel and stays put under a sideways
+/// one, which is a wide table's in it.
+#[gpui::test]
+fn a_sideways_wheel_leaves_a_form_where_it_is(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TouchPhase, point, px, size};
+    cx.update(init);
+    let window = add_root_window(cx, |_, cx| cx.new(|_| Empty));
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.simulate_resize(size(px(800.), px(500.)));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.open_dialog(cx, |dialog, _, _| {
+            dialog.content(|content, window, cx| {
+                content.form("wheel-form", "Form", div().h(px(2000.)), window, cx)
+            })
+        })
+    });
+    cx.run_until_parked();
+    let mut after = |x: f32, y: f32| {
+        cx.simulate_event(ScrollWheelEvent {
+            position: point(px(400.), px(250.)),
+            delta: ScrollDelta::Pixels(point(px(x), px(y))),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+        });
+        cx.run_until_parked();
+        cx.debug_bounds("wheel-form").expect("no form").origin.y
+    };
+    let start = after(0., 0.);
+    assert_eq!(
+        after(-100., 0.),
+        start,
+        "a sideways wheel scrolled the form"
+    );
+    assert_eq!(after(0., -100.), start - px(100.));
+}
