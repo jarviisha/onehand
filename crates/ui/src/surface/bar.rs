@@ -342,6 +342,8 @@ struct Memory {
     hovered: Option<Axis>,
     on_thumb: Option<Axis>,
     dragged: Option<Axis>,
+    /// The bar whose strip took the press now held, till its release.
+    pressed: Option<Axis>,
     grab: Point<Pixels>,
     last_offset: Point<Pixels>,
     last_scroll: Option<Instant>,
@@ -361,6 +363,7 @@ impl Memory {
             hovered: None,
             on_thumb: None,
             dragged: None,
+            pressed: None,
             grab: point(px(0.), px(0.)),
             last_offset: point(px(0.), px(0.)),
             last_scroll: None,
@@ -858,6 +861,7 @@ impl gpui::Element for Element {
                                 return;
                             }
                             cx.stop_propagation();
+                            memory.change(|m| m.pressed = Some(axis));
                             match thumb_hit.contains(&e.position) {
                                 true => {
                                     let grab = e.position - thumb_hit.origin;
@@ -890,6 +894,10 @@ impl gpui::Element for Element {
                     let (memory, handle) = (pre.memory.clone(), self.handle.clone());
                     move |e: &MouseMoveEvent, _, window, cx| {
                         let mut redraw = false;
+                        // A release the window never heard ends here.
+                        if e.pressed_button.is_none() {
+                            memory.change(|m| m.pressed = None);
+                        }
                         let on_strip = strip.is_hovered(window);
                         let m = memory.get();
                         if on_strip && (mode == Mode::Hover || visible) {
@@ -944,6 +952,12 @@ impl gpui::Element for Element {
                 window.on_mouse_event({
                     let (memory, handle) = (pre.memory.clone(), self.handle.clone());
                     move |e: &MouseUpEvent, phase, _, cx| {
+                        // The press was the bar's, so its release is too: a
+                        // link under either opens on a release alone.
+                        if phase.bubble() && memory.get().pressed == Some(axis) {
+                            memory.change(|m| m.pressed = None);
+                            cx.stop_propagation();
+                        }
                         if phase.bubble() && memory.get().dragged == Some(axis) {
                             handle.set_offset(thumb.moved(
                                 axis,

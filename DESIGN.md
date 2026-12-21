@@ -198,7 +198,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   One copy control and one show-more control serve every block; a prompt's Copy and *Fork from
   here* show while it is pointed at or a control holds focus.
 - **A table keeps its columns readable**: each as wide as its text down to a floor; past that the
-  table scrolls sideways in its own track while the wheel stays the conversation's. Under every
+  table scrolls sideways in its own track while the wheel stays the conversation's, a bar over its
+  foot while the pointer is there or it has just scrolled. Under every
   table, Copy (as Markdown) and *Open*, a dialog showing it whole.
 - **The pinned cards** (a permission, a question) share one neutral shell ([`T-12`](#t-12-what-wraps-a-block-of-information-takes-radius_lg)), the tone only in
   the mark and the title. Waiting, they stand on the composer's fill and lift, as wide as it,

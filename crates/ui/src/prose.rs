@@ -173,6 +173,7 @@ impl RenderOnce for Markdown {
         };
         let read = prose.read(cx);
         let mut drawn = view::View::new(read.doc.clone(), read.error.clone())
+            .keyed(&prose)
             .style(self.style)
             .selectable(self.selectable);
         if self.scrollable {

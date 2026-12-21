@@ -10,8 +10,9 @@ use crate::prose::{
 };
 use gpui::{
     AnyElement, App, DefiniteLength, Div, InteractiveElement as _, IntoElement, Overflow,
-    ParentElement as _, Pixels, Refineable as _, RenderOnce, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, TextStyle, WhiteSpace, Window, div, px, rems,
+    ParentElement as _, Pixels, Refineable as _, RenderOnce, ScrollHandle,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, TextStyle, WhiteSpace, Window,
+    div, px, rems,
 };
 use std::{
     cell::RefCell,
@@ -70,6 +71,44 @@ struct Under(TableActions, crate::prose::Table);
 impl RenderOnce for Under {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         (self.0)(&self.1, window, cx)
+    }
+}
+
+/// A table in a box that scrolls sideways, its bar over the box's foot while
+/// the pointer is on it or the table has just scrolled.
+#[derive(IntoElement)]
+struct Sideways {
+    key: usize,
+    frame: StyleRefinement,
+    /// The narrowest its columns go, its edges counted in.
+    least: Pixels,
+    rows: Vec<AnyElement>,
+}
+
+impl RenderOnce for Sideways {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = window
+            .use_keyed_state(("table-scroll", self.key), cx, |_, _| ScrollHandle::new())
+            .read(cx)
+            .clone();
+        // ponytail: the box's own sideways scroll, no mask: a trackpad
+        // swipe's vertical half may also scroll what holds it.
+        let mut viewport = div()
+            .id(("table", self.key))
+            .w_full()
+            .overflow_x_scroll()
+            .restrict_scroll_to_axis()
+            .track_scroll(&scroll);
+        viewport.style().refine(&self.frame);
+        div()
+            .relative()
+            .w_full()
+            .child(
+                viewport
+                    .overflow_x_scroll()
+                    .child(div().min_w_full().w(self.least).children(self.rows)),
+            )
+            .child(crate::scrollbar_horizontal(&scroll).id(("table-bar", self.key)))
     }
 }
 
@@ -251,18 +290,13 @@ impl Frame {
         let body = if scroll {
             let least: Pixels =
                 columns.iter().map(|c| c.least + c.line).sum::<Pixels>() + FRAME_EDGES;
-            // ponytail: the box's own sideways scroll, no mask: a trackpad
-            // swipe's vertical half may also scroll what holds it.
-            let mut viewport = div()
-                .id(("table", block.span.start))
-                .w_full()
-                .overflow_x_scroll()
-                .restrict_scroll_to_axis();
-            viewport.style().refine(&frame);
-            viewport
-                .overflow_x_scroll()
-                .child(div().min_w_full().w(least).children(rows))
-                .into_any_element()
+            Sideways {
+                key: block.span.start,
+                frame,
+                least,
+                rows,
+            }
+            .into_any_element()
         } else {
             let mut clipped = div().w_full();
             clipped.style().refine(&frame);

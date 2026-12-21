@@ -288,7 +288,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: it scrolls sideways, every column at its own width, or reflows, as its pattern says.
   Nothing is cut off out of reach.
 - Checked by: tests `columns_past_the_width_scroll_sideways_and_keep_their_width`,
-  `a_wide_tables_last_column_is_reached`; look at the narrowest window.
+  `a_wide_tables_last_column_is_reached`, `a_wide_table_has_a_bar_to_drag`; look at the narrowest window.
 
 #### L-11 A popup never covers the field it serves
 
