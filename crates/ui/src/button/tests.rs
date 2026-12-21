@@ -330,11 +330,68 @@ mod behaviour {
     #[gpui::test]
     fn the_keyboard_reaches_a_button_and_presses_it(cx: &mut TestAppContext) {
         let (cx, presses, _) = harness(false, false, cx);
+        press_key(cx, "tab");
         cx.update(|window, cx| window.focus_next(cx));
         assert!(ring_shows(cx));
         press_key(cx, "enter");
         press_key(cx, "space");
         assert_eq!(presses.get(), 2);
+    }
+
+    /// Focus the app moved after a press of the pointer, as a dialog does on
+    /// opening, shows no ring until a key is pressed.
+    #[gpui::test]
+    fn focus_moved_without_the_keyboard_shows_no_ring(cx: &mut TestAppContext) {
+        let (cx, _, _) = harness(false, false, cx);
+        cx.simulate_click(point(px(150.), px(150.)), Modifiers::none());
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.update(|window, cx| assert!(window.focused(cx).is_some()));
+        assert!(!ring_shows(cx));
+        press_key(cx, "tab");
+        assert!(ring_shows(cx));
+    }
+
+    /// A popup's row the keyboard reaches shows no ring beside its list's
+    /// own fill.
+    #[gpui::test]
+    fn a_popup_row_shows_no_ring(cx: &mut TestAppContext) {
+        struct Listed;
+        impl Render for Listed {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div().child(action("row").label("Go").popup_row())
+            }
+        }
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|_, _| Listed);
+        press_key(cx, "tab");
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.update(|window, cx| assert!(window.focused(cx).is_some()));
+        assert!(!ring_shows(cx));
+    }
+
+    /// Its ring takes the button's own box, edge and all, so nothing that
+    /// cuts flush against the button cuts the ring.
+    #[gpui::test]
+    fn the_ring_stays_inside_the_button(cx: &mut TestAppContext) {
+        struct Edged;
+        impl Render for Edged {
+            fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                window.set_rem_size(px(16.));
+                div().p_4().child(
+                    action("edged")
+                        .secondary()
+                        .label("Go")
+                        .border_1()
+                        .debug_selector(|| "edged".into()),
+                )
+            }
+        }
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|_, _| Edged);
+        press_key(cx, "tab");
+        cx.update(|window, cx| window.focus_next(cx));
+        assert!(ring_shows(cx));
+        assert_eq!(cx.debug_bounds("focus-ring"), cx.debug_bounds("edged"));
     }
 
     /// Refusing, a press runs nothing, reaches nothing under it, and Tab

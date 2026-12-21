@@ -67,11 +67,9 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         .overflow_hidden()
         .px_2()
         .rounded(cx.palette().radius)
-        // No border and no ring, on either state. A ghost button's border
-        // is transparent already, so what is turned off here is
-        // the focus ring it would draw over the top — a second rectangle around
-        // the row, in a list where the keyboard is somewhere else entirely and
-        // an outline would be claiming otherwise.
+        // No border, on either state, and `popup_row` leaves out the focus
+        // ring: a second rectangle around the row, in a list where the
+        // keyboard is somewhere else entirely, would be claiming otherwise.
         .border_0()
         .when(highlighted, |el| {
             el.bg(cx.palette().accent)

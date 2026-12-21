@@ -447,10 +447,10 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-24 Keyboard focus is the ring, drawn only when the keyboard moved it
 
 - When: a control holds keyboard focus.
-- Then: `ring`, only when the keyboard put the focus there.
+- Then: `ring`, inside the control's edge, only while the keyboard was the last thing used.
 - Unless: a field and the input surface show focus by the caret alone, their `input` edge
   unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
-- Checked by: look.
+- Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `the_ring_stays_inside_the_button`; look.
 
 #### T-25 At most one primary in a view
 

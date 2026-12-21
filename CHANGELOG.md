@@ -553,6 +553,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A button's focus ring is drawn inside its edge, so no scroll area or dialog cuts it off, and it
+  shows only when the keyboard was used last: a dialog opened with the mouse shows none.
 - *Permissions* no longer says a level the agent is not held at. Until the agent takes a lower
   level the chip says *Lowering…*, and *Agent at Bypass* if it refused; picking the level again
   asks again. An agent that loosens its own mode no longer raises the session's level.
