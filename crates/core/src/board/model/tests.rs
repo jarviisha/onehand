@@ -208,8 +208,16 @@ fn a_board_may_start_what_waits_on_it_with_no_task() {
     board.columns[1].entries.push(entry(6, Some("t")));
     let may = |board: &Board| (1..=7).filter(|&n| board.may_start(n)).collect::<Vec<_>>();
     assert_eq!(may(&board), [1, 5]);
+    let work = board.columns[1].clone();
     board.columns[1].starts = Starts::OnPress;
-    assert_eq!(may(&board), [1], "a press starts that one");
+    assert_eq!(may(&board), [0; 0], "a press starts those");
     board.columns[1].work = Work::Person;
-    assert_eq!(may(&board), [1]);
+    board.columns[1].moves_on = MovesOn::ByItself;
+    board.columns.push(Column {
+        entries: Vec::new(),
+        ..work
+    });
+    assert_eq!(may(&board), [1, 5], "moved on into work");
+    board.columns[1].moves_on = MovesOn::ByPerson;
+    assert_eq!(may(&board), [0; 0]);
 }

@@ -15,6 +15,21 @@ fn issue(number: u64, title: &str) -> LocalIssue {
     serde_json::from_value(issue).unwrap()
 }
 
+/// A past conversation of the project at `root`.
+fn conversation(root: &Path) -> ConvMeta {
+    ConvMeta {
+        dir: root.join("kept"),
+        session_id: "s1".into(),
+        current_id: "s1".into(),
+        root: root.to_path_buf(),
+        agent: "nowhere".into(),
+        updated: 0,
+        title: "Parser work".into(),
+        item_count: 3,
+        continued: None,
+    }
+}
+
 /// The page of project `mint` on screen, whose file holds issue 4, *Ship it*.
 fn page(
     mint: u64,
@@ -94,17 +109,7 @@ fn an_issue_leaves_what_is_written_alone(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_page_starts_from_an_issue_or_a_conversation(cx: &mut TestAppContext) {
     let (_, pane, root, cx) = page(918_041, cx);
-    let meta = ConvMeta {
-        dir: root.join("kept"),
-        session_id: "s1".into(),
-        current_id: "s1".into(),
-        root: root.clone(),
-        agent: "nowhere".into(),
-        updated: 0,
-        title: "Parser work".into(),
-        item_count: 3,
-        continued: None,
-    };
+    let meta = conversation(&root);
     with(&pane, cx, |pane, window, cx| {
         pane.work_on_page(issue(4, "Ship it"), None, window, cx);
         pane.press_continue(&meta, window, cx);
@@ -182,8 +187,31 @@ fn a_page_sending_keeps_its_issue(cx: &mut TestAppContext) {
         pane.work_on_page(issue(4, "Ship it"), None, window, cx);
         pane.page_busy(&root, Some("Starting…".into()), cx);
         pane.work_on_page(issue(9, "Other"), None, window, cx);
+        pane.press_continue(&conversation(&root), window, cx);
+        pane.set_page_start(StartIn::NewWorktree, None, window, cx);
     });
     assert_eq!(works(&pane, &root, cx), Some(4));
+    let start = cx.update(|_, cx| pane.read(cx).page_start_of(&root));
+    assert_eq!(start, StartIn::Project, "what was sent is what stands");
+}
+
+/// The field asks for an issue's instructions on its page alone.
+#[gpui::test]
+fn the_field_asks_for_instructions_on_the_issues_page_alone(cx: &mut TestAppContext) {
+    let (_, pane, _, cx) = page(918_047, cx);
+    let asks = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| pane.read(cx).composer.read(cx).state.placeholder(cx))
+    };
+    with(&pane, cx, |pane, window, cx| {
+        pane.work_on_page(issue(4, "Ship it"), None, window, cx);
+    });
+    assert_eq!(asks(cx), "Add instructions, or send as it is");
+    // Set aside, as leaving the page for a session does.
+    with(&pane, cx, |pane, window, cx| {
+        let composer = pane.composer.clone();
+        composer.update(cx, |composer, cx| composer.take_draft(window, cx));
+    });
+    assert_eq!(asks(cx), "Ask the agent…");
 }
 
 #[gpui::test]

@@ -36,7 +36,7 @@ impl FromIssue {
 impl ChatPane {
     /// Put `issue` on the page on screen, in place of whatever it carried,
     /// starting in `start` when given: what is written, staged and picked
-    /// stays. Nothing changes while the page is sending.
+    /// stays. While the page is sending, that is said and nothing changes.
     pub(crate) fn work_on_page(
         &mut self,
         issue: LocalIssue,
@@ -44,7 +44,7 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.page_root().filter(|root| !self.page_locked(root)) else {
+        let Some(root) = self.page_to_change(window, cx) else {
             return;
         };
         let kept = self.page_drafts.entry(root).or_default();
@@ -214,7 +214,7 @@ impl ChatPane {
     }
 
     /// The prompt `root`'s page would send now, while it carries an issue.
-    pub(super) fn page_prompt(&self, root: &Path, cx: &App) -> Option<String> {
+    pub(crate) fn page_prompt(&self, root: &Path, cx: &App) -> Option<String> {
         let on = self.page_issue(root, cx)?;
         let start = &self.page_drafts.get(root)?.start;
         let words = self.composer.read(cx).text(cx);
@@ -229,6 +229,11 @@ impl ChatPane {
     /// The issue `root`'s page works, by its number.
     pub(crate) fn page_works(&self, root: &Path, cx: &App) -> Option<u64> {
         Some(self.page_issue(root, cx)?.issue.number())
+    }
+
+    /// What `root`'s page says is under way.
+    pub(crate) fn page_says(&self, root: &Path) -> Option<String> {
+        self.page_drafts.get(root)?.busy.clone()
     }
 }
 

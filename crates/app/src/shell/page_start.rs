@@ -3,6 +3,7 @@
 //! its words held as the first prompt until the agent is up.
 
 use super::Shell;
+use super::carry::PROJECT_GONE;
 use super::issue_work::Owed;
 use super::sessions::agent_index;
 use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
@@ -143,6 +144,12 @@ impl Shell {
             let read = owed.take(cx).await;
             let held = read.is_ok().then(|| owed.clone());
             let given = shell.update_in(cx, |shell: &mut Self, window, cx| match read {
+                // Removed meanwhile: started, its session would bring the
+                // project back.
+                Ok(_) if !shell.holds_root(&root) => {
+                    owed.give_back(cx);
+                    shell.give_up(&root, PROJECT_GONE.into(), window, cx)
+                }
                 Ok(issue) => {
                     let place = on.place(&start, |folder| folder.display().to_string());
                     ask.text = onehand_core::issues::prompt::work_prompt(&issue, &place, &ask.text);
@@ -229,6 +236,13 @@ impl Shell {
             let given = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
                 Ok((dir, from)) => {
                     shell.page_starts.cut(&root, &dir);
+                    if !shell.holds_root(&root) {
+                        // The worktree stands, so its project keeps it, but
+                        // no row is opened on it.
+                        let made = super::drafts::split_worktree(dir, branch, from);
+                        crate::projects::record(&root, made, cx);
+                        return shell.give_up(&root, PROJECT_GONE.into(), window, cx);
+                    }
                     match shell.record_split(&root, dir.clone(), branch, from, window, cx) {
                         Some(_) => shell.start_unshown(root, dir, ask, window, cx),
                         None => shell.give_up(
@@ -362,8 +376,7 @@ impl Shell {
             );
             return;
         };
-        // The issue is this session's from here, its end giving it back.
-        self.page_owed.remove(&root);
+        // The issue is this session's from here, its end giving it back too.
         if let Some(owed) = owed {
             owed.follow(&session, cx);
         }
@@ -428,9 +441,11 @@ impl Shell {
                 PageEffect::Failed { root, why } => self
                     .chat
                     .update(cx, |pane, cx| pane.page_failed(&root, why, cx)),
-                PageEffect::Sent { root } => self
-                    .chat
-                    .update(cx, |pane, cx| pane.page_sent(&root, window, cx)),
+                PageEffect::Sent { root } => {
+                    self.page_owed.remove(&root);
+                    self.chat
+                        .update(cx, |pane, cx| pane.page_sent(&root, window, cx))
+                }
                 PageEffect::Show { uid } => self.show_session(uid, window, cx),
                 PageEffect::Close { uid } => self.close_finished(uid, window, cx),
                 PageEffect::GiveBack { root } => {

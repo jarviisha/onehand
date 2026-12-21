@@ -47,20 +47,27 @@ impl Owed {
     pub(super) async fn take(&self, cx: &mut AsyncApp) -> Result<LocalIssue, String> {
         let by = self.start.borrow().take();
         let (home, file) = (&self.kept.home, self.kept.file.clone());
-        crate::holds::take_in(home, file.clone(), self.number, by, cx).await?;
+        let taken = crate::holds::take_in(home, file.clone(), self.number, by, cx).await;
         let number = self.number;
         let read = cx
             .background_executor()
             .spawn(async move {
                 let issues = onehand_core::issues::load_blocking(&file)?;
-                (issues.get(number).cloned()).ok_or_else(|| "That issue is no longer here".into())
+                (issues.get(number).cloned())
+                    .ok_or_else(|| "That issue is no longer here".to_string())
             })
             .await;
-        // Taken and then not read: nothing will hold it.
-        if read.is_err() {
-            cx.update(|cx| self.give_back(cx));
+        match (taken, read) {
+            (Ok(()), Err(why)) => {
+                // Taken and then not read: nothing will hold it.
+                cx.update(|cx| self.give_back(cx));
+                Err(why)
+            }
+            (Ok(()), Ok(issue)) => Ok(issue),
+            // Gone is said as the page says it, before why it was refused.
+            (Err(_), Err(why)) => Err(why),
+            (Err(why), Ok(_)) => Err(why),
         }
-        read
     }
 
     /// Give the issue back, if this start holds it still, a failure said in a

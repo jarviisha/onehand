@@ -22,7 +22,7 @@ pub struct PageStarts {
 /// What a send has made, should it come to nothing.
 #[derive(Debug, Default)]
 struct Made {
-    /// The issue it works is taken, and no session holds it yet.
+    /// The issue it works is taken for it.
     taken: bool,
     /// The worktree cut for it.
     cut: Option<PathBuf>,
@@ -56,7 +56,7 @@ pub enum Effect {
     Show { uid: u64 },
     /// Close session `uid`, which never came up.
     Close { uid: u64 },
-    /// Give back the issue `root`'s send took, which no session holds.
+    /// Give back the issue `root`'s send took: no session came of it.
     GiveBack { root: PathBuf },
     /// `root`'s page starts in `folder` next: the worktree its send cut
     /// stands, and cutting it again would be refused.
@@ -112,32 +112,16 @@ impl PageStarts {
     }
 
     /// Session `uid`, running `agent`, was started off screen for `root`'s
-    /// send, and waits on its agent. The issue it works is that session's
-    /// from here: its end gives it back.
+    /// send, and waits on its agent.
     pub fn started(&mut self, root: &Path, uid: u64, agent: &str) -> Vec<Effect> {
         self.waits.insert(uid, root.to_path_buf());
-        if let Some(made) = self.starting.get_mut(root) {
-            made.taken = false;
-        }
         busy(root, format!("Starting {agent}…"))
     }
 
     /// `root`'s send started nothing, for `why`.
     pub fn gave_up(&mut self, root: &Path, why: String) -> Vec<Effect> {
         let made = self.starting.remove(root).unwrap_or_default();
-        let mut fx = Vec::new();
-        if made.taken {
-            fx.push(Effect::GiveBack {
-                root: root.to_path_buf(),
-            });
-        }
-        let why = made.said(why);
-        fx.extend(start_in(root, made));
-        fx.push(Effect::Failed {
-            root: root.to_path_buf(),
-            why,
-        });
-        fx
+        came_to_nothing(root, made, why)
     }
 
     /// Session `uid`'s link stands at `link`; `why` it was lost, if it was,
@@ -168,16 +152,17 @@ impl PageStarts {
             }
             Link::Lost | Link::Connecting => {
                 let mut fx = vec![Effect::Close { uid }];
-                let why = made.said(why.unwrap_or_else(|| "The agent did not start".to_string()));
-                fx.extend(start_in(&root, made));
-                fx.push(Effect::Failed { root, why });
+                // Given back here, not by the close: a person looking at the
+                // session keeps it on screen.
+                let why = why.unwrap_or_else(|| "The agent did not start".to_string());
+                fx.extend(came_to_nothing(&root, made, why));
                 fx
             }
         }
     }
 
     /// Session `uid` was closed: if a page waited on it, that page's send is
-    /// over, and it takes words again.
+    /// over, and it takes words again. The session's end gives its issue back.
     pub fn closed(&mut self, uid: u64) -> Vec<Effect> {
         let Some(root) = self.waits.remove(&uid) else {
             return Vec::new();
@@ -197,6 +182,17 @@ impl PageStarts {
     pub fn page_of(&self, uid: u64) -> Option<&Path> {
         self.waits.get(&uid).map(PathBuf::as_path)
     }
+}
+
+/// `root`'s send, which had `made` that much, started nothing, for `why`.
+fn came_to_nothing(root: &Path, made: Made, why: String) -> Vec<Effect> {
+    let why = made.said(why);
+    let root = root.to_path_buf();
+    let back = (made.taken).then(|| Effect::GiveBack { root: root.clone() });
+    (back.into_iter())
+        .chain(start_in(&root, made))
+        .chain([Effect::Failed { root, why }])
+        .collect()
 }
 
 /// Where `root`'s page starts next, after a send that `made` a worktree and

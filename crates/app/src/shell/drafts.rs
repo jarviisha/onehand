@@ -143,6 +143,18 @@ impl std::ops::DerefMut for WorktreeDraft {
     }
 }
 
+/// The worktree at `dir` on `branch`, split off here from `from`.
+pub(super) fn split_worktree(dir: PathBuf, branch: String, from: Option<String>) -> Worktree {
+    Worktree {
+        path: dir,
+        branch,
+        from,
+        made_by: MadeBy::Split,
+        offload: None,
+        build_pin: None,
+    }
+}
+
 impl Shell {
     /// Open the split-onto-a-branch form on a project.
     ///
@@ -534,14 +546,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
-        let worktree = Worktree {
-            path: dir.clone(),
-            branch,
-            from,
-            made_by: MadeBy::Split,
-            offload: None,
-            build_pin: None,
-        };
+        let worktree = split_worktree(dir.clone(), branch, from);
         let project = crate::projects::record(root, worktree, cx);
         let fx = self
             .window

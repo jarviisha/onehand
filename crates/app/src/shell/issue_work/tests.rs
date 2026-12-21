@@ -213,7 +213,25 @@ fn an_issue_deleted_meanwhile_is_refused_on_the_page(cx: &mut TestAppContext) {
     std::fs::write(&file, r#"{"next":5,"issues":[]}"#).unwrap();
     send(&shell, "", None, cx);
     until(cx, |cx| failure(&shell, &root, cx).is_some());
+    let said = failure(&shell, &root, cx);
+    assert_eq!(said.as_deref(), Some("That issue is no longer here"));
     assert_eq!(sessions(&shell, cx), 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[gpui::test]
+fn an_issue_closed_meanwhile_is_refused_on_the_page(cx: &mut TestAppContext) {
+    let (shell, root, file, dir, cx) = on_page(918_034, None, cx);
+    std::fs::write(
+        &file,
+        r#"{"next":5,"issues":[{"number":4,"title":"Ship it","open":false}]}"#,
+    )
+    .unwrap();
+    send(&shell, "", None, cx);
+    until(cx, |cx| failure(&shell, &root, cx).is_some());
+    let said = failure(&shell, &root, cx);
+    assert_eq!(said.as_deref(), Some("#4 is closed"));
+    assert_eq!((holder(&file), sessions(&shell, cx)), (None, 0));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -286,11 +304,13 @@ fn a_lost_agent_leaves_the_page_on_the_worktree_it_cut(cx: &mut TestAppContext) 
     };
     assert!(cut.join(".git").exists());
     let mut events = canned(cx);
+    let shown = cx.update(|_, cx| pane.read(cx).page_prompt(&root, cx));
     send(&shell, "", None, cx);
     until(cx, |cx| sessions(&shell, cx) == 1);
     let mut requests = up(&mut events);
     cx.run_until_parked();
     let sent = prompted(&mut requests).expect("a prompt");
+    assert_eq!(shown.as_ref(), Some(&sent), "what was shown is sent");
     assert!(sent.contains("Commit your work on this branch"), "{sent}");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -315,8 +335,7 @@ fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppCon
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The window closed while the issue was being taken, and while its session
-/// was not named yet: given back either way.
+/// The window closed before the session was named: given back.
 #[gpui::test]
 fn a_window_closed_meanwhile_gives_the_issue_back(cx: &mut TestAppContext) {
     let (shell, _, file, dir, cx) = on_page(918_030, None, cx);
@@ -361,5 +380,84 @@ fn an_agent_failing_at_once_gives_the_issue_back(cx: &mut TestAppContext) {
     drop(events);
     until(cx, |cx| failure(&shell, &root, cx).is_some());
     until(cx, |_| holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Run what waits, a task at a time, until `root`'s page says `words`.
+fn until_said(shell: &Entity<Shell>, root: &Path, words: &str, cx: &mut VisualTestContext) {
+    for _ in 0..100_000 {
+        let said = cx.update(|_, cx| {
+            let pane = shell.read(cx).chat.clone();
+            pane.read(cx).page_says(root)
+        });
+        if said.is_some_and(|said| said.starts_with(words)) {
+            return;
+        }
+        if !cx.executor().tick() {
+            std::thread::sleep(std::time::Duration::from_micros(200));
+        }
+    }
+    panic!("the page never said {words}");
+}
+
+#[gpui::test]
+fn a_window_closed_while_the_worktree_is_cut_gives_it_back(cx: &mut TestAppContext) {
+    let (shell, root, file, dir, cx) = on_page(918_035, None, cx);
+    send(&shell, "", Some(StartIn::NewWorktree), cx);
+    until_said(&shell, &root, "Making worktree", cx);
+    assert!(starting(&file).is_some());
+    cx.update(|window, _| window.remove_window());
+    drop(shell);
+    cx.cx.update(|_| {});
+    until(cx, |_| holder(&file).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The project removed while its send is under way: no session, nothing held,
+/// and the project stays out.
+#[gpui::test]
+fn a_project_removed_while_it_sends_gives_the_issue_back(cx: &mut TestAppContext) {
+    for (mint, words) in [(918_036, "Taking"), (918_037, "Making worktree")] {
+        let (shell, root, file, dir, cx) = on_page(mint, None, cx);
+        let before = issue(&file).notes().len();
+        send(&shell, "", Some(StartIn::NewWorktree), cx);
+        until_said(&shell, &root, words, cx);
+        let folder = root.clone();
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                let at = shell.root_index(&folder).unwrap();
+                shell.remove_root(at, window, cx)
+            })
+        });
+        until(cx, |_| {
+            issue(&file).notes().len() > before && holder(&file).is_none()
+        });
+        cx.run_until_parked();
+        assert_eq!(sessions(&shell, cx), 0, "{words}");
+        assert!(!cx.update(|_, cx| shell.read(cx).holds_root(&root)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The person went to look at the starting session: it stays on screen once
+/// its agent is lost, holding nothing.
+#[gpui::test]
+fn a_lost_agent_being_watched_gives_the_issue_back(cx: &mut TestAppContext) {
+    let (shell, root, file, dir, cx) = on_page(918_038, None, cx);
+    let events = canned(cx);
+    send(&shell, "", None, cx);
+    until(cx, |cx| sessions(&shell, cx) == 1);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let roots = &shell.window.workspace.roots;
+            let uid = roots.iter().flat_map(|root| &root.sessions).next();
+            let uid = uid.unwrap().uid;
+            shell.show_session(uid, window, cx)
+        })
+    });
+    drop(events);
+    until(cx, |cx| failure(&shell, &root, cx).is_some());
+    until(cx, |_| holder(&file).is_none());
+    assert_eq!(sessions(&shell, cx), 1, "it is still looked at");
     let _ = std::fs::remove_dir_all(dir);
 }

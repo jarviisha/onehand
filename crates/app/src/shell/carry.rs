@@ -337,9 +337,11 @@ impl Shell {
         for effect in self.page_starts.closed(uid) {
             use onehand_core::workspace::page_starts::Effect as PageEffect;
             match effect {
-                PageEffect::Busy { root, said } => self
-                    .chat
-                    .update(cx, |pane, cx| pane.page_busy(&root, said, cx)),
+                PageEffect::Busy { root, said } => {
+                    self.page_owed.remove(&root);
+                    self.chat
+                        .update(cx, |pane, cx| pane.page_busy(&root, said, cx))
+                }
                 PageEffect::StartIn { root, folder } => self
                     .chat
                     .update(cx, |pane, cx| pane.page_starts_in(&root, folder, cx)),

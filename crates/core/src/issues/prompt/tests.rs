@@ -78,3 +78,18 @@ fn every_title_gives_a_valid_branch() {
         }
     }
 }
+
+/// Only a worktree cut for the issue is said to be committed to.
+#[test]
+fn a_place_says_what_becomes_of_the_changes() {
+    let branch = "feat".into();
+    let said = [Place::Folder, Place::Cut, Place::Worktree { branch }].map(|place| place.line());
+    assert_eq!(
+        said,
+        [
+            "Changes stay uncommitted in the project folder",
+            "Commits on its branch; pushing is yours",
+            "Changes stay uncommitted in feat",
+        ]
+    );
+}

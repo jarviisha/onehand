@@ -144,18 +144,24 @@ fn a_send_refused_its_issue_gives_nothing_back() {
     assert_eq!(starts.gave_up(&p("/a"), "held".into()), [failed("held")]);
 }
 
+/// Started, the issue is its session's: a close gives it back by itself, one
+/// that came up keeps it. An agent lost gives it back whether or not its
+/// session goes, as the person may be looking at it.
 #[test]
-fn a_started_send_leaves_the_issue_to_its_session() {
-    for ended in [
-        |starts: &mut PageStarts| starts.link(7, Link::Lost, None, true),
-        |starts: &mut PageStarts| starts.closed(7),
-    ] {
+fn a_started_send_gives_the_issue_back_once_its_agent_is_lost() {
+    let started = || {
         let mut starts = PageStarts::default();
         starts.take(&p("/a"), Some(&p("/a")));
         starts.issue_taken(&p("/a"), false);
         starts.started(&p("/a"), 7, "Claude");
-        assert!(!ended(&mut starts).contains(&given_back()));
-    }
+        starts
+    };
+    let mut lost = started();
+    assert!(lost.link(7, Link::Lost, None, true).contains(&given_back()));
+    let mut up = started();
+    let fx = up.link(7, Link::Connected, None, true);
+    assert!(!fx.contains(&given_back()));
+    assert!(!started().closed(7).contains(&given_back()));
 }
 
 #[test]
@@ -203,7 +209,7 @@ fn a_failed_send_says_the_board_may_start_its_issue() {
     let mut starts = taken(true);
     starts.started(&p("/a"), 7, "Claude");
     let fx = starts.link(7, Link::Lost, Some("It broke".into()), true);
-    assert_eq!(fx, [Effect::Close { uid: 7 }, both]);
+    assert_eq!(fx, [Effect::Close { uid: 7 }, given_back(), both]);
     let fx = taken(false).gave_up(&p("/a"), "It broke".into());
     assert_eq!(fx, [given_back(), failed("It broke")]);
 }

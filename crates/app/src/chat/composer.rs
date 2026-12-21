@@ -356,19 +356,19 @@ impl Composer {
             attachments: self.attachments.clone(),
         };
         self.clear(window, cx);
+        self.ask_for(PLACEHOLDER, window, cx);
         self.drafts += 1;
         draft
     }
 
-    /// Say `words` in the field while nothing is written, until another
-    /// draft is put there.
+    /// Say `words` in the field while nothing is written, until its draft is
+    /// set aside.
     pub fn ask_for(&self, words: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.state.set_placeholder(words, window, cx);
     }
 
     /// Put a set-aside draft back, the caret after its last character.
     pub fn restore_draft(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_for(PLACEHOLDER, window, cx);
         let end = end_of(&draft.text);
         self.state.set_value(&draft.text, window, cx);
         // Setting a value puts the caret back at the start, which would

@@ -13,6 +13,7 @@ use gpui::{
 };
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
+use onehand_ui::Overlays as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::ShortIcon as _;
@@ -59,6 +60,9 @@ pub(super) fn page_menu(
         .trigger_style(gpui::StyleRefinement::default().min_w_0())
         .when(above, |menu| menu.anchor(gpui::Anchor::BottomLeft))
 }
+
+/// Why a page takes no change while its session starts.
+const SENDING: &str = "This page is starting a session: change it once that is up";
 
 /// A project page's draft, kept while the person is elsewhere.
 #[derive(Default)]
@@ -209,7 +213,7 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.page_root() else {
+        let Some(root) = self.page_to_change(window, cx) else {
             return;
         };
         let kept = self.page_drafts.entry(root).or_default();
@@ -302,6 +306,17 @@ impl ChatPane {
             .is_some_and(|kept| kept.busy.is_some())
     }
 
+    /// The page on screen, while what its session starts from may change:
+    /// none while it sends, which is said.
+    pub(super) fn page_to_change(&self, window: &mut Window, cx: &mut App) -> Option<PathBuf> {
+        let root = self.page_root()?;
+        if self.page_locked(&root) {
+            window.toast(crate::toast::warning(SENDING), cx);
+            return None;
+        }
+        Some(root)
+    }
+
     /// Carry the past conversation `meta` into the session the page on screen
     /// sends: on its composer, its agent picked, the caret in its field.
     pub(super) fn continue_on_page(
@@ -310,7 +325,7 @@ impl ChatPane {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.page_root() else {
+        let Some(root) = self.page_to_change(window, cx) else {
             return;
         };
         let kept = self.page_drafts.entry(root).or_default();
