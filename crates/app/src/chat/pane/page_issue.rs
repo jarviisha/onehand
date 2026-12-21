@@ -155,8 +155,8 @@ impl ChatPane {
                         ]))
                         .child(
                             crate::controls::action("page-issue-show")
-                                .quiet(cx)
-                                .short()
+                                .link()
+                                .beside_meta()
                                 .flex_shrink_1()
                                 .min_w_0()
                                 .max_w_full()
