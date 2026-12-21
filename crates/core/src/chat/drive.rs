@@ -28,7 +28,7 @@
 //! closes it. How many events a front end takes at most is its own cap.
 
 use super::attention::Attention;
-use super::model::{Away, Chat, Link, QueuedPrompt, SubmitBlock, UserAsk};
+use super::model::{Away, Chat, Link, Permissions, QueuedPrompt, SubmitBlock, UserAsk};
 use super::store::PendingWrite;
 use crate::acp::{AcpEvent, AcpRequest};
 use crate::attachment::StagedAttachment;
@@ -105,6 +105,8 @@ pub enum Refusal {
     Blocked(SubmitBlock),
     /// A prompt already waits behind this turn.
     AlreadyQueued,
+    /// A tool's prompt, to an agent looser than its session's level.
+    Looser { at: Permissions, level: Permissions },
     /// Nothing stood in the way, and the agent still did not take it: its
     /// request channel closed as the prompt went.
     NotTaken,
@@ -116,6 +118,11 @@ impl Refusal {
         match self {
             Self::Blocked(block) => block.hint(),
             Self::AlreadyQueued => "A prompt is already waiting behind this turn".to_string(),
+            Self::Looser { at, level } => format!(
+                "the agent is at {}, not its level {}",
+                at.label(),
+                level.label()
+            ),
             Self::NotTaken => "The prompt was not accepted".to_string(),
         }
     }
@@ -456,6 +463,13 @@ impl SessionDrive {
                 Intake::Refused(Refusal::Blocked(SubmitBlock::Switching)),
                 Vec::new(),
             );
+        }
+        // No person reads what a tool sends, so none goes to an agent looser
+        // than its level; one still answering for its mode is let go on.
+        let loose = (self.chat.looser()).filter(|_| !self.chat.pick_waiting(super::MODE_SELECTOR));
+        if let Some(at) = loose.filter(|_| origin == Origin::Tools) {
+            let level = self.chat.permissions();
+            return (Intake::Refused(Refusal::Looser { at, level }), Vec::new());
         }
         // Read before sending: a send that went clears what refused it.
         let blocker = self.chat.submit_blocker(text, staged);

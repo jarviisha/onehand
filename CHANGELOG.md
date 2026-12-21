@@ -553,6 +553,8 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A lead's worker no longer works past its level: an agent that stays looser refuses the open or the
+  turn, saying where it is. Telegram's `/options` and a lead's answers say *Agent at Bypass* too.
 - A workflow's run stops at a step, saying why, when its agent stays looser than the step's
   *Permissions*, instead of prompting it at *Bypass* with nobody watching.
 - *New conversation* and `/clear` start at the project's own *Permissions* default instead of always

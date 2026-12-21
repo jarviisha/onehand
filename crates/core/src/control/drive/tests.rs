@@ -828,7 +828,7 @@ fn woke_on(drive: &mut ControlDrive, chat: &Chat) -> Vec<String> {
 fn a_turn_with_a_model_picks_before_sending() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let fx = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let fx = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     let shown = shown(&fx);
     assert_eq!(shown[0], "Watch 7");
     assert!(shown[1].starts_with("Arm "), "{shown:?}");
@@ -839,7 +839,7 @@ fn a_turn_with_a_model_picks_before_sending() {
 fn a_turn_with_a_model_sends_once_in_force() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let _ = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     assert_eq!(
         woke_on(&mut drive, &on_model("strong")),
         ["Unwatch 7", "Send 7 2 next"]
@@ -848,11 +848,69 @@ fn a_turn_with_a_model_sends_once_in_force() {
     assert_eq!(woke_on(&mut drive, &on_model("strong")), ["Unwatch 7"]);
 }
 
+/// A Claude worker at *Manual* whose agent went to `mode` by itself.
+fn gone_to(mode: &str) -> Chat {
+    use crate::acp::{AcpEvent, Mode};
+    let mut chat = on_model("weak");
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.apply(AcpEvent::Modes {
+        current: Some("default".into()),
+        available: ["default", "bypassPermissions"]
+            .map(|id| Mode {
+                id: id.into(),
+                name: id.into(),
+            })
+            .to_vec(),
+    });
+    chat.apply(AcpEvent::ModeChanged(mode.into()));
+    chat
+}
+
+/// A worker's agent looser than its level is put back before its next turn,
+/// and the turn is refused where it will not go back.
+#[test]
+fn a_turn_puts_back_an_agent_looser_than_its_level() {
+    use crate::acp::AcpEvent;
+    use crate::chat::{Permissions, MODE_SELECTOR};
+    use crate::workflow::Pick;
+    let sent_on = |answer: AcpEvent| {
+        let mut drive = lead_on();
+        begun(&mut drive);
+        let mut chat = gone_to("bypassPermissions");
+        let (sending, fx) = drive.send_prompt(7, "w", (2, When::Now), "next", None, Some(&chat));
+        assert_eq!(sending, Sending::Later);
+        assert_eq!(shown(&fx)[0], "Watch 7", "not sent yet");
+        assert_eq!(woke_on(&mut drive, &chat), ["Pick 7"]);
+        chat.pick(&Pick::Level {
+            permissions: Permissions::Manual,
+            plan: false,
+        });
+        assert!(woke_on(&mut drive, &chat).is_empty(), "the pick is out");
+        chat.apply(answer);
+        woke_on(&mut drive, &chat)
+    };
+    let group = || MODE_SELECTOR.to_string();
+    let taken = sent_on(AcpEvent::PickConfirmed {
+        group: group(),
+        value: "default".into(),
+    });
+    assert_eq!(taken, ["Unwatch 7", "Send 7 2 next"]);
+    let refused = sent_on(AcpEvent::PickRefused {
+        group: group(),
+        why: "no".into(),
+    });
+    assert_eq!(refused[0], "Unwatch 7");
+    assert!(
+        refused[1].starts_with("TurnAnswer 7 Err") && refused[1].contains("still at Bypass"),
+        "{refused:?}"
+    );
+}
+
 #[test]
 fn a_model_not_offered_refuses_the_turn() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.turn_with_model(7, 2, "next".into(), "huge".into());
+    let _ = drive.turn_with_picks(7, 2, "next".into(), Some("huge".into()));
     let fx = woke_on(&mut drive, &on_model("weak"));
     assert_eq!(fx.len(), 2, "{fx:?}");
     assert_eq!(fx[0], "Unwatch 7");
@@ -866,7 +924,7 @@ fn a_model_not_offered_refuses_the_turn() {
 fn a_model_pick_that_never_answers_runs_out() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let fx = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let fx = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     let token = match fx[1] {
         Effect::Arm { token, .. } => token,
         Effect::ToolsChanged(_)
@@ -1235,7 +1293,7 @@ fn closing_the_lead_mid_coming_back_writes_one_final_keep() {
 fn a_lead_closed_or_switched_off_ends_its_turns_waiting_on_a_model() {
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let _ = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     let fx = shown(&drive.switch(1, false));
     assert!(
         fx.contains(&r#"TurnAnswer 7 Err("the lead's tools were switched off")"#.to_string()),
@@ -1248,7 +1306,7 @@ fn a_lead_closed_or_switched_off_ends_its_turns_waiting_on_a_model() {
 
     let mut drive = lead_on();
     begun(&mut drive);
-    let _ = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let _ = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     let fx = shown(&drive.forget(1));
     assert!(
         fx.contains(&r#"TurnAnswer 7 Err("the lead was closed")"#.to_string()),
@@ -1261,7 +1319,7 @@ fn a_turn_waiting_on_its_model_refuses_another() {
     let mut drive = lead_on();
     begun(&mut drive);
     assert_eq!(drive.turn_waiting(7, 2, "next"), None);
-    let _ = drive.turn_with_model(7, 2, "next".into(), "strong".into());
+    let _ = drive.turn_with_picks(7, 2, "next".into(), Some("strong".into()));
     let waiting = "turn 2 is waiting on its model pick".to_string();
     assert_eq!(drive.turn_waiting(7, 2, "next"), Some(Ok(waiting.clone())));
     assert_eq!(drive.turn_waiting(7, 3, "other"), Some(Err(waiting)));

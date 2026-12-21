@@ -182,12 +182,12 @@ pub fn turn_over(chat: &Chat) -> bool {
     chat.link == Link::Connected && !chat.busy && !chat.turn_cut_off()
 }
 
-/// The level in force, and plan when it is on, as a worker's answers say
-/// them: `Allow edits`, `Manual · plan`.
+/// The worker's level, what its agent is at where that is looser, and plan
+/// when it is on: `Allow edits`, `Manual · Agent at Bypass`, `Manual · plan`.
 pub fn permissions_said(chat: &Chat) -> String {
     match chat.plan() {
-        true => format!("{} · plan", chat.permissions().label()),
-        false => chat.permissions().label().to_string(),
+        true => format!("{} · plan", chat.level_in_full()),
+        false => chat.level_in_full(),
     }
 }
 
