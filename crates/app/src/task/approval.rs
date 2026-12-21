@@ -80,7 +80,7 @@ pub(crate) fn open_review(
                         .child("The step kept no answer")
                         .into_any_element(),
                     false => onehand_ui::markdown("workflow-review-body", answer.clone())
-                        .style(onehand_ui::MarkdownStyle::unedged())
+                        .style(onehand_ui::MarkdownStyle::unedged().wide_tables_scroll())
                         .selectable(true)
                         .into_any_element(),
                 };

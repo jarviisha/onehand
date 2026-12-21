@@ -314,6 +314,9 @@ pub(super) fn issue_view(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                // Else a sideways swipe over a wide table would scroll it
+                // down as well.
+                .restrict_scroll_to_axis()
                 .child(centred(content)),
         )
         .into_any_element()

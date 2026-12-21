@@ -34,12 +34,12 @@ impl Default for MarkdownStyle {
 
 impl MarkdownStyle {
     /// The renderer's styling but for its code blocks' edge, headings stepped
-    /// as a document's are from `rem`: a block is a well, and a well is a
-    /// fill with no edge.
+    /// as a document's are from `rem`, and its wide tables scrolling: a block
+    /// is a well, and a well is a fill with no edge.
     pub fn document(rem: Pixels) -> Self {
         Self {
             heading_rem: Some(rem),
-            ..Self::unedged()
+            ..Self::unedged().wide_tables_scroll()
         }
     }
 
@@ -49,6 +49,19 @@ impl MarkdownStyle {
             code_block: StyleRefinement::default().border_0(),
             ..Self::default()
         }
+    }
+
+    /// A table wider than its box scrolls sideways in its own track, each
+    /// column readable down to a floor, where it would otherwise cut its last
+    /// columns off out of reach. Only the sideways axis is taken, so the
+    /// wheel still scrolls what holds the table.
+    pub fn wide_tables_scroll(mut self) -> Self {
+        self.table.overflow.x = Some(gpui::Overflow::Scroll);
+        // The sides a cell is drawn with anyway, written out so its column is
+        // measured with them in rems too: unset, they are measured in fixed
+        // pixels, and under zoom the widest words of a column break.
+        self.table_cell = self.table_cell.px_3();
+        self
     }
 
     /// Its code blocks in `style`.
