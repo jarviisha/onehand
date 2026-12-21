@@ -406,8 +406,9 @@ impl Chat {
                 ),
             });
         }
-        if self.permissions == Permissions::Auto && !native.auto.is_some_and(|id| self.offered(id))
-        {
+        // Not said before the agent has listed its modes, unless it never has one.
+        let auto = (native.auto).is_some_and(|id| self.modes.is_empty() || self.offered(id));
+        if self.permissions == Permissions::Auto && !auto {
             return Some(format!("Auto is not offered by {}: Manual", self.agent));
         }
         let current = self.current_mode.as_deref()?;

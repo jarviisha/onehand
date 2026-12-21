@@ -928,6 +928,9 @@ fn a_level_is_said_as_its_agent_takes_it() {
     for level in Permissions::ALL {
         assert_eq!(chat.level_means(level), claude().meaning(level));
     }
+    chat.set_permissions(Permissions::Auto);
+    assert_eq!(chat.level_note(), None);
+    chat.set_permissions(Permissions::Manual);
     chat.apply(modes(&["default", "bypassPermissions"], "default"));
     let said = Permissions::ALL.map(|level| chat.level_means(level));
     assert_eq!(

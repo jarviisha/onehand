@@ -251,7 +251,7 @@ impl Composer {
         &mut self,
         lists: &Lists,
         room: gpui::Pixels,
-        window_w: gpui::Pixels,
+        room_w: gpui::Pixels,
         rem: gpui::Pixels,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
@@ -275,8 +275,8 @@ impl Composer {
                 true,
             ),
         };
-        // Zoomed far in a narrow window it is no wider than the window.
-        let width = width.to_pixels(rem).min(window_w - gap * 2.);
+        // Zoomed far in a narrow window it is no wider than the window's room.
+        let width = width.to_pixels(rem).min(room_w - gap * 2.);
         let popup = self.popup(lists, room, rem, cx)?;
         let menu_bounds = self.menu_bounds.clone();
         Some(
@@ -305,12 +305,13 @@ impl Composer {
                                         true => at.x - size.width,
                                         false => at.x,
                                     };
+                                    let edge = gap + window.client_inset().unwrap_or_default();
                                     // Kept inside the window as the snap keeps
                                     // the menu itself.
                                     let origin = gpui::point(
-                                        left.clamp(gap, (room.width - size.width - gap).max(gap)),
+                                        left.clamp(edge, (room.width - size.width - edge).max(edge)),
                                         (at.y - size.height)
-                                            .clamp(gap, (room.height - size.height - gap).max(gap)),
+                                            .clamp(edge, (room.height - size.height - edge).max(edge)),
                                     );
                                     menu_bounds.set(Some(gpui::Bounds { origin, size }))
                                 },

@@ -247,6 +247,9 @@ fn the_permissions_list_stays_inside_the_window(cx: &mut gpui::TestAppContext) {
     let dir = crate::shell::rig::folder("permissions-list");
     let (_, shell, cx) = crate::shell::rig::shell(cx, dir.join("tasks"), vec![spec.clone()]);
     let _up = crate::shell::rig::shown_session(&shell, dir.clone(), spec, cx);
+    // The room the app's own frame keeps at each side, where it draws one.
+    let frame = gpui::px(20.);
+    cx.update(|window, _| window.set_client_inset(frame));
     // 100%, 150%, then the most a pane zooms to.
     for (zoom, steps) in [(100, 0), (150, TO_150), (200, TO_200 - TO_150)] {
         crate::shell::rig::zoom_pane(&shell, steps, cx);
@@ -257,7 +260,7 @@ fn the_permissions_list_stays_inside_the_window(cx: &mut gpui::TestAppContext) {
             cx.run_until_parked();
             let list = bounds(cx, "composer-menu");
             assert!(
-                list.left() >= gpui::px(0.) && list.right() <= room + SLACK,
+                list.left() + SLACK >= frame && list.right() <= room - frame + SLACK,
                 "{list:?} leaves a window {room:?} wide at {zoom}%"
             );
             cx.simulate_click(chip.center(), gpui::Modifiers::default());

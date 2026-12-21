@@ -341,7 +341,7 @@ const MENU_CHROME: Rems = rems(3.5);
     reason = "a menu row is a shared builder, and it gives the pointer"
 )]
 pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
-    MenuRow::drawing(move |window, cx| row_box().cursor_pointer().child(render(window, cx)))
+    MenuRow::drawing(move |window, cx| row_box(window).cursor_pointer().child(render(window, cx)))
 }
 
 /// The box a row's content stands in: one line at the chrome size, as the
@@ -367,14 +367,29 @@ pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 's
 /// its rows, so the end of every row's content is kept clear of it. Every menu
 /// keeps the lane, scrolling or not, so a menu that grows long enough to
 /// scroll does not move its rows' ends.
-fn row_box() -> gpui::Div {
+///
+/// **Nor wider than the window leaves a menu**, which a far zoom in a narrow
+/// window passes first: a menu run off the window would lose the end of its
+/// words with no ellipsis to say so.
+fn row_box(window: &Window) -> gpui::Div {
+    let rem = window.rem_size();
+    let frame = crate::overlay::window_frame(window);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a menu floats over the window and fits the room the window leaves it"
+    )]
+    let room = window.viewport_size().width
+        - frame.left
+        - frame.right
+        - MENU_CHROME.to_pixels(rem)
+        - MENU_INSET * 2.;
     div()
         .debug_selector(|| "menu-row".into())
         .h_flex()
         .items_center()
         .flex_1()
         .min_w_0()
-        .max_w(MENU_ROW_MAX)
+        .max_w(MENU_ROW_MAX.to_pixels(rem).min(room))
         .overflow_hidden()
         .whitespace_nowrap()
         .mx(-MENU_INSET)
@@ -422,15 +437,15 @@ pub(crate) fn removal_words(label: SharedString, cx: &App) -> gpui::Div {
 pub fn menu_still<E: IntoElement>(
     render: impl Fn(&mut Window, &mut App) -> E + 'static,
 ) -> MenuRow {
-    MenuRow::drawing(move |window, cx| row_box().child(render(window, cx))).still(true)
+    MenuRow::drawing(move |window, cx| row_box(window).child(render(window, cx))).still(true)
 }
 
 /// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
 /// in its tooltip wherever on the row the pointer rests, its inset counted.
 pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> MenuRow {
     let (label, why) = (label.into(), why.into());
-    MenuRow::drawing(move |_, _| {
-        row_box()
+    MenuRow::drawing(move |window, _| {
+        row_box(window)
             .id(ElementId::Name(format!("refused-{label}").into()))
             .child(worded(&label))
             .tooltip(crate::wrapping_tip(why.clone()))

@@ -145,10 +145,12 @@ impl ChatPane {
                     reason = "a popup floats over the window and fits the room the window leaves it"
                 )]
                 let window_w = window.viewport_size().width;
+                // Less the frame's own room at both sides, which the menu is kept clear of.
+                let room_w = window_w - window.client_inset().unwrap_or_default() * 2.;
                 composer.anchored_menu(
                     &crate::chat::composer::Lists::Session(session.clone()),
                     room.popup,
-                    window_w,
+                    room_w,
                     window.rem_size(),
                     cx,
                 )
