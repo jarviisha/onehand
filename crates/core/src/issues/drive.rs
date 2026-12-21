@@ -492,18 +492,6 @@ pub fn publishable(kept: &Issues, forge: Option<&dyn Connector>, issue: &LocalIs
     forge.is_some_and(|forge| kept.in_step_with(forge.name())) && issue.link.is_none()
 }
 
-impl LocalIssue {
-    /// The live session working this issue: the latest conversation its
-    /// history names that is among `live`.
-    pub fn working_in<'a>(&'a self, live: &[String]) -> Option<&'a str> {
-        self.notes
-            .iter()
-            .rev()
-            .filter_map(|note| note.session.as_deref())
-            .find(|session| live.iter().any(|id| id == session))
-    }
-}
-
 /// The writes still on their way, and what was read meanwhile. A change is
 /// shown before its write lands, on a copy whose revision is the one it was
 /// made on; a read or a sync landing before the write would be no older than

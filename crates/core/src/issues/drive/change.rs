@@ -1,6 +1,7 @@
 //! A change to an issues file, and what it came to: made on the copy on
 //! screen and again on the file under its lock, so the one rule answers both.
 
+use super::super::standing::Standing;
 use super::super::{Draft, Holder, Issues, PullRef, RunEnd, State};
 
 /// A change to an issues file: one a person makes, or what the work on an
@@ -74,6 +75,15 @@ pub enum Change {
     /// Issue `number`'s hold let go if the session start `start` holds it,
     /// its conversation not named. Stale for any other hold, and for none.
     GiveBackStart { number: u64, start: String },
+    /// Issue `number`'s work called finished by a person: *In review*, and
+    /// let go from the session on `conversation`, in one write. Refused
+    /// while that session, at `standing` as read at the press, still works;
+    /// stale unless it still holds the issue.
+    FinishBySession {
+        number: u64,
+        conversation: String,
+        standing: Standing,
+    },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -185,6 +195,11 @@ impl Change {
                 conversation,
             } => Ok(kept.name_start(number, &start, conversation)),
             Self::GiveBackStart { number, start } => Ok(kept.give_back_start(number, &start)),
+            Self::FinishBySession {
+                number,
+                conversation,
+                standing,
+            } => kept.finish_by_session(number, conversation, standing, at),
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -230,6 +245,7 @@ impl Change {
             | Self::Release { .. }
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }
+            | Self::FinishBySession { .. }
             | Self::TakenUp { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }

@@ -113,7 +113,7 @@ impl IssuesView {
         let issues = self.issues_of(root, cx);
         let hold = issues.and_then(|issues| issues.get(number)?.held());
         let work = (self.work_of)(&kept.file, cx).remove(&number);
-        work.unwrap_or_default().held(hold)
+        work.unwrap_or_default().held(hold, &self.live)
     }
 
     /// Read the pull request again, the next time the issue is drawn.

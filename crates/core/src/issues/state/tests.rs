@@ -341,7 +341,11 @@ fn a_mark_that_lets_the_hold_go_is_refused_while_its_task_is_at_work() {
         State::Open(OpenAs::New).refused(at_work),
         Some("It is at work: Stop it first")
     );
-    for held in [Held::Free, Held::Session, Held::Task { at_work: false }] {
+    for held in [
+        Held::Free,
+        Held::Session(None),
+        Held::Task { at_work: false },
+    ] {
         assert!(State::ALL.into_iter().all(|s| s.refused(held).is_none()));
     }
 }

@@ -266,10 +266,16 @@ pub enum ChatPaneEvent {
     PageChanged,
     /// Session `uid` left its conversation, called `label` where it had a
     /// name, for a fresh one: on a host, the session it watched there is to
-    /// end.
+    /// end. `conversation` is the one left, where its agent had named it.
     LeftConversation {
         uid: u64,
         label: Option<String>,
+        conversation: Option<String>,
+    },
+    /// Show issue `number` of the project at `root` in the Workbench.
+    ShowIssue {
+        root: std::path::PathBuf,
+        number: u64,
     },
     /// Session `uid` is on host session `id`, as its host said.
     Watching {

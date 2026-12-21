@@ -48,6 +48,22 @@ pub fn warning(text: impl Display) -> Toast {
     Toast::new(Kind::Warning, line(&text.to_string()))
 }
 
+/// [`warning`], with the one way to what needs the person, as
+/// [`failed_then`] carries its way out: it stays until answered or closed,
+/// and one of the same `key` takes its place.
+pub fn warning_then(
+    key: &'static str,
+    text: impl Display,
+    then: impl Into<gpui::SharedString>,
+    press: impl Fn(&mut Window, &mut App) + 'static,
+) -> Toast {
+    Toast {
+        key: Some(key.into()),
+        way_out: Some((then.into(), std::rc::Rc::new(press))),
+        ..warning(text)
+    }
+}
+
 /// A long or background action finished, which the screen does not already
 /// show.
 pub fn success(text: impl Display) -> Toast {

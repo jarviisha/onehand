@@ -20,7 +20,9 @@ use onehand_ui::{
 /// A page's head named `title`, its one act in `case`, or `None` where the
 /// case is not about an act a head can carry.
 pub(crate) fn head(key: &str, title: &str, case: Case, cx: &App) -> Option<AnyElement> {
-    let act = action(SharedString::from(format!("{key}-run"))).label("Run");
+    let act = action(SharedString::from(format!("{key}-run")))
+        .short()
+        .label("Run");
     let act = match case {
         Case::Plain => act,
         Case::Refusing => act.refuses(Some("Not while it runs")),

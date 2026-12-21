@@ -12,6 +12,7 @@ use gpui::{
     Subscription, Task, Window, div,
 };
 use onehand_core::connector::Connector;
+use onehand_core::issues::standing::Live;
 use onehand_core::issues::{self, Issues, LocalIssue, State};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::Layout;
@@ -202,9 +203,9 @@ pub(crate) struct IssuesView {
     /// The project and issue `pr` was read for: opening another issue
     /// forgets it, so coming back reads again.
     pr_issue: Option<(PathBuf, u64)>,
-    /// The conversations with a live session in this window, by the agent's
-    /// session id: an issue whose history names one of them is being worked.
-    live: Vec<String>,
+    /// The conversations open in every window, each with where its session
+    /// stands: what an issue held by one of them says.
+    live: Live,
     /// What the Issues page holds beside what the tab does: `None` for the
     /// Workbench's Issues mode, which draws one project at the dock's width.
     page: Option<page::PageState>,
@@ -314,7 +315,7 @@ impl IssuesView {
             board_of,
             pr: None,
             pr_issue: None,
-            live: Vec::new(),
+            live: Live::default(),
             viewer: cx.entity_id().as_u64(),
             watching: None,
             _tick: cx.spawn(async move |view, cx| {
@@ -399,8 +400,8 @@ impl IssuesView {
         cx.notify();
     }
 
-    pub(crate) fn set_live(&mut self, ids: &[String], cx: &mut Context<Self>) {
-        self.live = ids.to_vec();
+    pub(crate) fn set_live(&mut self, live: &Live, cx: &mut Context<Self>) {
+        self.live = live.clone();
         cx.notify();
     }
 
@@ -580,14 +581,19 @@ impl IssuesView {
         .detach();
     }
 
-    /// The session working `issue`: a live one its history names, else the
-    /// conversation of the session holding it, once named.
-    fn session_on(&self, issue: &LocalIssue) -> Option<String> {
-        let live = issue.working_in(&self.live).map(str::to_string);
-        live.or_else(|| match issue.held().map(|hold| &hold.by) {
-            Some(issues::Holder::Session { conversation }) => conversation.clone(),
-            Some(issues::Holder::Starting { .. } | issues::Holder::Task { .. }) | None => None,
-        })
+    /// What holds `issue`, worked by `work`, and the mark its row carries.
+    fn held_and_mark(
+        &self,
+        issue: &LocalIssue,
+        work: Option<&onehand_core::issues::work::OnIssue>,
+    ) -> (
+        onehand_core::task::work::Held,
+        Option<onehand_core::issues::work::Mark>,
+    ) {
+        let none = Default::default();
+        let held = work.unwrap_or(&none).held(issue.held(), &self.live);
+        let mark = onehand_core::issues::work::row_mark(issue.open(), held, work);
+        (held, mark)
     }
 
     /// Whether the task holding issue `number` of the project on screen is
@@ -609,6 +615,11 @@ impl IssuesView {
             cx,
         );
     }
+}
+
+/// The conversation of the session holding `issue`, once it is named.
+fn conversation_holding(issue: &LocalIssue) -> Option<String> {
+    issue.held()?.by.conversation().map(str::to_string)
 }
 
 impl Render for IssuesView {
@@ -714,7 +725,7 @@ impl IssuesView {
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
         let (work, pr) = self.work_on(root, issue.number(), cx);
-        let held = work.held(issue.held());
+        let held = work.held(issue.held(), &self.live);
         let work_focus = (work.in_hand.iter().chain(&work.earlier))
             .map(|worked| {
                 (self.work_rows.entry(worked.task.clone()))
@@ -728,7 +739,7 @@ impl IssuesView {
             pr,
             publishing,
             page: self.page.is_some(),
-            session: self.session_on(&issue),
+            session: conversation_holding(&issue),
             held,
             templates,
             project: self

@@ -297,6 +297,25 @@ pub(crate) fn kept_conversation(
     std::fs::write(dir.join("meta.json"), meta.to_string()).unwrap();
 }
 
+/// `shell`'s conversation pane.
+pub(crate) fn pane(
+    shell: &Entity<crate::shell::Shell>,
+    cx: &mut VisualTestContext,
+) -> Entity<crate::chat::pane::ChatPane> {
+    cx.update(|_, cx| shell.read(cx).chat.clone())
+}
+
+/// Whether `shell`'s Workbench is on screen, on its Issues mode.
+pub(crate) fn issues_shown(
+    shell: &Entity<crate::shell::Shell>,
+    cx: &mut VisualTestContext,
+) -> bool {
+    cx.update(|_, cx| {
+        let panel = shell.read(cx).workbench.read(cx);
+        panel.shown() && panel.mode() == crate::workbench::ISSUES_MODE
+    })
+}
+
 /// `shell`'s board page.
 pub(crate) fn board_page(
     shell: &Entity<crate::shell::Shell>,

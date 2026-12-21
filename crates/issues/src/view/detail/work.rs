@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement, StatefulInteractiveElement as _, Styled, div,
 };
-use onehand_core::issues::work::{Mark, OnIssue};
+use onehand_core::issues::work::{Mark, OnIssue, row_mark};
 use onehand_core::task::work::{Act, Next, pull_request_said};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -26,14 +26,15 @@ pub(crate) fn mark_said(mark: Mark) -> &'static str {
         Mark::AtWork => "A task is at work on it",
         Mark::Queued => "Its task waits for its place",
         Mark::NeedsPerson => "Its task needs you",
+        Mark::Session(standing) => standing.said(),
     }
 }
 
 /// The mark `mark` as a row draws it, its words on hover and to assistive
 /// technology. Two shapes: one in `rest`, the row's quieter ink, while a
 /// task works or waits for its place, those two told apart by their words
-/// alone; a bell in the warning ink while it needs a person, so that one is
-/// never told by its ink alone.
+/// alone; a bell in the warning ink while a task or a session needs a
+/// person, so that one is never told by its ink alone.
 pub(crate) fn work_mark(
     id: impl Into<ElementId>,
     mark: Mark,
@@ -42,7 +43,7 @@ pub(crate) fn work_mark(
 ) -> AnyElement {
     let (icon, ink) = match mark {
         Mark::AtWork | Mark::Queued => (Icon::Loader, rest),
-        Mark::NeedsPerson => (Icon::Bell, status_ink(cx).warning),
+        Mark::NeedsPerson | Mark::Session(_) => (Icon::Bell, status_ink(cx).warning),
     };
     let said = mark_said(mark);
     div()
@@ -64,9 +65,9 @@ pub(super) fn work_line(doing: &Doing, next: &Next, open: bool, cx: &App) -> Opt
     let theme = cx.palette();
     let muted = theme.muted_foreground;
     let warning = status_ink(cx).warning;
-    let said_ink = match (next.muted, doing.work.mark(open)) {
+    let said_ink = match (next.muted, row_mark(open, doing.held, Some(&doing.work))) {
         (true, _) => muted,
-        (false, Some(Mark::NeedsPerson)) => warning,
+        (false, Some(Mark::NeedsPerson | Mark::Session(_))) => warning,
         (false, Some(Mark::AtWork | Mark::Queued) | None) => theme.foreground,
     };
     let worked = doing.work.in_hand.as_ref();

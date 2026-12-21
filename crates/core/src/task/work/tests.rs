@@ -127,7 +127,6 @@ fn open() -> Around<'static> {
     Around {
         open: true,
         in_review: false,
-        session: false,
         held: Held::Free,
         pr: PrSeen::Unread,
         now: 1_000,
@@ -711,63 +710,24 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
         None,
     );
     let merged = pr(PrState::Merged, false);
-    let merged_around = |session| Around {
-        session,
+    let merged_around = Around {
         pr: PrSeen::Read(Some(&merged)),
         ..open()
     };
-    let running = at(task("3", forge_flow(), None), 2, 900);
-    let with = |session| Around { session, ..open() };
-
-    let next = next_of(&stopped, None, with(false));
+    let next = next_of(&stopped, None, open());
     assert_eq!(
         acts(&next),
         (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
     );
-    let next = next_of(&merged_task, None, merged_around(false));
+    let next = next_of(&merged_task, None, merged_around);
     assert_eq!(
         acts(&next),
         (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
     );
     // Never a second agent beside a task at work.
-    let next = next_of(&running, Some(Working::Running), with(false));
+    let running = at(task("3", forge_flow(), None), 2, 900);
+    let next = next_of(&running, Some(Working::Running), open());
     assert!(!next.secondary.contains(&Act::WorkHere));
-    assert!(!next.secondary.contains(&Act::OpenWorkingSession));
-
-    // A live session is shown, whatever the task is doing, and its own
-    // primary stays the primary.
-    let next = next_of(&stopped, None, with(true));
-    assert_eq!(
-        acts(&next),
-        (
-            None,
-            vec![Act::OpenWorkingSession, Act::StartTask, Act::Edit]
-        )
-    );
-    let next = next_of(&merged_task, None, merged_around(true));
-    assert_eq!(
-        acts(&next),
-        (
-            None,
-            vec![Act::OpenWorkingSession, Act::StartTask, Act::Edit]
-        )
-    );
-    let next = next_of(&running, Some(Working::Running), with(true));
-    assert_eq!(
-        acts(&next),
-        (
-            None,
-            vec![
-                Act::OpenSession,
-                Act::Stop,
-                Act::OpenWorkingSession,
-                Act::Edit
-            ]
-        )
-    );
-    let waiting = next_of(&running, Some(Working::Waiting), with(true));
-    assert_eq!(waiting.primary, Some(Act::AnswerInSession));
-    assert!(waiting.secondary.contains(&Act::OpenWorkingSession));
 }
 
 #[test]
@@ -1385,20 +1345,47 @@ fn hand_on_while_its_task_is_at_work_is_refused_with_stop_at_hand() {
 }
 
 #[test]
-fn an_issue_a_session_holds_says_so_and_is_never_refused() {
-    let next = next_action(
-        None,
-        Around {
-            session: true,
-            ..held(Held::Session)
-        },
-    );
+fn a_sessions_hold_offers_what_its_standing_allows() {
+    use Standing as S;
+    let (open_it, resume, finish) = (Act::OpenWorkingSession, Act::ResumeSession, Act::FinishWork);
+    let busy = Some("Its session is still working");
+    for (standing, said, offered, refused) in [
+        (S::Starting, "A session is starting on it", vec![], None),
+        (S::Failed, "Its session failed", vec![open_it, finish], None),
+        (
+            S::Waiting,
+            "Its session needs you",
+            vec![open_it, finish],
+            busy,
+        ),
+        (
+            S::Working,
+            "A session is working on it",
+            vec![open_it, finish],
+            busy,
+        ),
+        (
+            S::Stopped,
+            "Its session has stopped",
+            vec![open_it, finish],
+            None,
+        ),
+        (
+            S::Closed,
+            "Its session is closed",
+            vec![resume, finish],
+            None,
+        ),
+    ] {
+        let next = next_action(None, held(Held::Session(Some(standing))));
+        assert_eq!(next.said.as_deref(), Some(said));
+        let all = [offered, vec![Act::HandOn, Act::Edit]].concat();
+        assert_eq!(acts(&next), (None, all), "{standing:?}");
+        assert_eq!(next.refused(finish), refused, "{standing:?}");
+        assert_eq!(next.refused(Act::HandOn), None);
+    }
+    // One that names no conversation has nothing to open, or to finish.
+    let next = next_action(None, held(Held::Session(None)));
     assert_eq!(next.said.as_deref(), Some("A session holds it"));
-    assert_eq!(
-        acts(&next),
-        (None, vec![Act::OpenWorkingSession, Act::HandOn, Act::Edit])
-    );
-    assert_eq!(next.refused(Act::HandOn), None);
-    let next = next_action(None, held(Held::Session));
     assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
 }

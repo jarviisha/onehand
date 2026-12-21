@@ -258,7 +258,15 @@ impl Shell {
                         let fx = shell.window.workspace.fork_failed(*uid, lead, why.clone());
                         shell.carry_workspace(fx, window, cx);
                     }
-                    E::LeftConversation { uid, label } => {
+                    E::ShowIssue { root, number } => shell.open_issue(root, *number, window, cx),
+                    E::LeftConversation {
+                        uid,
+                        label,
+                        conversation,
+                    } => {
+                        let left = shell.leaving(*uid, conversation.clone(), cx);
+                        let how = super::still_held::Left::ForANewOne;
+                        shell.say_still_held(left, how, window, cx);
                         let label = label
                             .clone()
                             .unwrap_or_else(|| shell.session_label(*uid, cx));
@@ -301,18 +309,21 @@ impl Shell {
                 shell.rail_sessions = sessions;
                 cx.notify();
             }
-            // Guarded the same way: what an issue says about the session
-            // working it moves only when a conversation comes up or goes.
-            let live = shell.chat.read(cx).live_conversations(cx);
-            if live != shell.live_conversations {
-                shell
-                    .workbench
-                    .update(cx, |panel, cx| panel.live_conversations(&live, cx));
-                shell.tell_issues_page(&onehand_workbench::Request::LiveConversations(&live), cx);
-                shell.live_conversations = live;
-            }
+            // Filed only when one of them stands elsewhere than it did.
+            let live = shell.chat.read(cx).live_sessions(cx);
+            crate::live_sessions::set(cx.entity_id(), live, cx);
         })
         .detach();
+        // What an issue says about the session holding it follows that
+        // session in whichever window has it.
+        cx.observe_global::<crate::live_sessions::LiveSessions>(|shell: &mut Self, cx| {
+            shell.sync_live_sessions(cx);
+        })
+        .detach();
+        // The other windows' sessions, already open when this one is.
+        cx.defer_in(window, |shell: &mut Self, _, cx| {
+            shell.sync_live_sessions(cx)
+        });
         // Who holds each offloaded project's code: the lock on the docks,
         // the rail's mark and the project page's box follow it.
         cx.default_global::<crate::offload::Offloads>();
@@ -520,7 +531,7 @@ impl Shell {
             _pending_warm: None,
             _host_files: None,
             rail_sessions: Vec::new(),
-            live_conversations: Vec::new(),
+            live_sessions: Default::default(),
             #[cfg(test)]
             refused: Vec::new(),
             #[cfg(test)]

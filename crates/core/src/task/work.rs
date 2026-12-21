@@ -7,6 +7,7 @@
 
 use super::{Group, PrAsk, Task, Working};
 use crate::connector::{CheckState, Connector, PrState, PullRequest};
+use crate::issues::standing::Standing;
 use crate::workflow::{Failure, Outcome, Run, StepKind, Stop};
 
 pub mod list;
@@ -364,9 +365,13 @@ pub enum Act {
     StartTask,
     /// Let the issue go from the work that holds it.
     HandOn,
-    /// Show the session *Work here* started, still working the issue: a
-    /// second one there would be two agents editing one checkout.
+    /// Show the session holding the issue, open in some window.
     OpenWorkingSession,
+    /// Open again the conversation holding the issue, open in none.
+    ResumeSession,
+    /// Call a session's work finished: the issue *In review*, held by
+    /// nobody.
+    FinishWork,
     Edit,
     OpenSession,
     AnswerInSession,
@@ -402,6 +407,8 @@ impl Act {
             Self::StartTask => "Start task…",
             Self::HandOn => "Hand on",
             Self::OpenWorkingSession => "Open session",
+            Self::ResumeSession => "Resume session",
+            Self::FinishWork => "Finish work",
             Self::Edit => "Edit",
             Self::OpenSession => "Open session",
             Self::AnswerInSession => "Open session to answer",
@@ -441,8 +448,9 @@ pub enum Held {
     Task {
         at_work: bool,
     },
-    /// A person's session, which is never at work in that sense.
-    Session,
+    /// A person's session, which is never at work in that sense, and where
+    /// it stands: none for one that names no conversation to look for.
+    Session(Option<Standing>),
 }
 
 /// What the issue around the work allows.
@@ -452,9 +460,6 @@ pub struct Around<'a> {
     pub open: bool,
     /// The issue is *In review*.
     pub in_review: bool,
-    /// A session *Work here* started still works the issue, or the session
-    /// holding it is known.
-    pub session: bool,
     pub held: Held,
     pub pr: PrSeen<'a>,
     /// Seconds past the epoch, for how long a step has worked.
@@ -493,7 +498,6 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
     let around = Around {
         open: true,
         in_review: false,
-        session: false,
         held: Held::Free,
         pr,
         now,
@@ -512,6 +516,8 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::StartTask
             | Act::HandOn
             | Act::OpenWorkingSession
+            | Act::ResumeSession
+            | Act::FinishWork
             | Act::Edit
             | Act::OpenSession
             | Act::AnswerInSession

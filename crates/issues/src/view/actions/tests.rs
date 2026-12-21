@@ -1,6 +1,7 @@
 //! What the ⋯ menu holds.
 
 use super::*;
+use onehand_core::issues::standing::Standing;
 use onehand_core::task::work::Held;
 
 /// What is offered on an open issue held as `held`, with no work in hand.
@@ -10,7 +11,6 @@ fn offered(held: Held) -> Next {
         Around {
             open: true,
             in_review: false,
-            session: false,
             held,
             pr: PrSeen::Unread,
             now: 0,
@@ -105,4 +105,32 @@ fn a_refused_queue_stands_in_the_more_menu_with_its_reason() {
     );
     let rows = more_rows(&[], &free, Some(&Ok(())), Some(&Ok(())), None, false, None);
     assert_eq!(rows, [MoreRow::AddToBoard], "offered, it is a button");
+}
+
+/// *Finish work* says in ⋯ what it does to the issue, and why it refuses
+/// while its session works.
+#[test]
+fn finish_work_stands_in_the_more_menu() {
+    let stopped = offered(Held::Session(Some(Standing::Stopped)));
+    let rows = more_rows(
+        &stopped.secondary[1..],
+        &stopped,
+        None,
+        None,
+        None,
+        false,
+        None,
+    );
+    assert_eq!(
+        said(&rows),
+        [
+            "Finish work: mark it In review and free it",
+            "Hand on",
+            "Edit"
+        ]
+    );
+    let working = offered(Held::Session(Some(Standing::Working)));
+    let rows = more_rows(&working.secondary, &working, None, None, None, false, None);
+    let refused = MoreRow::Refused(Act::FinishWork, "Its session is still working");
+    assert!(rows.contains(&refused));
 }

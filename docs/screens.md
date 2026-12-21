@@ -80,8 +80,9 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 
 Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
 
-- Left to right: the name; the dots menu; a spacer; *N in background*; past conversations; *Close
-  session* (only while a session shows). The rail's and the docks' toggles are the title bar's.
+- Left to right: the name; the dots menu; a spacer; the issue the conversation holds (*#42*, to
+  the Workbench); *N in background*; past conversations; *Close session* (only while a session
+  shows). The rail's and the docks' toggles are the title bar's.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
   conversation*, refused mid-turn and while a run works in the session; *Restart the
   agent* and *Switch agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused until the first turn ends;
@@ -195,13 +196,13 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   have no open state*); a switch of project keeps it while the label goes. *Showing N of M open
   issues* while narrowed.
 - Esc closes the form, else goes back from the issue to the list.
-- A row ends on *working* while a *Work here* session is on the issue, then the work's mark: *A task
-  is at work on it*, *Its task waits for its place*, *Its task needs you*.
+- A row ends on *working* while the session holding the issue works, then a mark: *A task is at work
+  on it*, *Its task waits for its place*, *Its task needs you*, *Its session needs you* or *failed*.
 - The issue, top down: a trail with its actions; its state and labels; the title; facts; where its
   work stands; a conflict; *Description*, *Activity N*, and *Work N* while any task has worked it.
-- Its actions: the work in hand's; then *Open session* while a *Work here* session is on it, else
-  *Work here* while it is free and no task works it, then *Start task…* while it is open. *In
-  review* with a merged pull request puts *Mark done* first once no run works. *Hand on* is in ⋯
+- Its actions: the work in hand's; *Open session*, or *Resume session* once closed, while a session
+  holds it; *Work here* while it is free, then *Start task…* while it is open. *In review* with a
+  merged pull request puts *Mark done* first once no run works. *Finish work* and *Hand on* are in ⋯
   alone. While its board can take it and has not accepted it, *Queue* takes the one button (refused,
   it is in ⋯ with why); *Add to Backlog* is in ⋯.
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).

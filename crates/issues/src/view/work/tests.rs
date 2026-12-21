@@ -4,13 +4,14 @@
 
 use super::super::actions::{self, Pressed};
 use super::super::detail::{Doing, IssueTab};
-use super::super::{IssuesView, work::PrRead};
+use super::super::{IssuesView, conversation_holding, work::PrRead};
 use crate::{IssuesEvent, OnBoard};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use onehand_core::connector::fake::Fake;
 use onehand_core::connector::{Connector, PrState};
+use onehand_core::issues::standing::{Live, Standing};
 use onehand_core::issues::work::{ByNumber, OnIssue, Worked, fixture};
-use onehand_core::task::work::{Act, Next};
+use onehand_core::task::work::{Act, Held, Next};
 use onehand_core::workbench::KeptIssues;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -134,7 +135,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             work,
             work_focus: Vec::new(),
             pr,
-            session: issue.and_then(|issue| view.session_on(&issue)),
+            session: issue.as_ref().and_then(conversation_holding),
             held: view.held(&rig.project, number, cx),
             page: false,
             publishing: false,
@@ -629,18 +630,91 @@ fn hand_on_at_rest_lets_the_issue_go(cx: &mut TestAppContext) {
     settle(cx, |cx| !held_on_disk(&rig, 1, cx));
 }
 
+/// The session on `c9`, which holds issue 2, stands at `standing`.
+fn stands(rig: &Rig, standing: Standing, cx: &mut TestAppContext) {
+    let mut live = Live::default();
+    live.add("c9".into(), standing);
+    rig.view.update(cx, |view, cx| view.set_live(&live, cx));
+}
+
+/// Drawn while the session had stopped, pressed once it works again: read
+/// at the press, so refused, and the issue stays as it was. Pressed when it
+/// has stopped for good, the issue is in review and free.
+#[gpui::test]
+fn finish_reads_the_session_at_the_press(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
+    let rig = rig("finish", HELD, ByNumber::new(), &[], cx);
+    stands(&rig, Standing::Stopped, cx);
+    let doing = select(&rig, 2, cx);
+    let before = kept_issue(&rig, 2, cx);
+    let finish = |cx: &mut TestAppContext| {
+        let pressed = Pressed::of(Act::FinishWork, 2, &doing);
+        cx.add_empty_window().update(|window, app| {
+            rig.view
+                .update(app, |view, cx| pressed.run(view, window, cx))
+        });
+    };
+    stands(&rig, Standing::Working, cx);
+    finish(cx);
+    settle(cx, |cx| {
+        rig.view.read_with(cx, |view, _| view.failed.is_some())
+    });
+    let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
+    assert_eq!(failed.unwrap().1, "Its session is still working");
+    assert_eq!(kept_issue(&rig, 2, cx), before);
+    stands(&rig, Standing::Stopped, cx);
+    finish(cx);
+    settle(cx, |cx| !held_on_disk(&rig, 2, cx));
+    assert_eq!(
+        kept_issue(&rig, 2, cx).state(),
+        State::Open(OpenAs::InReview)
+    );
+}
+
+/// A row says a session works it only while it does, and carries the bell
+/// while that session needs a person, in that session's words.
+#[gpui::test]
+fn a_row_is_marked_by_its_sessions_standing(cx: &mut TestAppContext) {
+    use super::super::detail::work::mark_said;
+    let rig = rig("session-mark", HELD, ByNumber::new(), &[], cx);
+    for (standing, said) in [
+        (Standing::Starting, None),
+        (Standing::Failed, Some("Its session failed")),
+        (Standing::Waiting, Some("Its session needs you")),
+        (Standing::Working, None),
+        (Standing::Stopped, None),
+        (Standing::Closed, None),
+    ] {
+        stands(&rig, standing, cx);
+        let issue = kept_issue(&rig, 2, cx);
+        let (held, mark) = (rig.view).read_with(cx, |view, _| view.held_and_mark(&issue, None));
+        assert_eq!(held, Held::Session(Some(standing)));
+        assert_eq!(mark.map(mark_said), said, "{standing:?}");
+    }
+}
+
 #[gpui::test]
 fn an_issue_a_session_holds_says_so_and_opens_it(cx: &mut TestAppContext) {
     let rig = rig("session-held", HELD, ByNumber::new(), &[], cx);
+    // Open in no window, it is resumed; open in one, shown: the same way in.
     let next = next_of(&rig, 2, cx);
-    assert_eq!(next.said.as_deref(), Some("A session holds it"));
+    assert_eq!(next.said.as_deref(), Some("Its session is closed"));
+    assert_eq!(next.secondary[0], Act::ResumeSession);
+    stands(&rig, Standing::Stopped, cx);
+    let next = next_of(&rig, 2, cx);
+    assert_eq!(next.said.as_deref(), Some("Its session has stopped"));
     assert_eq!(
         next.secondary,
-        [Act::OpenWorkingSession, Act::HandOn, Act::Edit]
+        [
+            Act::OpenWorkingSession,
+            Act::FinishWork,
+            Act::HandOn,
+            Act::Edit
+        ]
     );
     let doing = select(&rig, 2, cx);
     let window = cx.add_empty_window();
-    let pressed = Pressed::of(Act::OpenWorkingSession, 2, &doing);
+    let pressed = Pressed::of(Act::ResumeSession, 2, &doing);
     window.update(|window, app| {
         rig.view
             .update(app, |view, cx| pressed.run(view, window, cx))

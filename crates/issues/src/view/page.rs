@@ -487,10 +487,10 @@ impl IssuesView {
             .map(|(i, row)| {
                 let picked = selected == Some(&row.item.key);
                 let project = label_of(row.item.root);
-                let mark = work
+                let work = work
                     .get(&row.item.key.file)
-                    .and_then(|by| by.get(&row.item.key.number))
-                    .and_then(|work| work.mark(row.item.issue.open()));
+                    .and_then(|by| by.get(&row.item.key.number));
+                let (_, mark) = self.held_and_mark(row.item.issue, work);
                 let choice = self.choice_of(row.item.root, row.item.issue, cx);
                 let place = row::Place {
                     picked,
