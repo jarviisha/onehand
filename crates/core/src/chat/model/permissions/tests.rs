@@ -166,6 +166,37 @@ fn allow_edits_stays_inside_the_folder() {
     assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
 }
 
+/// A file that decides what runs, or what an agent may do, waits for the
+/// person; its neighbours do not.
+#[test]
+fn allow_edits_leaves_what_decides_what_runs() {
+    let allowed = |path: &str| {
+        let (mut chat, _rx) = up();
+        chat.set_permissions(Permissions::AllowEdits);
+        chat.apply(asks_at(ToolKind::Edit, &[&format!("/work/app/{path}")]));
+        granted(&mut chat).is_some()
+    };
+    for path in [
+        ".mcp.json",
+        "sub/.mcp.json",
+        ".copilot/config.json",
+        ".husky/pre-commit",
+        ".vscode/tasks.json",
+        ".github/hooks/x.json",
+        ".GIT/hooks/pre-commit",
+    ] {
+        assert!(!allowed(path), "{path}");
+    }
+    for path in [
+        "AGENTS.md",
+        ".gitignore",
+        ".github/workflows/ci.yml",
+        "src/hooks/use_x.rs",
+    ] {
+        assert!(allowed(path), "{path}");
+    }
+}
+
 /// A link inside the folder that leads out of it is out of it: what counts
 /// is where the work lands, not how its path is spelled.
 #[test]
