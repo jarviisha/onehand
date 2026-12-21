@@ -1007,6 +1007,58 @@ fn the_page_sends_its_projects_permissions(cx: &mut gpui::TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// `/clear` starts at the level the project keeps, not at the one the
+/// session was on.
+#[gpui::test]
+fn clear_starts_at_its_projects_permissions(cx: &mut gpui::TestAppContext) {
+    use onehand_core::chat::Permissions;
+    use onehand_core::workspace::drive::StartsOn;
+    let spec = crate::shell::rig::nowhere();
+    let dir = crate::shell::rig::folder("clear-permissions");
+    let (handle, shell, cx) = crate::shell::rig::shell(cx, dir.join("tasks"), vec![spec.clone()]);
+    let home = dir.join("p");
+    std::fs::create_dir_all(&home).unwrap();
+    let home = std::fs::canonicalize(home).unwrap();
+    let project = onehand_core::project::Project::new(
+        onehand_core::project::ProjectId::mint(912_779),
+        None,
+        home.clone(),
+    );
+    crate::shell::rig::keep_projects(handle, &shell, vec![project], cx);
+    cx.update(|_, cx| crate::projects::set_permissions(&home, Permissions::AllowEdits, cx));
+    let pane = cx.update(|_, cx| shell.read(cx).chat.clone());
+    let uid = 912_779;
+    cx.update(|window, cx| {
+        pane.update(cx, |pane, cx| {
+            pane.show(uid, home.clone(), None, &spec, StartsOn::Fresh, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    let session = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| crate::windows::session(uid, cx).expect("a session"))
+    };
+    let old = session(cx);
+    cx.update(|_, cx| {
+        old.update(cx, |session, cx| {
+            session.drive(cx, |chat, _| {
+                ((), chat.set_permissions(Permissions::Bypass))
+            })
+        })
+    });
+    cx.update(|window, cx| {
+        pane.update(cx, |pane, cx| {
+            pane.type_in_composer("/clear", window, cx);
+            pane.press_send(window, cx);
+        })
+    });
+    cx.run_until_parked();
+    let new = session(cx);
+    assert_ne!(old.entity_id(), new.entity_id(), "a fresh conversation");
+    let level = cx.update(|_, cx| new.read(cx).chat().permissions());
+    assert_eq!(level, Permissions::AllowEdits);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Plan switched on on the page goes with its send, beside its level.
 #[gpui::test]
 fn a_page_send_carries_its_level_and_plan(cx: &mut gpui::TestAppContext) {
