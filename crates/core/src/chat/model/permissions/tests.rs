@@ -560,6 +560,15 @@ fn an_old_conversations_set_level_wins_over_its_mode() {
     assert_eq!(chat.permissions(), Permissions::Bypass);
 }
 
+#[test]
+fn a_new_conversation_starts_at_the_projects_default_but_for_a_worker_or_a_host() {
+    let of =
+        |worker, on_host| Permissions::of_new_conversation(Permissions::Bypass, worker, on_host);
+    assert_eq!(of(false, false), Permissions::Bypass);
+    assert_eq!(of(true, false), Permissions::Manual);
+    assert_eq!(of(false, true), Permissions::Manual);
+}
+
 /// The key never passes through Bypass, which would answer what waits; from
 /// it, the key goes back to asking.
 #[test]
