@@ -406,8 +406,9 @@ impl Chat {
             }
             AcpEvent::ModeChanged(id) => {
                 self.confirm_mode(Some(id.clone()));
+                let moved = self.current_mode.as_ref() != Some(&id);
                 self.current_mode = Some(id.clone());
-                self.native_changed(&id);
+                self.native_changed(&id, moved);
             }
             AcpEvent::ConfigOptions(opts) => {
                 for opt in &opts {

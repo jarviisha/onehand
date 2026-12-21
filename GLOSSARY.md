@@ -407,7 +407,7 @@ _Avoid_: cache, backup, mirror (that is an offloaded project's folder)
 
 **Permissions**:
 What an agent may do without asking, one list for every agent: *Manual* (every card waits for the
-person), *Allow edits* (a permission to read or edit files is allowed with its narrowest grant; the
+person), *Allow edits* (a permission to read or edit files is allowed once, never for always; the
 rest waits), *Auto* (the agent's own reviewer decides), *Bypass* (every card answered as a
 permission bypass answers it). The level puts a preset's agent in its closest own mode and is what
 onehand answers cards at. A project keeps a default, which only a session the person sends from its

@@ -182,6 +182,11 @@ fn plan(
         return None;
     }
     let mut in_force = chat.in_force();
+    // An agent looser than its session's level is not held at it: the level
+    // is picked again. A raw mode of the run's own is meant to differ.
+    if want.mode.is_none() && want.permissions.is_some() && chat.looser().is_some() {
+        in_force.permissions = None;
+    }
     let mut next_pick = next(&want, &named, &chat.offer(), &in_force, &picking.picked);
     // A level is the chat's to put in force, falling back where the agent
     // lacks its mode, and never refused: the rest is planned past it. What

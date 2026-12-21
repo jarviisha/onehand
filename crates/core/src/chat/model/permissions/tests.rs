@@ -438,17 +438,95 @@ fn the_agent_leaving_plan_turns_plan_off_and_puts_the_level_back() {
     assert_eq!(set_modes(&mut chat), vec!["bypassPermissions".to_string()]);
 }
 
-#[test]
-fn the_agent_changing_mode_by_itself_shows_the_level_in_force() {
-    let mut chat = connected(claude(), &CLAUDE_MODES, "default", Permissions::Manual);
-    chat.apply(AcpEvent::PickConfirmed {
-        group: crate::chat::MODE_SELECTOR.into(),
-        value: "default".into(),
-    });
+fn confirmed_at(level: Permissions, mode: &str) -> Chat {
+    let mut chat = connected(claude(), &CLAUDE_MODES, "default", level);
+    confirm_modes(&mut chat, mode);
     chat.take_requests();
+    chat
+}
+
+fn refuse_mode(chat: &mut Chat) {
+    chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "not now".into(),
+    });
+}
+
+fn last_notice(chat: &Chat) -> String {
+    let said = chat.items.iter().rev().find_map(|item| match item {
+        ChatItem::Notice { text, .. } => Some(text.clone()),
+        _ => None,
+    });
+    said.unwrap_or_default()
+}
+
+/// Only a person raises a level: an agent in a looser mode by itself is
+/// said, and its cards still wait.
+#[test]
+fn the_agent_loosening_its_own_mode_does_not_raise_the_level() {
+    let mut chat = confirmed_at(Permissions::Manual, "default");
+    chat.apply(AcpEvent::ModeChanged("bypassPermissions".into()));
+    assert_eq!(chat.permissions(), Permissions::Manual);
+    assert_eq!(chat.looser(), Some(Permissions::Bypass));
+    assert_eq!(chat.level_said(), "Agent at Bypass");
+    assert!(last_notice(&chat).contains("Bypass"));
+    let items = chat.items.len();
+    chat.apply(AcpEvent::ModeChanged("bypassPermissions".into()));
+    assert_eq!(chat.items.len(), items, "said once");
+    chat.apply(asks(ToolKind::Execute));
+    assert_eq!(granted(&mut chat), None);
+    // Picking the level again puts the agent back in its mode.
+    chat.set_permissions(Permissions::Manual);
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+}
+
+#[test]
+fn the_agent_tightening_its_own_mode_lowers_the_level() {
+    let mut chat = confirmed_at(Permissions::Bypass, "bypassPermissions");
     chat.apply(AcpEvent::ModeChanged("acceptEdits".into()));
     assert_eq!(chat.permissions(), Permissions::AllowEdits);
+    assert_eq!(chat.looser(), None);
     assert!(set_modes(&mut chat).is_empty());
+}
+
+/// A lowering is not said to hold before the agent takes it, nor after it
+/// refuses it, and can be asked for again.
+#[test]
+fn a_refused_lowering_says_the_agent_is_still_looser() {
+    let mut chat = confirmed_at(Permissions::Bypass, "bypassPermissions");
+    assert_eq!(chat.level_said(), "Bypass");
+    chat.set_permissions(Permissions::Manual);
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+    assert_eq!(chat.level_said(), "Lowering…");
+    refuse_mode(&mut chat);
+    assert_eq!(chat.permissions(), Permissions::Manual);
+    assert_eq!(chat.level_said(), "Agent at Bypass");
+    assert!(chat.level_note().unwrap().contains("Bypass"));
+    assert!(!last_notice(&chat).contains("mode that asks"));
+    assert!(last_notice(&chat).contains("bypassPermissions"));
+    chat.set_permissions(Permissions::Manual);
+    assert_eq!(set_modes(&mut chat), vec!["default".to_string()]);
+    confirm_modes(&mut chat, "default");
+    assert_eq!(chat.level_said(), "Manual");
+    assert_eq!(chat.level_note(), None);
+}
+
+/// A grant for always outlasts the folder check, so only a person gives it.
+#[test]
+fn allow_edits_never_grants_for_always() {
+    let always = || {
+        let AcpEvent::Permission(mut req) = asks(ToolKind::Edit) else {
+            unreachable!()
+        };
+        req.options[0].kind = "allow_always".into();
+        AcpEvent::Permission(req)
+    };
+    let (mut chat, _rx) = up();
+    chat.set_permissions(Permissions::AllowEdits);
+    chat.apply(always());
+    assert_eq!(granted(&mut chat), None);
+    chat.set_permissions(Permissions::Bypass);
+    assert_eq!(granted(&mut chat).as_deref(), Some("allow-1"));
 }
 
 #[test]
@@ -482,19 +560,24 @@ fn an_old_conversations_set_level_wins_over_its_mode() {
     assert_eq!(chat.permissions(), Permissions::Bypass);
 }
 
+/// The key never passes through Bypass, which would answer what waits; from
+/// it, the key goes back to asking.
 #[test]
-fn cycle_permissions_steps_through_the_four_levels() {
+fn cycle_permissions_never_steps_onto_bypass() {
     let (mut chat, _rx) = up();
-    let seen: Vec<_> = (0..4).map(|_| chat.cycle_permissions()).collect();
+    chat.apply(asks(ToolKind::Execute));
+    let seen: Vec<_> = (0..3).map(|_| chat.cycle_permissions()).collect();
     assert_eq!(
         seen,
         [
             Permissions::AllowEdits,
             Permissions::Auto,
-            Permissions::Bypass,
             Permissions::Manual
         ]
     );
+    assert_eq!(granted(&mut chat), None);
+    chat.set_permissions(Permissions::Bypass);
+    assert_eq!(chat.cycle_permissions(), Permissions::Manual);
 }
 
 #[test]
