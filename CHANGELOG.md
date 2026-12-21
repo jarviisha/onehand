@@ -563,6 +563,8 @@ minor bump may break any of them.
 - Shift-Tab no longer steps onto *Bypass*, which allowed whatever was waiting on the way back to
   *Manual*. *Bypass* is picked from the list.
 - *Allow edits* never answers a permission with *Always allow*; one offering nothing narrower waits.
+- *Allow edits* also waits for you on `.mcp.json`, `.copilot`, `.husky`, `.vscode` and
+  `.github/hooks`, whose files decide what runs.
 - Two tasks started in the same instant no longer share an id, and so a hold.
 - A wide table in an issue, a Markdown document or an answer waiting for approval scrolls sideways,
   as one in a conversation does, instead of losing its last columns. A scrollbar along the table's
