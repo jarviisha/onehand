@@ -70,11 +70,16 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   resumed: <why>*); a deleted issue refuses too (*There is no issue #N.*). What refuses without the
   issue (the task at work, its worktree removed, the work moved) is asked before the take. A project
   with no issues file on this machine, on a host, holds and refuses nothing.
-- ***Work here* takes the issue for a session's start**, by an id of its own, so a second start is
-  refused too and makes nothing. Once the agent names the conversation, that start's hold becomes
-  the conversation's, then a note says the session took it up; handed on meanwhile, the issue stays
-  so and neither is written. A session that never started, or that closes, gives its start back, even
-  after its window has gone: that frees only the start's own hold, never the conversation's.
+- ***Work on issue…* puts the issue on its project's page** and holds nothing. It goes as a prompt
+  *Show prompt* reads whole, the person's words last. Under *Start in* the page says what becomes of
+  the changes: only in a worktree cut for the issue does the agent commit; pushing is the person's.
+- **The page's *Send* takes the issue for that start**, by an id of its own, before a worktree is
+  cut or a session made, and sends it as it then reads. Refused, or when nothing comes of the start,
+  the page says why and keeps the words, adding *The board may start it next* when it waits there.
+  Once the agent names the conversation, that start's hold becomes the conversation's, then a note
+  says the session took it up; handed on meanwhile, the issue stays so and neither is written. A
+  start that comes to nothing gives it back, even after its window has gone: that frees only the
+  start's own hold, never the conversation's.
 - **A person's mark and the hold.** Marking an issue *New* or *Ready*, or closing it, lets its hold
   go, so what that work reports later is stale; *In progress* or *In review* keep it. *Hand on* lets
   the hold go alone, noted *Handed on from <what>*. Both are refused while the holding task is

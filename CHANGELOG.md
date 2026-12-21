@@ -163,8 +163,8 @@ minor bump may break any of them.
   `[unattended]` table or a project's `unattended` key left by an earlier build is ignored and
   dropped at the next save, and a task an earlier build kept for an issue reads as a workflow task.
 - An issue shows the task working it, what that task waits on, its pull request and earlier work,
-  with the task's actions beside them, then *Open session* while a *Work here* session is on it,
-  else *Work here* unless a task is at work on it. A list row marks an issue whose work is at work,
+  with the task's actions beside them, then *Open session* while a session holds it,
+  else *Work on issue…* unless a task is at work on it. A list row marks an issue whose work is at work,
   waits for its place or needs a person. A task's detail names its issue, and a board row offers
   *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
   out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
@@ -177,7 +177,7 @@ minor bump may break any of them.
   closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues
   tab's list is now at least 13rem wide.
 - An issue is held by the task or session a person started on it. A second start that names it,
-  a task, *Work here* or a board pull, is refused with *#N is being worked by another task* or *by
+  a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by
   a session*. A run's end moves the issue only while the run still holds it: done leaves it free
   and *In review*, a failed or stopped run keeps it held, and a take over hands it to the session.
   A dismissal and the start of the app settle what a run's end still owed; the start takes no hold.
@@ -228,6 +228,14 @@ minor bump may break any of them.
   holds and opens it. Closing the session, or starting a new conversation in it, says the issue is
   still held, with *Show issue*. A session that only worked an issue earlier no longer stands on it:
   it stays in *Activity*.
+- *Work on issue…* replaces *Work here*: it puts the issue on its project's page, where you pick the
+  agent, where it starts and what to add, read the whole prompt with *Show prompt*, and send. The
+  issue is taken only then, and sent as it reads at that moment. In a new worktree, on a branch
+  named after the issue, the agent commits its work; anywhere else its changes stay uncommitted.
+  Pushing and the pull request stay yours. A start that comes to nothing frees the issue and keeps
+  what you wrote, and says when the board may start the issue next.
+- A page whose agent never came up in a worktree it cut starts in that worktree at the next *Send*,
+  rather than being refused for a branch that exists.
 
 ### Hosts
 

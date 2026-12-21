@@ -201,7 +201,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The issue, top down: a trail with its actions; its state and labels; the title; facts; where its
   work stands; a conflict; *Description*, *Activity N*, and *Work N* while any task has worked it.
 - Its actions: the work in hand's; *Open session*, or *Resume session* once closed, while a session
-  holds it; *Work here* while it is free, then *Start task…* while it is open. *In review* with a
+  holds it; *Work on issue…* while it is free, then *Start task…* while it is open. *In review* with a
   merged pull request puts *Mark done* first once no run works. *Finish work* and *Hand on* are in ⋯
   alone. While its board can take it and has not accepted it, *Queue* takes the one button (refused,
   it is in ⋯ with why); *Add to Backlog* is in ⋯.
@@ -238,13 +238,13 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   sessions run here *New worktree…*, which adds a *Branch name* field. *Plan* (a preset's agent) and
   *Permissions: <level>*, each level said for the picked agent, set what a session sent from the
   page starts with.
-- *Continue in a new session…* puts *Continues “<title>”* over the card, with *Summarise first*
-  (off) and *Start fresh instead*. The new conversation keeps the title.
-- What is written, staged and picked is kept per project while the person is elsewhere.
-- *Send* cuts the worktree first, then starts the session off screen: *Starting <agent>…*, the words
-  locked; once up it shows the session if the person still stands on the page, else it waits on the
-  rail. An agent that never comes up leaves no session, the page saying why, the words kept. A first
-  prompt the agent could not take comes back into that session's composer.
+- Over the card, one or neither: *Continues “<title>”*, with *Summarise first* (off) and *Start
+  fresh instead*, the title kept; *Works #N “<title>”* (`docs/tasks.md`), with *Show prompt* and ✕.
+- What is written, staged and picked is kept per project.
+- *Send* cuts the worktree, then starts the session off screen: *Starting <agent>…*, the words
+  locked; once up it shows if the person still stands on the page, else waits on the rail. An agent
+  that never comes up leaves no session, the page saying why, the words kept, *Start in* on the
+  worktree cut. A first prompt the agent could not take returns to that session's composer.
 - *Past conversations*: every one of the project, whichever folder it ran in; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
 - *Worktrees*, on this machine: a row per recorded worktree, its *Builds:* picker where *Builds*
