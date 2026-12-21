@@ -2721,6 +2721,48 @@ fn a_run_prompts_once_its_levels_mode_is_answered() {
     assert!(rig.submitted(), "{fx:?}");
 }
 
+/// A Claude session at Manual, its agent then in `mode` by its own word.
+fn gone_to(mode: &str) -> (Chat, RxOf) {
+    let (mut chat, rx) = with_modes(&["default", "acceptEdits", "bypassPermissions"]);
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.apply(AcpEvent::ModeChanged(mode.into()));
+    assert_eq!(chat.permissions(), crate::chat::Permissions::Manual);
+    (chat, rx)
+}
+
+/// An agent that loosened its own mode is put back before a visit's prompt.
+#[test]
+fn a_visit_puts_back_an_agent_looser_than_its_level() {
+    let mut rig = start_at(
+        Some(crate::chat::Permissions::Manual),
+        gone_to("bypassPermissions"),
+    );
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(!rig.submitted());
+    rig.chat.apply(AcpEvent::PickConfirmed {
+        group: crate::chat::MODE_SELECTOR.into(),
+        value: "default".into(),
+    });
+    rig.on(Input::Appended);
+    let fx = rig.on(Input::PicksAnswered);
+    assert!(rig.submitted(), "{fx:?}");
+}
+
+/// A mode refused before is asked for again by the next level picked, and
+/// the prompt waits for that answer too.
+#[test]
+fn a_visit_waits_for_a_mode_refused_before() {
+    let (mut chat, rx) = gone_to("bypassPermissions");
+    chat.set_permissions(crate::chat::Permissions::Manual);
+    chat.apply(AcpEvent::PickRefused {
+        group: crate::chat::MODE_SELECTOR.into(),
+        why: "not now".into(),
+    });
+    let rig = start_at(Some(crate::chat::Permissions::Manual), (chat, rx));
+    assert!(rig.chat.pick_waiting(crate::chat::MODE_SELECTOR));
+    assert!(!rig.submitted());
+}
+
 /// A run whose setup asks for `permissions`, in a session under a board's
 /// `cap`.
 fn under_cap(

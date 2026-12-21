@@ -337,22 +337,24 @@ impl Chat {
         }
     }
 
+    /// Mode `id` as the agent names it.
+    fn mode_name(&self, id: &str) -> String {
+        self.modes
+            .iter()
+            .find(|m| m.id == id)
+            .map_or_else(|| id.to_string(), |m| m.name.clone())
+    }
+
     /// What the level's chip says beside it, when the agent is not in the
     /// level's own mode: a level it has no mode for, or an agent left in its
     /// own.
     pub fn level_note(&self) -> Option<String> {
-        let name_of = |id: &str| {
-            self.modes
-                .iter()
-                .find(|m| m.id == id)
-                .map_or_else(|| id.to_string(), |m| m.name.clone())
-        };
         let Some(native) = self.native else {
             let current = self.current_mode.as_deref()?;
             return Some(format!(
                 "{} runs in its own mode: {}",
                 self.agent,
-                name_of(current)
+                self.mode_name(current)
             ));
         };
         if let Some(at) = self.looser() {
@@ -373,7 +375,7 @@ impl Chat {
         let known = native.level_of(current).is_some()
             || matches!(native.plan, PlanSwitch::Mode(plan) if plan == current);
         (!known && !self.pick_waiting(super::MODE_SELECTOR))
-            .then(|| format!("Agent's own mode: {}", name_of(current)))
+            .then(|| format!("Agent's own mode: {}", self.mode_name(current)))
     }
 
     /// Whether the agent offers mode `id`, and has not refused it.
@@ -385,21 +387,27 @@ impl Chat {
     /// level's, else the asking one; none for an agent no preset describes
     /// or one offering none of them.
     fn native_mode_wanted(&self) -> Option<&'static str> {
-        self.native_mode_for(self.permissions, self.plan)
+        self.native_mode_for(self.permissions, self.plan, |id| self.offered(id))
     }
 
-    /// The mode `level` and `plan` want, as [`Self::native_mode_wanted`].
-    fn native_mode_for(&self, level: Permissions, plan: bool) -> Option<&'static str> {
+    /// The mode `level` and `plan` want of those `offered`, as
+    /// [`Self::native_mode_wanted`].
+    fn native_mode_for(
+        &self,
+        level: Permissions,
+        plan: bool,
+        offered: impl Fn(&str) -> bool,
+    ) -> Option<&'static str> {
         let native = self.native?;
         if let (true, PlanSwitch::Mode(plan)) = (plan, &native.plan) {
-            if self.offered(plan) {
+            if offered(plan) {
                 return Some(plan);
             }
         }
         native
             .mode(level)
-            .filter(|id| self.offered(id))
-            .or_else(|| Some(native.manual).filter(|id| self.offered(id)))
+            .filter(|id| offered(id))
+            .or_else(|| Some(native.manual).filter(|id| offered(id)))
     }
 
     /// The plan option's value `plan` wants, where the agent's plan is an
@@ -447,12 +455,13 @@ impl Chat {
     }
 
     /// Whether putting `level` and `plan` in force sends the agent anything,
-    /// which it then answers.
+    /// which it then answers. A mode refused before counts, as picking a
+    /// level asks for it again.
     pub fn level_sends(&self, level: Permissions, plan: bool) -> bool {
         if self.tx.is_none() || self.modes.is_empty() {
             return false;
         }
-        let mode = self.native_mode_for(level, plan);
+        let mode = self.native_mode_for(level, plan, |id| self.modes.iter().any(|m| m.id == id));
         (mode.is_some() && self.current_mode.as_deref() != mode)
             || self.plan_option_for(plan).is_some()
     }
@@ -486,12 +495,16 @@ impl Chat {
         self.send_native();
         let asking = self.native.map(|native| native.manual);
         let left = match self.current_mode.as_deref() {
+            mode if mode == asking && self.pick_waiting(super::MODE_SELECTOR) => {
+                "trying the mode that asks".to_string()
+            }
             mode if mode == asking => "it runs in the mode that asks".to_string(),
-            Some(mode) => format!("it is still in {mode}"),
+            Some(mode) => format!("it is still in {}", self.mode_name(mode)),
             None => "the mode it is in is not known".to_string(),
         };
         self.items.push(ChatItem::notice(format!(
-            "The agent refused its mode {id}; {left}"
+            "The agent refused its mode {}; {left}",
+            self.mode_name(&id)
         )));
     }
 

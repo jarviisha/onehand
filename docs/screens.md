@@ -146,10 +146,9 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   for an agent that reports neither), *Switch agent…* while a limit refuses, *Plan*, *Permissions*.
 - *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Auto*, *Bypass*, for this
   session alone, each with its line; a level the agent's mode cannot carry says what it runs at.
-  Shift-Tab steps through the first three, never onto *Bypass*. While the agent is looser than the
-  level, the chip says *Lowering…*, then *Agent at <level>* if it refused or went there by itself;
-  picking the level again puts it back. *Allow edits* never reaches outside the session's folder,
-  nor into its `.git` or an agent's settings folder. *Plan*, on a preset's agent, a press flipping it.
+  Shift-Tab skips *Bypass*. A looser agent shows as *Lowering…* or *Agent at
+  <level>*. *Allow edits* never reaches outside the session's folder, nor into its `.git` or an
+  agent's settings folder. *Plan*, on a preset's agent, a press flipping it.
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
   cards waiting behind; one pinned card, the oldest. A permission's command shows whole to about
   ten lines.
