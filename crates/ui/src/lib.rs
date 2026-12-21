@@ -38,6 +38,7 @@ mod overlay;
 mod page;
 mod palette;
 mod parts;
+mod path_link;
 mod pick_row;
 mod prose;
 mod resize;
@@ -112,6 +113,7 @@ pub use parts::{
     Badge, FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, outlined_tag,
     progress_ring, prompt_bubble, spinner,
 };
+pub use path_link::path_link;
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,

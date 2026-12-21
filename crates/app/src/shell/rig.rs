@@ -241,6 +241,18 @@ pub(crate) fn shown_session(
     (uid, events, requests)
 }
 
+/// The conversation's pane saying `line` of its project's git.
+pub(crate) fn say_git(
+    shell: &Entity<crate::shell::Shell>,
+    line: String,
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|_, cx| {
+        let pane = shell.read(cx).chat.clone();
+        pane.update(cx, |pane, cx| pane.set_git(Some(line.into()), cx))
+    });
+}
+
 /// Step the conversation pane's zoom in `steps` times, as its key does.
 pub(crate) fn zoom_pane(
     shell: &Entity<crate::shell::Shell>,

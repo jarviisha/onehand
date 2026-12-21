@@ -133,7 +133,6 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
         Doing {
             work,
             work_focus: Vec::new(),
-            file_focus: Vec::new(),
             pr,
             session: issue.and_then(|issue| view.session_on(&issue)),
             held: view.held(&rig.project, number, cx),

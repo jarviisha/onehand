@@ -69,6 +69,18 @@ fn a_tip_takes_the_librarys_room(cx: &mut TestAppContext) {
     assert_eq!(ours.size, size(px(162.), px(70.)), "drawn");
 }
 
+/// Long words wrap, an unbroken path too, rather than run past the window.
+#[gpui::test]
+fn a_long_plain_tip_wraps(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let short = measured(cx, |w, cx| Tip::new("Says").build(w, cx));
+    for words in ["word ".repeat(60), "crates/".repeat(40)] {
+        let long = measured(cx, |w, cx| Tip::new(words).build(w, cx));
+        assert!(long.size.width < px(440.), "{long:?}");
+        assert!(long.size.height > short.size.height, "{long:?}");
+    }
+}
+
 /// A trigger with a tooltip; shown or not; a dialog over it or not.
 struct Stage {
     shown: bool,

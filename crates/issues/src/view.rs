@@ -178,8 +178,6 @@ pub(crate) struct IssuesView {
     /// Where the Workbench tab's keys land: a row picked by the pointer takes
     /// it, so ↑ and ↓ step the list from there.
     tab_focus: gpui::FocusHandle,
-    /// A tab stop for each file an issue's body names, up to the list's cap.
-    file_rows: Vec<gpui::FocusHandle>,
     /// The focus of each row the issue's Work tab lists, by task: a tab stop
     /// each, which Enter or Space shows as a press does.
     // ponytail: kept for every task an issue has listed, a few dozen at most;
@@ -307,7 +305,6 @@ impl IssuesView {
             chosen: None,
             showing: Showing::default(),
             tab_focus: cx.focus_handle(),
-            file_rows: detail::file_rows(cx),
             work_rows: HashMap::new(),
             label: None,
             state_filter: None,
@@ -728,7 +725,6 @@ impl IssuesView {
         let doing = Doing {
             work,
             work_focus,
-            file_focus: self.file_rows.clone(),
             pr,
             publishing,
             page: self.page.is_some(),

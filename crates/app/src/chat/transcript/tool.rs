@@ -1,7 +1,7 @@
 use super::fold_key;
 use super::metrics::{COMMAND_FADE, COMMAND_H, COMMAND_SHARE, LARGE_DIFF, MONO_ADVANCE};
 use super::parts::{
-    ActivityRow, BOX_MAX_LINES, DetailBox, Object, RowMark, accent, activity_row, command_cut,
+    ActivityRow, BOX_MAX_LINES, DetailBox, Object, RowMark, activity_row, command_cut,
     command_head, detail_box, detail_well, line_counts, plain_box, row_note, show_all, show_more,
 };
 use crate::chat::session::ChatSession;
