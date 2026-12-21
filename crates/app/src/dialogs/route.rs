@@ -5,7 +5,7 @@ use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
+use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::{Short as _, Tall as _, TallLabel as _};
@@ -44,7 +44,6 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         ))
         .content(move |content, window, cx: &mut App| {
             let muted = onehand_ui::Paint::palette(cx).muted_foreground;
-            let last = offered.len().saturating_sub(1);
             let suggested = (!offered.is_empty()).then(|| {
                 div()
                     .h_flex()
@@ -52,25 +51,19 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     .items_center()
                     .text_xs()
                     .text_color(muted)
-                    .child("Suggested:\u{a0}")
+                    .gap_1()
+                    .child("Suggested:")
                     .children(offered.iter().enumerate().map(|(at, words)| {
                         let (weak, words) = (weak.clone(), *words);
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .child(
-                                crate::controls::action(("route-suggestion", at))
-                                    .link()
-                                    .short()
-                                    .label(words)
-                                    .on_click(move |_, window, cx| {
-                                        let _ = weak.update(cx, |shell, cx| {
-                                            shell.pick_route_suggestion(words, window, cx)
-                                        });
-                                    }),
-                            )
-                            .when(at < last, |item| item.child(",\u{a0}"))
-                            .into_any_element()
+                        crate::controls::action(("route-suggestion", at))
+                            .secondary()
+                            .short()
+                            .label(words)
+                            .on_click(move |_, window, cx| {
+                                let _ = weak.update(cx, |shell, cx| {
+                                    shell.pick_route_suggestion(words, window, cx)
+                                });
+                            })
                     }))
             });
             let body = div()

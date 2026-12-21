@@ -16,8 +16,8 @@ use gpui::{
 };
 use onehand_ui::tokens::{PAGE_NARROW, PAGE_PROSE, PAGE_WIDE};
 use onehand_ui::{
-    ControlSize, Cut, Layout as _, ListWidths, Noun, Paint as _, Refuses as _, SplitState,
-    Tall as _, TallLabel as _, TextBox, action, back_link, choice, field, h_resizable,
+    ControlSize, Cut, Layout as _, ListWidths, Noun, Paint as _, Refuses as _, Short as _,
+    SplitState, Tall as _, TallLabel as _, TextBox, action, back_link, choice, field, h_resizable,
     labelled_toggle, list_detail, meta_line, named_row, page_card, page_head, page_search,
     page_top, pick_row, picker, problems, split_panel, surface_title, text_input,
 };
@@ -191,6 +191,7 @@ fn top_and_content(
     cx: &App,
 ) -> AnyElement {
     let new = action(format!("{key}-new"))
+        .short()
         .primary()
         .label("New issue")
         .into_any_element();

@@ -224,9 +224,9 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
 - A project's page, top down: its head; *What are we building?* over the page's composer; *Start
   in*, *Plan* and *Permissions*; *Past conversations*; *Worktrees*. It scrolls as one.
-- The head: name, path and git line (the path cut before the git line, a host's from its middle),
-  then *Builds*, the board link (*Board · N running · M to do · K waiting for you*, zero parts left
-  out) and *Run check*.
+- The head: name; a line of path, git line and board link (*Board · N running · M to do · K waiting
+  for you*, zero parts left out), the path cut first, a host's from its middle; then *Builds* and
+  *Run check*.
 - The page's composer: the field, `+`, the agent chip (the first agent while none is picked or the
   pick is gone), then what that agent offered when a session of it last came up, each on what was
   then in force; *Agent's default* before any has. Picking another agent drops the picks. A pick no

@@ -27,7 +27,7 @@ enum Words {
 type Draw = Box<dyn Fn(&mut Window, &mut App) -> gpui::AnyElement>;
 
 impl Tip {
-    /// A tooltip saying `words`.
+    /// A tooltip saying `words`, wrapping past [`WRAPPING_TIP_W`].
     pub fn new(words: impl Into<gpui::SharedString>) -> Self {
         Self {
             words: Words::Plain(words.into()),
@@ -84,7 +84,10 @@ impl Render for Tip {
             crate::key_cap_for(action.as_ref(), context.as_deref(), window)
         });
         let words = match &self.words {
-            Words::Plain(words) => words.clone().into_any_element(),
+            Words::Plain(words) => div()
+                .max_w(WRAPPING_TIP_W)
+                .child(words.clone())
+                .into_any_element(),
             Words::Drawn(render) => render(window, cx),
         };
         div()
@@ -266,11 +269,7 @@ pub fn wrapping_tip(
     words: impl Into<gpui::SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let words = words.into();
-    tip(move |window, cx| {
-        let words = words.clone();
-        Tip::element(move |_, _| gpui::div().max_w(WRAPPING_TIP_W).child(words.clone()))
-            .build(window, cx)
-    })
+    tip(move |window, cx| Tip::new(words.clone()).build(window, cx))
 }
 
 /// What a tooltip kept away draws.

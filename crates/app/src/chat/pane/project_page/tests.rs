@@ -7,7 +7,9 @@ use crate::shell::rig::strain::{
     NARROWEST, SHORT, SLACK, TO_150, WIDE, assert_inside, assert_one_height, bounds, long, same,
     selector, unbroken, width, zoom_steps,
 };
-use crate::shell::rig::{folder, keep_projects, kept_conversation, nowhere, shell_on, zoom_pane};
+use crate::shell::rig::{
+    folder, keep_projects, kept_conversation, nowhere, say_git, shell_on, zoom_pane,
+};
 use gpui::{
     Bounds, Entity, Modifiers, Pixels, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase,
     VisualTestContext, point, px, rems, size,
@@ -328,6 +330,51 @@ fn the_heads_place_stays_on_one_line_beside_its_actions(_: &mut TestAppContext) 
             path.right() <= actions.left() + SLACK,
             "the path runs under the head's actions at {zoom}%: {path:?} {actions:?}"
         );
+        app.quit();
+    }
+}
+
+/// The board's link ends the head's line of facts after a long branch, clear
+/// of the head's actions at every width, and is cut where the line runs short.
+#[gpui::test]
+fn the_board_link_stands_in_the_heads_line(_: &mut TestAppContext) {
+    for (seed, &(zoom, steps, _)) in (913_120..).zip(DRAWN) {
+        let mut app = TestAppContext::single();
+        let (shell, cx) = page(&format!("strain-home-board-{zoom}"), seed, &[], &mut app);
+        zoom_pane(&shell, steps, cx);
+        let id = ProjectId::mint(seed);
+        cx.update(|window, cx| {
+            use gpui::BorrowAppContext as _;
+            let todo: Vec<u64> = (1..=12).collect();
+            let board = onehand_core::board::Board::made("builtin:branch".into(), 2, &todo, 0);
+            cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                shared.boards.set_board(&id, Some(board))
+            });
+            window.refresh();
+        });
+        say_git(&shell, "a-long-branch-name-".repeat(8), cx);
+        width(cx, WIDE);
+        let whole = bounds(cx, "project-page-board").size.width;
+        for w in [WIDE, NARROWEST] {
+            width(cx, w);
+            let git = bounds(cx, "project-page-git");
+            let (link, path, head, actions) = (
+                bounds(cx, "project-page-board"),
+                bounds(cx, "project-page-path"),
+                bounds(cx, "page-head"),
+                bounds(cx, "page-head-actions"),
+            );
+            assert_inside(link, head, &format!("the board's link at {w:?}, {zoom}%"));
+            assert!(link.size.width > px(0.), "{link:?} at {w:?}, {zoom}%");
+            assert!(
+                link.right() <= actions.left() + SLACK
+                    && path.right() <= git.left() + SLACK
+                    && git.right() <= link.left() + SLACK,
+                "{path:?} {git:?} {link:?} {actions:?} at {w:?}, {zoom}%"
+            );
+        }
+        let cut = bounds(cx, "project-page-board").size.width;
+        assert!(cut < whole, "{cut:?} of {whole:?} at {zoom}%");
         app.quit();
     }
 }

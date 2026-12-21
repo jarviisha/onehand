@@ -131,6 +131,8 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-i
 | Every other worded button: a strip's, a box's, a row's, a secondary action in dense content, a tab, a fold toggle, a pinned card's answers | Button | `.short()` |
 | An icon-only button in a tree row: a shell's close | Button | built at `.short_icon()`, held by `tree_close` square at 16px, clear of the row's 23px fill |
 | Every other icon-only button: a strip's, a row's, a copy control, a split action's caret, a send button | Button | `.short_icon()`, square at `CONTROL_H` |
+| A path that opens its file | `path_link` | code text, never a row |
+| Words that lead to another section, in a line of text or alone, not an empty view's one act | Button | `.link()`, sized as the text around it |
 | A field in a strip, the rail or the title bar | Input | `.short()`, as tall as the buttons beside it |
 | An icon in a button | Icon | the button's own, by its size |
 | An icon leading a label the app draws: a row, a menu item | Icon | `.beside_chrome()` |
