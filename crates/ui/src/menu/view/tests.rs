@@ -356,7 +356,7 @@ enum Line {
 
 /// A row's content.
 fn content(name: &'static str) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::Div + 'static {
-    move |_, _| row_box().child(div().debug_selector(move || name.into()).child(name))
+    move |window, _| row_box(window).child(div().debug_selector(move || name.into()).child(name))
 }
 
 fn ours(lines: &'static [Line], scrolls: Option<Pixels>) -> Build {

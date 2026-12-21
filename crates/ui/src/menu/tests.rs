@@ -294,7 +294,8 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
 fn a_row_is_one_line_cut_on_an_ellipsis(cx: &mut TestAppContext) {
     use gpui::{Overflow, Styled as _, TextOverflow, WhiteSpace};
     cx.update(crate::init);
-    let mut row = row_box();
+    let cx = cx.add_empty_window();
+    let mut row = cx.update(|window, _| row_box(window));
     let style = row.style();
     assert_eq!(style.overflow.x, Some(Overflow::Hidden), "a row clips");
     assert_eq!(

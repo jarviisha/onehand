@@ -5,7 +5,7 @@
 use super::HOME_ROWS;
 use crate::shell::rig::strain::{
     NARROWEST, SHORT, SLACK, TO_150, WIDE, assert_inside, assert_one_height, bounds, long, same,
-    selector, unbroken, width,
+    selector, unbroken, width, zoom_steps,
 };
 use crate::shell::rig::{folder, keep_projects, kept_conversation, nowhere, shell_on, zoom_pane};
 use gpui::{
@@ -516,4 +516,32 @@ fn the_board_link_says_only_what_there_is() {
         board_label(1, 2, 3),
         "Board · 1 running · 2 to do · 3 waiting for you"
     );
+}
+
+/// The page's *Permissions* menu grows with the zoom, and stops at the
+/// window's edge where the window is narrow.
+#[gpui::test]
+fn the_permissions_menu_stays_inside_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = page("strain-home-levels", 913_091, &[], cx);
+    let mut widest = px(0.);
+    for steps in [0, TO_150, zoom_steps(crate::zoom::MAX) - TO_150] {
+        zoom_pane(&shell, steps, cx);
+        for room in [NARROWEST, WIDE] {
+            width(cx, room);
+            let chip = bounds(cx, "page-permissions");
+            cx.simulate_click(chip.center(), Modifiers::default());
+            cx.run_until_parked();
+            let row = bounds(cx, "menu-row");
+            assert!(
+                row.left() >= px(0.) && row.right() <= room,
+                "{row:?} leaves a window {room:?} wide"
+            );
+            if room == WIDE {
+                assert!(row.size.width > widest, "{row:?} does not follow the zoom");
+                widest = row.size.width;
+            }
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+        }
+    }
 }

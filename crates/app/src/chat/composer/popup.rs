@@ -275,8 +275,6 @@ impl Composer {
                 true,
             ),
         };
-        // Zoomed far in a narrow window it is no wider than the window's room.
-        let width = width.to_pixels(rem).min(room_w - gap * 2.);
         let popup = self.popup(lists, room, rem, cx)?;
         let menu_bounds = self.menu_bounds.clone();
         Some(
@@ -286,12 +284,11 @@ impl Composer {
                     .anchor(corner)
                     .snap_to_window_with_margin(gap)
                     .child(
-                        div()
-                            .debug_selector(|| "composer-menu".into())
-                            .w(width)
-                            .occlude()
-                            .child(popup)
-                            .child(
+                        div().debug_selector(|| "composer-menu".into()).w(width)
+                            // Zoomed far in a narrow window it stops at the
+                            // window's room. A bound of its own: the width is
+                            // in the zoomed pane's rems, which `rem` is not.
+                            .max_w(room_w - gap * 2.).occlude().child(popup).child(
                             gpui::canvas(
                                 // Only the size is taken from here: the box
                                 // reports where it was laid out, before it is
