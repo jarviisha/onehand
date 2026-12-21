@@ -61,6 +61,17 @@ impl Permissions {
         }
     }
 
+    /// The level a new conversation in a session a person has open starts at,
+    /// never the one left behind: its project's `default`. *Manual* in a
+    /// `worker`'s, which its lead's level bounds, and `on_host`, where the
+    /// host answers.
+    pub fn of_new_conversation(default: Self, worker: bool, on_host: bool) -> Self {
+        match worker || on_host {
+            true => Self::Manual,
+            false => default,
+        }
+    }
+
     /// The level's id, as a file and a picker's choice spell it.
     pub fn id(self) -> &'static str {
         match self {

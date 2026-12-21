@@ -5,6 +5,7 @@ use super::{ChatPane, ChatPaneEvent, rel_time};
 use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use onehand_core::chat::Permissions;
 use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
 use onehand_ui::Paint;
@@ -104,9 +105,30 @@ impl ChatPane {
             conv.disconnect();
         }
         self.start(uid, None, cx);
+        self.take_project_level(uid, cx);
         cx.emit(ChatPaneEvent::LeftConversation { uid, label });
         cx.notify();
         true
+    }
+
+    /// Set the conversation just started fresh in `uid` to the level its
+    /// project keeps, before its agent is up to be asked anything.
+    fn take_project_level(&mut self, uid: u64, cx: &mut Context<Self>) {
+        let Some(session) = self.session_of(uid).cloned() else {
+            return;
+        };
+        let (root, on_host) = {
+            let session = session.read(cx);
+            (session.chat().root.clone(), session.on_host)
+        };
+        let default = crate::projects::of(&root, cx)
+            .map(|project| project.permissions)
+            .unwrap_or_default();
+        let worker = crate::control::lead_of(uid).is_some();
+        let level = Permissions::of_new_conversation(default, worker, on_host);
+        session.update(cx, |session, cx| {
+            session.drive(cx, |chat, _| ((), chat.set_permissions(level)))
+        });
     }
 
     /// [`Self::new_conversation`] on the session on screen.
@@ -130,6 +152,7 @@ impl ChatPane {
         if !self.start(uid, None, cx) {
             return false;
         }
+        self.take_project_level(uid, cx);
         let leaves = left.is_some();
         if let Some(label) = left {
             cx.emit(ChatPaneEvent::LeftConversation { uid, label });
