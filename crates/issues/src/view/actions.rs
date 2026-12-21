@@ -71,6 +71,14 @@ impl IssuesView {
         ))
     }
 
+    /// Whether the board of `root`'s project may start issue `number` once
+    /// nothing holds it.
+    pub(super) fn board_starts(&self, root: &Path, number: u64, cx: &App) -> bool {
+        (self.files.get(root))
+            .and_then(|kept| (self.board_of)(&kept.file, cx))
+            .is_some_and(|board| board.may_start.contains(&number))
+    }
+
     /// *Queue* for `issue` of `root`: none while its project has no board, it
     /// is closed, or it is on the board accepted or worked; else offered,
     /// or refused for what core says of the board, the issue, or where it
@@ -175,7 +183,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
     match act {
         Act::OpenWorkingSession => Some("Show the session holding this issue"),
         Act::ResumeSession => Some("Open its conversation again"),
-        Act::WorkHere => Some(WORK_HERE),
+        Act::WorkOnIssue => Some("Start a session on it from the project's page"),
         Act::StartTask => Some("Start a task on this issue with a workflow you pick"),
         Act::RetryWithText => Some(
             "It changed since its task started: run the task again from its first step on the text it reads now",
@@ -197,9 +205,6 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::Refresh => None,
     }
 }
-
-/// What *Work here* does, said wherever it is offered.
-const WORK_HERE: &str = "Open a session on this checkout as it is, with the issue as its prompt";
 
 fn act_button(
     id: (&'static str, usize),
@@ -259,7 +264,7 @@ impl Pressed {
     ) {
         let number = self.number;
         match self.act {
-            Act::WorkHere => view.work_here(number, window, cx),
+            Act::WorkOnIssue => view.ask_to_work(number, window, cx),
             Act::StartTask => view.start_task(number, window, cx),
             // Whether its task is at work is read now, not when the menu was
             // drawn: a menu left open outlives what it was drawn from.
@@ -354,15 +359,16 @@ pub(super) enum MoreRow {
 }
 
 impl MoreRow {
-    /// The row's words; none for a separator.
-    pub(super) fn said(&self) -> Option<String> {
+    /// The row's words, `board_starts` saying whether the project's board may
+    /// take the issue once it is let go; none for a separator.
+    pub(super) fn said(&self, board_starts: bool) -> Option<String> {
         Some(match self {
-            // A menu row has no tooltip: *Work here* says what it does in its
-            // own words.
-            MoreRow::Act(Act::WorkHere) => "Work here: a session on this checkout".into(),
-            // Nor has *Finish work*, whose words alone would not say the
-            // issue is let go.
+            // A menu row has no tooltip, and *Finish work*'s words alone would
+            // not say the issue is let go.
             MoreRow::Act(Act::FinishWork) => "Finish work: mark it In review and free it".into(),
+            MoreRow::Act(Act::HandOn) if board_starts => {
+                "Hand on: the board may start it next".into()
+            }
             MoreRow::Act(act) | MoreRow::Refused(act, _) => act.label().into(),
             MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to Backlog".into(),
             MoreRow::QueueRefused(_) => "Queue".into(),
@@ -430,6 +436,7 @@ fn more_menu(
 ) -> AnyElement {
     let number = issue.number();
     let forge = issue.link().map(|link| link.connector.clone());
+    let board_starts = doing.board_starts;
     let view = cx.entity();
     // The tab leads to the page, where there is room to read the issue.
     let rows = more_rows(
@@ -458,7 +465,7 @@ fn more_menu(
         .flex_none()
         .child(menu_below(id, trigger, move |mut menu, _, _| {
             for row in &rows {
-                let said = row.said().unwrap_or_default();
+                let said = row.said(board_starts).unwrap_or_default();
                 let view = view.clone();
                 menu = match row {
                     MoreRow::Act(act) => {

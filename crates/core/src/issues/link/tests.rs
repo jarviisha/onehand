@@ -33,7 +33,7 @@ fn a_sessions_note_is_owed_once_its_conversation_is_named() {
         note,
         Change::TakenUp {
             number: 3,
-            text: TAKEN_UP_HERE.into(),
+            text: TAKEN_UP.into(),
             session: "s-1".into(),
         }
     );
@@ -100,20 +100,6 @@ fn a_session_gone_offers_its_start_back_named_or_not() {
     named.apply(&mut issues, 4).unwrap();
     assert_eq!(back.apply(&mut issues, 5), Ok(Applied::Stale(3)));
     assert!(issues.get(3).unwrap().held().is_some());
-}
-
-/// A project gone, or a workspace keeping no issues, is said; otherwise the
-/// file the note goes in.
-#[test]
-fn an_issue_is_worked_here_only_on_a_project_kept_with_its_issues() {
-    let file = PathBuf::from("/store/p.json");
-    assert_eq!(
-        work_here::<u8>(None, Some(file.clone())),
-        Err(NotHere::ProjectGone)
-    );
-    assert_eq!(work_here::<u8>(None, None), Err(NotHere::ProjectGone));
-    assert_eq!(work_here(Some(2), None), Err(NotHere::NoIssuesFile));
-    assert_eq!(work_here(Some(2), Some(file.clone())), Ok((2, file)));
 }
 
 // ── What the work owes its issue ─────────────────────────────────────────

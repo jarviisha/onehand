@@ -182,6 +182,9 @@ pub enum BranchAct {
 
 impl gpui::EventEmitter<ComposerEvent> for Composer {}
 
+/// What the field says while nothing is written.
+pub(in crate::chat) const PLACEHOLDER: &str = "Ask the agent…";
+
 pub struct Composer {
     pub state: onehand_ui::TextArea,
     /// The live `@`/`/` trigger, recomputed on every edit.
@@ -268,7 +271,7 @@ impl Composer {
                 // in the pane, and on a narrow panel it truncated into half a
                 // sentence of instructions -- so the field spent its one line
                 // saying something incompletely that the row below says whole.
-                .placeholder("Ask the agent…")
+                .placeholder(PLACEHOLDER)
         });
 
         let subscription = onehand_ui::on_typed(&state, cx, |composer: &mut Self, state, cx| {
@@ -357,8 +360,15 @@ impl Composer {
         draft
     }
 
+    /// Say `words` in the field while nothing is written, until another
+    /// draft is put there.
+    pub fn ask_for(&self, words: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.set_placeholder(words, window, cx);
+    }
+
     /// Put a set-aside draft back, the caret after its last character.
     pub fn restore_draft(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask_for(PLACEHOLDER, window, cx);
         let end = end_of(&draft.text);
         self.state.set_value(&draft.text, window, cx);
         // Setting a value puts the caret back at the start, which would

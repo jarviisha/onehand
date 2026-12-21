@@ -274,6 +274,16 @@ impl Board {
             .then(|| format!("It is already past {}", self.columns[0].name))
     }
 
+    /// Whether the board may start `issue` by itself while nothing holds it:
+    /// it waits with no task in To do, or in a column that starts what
+    /// enters it.
+    pub fn may_start(&self, issue: u64) -> bool {
+        self.at(issue).is_some_and(|(at, entry)| {
+            let starts = at == 0 || super::flow::starting(&self.columns[at]).is_some();
+            entry.task.is_none() && starts
+        })
+    }
+
     /// Whether `issue` stands in the Backlog.
     pub(crate) fn in_backlog(&self, issue: u64) -> bool {
         self.backlog.iter().any(|e| e.issue == issue)

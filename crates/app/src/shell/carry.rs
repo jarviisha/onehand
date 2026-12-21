@@ -340,7 +340,11 @@ impl Shell {
                 PageEffect::Busy { root, said } => self
                     .chat
                     .update(cx, |pane, cx| pane.page_busy(&root, said, cx)),
+                PageEffect::StartIn { root, folder } => self
+                    .chat
+                    .update(cx, |pane, cx| pane.page_starts_in(&root, folder, cx)),
                 PageEffect::Failed { .. }
+                | PageEffect::GiveBack { .. }
                 | PageEffect::Sent { .. }
                 | PageEffect::Show { .. }
                 | PageEffect::Close { .. } => debug_assert!(false, "not a close's to carry"),

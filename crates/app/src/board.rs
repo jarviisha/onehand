@@ -187,6 +187,14 @@ pub(crate) fn project_of_file(file: &std::path::Path, cx: &App) -> Option<Projec
         .map(|p| p.id.clone())
 }
 
+/// Whether the board of the project keeping the issues `file` may start issue
+/// `number` by itself once nothing holds it.
+pub(crate) fn may_start(file: &std::path::Path, number: u64, cx: &App) -> bool {
+    project_of_file(file, cx)
+        .and_then(|id| Some(Shared::global(cx).boards.board(&id)?.may_start(number)))
+        .unwrap_or(false)
+}
+
 /// The board of the project on this machine keeping the issues `file`, as
 /// an Issues view reads it: none when it has no board, and why nothing can
 /// be added to one that cannot be read.
@@ -202,6 +210,9 @@ pub(crate) fn on_board_of_file(
         .flat_map(|board| (issues.iter()).filter_map(|&n| Some((n, board.queue_refused(n)?))))
         .collect();
     boards.kept(&id).then(|| onehand_issues::OnBoard {
+        may_start: (issues.iter().copied())
+            .filter(|&n| board.is_some_and(|board| board.may_start(n)))
+            .collect(),
         issues,
         refused: boards.refuses(&id),
         unqueued,

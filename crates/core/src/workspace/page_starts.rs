@@ -26,6 +26,21 @@ struct Made {
     taken: bool,
     /// The worktree cut for it.
     cut: Option<PathBuf>,
+    /// Given back, the issue may be started by its project's board.
+    on_board: bool,
+}
+
+/// Said where an issue is let go that its project's board waits to start.
+pub const BOARD_MAY_START: &str = "The board may start it next";
+
+impl Made {
+    /// `why` the send came to nothing, and what may take its issue next.
+    fn said(&self, why: String) -> String {
+        match self.on_board {
+            true => format!("{}. {BOARD_MAY_START}", why.trim_end_matches('.')),
+            false => why,
+        }
+    }
 }
 
 /// What the front end carries out.
@@ -70,10 +85,12 @@ impl PageStarts {
         busy(root, format!("Taking {named}…"))
     }
 
-    /// `root`'s send holds its issue: given back if no session comes of it.
-    pub fn issue_taken(&mut self, root: &Path) {
+    /// `root`'s send holds its issue: given back if no session comes of it,
+    /// which `on_board` says its project's board may then start.
+    pub fn issue_taken(&mut self, root: &Path, on_board: bool) {
         if let Some(made) = self.starting.get_mut(root) {
             made.taken = true;
+            made.on_board = on_board;
         }
     }
 
@@ -114,6 +131,7 @@ impl PageStarts {
                 root: root.to_path_buf(),
             });
         }
+        let why = made.said(why);
         fx.extend(start_in(root, made));
         fx.push(Effect::Failed {
             root: root.to_path_buf(),
@@ -150,11 +168,9 @@ impl PageStarts {
             }
             Link::Lost | Link::Connecting => {
                 let mut fx = vec![Effect::Close { uid }];
+                let why = made.said(why.unwrap_or_else(|| "The agent did not start".to_string()));
                 fx.extend(start_in(&root, made));
-                fx.push(Effect::Failed {
-                    root,
-                    why: why.unwrap_or_else(|| "The agent did not start".to_string()),
-                });
+                fx.push(Effect::Failed { root, why });
                 fx
             }
         }

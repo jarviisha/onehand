@@ -481,6 +481,7 @@ impl Shell {
             settings_project: None,
             page_starts: Default::default(),
             page_waits: Default::default(),
+            page_owed: Default::default(),
             settings_focus: cx.focus_handle(),
             keymap_editor: cx.new(|cx| crate::keymap::Editor::new(window, cx)),
             settings_view: {

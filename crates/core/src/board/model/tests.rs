@@ -190,3 +190,26 @@ fn on_board_is_every_entry_the_backlog_and_done_counted() {
     };
     assert_eq!(on, [2, 4, 7, 9]);
 }
+
+/// Only what waits for the board itself: no task yet, in To do or a column
+/// that starts what enters it.
+#[test]
+fn a_board_may_start_what_waits_on_it_with_no_task() {
+    let entry = |issue, task: Option<&str>| Entry {
+        issue,
+        task: task.map(Into::into),
+        ..Entry::default()
+    };
+    let mut board = Board::made("w".into(), 1, &[1], 0);
+    board.backlog.push(entry(2, None));
+    board.done.push(entry(3, None));
+    board.columns[0].entries.push(entry(4, Some("t")));
+    board.columns[1].entries.push(entry(5, None));
+    board.columns[1].entries.push(entry(6, Some("t")));
+    let may = |board: &Board| (1..=7).filter(|&n| board.may_start(n)).collect::<Vec<_>>();
+    assert_eq!(may(&board), [1, 5]);
+    board.columns[1].starts = Starts::OnPress;
+    assert_eq!(may(&board), [1], "a press starts that one");
+    board.columns[1].work = Work::Person;
+    assert_eq!(may(&board), [1]);
+}

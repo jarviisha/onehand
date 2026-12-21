@@ -122,7 +122,7 @@ fn starts_in_the_cut() -> Effect {
 fn a_send_given_up_before_its_session_gives_the_issue_back_once() {
     let mut starts = PageStarts::default();
     starts.take(&p("/a"), Some(&p("/a")));
-    starts.issue_taken(&p("/a"));
+    starts.issue_taken(&p("/a"), false);
     assert_eq!(
         starts.gave_up(&p("/a"), "no".into()),
         [given_back(), failed("no")]
@@ -152,7 +152,7 @@ fn a_started_send_leaves_the_issue_to_its_session() {
     ] {
         let mut starts = PageStarts::default();
         starts.take(&p("/a"), Some(&p("/a")));
-        starts.issue_taken(&p("/a"));
+        starts.issue_taken(&p("/a"), false);
         starts.started(&p("/a"), 7, "Claude");
         assert!(!ended(&mut starts).contains(&given_back()));
     }
@@ -185,4 +185,25 @@ fn a_cut_worktree_is_started_in_next() {
         let fx = starts.link(7, link, None, true);
         assert_eq!(fx.contains(&starts_in_the_cut()), moves);
     }
+}
+
+/// An issue let go that a board waits to start says so, whichever way the
+/// send came to nothing; one that was never taken says only why.
+#[test]
+fn a_failed_send_says_the_board_may_start_its_issue() {
+    let taken = |on_board| {
+        let mut starts = PageStarts::default();
+        starts.take(&p("/a"), Some(&p("/a")));
+        starts.issue_taken(&p("/a"), on_board);
+        starts
+    };
+    let both = failed("It broke. The board may start it next");
+    let fx = taken(true).gave_up(&p("/a"), "It broke.".into());
+    assert_eq!(fx, [given_back(), both.clone()]);
+    let mut starts = taken(true);
+    starts.started(&p("/a"), 7, "Claude");
+    let fx = starts.link(7, Link::Lost, Some("It broke".into()), true);
+    assert_eq!(fx, [Effect::Close { uid: 7 }, both]);
+    let fx = taken(false).gave_up(&p("/a"), "It broke".into());
+    assert_eq!(fx, [given_back(), failed("It broke")]);
 }

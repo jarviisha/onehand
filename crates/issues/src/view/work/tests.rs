@@ -54,6 +54,7 @@ fn rig(
 pub(crate) fn board_of(issues: &[u64]) -> Option<OnBoard> {
     Some(OnBoard {
         issues: issues.iter().copied().collect(),
+        may_start: issues.iter().copied().collect(),
         unqueued: Default::default(),
         refused: None,
     })
@@ -145,6 +146,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             tab: IssueTab::Description,
             nav: None,
             board: view.board_offer(&rig.project, number, cx),
+            board_starts: false,
             queue: None,
         }
     })
@@ -208,12 +210,15 @@ fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn an_issue_whose_task_was_stopped_still_offers_work_here(cx: &mut TestAppContext) {
+fn an_issue_whose_task_was_stopped_can_still_be_worked_on(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::stopped("t1")))].into();
     let rig = rig("stopped", TWO_OPEN, work, &[], cx);
     let next = next_of(&rig, 1, cx);
     assert_eq!(next.primary, None);
-    assert_eq!(next.secondary, [Act::WorkHere, Act::StartTask, Act::Edit]);
+    assert_eq!(
+        next.secondary,
+        [Act::WorkOnIssue, Act::StartTask, Act::Edit]
+    );
 }
 
 #[gpui::test]
@@ -444,6 +449,7 @@ fn pressing_add_to_board_tells_the_shell_which_issue(cx: &mut TestAppContext) {
 fn a_board_that_cannot_be_read_refuses_add_to_board_saying_why(cx: &mut TestAppContext) {
     let board = Some(OnBoard {
         issues: Default::default(),
+        may_start: Default::default(),
         unqueued: Default::default(),
         refused: Some("Its board cannot be read: bad".into()),
     });
@@ -524,7 +530,10 @@ const HELD: &str = r#"{"next": 3, "issues": [
 fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
     let rig = rig("start-task", TWO_OPEN, ByNumber::new(), &[], cx);
     let next = next_of(&rig, 2, cx);
-    assert_eq!(next.secondary, [Act::WorkHere, Act::StartTask, Act::Edit]);
+    assert_eq!(
+        next.secondary,
+        [Act::WorkOnIssue, Act::StartTask, Act::Edit]
+    );
     let doing = select(&rig, 2, cx);
     let window = cx.add_empty_window();
     let pressed = Pressed::of(Act::StartTask, 2, &doing);
@@ -855,4 +864,22 @@ fn an_issue_naming_a_file_draws_its_files(cx: &mut TestAppContext) {
     });
     let window = cx.add_empty_window();
     draw(window);
+}
+
+#[gpui::test]
+fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppContext) {
+    let rig = rig_on(
+        "may-start",
+        TWO_OPEN,
+        ByNumber::new(),
+        board_of(&[2]),
+        &[],
+        cx,
+    );
+    let starts = |number, cx: &mut TestAppContext| {
+        rig.view
+            .read_with(cx, |view, cx| view.board_starts(&rig.project, number, cx))
+    };
+    assert!(starts(2, cx));
+    assert!(!starts(1, cx));
 }

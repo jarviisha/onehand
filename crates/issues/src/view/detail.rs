@@ -68,6 +68,8 @@ pub(super) struct Doing {
     /// *Add to board*, while the issue's project has a board: offered, or
     /// refused for the reason given.
     pub(super) board: Option<Result<(), String>>,
+    /// The project's board may start the issue once nothing holds it.
+    pub(super) board_starts: bool,
     /// *Queue*, while the issue's project has a board and the issue is not
     /// accepted on it: offered, or refused for the reason given.
     pub(super) queue: Option<Result<(), String>>,

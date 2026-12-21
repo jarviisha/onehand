@@ -78,11 +78,7 @@ impl Shell {
     ) {
         use IssuesEvent as E;
         match event {
-            E::WorkIssueHere {
-                root,
-                number,
-                prompt,
-            } => self.work_issue_here(&root, number, &prompt, window, cx),
+            E::WorkOnIssue { root, issue } => self.work_on_issue(&root, *issue, window, cx),
             E::OpenConversation(session) => self.open_conversation(&session, window, cx),
             E::OpenInIssues { root, number } => self.open_issue_on_page(&root, number, window, cx),
             E::Task { id, act } => self.on_issue_task(id, act, window, cx),
@@ -162,7 +158,7 @@ impl Shell {
             Act::Extend => T::ExtendTask(id),
             // The issue's own acts, which its view carries out itself and
             // never sends here.
-            Act::WorkHere
+            Act::WorkOnIssue
             | Act::StartTask
             | Act::HandOn
             | Act::OpenWorkingSession

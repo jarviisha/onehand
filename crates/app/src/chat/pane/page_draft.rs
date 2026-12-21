@@ -3,7 +3,7 @@
 //! run, and the branch a new worktree is to be cut on. Drawn here too: the
 //! heading, the card and the strip under it.
 
-use super::{ChatPane, ChatPaneEvent, StartIn};
+use super::{Carried, ChatPane, ChatPaneEvent, StartIn};
 use crate::chat::composer::Draft;
 use crate::controls::text_input;
 use gpui::InteractiveElement as _;
@@ -67,14 +67,16 @@ pub(super) struct PageDraft {
     agent: Option<SharedString>,
     /// What is picked of the agent's offer, by config option id.
     picks: Vec<(String, String)>,
-    start: StartIn,
+    pub(super) start: StartIn,
     branch: String,
     /// What is under way for it: a worktree being made.
-    busy: Option<String>,
+    pub(super) busy: Option<String>,
     /// Why the last send did not start a session.
-    failure: Option<String>,
-    /// The past conversation the session is to continue.
-    continuing: Option<super::Continuing>,
+    pub(super) failure: Option<String>,
+    /// What the session starts from besides the words.
+    pub(super) carried: Option<Carried>,
+    /// The branch last suggested, which another suggestion may replace.
+    pub(super) suggested: String,
     /// Whether the session plans before it changes anything.
     plan: bool,
 }
@@ -195,6 +197,7 @@ impl ChatPane {
         self.composer
             .update(cx, |composer, cx| composer.restore_draft(text, window, cx));
         self.page_branch.set_value(branch, window, cx);
+        self.carried_changed(window, cx);
     }
 
     /// Pick where the page on screen starts its session, and which agent
@@ -251,6 +254,7 @@ impl ChatPane {
             self.composer
                 .update(cx, |composer, cx| composer.clear(window, cx));
             self.page_branch.set_value("", window, cx);
+            self.carried_changed(window, cx);
         }
         cx.notify();
     }
@@ -266,16 +270,13 @@ impl ChatPane {
         let text = self.composer.read(cx).text(cx);
         let staged = self.composer.read(cx).attachments.clone();
         let permissions = self.page_permissions(&root, cx);
-        let continuing = self
-            .page_drafts
-            .get(&root)
-            .and_then(|kept| kept.continuing.clone());
         let branch = self.page_branch.value(cx).trim().to_string();
         let agent = self.page_agent(&root, cx);
         let kept = self.page_drafts.entry(root.clone()).or_default();
         kept.failure = None;
         let start = kept.start.clone();
         let plan = kept.plan;
+        let carried = kept.carried.clone();
         // What the chips show is what the session gets.
         let picks = self.page_shown_picks(&root, agent.as_deref().unwrap_or_default(), cx);
         let branch = (start == StartIn::NewWorktree).then_some(branch);
@@ -289,7 +290,7 @@ impl ChatPane {
             staged,
             permissions,
             plan,
-            continuing,
+            carried,
         }));
     }
 
@@ -317,11 +318,12 @@ impl ChatPane {
             kept.picks.clear();
         }
         kept.agent = Some(meta.agent.clone().into());
-        kept.continuing = Some(super::Continuing {
+        kept.carried = Some(Carried::Conversation(super::Continuing {
             dir: meta.dir.clone(),
             title: meta.title.clone(),
             summarise: false,
-        });
+        }));
+        self.carried_changed(window, cx);
         self.composer
             .read(cx)
             .state
@@ -333,7 +335,10 @@ impl ChatPane {
     /// The chip over the page's card for the conversation it continues:
     /// its title, *Summarise first* and the way to drop it.
     fn continuing_chip(&self, root: &Path, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let carried = self.page_drafts.get(root)?.continuing.clone()?;
+        let carried = match self.page_drafts.get(root)?.carried.as_ref()? {
+            Carried::Conversation(carried) => carried.clone(),
+            Carried::Issue(_) => return None,
+        };
         let (toggle_at, drop_at) = (root.to_path_buf(), root.to_path_buf());
         Some(
             div()
@@ -355,12 +360,10 @@ impl ChatPane {
                     "Summarise first",
                     false,
                     cx.listener(move |pane: &mut Self, on: &bool, _, cx| {
-                        if let Some(carried) = pane
-                            .page_drafts
-                            .get_mut(&toggle_at)
-                            .and_then(|kept| kept.continuing.as_mut())
-                        {
-                            carried.summarise = *on;
+                        let kept = pane.page_drafts.get_mut(&toggle_at);
+                        match kept.and_then(|kept| kept.carried.as_mut()) {
+                            Some(Carried::Conversation(carried)) => carried.summarise = *on,
+                            Some(Carried::Issue(_)) | None => {}
                         }
                         cx.notify();
                     }),
@@ -374,7 +377,7 @@ impl ChatPane {
                         .tooltip("Start fresh instead")
                         .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {
                             if let Some(kept) = pane.page_drafts.get_mut(&drop_at) {
-                                kept.continuing = None;
+                                kept.carried = None;
                             }
                             cx.notify();
                         })),
@@ -413,8 +416,9 @@ impl ChatPane {
             return Some(busy.into());
         }
         let composer = self.composer.read(cx);
+        let issue = self.page_issue(&root, cx).is_some();
         if let Some(block) =
-            onehand_core::chat::draft_blocker(&composer.text(cx), &composer.attachments)
+            onehand_core::chat::draft_blocker(&composer.text(cx), &composer.attachments, issue)
         {
             return Some(block.hint().into());
         }
@@ -510,6 +514,16 @@ impl ChatPane {
         let kept = self.page_drafts.get(root);
         let start = kept.map(|kept| kept.start.clone()).unwrap_or_default();
         let busy = kept.and_then(|kept| kept.busy.clone());
+        // What becomes of the changes, while an issue is worked there.
+        let place = self.page_issue(root, cx).map(|on| {
+            let place = on.place(&start, |folder| {
+                (worktrees.iter().find(|(at, _)| at == folder)).map_or_else(
+                    || folder.display().to_string(),
+                    |(_, branch)| branch.clone(),
+                )
+            });
+            place.line()
+        });
         let failure = kept.and_then(|kept| kept.failure.clone());
         let ink = crate::theme::status_ink(cx);
         let muted = cx.palette().muted_foreground;
@@ -552,6 +566,7 @@ impl ChatPane {
                     .child(super::greeting::GREETING),
             )
             .children(self.continuing_chip(root, cx))
+            .children(self.issue_chip(root, cx))
             // What is staged rests over the card, as on a session's.
             .children(
                 self.composer
@@ -559,6 +574,13 @@ impl ChatPane {
             )
             .child(card)
             .child(strip)
+            .children(place.map(|line| {
+                div()
+                    .debug_selector(|| "page-place".into())
+                    .text_xs()
+                    .text_color(muted)
+                    .child(line)
+            }))
             .children(invalid.map(|why| div().text_xs().text_color(ink.danger).child(why)))
             .children(busy.map(|busy| div().text_xs().text_color(muted).child(busy)))
             .children(failure.map(|why| div().text_xs().text_color(ink.danger).child(why)))

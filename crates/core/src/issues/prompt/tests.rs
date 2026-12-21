@@ -41,9 +41,8 @@ fn each_place_says_what_may_be_committed() {
 #[test]
 fn the_persons_words_come_last_and_win() {
     let prompt = work_prompt(&issue("a", "b", None), &Place::Folder, " only analyse\n");
-    assert!(prompt.ends_with(
-        "These instructions from the person win over the rules above:\n\nonly analyse"
-    ));
+    assert!(prompt
+        .ends_with("These instructions from the person win over the rules above:\n\nonly analyse"));
 }
 
 #[test]

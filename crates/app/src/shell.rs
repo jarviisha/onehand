@@ -266,6 +266,9 @@ pub struct Shell {
     /// The sessions a page started off screen, waiting on their agent, with
     /// the page's project, by uid.
     page_waits: std::collections::HashMap<u64, gpui::Subscription>,
+    /// The issue each page's send has taken, by its project's folder, until
+    /// its session holds it.
+    page_owed: std::collections::HashMap<std::path::PathBuf, issue_work::Owed>,
     /// Held by Settings' nav and focused when it opens.
     settings_focus: gpui::FocusHandle,
     keymap_editor: Entity<crate::keymap::Editor>,

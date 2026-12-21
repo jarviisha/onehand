@@ -269,7 +269,7 @@ fn a_run_its_agent_or_a_restart_cut_off_resumes() {
             acts(&next),
             (
                 Some(Act::Resume),
-                vec![Act::Retry, Act::WorkHere, Act::StartTask, Act::Edit]
+                vec![Act::Retry, Act::WorkOnIssue, Act::StartTask, Act::Edit]
             )
         );
     }
@@ -301,7 +301,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&next),
         (
             Some(Act::Retry),
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
     let mut task = ended(
@@ -319,7 +319,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         acts(&timed_out),
         (
             Some(Act::Retry),
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         ),
         "Retry keeps the timeout"
     );
@@ -333,7 +333,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
             vec![
                 Act::RetryCurrent,
                 Act::ShowTask,
-                Act::WorkHere,
+                Act::WorkOnIssue,
                 Act::StartTask,
                 Act::Edit
             ]
@@ -366,7 +366,7 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
             vec![
                 Act::Retry,
                 Act::ShowTask,
-                Act::WorkHere,
+                Act::WorkOnIssue,
                 Act::StartTask,
                 Act::Edit
             ]
@@ -381,7 +381,7 @@ fn a_failed_run_says_why_and_offers_the_way_out_that_fits() {
             acts(&failed(kind)),
             (
                 Some(Act::Retry),
-                vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+                vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
             ),
             "{kind:?}"
         );
@@ -409,7 +409,7 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
         acts(&next),
         (
             Some(Act::OpenPullRequest),
-            vec![Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -433,7 +433,7 @@ fn a_merged_pull_request_leaves_the_issue_to_say_whether_anything_is_left() {
     assert_eq!(next.said, None);
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
 }
 
@@ -455,7 +455,7 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
             None,
             vec![
                 Act::RemoveWorktree,
-                Act::WorkHere,
+                Act::WorkOnIssue,
                 Act::StartTask,
                 Act::Edit
             ]
@@ -587,7 +587,7 @@ fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
         acts(&next),
         (
             Some(Act::OpenPullRequest),
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -614,7 +614,7 @@ fn a_workflow_with_no_pull_request_step_ends_on_its_branch() {
         acts(&next),
         (
             Some(Act::OpenBranch),
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -636,7 +636,7 @@ fn a_done_run_where_no_forge_serves_is_looked_at_on_its_branch() {
         acts(&next),
         (
             None,
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -664,7 +664,7 @@ fn a_pull_request_that_could_not_be_read_is_said_and_refreshed() {
         acts(&next),
         (
             Some(Act::Refresh),
-            vec![Act::ShowTask, Act::WorkHere, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
@@ -692,7 +692,7 @@ fn a_run_ended_by_a_person_is_no_fault_to_fix() {
         assert_eq!(next.said, None);
         assert_eq!(
             acts(&next),
-            (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+            (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
         );
     }
 }
@@ -717,17 +717,17 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
     let next = next_of(&stopped, None, open());
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
     let next = next_of(&merged_task, None, merged_around);
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
     // Never a second agent beside a task at work.
     let running = at(task("3", forge_flow(), None), 2, 900);
     let next = next_of(&running, Some(Working::Running), open());
-    assert!(!next.secondary.contains(&Act::WorkHere));
+    assert!(!next.secondary.contains(&Act::WorkOnIssue));
 }
 
 #[test]
@@ -743,7 +743,7 @@ fn an_ended_task_on_a_closed_issue_mutes() {
     assert!(next.muted && !next.still_active);
     assert_eq!(
         acts(&next),
-        (None, vec![Act::ShowTask, Act::WorkHere, Act::Edit])
+        (None, vec![Act::ShowTask, Act::WorkOnIssue, Act::Edit])
     );
     // Done where no forge serves: the issue is closed already, so closing it
     // is no longer asked.
@@ -1242,11 +1242,11 @@ fn held(held: Held) -> Around<'static> {
 }
 
 #[test]
-fn a_free_open_issue_offers_start_task_beside_work_here() {
+fn a_free_open_issue_offers_start_task_beside_working_on_it() {
     let next = next_action(None, open());
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
     let stopped = ended(
         at(task("1", forge_flow(), None), 2, 900),
@@ -1256,7 +1256,7 @@ fn a_free_open_issue_offers_start_task_beside_work_here() {
     let next = next_of(&stopped, None, open());
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkHere, Act::StartTask, Act::Edit])
+        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
     // Closed, nothing is started on it.
     assert!(!next_action(None, closed())
