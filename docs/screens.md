@@ -157,8 +157,9 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows at most ten rows, then how many more.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
-  disk, a fresh one starts with the same agent and project. Mid-turn, while a run works there or it
-  leads workers, it is not offered and `/clear` is refused with a toast, its words kept, not queued.
+  disk, a fresh one starts with the same agent, at the project's *Permissions* (a worker's at
+  *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered and `/clear`
+  is refused with a toast, its words kept, not queued.
   `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
 - *Run a workflow…* (`+`, the keymap, the Workflows page's *Run…*) opens the launcher
   (`docs/workflows.md`); *Agent controls onehand* ends `+` (`docs/control.md`).
