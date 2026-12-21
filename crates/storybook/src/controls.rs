@@ -12,8 +12,8 @@ use onehand_ui::{
     Refuses as _, RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice,
     choice_mark, choice_track, code_buffer_view, field, fold_toggle, glyph, labelled_toggle,
     menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
-    page_search, picker, popup, row_more, search_input, segment, split_action, switch, text_area,
-    text_input, toggle, warned_picker,
+    page_search, path_link, picker, popup, row_more, search_input, segment, split_action, switch,
+    text_area, text_input, toggle, warned_picker,
 };
 use std::rc::Rc;
 
@@ -93,6 +93,10 @@ fn buttons(cx: &App) -> AnyElement {
                     .link()
                     .label("Open the log")
                     .into_any_element(),
+            ),
+            (
+                "A path that opens its file",
+                path_link("controls-path", "crates/ui/src/lib.rs", cx).into_any_element(),
             ),
             (
                 "Icon only",

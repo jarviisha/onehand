@@ -549,6 +549,12 @@ minor bump may break any of them.
   on, a board's task and an issue's task included. A board row waiting on a person keeps its `⋯`
   beside its answer. Where a row is too narrow, the answers after its first go into its `⋯`
   rather than squeezing its title away.
+- Words that lead somewhere else read as links: the files an issue names, a file's path over its
+  part of a diff in the chat, an issue's number on its forge (now reached with Tab), *Open session*
+  in an issue's Activity tab, and a project page's way to its board, which moved to the line under
+  the project's name. The commands suggested for a routed command, which only fill the field, are
+  buttons.
+- A long tooltip on a button wraps rather than running past the window.
 
 ### Remote bridge
 

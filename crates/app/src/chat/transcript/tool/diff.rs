@@ -157,19 +157,17 @@ pub(super) fn diff_path(
     let session = session.clone();
     div()
         .h_flex()
+        .items_center()
+        .h(crate::tokens::CONTROL_H)
         .px_3()
         .child(
-            crate::controls::action(("diff-path", key))
-                .quiet(cx)
-                .short()
-                .min_w_0()
-                .label(shown)
-                .text_color(accent(cx))
-                .on_click(move |_, _, cx: &mut App| {
+            onehand_ui::path_link(("diff-path", key), shown, cx).on_click(
+                move |_, _, cx: &mut App| {
                     session.update(cx, |_, cx| {
                         cx.emit(crate::chat::session::ChatEvent::OpenFile(full.clone()))
                     });
-                }),
+                },
+            ),
         )
         .into_any_element()
 }

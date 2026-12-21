@@ -13,7 +13,7 @@ use crate::Layout as _;
 use crate::Paint as _;
 use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
 use crate::row_actions::{more_slot, with_menu};
-use crate::{OnDialogConfirm as _, Press, RowAct, tokens};
+use crate::{OnDialogConfirm as _, Press, RowAct};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -40,7 +40,6 @@ pub fn lead_row(
         name: name.into(),
         focus: focus.clone(),
         title: title.into(),
-        code: false,
         lead_words: None,
         facts: None,
         tip: None,
@@ -55,7 +54,6 @@ pub struct LeadRow {
     name: SharedString,
     focus: FocusHandle,
     title: SharedString,
-    code: bool,
     lead_words: Option<SharedString>,
     facts: Option<AnyElement>,
     tip: Option<SharedString>,
@@ -64,12 +62,6 @@ pub struct LeadRow {
 }
 
 impl LeadRow {
-    /// Its name is a path, set in the code face.
-    pub fn code_title(mut self) -> Self {
-        self.code = true;
-        self
-    }
-
     /// A short word leading it (how long ago, *2m*; its number, *#12*), in a
     /// column of its own, so the names down a list start on one edge.
     pub fn lead_words(mut self, words: impl Into<SharedString>) -> Self {
@@ -116,7 +108,6 @@ impl RenderOnce for LeadRow {
             name,
             focus,
             title,
-            code,
             lead_words,
             facts,
             tip,
@@ -144,11 +135,6 @@ impl RenderOnce for LeadRow {
             .flex_1()
             .min_w(NAME_LEAST)
             .truncate()
-            .when(code, |title| {
-                title
-                    .font_family(cx.palette().mono_font_family.clone())
-                    .text_size(tokens::CODE_TEXT)
-            })
             .child(title);
         // The facts keep their whole width or go whole: they give way once
         // the name is down to its least.

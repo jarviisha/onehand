@@ -256,13 +256,6 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
     div().w_full().min_w_0().pl(FOLD_INDENT).pt_1().child(body)
 }
 
-/// The ink of what runs, and of a way into more: the palette's blue (`info`),
-/// the one the rail marks a running session with. Not `link`, which is the
-/// prose ink.
-pub(in crate::chat) fn accent(cx: &App) -> gpui::Hsla {
-    cx.palette().info
-}
-
 /// A disclosure's arrow: one shape that turns as its block opens, so opening
 /// moves nothing beside it.
 pub(super) fn chevron(open: bool) -> onehand_ui::Glyph {

@@ -416,10 +416,17 @@ impl ChatPane {
             &project.path,
             std::env::home_dir().as_deref(),
         );
-        // On one line: the path gives way first, and then what git says. It
-        // is cut from its start, so the folder's own name is the last of it
-        // to go; one on a host from its middle, so the host's name before it
-        // stays too. Cut, it is said whole in its tooltip.
+        // The project as the store has it, for its worktrees: none for a
+        // folder of no project, or one on a host, which has none. An
+        // offloaded folder's worktrees run here or on their own.
+        let kept = (project.here())
+            .then(|| crate::projects::of(&project.path, cx))
+            .flatten();
+        // On one line: the path gives way first, and then what git says and
+        // the way to its board. The path is cut from its start, so the
+        // folder's own name is the last of it to go; one on a host from its
+        // middle, so the host's name before it stays too. Cut, it is said
+        // whole in its tooltip.
         let whole = SharedString::from(path.clone());
         let place = div()
             .h_flex()
@@ -447,13 +454,8 @@ impl ChatPane {
                     .min_w_0()
                     .truncate()
                     .child(format!(" · {git}"))
-            }));
-        // The project as the store has it, for its worktrees: none for a
-        // folder of no project, or one on a host, which has none. An
-        // offloaded folder's worktrees run here or on their own.
-        let kept = (project.here())
-            .then(|| crate::projects::of(&project.path, cx))
-            .flatten();
+            }))
+            .children(kept.as_ref().and_then(|kept| board_link(kept, cx)));
         // Where the session it starts runs: its own folder, a worktree on
         // disk, or a new one where git can cut it.
         // An offloaded project's sessions run in its mirror, so it offers its
@@ -472,7 +474,6 @@ impl ChatPane {
             kept.as_ref()
                 .and_then(|kept| build_chip::build_chip(kept, cx))
                 .into_iter()
-                .chain(kept.as_ref().and_then(|kept| board_link(kept, cx)))
                 .chain(project.facts.check.then(|| {
                     crate::controls::action("project-run-check")
                         .short()
@@ -669,8 +670,9 @@ fn board_label(running: usize, todo: usize, waiting: usize) -> String {
         .join(" · ")
 }
 
-/// The way to `project`'s board, saying what works on it, what waits in its
-/// To do and what waits on a person; none for a project with no board.
+/// The way to `project`'s board, ending the head's line of facts: what works
+/// on it, what waits in its To do and what waits on a person; none for a
+/// project with no board.
 fn board_link(
     project: &onehand_core::project::Project,
     cx: &mut Context<ChatPane>,
@@ -681,15 +683,25 @@ fn board_link(
     let waiting = crate::board::waiting(&project.id, cx);
     let label = board_label(running, board.todo().len(), waiting);
     let id = project.id.clone();
+    let tip = format!("{label}: show the project's board");
     Some(
-        crate::controls::action("project-board")
-            .short()
-            .secondary()
-            .label(label)
-            .tooltip("Show the project's board")
-            .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {
-                cx.emit(ChatPaneEvent::ShowBoard(id.clone()));
-            }))
+        div()
+            .h_flex()
+            .min_w_0()
+            .child(div().flex_none().child("\u{a0}·\u{a0}"))
+            .child(
+                crate::controls::action("project-board")
+                    .link()
+                    .beside_meta()
+                    .debug_selector(|| "project-page-board".into())
+                    .flex_shrink(1.)
+                    .min_w_0()
+                    .label(label)
+                    .tooltip(tip)
+                    .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {
+                        cx.emit(ChatPaneEvent::ShowBoard(id.clone()));
+                    })),
+            )
             .into_any_element(),
     )
 }
