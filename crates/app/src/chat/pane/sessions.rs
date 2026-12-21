@@ -513,8 +513,8 @@ impl ChatPane {
         // A turn's start is no event of the session's, whoever sent the prompt:
         // told on here when where it stands moves, and not on every word.
         let mut stood = None;
-        let turns = cx.observe(&session, move |pane: &mut Self, _, cx| {
-            let stands = pane.signal(uid, cx);
+        let turns = cx.observe(&session, move |_: &mut Self, session, cx| {
+            let stands = Self::signal_of(uid, &session, cx);
             if stood != Some(stands) {
                 stood = Some(stands);
                 cx.notify();
@@ -747,7 +747,16 @@ impl ChatPane {
         // A session still on its resume picker has no conversation yet -- and
         // nothing has been asked of the user, so it is not a signal.
         let conv = self.conversations.get(&uid)?;
-        let session = conv.session()?.read(cx);
+        Self::signal_of(uid, conv.session()?, cx)
+    }
+
+    /// What `session`, `uid`'s, signals, on screen or held out of sight.
+    pub(super) fn signal_of(
+        uid: u64,
+        session: &Entity<ChatSession>,
+        cx: &App,
+    ) -> Option<SessionSignal> {
+        let session = session.read(cx);
         let chat = &session.chat();
         SessionSignal::pick(
             session.chat().host_waiting().is_some(),

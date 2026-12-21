@@ -14,7 +14,7 @@ pub enum Standing {
     /// Its conversation is not named yet, or its agent is on its way: up for
     /// the first time, or back once its host is.
     Starting,
-    /// Its agent was lost, or its last turn failed.
+    /// Its agent was lost, or its last turn failed with nothing left running.
     Failed,
     /// It waits for a person's answer.
     Waiting,
@@ -26,15 +26,28 @@ pub enum Standing {
     Closed,
 }
 
+/// What a session has on its hands, whatever its last turn came to.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Doing {
+    /// It waits for a person's answer.
+    pub asks: bool,
+    /// A turn or background work runs.
+    pub runs: bool,
+}
+
 impl Standing {
-    /// Where a session in a window stands, by its link and what it signals:
-    /// never [`Self::Closed`].
-    pub fn of_live(link: Link, signal: Option<SessionSignal>) -> Self {
+    /// Where a session in a window stands, by its link, what it signals and
+    /// what it is doing: never [`Self::Closed`]. A turn that failed says so
+    /// once nothing it started goes on: until then the session is at work,
+    /// and cannot be called finished.
+    pub fn of_live(link: Link, signal: Option<SessionSignal>, doing: Doing) -> Self {
         match (link, signal) {
             (Link::Connecting, _) => Self::Starting,
             // Out of reach of its host, it comes back by itself, and what it
             // last said is not news.
             (_, Some(SessionSignal::HostWait | SessionSignal::HostLost)) => Self::Starting,
+            (Link::Connected, Some(SessionSignal::Failed)) if doing.asks => Self::Waiting,
+            (Link::Connected, Some(SessionSignal::Failed)) if doing.runs => Self::Working,
             (Link::Lost, _) | (_, Some(SessionSignal::Lost | SessionSignal::Failed)) => {
                 Self::Failed
             }
@@ -53,6 +66,19 @@ impl Standing {
             Self::Working => "A session is working on it",
             Self::Stopped => "Its session has stopped",
             Self::Closed => "Its session is closed",
+        }
+    }
+
+    /// Which of two sessions on one conversation speaks for it, highest
+    /// first: the one with the most still going on.
+    fn rank(self) -> u8 {
+        match self {
+            Self::Working => 5,
+            Self::Waiting => 4,
+            Self::Starting => 3,
+            Self::Stopped => 2,
+            Self::Failed => 1,
+            Self::Closed => 0,
         }
     }
 
@@ -79,10 +105,11 @@ pub struct Live(BTreeMap<String, Standing>);
 
 impl Live {
     /// `conversation` is open in a session that stands at `standing`. Open in
-    /// two, the one that did not fail speaks for it.
+    /// two, the busier speaks for it, so neither's work is called finished
+    /// under the other.
     pub fn add(&mut self, conversation: String, standing: Standing) {
         let kept = self.0.entry(conversation).or_insert(standing);
-        if *kept == Standing::Failed {
+        if standing.rank() > kept.rank() {
             *kept = standing;
         }
     }

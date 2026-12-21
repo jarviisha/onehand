@@ -18,7 +18,7 @@ use gpui::{
     IntoElement, ParentElement, Rems, Render, SharedString, Styled, Window, div, rems,
 };
 use onehand_core::chat::Link;
-use onehand_core::issues::standing::{Live, Standing};
+use onehand_core::issues::standing::{Doing, Live, Standing};
 use onehand_ui::BoxEvent;
 use onehand_ui::OnFieldEscape as _;
 use std::collections::HashMap;
@@ -577,17 +577,23 @@ impl ChatPane {
     }
 
     /// The conversations open in this pane, each with where its session
-    /// stands, one whose agent is lost among them. A session whose
-    /// conversation is not named yet is left out.
+    /// stands, one whose agent is lost among them, and one held while a past
+    /// conversation is chosen. A session whose conversation is not named yet
+    /// is left out.
     pub fn live_sessions(&self, cx: &App) -> Live {
         let mut live = Live::default();
         for (uid, conversation) in &self.conversations {
-            let Some(session) = conversation.session() else {
+            let Some(session) = conversation.up() else {
                 continue;
             };
             let chat = session.read(cx).chat();
             if let Some(key) = chat.conversation_key() {
-                let standing = Standing::of_live(chat.link, self.signal(*uid, cx));
+                let doing = Doing {
+                    asks: chat.awaiting_permission(),
+                    runs: chat.running(),
+                };
+                let standing =
+                    Standing::of_live(chat.link, Self::signal_of(*uid, session, cx), doing);
                 live.add(key.to_string(), standing);
             }
         }
@@ -595,10 +601,10 @@ impl ChatPane {
     }
 
     /// The session holding the conversation keyed `id`, if one in
-    /// this pane does.
+    /// this pane does, one held while a past conversation is chosen too.
     pub fn uid_of_conversation(&self, id: &str, cx: &App) -> Option<u64> {
         self.conversations.iter().find_map(|(uid, conversation)| {
-            let session = conversation.session()?;
+            let session = conversation.up()?;
             (session.read(cx).chat().conversation_key() == Some(id)).then_some(*uid)
         })
     }

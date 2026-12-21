@@ -100,3 +100,38 @@ fn the_header_keeps_its_name_and_controls_beside_an_issues_mark(cx: &mut TestApp
         }
     }
 }
+
+/// Its past conversations being chosen from, a session is up still, out of
+/// sight: its issue does not read as closed, to be finished or resumed
+/// beside it.
+#[gpui::test]
+fn a_session_held_under_its_picker_is_not_closed(cx: &mut TestAppContext) {
+    use onehand_core::issues::standing::Standing;
+    let (shell, uid, _, _, cx) = session_on(918_016, by_s1(), cx);
+    let pane = pane(&shell, cx);
+    let session = cx.update(|_, cx| pane.read(cx).session_entity(uid).expect("live"));
+    let look = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| {
+            let pane = pane.read(cx);
+            let standing = pane.live_sessions(cx).of("s1");
+            (standing, pane.uid_of_conversation("s1", cx))
+        })
+    };
+    assert_eq!(look(cx), (Standing::Stopped, Some(uid)));
+    pane.update(cx, |pane, cx| {
+        pane.choose_history(uid, Some(session.entity_id()), Vec::new());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(look(cx), (Standing::Stopped, Some(uid)));
+    cx.update(|_, cx| {
+        session.update(cx, |session, cx| {
+            use onehand_core::chat::drive::{Code, Origin};
+            let _ = session.prompt("go", &[], Origin::Person, Code::Here, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(look(cx).0, Standing::Working);
+    let told = cx.update(|_, cx| crate::live_sessions::all(cx).of("s1"));
+    assert_eq!(told, Standing::Working, "and every window hears it");
+}

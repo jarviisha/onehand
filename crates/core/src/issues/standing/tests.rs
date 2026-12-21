@@ -72,7 +72,7 @@ fn a_live_session_stands_where_its_signal_says() {
     ];
     for signal in all {
         assert_eq!(
-            Standing::of_live(Link::Connecting, signal),
+            Standing::of_live(Link::Connecting, signal, Doing::default()),
             Standing::Starting,
             "{signal:?}"
         );
@@ -84,18 +84,52 @@ fn a_live_session_stands_where_its_signal_says() {
         (Some(S::Busy), Standing::Working),
         (Some(S::UnseenTurn), Standing::Stopped),
     ] {
-        assert_eq!(Standing::of_live(Link::Connected, signal), standing);
+        assert_eq!(
+            Standing::of_live(Link::Connected, signal, Doing::default()),
+            standing
+        );
     }
     // Its link is down either way: only one of them comes back by itself.
     assert_eq!(
-        Standing::of_live(Link::Lost, Some(S::Lost)),
+        Standing::of_live(Link::Lost, Some(S::Lost), Doing::default()),
         Standing::Failed
     );
     for signal in [S::HostWait, S::HostLost] {
         assert_eq!(
-            Standing::of_live(Link::Lost, Some(signal)),
+            Standing::of_live(Link::Lost, Some(signal), Doing::default()),
             Standing::Starting
         );
+    }
+}
+
+/// The turn broke, and work it started runs on or asks something: that is
+/// where the session stands, and what refuses to call it finished.
+#[test]
+fn work_still_running_outranks_a_failed_turn() {
+    let stands = |asks, runs| {
+        let doing = Doing { asks, runs };
+        Standing::of_live(Link::Connected, Some(SessionSignal::Failed), doing)
+    };
+    assert_eq!(stands(false, false), Standing::Failed);
+    assert_eq!(stands(false, true), Standing::Working);
+    assert_eq!(stands(true, true), Standing::Waiting);
+    assert!(stands(false, true).unfinished().is_some());
+}
+
+#[test]
+fn of_two_sessions_on_one_conversation_the_busier_speaks() {
+    let up = [
+        Standing::Failed,
+        Standing::Stopped,
+        Standing::Starting,
+        Standing::Waiting,
+        Standing::Working,
+    ];
+    for (at, one) in up.iter().enumerate() {
+        for other in &up[at..] {
+            assert_eq!(live(&[("c", *one), ("c", *other)]).of("c"), *other);
+            assert_eq!(live(&[("c", *other), ("c", *one)]).of("c"), *other);
+        }
     }
 }
 
