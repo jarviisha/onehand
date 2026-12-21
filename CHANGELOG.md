@@ -219,6 +219,8 @@ minor bump may break any of them.
   oldest first, as team places free, after runs coming back and before new starts.
 - An issue whose text changed since the task holding it started says so on its facts line and row,
   and offers *Retry with current text*: a new run from the first step on what it reads now.
+- Two sessions can no longer start on one issue, and an issue whose session was cut off while
+  starting is free again after a restart. An issue handed on while its session starts stays so.
 
 ### Hosts
 

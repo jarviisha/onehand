@@ -63,7 +63,7 @@ impl OnIssue {
     pub fn held(&self, hold: Option<&Hold>) -> Held {
         match hold.map(|hold| &hold.by) {
             None => Held::Free,
-            Some(Holder::Session { .. }) => Held::Session,
+            Some(Holder::Starting { .. } | Holder::Session { .. }) => Held::Session,
             Some(Holder::Task { task, .. }) => Held::Task {
                 at_work: (self.in_hand.as_ref())
                     .is_some_and(|worked| &worked.task == task && worked.work.active()),
@@ -147,7 +147,7 @@ pub fn of_file<'a>(
                     }
                     false
                 }
-                Some(Holder::Session { .. }) => true,
+                Some(Holder::Starting { .. } | Holder::Session { .. }) => true,
                 None => false,
             };
             let mut worked = tasks.into_iter().map(|(task, working)| Worked {

@@ -70,11 +70,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   resumed: <why>*); a deleted issue refuses too (*There is no issue #N.*). What refuses without the
   issue (the task at work, its worktree removed, the work moved) is asked before the take. A project
   with no issues file on this machine, on a host, holds and refuses nothing.
-- ***Work here* takes the issue for a session**, named once its agent names the conversation, then
-  notes that the session took it up (only if that take went through). Refused, it starts nothing.
-  Taken but with no session to hold it (none started, or the window or session closed before the
-  naming), it is given back, letting go only an unnamed session's hold; this is written even after
-  the window has gone.
+- ***Work here* takes the issue for a session's start**, by an id of its own, so a second start is
+  refused too and makes nothing. Once the agent names the conversation, that start's hold becomes
+  the conversation's, then a note says the session took it up; handed on meanwhile, the issue stays
+  so and neither is written. A session that never started, or that closes, gives its start back, even
+  after its window has gone: that frees only the start's own hold, never the conversation's.
 - **A person's mark and the hold.** Marking an issue *New* or *Ready*, or closing it, lets its hold
   go, so what that work reports later is stale; *In progress* or *In review* keep it. *Hand on* lets
   the hold go alone, noted *Handed on from <what>*. Both are refused while the holding task is
@@ -94,8 +94,8 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   board's rule for entering Done. A task file from before the choice reads as not finishing.
 - **At boot**, once tasks are read, each local project's issues file is read off the UI thread and
   what an exit cut short is written in order: the report of a holding task's last run that ended
-  done or taken over, and the hold of a task no longer kept, or dismissed, given back unless taken
-  since the boot began. An end that keeps the issue is not reported again, so a second boot writes
+  done or taken over, and the hold of a task no longer kept, or dismissed, or of a session's start
+  cut off before its naming, given back unless taken since the boot began. An end that keeps the issue is not reported again, so a second boot writes
   nothing; nothing is taken at boot.
 
 ### The task detail

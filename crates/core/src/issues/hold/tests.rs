@@ -110,16 +110,21 @@ fn a_take_by_other_work_is_refused_and_changes_nothing() {
     );
 }
 
+/// A session holding by no name is a run taken over before its agent named
+/// one: no other session is it.
 #[test]
-fn a_session_take_on_its_own_hold_names_its_conversation() {
+fn a_named_session_never_takes_over_an_unnamed_hold() {
     let mut issues = one_issue(State::Open(OpenAs::New));
-    take(&mut issues, Holder::Session { conversation: None }, 2).unwrap();
+    let unnamed = Holder::Session { conversation: None };
+    take(&mut issues, unnamed.clone(), 2).unwrap();
     let named = Holder::Session {
         conversation: Some("c1".into()),
     };
-    assert_eq!(take(&mut issues, named.clone(), 3), Ok(Applied::Named(1)));
-    assert_eq!(holder(&issues), Some(&named));
-    assert_eq!(take(&mut issues, named, 4), Ok(Applied::Already(1)));
+    assert_eq!(
+        take(&mut issues, named, 3),
+        Err("#1 is being worked by a session".to_string())
+    );
+    assert_eq!(holder(&issues), Some(&unnamed));
 }
 
 #[test]
@@ -395,30 +400,6 @@ fn an_older_reader_reads_a_held_issue_rightly() {
     assert!(!free.contains("held"), "a free issue is written as before");
 }
 
-/// A session's give-back before it named its conversation lets go only a
-/// hold of a session not named yet: never a named one's, never a task's.
-#[test]
-fn an_unnamed_sessions_give_back_lets_go_of_nothing_else() {
-    let give_back = |issues: &mut Issues| Change::GiveBackUnnamed { number: 1 }.apply(issues, 9);
-    let unnamed = Holder::Session { conversation: None };
-    let named = Holder::Session {
-        conversation: Some("c".into()),
-    };
-    let mut issues = one_issue(State::Open(OpenAs::Ready));
-    assert_eq!(give_back(&mut issues), Ok(Applied::Already(1)));
-    take(&mut issues, unnamed, 2).unwrap();
-    let notes = issues.get(1).unwrap().notes.len();
-    assert_eq!(give_back(&mut issues), Ok(Applied::Named(1)));
-    assert_eq!(holder(&issues), None);
-    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "said nowhere");
-    take(&mut issues, named.clone(), 3).unwrap();
-    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
-    assert_eq!(holder(&issues), Some(&named));
-    let mut issues = held_ready();
-    assert_eq!(give_back(&mut issues), Ok(Applied::Stale(1)));
-    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
-}
-
 const FINISHES: RunEnd = RunEnd::Done { finishes: true };
 
 /// Issue #1 linked to the forge named `forge`.
@@ -683,10 +664,118 @@ fn a_row_says_why_its_issue_is_not_accepted() {
     );
     // Taken by work, its *Queue* refused for it too.
     let mut held = one_issue(State::Open(OpenAs::New));
-    take(&mut held, Holder::Session { conversation: None }, 9).unwrap();
+    take(&mut held, starting("a"), 9).unwrap();
+    assert!(
+        accept(&mut held, "one", "").is_err(),
+        "a start is other work"
+    );
     assert_eq!(held.get(1).unwrap().not_accepted(), Some("being worked"));
     assert_eq!(
         held.get(1).unwrap().queue_refused(),
         Some("It is being worked")
     );
+}
+
+// ── A session's start, until its conversation is named ──────────────────
+
+fn starting(start: &str) -> Holder {
+    Holder::Starting {
+        start: start.into(),
+    }
+}
+
+fn name(issues: &mut Issues, start: &str, conversation: &str) -> Result<Applied, String> {
+    Change::NameStart {
+        number: 1,
+        start: start.into(),
+        conversation: conversation.into(),
+    }
+    .apply(issues, 9)
+}
+
+fn give_back_start(issues: &mut Issues, start: &str) -> Result<Applied, String> {
+    Change::GiveBackStart {
+        number: 1,
+        start: start.into(),
+    }
+    .apply(issues, 9)
+}
+
+#[test]
+fn a_second_start_is_refused_and_the_first_keeps_the_issue() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    assert_eq!(take(&mut issues, starting("a"), 2), Ok(Applied::Named(1)));
+    assert_eq!(last_note(&issues), "Taken by a session");
+    assert_eq!(take(&mut issues, starting("a"), 3), Ok(Applied::Already(1)));
+    let refused = Err("#1 is being worked by a session".to_string());
+    assert_eq!(take(&mut issues, starting("b"), 3), refused);
+    assert_eq!(take(&mut issues, task("t1", "r1"), 3), refused);
+    assert_eq!(holder(&issues), Some(&starting("a")));
+}
+
+#[test]
+fn naming_a_start_makes_that_hold_its_conversations() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    take(&mut issues, starting("a"), 2).unwrap();
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(name(&mut issues, "b", "c2"), Ok(Applied::Stale(1)));
+    assert_eq!(name(&mut issues, "a", "c1"), Ok(Applied::Named(1)));
+    let held = issues.get(1).unwrap().held().unwrap();
+    assert_eq!(
+        held.by,
+        Holder::Session {
+            conversation: Some("c1".into())
+        }
+    );
+    assert_eq!(held.since, 2, "the same work, held as long");
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "said nowhere");
+}
+
+#[test]
+fn an_issue_handed_on_while_it_starts_stays_handed_on() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    take(&mut issues, starting("a"), 2).unwrap();
+    release(&mut issues, None, false).unwrap();
+    assert_eq!(name(&mut issues, "a", "c1"), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), None);
+}
+
+#[test]
+fn giving_a_start_back_frees_that_start_alone() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    assert_eq!(
+        give_back_start(&mut issues, "a"),
+        Ok(Applied::Stale(1)),
+        "free"
+    );
+    take(&mut issues, starting("b"), 2).unwrap();
+    assert_eq!(give_back_start(&mut issues, "a"), Ok(Applied::Stale(1)));
+    assert_eq!(holder(&issues), Some(&starting("b")));
+    let notes = issues.get(1).unwrap().notes.len();
+    assert_eq!(give_back_start(&mut issues, "b"), Ok(Applied::Named(1)));
+    assert_eq!(holder(&issues), None);
+    assert_eq!(issues.get(1).unwrap().notes.len(), notes, "said nowhere");
+    take(&mut issues, starting("c"), 3).unwrap();
+    name(&mut issues, "c", "c1").unwrap();
+    assert_eq!(
+        give_back_start(&mut issues, "c"),
+        Ok(Applied::Stale(1)),
+        "named"
+    );
+}
+
+#[test]
+fn a_starting_hold_reads_back_as_written() {
+    let mut issues = one_issue(State::Open(OpenAs::New));
+    take(&mut issues, starting("a"), 2).unwrap();
+    let written = serde_json::to_string(&issues).unwrap();
+    assert!(written.contains(r#""kind":"starting","start":"a""#));
+    assert_eq!(serde_json::from_str::<Issues>(&written).unwrap(), issues);
+}
+
+#[test]
+fn a_start_on_an_issue_gone_is_stale() {
+    let mut none = Issues::default();
+    assert_eq!(name(&mut none, "a", "c1"), Ok(Applied::Stale(1)));
+    assert_eq!(give_back_start(&mut none, "a"), Ok(Applied::Stale(1)));
 }

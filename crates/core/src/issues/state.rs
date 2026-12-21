@@ -317,7 +317,9 @@ impl Issues {
         // is other work.
         match issue.held.as_ref().map(|hold| &hold.by) {
             Some(super::Holder::Task { .. }) => return Ok(super::drive::Applied::Already(number)),
-            Some(super::Holder::Session { .. }) => return Err(NOT_ACCEPTED_HELD.to_string()),
+            Some(super::Holder::Starting { .. } | super::Holder::Session { .. }) => {
+                return Err(NOT_ACCEPTED_HELD.to_string())
+            }
             None => {}
         }
         let text = |title: String, body: String| {

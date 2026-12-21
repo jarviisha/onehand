@@ -589,7 +589,7 @@ impl IssuesView {
         let live = issue.working_in(&self.live).map(str::to_string);
         live.or_else(|| match issue.held().map(|hold| &hold.by) {
             Some(issues::Holder::Session { conversation }) => conversation.clone(),
-            Some(issues::Holder::Task { .. }) | None => None,
+            Some(issues::Holder::Starting { .. } | issues::Holder::Task { .. }) | None => None,
         })
     }
 

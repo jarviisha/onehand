@@ -122,9 +122,12 @@ fn the_holders_task_is_in_hand_over_a_newer_one() {
     assert_eq!(by[&5].in_hand.as_ref().unwrap().task, "t10");
     let earlier: Vec<&str> = by[&5].earlier.iter().map(|w| w.task.as_str()).collect();
     assert_eq!(earlier, ["t30"]);
-    let by = held(Some(Holder::Session { conversation: None }));
-    assert!(by[&5].in_hand.is_none());
-    assert_eq!(by[&5].earlier.len(), 2);
+    let starting = Holder::Starting { start: "a".into() };
+    for session in [Holder::Session { conversation: None }, starting] {
+        let by = held(Some(session));
+        assert!(by[&5].in_hand.is_none());
+        assert_eq!(by[&5].earlier.len(), 2);
+    }
     assert_eq!(
         held(Some(task("gone")))[&5].in_hand.as_ref().unwrap().task,
         "t30"
@@ -234,6 +237,8 @@ fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
     assert_eq!(on(&gone).held(Some(&gone)), Held::Task { at_work: false });
     let session = hold(Holder::Session { conversation: None });
     assert_eq!(on(&session).held(Some(&session)), Held::Session);
+    let starting = hold(Holder::Starting { start: "a".into() });
+    assert_eq!(on(&starting).held(Some(&starting)), Held::Session);
     assert_eq!(on(&t10).held(None), Held::Free);
 }
 

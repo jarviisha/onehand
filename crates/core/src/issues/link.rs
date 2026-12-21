@@ -18,35 +18,45 @@ use std::path::PathBuf;
 /// What the note says, as a person reading the issue's history sees it.
 const TAKEN_UP_HERE: &str = "Taken up by a session on this checkout";
 
-/// The note a session owes issue `number` of `file`, until it is told.
+/// A session's start on issue `number` of `file`, and the note it owes it
+/// until it is told. `start` is the id its hold names until the agent names
+/// the conversation, so no other start's hold is ever named or freed by it.
 pub struct TakenUp {
     file: PathBuf,
     number: u64,
+    start: String,
     told: bool,
 }
 
 impl TakenUp {
-    pub fn new(file: PathBuf, number: u64) -> Self {
+    pub fn new(file: PathBuf, number: u64, start: String) -> Self {
         Self {
             file,
             number,
+            start,
             told: false,
+        }
+    }
+
+    /// What takes the issue for this start.
+    pub fn take(&self) -> Holder {
+        Holder::Starting {
+            start: self.start.clone(),
         }
     }
 
     /// The session is as `chat` says: the file and the changes to write in
     /// it, in this order, the first time its conversation is named, and
-    /// never again: the session's hold naming that conversation, then the
-    /// note, which lands only if that take went through.
+    /// never again: the start's hold made that conversation's, then the
+    /// note, which lands only if that naming did.
     #[must_use = "the changes are to be written"]
     pub fn heard(&mut self, chat: &Chat) -> Option<(PathBuf, Change, Change)> {
         let session = chat.session_id.clone().filter(|_| !self.told)?;
         self.told = true;
-        let named = Change::Take {
+        let named = Change::NameStart {
             number: self.number,
-            by: Holder::Session {
-                conversation: Some(session.clone()),
-            },
+            start: self.start.clone(),
+            conversation: session.clone(),
         };
         let note = Change::TakenUp {
             number: self.number,
@@ -57,11 +67,12 @@ impl TakenUp {
     }
 
     /// The session closed, or never came up: the file and the change giving
-    /// the issue back, unless its conversation was named, after which the
-    /// hold is that conversation's and outlives the session.
+    /// the issue back. Owed whether or not the conversation was named, since
+    /// the naming may not have been written: written, the hold is that
+    /// conversation's and outlives the session, and this changes nothing.
     #[must_use = "the change is to be written"]
-    pub fn gone(&self) -> Option<(PathBuf, Change)> {
-        (!self.told).then(|| (self.file.clone(), give_back_unnamed(self.number)))
+    pub fn gone(&self) -> (PathBuf, Change) {
+        (self.file.clone(), give_back_start(self.number, &self.start))
     }
 }
 
@@ -139,30 +150,41 @@ pub fn give_back(number: u64, task: &str) -> Change {
     }
 }
 
-/// Issue `number`'s hold given back by a session that took it and closed,
-/// or never came up, before its conversation was named: it lets go only a
-/// hold of a session not named yet.
-pub fn give_back_unnamed(number: u64) -> Change {
-    Change::GiveBackUnnamed { number }
+/// Issue `number`'s hold given back by the session start `start`: it lets go
+/// only that start's hold.
+fn give_back_start(number: u64, start: &str) -> Change {
+    Change::GiveBackStart {
+        number,
+        start: start.to_string(),
+    }
 }
 
 /// What a cut-off write left owed to `issues`, the tasks `kept` as read at
 /// boot: the report of each holding task's last run that ended done or
 /// taken over, and the hold given back of each task no longer kept, or
-/// dismissed. Each of those changes the hold, so once written it is owed
-/// no more; an end that keeps the issue is not reported here, since it
-/// would be owed again at every boot. Nothing is ever taken here: a hold
-/// is only a start's, so one a person let go stays let go. A hold taken at
-/// or after `booted`, the second the boot began, is a start's racing it,
-/// its task perhaps not kept yet: never given back here.
+/// dismissed, and of each session's start cut off before its conversation
+/// was named, which nothing will name now. Each of those changes the hold,
+/// so once written it is owed no more; an end that keeps the issue is not
+/// reported here, since it would be owed again at every boot. Nothing is
+/// ever taken here: a hold is only a start's, so one a person let go stays
+/// let go. A hold taken at or after `booted`, the second the boot began, is
+/// a start's racing it, its task perhaps not kept yet or its session
+/// starting: never given back here.
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
         let Some(hold) = issue.held() else {
             continue;
         };
-        let Holder::Task { task, run } = &hold.by else {
-            continue;
+        let (task, run) = match &hold.by {
+            Holder::Task { task, run } => (task, run),
+            Holder::Starting { start } => {
+                if hold.since < booted {
+                    owed.push(give_back_start(issue.number, start));
+                }
+                continue;
+            }
+            Holder::Session { .. } => continue,
         };
         let Some(held_by) = kept.iter().find(|t| t.id == *task && !t.dismissed) else {
             if hold.since < booted {

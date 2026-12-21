@@ -25,12 +25,15 @@ pub struct Hold {
     pub since: u64,
 }
 
-/// What holds an issue: a task's run, by the ids the tasks keep, or a
-/// person's session, by its conversation once the agent names it.
+/// What holds an issue: a task's run, by the ids the tasks keep, a
+/// person's session starting on it, by an id of that start's own until the
+/// agent names its conversation, then that session, by its conversation. A
+/// session naming none is a run taken over before its agent named one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Holder {
     Task { task: String, run: String },
+    Starting { start: String },
     Session { conversation: Option<String> },
 }
 
@@ -39,7 +42,7 @@ impl Holder {
     pub(super) fn words(&self) -> String {
         match self {
             Holder::Task { task, .. } => format!("task {task}"),
-            Holder::Session { .. } => "a session".to_string(),
+            Holder::Starting { .. } | Holder::Session { .. } => "a session".to_string(),
         }
     }
 
@@ -47,7 +50,7 @@ impl Holder {
     fn task_is(&self, id: &str) -> bool {
         match self {
             Holder::Task { task, .. } => task == id,
-            Holder::Session { .. } => false,
+            Holder::Starting { .. } | Holder::Session { .. } => false,
         }
     }
 }
@@ -144,17 +147,21 @@ impl Issues {
             {
                 Holder::Task { task, run }
             }
-            // The same session: one whose conversation is not named yet,
-            // or named as the taker's.
+            (Some(Holder::Starting { start: held }), Holder::Starting { start })
+                if *held == start =>
+            {
+                Holder::Starting { start }
+            }
+            // The same conversation: one not named is no other's.
             (Some(Holder::Session { conversation: held }), Holder::Session { conversation })
-                if held.is_none() || *held == conversation =>
+                if held.is_some() && *held == conversation =>
             {
                 Holder::Session { conversation }
             }
             (Some(other), _) => {
                 let other = match other {
                     Holder::Task { .. } => "another task",
-                    Holder::Session { .. } => "a session",
+                    Holder::Starting { .. } | Holder::Session { .. } => "a session",
                 };
                 return Err(format!("#{number} is being worked by {other}"));
             }
@@ -162,24 +169,13 @@ impl Issues {
         if held == Some(&by) {
             return Ok(Applied::Already(number));
         }
-        // A session naming its conversation is the same work, held as long.
-        if let Some(
-            hold @ Hold {
-                by: Holder::Session { .. },
-                ..
-            },
-        ) = &mut issue.held
-        {
-            hold.by = by;
-            return Ok(Applied::Named(number));
-        }
         issue.held = Some(Hold {
             by: by.clone(),
             since: now,
         });
         let text = match &by {
             Holder::Task { task, run } => format!("Taken by task {task} (run {run})"),
-            Holder::Session { .. } => "Taken by a session".to_string(),
+            Holder::Starting { .. } | Holder::Session { .. } => "Taken by a session".to_string(),
         };
         let to = match issue.state() {
             State::Open(OpenAs::New | OpenAs::Ready | OpenAs::InReview) => {
@@ -280,24 +276,41 @@ impl Issues {
         })
     }
 
-    /// Issue `number`'s hold let go if it is a session's not named yet: see
-    /// [`super::drive::Change::GiveBackUnnamed`]. Said nowhere, as a failed
-    /// start's give-back is.
-    pub(super) fn give_back_unnamed(&mut self, number: u64) -> Applied {
-        let Ok(issue) = self.find_mut(number) else {
-            return Applied::Stale(number);
-        };
-        match &issue.held {
-            None => Applied::Already(number),
-            Some(Hold {
-                by: Holder::Session { conversation: None },
-                ..
-            }) => {
-                issue.held = None;
+    /// Issue `number`'s hold, if it is start `start`'s, made its
+    /// `conversation`'s: see [`super::drive::Change::NameStart`]. The same
+    /// work, held as long.
+    pub(super) fn name_start(&mut self, number: u64, start: &str, conversation: String) -> Applied {
+        match self.held_by_start(number, start) {
+            Some(Hold { by, .. }) => {
+                *by = Holder::Session {
+                    conversation: Some(conversation),
+                };
                 Applied::Named(number)
             }
-            Some(_) => Applied::Stale(number),
+            None => Applied::Stale(number),
         }
+    }
+
+    /// Issue `number`'s hold let go if it is start `start`'s: see
+    /// [`super::drive::Change::GiveBackStart`]. Said nowhere, as a failed
+    /// task start's give-back is.
+    pub(super) fn give_back_start(&mut self, number: u64, start: &str) -> Applied {
+        if self.held_by_start(number, start).is_none() {
+            return Applied::Stale(number);
+        }
+        if let Ok(issue) = self.find_mut(number) {
+            issue.held = None;
+        }
+        Applied::Named(number)
+    }
+
+    /// Issue `number`'s hold, where start `start` holds it.
+    fn held_by_start(&mut self, number: u64, start: &str) -> Option<&mut Hold> {
+        let held = self.find_mut(number).ok()?.held.as_mut();
+        held.filter(|hold| match &hold.by {
+            Holder::Starting { start: held } => held == start,
+            Holder::Task { .. } | Holder::Session { .. } => false,
+        })
     }
 }
 

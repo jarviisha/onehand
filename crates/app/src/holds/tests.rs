@@ -185,3 +185,24 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A session's start cut off by the last exit no longer holds its issue
+/// once booted; one made since the boot began still does.
+#[gpui::test]
+fn the_boot_frees_a_start_cut_off(cx: &mut TestAppContext) {
+    let dir = folder("holds-boot-start");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, _, file) = project(918_004, &dir, None, handle, &shell, cx);
+    let booted = 100;
+    let held = |start: &str, since: u64| serde_json::json!({"by": {"kind": "starting", "start": start}, "since": since});
+    let issues = serde_json::json!({"next": 6, "issues": [
+        {"number": 4, "title": "Cut off", "open_as": "in_progress", "held": held("a", 1)},
+        {"number": 5, "title": "Starting", "open_as": "in_progress", "held": held("b", booted)},
+    ]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    cx.update(|_, cx| super::settle(booted, cx));
+    let read = || onehand_core::issues::load_blocking(&file).unwrap();
+    until(cx, |_| read().get(4).unwrap().held().is_none());
+    assert!(read().get(5).unwrap().held().is_some(), "taken since");
+    let _ = std::fs::remove_dir_all(dir);
+}

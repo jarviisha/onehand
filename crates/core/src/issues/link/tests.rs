@@ -16,18 +16,17 @@ fn now() -> Now {
 #[test]
 fn a_sessions_note_is_owed_once_its_conversation_is_named() {
     let mut drive = SessionDrive::new(Chat::default());
-    let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3);
+    let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3, "a".into());
     assert!(owed.heard(&drive).is_none());
     let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
     let (file, named, note) = owed.heard(&drive).expect("named");
     assert_eq!(file, PathBuf::from("/store/p.json"));
     assert_eq!(
         named,
-        Change::Take {
+        Change::NameStart {
             number: 3,
-            by: Holder::Session {
-                conversation: Some("s-1".into()),
-            },
+            start: "a".into(),
+            conversation: "s-1".into(),
         }
     );
     assert_eq!(
@@ -43,11 +42,10 @@ fn a_sessions_note_is_owed_once_its_conversation_is_named() {
     assert!(owed.heard(&drive).is_none());
 }
 
-/// Written in the order heard, the note follows only a take that went
-/// through: the issue handed on to other work meanwhile refuses the take,
-/// and the note changes nothing.
+/// Written in the order heard, the note follows only a naming that went
+/// through: the issue handed on to other work meanwhile, both are stale.
 #[test]
-fn a_sessions_note_follows_only_a_take_that_went_through() {
+fn a_sessions_note_follows_only_a_naming_that_went_through() {
     let mut issues = Issues::default();
     let a = Draft {
         title: "a".into(),
@@ -56,37 +54,52 @@ fn a_sessions_note_follows_only_a_take_that_went_through() {
     let n = issues.create(a, 1).unwrap();
     let mut drive = SessionDrive::new(Chat::default());
     let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
-    let unnamed = Holder::Session { conversation: None };
-    let (_, named, note) = TakenUp::new(PathBuf::new(), n).heard(&drive).unwrap();
+    let mut owed = TakenUp::new(PathBuf::new(), n, "a".into());
+    let start = owed.take();
+    let (_, named, note) = owed.heard(&drive).unwrap();
     let mut handed = issues.clone();
-    handed.take(n, unnamed.clone(), 2).unwrap();
+    handed.take(n, start.clone(), 2).unwrap();
     handed.release(n, None, false, 3).unwrap();
     handed.take(n, take_for("t", "r"), 3).unwrap();
-    assert!(named.clone().apply(&mut handed, 4).is_err());
+    assert_eq!(named.clone().apply(&mut handed, 4), Ok(Applied::Stale(n)));
     let before = handed.get(n).unwrap().notes.len();
     assert_eq!(note.clone().apply(&mut handed, 4), Ok(Applied::Stale(n)));
     assert_eq!(handed.get(n).unwrap().notes.len(), before);
-    // Still held as taken, unnamed: the take names it, and the note lands.
-    issues.take(n, unnamed, 2).unwrap();
+    // Still held as taken: the naming lands, and the note after it.
+    issues.take(n, start, 2).unwrap();
     assert_eq!(named.apply(&mut issues, 4), Ok(Applied::Named(n)));
     assert_eq!(note.apply(&mut issues, 4), Ok(Applied::Named(n)));
     let last = issues.get(n).unwrap().notes.last().unwrap().clone();
     assert_eq!(last.session.as_deref(), Some("s-1"));
 }
 
-/// A session gone before its conversation is named gives the issue back;
-/// once named, the hold is the conversation's and nothing is owed.
+/// A session gone always offers its start back: that frees the issue while
+/// the start still holds it, a naming that failed to write among them, and
+/// changes nothing once the hold is the conversation's.
 #[test]
-fn a_session_gone_before_it_is_named_gives_the_issue_back() {
+fn a_session_gone_offers_its_start_back_named_or_not() {
     let mut drive = SessionDrive::new(Chat::default());
-    let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3);
+    let mut issues = issues_held(&[]);
+    let mut owed = TakenUp::new(PathBuf::from("/store/p.json"), 3, "a".into());
+    issues.take(3, owed.take(), 2).unwrap();
+    let (file, back) = owed.gone();
+    assert_eq!(file, PathBuf::from("/store/p.json"));
     assert_eq!(
-        owed.gone(),
-        Some((PathBuf::from("/store/p.json"), give_back_unnamed(3)))
+        back,
+        Change::GiveBackStart {
+            number: 3,
+            start: "a".into()
+        }
     );
     let _ = drive.apply(AcpEvent::SessionId("s-1".into()), now());
-    let _ = owed.heard(&drive);
-    assert_eq!(owed.gone(), None);
+    let (_, named, _) = owed.heard(&drive).unwrap();
+    assert_eq!(owed.gone().1, back, "owed still: the naming may not land");
+    let mut unwritten = issues.clone();
+    assert_eq!(back.clone().apply(&mut unwritten, 4), Ok(Applied::Named(3)));
+    assert!(unwritten.get(3).unwrap().held().is_none());
+    named.apply(&mut issues, 4).unwrap();
+    assert_eq!(back.apply(&mut issues, 5), Ok(Applied::Stale(3)));
+    assert!(issues.get(3).unwrap().held().is_some());
 }
 
 /// A project gone, or a workspace keeping no issues, is said; otherwise the
@@ -294,6 +307,27 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
         ]
     );
     assert!(!owed.iter().any(|c| matches!(c, Change::Take { .. })));
+}
+
+/// A session's start the last exit cut off before its conversation was named
+/// is given back: nothing is left to name it. One the boot raced and one
+/// named are kept.
+#[test]
+fn at_boot_a_start_cut_off_before_it_is_given_back() {
+    let start = Holder::Starting { start: "a".into() };
+    let named = Holder::Session {
+        conversation: Some("c1".into()),
+    };
+    let issues = issues_held(&[(1, start), (2, named)]);
+    let back = Change::GiveBackStart {
+        number: 1,
+        start: "a".into(),
+    };
+    assert_eq!(owed_at_boot(&issues, &[], 3), vec![back], "the named kept");
+    assert!(
+        owed_at_boot(&issues, &[], 2).is_empty(),
+        "taken as it began"
+    );
 }
 
 /// A run taken over by a person is reported with the conversation it
