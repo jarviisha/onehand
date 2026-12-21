@@ -116,6 +116,13 @@ impl Permissions {
         }
     }
 
+    /// What the level means on an agent whose modes are `native`, in a line:
+    /// that agent's own behaviour, or onehand's part alone where no preset
+    /// describes the agent.
+    pub fn means(self, native: Option<&Native>) -> &'static str {
+        native.map_or(self.about(), |native| native.meaning(self))
+    }
+
     /// The grant this level gives `req`, asked in a session working in
     /// `root`, by itself; none where the level leaves it to the person. A
     /// level that allows edits grants once only: a grant for always would
@@ -351,6 +358,21 @@ impl Chat {
             Some(_) if self.pick_waiting(super::MODE_SELECTOR) => "Lowering…".to_string(),
             Some(at) => format!("Agent at {}", at.label()),
             None => self.permissions.label().to_string(),
+        }
+    }
+
+    /// What `level` means in this session, in a line: what its agent does at
+    /// it, unless the agent turns out not to offer the mode it stands for,
+    /// when it asks and onehand answers at the level.
+    pub fn level_means(&self, level: Permissions) -> &'static str {
+        let missing = self
+            .native
+            .and_then(|native| native.mode(level))
+            .is_some_and(|id| !self.modes.is_empty() && !self.offered(id));
+        match (missing, level) {
+            (true, Permissions::Auto) => "Not offered: works as Manual",
+            (true, _) => level.about(),
+            (false, _) => level.means(self.native),
         }
     }
 

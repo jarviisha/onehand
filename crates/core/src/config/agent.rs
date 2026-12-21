@@ -156,8 +156,8 @@ static CLAUDE_CODE: PresetInfo = PresetInfo {
         plan: PlanSwitch::Mode("plan"),
         meaning: [
             "Asks before edits and commands; read-only commands run",
-            "Edits in the folder by itself; the network, outside writes and pushes ask",
-            "Its own reviewer decides: the network, outside writes and pushes went through",
+            "Edits here; asks for the network, outside writes, pushes",
+            "Its reviewer may allow network, outside writes, pushes",
             "Asks nothing: no card is shown",
         ],
     },
@@ -186,9 +186,9 @@ static CODEX: PresetInfo = PresetInfo {
             off: "default",
         },
         meaning: [
-            "Reads only; asks before editing files or using the network",
-            "Works in the workspace by itself; asks for the network and a push",
-            "Its own reviewer decides: the network and outside writes went through",
+            "Reads only; asks before edits and the network",
+            "Works in the folder; asks for the network and a push",
+            "Its reviewer may allow the network and outside writes",
             "Asks nothing: no card is shown",
         ],
     },

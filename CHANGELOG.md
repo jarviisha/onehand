@@ -300,7 +300,8 @@ minor bump may break any of them.
   one, and onehand answers the cards that level allows; a declared agent keeps its own mode, named
   in the list. *Plan* is a switch of its own beside it. A project keeps a default for the sessions
   sent from its page; every other session starts on *Manual*, and Shift-Tab steps through the
-  levels below *Bypass*. On a host's page the chip is the host's own switch, which sets the host's sessions'
+  levels below *Bypass*. The list and a project's page say what each level means on the agent it is
+  for. On a host's page the chip is the host's own switch, which sets the host's sessions'
   mode too. A level a development build kept as *Cards* is read as it was.
 - A past conversation continues in a new session, with its agent or another: *Continue in a new
   session…* on its row; the conversation is handed over as a Markdown file in

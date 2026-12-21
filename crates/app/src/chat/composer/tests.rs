@@ -182,6 +182,11 @@ fn the_permissions_list_holds_the_four_levels(cx: &mut gpui::TestAppContext) {
     let labels: Vec<String> = rows.iter().map(|row| row.label.to_string()).collect();
     assert_eq!(labels, ["Manual", "Allow edits", "Auto", "Bypass"]);
     assert!(rows[0].checked && rows[1..].iter().all(|row| !row.checked));
+    // Each says what it means on this agent.
+    let native = &onehand_core::config::Preset::ClaudeCode.info().native;
+    for (row, level) in rows.iter().zip(onehand_core::chat::Permissions::ALL) {
+        assert_eq!(row.detail.as_deref(), Some(native.meaning(level)));
+    }
 }
 
 /// The agent's plan option is the *Plan* chip, not a row of the options list.
@@ -227,4 +232,37 @@ fn the_slash_list_offers_permissions_and_plan_not_mode(cx: &mut gpui::TestAppCon
         "{names:?}"
     );
     assert!(!names.iter().any(|n| n == "mode"), "{names:?}");
+}
+
+/// The levels' list stays inside the window at its narrowest, however far the
+/// conversation is zoomed.
+#[gpui::test]
+fn the_permissions_list_stays_inside_the_window(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::strain::{NARROWEST, SLACK, TO_150, WIDE, bounds, width, zoom_steps};
+    const TO_200: usize = zoom_steps(crate::zoom::MAX);
+    let spec = onehand_core::config::AgentSpec {
+        preset: Some(onehand_core::config::Preset::ClaudeCode.into()),
+        ..crate::shell::rig::nowhere()
+    };
+    let dir = crate::shell::rig::folder("permissions-list");
+    let (_, shell, cx) = crate::shell::rig::shell(cx, dir.join("tasks"), vec![spec.clone()]);
+    let _up = crate::shell::rig::shown_session(&shell, dir.clone(), spec, cx);
+    // 100%, 150%, then the most a pane zooms to.
+    for (zoom, steps) in [(100, 0), (150, TO_150), (200, TO_200 - TO_150)] {
+        crate::shell::rig::zoom_pane(&shell, steps, cx);
+        for room in [NARROWEST, WIDE] {
+            width(cx, room);
+            let chip = bounds(cx, "session-permissions");
+            cx.simulate_click(chip.center(), gpui::Modifiers::default());
+            cx.run_until_parked();
+            let list = bounds(cx, "composer-menu");
+            assert!(
+                list.left() >= gpui::px(0.) && list.right() <= room + SLACK,
+                "{list:?} leaves a window {room:?} wide at {zoom}%"
+            );
+            cx.simulate_click(chip.center(), gpui::Modifiers::default());
+            cx.run_until_parked();
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
 }

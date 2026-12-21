@@ -256,6 +256,15 @@ impl ChatPane {
             ),
         };
         let on_host = project.host.is_some();
+        // What each level means on the agent the page starts; on a host, what
+        // the host does with the folder's cards.
+        let native = match on_host {
+            true => None,
+            false => self.page_agent(root, cx).and_then(|agent| {
+                let agents = &crate::state::Shared::global(cx).settings.agents;
+                onehand_core::config::native_of(agents, &agent)
+            }),
+        };
         let at = root.to_path_buf();
         let pane = cx.entity().downgrade();
         let choices = choices.to_vec();
@@ -278,7 +287,7 @@ impl ChatPane {
                         crate::controls::menu_item(format!(
                             "{} · {}",
                             choice.label(),
-                            choice.about()
+                            choice.means(native)
                         ))
                         .checked(choice == level)
                         .on_click(move |_, window, cx: &mut App| match on_host {

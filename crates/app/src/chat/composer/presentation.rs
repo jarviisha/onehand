@@ -413,7 +413,7 @@ pub(super) fn permissions_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<R
                 (_, _, Some(cap)) if choice.capped(Some(cap)) != choice => {
                     format!("This board allows {}: it runs at that", cap.label())
                 }
-                _ => choice.about().to_string(),
+                _ => chat.level_means(choice).to_string(),
             })),
             checked: choice == level,
             pick: Pick::Level(choice),

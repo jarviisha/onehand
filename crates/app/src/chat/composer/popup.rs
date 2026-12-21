@@ -61,6 +61,8 @@ const MENU_W: Rems = rems(17.);
 /// The air between a menu and the control it opened from.
 const MENU_GAP: Rems = rems(0.25);
 const MENU_WIDE_W: Rems = rems(20.);
+/// The levels' list, wide enough for what each means on the session's agent.
+const MENU_LEVELS_W: Rems = rems(28.);
 
 /// How tall a list may grow, given the panel it is opening inside.
 ///
@@ -144,7 +146,7 @@ fn anchor(overlay: &Overlay) -> Anchor {
         Overlay::Completion | Overlay::Attachments => Anchor::Span,
         Overlay::Add | Overlay::Branch | Overlay::Fast | Overlay::Effort => Anchor::Left(MENU_W),
         Overlay::Options => Anchor::Left(MENU_WIDE_W),
-        Overlay::Permissions => Anchor::Right(MENU_WIDE_W),
+        Overlay::Permissions => Anchor::Right(MENU_LEVELS_W),
     }
 }
 
@@ -249,6 +251,7 @@ impl Composer {
         &mut self,
         lists: &Lists,
         room: gpui::Pixels,
+        window_w: gpui::Pixels,
         rem: gpui::Pixels,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
@@ -272,6 +275,8 @@ impl Composer {
                 true,
             ),
         };
+        // Zoomed far in a narrow window it is no wider than the window.
+        let width = width.to_pixels(rem).min(window_w - gap * 2.);
         let popup = self.popup(lists, room, rem, cx)?;
         let menu_bounds = self.menu_bounds.clone();
         Some(
@@ -281,7 +286,12 @@ impl Composer {
                     .anchor(corner)
                     .snap_to_window_with_margin(gap)
                     .child(
-                        div().w(width).occlude().child(popup).child(
+                        div()
+                            .debug_selector(|| "composer-menu".into())
+                            .w(width)
+                            .occlude()
+                            .child(popup)
+                            .child(
                             gpui::canvas(
                                 // Only the size is taken from here: the box
                                 // reports where it was laid out, before it is

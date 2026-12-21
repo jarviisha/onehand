@@ -9,7 +9,7 @@ use super::attachments::chip;
 use super::{Composer, Overlay};
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{Context, Entity, ParentElement, SharedString, Styled};
+use gpui::{Context, Entity, InteractiveElement as _, ParentElement, SharedString, Styled};
 use onehand_core::chat::Permissions;
 use onehand_ui::{Action, Paint};
 
@@ -27,7 +27,7 @@ pub(super) fn permissions_chip(
     let level = chat.permissions();
     let said = chat
         .level_note()
-        .unwrap_or_else(|| level.about().to_string());
+        .unwrap_or_else(|| chat.level_means(level).to_string());
     let shown = chat.level_said();
     // The ink is of what the agent may do now, not of the level asked for.
     let ink = match chat.looser().unwrap_or(level) {
@@ -44,6 +44,7 @@ pub(super) fn permissions_chip(
             .flex_shrink_1()
             .min_w_0()
             .accessibility_label(format!("Permissions: {shown}"))
+            .debug_selector(|| "session-permissions".into())
             .child(
                 onehand_ui::glyph(onehand_ui::Icon::Shield)
                     .beside_chrome()
