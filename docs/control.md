@@ -5,9 +5,9 @@ second launch does with it, and onehand's own tools, which a program outside one
 when Settings allows, or the agent of a session a person has switched on.
 
 **No tool answers a permission or an approval.** Those wait for a person, or for the session's
-own *Permissions* level, which only a person sets; a session a tool opens starts on *Manual*. Two
-tools answer a card: `review_verdict`, only the review asked of the calling session, and
-`answer_question`, only a question its own worker asks.
+own *Permissions* level, which only a person raises: a session a tool opens starts on *Manual*, a
+lead's worker at its lead's level or below. Two tools answer a card: `review_verdict`, only the
+review asked of the calling session, and `answer_question`, only a question its own worker asks.
 
 ## The socket
 
@@ -203,7 +203,7 @@ none of this holds for it. An outside program is never offered `open_worker`.
   above the lead's own, else *Allow edits* lowered to the lead's; a lead whose session is gone
   counts as *Manual*. A board lane's worker is held under the board's level, and follows it down. A `model`
   not offered, or a pick refused, refuses the open naming what is offered; a worker never runs on
-  another model. A `prompt` needs a `turn`, and the reverse.
+  another model. An agent that stays looser than the level refuses it too, saying where it is. A `prompt` needs a `turn`, and the reverse.
 - **The answer**, one fact per line: `session:` the handle (`w-` + 32 hex, the worker's for good
   across runs), `name:`, `project:` when the window holds it, `folder:`, `branch:` for a worktree cut for it,
   `permissions:` and
@@ -248,7 +248,8 @@ none of this holds for it. An outside program is never offered `open_worker`.
   refused while connecting or with the link lost, in the composer's words. A `model` is picked after those checks, as the composer
   picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
   runs, another `send_prompt` is refused (the same turn told it is waiting); the lead closing or
-  being switched off refuses it, the turn checked again before it goes. The model stays for later turns.
+  being switched off refuses it, the turn checked again before it goes. The model stays for later turns. An agent looser than its
+  level is put back the same way before the turn, a queued one is refused instead.
 - **`answer_question`** answers a question card its worker's agent waits on, by the number the
   note gave (`asks, card <n>: …`, with its choices): one answer per question, a choice's label or
   value (any case; commas for several), else free text where the question takes it. Refused for a

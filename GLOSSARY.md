@@ -411,8 +411,9 @@ person), *Allow edits* (a permission to read or edit files is allowed once, neve
 rest waits), *Auto* (the agent's own reviewer decides), *Bypass* (every card answered as a
 permission bypass answers it). The level puts a preset's agent in its closest own mode and is what
 onehand answers cards at. A project keeps a default, which only a session the person sends from its
-page, or a new conversation in an open session, starts on; every other session starts on *Manual*,
-and each session's own level is kept with its conversation.
+page, or a new conversation in an open session, starts on; a lead's worker opens at *Allow edits*
+or its lead's lower level, every other session on *Manual*, and each session's own level is kept
+with its conversation.
 _Avoid_: Cards, mode (the agent's own, which a level sets), approval (a workflow step's), auto-approve
 
 **Plan**:

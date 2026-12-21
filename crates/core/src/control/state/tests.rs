@@ -218,6 +218,23 @@ fn a_restarted_chat_keeps_the_prompts_sent() {
     assert_eq!(line(&state(&fresh, &held), "held by"), "person");
 }
 
+/// A worker's agent looser than its level is never said to be held at it.
+#[test]
+fn an_agent_looser_than_its_level_is_said() {
+    use crate::acp::{AcpEvent, Mode};
+    let (mut chat, _rx) = connected();
+    chat.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    chat.apply(AcpEvent::Modes {
+        current: Some("default".into()),
+        available: vec![Mode {
+            id: "default".into(),
+            name: "Default".into(),
+        }],
+    });
+    chat.apply(AcpEvent::ModeChanged("bypassPermissions".into()));
+    assert_eq!(permissions_said(&chat), "Manual · Agent at Bypass");
+}
+
 #[test]
 fn what_it_runs_with_reads_as_the_open_says_it() {
     let (chat, _rx) = connected();

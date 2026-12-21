@@ -2078,3 +2078,91 @@ fn a_leads_answer_sets_a_multi_select_rather_than_toggling_it() {
         "{q1:?}"
     );
 }
+
+/// A tool's prompt, a queued turn's too, never goes to an agent looser than
+/// its session's level; a person's does.
+#[test]
+fn a_tools_prompt_is_refused_by_a_looser_agent() {
+    use crate::acp::Mode;
+    use crate::chat::Permissions;
+    let (mut drive, _rx) = connected();
+    drive.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    let default = Mode {
+        id: "default".into(),
+        name: "Default".into(),
+    };
+    feed(
+        &mut drive,
+        AcpEvent::Modes {
+            current: Some("default".into()),
+            available: vec![default],
+        },
+    );
+    feed(&mut drive, AcpEvent::ModeChanged("acceptEdits".into()));
+    let (intake, _) = drive.prompt("go", &[], Origin::Tools, Code::Here);
+    let refusal = Refusal::Looser {
+        at: Permissions::AllowEdits,
+        level: Permissions::Manual,
+    };
+    assert_eq!(
+        refusal.hint(),
+        "the agent is at Allow edits, not its level Manual"
+    );
+    assert_eq!(intake, Intake::Refused(refusal));
+    let (intake, _) = drive.prompt("go", &[], Origin::Person, Code::Here);
+    assert_eq!(intake, Intake::Sent);
+}
+
+/// A Claude session at Manual whose agent comes up at Bypass, with a tool's
+/// first prompt held, and the asking mode sent.
+fn held_on_a_looser_agent() -> (Front, Rx) {
+    use crate::acp::Mode;
+    let (mut drive, rx) = connected();
+    drive.set_native(Some(&crate::config::Preset::ClaudeCode.info().native));
+    let available = ["default", "bypassPermissions"]
+        .map(|id| Mode {
+            id: id.into(),
+            name: id.into(),
+        })
+        .to_vec();
+    feed(
+        &mut drive,
+        AcpEvent::Modes {
+            current: Some("bypassPermissions".into()),
+            available,
+        },
+    );
+    let (intake, _) = drive.prompt_when_up("go", Origin::Tools);
+    assert_eq!(intake, Intake::Held);
+    (drive, rx)
+}
+
+/// A tool's first prompt waits for the agent to take its level: it goes once
+/// it does, and the session says so where it does not.
+#[test]
+fn a_tools_first_prompt_waits_for_the_level() {
+    let group = || crate::chat::MODE_SELECTOR.to_string();
+    let (mut taken, _rx) = held_on_a_looser_agent();
+    feed(
+        &mut taken,
+        AcpEvent::PickConfirmed {
+            group: group(),
+            value: "default".into(),
+        },
+    );
+    assert_eq!(taken.prompts_sent, 1);
+    let (mut refused, _rx) = held_on_a_looser_agent();
+    feed(
+        &mut refused,
+        AcpEvent::PickRefused {
+            group: group(),
+            why: "no".into(),
+        },
+    );
+    assert_eq!(refused.prompts_sent, 0);
+    let said = refused.items.iter().any(|item| {
+        matches!(item, crate::chat::ChatItem::Notice { text, .. }
+            if text == "The first prompt was not sent: the agent is at Bypass, not its level Manual")
+    });
+    assert!(said, "the session says why");
+}

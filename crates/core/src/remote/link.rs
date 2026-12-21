@@ -103,6 +103,11 @@ pub fn options(session: &SessionDrive, uid: u64) -> (String, Vec<Vec<Button>>) {
             // A picker the agent has not settled yet, or whose value this
             // build does not recognise: neither has a name to print.
             .unwrap_or_else(|| "not set".to_string());
+        // A level the agent is looser than is never said as if it held.
+        let here = match selector.id == crate::chat::PERMISSIONS_SELECTOR {
+            true => session.level_in_full(),
+            false => here,
+        };
         text.push_str(&format!("{} · {here}\n", selector.name));
         // Said rather than silently dropped: a picker missing two of its
         // choices reads as a picker that only has the rest.

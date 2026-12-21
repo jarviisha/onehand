@@ -26,7 +26,7 @@ use super::{
     Begun, CloseAsks, Closed, ControlDrive, Effect, Found, Open, Pending, Phase, ResumeRefused,
     Worker, KEPT_CLOSED,
 };
-use crate::chat::drive::{Closing, Intake};
+use crate::chat::drive::{Closing, Intake, Refusal};
 use std::path::PathBuf;
 
 impl ControlDrive {
@@ -276,17 +276,19 @@ impl ControlDrive {
     ) -> Vec<Effect> {
         let answer = |outcome| Effect::TurnAnswer { uid, outcome };
         let refused = match &went {
-            None => Some("the session was closed before the turn went"),
+            None => Some("the session was closed before the turn went".to_string()),
             Some((Intake::Sent, _)) => None,
-            Some(_) => Some("the prompt was not accepted"),
+            // Where the agent is, which the lead cannot see for itself.
+            Some((Intake::Refused(why @ Refusal::Looser { .. }), _)) => Some(why.hint()),
+            Some(_) => Some("the prompt was not accepted".to_string()),
         };
-        let mut fx = self.queued_went(uid, turn, refused);
+        let mut fx = self.queued_went(uid, turn, refused.as_deref());
         let Some((intake, sent)) = went else {
             fx.push(answer(super::turning::gone()));
             return fx;
         };
-        if intake != Intake::Sent {
-            fx.push(answer(Err("the prompt was not accepted".to_string())));
+        if let Some(why) = refused.filter(|_| intake != Intake::Sent) {
+            fx.push(answer(Err(why)));
             return fx;
         }
         if let Some(relation) = self.workers.get_mut(&uid) {

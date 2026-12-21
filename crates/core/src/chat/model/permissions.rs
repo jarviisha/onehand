@@ -344,6 +344,26 @@ impl Chat {
             .filter(|at| at.rank() > level.rank())
     }
 
+    /// Why the agent is not held at `level`, asked for and answered: it
+    /// stayed looser.
+    pub fn not_taken(&self, level: Permissions) -> Option<String> {
+        let at = self.looser_than(level)?;
+        Some(format!(
+            "the agent did not take permissions {}: it is still at {}",
+            level.label(),
+            at.label()
+        ))
+    }
+
+    /// The level set and, where the agent is looser, what its chip says of
+    /// it: for whoever has no chip to read.
+    pub fn level_in_full(&self) -> String {
+        match self.looser() {
+            Some(_) => format!("{} · {}", self.permissions.label(), self.level_said()),
+            None => self.level_said(),
+        }
+    }
+
     /// The level in a word or two, as its chip shows it: never one the agent
     /// is looser than as if it held.
     pub fn level_said(&self) -> String {

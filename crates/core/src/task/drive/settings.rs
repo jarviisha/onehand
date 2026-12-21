@@ -213,10 +213,8 @@ fn plan(
     let stays = want
         .permissions
         .filter(|_| want.mode.is_none() && !level_sent)
-        .and_then(|level| Some((level, chat.looser_than(level)?)));
-    if let Some((level, at)) = stays {
-        let (level, at) = (level.label(), at.label());
-        let why = format!("the agent did not take permissions {level}: it is still at {at}");
+        .and_then(|level| chat.not_taken(level));
+    if let Some(why) = stays {
         fail(d, why, chat, now, fx);
         return None;
     }
