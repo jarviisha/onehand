@@ -29,6 +29,8 @@ impl Shell {
     /// queued cannot land over it, and waited for, briefly: the window is
     /// going.
     pub(super) fn flush_workspace(&mut self, cx: &mut Context<Self>) {
+        // A run that ended, or a lead that let go, redrew nothing here.
+        self.keep_open_sessions(cx);
         let fx = self.window.workspace.flush().into_iter().collect();
         self.carry_workspace_quietly(fx, cx);
     }

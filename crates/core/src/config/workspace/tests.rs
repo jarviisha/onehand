@@ -43,6 +43,7 @@ fn a_save_reads_back_as_written() {
                 branch: Some("feat/x".into()),
             }),
             builds: Vec::new(),
+            sessions: Vec::new(),
         }
     );
     let text = toml::to_string_pretty(&cfg).unwrap();

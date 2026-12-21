@@ -45,7 +45,7 @@ mod state;
 pub use state::AppState;
 
 mod workspace;
-pub(crate) use workspace::ProjectConfig;
+pub(crate) use workspace::{KeptOn, KeptSession, ProjectConfig};
 pub use workspace::{PanelLayout, WorkspaceConfig, WorkspaceLoad};
 
 /// `mode` as a run takes it: a blank mode is none, and leaves the agent in

@@ -31,11 +31,13 @@ use std::time::Duration;
 
 mod conversation;
 mod git;
+mod kept;
 mod projects;
 mod sessions;
 
 pub use conversation::{Live, Reach, Saved};
 pub use git::SweepProject;
+pub use kept::Told;
 pub use projects::Losses;
 
 /// How long the workspace must sit still before a burst of changes is
@@ -274,6 +276,10 @@ pub struct WorkspaceDrive {
     starts: std::collections::HashMap<u64, StartsOn>,
     /// The host session each session on a host watches, once known.
     watches: std::collections::HashMap<u64, HostSession>,
+    /// What each session to be kept is on, and its title.
+    known: std::collections::HashMap<u64, kept::Known>,
+    /// Where a launch comes back to, as the file was last asked to hold it.
+    kept: kept::LeftAt,
     /// Deleted: its file is written no more, so no late write puts back the
     /// folder that is about to go.
     deleted: bool,
@@ -303,6 +309,8 @@ impl Deref for WorkspaceDrive {
 impl WorkspaceDrive {
     pub fn new(workspace: Workspace) -> Self {
         Self {
+            kept: kept::LeftAt::of(workspace.to_config()),
+            known: Default::default(),
             workspace,
             git: Default::default(),
             swept: 0,
@@ -405,7 +413,7 @@ impl WorkspaceDrive {
         let dir = self.workspace.storage_dir.clone();
         Some(Box::new(FileWrite {
             pending: self.saves.write_all(),
-            config: self.workspace.to_config(),
+            config: self.config(),
             dir,
         }))
     }

@@ -78,7 +78,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   *Auto*: it runs at Manual and says so. A declared agent's own modes cannot be picked; its
   session's list names the mode it runs in, the project page nothing.
 - **Dragging a rail row has no edge autoscroll**, and the keyboard's row is not scrolled into view.
-- **A session's age on the rail restarts at every launch.** It is kept in memory only.
+- **A launch restarts a rail session's age, and loses an unsent prompt.** It opens one window only.
 - **A rail session row says nothing about the lines it changed.** The git status is the project's,
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker

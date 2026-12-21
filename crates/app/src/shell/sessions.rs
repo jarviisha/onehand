@@ -35,7 +35,9 @@ impl Shell {
         let (background, subagents, in_turn) = pane.activity(uid, cx);
         RailSession {
             signal,
-            title: pane.title_for(uid, cx).map(SharedString::from),
+            title: (pane.title_for(uid, cx))
+                .or_else(|| self.window.workspace.known_title(uid).map(String::from))
+                .map(SharedString::from),
             since,
             background,
             subagents,
@@ -78,7 +80,12 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.select_root_session(root_idx, session_idx, window, cx);
-        self.chat.update(cx, |pane, cx| pane.export(window, cx));
+        let Some(uid) = self.active_session_uid() else {
+            return;
+        };
+        self.once_up(uid, window, cx, |shell, window, cx| {
+            shell.chat.update(cx, |pane, cx| pane.export(window, cx))
+        });
     }
 
     /// Open the rename field on the conversation showing.
@@ -498,7 +505,7 @@ impl Shell {
 
     /// Drop a session at another place under its project.
     ///
-    /// Nothing to save: sessions are not persisted, they respawn.
+    /// The workspace file follows once the tree is drawn again.
     pub fn move_session(
         &mut self,
         root_idx: usize,
@@ -820,7 +827,9 @@ impl Shell {
     /// What a question about session `uid` calls it: whatever its row is
     /// named by, so the question and the row read as the same thing.
     pub fn session_label(&self, uid: u64, cx: &App) -> String {
-        self.chat.read(cx).title_for(uid, cx).unwrap_or_else(|| {
+        let known = || self.window.workspace.known_title(uid).map(String::from);
+        let title = self.chat.read(cx).title_for(uid, cx).or_else(known);
+        title.unwrap_or_else(|| {
             self.window
                 .workspace
                 .roots

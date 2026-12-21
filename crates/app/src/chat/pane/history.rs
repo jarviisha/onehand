@@ -362,12 +362,16 @@ impl ChatPane {
             .values()
             .filter_map(Conversation::session)
             .filter_map(|session| session.read(cx).chat().conversation_key().map(String::from));
-        let resuming = self
-            .resuming
-            .iter()
-            .filter(|(uid, _)| self.session_of(**uid).is_none())
-            .map(|(_, id)| id.clone());
+        let resuming = self.not_up().map(|(_, id)| id.to_string());
         live.chain(resuming).collect()
+    }
+
+    /// Each session added to resume a conversation and not up yet, with the
+    /// id of that conversation.
+    pub(super) fn not_up(&self) -> impl Iterator<Item = (u64, &str)> {
+        (self.resuming.iter())
+            .filter(|(uid, _)| self.session_of(**uid).is_none())
+            .map(|(uid, id)| (*uid, id.as_str()))
     }
 
     /// The session of this pane that has the conversation kept in `dir` open.
@@ -384,6 +388,7 @@ impl ChatPane {
                     .to_string();
                 Some((*uid, id))
             })
+            .chain(self.not_up().map(|(uid, id)| (uid, id.to_string())))
             .collect();
         held_by(&open, dir)
     }

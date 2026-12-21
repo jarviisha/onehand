@@ -303,8 +303,9 @@ project, the person's.
   crash may leave one, which the process check finds.
 - **What ends a kept worker:** a close by the person or the lead. Quitting, closing the window, or
   closing the lead alone keeps it. An ended handle answers `link: closed` in later runs.
-- **Coming back.** A session opening a lead's conversation (history, project page or *Resume in
-  this session…*) takes back each released worker still open, as it stands, at once. Every other
+- **Coming back.** A session opening a lead's conversation (history, project page, *Resume in
+  this session…*, or listed again at a launch and shown) takes back each released worker still
+  open, as it stands, at once. Every other
   kept worker comes back through an open's checks (folder resolved, refused when worked in or
   held, reserved, counted), on its own conversation and `dirs`, keeping handle, last turn and
   hold. It comes back idle: its agent connects when shown or called on, `session_state` reading

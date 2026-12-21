@@ -86,11 +86,10 @@ fn open_window(workspace: Workspace, write: bool, cx: &mut App) {
                 let shell = cx.new(|cx| {
                     let mut shell = Shell::new(workspace, window, cx);
                     shell.refresh_git(cx);
-                    // Point every panel at the seeded root before the first
-                    // frame. Sessions are not persisted, so there is never one
-                    // to connect here -- what this settles is which project the
-                    // Workbench, the terminal and the empty chat are about,
-                    // which was nothing at all until the first rail click.
+                    shell.reopen_sessions(cx);
+                    // Point every panel at the active root before the first
+                    // frame, and the chat at the session that was on screen,
+                    // which is the one that connects now.
                     shell.show_active_session(window, cx);
                     if write {
                         let fx = shell.window.workspace.save();

@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// A workspace's own persisted shape: its name, its projects in the rail's
-/// order, which is active, and how the window was arranged. Sessions are *not*
-/// persisted; they re-spawn. Stored as `onehand-workspace.toml` in the
+/// order, the sessions open on each, which is active, and how the window was
+/// arranged. A session is kept by what it is on, never by its words, which
+/// are its conversation's. Stored as `onehand-workspace.toml` in the
 /// workspace's folder.
 ///
 /// **One record per project.** Every fact about a project sits in its own
@@ -61,6 +62,36 @@ pub(crate) struct ProjectConfig {
     /// The hosts it builds on, and what comes back from each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub builds: Vec<crate::workspace::BuildHost>,
+    /// The sessions open on it, in the rail's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<KeptSession>,
+}
+
+/// One open session, as the next launch lists it again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct KeptSession {
+    #[serde(flatten)]
+    pub on: KeptOn,
+    /// Its agent, by name.
+    pub agent: String,
+    /// The folder it runs in: its project's own, or a worktree's.
+    pub folder: PathBuf,
+    /// What its row is called until its conversation is read again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The one its project shows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shown: bool,
+}
+
+/// What a kept session goes on with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum KeptOn {
+    /// The conversation of this id, kept on this machine.
+    Conversation(String),
+    /// The session its project's host runs under this id.
+    HostSession(crate::host::wire::HostSession),
 }
 
 /// The window's panel arrangement, as far as anything outside the front end
