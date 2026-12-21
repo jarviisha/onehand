@@ -14,14 +14,15 @@
 use super::super::open::{self, Step};
 use super::super::turns::{self, When};
 use super::{ControlDrive, Effect, Sending, OPEN_DEADLINE};
-use crate::chat::Chat;
+use crate::chat::{Chat, PERMISSIONS_SELECTOR};
 
 impl Turning {
     /// What it waits on, as its lead is told.
     fn waits_on(&self) -> &'static str {
+        let last = self.picked.last().map(String::as_str);
         match self.model {
-            Some(_) => "model pick",
-            None => "permissions pick",
+            Some(_) if last != Some(PERMISSIONS_SELECTOR) => "model pick",
+            Some(_) | None => "permissions pick",
         }
     }
 }

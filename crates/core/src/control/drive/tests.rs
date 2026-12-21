@@ -871,7 +871,7 @@ fn gone_to(mode: &str) -> Chat {
 #[test]
 fn a_turn_puts_back_an_agent_looser_than_its_level() {
     use crate::acp::AcpEvent;
-    use crate::chat::{Permissions, MODE_SELECTOR};
+    use crate::chat::MODE_SELECTOR;
     use crate::workflow::Pick;
     let sent_on = |answer: AcpEvent| {
         let mut drive = lead_on();
@@ -2466,6 +2466,31 @@ fn send_prompt_queue_refused_while_the_person_holds_it() {
     chat.prompts_sent = 2;
     let (sending, _) = queue(&mut drive, &chat, 2, When::Queue);
     assert!(matches!(sending, Sending::Said(Err(_))), "{sending:?}");
+}
+
+/// A queued turn kept from a looser agent is told with where the agent is.
+#[test]
+fn a_queued_turn_kept_from_a_looser_agent_says_why() {
+    use crate::chat::drive::Refusal;
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    said_over(&mut drive, 7, "c7", 1, true);
+    let why = Refusal::Looser {
+        at: Permissions::Bypass,
+        level: Permissions::Manual,
+    };
+    let fx = shown(&turn_sent(
+        &mut drive,
+        7,
+        2,
+        Some((Intake::Refused(why), 1)),
+    ));
+    assert!(
+        fx.iter()
+            .any(|e| e.contains("Bypass") && e.starts_with("Note")),
+        "{fx:?}"
+    );
 }
 
 #[test]
