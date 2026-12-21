@@ -147,7 +147,9 @@ fn a_session_closed_before_it_was_named_gives_the_issue_back(cx: &mut TestAppCon
     use crate::holds::tests::{holder, until};
     let agent = crate::shell::rig::nowhere();
     let (shell, _, file, dir, cx) = taken_here(79, vec![agent], cx);
-    until(cx, |_| starting(&file).is_some());
+    until(cx, |cx| {
+        starting(&file).is_some() && standing(&shell, cx).0 == 1
+    });
     let uid = cx.update(|_, cx| {
         let roots = &shell.read(cx).window.workspace.roots;
         roots
@@ -185,8 +187,9 @@ fn a_second_press_before_the_agent_is_named_starts_nothing(cx: &mut TestAppConte
     use crate::holds::tests::until;
     let agent = crate::shell::rig::nowhere();
     let (shell, root, file, dir, cx) = taken_here(918_003, vec![agent], cx);
-    until(cx, |_| starting(&file).is_some());
-    cx.run_until_parked();
+    until(cx, |cx| {
+        starting(&file).is_some() && standing(&shell, cx).0 == 1
+    });
     let first = starting(&file);
     let before = standing(&shell, cx).0;
     said(&shell, cx);

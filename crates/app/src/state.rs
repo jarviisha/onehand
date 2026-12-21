@@ -128,8 +128,11 @@ impl Shared {
             ),
             // A runtime this process cannot start means no agent can ever run,
             // which is the whole app -- there is nothing useful to degrade to.
+            #[cfg(not(test))]
             acp: AcpRuntime::new(crate::control::Token::mint)
                 .expect("failed to start the agent runtime"),
+            #[cfg(test)]
+            acp: AcpRuntime::on(test_runtime(), crate::control::Token::mint),
             hosts: crate::hosts::Hosts::new(),
             // Started separately, after the global exists: bringing a channel up
             // means reading a credential and spawning a poll, and neither of
@@ -168,6 +171,20 @@ impl WorkspaceWindow {
     pub(crate) fn git_of(&self, root: &ProjectRoot) -> Option<&GitStatus> {
         self.workspace.git_of(root)
     }
+}
+
+/// The one agent runtime every test of this process runs on.
+#[cfg(test)]
+fn test_runtime() -> std::sync::Arc<tokio::runtime::Runtime> {
+    static ONE: std::sync::OnceLock<std::sync::Arc<tokio::runtime::Runtime>> =
+        std::sync::OnceLock::new();
+    let one = ONE.get_or_init(|| {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build();
+        std::sync::Arc::new(rt.expect("failed to start the test runtime"))
+    });
+    one.clone()
 }
 
 #[cfg(test)]
