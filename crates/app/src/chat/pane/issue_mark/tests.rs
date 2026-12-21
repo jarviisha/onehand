@@ -1,0 +1,102 @@
+//! The header's mark on a real shell: the issue its conversation holds, and
+//! only while it holds it.
+
+use crate::holds::tests::{by_s1, holder, session_on, until};
+use crate::shell::Shell;
+use crate::shell::rig::strain::{
+    NARROWEST, TO_150, WIDE, assert_inside, bounds, long, unbroken, width,
+};
+use crate::shell::rig::{issues_shown, nowhere, pane, shown_session, zoom_pane};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use onehand_core::issues::drive::Change;
+
+fn marked(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Option<u64> {
+    let pane = pane(shell, cx);
+    cx.update(|_, cx| pane.read(cx).issue_marked(cx))
+}
+
+/// No Issues view was opened: the mark reads the file by itself.
+#[gpui::test]
+fn the_header_names_the_issue_its_conversation_holds(cx: &mut TestAppContext) {
+    let (shell, _, _, _, cx) = session_on(918_010, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+}
+
+#[gpui::test]
+fn the_header_mark_goes_when_the_issue_is_handed_on(cx: &mut TestAppContext) {
+    let (shell, _, root, file, cx) = session_on(918_011, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    let hand_on = Change::Release {
+        number: 4,
+        task: None,
+        at_work: false,
+    };
+    cx.update(|_, cx| crate::holds::write_in(&root, file.clone(), hand_on, "Handing on", cx));
+    until(cx, |cx| marked(&shell, cx).is_none());
+    assert_eq!(holder(&file), None);
+}
+
+/// On another project, whose issues do not name the conversation, nothing is
+/// marked, though the project left has an issue that does.
+#[gpui::test]
+fn another_projects_issue_is_never_named(cx: &mut TestAppContext) {
+    let (shell, _, root, _, cx) = session_on(918_012, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    let other = root.parent().unwrap().join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let at = other.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let _up = shown_session(&shell, other, nowhere(), cx);
+    for _ in 0..20 {
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(marked(&shell, cx), None);
+}
+
+#[gpui::test]
+fn a_new_conversation_is_not_named_by_the_issue_left(cx: &mut TestAppContext) {
+    let (shell, _, _, _, cx) = session_on(918_013, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    pane(&shell, cx).update(cx, |pane, cx| pane.new_conversation_on_screen(cx));
+    cx.run_until_parked();
+    assert_eq!(marked(&shell, cx), None);
+}
+
+#[gpui::test]
+fn pressing_the_mark_shows_the_issue_in_the_workbench(cx: &mut TestAppContext) {
+    let (shell, _, _, _, cx) = session_on(918_014, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    width(cx, WIDE);
+    let mark = bounds(cx, "session-issue");
+    cx.simulate_click(mark.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert!(issues_shown(&shell, cx));
+}
+
+/// However long the conversation's name and narrow the pane, the mark, the
+/// name and the way to close the session stay in the header, none over
+/// another.
+#[gpui::test]
+fn the_header_keeps_its_name_and_controls_beside_an_issues_mark(cx: &mut TestAppContext) {
+    let (shell, uid, _, _, cx) = session_on(918_015, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    for steps in [0, TO_150] {
+        zoom_pane(&shell, steps, cx);
+        for name in [long(), unbroken()] {
+            pane(&shell, cx).update(cx, |pane, cx| pane.rename(uid, &name, cx));
+            for at in [NARROWEST, WIDE] {
+                width(cx, at);
+                let header = bounds(cx, "pane-header");
+                let name = bounds(cx, "header-name");
+                let mark = bounds(cx, "session-issue");
+                let close = bounds(cx, "header-close");
+                for (part, what) in [(name, "name"), (mark, "mark"), (close, "close")] {
+                    assert_inside(part, header, what);
+                }
+                assert!(name.right() <= mark.left(), "{name:?} runs into {mark:?}");
+                assert!(mark.right() <= close.left(), "{mark:?} runs into {close:?}");
+            }
+        }
+    }
+}

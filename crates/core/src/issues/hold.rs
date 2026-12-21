@@ -15,6 +15,7 @@
 //! written as it always was.
 
 use super::drive::Applied;
+use super::standing::Standing;
 use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};
 use serde::{Deserialize, Serialize};
 
@@ -302,6 +303,37 @@ impl Issues {
             issue.held = None;
         }
         Applied::Named(number)
+    }
+
+    /// Issue `number` left *In review* and free by the session on
+    /// `conversation`, which stands at `standing`: see
+    /// [`super::drive::Change::FinishBySession`]. Its note names the
+    /// conversation, so the history still opens it.
+    pub(super) fn finish_by_session(
+        &mut self,
+        number: u64,
+        conversation: String,
+        standing: Standing,
+        now: u64,
+    ) -> Result<Applied, String> {
+        let holds = |hold: &Hold| hold.by.conversation() == Some(conversation.as_str());
+        let Some(issue) = (self.find_mut(number).ok())
+            .filter(|issue| issue.open && issue.held.as_ref().is_some_and(holds))
+        else {
+            return Ok(Applied::Stale(number));
+        };
+        if let Some(why) = standing.unfinished() {
+            return Err(why.to_string());
+        }
+        issue.held = None;
+        issue.put(State::Open(OpenAs::InReview));
+        issue.updated = now;
+        issue.notes.push(Note {
+            at: now,
+            text: "Work finished by its session".to_string(),
+            session: Some(conversation),
+        });
+        Ok(Applied::Named(number))
     }
 
     /// Issue `number`'s hold, where start `start` holds it.

@@ -68,7 +68,7 @@ impl WorkbenchMode for Mode {
             | Request::SetFontSize(_)
             | Request::ShowIssue(_)
             | Request::AgentStarted(_)
-            | Request::LiveConversations(_)
+            | Request::LiveSessions(_)
             | Request::Locked(_)
             | Request::Offloaded(_) => false,
         }

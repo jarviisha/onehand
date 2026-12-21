@@ -54,6 +54,7 @@ mod settings_page;
 mod start_task;
 pub(crate) use settings_page::apply_appearance;
 pub(crate) use start_task::offers as start_task_offers;
+mod still_held;
 mod storage;
 mod telegram;
 mod workbench_slot;
@@ -350,9 +351,9 @@ pub struct Shell {
     /// The rail's session rows as of the last repaint, so a chat notify that
     /// changes nothing the rail shows does not cost a rail rebuild.
     rail_sessions: Vec<(u64, RailSession)>,
-    /// The conversations with a live session here, as the Workbench was last
+    /// The conversations open in every window, as the Issues views were last
     /// told them.
-    live_conversations: Vec<String>,
+    pub(crate) live_sessions: onehand_core::issues::standing::Live,
     /// The words of each refusal this window put up, in order, for a test:
     /// a toast's own words cannot be read back off the window.
     #[cfg(test)]

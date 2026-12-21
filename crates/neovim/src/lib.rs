@@ -85,7 +85,7 @@ impl WorkbenchMode for Mode {
             | Request::IssueFiles(_)
             | Request::ShowIssue(_)
             | Request::AgentStarted(_)
-            | Request::LiveConversations(_)
+            | Request::LiveSessions(_)
             | Request::Offloaded(_) => false,
         }
     }

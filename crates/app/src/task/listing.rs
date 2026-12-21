@@ -114,7 +114,6 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
             let around = Around {
                 open: true,
                 in_review: false,
-                session: false,
                 held: onehand_core::task::work::Held::Free,
                 pr: PrSeen::Unread,
                 now: onehand_core::Now::read().secs,

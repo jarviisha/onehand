@@ -166,6 +166,8 @@ impl Shell {
             | Act::StartTask
             | Act::HandOn
             | Act::OpenWorkingSession
+            | Act::ResumeSession
+            | Act::FinishWork
             | Act::Edit
             | Act::MarkDone
             | Act::OpenPullRequest
@@ -282,6 +284,18 @@ impl Shell {
             .map(|project| (project.root, SharedString::from(project.label.to_string())))
             .collect();
         self.issues_page.set_projects(projects, cx);
+    }
+
+    /// Tell the Issues views where every window's sessions stand, when that
+    /// is not what they were last told.
+    pub(super) fn sync_live_sessions(&mut self, cx: &mut Context<Self>) {
+        let live = crate::live_sessions::all(cx);
+        if live == self.live_sessions {
+            return;
+        }
+        (self.workbench).update(cx, |panel, cx| panel.live_sessions(&live, cx));
+        self.tell_issues_page(&Request::LiveSessions(&live), cx);
+        self.live_sessions = live;
     }
 
     /// Tell the page what the Workbench's Issues mode is told.

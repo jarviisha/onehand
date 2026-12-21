@@ -1,7 +1,10 @@
 use super::{ChatPane, ChatPaneEvent, ProjectAction, ProjectFacts};
 use crate::controls::{Named as _, Quiet as _, Short as _};
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, Entity, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
+use gpui::{
+    App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Rems, Styled,
+    Window, div, rems,
+};
 use onehand_core::chat::{Chat, ConvMeta};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -113,6 +116,7 @@ impl ChatPane {
         // sized by its contents it moved whenever a badge appeared or a title
         // wrapped, taking the top of the conversation with it.
         onehand_ui::strip(cx)
+            .debug_selector(|| "pane-header".into())
             // On a page, and on the project page that stands where no
             // conversation shows, the name stands as far off the pane's edge as
             // the page's body does, so the two start on one line.
@@ -154,9 +158,13 @@ impl ChatPane {
                     .items_center()
                     .flex_initial()
                     .min_w(HEADER_NAME_MIN)
+                    .debug_selector(|| "header-name".into())
                     .child(self.title_control(title, stays, run, archive, cx)),
             )
             .child(div().flex_1())
+            // The issue its conversation holds, first beside the name: what
+            // the session is for.
+            .children(self.issue_mark(cx))
             // On a worker: who holds it, and the way back to its lead or to
             // give it back, about the session the name names, so in the
             // cluster reading outward from it, first.
@@ -198,6 +206,7 @@ impl ChatPane {
                     // read as closing a panel, and a power mark read as
                     // quitting the whole app.
                     strip_control("close-session", onehand_ui::Icon::LogOut, false, cx)
+                        .debug_selector(|| "header-close".into())
                         .named_with_action(
                             "Close this session and its agent",
                             &crate::shell::CloseSession,

@@ -396,34 +396,6 @@ fn an_older_write_landing_waits_for_the_newer_one() {
     assert_eq!(shown, Some(second));
 }
 
-#[test]
-fn an_issue_is_worked_by_the_latest_session_it_names_that_is_still_live() {
-    let mut issues = Issues::default();
-    let n = issues
-        .create(
-            Draft {
-                title: "one".into(),
-                ..Draft::default()
-            },
-            1,
-        )
-        .unwrap();
-    for (text, session, at) in [("first", "old", 2), ("second", "new", 3)] {
-        let by = crate::issues::Holder::Session {
-            conversation: Some(session.into()),
-        };
-        issues.take(n, by, at).unwrap();
-        issues.taken_up(n, text, session.into(), at).unwrap();
-        issues.release(n, None, false, at).unwrap();
-    }
-    let issue = issues.get(n).unwrap();
-    let live = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
-    assert_eq!(issue.working_in(&live(&["old", "new"])), Some("new"));
-    // The newer one ended: the older one, still going, is where the work is.
-    assert_eq!(issue.working_in(&live(&["old"])), Some("old"));
-    assert_eq!(issue.working_in(&live(&["elsewhere"])), None);
-}
-
 /// A named change is made as it says, naming the issue it touched.
 #[test]
 fn a_change_is_made_as_it_is_named() {

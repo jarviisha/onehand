@@ -11,6 +11,12 @@ use onehand_ui::Icon;
 use onehand_ui::Paint;
 use std::path::Path;
 
+/// The title and the key of the conversation `chat` is on, before it is left.
+fn left_behind(chat: &onehand_core::chat::Chat) -> (Option<String>, Option<String>) {
+    let key = chat.conversation_key().map(str::to_string);
+    (chat.conversation_title(), key)
+}
+
 impl ChatPane {
     /// Go back to choosing which past conversation this session should run.
     ///
@@ -99,14 +105,18 @@ impl ChatPane {
             return false;
         }
         session.update(cx, |session, cx| session.save_meta(cx));
-        let label = session.read(cx).chat().conversation_title();
+        let (label, conversation) = left_behind(session.read(cx).chat());
         drop(session);
         if let Some(conv) = self.conversations.get_mut(&uid) {
             conv.disconnect();
         }
         self.start(uid, None, cx);
         self.take_project_level(uid, cx);
-        cx.emit(ChatPaneEvent::LeftConversation { uid, label });
+        cx.emit(ChatPaneEvent::LeftConversation {
+            uid,
+            label,
+            conversation,
+        });
         cx.notify();
         true
     }
@@ -132,7 +142,7 @@ impl ChatPane {
     }
 
     /// [`Self::new_conversation`] on the session on screen.
-    pub(super) fn new_conversation_on_screen(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn new_conversation_on_screen(&mut self, cx: &mut Context<Self>) {
         if let Some(uid) = self.active {
             self.new_conversation(uid, cx);
         }
@@ -148,14 +158,18 @@ impl ChatPane {
     pub(super) fn start_fresh(&mut self, uid: u64, cx: &mut Context<Self>) -> bool {
         let left = (self.conversations.get(&uid))
             .and_then(|conv| conv.held())
-            .map(|held| held.read(cx).chat().conversation_title());
+            .map(|held| left_behind(held.read(cx).chat()));
         if !self.start(uid, None, cx) {
             return false;
         }
         self.take_project_level(uid, cx);
         let leaves = left.is_some();
-        if let Some(label) = left {
-            cx.emit(ChatPaneEvent::LeftConversation { uid, label });
+        if let Some((label, conversation)) = left {
+            cx.emit(ChatPaneEvent::LeftConversation {
+                uid,
+                label,
+                conversation,
+            });
         }
         leaves
     }

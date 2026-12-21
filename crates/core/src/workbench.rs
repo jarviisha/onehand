@@ -5,6 +5,7 @@
 
 use crate::disk::Disk;
 use crate::gitstat::GitStatus;
+use crate::issues::standing::Live;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -299,11 +300,11 @@ pub enum Request<'a> {
     /// what an agent loads at start can tell which of its changes the running
     /// one has not seen.
     AgentStarted(Option<Instant>),
-    /// The conversations this window has a live session on, by the agent's
-    /// session id. Broadcast whenever the set changes, so a mode that keeps
-    /// record of which conversation took something up can tell whether that
-    /// one is still going.
-    LiveConversations(&'a [String]),
+    /// The conversations open in every window, each with where its session
+    /// stands. Broadcast whole whenever one of them changes, so a mode that
+    /// keeps record of which conversation took something up can say how it
+    /// goes there.
+    LiveSessions(&'a Live),
     /// The project folders nothing here may write now, each with the line
     /// that says why: an offloaded project while its host holds the code.
     /// Broadcast whenever the set changes, whole, so a folder left out is

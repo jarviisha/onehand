@@ -39,7 +39,6 @@ pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
             open: issue.open(),
             in_review: issue.state() == State::Open(OpenAs::InReview),
             pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
-            session: doing.session.is_some(),
             held: doing.held,
             now: onehand_core::issues::now(),
             changed: (doing.work).changed_since_started(issue.held(), issue.title(), issue.body()),
@@ -135,11 +134,12 @@ pub(super) fn actions(
         .collect();
     // *Queue*, while offered, takes the one button: the rest go to ⋯.
     let queue = doing.queue == Some(Ok(()));
-    // *Edit* and *Hand on* live in ⋯, never in a button of their own.
+    // *Edit*, *Hand on* and *Finish work* live in ⋯, never in a button of
+    // their own.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
-        .filter(|act| !matches!(act, Act::Edit | Act::HandOn))
+        .filter(|act| !matches!(act, Act::Edit | Act::HandOn | Act::FinishWork))
         .take(if queue { 0 } else { SHOWN })
         .collect();
     let seen = (issue.title().to_string(), issue.body().to_string());
@@ -173,13 +173,14 @@ pub(super) fn actions(
 
 fn tooltip(act: Act) -> Option<&'static str> {
     match act {
-        Act::OpenWorkingSession => Some("A session is working this issue; show it"),
+        Act::OpenWorkingSession => Some("Show the session holding this issue"),
+        Act::ResumeSession => Some("Open its conversation again"),
         Act::WorkHere => Some(WORK_HERE),
         Act::StartTask => Some("Start a task on this issue with a workflow you pick"),
         Act::RetryWithText => Some(
             "It changed since its task started: run the task again from its first step on the text it reads now",
         ),
-        Act::Edit | Act::HandOn => None,
+        Act::Edit | Act::HandOn | Act::FinishWork => None,
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -273,9 +274,23 @@ impl Pressed {
                     cx,
                 )
             }
-            Act::OpenWorkingSession => {
+            Act::OpenWorkingSession | Act::ResumeSession => {
                 if let Some(session) = self.session {
                     view.open_session(session, window, cx);
+                }
+            }
+            // Where its session stands is read now, as for *Hand on*.
+            Act::FinishWork => {
+                if let Some(conversation) = self.session {
+                    let standing = view.live.of(&conversation);
+                    view.change_now(
+                        Change::FinishBySession {
+                            number,
+                            conversation,
+                            standing,
+                        },
+                        cx,
+                    )
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
@@ -345,6 +360,9 @@ impl MoreRow {
             // A menu row has no tooltip: *Work here* says what it does in its
             // own words.
             MoreRow::Act(Act::WorkHere) => "Work here: a session on this checkout".into(),
+            // Nor has *Finish work*, whose words alone would not say the
+            // issue is let go.
+            MoreRow::Act(Act::FinishWork) => "Finish work: mark it In review and free it".into(),
             MoreRow::Act(act) | MoreRow::Refused(act, _) => act.label().into(),
             MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to Backlog".into(),
             MoreRow::QueueRefused(_) => "Queue".into(),

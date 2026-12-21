@@ -510,11 +510,21 @@ impl ChatPane {
                 cx.notify();
             },
         );
+        // A turn's start is no event of the session's, whoever sent the prompt:
+        // told on here when where it stands moves, and not on every word.
+        let mut stood = None;
+        let turns = cx.observe(&session, move |pane: &mut Self, _, cx| {
+            let stands = pane.signal(uid, cx);
+            if stood != Some(stands) {
+                stood = Some(stands);
+                cx.notify();
+            }
+        });
         self.set_phase(
             uid,
             SessionPhase::Live {
                 session,
-                _watch: watch,
+                _watch: gpui::Subscription::join(watch, turns),
             },
         );
         cx.notify();

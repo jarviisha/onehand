@@ -175,7 +175,7 @@ impl LocalIssue {
 
     /// Put it at `state`: the bit, and the field of the side it lands on.
     /// The other side's field is left as it was; it is not read.
-    fn put(&mut self, state: State) {
+    pub(super) fn put(&mut self, state: State) {
         match state {
             State::Open(how) => {
                 self.open = true;

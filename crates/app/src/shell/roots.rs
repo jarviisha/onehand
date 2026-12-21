@@ -55,7 +55,12 @@ impl Shell {
         for session in &root.sessions {
             *sessions.entry(session.folder.clone()).or_default() += 1;
         }
+        let issues = root.local_path().and_then(|path| {
+            let kept = self.issues_file(path, cx)?;
+            Some((path.to_path_buf(), kept))
+        });
         self.chat.update(cx, |pane, cx| {
+            pane.keep_issues(issues, cx);
             pane.set_project_label(label, cx);
             pane.set_project_facts(facts, cx);
             pane.set_git(line, cx);
@@ -530,7 +535,7 @@ impl Shell {
     }
 
     /// Remove the root at `path` on `host`, the question already answered.
-    fn drop_root(
+    pub(super) fn drop_root(
         &mut self,
         host: Option<&onehand_core::workspace::HostName>,
         path: &Path,

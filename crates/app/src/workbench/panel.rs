@@ -452,9 +452,13 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Tell the modes which conversations have a live session in this window.
-    pub fn live_conversations(&mut self, ids: &[String], cx: &mut Context<Self>) {
-        self.broadcast(&Request::LiveConversations(ids), cx);
+    /// Tell the modes where the session on each open conversation stands.
+    pub fn live_sessions(
+        &mut self,
+        live: &onehand_core::issues::standing::Live,
+        cx: &mut Context<Self>,
+    ) {
+        self.broadcast(&Request::LiveSessions(live), cx);
     }
 
     /// Tell the modes when the agent on screen started, or that none is.

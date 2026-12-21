@@ -18,6 +18,7 @@ use gpui::{
     IntoElement, ParentElement, Rems, Render, SharedString, Styled, Window, div, rems,
 };
 use onehand_core::chat::Link;
+use onehand_core::issues::standing::{Live, Standing};
 use onehand_ui::BoxEvent;
 use onehand_ui::OnFieldEscape as _;
 use std::collections::HashMap;
@@ -33,6 +34,7 @@ pub(crate) use float::CloseSubagent;
 mod fork;
 mod greeting;
 mod header;
+mod issue_mark;
 pub(crate) use header::LIVE_DOT;
 pub(crate) use history::is_open;
 mod history;
@@ -285,6 +287,9 @@ pub struct ChatPane {
     /// `None` on a project that is not a repository, which is not the same as a
     /// repository with nothing changed -- that one has a branch to name.
     git: Option<SharedString>,
+    /// The issues of the project on screen, for the one the conversation
+    /// holds.
+    issues: Option<issue_mark::ProjectIssues>,
     /// How tall the composer overlay measured, last time it was drawn.
     ///
     /// The composer floats over the transcript, so the transcript has to end
@@ -417,6 +422,7 @@ impl ChatPane {
                 workers_menu: std::cell::Cell::new(None),
                 shown: true,
                 git: None,
+                issues: None,
                 composer_h: Default::default(),
                 cards_h: Default::default(),
                 composer_drawn: false,
@@ -570,22 +576,22 @@ impl ChatPane {
         self.session_of(uid).cloned()
     }
 
-    /// The conversations with a live session in this pane, by their keys,
-    /// sorted. A session whose adapter is lost is not live: it is
-    /// history on screen until somebody restarts it.
-    pub fn live_conversations(&self, cx: &App) -> Vec<String> {
-        let mut ids: Vec<String> = self
-            .conversations
-            .values()
-            .filter_map(|conversation| {
-                let chat = &conversation.session()?.read(cx).chat();
-                (chat.link != onehand_core::chat::Link::Lost)
-                    .then(|| chat.conversation_key().map(String::from))
-                    .flatten()
-            })
-            .collect();
-        ids.sort();
-        ids
+    /// The conversations open in this pane, each with where its session
+    /// stands, one whose agent is lost among them. A session whose
+    /// conversation is not named yet is left out.
+    pub fn live_sessions(&self, cx: &App) -> Live {
+        let mut live = Live::default();
+        for (uid, conversation) in &self.conversations {
+            let Some(session) = conversation.session() else {
+                continue;
+            };
+            let chat = session.read(cx).chat();
+            if let Some(key) = chat.conversation_key() {
+                let standing = Standing::of_live(chat.link, self.signal(*uid, cx));
+                live.add(key.to_string(), standing);
+            }
+        }
+        live
     }
 
     /// The session holding the conversation keyed `id`, if one in

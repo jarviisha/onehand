@@ -78,5 +78,5 @@ fn a_mark_that_would_let_a_working_hold_go_refuses_in_the_menu() {
         ]
     );
     assert!(refused(Held::Task { at_work: false }).is_empty());
-    assert!(refused(Held::Session).is_empty());
+    assert!(refused(Held::Session(None)).is_empty());
 }
