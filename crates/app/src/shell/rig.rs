@@ -118,19 +118,6 @@ pub(crate) fn shell_on(
     (handle, shell, cx)
 }
 
-/// The titles of the open issues `shell`'s workspace page lists.
-pub(crate) fn workspace_issues(
-    shell: &Entity<crate::shell::Shell>,
-    cx: &mut VisualTestContext,
-) -> Vec<String> {
-    cx.update(|_, cx| shell.read(cx).workspace_page.read(cx).open_titles())
-}
-
-/// Put `shell`'s workspace page on screen.
-pub(crate) fn show_workspace(shell: &Entity<crate::shell::Shell>, cx: &mut VisualTestContext) {
-    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_workspace(window, cx)));
-}
-
 /// A second window beside the rig's, on a workspace of `root`, registered as
 /// the rig's is.
 pub(crate) fn another(
@@ -175,15 +162,6 @@ pub(crate) fn keep_projects(
         crate::projects::place_rows(handle, shell.clone(), cx);
     });
     cx.run_until_parked();
-}
-
-/// The recent conversations `shell`'s workspace page lists, by the row each
-/// is listed under and its session id.
-pub(crate) fn workspace_recent(
-    shell: &Entity<crate::shell::Shell>,
-    cx: &mut VisualTestContext,
-) -> Vec<(PathBuf, String)> {
-    cx.update(|_, cx| shell.read(cx).workspace_page.read(cx).recent_keys())
 }
 
 /// Run git in `dir`, failing the test when it fails.

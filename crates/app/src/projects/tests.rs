@@ -293,19 +293,19 @@ fn a_projects_row_lists_every_conversation_of_it(cx: &mut TestAppContext) {
     let stray = format!("conv-once-stray-{}", std::process::id());
     crate::shell::rig::kept_conversation(&sid, &worktree, &project.id, None);
     crate::shell::rig::kept_conversation(&stray, &dir.join("p-gone"), &project.id, None);
-    crate::shell::rig::show_workspace(&shell, cx);
-    let mut found = Vec::new();
-    for _ in 0..100 {
-        cx.run_until_parked();
-        found = crate::shell::rig::workspace_recent(&shell, cx)
-            .into_iter()
-            .filter(|(_, id)| *id == sid || *id == stray)
+    let mut found: Vec<_> = cx.update(|_, cx| {
+        let rows: Vec<_> = shell
+            .read(cx)
+            .page_roots()
+            .iter()
+            .map(|root| crate::projects::scope_of(root, cx))
             .collect();
-        if found.len() >= 2 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+        onehand_core::chat::list_across(&onehand_core::chat::conversations_dir(), &rows)
+            .into_iter()
+            .map(|(root, conv)| (root, conv.session_id))
+            .filter(|(_, id)| *id == sid || *id == stray)
+            .collect()
+    });
     found.sort();
     let mut want = vec![(home.clone(), sid.clone()), (home.clone(), stray.clone())];
     want.sort();
@@ -347,21 +347,7 @@ fn a_stray_conversation_never_resumes_in_its_projects_folder(cx: &mut TestAppCon
         })
     };
     let before = sessions(&shell, cx);
-    cx.update(|window, cx| {
-        shell.update(cx, |shell, cx| {
-            shell.on_workspace_page(
-                &crate::workspace_page::WorkspacePageEvent::ResumeIn {
-                    root: home.clone(),
-                    agent: "nowhere".into(),
-                    archive: archive.clone(),
-                    ran_in: gone.clone(),
-                    session: sid.clone(),
-                },
-                window,
-                cx,
-            )
-        })
-    });
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_conversation(&sid, window, cx)));
     for _ in 0..50 {
         cx.run_until_parked();
         std::thread::sleep(std::time::Duration::from_millis(10));

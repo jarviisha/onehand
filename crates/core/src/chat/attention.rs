@@ -221,7 +221,7 @@ impl SessionSignal {
     }
 
     /// What a state is called where there is room for a name but not a
-    /// sentence: the rail's meta line, the overview, the remote bridge's
+    /// sentence: the rail's meta line, the remote bridge's
     /// session listing. One place, so no two readers of one state call it
     /// two things.
     pub fn word(self) -> &'static str {

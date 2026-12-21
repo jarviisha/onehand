@@ -121,7 +121,6 @@ icons! {
         Globe => "globe",
         Inbox => "inbox",
         Info => "info",
-        LayoutDashboard => "layout-dashboard",
         Loader => "loader",
         LoaderCircle => "loader-circle",
         Maximize => "maximize",

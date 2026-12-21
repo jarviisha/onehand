@@ -41,9 +41,7 @@ pub fn lead_row(
         focus: focus.clone(),
         title: title.into(),
         code: false,
-        lead: None,
         lead_words: None,
-        badges: Vec::new(),
         facts: None,
         tip: None,
         opens: None,
@@ -58,9 +56,7 @@ pub struct LeadRow {
     focus: FocusHandle,
     title: SharedString,
     code: bool,
-    lead: Option<AnyElement>,
     lead_words: Option<SharedString>,
-    badges: Vec<crate::Badge>,
     facts: Option<AnyElement>,
     tip: Option<SharedString>,
     opens: Option<Press>,
@@ -74,24 +70,10 @@ impl LeadRow {
         self
     }
 
-    /// A mark before its name, in a column of its own.
-    pub fn lead(mut self, lead: impl IntoElement) -> Self {
-        self.lead = Some(lead.into_any_element());
-        self
-    }
-
     /// A short word leading it (how long ago, *2m*; its number, *#12*), in a
     /// column of its own, so the names down a list start on one edge.
     pub fn lead_words(mut self, words: impl Into<SharedString>) -> Self {
         self.lead_words = Some(words.into());
-        self
-    }
-
-    /// Its badges (its labels), between its name and its facts. Where the
-    /// row is too narrow for them and the name's least, the last give way
-    /// first, each left out whole.
-    pub fn badges(mut self, badges: impl IntoIterator<Item = crate::Badge>) -> Self {
-        self.badges.extend(badges);
         self
     }
 
@@ -135,9 +117,7 @@ impl RenderOnce for LeadRow {
             focus,
             title,
             code,
-            lead,
             lead_words,
-            badges,
             facts,
             tip,
             opens,
@@ -148,20 +128,17 @@ impl RenderOnce for LeadRow {
             let name = name.clone();
             move || format!("{name}-{part}")
         };
-        let lead = lead.or_else(|| {
-            lead_words.map(|words| {
-                div()
-                    .w(crate::tokens::ROW_LEAD_W)
-                    .whitespace_nowrap()
-                    .text_xs()
-                    .text_color(crate::meta_ink(cx))
-                    .child(words)
-                    .into_any_element()
-            })
+        let lead = lead_words.map(|words| {
+            div()
+                .w(crate::tokens::ROW_LEAD_W)
+                .whitespace_nowrap()
+                .text_xs()
+                .text_color(crate::meta_ink(cx))
+                .child(words)
         });
         let title_words = title.clone();
         // On a basis of none, growing into the room, so the name gives up its
-        // room first, down to its least, before the badges and the facts do.
+        // room first, down to its least, before the facts do.
         let title = div()
             .debug_selector(marked("title"))
             .flex_1()
@@ -173,28 +150,8 @@ impl RenderOnce for LeadRow {
                     .text_size(tokens::CODE_TEXT)
             })
             .child(title);
-        // Once the name is down to its least, the badges give way: they
-        // shrink all but whole before the facts do, and each one the strip
-        // cannot hold whole is left out of the frame.
-        let badges = (!badges.is_empty()).then(|| {
-            let strip = crate::whole::StripBounds::default();
-            div()
-                .debug_selector(marked("badges"))
-                .relative()
-                .flex_shrink(GIVES_FIRST * GIVES_FIRST)
-                .min_w_0()
-                .overflow_hidden()
-                .h_flex()
-                .gap_1()
-                .child(crate::whole::strip_bounds(strip.clone()))
-                .children(
-                    badges
-                        .into_iter()
-                        .map(|badge| crate::whole::whole_still(strip.clone(), badge)),
-                )
-        });
-        // The facts keep their whole width or go whole: they give way after
-        // the badges, the name keeping its least.
+        // The facts keep their whole width or go whole: they give way once
+        // the name is down to its least.
         let facts = facts.map(|facts| {
             let strip = crate::whole::StripBounds::default();
             div()
@@ -227,7 +184,6 @@ impl RenderOnce for LeadRow {
             .w_full()
             .children(lead.map(|lead| div().flex_none().child(lead)))
             .child(title)
-            .children(badges)
             .children(facts)
             .children(slot)
             .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))

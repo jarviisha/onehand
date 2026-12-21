@@ -455,7 +455,7 @@ large or its list overfull. Each came from a fault seen in the app.
   its fills stay off the region's edges: by `tokens::ROW_GUTTER` in a dock's tree, the list's
   padding in another dock list, the inset on a list page.
 - Unless: rows in a box are its parts, fills and hairlines running to its edge ([`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines)). The few
-  rows no builder fits (the rail's, a table's, a tile, the Plugins rows) are listed with their
+  rows no builder fits (the rail's, a table's, the Plugins rows) are listed with their
   reason in the guard and draw from `row_parts`.
 - Checked by: guard `rows_are_drawn_by_their_builders`; test
   `a_project_row_stays_inside_the_rail`; look for the fills.

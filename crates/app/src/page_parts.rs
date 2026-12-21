@@ -7,25 +7,13 @@ use onehand_ui::Layout;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// What a project filter reads while it is not narrowing the list at all:
-/// the workspace page's issues, or the Tasks page.
+/// What a project filter reads while it is not narrowing the list at all.
 pub(crate) const ALL_PROJECTS: &str = "All projects";
 
-/// One project as the workspace page lists it.
+/// One project as a page about more than one lists it.
 pub struct PageProject {
     pub label: SharedString,
     pub root: PathBuf,
-    /// The host its folder is on; `None` for a folder on this machine.
-    pub host: Option<onehand_core::workspace::HostName>,
-    /// Its sessions, each with what to call it before its conversation has a
-    /// name of its own.
-    pub sessions: Vec<(u64, SharedString)>,
-    /// Its branch and how much is changed, as the last `git status` sweep
-    /// found them — `None` for a folder that is not a repository.
-    pub git: Option<String>,
-    /// The file its issues are kept in — `None` for a workspace bound to no
-    /// storage, which keeps none.
-    pub issues: Option<PathBuf>,
 }
 
 /// The width a page's box starts from before it grows into its row. Two fit

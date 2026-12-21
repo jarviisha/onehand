@@ -522,8 +522,7 @@ Code: `crates/app/src/terminal/host.rs`, `crates/core/src/host/client/terms.rs`,
 - **Worktrees and the check command:** *New worktree…* and *Run check* absent; not in Settings'
   *Projects*.
 - **The Tasks, Issues, Workflows and Schedules pages** leave it out; starting a workflow warns,
-  *<project> runs its sessions on a host; workflows do not run there yet*. The overview tile reads
-  *On <host>*, then git status, counts sessions only, and is no project filter.
+  *<project> runs its sessions on a host; workflows do not run there yet*.
 - **onehand's tools** do not list or reach it ([control.md](control.md#the-tools)); a host
   session's agent gets no token.
 - **The Telegram bridge** reaches only sessions whose project runs here.

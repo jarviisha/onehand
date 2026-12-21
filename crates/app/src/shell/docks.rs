@@ -131,8 +131,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The Workbench and the terminal are one project's, and the workspace
-        // page stands on none.
+        // The Workbench and the terminal are one project's, and a page
+        // stands on none.
         if self.page_shown(cx) {
             return;
         }
@@ -213,7 +213,7 @@ impl Shell {
     /// whatever is unsaved in the buffer are all still there on the next press.
     pub fn show_neovim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Refused before the editor is started, not only before the dock
-        // opens: on the workspace page there is no project to start it in.
+        // opens: on a page there is no project to start it in.
         if self.page_shown(cx) {
             return;
         }

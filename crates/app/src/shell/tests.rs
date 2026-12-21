@@ -73,43 +73,19 @@ fn a_host_root_is_never_given_local_work() {
     assert!(crate::chat::pane::ProjectFacts::of(&drive.roots[0], true).is_repo);
 }
 
-/// The workspace page lists a host's project with its sessions, but with
-/// nothing this machine files under its path; the Tasks and Issues pages
-/// leave it out.
+/// The pages list the projects on this machine: a host's project has no
+/// issue files, runs or checks here, even on a path a folder here shares.
 #[test]
-fn the_overview_keeps_a_host_project_and_the_other_pages_do_not() {
-    use onehand_core::workspace::{HostName, Workspace};
-    use std::path::PathBuf;
+fn the_pages_leave_a_host_project_out() {
+    use onehand_core::workspace::{ProjectRoot, Workspace};
     let mut ws = Workspace::seeded("/srv/app");
-    ws.storage_dir = PathBuf::from("/s");
-    // The folder here is of a project, which keeps its issues.
-    let here = onehand_core::project::Project::new(
-        onehand_core::project::ProjectId::mint(3),
-        None,
-        "/srv/app".into(),
-    );
-    ws.roots[0] = onehand_core::workspace::ProjectRoot::of(&here);
-    // A status for the local folder, which the host's of the same path must
-    // never show. A window refuses the two now; a file written before that
-    // holds both.
-    ws.roots
-        .push(onehand_core::workspace::ProjectRoot::of(&on_host(
-            "vps", "/srv/app",
-        )));
-    let mut drive = onehand_core::workspace::WorkspaceDrive::new(ws);
-    swept(
-        &mut drive,
-        vec![(PathBuf::from("/srv/app"), status("main"))],
-    );
-    let overview = pages::page_projects_in(&drive, pages::Reach::Overview);
-    assert_eq!(overview.len(), 2);
-    let (here, there) = (&overview[0], &overview[1]);
-    assert!(here.host.is_none() && here.git.is_some() && here.issues.is_some());
-    assert_eq!(there.host, Some(HostName("vps".into())));
-    assert!(there.git.is_none() && there.issues.is_none());
-    let local = pages::page_projects_in(&drive, pages::Reach::Local);
-    assert_eq!(local.len(), 1);
-    assert!(local[0].host.is_none());
+    ws.roots[0].label = "here".into();
+    ws.roots.push(ProjectRoot::of(&on_host("vps", "/srv/app")));
+    let listed: Vec<_> = pages::page_projects_in(&ws)
+        .into_iter()
+        .map(|project| project.label.to_string())
+        .collect();
+    assert_eq!(listed, ["here"]);
 }
 
 /// A host's folder on a path of its own shows the status read over its

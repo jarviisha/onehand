@@ -671,7 +671,7 @@ impl Shell {
 
     /// Tell the Workbench when the agent on screen started. Pushed rather
     /// than asked for, from the moments it changes: arriving at a session or a
-    /// project, the workspace page taking the centre, and the pane announcing
+    /// project, a page taking the centre, and the pane announcing
     /// that it spawned an agent — which every start, restart and resume does.
     pub(super) fn sync_agent_started(&mut self, cx: &mut Context<Self>) {
         let since = self.chat.read(cx).active_started(cx);
@@ -829,7 +829,7 @@ impl Shell {
 
     /// Put session `uid` on screen: its project selected, its conversation
     /// showing. For a run somebody picked by hand, who asked for it and is
-    /// waiting to watch it, and for a session pressed on the workspace page.
+    /// waiting to watch it.
     pub fn show_session(&mut self, uid: u64, window: &mut Window, cx: &mut Context<Self>) {
         let fx = self.window.workspace.select(uid);
         self.carry_workspace(fx, window, cx);

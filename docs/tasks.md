@@ -9,7 +9,7 @@ Code: `crates/app/src/tasks_page.rs`, `crates/app/src/task/listing.rs`, `crates/
 
 One page answering what is running, what needs me, and what has finished.
 
-- **The Tasks page** opens in the agent pane from a rail row beside *Overview*, which counts the
+- **The Tasks page** opens in the agent pane from a rail row, which counts the
   tasks needing attention (nothing at zero; a card in a task's session counts here, never under
   Sessions too), and from a keymap command with no default key. It covers the window's workspace.
 - **Four groups**, in this order:

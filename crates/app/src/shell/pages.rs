@@ -1,32 +1,13 @@
-//! The pages a window shows in a session's place, the workspace's and the
-//! tasks', and the projects each lists.
+//! The pages a window shows in a session's place, the tasks' and a board's,
+//! and the projects each lists.
 
 use super::Shell;
 use gpui::{App, Context, SharedString, Window};
-use onehand_core::gitstat;
 
 impl Shell {
-    /// Show the workspace page: what waits and what works across every
-    /// session and run, every project, the recent conversations and the open
-    /// issues. Leaving it is [`Self::show_active_session`]'s, which every rail
-    /// click goes through, and which puts back the Workbench this put away.
-    pub fn show_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let projects = self.page_projects();
-        self.docks_aside(window, cx);
-        let view: gpui::AnyView = self.workspace_page.clone().into();
-        self.chat.update(cx, |pane, cx| {
-            pane.show_page(crate::chat::pane::PageKind::Workspace, view, window, cx)
-        });
-        self.workspace_page
-            .update(cx, |page, cx| page.show(projects, cx));
-        // No session is showing now, so there is no running agent to be
-        // behind on anything.
-        self.sync_agent_started(cx);
-        cx.notify();
-    }
-
     /// Show the Tasks page, narrowed to the project at `filter` or not.
-    /// Left the way the workspace page is.
+    /// Leaving it is [`Self::show_active_session`]'s, which every rail click
+    /// goes through, and which puts back the Workbench this put away.
     pub fn show_tasks(
         &mut self,
         filter: Option<std::path::PathBuf>,
@@ -41,6 +22,8 @@ impl Shell {
         });
         self.tasks_page
             .update(cx, |page, cx| page.show(projects, filter, window, cx));
+        // No session is showing now, so there is no running agent to be
+        // behind on anything.
         self.sync_agent_started(cx);
         cx.notify();
     }
@@ -53,7 +36,7 @@ impl Shell {
             .update(cx, |page, cx| page.open_task(Some(id), cx));
     }
 
-    /// Show project `project`'s board. Left the way the workspace page is.
+    /// Show project `project`'s board. Left the way the Tasks page is.
     pub(crate) fn show_board(
         &mut self,
         project: onehand_core::project::ProjectId,
@@ -180,22 +163,10 @@ impl Shell {
         self.hide_workbench(window, cx);
     }
 
-    /// Every project as the workspace page lists it, in rail order, those on
-    /// a host included.
-    pub(super) fn page_projects(&self) -> Vec<crate::page_parts::PageProject> {
-        page_projects_in(&self.window.workspace, Reach::Overview)
-    }
-
     /// The projects the Tasks, Issues, Workflows and Schedules pages list:
     /// those on this machine.
     pub(super) fn local_page_projects(&self) -> Vec<crate::page_parts::PageProject> {
-        page_projects_in(&self.window.workspace, Reach::Local)
-    }
-
-    /// Whether the workspace page is what the centre of the window shows, for
-    /// the rail row that leads to it.
-    pub fn workspace_shown(&self, cx: &App) -> bool {
-        self.shown_page(cx) == Some(crate::chat::pane::PageKind::Workspace)
+        page_projects_in(&self.window.workspace)
     }
 
     /// Whether the Tasks page is what the centre of the window shows.
@@ -208,7 +179,7 @@ impl Shell {
         self.chat.read(cx).shown_page()
     }
 
-    /// Whether either page is what the centre of the window shows: no
+    /// Whether a page is what the centre of the window shows: no
     /// project is on screen, and neither dock is.
     pub fn page_shown(&self, cx: &App) -> bool {
         self.chat.read(cx).showing_page()
@@ -220,54 +191,25 @@ impl Shell {
     }
 }
 
-/// Which projects a page lists.
-#[derive(Clone, Copy)]
-pub(super) enum Reach {
-    /// The workspace page, which shows every project and its sessions.
-    Overview,
-    /// A page about issues, tasks, workflows or schedules: a folder on a host
-    /// has no issue files, runs or checks this machine can reach.
-    Local,
+/// Whether the pages list a project. A run's own worktree is not a project
+/// anybody chose, and its issues are the project's it was cut from; a folder
+/// on a host has no issue files, runs or checks this machine can reach.
+fn listed(root: &onehand_core::workspace::ProjectRoot) -> bool {
+    !root.transient && root.runs_here()
 }
 
-/// Whether a page of `reach` lists a project. A run's own worktree is not a
-/// project anybody chose, and its issues are the project's it was cut from.
-fn listed(root: &onehand_core::workspace::ProjectRoot, reach: Reach) -> bool {
-    !root.transient
-        && match reach {
-            Reach::Overview => true,
-            Reach::Local => root.runs_here(),
-        }
-}
-
-/// The projects a page of `reach` lists, in rail order. A host's project has
-/// no issue file here: what this machine files under its path is a folder of
-/// the same path here. Its `git status` is read over its attach.
+/// The projects the pages list, in rail order.
 pub(super) fn page_projects_in(
-    workspace: &onehand_core::workspace::WorkspaceDrive,
-    reach: Reach,
+    workspace: &onehand_core::workspace::Workspace,
 ) -> Vec<crate::page_parts::PageProject> {
     workspace
         .display_order()
         .into_iter()
         .map(|idx| &workspace.roots[idx])
-        .filter(|root| listed(root, reach))
-        .map(|root| {
-            let local = root.local_path();
-            crate::page_parts::PageProject {
-                label: SharedString::from(root.label.clone()),
-                root: root.path.clone(),
-                host: root.on_host().cloned(),
-                sessions: root
-                    .sessions
-                    .iter()
-                    .map(|session| (session.uid, SharedString::from(session.title().to_string())))
-                    .collect(),
-                git: workspace.git_of(root).map(gitstat::GitStatus::label),
-                issues: local
-                    .and(root.project.as_ref())
-                    .map(onehand_core::project::file::issues_file),
-            }
+        .filter(|root| listed(root))
+        .map(|root| crate::page_parts::PageProject {
+            label: SharedString::from(root.label.clone()),
+            root: root.path.clone(),
         })
         .collect()
 }
@@ -279,7 +221,7 @@ pub(super) fn page_roots_in(
     workspace
         .roots
         .iter()
-        .filter(|root| listed(root, Reach::Local))
+        .filter(|root| listed(root))
         .map(|root| root.path.clone())
         .collect()
 }

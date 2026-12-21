@@ -488,62 +488,6 @@ impl Issues {
     }
 }
 
-/// One open issue in a list drawn across every project of a workspace.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AcrossRow {
-    /// The project it belongs to.
-    pub root: PathBuf,
-    pub number: u64,
-    pub title: String,
-    pub labels: Vec<String>,
-    /// The forge's name for it, where it is kept in step with one.
-    pub reference: Option<String>,
-    pub updated: u64,
-}
-
-/// The open issues of several projects, as one list.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Across {
-    /// Open issues, the most recently changed first, at most the cap.
-    pub rows: Vec<AcrossRow>,
-    /// Closed issues, counted rather than listed: the list is read for work.
-    pub closed: usize,
-    /// How many open issues the cap left out.
-    pub left_out: usize,
-}
-
-/// Every open issue in `files` — each a project's root and what its file
-/// holds — in one list, the most recently changed first and at most `cap`.
-///
-/// Only the projects' own files are read. An issue brought in from a forge is
-/// kept in the same file as a linked issue, so reading the forge as well would
-/// list it twice.
-pub fn open_across(files: Vec<(PathBuf, Issues)>, cap: usize) -> Across {
-    let mut across = Across::default();
-    for (root, issues) in files {
-        for issue in issues.issues {
-            if !issue.open {
-                across.closed += 1;
-                continue;
-            }
-            across.rows.push(AcrossRow {
-                root: root.clone(),
-                number: issue.number,
-                title: issue.title,
-                labels: issue.labels,
-                reference: issue.link.map(|link| link.reference),
-                updated: issue.updated,
-            });
-        }
-    }
-    across
-        .rows
-        .sort_by_key(|row| std::cmp::Reverse(row.updated));
-    across.left_out = across.rows.len().saturating_sub(cap);
-    across.rows.truncate(cap);
-    across
-}
-
 /// Whether `issue` is found by the search `query`. A query starting with `#`
 /// is a forge reference and matches by its start, so `#1` finds `#12` while
 /// typing; anything else is looked for in the title, case aside.

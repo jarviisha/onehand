@@ -35,7 +35,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   words keep clear of it.
 - **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's first step);
   `menu_refused` can. `row_menu_items` rows and the Issues menus say theirs on hover.
-- **A cut name is not said whole everywhere.** The rail, project pages, the overview, dock tabs,
+- **A cut name is not said whole everywhere.** The rail, project pages, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
   tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a
   session's in the pane header and a page title do not yet.
@@ -62,8 +62,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A waiting line that showed and then left the screen with its view shows at once** if that view
   comes back still waiting: a line that stands still draws no frames, so nothing tells a place gone
   from one waiting quietly.
-- **Of the waiting lines that do wait, only some keep their place.** The Issues page's and
-  Overview's issues, status words beside rows, menu and box notes, the workflows' foot and a
+- **Of the waiting lines that do wait, only some keep their place.** The Issues page's
+  issues, status words beside rows, menu and box notes, the workflows' foot and a
   host's folders take no place until shown, so what stands under them moves.
 - **A few waiting lines share their key between windows** (a document index, the host folder
   list): two windows on one project can restart or borrow each other's wait. A composer popup

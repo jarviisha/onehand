@@ -109,7 +109,7 @@ impl Shell {
     }
 
     /// Select a root and show its page, its sessions left open: what a
-    /// press on the project itself asks for, from the rail or the overview.
+    /// press on the project itself asks for, from the rail.
     pub fn show_project_page(&mut self, idx: usize, window: &mut Window, cx: &mut Context<Self>) {
         let fx = self.window.workspace.show_project_page(idx);
         self.carry_workspace(fx, window, cx);
@@ -139,7 +139,7 @@ impl Shell {
     /// processes at boot.
     pub(super) fn show_active_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.arrive_at_active_root(window, cx);
-        // Leaving the workspace page brings back the Workbench it put away.
+        // Leaving a page brings back the Workbench it put away.
         // After the arrival, not before: until the pane has left the page the
         // Workbench refuses to open, and the request would be spent on nothing.
         // The terminal needs nothing here, since the arrival's handover
@@ -616,57 +616,5 @@ impl Shell {
         self.window.workspace.roots[self.root_index(root)?]
             .check
             .clone()
-    }
-}
-
-impl Shell {
-    /// Answer what the workspace page asked for.
-    pub(crate) fn on_workspace_page(
-        &mut self,
-        event: &crate::workspace_page::WorkspacePageEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        use crate::workspace_page::WorkspacePageEvent as E;
-        match event {
-            E::OpenIssue { root, number } => self.open_issue(root, *number, window, cx),
-            E::ShowSession { uid, window: at } => self.show_session_in(*uid, *at, window, cx),
-            E::ShowProject(host, root) => {
-                let at = self
-                    .window
-                    .workspace
-                    .roots
-                    .iter()
-                    .position(|r| r.on_host() == host.as_ref() && &r.path == root);
-                if let Some(idx) = at {
-                    self.show_project_page(idx, window, cx);
-                }
-            }
-            // Its project made the active one first, since a session
-            // is minted on that, but not shown: showing it would
-            // connect the session it was last on, which nobody asked
-            // for. The new session's own arrival shows the project.
-            // One that ran in a folder no row of its project is resumes
-            // where it ran, by its id, which refuses a folder that is gone:
-            // in the project's folder its agent would load the wrong place.
-            E::ResumeIn {
-                root,
-                ran_in,
-                session,
-                ..
-            } if ran_in != root => self.open_conversation(session, window, cx),
-            E::ResumeIn {
-                root,
-                agent,
-                archive,
-                ..
-            } => {
-                if let Some(idx) = self.root_index(root) {
-                    let agent = super::sessions::agent_index(Some(agent.clone()), cx);
-                    let _ = self.spawn_session(agent, Some(archive.clone()), Some(idx), window, cx);
-                }
-            }
-        }
-        cx.notify();
     }
 }

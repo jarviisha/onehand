@@ -54,7 +54,6 @@ impl Shell {
         }
         use crate::chat::pane::PageKind;
         match self.settings_from.take() {
-            Some(PageKind::Workspace) => self.show_workspace(window, cx),
             Some(PageKind::Tasks) => self.show_tasks(None, window, cx),
             Some(PageKind::Board) => match self.board_page.read(cx).project().cloned() {
                 Some(project) => self.show_board(project, window, cx),

@@ -34,8 +34,6 @@ impl Shell {
 
         self.workbench.update(cx, |panel, cx| panel.rescan(cx));
         self.tell_issues_page(&onehand_workbench::Request::Rescan, cx);
-        // A run leaving a note or a sync landing changes the issue files too.
-        self.issues_written(cx);
     }
 
     /// Refresh `git status` for every root, off the UI loop: which roots, and
@@ -99,25 +97,19 @@ impl Shell {
         self.tell_workbench_git(cx);
         // The project page's worktrees, which git lists, with it.
         self.chat.update(cx, |pane, cx| pane.reread_worktrees(cx));
-        // The workspace page's project tiles name each branch.
         if self.page_shown(cx) {
             let local = self.local_page_projects();
             let named = local
                 .iter()
                 .map(|p| (p.root.clone(), SharedString::from(p.label.to_string())))
                 .collect();
-            // The Tasks page's or the workspace page's projects, while it is
-            // the page: a filter left on another page waits for its next
-            // showing, which checks it then.
+            // The Tasks page's projects, while it is the page: a filter left
+            // on it waits for its next showing, which checks it then.
             if self.tasks_shown(cx) {
                 self.tasks_page
                     .update(cx, |page, cx| page.set_projects(local, cx));
-            } else if self.workspace_shown(cx) {
-                let projects = self.page_projects();
-                self.workspace_page
-                    .update(cx, |page, cx| page.set_projects(projects, cx));
             }
-            // The Schedules page's list and filter, likewise.
+            // The Schedules page's list and filter, whichever page shows.
             self.schedules_page
                 .update(cx, |page, cx| page.set_projects(named, None, cx));
         }
