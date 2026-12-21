@@ -2,8 +2,8 @@
 
 use crate::layout::{AROUND, SECTION_SIDES, page_at_least, titled};
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Rems, Styled as _,
-    div, rems,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Rems,
+    Styled as _, div, rems,
 };
 use onehand_ui::{Layout as _, MarkdownStyle, markdown, meta_line};
 
@@ -38,13 +38,9 @@ const SAMPLES: &[(&str, &str)] = &[
     ),
 ];
 
-/// The chat's setting: tables that scroll sideways, cells a step tighter.
-fn chat() -> MarkdownStyle {
-    let mut table = gpui::StyleRefinement::default();
-    table.overflow.x = Some(gpui::Overflow::Scroll);
-    MarkdownStyle::default()
-        .table_cell(gpui::StyleRefinement::default().py_1p5().px_3())
-        .table(table)
+/// The chat's setting: a document's, a table's cells a step tighter.
+fn chat(rem: Pixels) -> MarkdownStyle {
+    MarkdownStyle::document(rem).table_cell(gpui::StyleRefinement::default().py_1p5().px_3())
 }
 
 /// What stands under a table: how many rows it hands on.
@@ -72,16 +68,18 @@ pub(crate) fn titles() -> impl Iterator<Item = &'static str> {
         .chain(["Tables, as the chat sets them"])
 }
 
-/// Each sample in the default setting, then the tables in the chat's.
-pub(crate) fn prose(cx: &App) -> AnyElement {
+/// Each sample as a document is set, an issue's text and a Markdown file's,
+/// then the tables in the chat's setting. `rem` is the one the page is drawn
+/// at, its zoom counted in, which the headings are stepped from.
+pub(crate) fn prose(rem: Pixels, cx: &App) -> AnyElement {
     let mut sections: Vec<AnyElement> = SAMPLES
         .iter()
         .enumerate()
         .map(|(id, (title, text))| {
             titled(
                 title,
-                "In the default setting",
-                sample(id, text, MarkdownStyle::default()),
+                "As an issue and a Markdown file are set",
+                sample(id, text, MarkdownStyle::document(rem)),
                 cx,
             )
         })
@@ -89,8 +87,8 @@ pub(crate) fn prose(cx: &App) -> AnyElement {
     let (_, tables) = SAMPLES[SAMPLES.len() - 1];
     sections.push(titled(
         "Tables, as the chat sets them",
-        "Scrolled sideways, cells a step tighter",
-        sample(SAMPLES.len(), tables, chat()),
+        "Cells a step tighter",
+        sample(SAMPLES.len(), tables, chat(rem)),
         cx,
     ));
     page_at_least(

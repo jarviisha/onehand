@@ -266,3 +266,28 @@ fn a_markdown_sample_stays_inside_its_section(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// Headings grow with the page's zoom as the words under them do: their
+/// sample is half as tall again at 150%.
+#[gpui::test]
+fn markdown_headings_follow_the_zoom(cx: &mut TestAppContext) {
+    let (storybook, cx) = shown(View::Prose, Part::NamedRow, 1600., 3000., cx);
+    let headings = crate::prose::titles()
+        .position(|title| title == "Headings")
+        .expect("no headings sample");
+    let [whole, zoomed] = crate::matrix::ZOOMS.map(|zoom| {
+        storybook.update(cx, |storybook, cx| {
+            let mut focus = storybook.focus();
+            focus.zoom = Some(zoom);
+            storybook.set_focus(focus, cx);
+        });
+        cx.run_until_parked();
+        let sample = bounds(cx, format!("prose-{headings}")).expect("no sample");
+        sample.size.height
+    });
+    let grown = zoomed / whole;
+    assert!(
+        (grown - 1.5).abs() < 0.02,
+        "the headings grew {grown} times"
+    );
+}
