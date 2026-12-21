@@ -121,7 +121,12 @@ pub(crate) fn row(
         },
         Part::TreeRow => match case {
             Case::Plain | Case::Picked => tree_row(key.clone(), 0, picked, cx)
-                .child(cut_name(format!("{key}-name"), title).flex_1())
+                .child({
+                    let marked = format!("{key}-name");
+                    cut_name(marked.clone(), title)
+                        .debug_selector(move || marked)
+                        .flex_1()
+                })
                 .into_any_element(),
             Case::Closes => {
                 let group = SharedString::from(format!("{key}-group"));

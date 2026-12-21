@@ -8,6 +8,7 @@
 #   make dev                 # a debug build beside the app in use, on ~/onehand-dev
 #   make showcase            # the app as it is, on scratch projects and the Mock UI agent
 #   make storybook           # onehand_ui's parts side by side and under strain
+#   make storybook-watch     # the same, rebuilt and reopened where it was on each save
 
 CARGO ?= cargo
 ROOT  ?=
@@ -47,7 +48,7 @@ OURS := -p onehand -p onehand-core -p onehand-workbench -p onehand-ui \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help run dev showcase storybook release-run build release check test fmt fmt-check clippy lint smoke desktop clean
+.PHONY: help run dev showcase storybook storybook-watch release-run build release check test fmt fmt-check clippy lint smoke desktop clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -67,8 +68,18 @@ dev: ## Run a debug build beside the app in use, on a data root of its own (DEV_
 showcase: ## The app as it is, on scratch projects and the Mock UI agent (SHOWCASE_HOME)
 	./scripts/showcase.sh
 
-storybook: ## onehand_ui's parts side by side and under strain, in a window of their own
-	$(CARGO) run -p onehand-storybook --example storybook
+# Where the storybook opens, over where the last run was: VIEW, PART, MODE,
+# WIDTH, ZOOM, CASE, OUTLINES (a wrong value prints the choices).
+STORYBOOK_AT = view=$(VIEW) part=$(PART) mode=$(MODE) width=$(WIDTH) zoom=$(ZOOM) case=$(CASE) outlines=$(OUTLINES)
+
+storybook: ## onehand_ui's parts side by side and under strain (VIEW= PART= MODE= WIDTH= ZOOM= CASE= OUTLINES=)
+	$(CARGO) run -p onehand-storybook --example storybook -- $(STORYBOOK_AT)
+
+# It takes no place: each rebuild opens where the last run was left, which a
+# place on the command line would undo. `make storybook VIEW=..` sets one first.
+storybook-watch: ## The storybook, rebuilt and reopened where it was on each save (needs watchexec)
+	@command -v watchexec >/dev/null || { echo "storybook-watch needs watchexec: pacman -S watchexec, or cargo install watchexec-cli"; exit 1; }
+	watchexec --restart --exts rs --watch crates/ui --watch crates/storybook -- $(CARGO) run -p onehand-storybook --example storybook
 
 release-run: ## Run the release build
 	$(CARGO) run --release --bin onehand -- $(ROOT)

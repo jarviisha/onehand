@@ -235,3 +235,34 @@ fn a_tree_rows_close_stands_at_its_end(cx: &mut TestAppContext) {
         sample.right()
     );
 }
+
+/// Each Markdown sample stands inside its section, at both zooms and in the
+/// narrowest window: a page only as wide as the sample leaves no room for the
+/// section's edge and inset, and the sample runs out over the edge.
+#[gpui::test]
+fn a_markdown_sample_stays_inside_its_section(cx: &mut TestAppContext) {
+    let (storybook, cx) = shown(View::Prose, Part::NamedRow, 1600., 3000., cx);
+    for width in [1600., 720.] {
+        cx.simulate_resize(size(px(width), px(3000.)));
+        for zoom in crate::matrix::ZOOMS {
+            storybook.update(cx, |storybook, cx| {
+                let mut focus = storybook.focus();
+                focus.zoom = Some(zoom);
+                storybook.set_focus(focus, cx);
+            });
+            cx.run_until_parked();
+            for (id, title) in crate::prose::titles().enumerate() {
+                let room = bounds(cx, format!("section-{title}"))
+                    .unwrap_or_else(|| panic!("no section {title}"));
+                let sample = bounds(cx, format!("prose-{id}"))
+                    .unwrap_or_else(|| panic!("no sample of {title}"));
+                assert!(
+                    sample.right() <= room.right() + SLACK,
+                    "{title} at {zoom}% in {width}: runs to {:?}, its section's room ends at {:?}",
+                    sample.right(),
+                    room.right()
+                );
+            }
+        }
+    }
+}

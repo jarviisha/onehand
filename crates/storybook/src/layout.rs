@@ -65,6 +65,10 @@ pub(crate) fn page(
 /// wide to stay.
 pub(crate) const AROUND: Rems = gpui::rems(6.75);
 
+/// What a section's edge and inset add to the sides of its body, so a page as
+/// wide as one sample can be told to hold the section around it too.
+pub(crate) const SECTION_SIDES: Rems = gpui::rems(2.125);
+
 /// A [`page`] that stays at least `least` wide, for a page holding a sample
 /// of a set width wider than the narrowest window's room: the page widens
 /// to hold it and the scroll around it reaches it, where a sample that only
@@ -108,22 +112,23 @@ pub(crate) fn page_at_least(
 /// The edge takes the ink a page's box takes: the plain border is too near
 /// the page's fill in dark to show.
 pub(crate) fn section(name: &str, role: &str, body: impl IntoElement, cx: &App) -> AnyElement {
-    boxed(label(name, cx), role, body, cx)
+    boxed(name, label(name, cx), role, body, cx)
 }
 
 /// A section of the storybook's own, named in words rather than for a
 /// builder: a set of builders side by side, or a screen put together.
 pub(crate) fn titled(title: &str, about: &str, body: impl IntoElement, cx: &App) -> AnyElement {
-    let title = div()
+    let drawn = div()
         .font_semibold()
         .child(SharedString::from(title.to_string()))
         .into_any_element();
-    boxed(title, about, body, cx)
+    boxed(title, drawn, about, body, cx)
 }
 
 /// A section's edge, its head on the storybook's fill, its body on the
-/// page's.
-fn boxed(name: AnyElement, about: &str, body: impl IntoElement, cx: &App) -> AnyElement {
+/// page's: the room its samples have, marked for a test as `section-{key}`.
+fn boxed(key: &str, name: AnyElement, about: &str, body: impl IntoElement, cx: &App) -> AnyElement {
+    let marked = format!("section-{key}");
     let radius = cx.palette().radius_lg;
     div()
         .v_flex()
@@ -147,7 +152,11 @@ fn boxed(name: AnyElement, about: &str, body: impl IntoElement, cx: &App) -> Any
                         .child(meta_line(about.to_string(), cx)),
                 ),
         )
-        .child(div().p_4().child(body))
+        .child(
+            div()
+                .p_4()
+                .child(div().debug_selector(move || marked).child(body)),
+        )
         .into_any_element()
 }
 

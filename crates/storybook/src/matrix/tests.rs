@@ -1,7 +1,7 @@
 use super::{Band, Column, Focus, applies};
 use crate::frame::Part;
 use crate::frame::View;
-use crate::sample::{NARROW, WIDE};
+use crate::sample::{BOARD_COLUMN, NARROW, WIDE};
 use crate::tests::{bounds, shown, wheel};
 use gpui::{Pixels, TestAppContext, px};
 use onehand_ui::tokens::SCROLLBAR_W;
@@ -44,9 +44,11 @@ fn applies_only_where_the_part_takes_actions() {
 fn each_part_is_strained_at_the_widths_its_place_in_the_app_takes() {
     use crate::sample::{DOCK_NARROWEST, DOCK_WIDE, PAGE_NARROWEST};
     use onehand_ui::tokens::PAGE_WIDE;
-    for part in ROWS {
+    for part in [Part::FoldRow, Part::PickRow, Part::TreeRow] {
         assert_eq!(super::widths(part), (WIDE, NARROW), "{part:?}");
     }
+    assert_eq!(super::widths(Part::NamedRow), (WIDE, BOARD_COLUMN));
+    assert_eq!(super::widths(Part::LeadRow), (WIDE, DOCK_NARROWEST));
     assert_eq!(super::widths(Part::PageHead), (PAGE_WIDE, PAGE_NARROWEST));
     assert_eq!(super::widths(Part::TabChip), (DOCK_WIDE, DOCK_NARROWEST));
 }
@@ -57,7 +59,7 @@ fn each_part_is_strained_at_the_widths_its_place_in_the_app_takes() {
 fn a_cell_keeps_its_width_under_zoom(cx: &mut TestAppContext) {
     let (_, cx) = shown(View::Matrix, Part::NamedRow, 1280., 800., cx);
     let rem = cx.update(|window, _| window.rem_size());
-    for (band, expected) in [("narrow", rem * NARROW.0), ("wide", rem * WIDE.0)] {
+    for (band, expected) in [("narrow", rem * BOARD_COLUMN.0), ("wide", rem * WIDE.0)] {
         for zoom in [100, 150] {
             let cell = format!("cell-named_row-Unbroken-{band}-{zoom}");
             let drawn = bounds(cx, cell.clone())
@@ -203,4 +205,88 @@ fn the_bar_stays_while_the_grid_scrolls(cx: &mut TestAppContext) {
         (moved - bar).abs() <= SLACK,
         "the bar moved from {bar:?} to {moved:?}"
     );
+}
+
+/// What marks a part's pieces in its cell, after the cell's key, or after
+/// the key and the part's name for a row: the marks the builders give their
+/// pieces, and the storybook's own on a tree row's name and an issue's tabs,
+/// whose builders give none.
+const MARKS: [&str; 12] = [
+    "",
+    "-title",
+    "-line-0",
+    "-slot",
+    "-answer-0",
+    "-meta",
+    "-part-0",
+    "-detail",
+    "-name",
+    "-tab-0",
+    "-tab-1",
+    "-tab-2",
+];
+
+/// A page's head marks its pieces by the same names wherever it stands, so
+/// these are read with the grid narrowed to one cell.
+const PAGE_HEAD_MARKS: [&str; 3] = ["page-head", "page-head-title", "page-head-actions"];
+
+/// Every piece of every part, in every case, width and zoom, stays inside its
+/// cell: a cell cuts what runs past it, which hides an overflow from the eye
+/// as often as it shows it.
+#[gpui::test]
+fn every_piece_stays_inside_its_cell(cx: &mut TestAppContext) {
+    let (storybook, cx) = shown(View::Matrix, Part::NamedRow, 2000., 1000., cx);
+    let mut out = Vec::new();
+    for part in Part::ALL {
+        for column in Column::ALL.into_iter().filter(|c| applies(part, *c)) {
+            // An issue's tabs are named by onehand, in a word each, never by
+            // a person: a long name is a case the app never draws there.
+            if part == Part::TabChip && matches!(column, Column::Words | Column::Unbroken) {
+                continue;
+            }
+            for band in [Band::Wide, Band::Narrow] {
+                for zoom in [100, 150] {
+                    let focus = Focus {
+                        band: Some(band),
+                        zoom: Some(zoom),
+                        case: Some(column),
+                    };
+                    storybook.update(cx, |storybook, cx| {
+                        storybook.show(View::Matrix, part, cx);
+                        storybook.set_focus(focus, cx);
+                    });
+                    cx.run_until_parked();
+                    let key = format!("cell-{}-{column:?}-{}-{zoom}", part.label(), band.key());
+                    let cell = bounds(cx, key.clone()).unwrap_or_else(|| panic!("no {key}"));
+                    let marks = MARKS
+                        .iter()
+                        .flat_map(|mark| {
+                            [
+                                format!("{key}{mark}"),
+                                format!("{key}-{}{mark}", part.label()),
+                            ]
+                        })
+                        .filter(|mark| mark != &key)
+                        .chain(PAGE_HEAD_MARKS.iter().map(|mark| mark.to_string()));
+                    let mut read = 0;
+                    for mark in marks {
+                        let Some(piece) = bounds(cx, mark.clone()) else {
+                            continue;
+                        };
+                        read += 1;
+                        if piece.origin.x < cell.origin.x - SLACK
+                            || piece.right() > cell.right() + SLACK
+                        {
+                            out.push(mark);
+                        }
+                    }
+                    assert!(
+                        read > 0,
+                        "{key}: no piece of it is marked, so nothing is read"
+                    );
+                }
+            }
+        }
+    }
+    assert!(out.is_empty(), "these leave their cell: {out:#?}");
 }
