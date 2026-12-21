@@ -146,6 +146,8 @@ fn past_an_edge(list: &gpui::ListState, event: &gpui::ScrollWheelEvent, line: Pi
 /// A document drawn from `doc`.
 #[derive(IntoElement)]
 pub(crate) struct View {
+    /// What its tables' scrolls are kept under, apart from another view's.
+    id: gpui::ElementId,
     doc: Arc<Doc>,
     error: Option<String>,
     style: MarkdownStyle,
@@ -163,6 +165,7 @@ pub(crate) struct View {
 impl View {
     pub(crate) fn new(doc: Arc<Doc>, error: Option<String>) -> Self {
         Self {
+            id: "prose".into(),
             doc,
             error,
             style: MarkdownStyle::default(),
@@ -174,6 +177,12 @@ impl View {
             scroll: None,
             participant: None,
         }
+    }
+
+    /// Keyed as `prose`'s, so two views in one window keep their state apart.
+    pub(crate) fn keyed(mut self, prose: &gpui::Entity<super::state::Prose>) -> Self {
+        self.id = ("prose", prose.entity_id()).into();
+        self
     }
 
     pub(crate) fn code_actions(mut self, actions: CodeActions) -> Self {
@@ -574,7 +583,7 @@ impl RenderOnce for View {
         let body = text.font_size.to_pixels(rem);
         let mut inline_code = self.style.inline_code;
         inline_code.background_color = inline_code.background_color.or(Some(palette.accent));
-        let mut outer = div().relative().text_color(palette.foreground);
+        let mut outer = div().id(self.id).relative().text_color(palette.foreground);
         if self.scroll.is_some() {
             outer = outer.size_full();
         }

@@ -177,7 +177,8 @@ fn a_wide_tables_last_column_is_reached(cx: &mut TestAppContext) {
             // Whether a press anywhere on the table finds the link.
             let found = |vcx: &mut gpui::VisualTestContext| {
                 *opened.lock().unwrap() = 0;
-                for y in (4..table.size.height.as_f32() as usize).step_by(8) {
+                // Clear of the bar under the last row, which a press moves.
+                for y in (4..table.size.height.as_f32() as usize - 24).step_by(8) {
                     for x in (4..356).step_by(8) {
                         let at = table.origin + point(px(x as f32), px(y as f32));
                         vcx.simulate_click(at, Modifiers::none());
@@ -201,6 +202,144 @@ fn a_wide_tables_last_column_is_reached(cx: &mut TestAppContext) {
             assert!(found(vcx), "the last column is out of reach at {rem:?}");
         }
     }
+}
+
+/// The bar under a table wider than its box, its thumb dragged to the end,
+/// brings the last column in.
+#[gpui::test]
+fn a_wide_table_has_a_bar_to_drag(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point};
+    use std::sync::Mutex;
+    cx.update(crate::init);
+    let words = "a cell of many words in a row";
+    let wide = format!(
+        "| a | b | c | d |\n|---|---|---|---|\n| {words} | {words} | {words} | [go](https://go) |\n"
+    );
+    let opened = Arc::new(Mutex::new(0));
+    let landed = Landed::default();
+    let (_, vcx) = cx.add_window_view({
+        let (opened, landed) = (opened.clone(), landed.clone());
+        let text = &*Box::leak(wide.into_boxed_str());
+        move |_, _| Linked {
+            text,
+            style: MarkdownStyle::document(px(16.)),
+            rem: px(16.),
+            on_link: Arc::new(move |_, _, _, _| *opened.lock().unwrap() += 1),
+            landed,
+        }
+    });
+    vcx.run_until_parked();
+    let table = landed.get().unwrap();
+    let none = Modifiers::none();
+    let pressed = |vcx: &mut gpui::VisualTestContext| {
+        *opened.lock().unwrap() = 0;
+        for x in (4..356).step_by(8) {
+            for y in (4..table.size.height.as_f32() as usize - 24).step_by(8) {
+                vcx.simulate_click(table.origin + point(px(x as f32), px(y as f32)), none);
+            }
+        }
+        *opened.lock().unwrap() > 0
+    };
+    assert!(!pressed(vcx), "the table fits, so this tests nothing");
+    let on = |x: f32| table.bottom_left() + point(px(x), px(-7.));
+    // The bar comes in under the pointer.
+    vcx.simulate_mouse_move(on(20.), None, none);
+    vcx.run_until_parked();
+    vcx.simulate_mouse_down(on(20.), MouseButton::Left, none);
+    vcx.simulate_mouse_move(on(200.), MouseButton::Left, none);
+    vcx.simulate_mouse_move(on(358.), MouseButton::Left, none);
+    vcx.simulate_mouse_up(on(358.), MouseButton::Left, none);
+    vcx.run_until_parked();
+    assert!(pressed(vcx), "the bar did not bring the last column in");
+}
+
+/// A table past its box whose last row is one line holding a link, twice.
+struct Two {
+    text: &'static str,
+    opened: Arc<std::sync::Mutex<Vec<&'static str>>>,
+    landed: [Landed; 2],
+}
+
+impl Render for Two {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        div()
+            .w(px(360.))
+            .children(["first", "second"].into_iter().enumerate().map(|(ix, id)| {
+                let (opened, landed) = (self.opened.clone(), self.landed[ix].clone());
+                let mut view =
+                    crate::markdown(id, self.text).style(MarkdownStyle::document(px(16.)));
+                view.on_link = Some(Arc::new(move |_, _, _, _| opened.lock().unwrap().push(id)));
+                div()
+                    .on_landed(move |bounds, _, _| landed.set(Some(bounds)))
+                    .child(view)
+            }))
+    }
+}
+
+/// Two views holding the same table scroll apart: a wheel over one leaves
+/// the other's last column out of sight. And a press the bar takes, on its
+/// track or its thumb, opens no link under its release.
+#[gpui::test]
+fn a_tables_bar_is_its_own_and_opens_no_link(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollWheelEvent, point};
+    cx.update(crate::init);
+    let opened = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let landed = [Landed::default(), Landed::default()];
+    let (_, vcx) = cx.add_window_view({
+        let (opened, landed) = (opened.clone(), landed.clone());
+        move |_, _| Two {
+            text: "| a | b | c | d |\n|---|---|---|---|\n| a cell of many words in a row | a cell of many words in a row | a cell of many words in a row | d |\n| [a link of words](https://go) | b | c | [end](https://end) |\n",
+            opened,
+            landed,
+        }
+    });
+    vcx.run_until_parked();
+    let [first, second] = landed.map(|landed| landed.get().unwrap());
+    let none = Modifiers::none();
+    let taken = |opened: &std::sync::Mutex<Vec<_>>| std::mem::take(&mut *opened.lock().unwrap());
+    // The last row's words, clear of the bar's strip and under it.
+    let words = |at: Bounds<Pixels>, x: f32| at.bottom_left() + point(px(x), px(-22.));
+    let strip = |at: Bounds<Pixels>, x: f32| at.bottom_left() + point(px(x), px(-12.));
+    vcx.simulate_click(words(first, 30.), none);
+    assert_eq!(
+        taken(&opened),
+        ["first"],
+        "the link is not where it is pressed"
+    );
+
+    // On the track, past the thumb; then the thumb, let go over the link.
+    vcx.simulate_mouse_move(strip(first, 340.), None, none);
+    vcx.run_until_parked();
+    vcx.simulate_click(strip(first, 340.), none);
+    vcx.run_until_parked();
+    vcx.simulate_mouse_down(strip(first, 320.), MouseButton::Left, none);
+    vcx.simulate_mouse_move(strip(first, 30.), MouseButton::Left, none);
+    vcx.run_until_parked();
+    vcx.simulate_mouse_move(words(first, 30.), MouseButton::Left, none);
+    vcx.run_until_parked();
+    vcx.simulate_mouse_up(words(first, 30.), MouseButton::Left, none);
+    vcx.run_until_parked();
+    assert!(taken(&opened).is_empty(), "the bar's release opened a link");
+    vcx.simulate_click(words(first, 30.), none);
+    assert_eq!(
+        taken(&opened),
+        ["first"],
+        "the bar kept a release not its own"
+    );
+
+    vcx.simulate_event(ScrollWheelEvent {
+        position: first.center(),
+        delta: ScrollDelta::Pixels(point(px(-2000.), px(0.))),
+        ..Default::default()
+    });
+    vcx.run_until_parked();
+    vcx.simulate_click(words(second, 30.), none);
+    assert_eq!(
+        taken(&opened),
+        ["second"],
+        "one view's wheel moved the other"
+    );
 }
 
 /// A column as wide as its words keeps them on one line at 150% as at 100%:
