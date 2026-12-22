@@ -44,6 +44,9 @@ pub(crate) type Whole = Rc<dyn Fn() -> String>;
 /// words fill, and the words a selection covers in it, in paint order.
 struct Registration {
     alive: AnyWeakEntity,
+    /// The gpui view it was painted in: a cached panel draws again only
+    /// when it is told itself, not when its text is.
+    holder: EntityId,
     hitbox: Hitbox,
     bounds: Bounds<Pixels>,
     origin: Point<Pixels>,
@@ -314,10 +317,14 @@ impl Selection {
                 .any(|end| end.view == view)
     }
 
-    /// The views drawn now, to be drawn again: one not drawn paints afresh
-    /// when it is.
-    fn views_to_draw(&self) -> Vec<EntityId> {
-        self.drawn.iter().copied().collect()
+    /// The views drawn now and what holds them, to be drawn again: one not
+    /// drawn paints afresh when it is.
+    fn views_to_draw(&self) -> HashSet<EntityId> {
+        self.drawn
+            .iter()
+            .flat_map(|id| [Some(*id), self.views.get(id).map(|view| view.holder)])
+            .flatten()
+            .collect()
     }
 }
 
@@ -483,8 +490,10 @@ pub(crate) fn hold_off(window: &Window, cx: &mut App) {
     with(window, cx, |selection| selection.held_off = true);
 }
 
-/// The text selected in `window`: each view's words in paint order, views
-/// with nothing but blanks left out, one line between views.
+/// The text selected in `window`: the words of each view from one end to
+/// the other in paint order, views with nothing but blanks left out, one
+/// line between views. A view past the ends may still hold what it copied
+/// when a drag last reached it, scrolled away before it painted again.
 pub(crate) fn selected_text(window: &Window, cx: &App) -> String {
     read(window, cx, |selection| {
         if let Some(all) = selection.all {
@@ -493,12 +502,13 @@ pub(crate) fn selected_text(window: &Window, cx: &App) -> String {
                 .map(|view| (view.whole)())
                 .unwrap_or_default();
         }
-        if selection.spans().is_none() {
+        let Some([(_, first, _), (_, last, _)]) = selection.ordered() else {
             return String::new();
-        }
+        };
         let mut views: Vec<(EntityId, &Registration)> = selection
             .views
             .keys()
+            .filter(|id| (first..=last).contains(&selection.order_of(id)))
             .filter_map(|id| Some((*id, selection.live(id)?)))
             .collect();
         views.sort_by_key(|(id, _)| selection.order_of(id));
@@ -596,7 +606,8 @@ impl Element for Layer {
                 let drawn = with(window, cx, |selection| {
                     selection.held_off = false;
                     let had = selection.clear();
-                    let drawn = std::mem::take(&mut selection.drawn);
+                    let drawn = selection.views_to_draw();
+                    selection.drawn.clear();
                     had.then_some(drawn)
                 });
                 for view in drawn.into_iter().flatten() {
@@ -855,6 +866,7 @@ impl<E: Element> Element for Participant<E> {
         cx: &mut App,
     ) {
         let (view, scrolled) = (self.view, self.scrolled);
+        let holder = window.current_view();
         // Its place in the order is taken before its words paint, so they
         // read it.
         let ended = with(window, cx, |selection| {
@@ -881,6 +893,7 @@ impl<E: Element> Element for Participant<E> {
                 view,
                 Registration {
                     alive: self.alive.clone(),
+                    holder,
                     hitbox: hitbox.clone(),
                     bounds,
                     origin: bounds.origin + scrolled,
