@@ -201,25 +201,71 @@ fn a_long_box_title_gives_way_before_its_control(cx: &mut TestAppContext) {
     }
 }
 
-struct Unboxed(gpui::FocusHandle);
+/// A list of two rows and every line it can say, at a `rem` of its own.
+struct Aligned {
+    focus: gpui::FocusHandle,
+    scroll: gpui::ScrollHandle,
+    rem: f32,
+    unboxed: bool,
+    scrolls: bool,
+}
 
-impl Render for Unboxed {
+impl Render for Aligned {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        window.set_rem_size(px(16.));
-        let row = crate::lead_row("row", &self.0, "one").into_any_element();
+        window.set_rem_size(px(self.rem));
+        let rows = ["one", "two"].map(|name| {
+            crate::lead_row(format!("row-{name}"), &self.focus, name).into_any_element()
+        });
+        let mut list = list_box("Things")
+            .failed("The things could not be read")
+            .rows(rows)
+            .cut(Cut::more(3))
+            .note("1 older thing was removed");
+        if self.unboxed {
+            list = list.unboxed();
+        }
+        if self.scrolls {
+            list = list.scrolls(1, &self.scroll);
+        }
         div()
+            .debug_selector(|| "around".into())
             .w(rems(30.))
-            .child(list_box("Things").rows([row]).unboxed())
+            .child(list)
     }
 }
 
-/// With no edge round them, the title starts where the rows' words do.
+/// Title, rows' words and lines start on one edge, boxed or not, scrolling
+/// or not, at every zoom; and no row leaves what holds the list.
 #[gpui::test]
-fn an_unboxed_title_stands_on_its_rows_text_axis(cx: &mut TestAppContext) {
+fn a_list_and_its_title_stand_on_one_text_axis(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let (_, cx) = cx.add_window_view(|_, cx| Unboxed(cx.focus_handle()));
-    cx.run_until_parked();
-    let title = cx.debug_bounds("card-title").expect("title");
-    let words = cx.debug_bounds("row-title").expect("the row's words");
-    assert_eq!(title.left(), words.left());
+    for rem in [16., 17.6, 20., 24.] {
+        for (unboxed, scrolls) in [(false, false), (false, true), (true, false), (true, true)] {
+            let (_, cx) = cx.add_window_view(|_, cx| Aligned {
+                focus: cx.focus_handle(),
+                scroll: gpui::ScrollHandle::new(),
+                rem,
+                unboxed,
+                scrolls,
+            });
+            cx.run_until_parked();
+            let at = format!("rem {rem}, unboxed {unboxed}, scrolls {scrolls}");
+            let mut part = |sel: &'static str| cx.debug_bounds(sel).expect(sel);
+            let title = part("card-title").left();
+            for sel in [
+                "row-one-title",
+                "Things-failed",
+                "Things-cut",
+                "Things-note",
+            ] {
+                let off = (part(sel).left() - title).abs();
+                assert!(off < px(1.), "{at}: {sel} stands {off:?} off the title");
+            }
+            let (around, row) = (part("around"), part("row-one"));
+            assert!(
+                row.left() >= around.left() && row.right() <= around.right(),
+                "{at}: {row:?} leaves {around:?}"
+            );
+        }
+    }
 }

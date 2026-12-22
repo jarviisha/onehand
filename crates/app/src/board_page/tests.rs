@@ -278,6 +278,12 @@ mod strain {
                     bounds(cx, "board-column-backlog-box"),
                     &format!("a long issue title at {w:?}, zoomed {steps}"),
                 );
+                let off = bounds(cx, "board-issue-1-title").left()
+                    - bounds(cx, "board-column-backlog-title").left();
+                assert!(
+                    off.abs() < gpui::px(1.),
+                    "zoomed {steps}: the issue's words stand {off:?} off the column's name"
+                );
             }
         }
     }

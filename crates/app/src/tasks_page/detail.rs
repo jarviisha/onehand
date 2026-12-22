@@ -299,7 +299,7 @@ pub(super) fn task_detail(
     );
     if !earlier.is_empty() {
         let now = now_secs();
-        let mut section = page_card("Earlier runs", Some(earlier.len()), None, cx);
+        let mut runs = div().v_flex().gap_2();
         for (n, run) in earlier.iter().enumerate().rev().take(EARLIER_SHOWN) {
             let open = detail.earlier_open.contains(&run.id);
             let ended = match &run.outcome {
@@ -313,7 +313,7 @@ pub(super) fn task_detail(
             let id = run.id.clone();
             let name = format!("task-earlier-{}", run.id);
             let focus = detail.fold_focus(&name, cx);
-            section = section.child(
+            runs = runs.child(
                 onehand_ui::fold_row(name, &focus, run.label(n + 1))
                     .detail(ended)
                     .time(at)
@@ -325,7 +325,7 @@ pub(super) fn task_detail(
                     ),
             );
             if open {
-                section = section.child(
+                runs = runs.child(
                     div()
                         .v_flex()
                         .gap_2()
@@ -335,10 +335,12 @@ pub(super) fn task_detail(
             }
         }
         let hidden = earlier.len().saturating_sub(EARLIER_SHOWN);
-        section = section.children(onehand_ui::cut_line(
-            &onehand_ui::Cut::earlier(hidden).of(onehand_ui::Noun::new("run", "runs")),
-            cx,
-        ));
+        let section = page_card("Earlier runs", Some(earlier.len()), None, cx)
+            .child(onehand_ui::under_title(runs))
+            .children(onehand_ui::cut_line(
+                &onehand_ui::Cut::earlier(hidden).of(onehand_ui::Noun::new("run", "runs")),
+                cx,
+            ));
         out.push(section.into_any_element());
     }
     out
