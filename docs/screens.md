@@ -187,10 +187,10 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   listing that failed stand as a status line under the mode.
 - The terminal's open state follows the project.
 - Plugins: what runs and what waits on a restart stand under the list, so neither moves it.
-- The Issues tab's filter bar, over the list and the issue: search, state, label, *Clear filters*
-  (the one way to clear them), *New issue*. The filters never wrap. A filter picked while the issue
-  shows alone shows the list.
-- Over its rows, *Open* and *Closed* with counts. The state picker (*Any state*, *New*, *Ready*,
+- The Issues tab's filter bar, over the list and the issue: search, *Open* or
+  *Closed*, state, label, *Clear filters* (the one way to clear them). The filters never wrap. A
+  filter picked while the issue shows alone shows the list.
+- Over its rows, *Queue several* and *New issue*. The state picker (*Any state*, *New*, *Ready*,
   *In progress*, *In review*) stays under *Closed*, keeping its pick, and refuses (*Closed issues
   have no open state*); a switch of project keeps it while the label goes. *Showing N of M open
   issues* while narrowed.

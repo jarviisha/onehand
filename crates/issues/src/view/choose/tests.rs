@@ -120,9 +120,9 @@ impl gpui::Render for Listed {
     }
 }
 
-/// *Queue several* starts its line on the switch's left edge, or ends the
-/// switch's line on the row's inset; the filter bar's last press stays inside
-/// the narrowest dock with every filter set.
+/// *Queue several* and *New issue* share one line, on the row insets; the
+/// filter bar's pickers never meet, and its last press stays inside the
+/// narrowest dock with every filter set.
 #[gpui::test]
 fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
     use super::super::list::Showing;
@@ -149,36 +149,39 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
             view.label = picked.map(|_| "a label with a long name".into());
         });
         let mut whole = None;
-        for width in [60., 36., 30., 26., 24., 18., 16.5] {
+        for width in [60., 36., 30., 28., 24., 18., 16.5] {
             let (view, root) = (rig.view.clone(), rig.project.clone());
             let (_, cx) = cx.add_window_view(move |_, _| Listed { view, root, width });
             cx.run_until_parked();
             let mut at = |name| cx.debug_bounds(name).expect(name);
-            let switch = at("issues-switch");
-            let queue = at("issues-queue-several");
+            let start = gpui::px(16.);
             let end = gpui::px((width - 1.) * 16.);
-            match queue.top() > switch.top() {
-                true => {
-                    assert_eq!(queue.left(), switch.left(), "{picked:?} at {width}");
-                    assert_eq!(switch.right(), end, "{picked:?} at {width}");
-                }
-                false => assert_eq!(queue.right(), end, "{picked:?} at {width}"),
+            let (queue, new) = (at("issues-queue-several"), at("issues-new"));
+            assert_eq!(queue.left(), start, "{picked:?} at {width}");
+            assert_eq!(new.right(), end, "{picked:?} at {width}");
+            assert_eq!(queue.center().y, new.center().y, "{picked:?} at {width}");
+            assert!(queue.right() < new.left(), "{picked:?} at {width}");
+            let (half, state) = (at("issues-half"), at("issues-state"));
+            let trigger = at("issues-state-trigger");
+            let label = at("issues-label");
+            // Whole where there is room, the label giving way first.
+            if width >= 28. {
+                let whole = *whole.get_or_insert(state.size.width);
+                assert_eq!(state.size.width, whole, "{picked:?} at {width}");
             }
-            // The narrowest dock, zoomed in by a third, and wider.
-            if width >= 18. {
-                let (state, new) = (at("issues-state"), at("issues-new"));
-                assert_eq!(new.right(), end, "{picked:?} at {width}");
-                // Whole in any dock not zoomed in, the label giving way.
-                if width >= 24. {
-                    let whole = *whole.get_or_insert(state.size.width);
-                    assert_eq!(state.size.width, whole, "{picked:?} at {width}");
-                }
-                let label = at("issues-label");
-                let trigger = at("issues-state-trigger");
-                assert!(trigger.right() <= state.right(), "{picked:?} at {width}");
-                assert!(state.right() < label.left(), "{picked:?} at {width}");
-                assert!(label.right() < new.left(), "{picked:?} at {width}");
-                assert_eq!(state.center().y, new.center().y, "{picked:?} at {width}");
+            let half_trigger = at("issues-half-trigger");
+            assert!(
+                half_trigger.right() <= half.right(),
+                "{picked:?} at {width}"
+            );
+            assert!(half.right() < state.left(), "{picked:?} at {width}");
+            assert!(trigger.right() <= state.right(), "{picked:?} at {width}");
+            assert!(state.right() < label.left(), "{picked:?} at {width}");
+            assert_eq!(half.center().y, state.center().y, "{picked:?} at {width}");
+            if picked.is_some() {
+                let clear = at("issues-clear");
+                assert!(label.right() < clear.left(), "{picked:?} at {width}");
+                assert_eq!(clear.right(), end, "{picked:?} at {width}");
             }
         }
     }
@@ -190,9 +193,9 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
 fn a_filter_brings_the_list_back_but_never_over_a_form(cx: &mut TestAppContext) {
     cx.update(onehand_ui::init);
     let rig = rig_on("choose-form", TWO_OPEN, ByNumber::new(), None, &[], cx);
-    rig.view.update(cx, |view, _| {
+    rig.view.update(cx, |view, cx| {
         view.detail = true;
-        view.show_list();
+        view.show_half(super::super::list::Showing::Closed, cx);
         assert!(!view.detail);
     });
     let window = cx.add_empty_window();
@@ -208,4 +211,39 @@ fn a_filter_brings_the_list_back_but_never_over_a_form(cx: &mut TestAppContext) 
         view.show_list();
         assert!(view.detail);
     });
+}
+
+/// *Clear filters* takes the list back to the open issues with the rest.
+#[gpui::test]
+fn clearing_the_filters_shows_the_open_issues_again(cx: &mut TestAppContext) {
+    use super::super::list::Showing;
+    cx.update(onehand_ui::init);
+    let rig = rig_on("choose-clear", TWO_OPEN, ByNumber::new(), None, &[], cx);
+    let window = cx.add_empty_window();
+    window.update(|window, app| {
+        rig.view.update(app, |view, cx| {
+            view.show_half(Showing::Closed, cx);
+            view.clear_tab_filters(window, cx);
+            assert_eq!(view.showing, Showing::Open);
+        })
+    });
+}
+
+/// *Closed* alone is a filter to clear.
+#[gpui::test]
+fn the_closed_issues_alone_offer_clear_filters(cx: &mut TestAppContext) {
+    use super::super::list::Showing;
+    cx.update(onehand_ui::init);
+    let rig = rig_on("choose-half", TWO_OPEN, ByNumber::new(), None, &[], cx);
+    for (half, offered) in [(Showing::Open, false), (Showing::Closed, true)] {
+        rig.view.update(cx, |view, cx| view.show_half(half, cx));
+        let (view, root) = (rig.view.clone(), rig.project.clone());
+        let (_, cx) = cx.add_window_view(move |_, _| Listed {
+            view,
+            root,
+            width: 30.,
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("issues-clear").is_some(), offered);
+    }
 }

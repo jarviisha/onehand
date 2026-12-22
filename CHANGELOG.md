@@ -419,8 +419,9 @@ minor bump may break any of them.
   with *Close file* at its head. The Files and Markdown trees stand on the right of what they
   open, their toggles at the bar's end; lists beside their detail are parted by a line.
 - The Issues tab's filter bar is as tall as the mode tabs, its search a bare field fading into the
-  filters, *Clear filters* filled and *New issue* worded (their icons alone when the tab is narrow).
-  Searching or filtering in a narrow tab leaves an issue being written in front.
+  filters, *Clear filters* filled (its icon alone when the tab is narrow). *Open* and *Closed* are a
+  picker among them, which *Clear filters* sets back to *Open*, and *New issue* stands over the
+  list. Searching or filtering in a narrow tab leaves an issue being written in front.
 - The terminal lists its shells down its right side when it holds more than one, each with its own
   live dot; its top bar names the shell open.
 - Controls take 4px corners and containers 6px; badges are slimmer, still edged in their hue.
