@@ -8,8 +8,8 @@ use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, d
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, end_fade,
-    meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
-    strip_control, waiting_line, well,
+    foot_fade, meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
+    strip_control, top_fade, waiting_line, well,
 };
 
 /// Three plain rows, as a list box holds them.
@@ -108,6 +108,14 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         .p_2()
         .child(words())
         .child(end_fade(cx));
+    // Rows running under a pinned head and foot, melting into both.
+    let pinned = div()
+        .relative()
+        .h_20()
+        .overflow_hidden()
+        .child(div().v_flex().children((0..6).map(|_| words())))
+        .child(top_fade(cx))
+        .child(foot_fade(cx));
     let titled = card_box(cx)
         .child(card_title("Drafts", None, None, cx))
         .child(
@@ -154,6 +162,12 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
             "end_fade",
             "The band over a field's end, where text running past melts into the box's fill",
             framed(faded, cx),
+            cx,
+        ),
+        section(
+            "top_fade, foot_fade",
+            "The bands where rows scroll under a pinned head and above a pinned foot",
+            framed(pinned, cx),
             cx,
         ),
         section(

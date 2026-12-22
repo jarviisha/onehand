@@ -203,25 +203,6 @@ fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App)
         .child(tree)
 }
 
-/// The band over the top of the file that parts it from the bar: the box's
-/// fill fading to nothing, drawn over the content and taking no room of its
-/// own. A line would be one more edge; the fade reads as the file running on
-/// under the bar.
-pub(crate) fn top_fade(cx: &App) -> gpui::Div {
-    let surface = onehand_ui::dock_surface(cx);
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .right_0()
-        .h(onehand_ui::tokens::BAR_FADE)
-        .bg(gpui::linear_gradient(
-            180.,
-            gpui::linear_color_stop(surface, 0.),
-            gpui::linear_color_stop(surface.alpha(0.), 1.),
-        ))
-}
-
 /// A file's unsaved-edits mark: a status *fill*, the theme's `warning`, where
 /// `status_ink` is for text.
 fn dirty_dot(cx: &App) -> gpui::Div {

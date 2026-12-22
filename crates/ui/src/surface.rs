@@ -236,6 +236,37 @@ pub fn end_fade(cx: &App) -> gpui::Div {
         ))
 }
 
+/// The band over the top of what scrolls under a bar: the box's fill
+/// ([`dock_surface`]) fading to nothing, [`tokens::BAR_FADE`] high, drawn over
+/// the content and taking no room of its own. A line would be one more edge;
+/// the fade reads as the content running on under the bar. The parent must be
+/// `relative`, and holds the scrolling box beside this, not around it; what
+/// it scrolls starts that far down, or its head is faded at rest.
+pub fn top_fade(cx: &App) -> gpui::Div {
+    pinned_fade(180., cx).top_0()
+}
+
+/// [`top_fade`] at the other end: over the last of what scrolls, above a foot
+/// that stays.
+pub fn foot_fade(cx: &App) -> gpui::Div {
+    pinned_fade(0., cx).bottom_0()
+}
+
+/// A band across its parent, solid where the gradient at `angle` starts.
+fn pinned_fade(angle: f32, cx: &App) -> gpui::Div {
+    let surface = dock_surface(cx);
+    gpui::div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h(tokens::BAR_FADE)
+        .bg(gpui::linear_gradient(
+            angle,
+            gpui::linear_color_stop(surface, 0.),
+            gpui::linear_color_stop(surface.alpha(0.), 1.),
+        ))
+}
+
 mod bar;
 mod mask;
 mod scrolls;

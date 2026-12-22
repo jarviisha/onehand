@@ -16,38 +16,31 @@ use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::search_input;
-use onehand_ui::{
-    ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink, switch,
-};
+use onehand_ui::{ControlSize, action, end_fade, menu_below, menu_item, picker, status_ink};
 use std::collections::BTreeSet;
 
 /// How many labels the label filter offers, in name order. A project with more
 /// is said to have them under the last one.
 const LABELS_SHOWN: usize = 100;
 
-/// The least the search is squeezed to, room for its hint to be read; past
-/// it the label picker gives way instead.
-const SEARCH_MIN: Rems = rems(6.);
+/// The least the search is squeezed to, room for a short word; past it the
+/// label picker gives way instead.
+const SEARCH_MIN: Rems = rems(4.75);
 
-/// The least width at which *New issue* keeps its word beside its `+`: under
-/// it the search at its floor, the label picker and *Clear filters* leave no
-/// room for the word, and the press would be cut off at the box's edge. Not
-/// tied to whether a filter is set, so the button keeps its shape as
-/// *Clear filters* comes and goes.
-const NEW_ISSUE_WORD_MIN: Rems = rems(26.);
+/// The least width at which the filter bar spells itself out, *Clear filters*
+/// in words and the count beside *Open* or *Closed*: under it the search at
+/// its floor and those words would cut the pickers to a few letters. Not tied
+/// to whether a filter is set, so the pickers keep their shape as *Clear
+/// filters* comes and goes.
+const BAR_WORDS_MIN: Rems = rems(36.);
 
-/// The least the Open/Closed switch is squeezed to, room for both its words
-/// with counts in the hundreds whole; past it the state picker wraps under
-/// it. The list's floor is this and the row's insets.
-const SWITCH_MIN: Rems = rems(11.);
+/// The least the label picker is squeezed to, its caret and a few letters;
+/// past it the pickers before it give way.
+const LABEL_MIN: Rems = rems(3.);
 
-/// The state picker's slot: room for its widest pick, *In progress*, and its
-/// caret.
-const STATE_SLOT_W: Rems = rems(7.);
-
-/// Whether *New issue* says its word, the bar being `width` wide.
-fn new_issue_worded(width: Rems) -> bool {
-    width.0 >= NEW_ISSUE_WORD_MIN.0
+/// Whether the filter bar spells itself out, being `width` wide.
+fn bar_worded(width: Rems) -> bool {
+    width.0 >= BAR_WORDS_MIN.0
 }
 
 /// Which half of the issues the list shows. Open by default: an open issue is
@@ -91,15 +84,31 @@ impl IssuesView {
             .collect()
     }
 
-    /// The search, the label and the state back to where they start; which
-    /// half shows is a choice, not a filter, and stays.
-    fn clear_tab_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// The list in front again, where it shows alone: a filter applied behind
+    /// the issue changes nothing on screen. A form being written stays, since
+    /// nothing on the list leads back to it.
+    pub(super) fn show_list(&mut self) {
+        if self.state_mut().is_none_or(|state| state.form.is_none()) {
+            self.detail = false;
+        }
+    }
+
+    /// Show the `half` picked.
+    pub(super) fn show_half(&mut self, half: Showing, cx: &mut Context<Self>) {
+        self.showing = half;
+        self.show_list();
+        cx.notify();
+    }
+
+    /// The search and every filter back to where they start.
+    pub(super) fn clear_tab_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
             query.set_value("", window, cx);
         }
         self.label = None;
         self.state_filter = None;
-        self.detail = false;
+        self.showing = Showing::Open;
+        self.show_list();
         cx.notify();
     }
 
@@ -122,10 +131,9 @@ impl IssuesView {
             let text = query.value(cx).to_string();
             match view.page.as_mut() {
                 // Typing is looking through the list, so a narrow tab
-                // shows it: a filter applied behind the issue changes
-                // nothing on screen.
+                // shows it.
                 None => {
-                    view.detail = false;
+                    view.show_list();
                     view.jump(&text, cx);
                 }
                 // A search is a filter: the page's list is drawn afresh.
@@ -179,10 +187,10 @@ impl IssuesView {
     }
 
     /// The dock's filter bar, over the list and the issue both, so it stays
-    /// in reach while the two show one at a time: the search, the label,
-    /// *Clear filters*, and the way to start a new issue. Where the dock is
-    /// too narrow for all, the search shrinks, then the label picker, and
-    /// *New issue* keeps only its `+`.
+    /// in reach while the two show one at a time: the search, open or closed,
+    /// the state, the label and *Clear filters*. Where the dock is too narrow
+    /// for all, the search shrinks, then the label picker, then the two others,
+    /// *Clear filters* keeps only its icon and the count goes.
     pub(super) fn search_bar(
         &mut self,
         issues: &Issues,
@@ -200,14 +208,34 @@ impl IssuesView {
             self.label = None;
         }
         let query = self.query(window, cx);
-        // The state counts while the closed issues show too: it is kept,
-        // and *Clear filters* staying put keeps the bar still on a switch.
-        let narrowed =
-            !query.value(cx).is_empty() || self.label.is_some() || self.state_filter.is_some();
-        // The form's *Save* holds the tab's one primary while it shows.
-        let drafting = self.state_mut().is_some_and(|state| state.form.is_some());
+        // The state counts while the closed issues show too: it is kept.
+        let text = query.value(cx).to_string();
+        let narrowed = !text.is_empty()
+            || self.label.is_some()
+            || self.state_filter.is_some()
+            || self.showing == Showing::Closed;
+        let narrowing = Narrowing {
+            query: &text,
+            label: self.label.as_deref(),
+            state: self.state_filter,
+        };
+        let (_, open, closed) = listed(issues, &narrowing, self.showing);
         // The bar spans the tab, so the tab's width is the bar's.
-        let worded = new_issue_worded(self.width.get());
+        let worded = bar_worded(self.width.get());
+        let root = self.root.as_deref();
+        let half = half_filter(root, self.showing, (open, closed), worded, cx);
+        // The state narrows the open half only, and refuses over the closed.
+        let state = state_filter(
+            "issues-state-filter",
+            self.state_filter,
+            self.showing == Showing::Closed,
+            |view, state, cx| {
+                view.state_filter = state;
+                view.show_list();
+                cx.notify();
+            },
+            cx,
+        );
         // A filter bar. A filter picked
         // behind the issue changes nothing on screen, so a narrow tab shows
         // the list it narrowed.
@@ -233,8 +261,8 @@ impl IssuesView {
                     .relative()
                     .h_flex()
                     .child(
-                        // No clearing cross: *Clear filters* after it clears
-                        // the search and the label both.
+                        // No clearing cross: *Clear filters* clears the
+                        // search with every filter.
                         search_input(&query, cx)
                             .unframed()
                             .without_clear()
@@ -243,10 +271,9 @@ impl IssuesView {
                     )
                     .child(end_fade(cx)),
             )
-            // Kept to the row's end, past the search; *Clear filters* last of the filters, so
-            // nothing moves as it comes and goes, and `+` at the very end. The
-            // label picker is the part that gives way once the search is at
-            // its floor, so the presses after it are never cut off.
+            // Kept to the row's end, past the search; *Clear filters* last of the
+            // filters. The pickers give way once the search is at its floor, the
+            // label first, so the press after them is not cut off.
             .child(
                 div()
                     .min_w_0()
@@ -254,45 +281,60 @@ impl IssuesView {
                     .items_center()
                     .gap_2()
                     .px(onehand_ui::tokens::ROW_INSET)
-                    .children(self.label_menu(issues, cx))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .h_flex()
+                            .debug_selector(|| "issues-half".into())
+                            .child(half),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .h_flex()
+                            .debug_selector(|| "issues-state".into())
+                            .child(state),
+                    )
+                    .children(self.label_menu(issues, cx).map(|label| {
+                        // Gives way before the state does.
+                        div()
+                            .min_w(LABEL_MIN)
+                            .flex_shrink(1000.)
+                            .h_flex()
+                            .debug_selector(|| "issues-label".into())
+                            .child(label)
+                    }))
                     .when(narrowed, |group| {
                         group.child(
                             action("issues-clear-filters")
+                                .debug_selector(|| "issues-clear".into())
                                 .short()
                                 .secondary()
-                                .label("Clear filters")
+                                .map(|button| match worded {
+                                    true => button.label("Clear filters"),
+                                    false => button
+                                        .short_icon()
+                                        .icon(onehand_ui::glyph(Icon::Close))
+                                        .named("Clear filters"),
+                                })
                                 .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
                                     view.clear_tab_filters(window, cx)
                                 })),
                         )
-                    })
-                    .child(
-                        // The tab's one primary, what it is for, but while
-                        // the form it opened holds that.
-                        action("issues-new")
-                            .when(drafting, |button| button.secondary())
-                            .when(!drafting, |button| button.primary())
-                            .short()
-                            .icon(onehand_ui::glyph(Icon::Plus))
-                            .map(|button| match worded {
-                                true => button.label("New issue"),
-                                false => button.short_icon().named("New issue"),
-                            })
-                            .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
-                                view.open_form(None, window, cx)
-                            })),
-                    ),
+                    }),
             )
             .into_any_element()
     }
 
-    /// The list: the open/closed choices, a row per issue, and the sync footer.
+    /// The list: its head of actions, a row per issue, and the sync footer.
     pub(super) fn list(
         &mut self,
         issues: &Issues,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // The form's *Save* holds the tab's one primary while it shows.
+        let drafting = self.state_mut().is_some_and(|state| state.form.is_some());
         let query = self.query(window, cx);
         let text = query.value(cx).to_string();
         let narrowing = Narrowing {
@@ -300,7 +342,7 @@ impl IssuesView {
             label: self.label.as_deref(),
             state: self.state_filter,
         };
-        let (rows, open, closed) = listed(issues, &narrowing, self.showing);
+        let (rows, ..) = listed(issues, &narrowing, self.showing);
         let selected = self
             .root
             .as_ref()
@@ -308,8 +350,8 @@ impl IssuesView {
             .and_then(|state| state.selected);
         let muted = cx.palette().muted_foreground;
 
-        // While choosing, the bar stands where the choices do, over the rows
-        // it chooses among.
+        // While choosing, its bar stands in the head's place, over the rows it
+        // chooses among.
         let board = (self.root.as_deref()).is_some_and(|root| self.has_board(root, cx));
         let choosing = (self.choosing()).then(|| {
             let shown: Vec<(std::path::PathBuf, u64)> = (self.root.clone().into_iter())
@@ -319,20 +361,9 @@ impl IssuesView {
                 .collect();
             self.choose_bar(shown, cx)
         });
-        let view = cx.entity();
-        // The state narrows the open half only; it stands beside the switch,
-        // at the row's end.
-        let state = state_filter(
-            "issues-state-filter",
-            self.state_filter,
-            self.showing == Showing::Closed,
-            |view, state, cx| {
-                view.state_filter = state;
-                cx.notify();
-            },
-            cx,
-        );
-        let choices = div()
+        // *New issue* starts the line, its fill on the rows' text edge, and
+        // *Queue several*, a ghost, ends it.
+        let head = div()
             .w_full()
             .flex_none()
             .h_flex()
@@ -340,52 +371,41 @@ impl IssuesView {
             .items_center()
             .gap_2()
             .px(onehand_ui::tokens::ROW_INSET)
-            .py_2()
-            .child(div().flex_1().min_w(SWITCH_MIN).child(switch(
-                "issues-showing",
-                &[
-                    SharedString::from(format!("Open {open}")),
-                    SharedString::from(format!("Closed {closed}")),
-                ],
-                match self.showing {
-                    Showing::Open => 0,
-                    Showing::Closed => 1,
-                },
-                ControlSize::Short,
-                move |picked, _, cx| {
-                    view.update(cx, |view, cx| {
-                        view.showing = if *picked == 0 {
-                            Showing::Open
-                        } else {
-                            Showing::Closed
-                        };
-                        cx.notify();
-                    })
-                },
-                cx,
-            )))
-            // A slot as wide as the widest pick, so a pick never resizes the
-            // switch; the picker ends it, and ends its own line when a narrow
-            // list wraps it under the switch.
+            .pt_2()
+            .pb_1()
             .child(
-                div()
-                    .flex_none()
-                    .w(STATE_SLOT_W)
-                    .ml_auto()
-                    .h_flex()
-                    .justify_end()
-                    .child(state),
+                // The tab's one primary, what it is for, but while the form
+                // it opened holds that.
+                action("issues-new")
+                    .debug_selector(|| "issues-new".into())
+                    .when(drafting, |button| button.secondary())
+                    .when(!drafting, |button| button.primary())
+                    .short()
+                    .icon(onehand_ui::glyph(Icon::Plus))
+                    .label("New issue")
+                    .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
+                        view.open_form(None, window, cx)
+                    })),
             )
-            .when(board, |choices| choices.child(self.choose_button(cx)));
-        let choices = match choosing {
+            .when(board, |head| {
+                head.child(
+                    div()
+                        .flex_none()
+                        .ml_auto()
+                        .debug_selector(|| "issues-queue-several".into())
+                        .child(self.choose_button(cx)),
+                )
+            });
+        let head = match choosing {
             Some(bar) => div()
                 .w_full()
                 .flex_none()
                 .px(onehand_ui::tokens::ROW_INSET)
-                .py_2()
+                .pt_2()
+                .pb_1()
                 .child(bar)
                 .into_any_element(),
-            None => choices.into_any_element(),
+            None => head.into_any_element(),
         };
 
         let cut = rows.len().saturating_sub(LIST_CAP);
@@ -420,35 +440,51 @@ impl IssuesView {
         div()
             .size_full()
             .v_flex()
-            .child(choices)
+            .child(head)
             .child(
+                // The rows melt into the head and the foot they scroll under.
                 div()
-                    .id("issues-list")
                     .flex_1()
                     .min_h_0()
-                    .p_2()
-                    .overflow_y_scroll()
+                    .relative()
+                    .v_flex()
                     .child(
                         div()
-                            .v_flex()
-                            .gap_1()
-                            .children(empty.map(|empty| {
-                                div().px_2().py_1().text_xs().text_color(muted).child(empty)
-                            }))
-                            .children(drawn)
-                            .children(
-                                onehand_ui::cut_line(&onehand_ui::Cut::more(cut), cx)
-                                    .map(|line| div().px_2().py_1().child(line)),
-                            )
-                            .children(showing.map(|showing| {
+                            .id("issues-list")
+                            .flex_1()
+                            .min_h_0()
+                            // As far down and up as the fades reach, so the first and
+                            // the last row stand clear of them at rest.
+                            .px_2()
+                            .py(onehand_ui::tokens::BAR_FADE)
+                            .overflow_y_scroll()
+                            .child(
                                 div()
-                                    .px_2()
-                                    .py_1()
-                                    .text_xs()
-                                    .text_color(muted)
-                                    .child(showing)
-                            })),
-                    ),
+                                    .debug_selector(|| "issues-rows".into())
+                                    .v_flex()
+                                    .gap_1()
+                                    .children(empty.map(|empty| {
+                                        div().px_2().py_1().text_xs().text_color(muted).child(empty)
+                                    }))
+                                    .children(drawn)
+                                    .children(
+                                        onehand_ui::cut_line(&onehand_ui::Cut::more(cut), cx)
+                                            .map(|line| div().px_2().py_1().child(line)),
+                                    )
+                                    .children(showing.map(|showing| {
+                                        div()
+                                            .px_2()
+                                            .py_1()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(showing)
+                                    })),
+                            ),
+                    )
+                    .child(onehand_ui::top_fade(cx).debug_selector(|| "issues-top-fade".into()))
+                    .when(footer.is_some(), |rows| {
+                        rows.child(onehand_ui::foot_fade(cx))
+                    }),
             )
             .children(footer)
             .into_any_element()
@@ -476,7 +512,11 @@ impl IssuesView {
             ControlSize::Short,
             cx,
         )
-        .tooltip("Show only issues with a label")
+        // Cut on a narrow bar, the label picked is said whole here.
+        .tooltip(match &picked {
+            Some(label) => format!("{label}: the label the issues are narrowed to"),
+            None => "Show only issues with a label".to_string(),
+        })
         // Its name truncates where the bar is too narrow for every filter.
         .flex_shrink(1.)
         .min_w_0();
@@ -488,7 +528,7 @@ impl IssuesView {
                 let label = label.clone();
                 view.update(cx, |view, cx| {
                     view.label = label;
-                    view.detail = false;
+                    view.show_list();
                     cx.notify();
                 })
             }
@@ -520,13 +560,7 @@ impl IssuesView {
                     menu
                 },
             )
-            // The wrapper the bar lays out gives way with the picker in it.
-            .trigger_style(
-                gpui::StyleRefinement::default()
-                    .flex()
-                    .min_w_0()
-                    .flex_shrink(1.),
-            )
+            .trigger_style(gives_way())
             .into_any_element(),
         )
     }
@@ -673,7 +707,7 @@ mod row;
 mod state;
 
 pub(super) use state::state_filter;
-use state::{Narrowing, after_jump, listed, showing_line};
+use state::{Narrowing, after_jump, gives_way, half_filter, listed, showing_line};
 
 #[cfg(test)]
 mod tests;

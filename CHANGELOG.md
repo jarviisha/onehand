@@ -171,11 +171,11 @@ minor bump may break any of them.
   tool's task keeps the issue it was started on.
 - An issue carries a state a person marks from its state picker: *New*, *Ready*, *In progress*, *In
   review*, *Done* or *Dropped*. *Close issue* and *Reopen issue* give way to it, and a picker
-  above the list narrows open issues by state. Entering Done on the board closes an issue as
+  beside the label's narrows open issues by state. Entering Done on the board closes an issue as
   *Done*, or marks one kept in step with a forge *In review* until the forge closes it. The
   `list_issues` tool says each issue's state. An older build still reads every issue as open or
   closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues
-  tab's list is now at least 13rem wide.
+  tab's list is now at least 16.5rem wide.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by
   a session*. A run's end moves the issue only while the run still holds it: done leaves it free
@@ -419,7 +419,10 @@ minor bump may break any of them.
   with *Close file* at its head. The Files and Markdown trees stand on the right of what they
   open, their toggles at the bar's end; lists beside their detail are parted by a line.
 - The Issues tab's filter bar is as tall as the mode tabs, its search a bare field fading into the
-  filters, *Clear filters* filled and *New issue* worded (its `+` alone when the tab is narrow).
+  filters, *Clear filters* filled (its icon alone when the tab is narrow). *Open* and *Closed* are
+  a picker among them, which *Clear filters* sets back to *Open*, and *New issue* stands over the
+  list, whose rows fade out under it and the sync line. Searching or filtering in a narrow tab
+  leaves an issue being written in front.
 - The terminal lists its shells down its right side when it holds more than one, each with its own
   live dot; its top bar names the shell open.
 - Controls take 4px corners and containers 6px; badges are slimmer, still edged in their hue.
