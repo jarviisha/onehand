@@ -422,8 +422,8 @@ large or its list overfull. Each came from a fault seen in the app.
   - where more than one thing narrows and one is set, *Clear filters* last (a ghost on a page,
     the secondary fill in a dock), resetting the search and every filter, not the choices.
   A page's row wraps under the choices; a dock's bar never wraps, its search shrinks. A dock
-  bar over both a list and its detail leaves out the choices, which stand over the list's rows
-  under the bar's line. The foot says how many show of how many match; choice and search are
+  bar over both a list and its detail makes the choices its first filter, a `picker` that
+  *Clear filters* resets too. The foot says how many show of how many match; choice and search are
   kept while the view is away.
 - Checked by: look.
 
