@@ -200,3 +200,26 @@ fn a_long_box_title_gives_way_before_its_control(cx: &mut TestAppContext) {
         );
     }
 }
+
+struct Unboxed(gpui::FocusHandle);
+
+impl Render for Unboxed {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(px(16.));
+        let row = crate::lead_row("row", &self.0, "one").into_any_element();
+        div()
+            .w(rems(30.))
+            .child(list_box("Things").rows([row]).unboxed())
+    }
+}
+
+/// With no edge round them, the title starts where the rows' words do.
+#[gpui::test]
+fn an_unboxed_title_stands_on_its_rows_text_axis(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (_, cx) = cx.add_window_view(|_, cx| Unboxed(cx.focus_handle()));
+    cx.run_until_parked();
+    let title = cx.debug_bounds("card-title").expect("title");
+    let words = cx.debug_bounds("row-title").expect("the row's words");
+    assert_eq!(title.left(), words.left());
+}

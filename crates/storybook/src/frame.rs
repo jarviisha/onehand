@@ -502,7 +502,11 @@ fn outlined(page: gpui::Div, on: bool) -> gpui::Div {
 /// frame: one handle shared by every row would mark them all as focused at
 /// once, which the app never shows.
 #[derive(Default)]
-pub(crate) struct Handles(RefCell<HashMap<SharedString, FocusHandle>>);
+pub(crate) struct Handles(
+    RefCell<HashMap<SharedString, FocusHandle>>,
+    /// The scroll of the one list shown scrolling in place.
+    pub(crate) gpui::ScrollHandle,
+);
 
 impl Handles {
     pub(crate) fn of(&self, key: &str, cx: &App) -> FocusHandle {

@@ -135,11 +135,11 @@ fn pin_items(
 
 /// The picker on a worktree's row: where `folder` of `project` builds. None
 /// for a project with no build host a command of it can be routed to.
-pub(super) fn pin_picker(
+pub(crate) fn pin_picker(
     project: &Project,
     folder: &Path,
     idx: usize,
-    cx: &mut Context<ChatPane>,
+    cx: &App,
 ) -> Option<AnyElement> {
     let machine = Machine::this(&Shared::global(cx).settings.hosts);
     if !offers_build_choice(project, &machine) {

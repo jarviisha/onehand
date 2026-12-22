@@ -3,15 +3,19 @@
 
 use crate::Layout as _;
 use crate::Paint as _;
-use crate::{Cut, cut_line, meta_line};
+use crate::{Cut, cut_line, meta_line, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    Rems, RenderOnce, SharedString, Styled as _, Window, div, rems,
+    Pixels, Rems, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, px, rems,
 };
 
 /// The height of a box's title row.
 const PAGE_TITLE_H: Rems = rems(1.75);
+
+/// The hairline [`ruled`] draws between two rows, a `border_t_1`.
+const HAIRLINE: Pixels = px(1.);
 
 /// A box on a page: its title in semibold with a muted count beside it, an
 /// optional control at the far end, and whatever it holds below.
@@ -129,6 +133,8 @@ pub fn list_box(title: impl Into<SharedString>) -> ListBox {
         waiting: None,
         note: None,
         failed: Vec::new(),
+        unboxed: false,
+        scrolls: None,
     }
 }
 
@@ -144,6 +150,8 @@ pub struct ListBox {
     waiting: Option<AnyElement>,
     note: Option<SharedString>,
     failed: Vec<SharedString>,
+    unboxed: bool,
+    scrolls: Option<(usize, ScrollHandle)>,
 }
 
 impl ListBox {
@@ -191,6 +199,20 @@ impl ListBox {
         self
     }
 
+    /// Its title and rows on the page itself, with no edge round them.
+    pub fn unboxed(mut self) -> Self {
+        self.unboxed = true;
+        self
+    }
+
+    /// Its rows, each a [`ROW_H`](tokens::ROW_H) tall, scroll on `handle` in
+    /// a view no taller than `shown` of them; its title and its lines stay.
+    /// The view marks itself for a test as `{title}-view`.
+    pub fn scrolls(mut self, shown: usize, handle: &ScrollHandle) -> Self {
+        self.scrolls = Some((shown, handle.clone()));
+        self
+    }
+
     /// A standing note under its rows, in meta text.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(words.into());
@@ -199,7 +221,7 @@ impl ListBox {
 }
 
 impl RenderOnce for ListBox {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ListBox {
             title,
             count,
@@ -210,7 +232,24 @@ impl RenderOnce for ListBox {
             waiting,
             note,
             failed,
+            unboxed,
+            scrolls,
         } = self;
+        let frame = |title: SharedString, control| match unboxed {
+            true => div()
+                .v_flex()
+                .gap_2()
+                .min_w_0()
+                // On its rows' text axis: their inset, and the border each
+                // keeps clear for its focus ring.
+                .child(
+                    card_title(title, count, control, cx)
+                        .px_2()
+                        .border_x_1()
+                        .border_color(gpui::transparent_black()),
+                ),
+            false => page_card(title, count, control, cx),
+        };
         // The lines stand on the rows' text axis, inside the row's inset.
         let line = |mark: String, line: AnyElement| {
             div()
@@ -234,7 +273,7 @@ impl RenderOnce for ListBox {
             })
             .collect();
         if let Some(waiting) = waiting {
-            return page_card(title.clone(), count, control, cx)
+            return frame(title.clone(), control)
                 .children(failed)
                 .child(line(format!("{title}-waiting"), waiting))
                 .children(note);
@@ -252,14 +291,57 @@ impl RenderOnce for ListBox {
             Some((false, cut)) => (None, Some(cut)),
             None => (None, None),
         };
-        page_card(title, count, control, cx)
+        let listed = (!rows.is_empty()).then(|| {
+            let many = rows.len();
+            let rows = ruled(rows, cx);
+            match scrolls {
+                None => rows.into_any_element(),
+                // The rows and the hairline between each two,
+                Some((shown, handle)) => {
+                    // each to a whole device pixel as the layout rounds them,
+                    // or ten rows would scroll by what ten roundings add up to.
+                    let row = window.pixel_snap(tokens::ROW_H.to_pixels(window.rem_size()));
+                    let line = window.pixel_snap(HAIRLINE);
+                    let tall = row * shown as f32 + line * shown.saturating_sub(1) as f32;
+                    scrolled(&title, rows, tall, many > shown, &handle).into_any_element()
+                }
+            }
+        });
+        frame(title, control)
             .children(failed)
             .children(empty)
             .children(above)
-            .when(!rows.is_empty(), |card| card.child(ruled(rows, cx)))
+            .children(listed)
             .children(below)
             .children(note)
     }
+}
+
+/// `rows` in a view at most `tall`, keeping a lane beside its bar once they
+/// `overflow` it.
+fn scrolled(
+    title: &SharedString,
+    rows: Div,
+    tall: Pixels,
+    overflow: bool,
+    handle: &ScrollHandle,
+) -> Div {
+    let key = |part: &str| ElementId::Name(format!("{title}-{part}").into());
+    let mark = format!("{title}-view");
+    div()
+        .relative()
+        .child(
+            div()
+                .id(key("view"))
+                .debug_selector(move || mark)
+                .max_h(tall)
+                .overflow_y_scroll()
+                .track_scroll(handle)
+                .when(overflow, |view| view.pr(tokens::SCROLLBAR_W))
+                .child(rows),
+        )
+        .child(crate::scroll_mask(key("mask"), handle))
+        .child(crate::scrollbar(handle).id(key("bar")))
 }
 
 /// What stops a page's form being sent, in one box in its body: on the

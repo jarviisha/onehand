@@ -592,7 +592,7 @@ fn an_old_conversations_set_level_wins_over_its_mode() {
 }
 
 #[test]
-fn a_new_conversation_starts_at_the_projects_default_but_for_a_worker_or_a_host() {
+fn a_new_conversation_starts_at_the_level_kept_but_for_a_worker_or_a_host() {
     let of =
         |worker, on_host| Permissions::of_new_conversation(Permissions::Bypass, worker, on_host);
     assert_eq!(of(false, false), Permissions::Bypass);
