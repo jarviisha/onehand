@@ -513,7 +513,8 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-33 Several rows are acted on by choosing them
 
 - When: one act is done to several rows of a list at once.
-- Then: a quiet control on the list's head starts choosing, and a bar takes its place:
+- Then: a quiet control on the list's head (filled where it may start a line, C-06) starts
+  choosing, and a bar takes its place:
   *Choose all* of the rows shown, *Cancel*, and the act with its count, which refuses while
   none is chosen. A press, or x on the picked row, chooses a row or lets it go, its
   `choice_mark` at its head; a row the act refuses says why in a part that gives way, whole

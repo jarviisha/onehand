@@ -3,7 +3,10 @@
 
 use super::super::IssuesView;
 use super::Showing;
-use gpui::{AnyElement, App, ClickEvent, Context, IntoElement, SharedString, Window};
+use gpui::{
+    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, SharedString,
+    Styled as _, Window,
+};
 use onehand_core::issues::{self, Issues, LocalIssue, OpenAs, State};
 use onehand_ui::Refuses as _;
 use onehand_ui::{ControlSize, menu_below, menu_item, picker};
@@ -124,13 +127,21 @@ pub(in crate::view) fn state_filter(
         ControlSize::Short,
         cx,
     )
-    .accessibility_label(format!("Open issues in state: {words}"));
+    .accessibility_label(format!("Open issues in state: {words}"))
+    // Its words truncate where its bar is too narrow for every filter.
+    .flex_shrink(1.)
+    .min_w_0()
+    .debug_selector(|| "issues-state-trigger".into());
     if closed {
         return trigger
             .refuses(Some("Closed issues have no open state"))
             .into_any_element();
     }
-    let trigger = trigger.tooltip("Show only open issues in a state");
+    // Cut on a narrow bar, the state picked is said whole here.
+    let trigger = trigger.tooltip(match picked {
+        Some(_) => format!("{words}: the state the open issues are narrowed to"),
+        None => "Show only open issues in a state".to_string(),
+    });
     let view = cx.entity();
     menu_below(
         SharedString::from(id.to_string()),
@@ -150,6 +161,13 @@ pub(in crate::view) fn state_filter(
             }
             menu
         },
+    )
+    // The wrapper the bar lays out gives way with the picker in it.
+    .trigger_style(
+        gpui::StyleRefinement::default()
+            .flex()
+            .min_w_0()
+            .flex_shrink(1.),
     )
     .into_any_element()
 }
