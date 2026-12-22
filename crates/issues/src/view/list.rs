@@ -371,7 +371,8 @@ impl IssuesView {
             .items_center()
             .gap_2()
             .px(onehand_ui::tokens::ROW_INSET)
-            .py_2()
+            .pt_2()
+            .pb_1()
             .child(
                 // The tab's one primary, what it is for, but while the form
                 // it opened holds that.
@@ -400,7 +401,8 @@ impl IssuesView {
                 .w_full()
                 .flex_none()
                 .px(onehand_ui::tokens::ROW_INSET)
-                .py_2()
+                .pt_2()
+                .pb_1()
                 .child(bar)
                 .into_any_element(),
             None => head.into_any_element(),
@@ -440,33 +442,49 @@ impl IssuesView {
             .v_flex()
             .child(head)
             .child(
+                // The rows melt into the head and the foot they scroll under.
                 div()
-                    .id("issues-list")
                     .flex_1()
                     .min_h_0()
-                    .p_2()
-                    .overflow_y_scroll()
+                    .relative()
+                    .v_flex()
                     .child(
                         div()
-                            .v_flex()
-                            .gap_1()
-                            .children(empty.map(|empty| {
-                                div().px_2().py_1().text_xs().text_color(muted).child(empty)
-                            }))
-                            .children(drawn)
-                            .children(
-                                onehand_ui::cut_line(&onehand_ui::Cut::more(cut), cx)
-                                    .map(|line| div().px_2().py_1().child(line)),
-                            )
-                            .children(showing.map(|showing| {
+                            .id("issues-list")
+                            .flex_1()
+                            .min_h_0()
+                            // As far down and up as the fades reach, so the first and
+                            // the last row stand clear of them at rest.
+                            .px_2()
+                            .py(onehand_ui::tokens::BAR_FADE)
+                            .overflow_y_scroll()
+                            .child(
                                 div()
-                                    .px_2()
-                                    .py_1()
-                                    .text_xs()
-                                    .text_color(muted)
-                                    .child(showing)
-                            })),
-                    ),
+                                    .debug_selector(|| "issues-rows".into())
+                                    .v_flex()
+                                    .gap_1()
+                                    .children(empty.map(|empty| {
+                                        div().px_2().py_1().text_xs().text_color(muted).child(empty)
+                                    }))
+                                    .children(drawn)
+                                    .children(
+                                        onehand_ui::cut_line(&onehand_ui::Cut::more(cut), cx)
+                                            .map(|line| div().px_2().py_1().child(line)),
+                                    )
+                                    .children(showing.map(|showing| {
+                                        div()
+                                            .px_2()
+                                            .py_1()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(showing)
+                                    })),
+                            ),
+                    )
+                    .child(onehand_ui::top_fade(cx).debug_selector(|| "issues-top-fade".into()))
+                    .when(footer.is_some(), |rows| {
+                        rows.child(onehand_ui::foot_fade(cx))
+                    }),
             )
             .children(footer)
             .into_any_element()

@@ -161,6 +161,10 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
             assert_eq!(queue.right(), end, "{picked:?} at {width}");
             assert_eq!(queue.center().y, new.center().y, "{picked:?} at {width}");
             assert!(new.right() < queue.left(), "{picked:?} at {width}");
+            // At rest the first row stands clear of the fade under the head.
+            let (fade, rows) = (at("issues-top-fade"), at("issues-rows"));
+            assert!(fade.top() >= new.bottom(), "{picked:?} at {width}");
+            assert_eq!(fade.bottom(), rows.top(), "{picked:?} at {width}");
             let (half, state) = (at("issues-half"), at("issues-state"));
             let trigger = at("issues-state-trigger");
             let label = at("issues-label");
