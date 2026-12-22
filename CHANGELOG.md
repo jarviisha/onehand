@@ -169,38 +169,29 @@ minor bump may break any of them.
   *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
   out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
   tool's task keeps the issue it was started on.
-- An issue is open or closed, and its work says the rest in one line, the same in the list, on the
-  issue and in the `list_issues` tool: what holds it, a start its board has to come, or what was last
-  delivered on it, whether a task or a session did it (*Working on Verify*, *You stopped it at
-  Verify*, *Finished, no pull request*, *Review #81 on GitHub*, *#81 merged*). An older task that
-  failed no longer speaks over newer work. *Close issue* and *Reopen issue* are in the issue's `⋯`,
-  refused while its work goes on, and *Close issue* is the button once its pull request merged. A
-  picker beside the label's narrows open issues by their work: *Not queued*, *Waiting to start*, *At
-  work*, *To review*, *Needs you* or *Failed*. The history says what closed an issue: you, its board,
-  its task or its forge.
-- Entering Done on the board closes an issue with no pull request. One with a pull request stays open
-  for its merge, and one linked to the forge its project is kept in step with is left to that forge.
-  An issue opened again can be queued from Done, and its work starts afresh.
-- A start that fails no longer costs an issue what was delivered before it: its pull request stays at
-  hand beside why the start failed, and goes only once the new work begins. Its merge no longer
-  closes the issue from the moment new work is asked for, even when the asking is refused.
-- An issue file that carried more states reads rightly: open or closed as it was, and accepted only
-  if it was *Ready*. One left *In review* gets its result and pull request back at start while its
-  task is kept and nothing was said on it since; that merge closes nothing by itself. An older build
-  reads the file rightly too and, when it writes, forgets what was delivered.
-- The Issues tab's list is now at least 16.5rem wide.
+- An issue carries a state: *New*, *Ready*, *In progress*, *In review*, *Done* or *Dropped*. A person
+  marks *New*, *Ready*, *Done* or *Dropped* from its state picker; *In progress* and *In review* come
+  only from the work on it. Work let go unfinished leaves the issue where it stood before, so one
+  nobody accepted is not started by a board after a failed start. An issue an earlier build left
+  *In progress* reads *New* once nothing holds it: queue it again for a board to start it. *Close
+  issue* and *Reopen issue* give way to the picker, and a picker beside the label's narrows open
+  issues by state. Entering Done on the board closes an issue as
+  *Done*, or marks one kept in step with a forge *In review* until the forge closes it. The
+  `list_issues` tool says each issue's state. An older build still reads every issue as open or
+  closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues
+  tab's list is now at least 16.5rem wide.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by
   a session*. A run's end moves the issue only while the run still holds it: done leaves it free
-  with its result, a failed or stopped run keeps it held, and a take over hands it to the session.
+  and *In review*, a failed or stopped run keeps it held, and a take over hands it to the session.
   A dismissal and the start of the app settle what a run's end still owed; the start takes no hold.
   The issue says who holds it, *Hand on* in its `⋯` lets it go while the holding task is not at
   work, and *Start task…* chooses a workflow, `builtin:issue` first, and starts a task on it. An
   older build that rewrites the issues file forgets the holds.
-- *Start task…* can close the issue once its work is finished: *Close issue when finished*, off
-  unless ticked, is kept on the task, so a Retry, a Resume and a next run carry it. A run that opened
-  a pull request leaves the issue open for its merge, and an issue a forge closes is left to it,
-  ticked or not. Nothing closes an issue on a merge by itself yet. A task a board, a schedule
+- *Start task…* can mark the issue done when its run succeeds: *Mark done when the run succeeds*,
+  off unless ticked, is kept on the task, so a Retry, a Resume and a next run carry it. An issue a
+  forge closes goes to *In review* instead, ticked or not, and reads *Done* once the forge closes
+  it. An issue in review whose pull request merged offers *Mark done*. A task a board, a schedule
   or a tool starts never closes its issue; an older build that rewrites the tasks file forgets the
   choice.
 - A board says what its runs may do: *Runs may* under Team in Settings ▸ Projects ▸ Board offers
@@ -216,9 +207,9 @@ minor bump may break any of them.
   like a new one, and goes first; in a column with a limit, a run resting on a card gives its place
   up. A new workflow column's limit is twice the team.
 - A board starts an issue only once a person accepted it. *Queue*, on an issue, in the new issue
-  form (*Create and queue*) or on a board row, puts it last in To do and accepts it as the
+  form (*Create and queue*) or on a board row, puts it last in To do and marks it *Ready* as the
   person saw it; moving it into To do or a workflow column accepts it too. An issue whose title or
-  body changes on its forge after that waits again, its row saying *Not accepted:
+  body changes on its forge after that goes back to *New* and waits, its row saying *Not accepted:
   changed since you queued it*. A person's *Start* needs no acceptance, and a task already working
   an issue moves on whatever it reads. An issue an earlier build put in To do, or left waiting for a
   team place, waits there, *Not accepted: Queue to run*, until it is queued. *Queue several*, on the
@@ -236,8 +227,8 @@ minor bump may break any of them.
   starting is free again after a restart. An issue handed on while its session starts stays so.
 - An issue a session holds says how that session goes, in whichever window it is: starting, working,
   needing you, failed, stopped or closed, with *Open session* or *Resume session*, and its row rings
-  the bell while the session needs you. *Finish work*, in its `⋯`, keeps the session's result
-  and frees the issue in one press, refused while the session works. The session's header names the issue it
+  the bell while the session needs you. *Finish work*, in its `⋯`, puts the issue *In review* and
+  frees it in one press, refused while the session works. The session's header names the issue it
   holds and opens it. Closing the session, or starting a new conversation in it, says the issue is
   still held, with *Show issue*. A session that only worked an issue earlier no longer stands on it:
   it stays in *Activity*.

@@ -140,10 +140,6 @@ pub struct RunDrive {
     /// The run never had a session: a check, which only runs a command.
     /// It has no timeout, and what needs no session is still done.
     sessionless: bool,
-    /// Since this start its session took a prompt, or it ran a command or
-    /// called the forge, and nobody was told: up to there it only tried to
-    /// start.
-    began: bool,
 }
 
 /// A person's answer that puts a board task back to work, waiting for a
@@ -205,7 +201,6 @@ impl RunDrive {
             queued_return: None,
             given: false,
             sessionless: chat.is_none(),
-            began: false,
         };
         let mut fx = Vec::new();
         if let Some(after) = limit.filter(|_| !drive.sessionless) {
@@ -231,17 +226,6 @@ impl RunDrive {
     /// there in order, after its picks.
     pub(crate) fn take_asked(&mut self) -> Vec<Asked> {
         std::mem::take(&mut self.asked)
-    }
-
-    /// Whether the run went to work since last asked: [`Effect::Save`] tells
-    /// its task so.
-    pub(crate) fn take_began(&mut self) -> bool {
-        std::mem::take(&mut self.began)
-    }
-
-    /// Whether it went to work and nobody was told.
-    pub(crate) fn began(&self) -> bool {
-        self.began
     }
 
     /// The task the run is of.
@@ -473,7 +457,6 @@ impl RunDrive {
         if self.over {
             return fx;
         }
-        let told = self.began;
         match input {
             Input::Appended
             | Input::TurnEnded
@@ -526,16 +509,13 @@ impl RunDrive {
                 })
             }
             Input::TurnRead(Ok(facts)) => self.judge(Some(facts), chat, now, &mut fx),
-            Input::NotTaken => {
-                self.began = false;
-                self.advance(chat, now, &mut fx, |run| {
-                    run.failed(
-                        "the agent did not take the prompt".to_string(),
-                        Failure::Other,
-                        now.secs,
-                    )
-                })
-            }
+            Input::NotTaken => self.advance(chat, now, &mut fx, |run| {
+                run.failed(
+                    "the agent did not take the prompt".to_string(),
+                    Failure::Other,
+                    now.secs,
+                )
+            }),
             Input::CommandExited(ran) => {
                 self.command = false;
                 // Called off: the command has exited by now, so the run can end.
@@ -585,10 +565,6 @@ impl RunDrive {
                 }),
                 None => {}
             },
-        }
-        // Written now, however its prompt came to go, not at the next step.
-        if self.began && !told && !self.over && !fx.contains(&Effect::Save) {
-            fx.push(Effect::Save);
         }
         fx
     }

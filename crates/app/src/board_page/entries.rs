@@ -12,21 +12,9 @@ use onehand_core::board::line::{EntryAct, Line};
 use onehand_core::board::offers::{Offer, Standing, offers};
 use onehand_core::board::{BOARD_SHOWN, Board, Entry, Work};
 use onehand_core::project::ProjectId;
-use onehand_core::task::work::{Next, PrSeen};
 use onehand_ui::Paint as _;
 use onehand_ui::RowAct;
 use std::rc::Rc;
-
-/// The line of a board's row whose issue some work has, in the words every
-/// view of the issue has, warning where it asks for a person.
-fn row_reads(next: Option<&Next>) -> Option<(String, onehand_ui::LineInk)> {
-    let next = next?;
-    let ink = match next.asks() {
-        true => onehand_ui::LineInk::Warning,
-        false => onehand_ui::LineInk::Facts,
-    };
-    Some((next.said.clone()?, ink))
-}
 
 /// An issue's row under the pointer. A type of the board's own, as gpui
 /// hands a drop only to a target of its type.
@@ -65,9 +53,6 @@ impl BoardPage {
         // page's foot says how the read stands.
         // Why each issue on a column is not accepted to run, when it is not.
         let mut unaccepted = std::collections::HashMap::<u64, NotAccepted>::new();
-        // What each issue its work speaks for reads as, in the words every
-        // view of the issue has.
-        let mut read_as = std::collections::HashMap::<u64, Next>::new();
         let (titles, picks) = match kept {
             Some(onehand_core::issues::drive::Kept {
                 issues: Some(issues),
@@ -85,19 +70,6 @@ impl BoardPage {
                         Some((e.issue, (issue.not_accepted()?, issue.queue_refused())))
                     })
                     .collect();
-                if let Some((file, _)) = &self.issues {
-                    let work = crate::task::work_on(file, issues, cx);
-                    let live = crate::live_sessions::all(cx);
-                    let now = onehand_core::issues::now();
-                    read_as = (board.columns.iter().flat_map(|c| c.entries.iter()))
-                        .chain(board.done())
-                        .filter_map(|e| {
-                            let issue = issues.get(e.issue).filter(|i| i.current().is_some())?;
-                            let on = work.get(&e.issue);
-                            Some((e.issue, issue.next(on, &live, PrSeen::Unread, now)))
-                        })
-                        .collect();
-                }
                 (titles, Ok(super::add::picks(issues, *forge, board)))
             }
             unread => {
@@ -133,10 +105,7 @@ impl BoardPage {
                     let title = title_of(entry.issue);
                     let start = start.clone();
                     let why = unaccepted.get(&entry.issue).copied();
-                    let next = read_as.get(&entry.issue);
-                    self.entry_row(
-                        id, board, &col.id, entry, &view, title, now, start, why, next, cx,
-                    )
+                    self.entry_row(id, board, &col.id, entry, &view, title, now, start, why, cx)
                 })
                 .collect();
             let key = ColumnKey::Board(col.id.clone());
@@ -186,13 +155,7 @@ impl BoardPage {
         }
         let done: Vec<gpui::AnyElement> = (board.done().iter())
             .take(BOARD_SHOWN)
-            .map(|entry| {
-                let page = cx.entity().downgrade();
-                let offered = offers(board, entry.issue, None, &Default::default());
-                let acts = row_acts(&page, id, board, entry.issue, &offered, None);
-                let next = read_as.get(&entry.issue);
-                self.done_row(entry, &view, title_of(entry.issue), next, acts, cx)
-            })
+            .map(|entry| self.done_row(id, board, entry, &view, title_of(entry.issue), cx))
             .collect();
         columns.push(
             column(
@@ -308,7 +271,6 @@ impl BoardPage {
         now: u64,
         start: Option<String>,
         not_accepted: Option<NotAccepted>,
-        next: Option<&Next>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let issue = entry.issue;
@@ -331,7 +293,6 @@ impl BoardPage {
         let offered = offers(board, issue, act.as_ref(), &standing);
         let page = cx.entity().downgrade();
         let moves = row_acts(&page, id, board, issue, &offered, act.as_ref());
-        let read_as = row_reads(next);
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -391,27 +352,27 @@ impl BoardPage {
             | Line::WaitingForRoom(_)
             | Line::NotAccepted(_) => onehand_ui::LineInk::Facts,
         };
-        // Its work says itself where it has the issue; its place says the
-        // rest.
-        let words = line.or_its_works(words.map(|words| (words, ink)), read_as);
         match row {
-            Some(row) => self.task_row(row, words, moves, drags, cx),
+            Some(row) => {
+                let words = words.map(|words| (words, ink));
+                self.task_row(row, words, moves, drags, cx)
+            }
             None => {
-                let line = words.unwrap_or_else(|| (format!("#{issue}"), ink));
+                let line = (words.unwrap_or_else(|| format!("#{issue}")), ink);
                 self.issue_row(issue, title, line, moves.into(), drags, cx)
             }
         }
     }
 
-    /// A row of Done, offering `acts`: its task's, which it opens, or its
-    /// issue's.
+    /// A row of Done: its task's, which it opens, or its issue's. Taken off
+    /// the board from Done too, as from any column.
     fn done_row(
         &mut self,
+        id: &ProjectId,
+        board: &Board,
         entry: &Entry,
         view: &crate::task::BoardView,
         title: String,
-        next: Option<&Next>,
-        acts: Vec<RowAct>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let row = entry
@@ -419,12 +380,13 @@ impl BoardPage {
             .as_deref()
             .and_then(|t| view.rows.get(t))
             .cloned();
-        let read_as = row_reads(next);
+        let page = cx.entity().downgrade();
+        let offered = offers(board, entry.issue, None, &Default::default());
+        let acts = row_acts(&page, id, board, entry.issue, &offered, None);
         match row {
-            Some(row) => self.task_row(row, read_as, acts, |row| row, cx),
+            Some(row) => self.task_row(row, None, acts, |row| row, cx),
             None => {
-                let line = read_as
-                    .unwrap_or_else(|| (format!("#{}", entry.issue), onehand_ui::LineInk::Detail));
+                let line = (format!("#{}", entry.issue), onehand_ui::LineInk::Detail);
                 self.issue_row(entry.issue, title, line, acts.into(), |row| row, cx)
             }
         }

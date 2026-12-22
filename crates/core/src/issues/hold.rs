@@ -7,7 +7,7 @@
 //! before its write lands.
 //!
 //! **A report is guarded by the run it names.** A run's end is told late, and
-//! a person may have closed the issue or handed it on meanwhile; a report
+//! a person may have marked the issue or handed it on meanwhile; a report
 //! naming a run the issue no longer names is stale and changes nothing, so it
 //! never overwrites the newer word.
 //!
@@ -16,7 +16,7 @@
 
 use super::drive::Applied;
 use super::standing::{Standing, SESSION_AT_WORK};
-use super::{Issues, LocalIssue, Note};
+use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};
 use serde::{Deserialize, Serialize};
 
 /// The work that holds an issue, and since when, in seconds since the epoch.
@@ -47,14 +47,6 @@ impl Holder {
         }
     }
 
-    /// Whether it and `other` are one task's, whatever their runs.
-    pub(super) fn same_task(&self, other: &Holder) -> bool {
-        match other {
-            Holder::Task { task, .. } => self.task_is(task),
-            Holder::Starting { .. } | Holder::Session { .. } => false,
-        }
-    }
-
     /// Whether it is task `id`'s.
     fn task_is(&self, id: &str) -> bool {
         match self {
@@ -76,72 +68,21 @@ pub enum RunEnd {
     TakenOver { conversation: Option<String> },
 }
 
-/// A pull request, by its number and address.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The pull request a run opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullRef {
     pub number: u64,
     pub url: String,
-}
-
-/// What the work that last ended done on an issue came to: a task's run and a
-/// session alike. It says only which work and which pull request; how the run
-/// went is the task's to say, what was said the session's, and whether it
-/// merged the forge's. A result, never a state: only work ending writes it,
-/// and it stands until other work has really begun, or the issue is closed or
-/// opened again. A start on its way takes back only `close_on_merge`, so one
-/// that comes to nothing loses no result, and no older merge closes an issue
-/// somebody meant to work on again.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Finished {
-    pub by: Holder,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pull: Option<PullRef>,
-    /// The merge of `pull` is to close the issue, unless a forge closes it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub close_on_merge: bool,
 }
 
 /// The words refusing a release, or a mark that would release, while the
 /// holding task is at work. A session's are its standing's.
 pub(crate) const AT_WORK: &str = "It is at work: Stop it first";
 
-/// The note a run's done end leaves, `pull` being the pull request it opened.
-/// An older build wrote the same words, which is what a result is recalled by.
-pub(super) fn done_note((task, run): (&str, &str), pull: Option<&PullRef>) -> String {
-    format!("Task {task} (run {run}) ended done{}", said_pull(pull))
-}
-
-fn said_pull(pull: Option<&PullRef>) -> String {
-    pull.map(|pull| format!(", pull request #{} {}", pull.number, pull.url))
-        .unwrap_or_default()
-}
-
 impl LocalIssue {
     /// The work that holds it, if any.
     pub fn held(&self) -> Option<&Hold> {
         self.held.as_ref()
-    }
-
-    /// What the work that last ended done on it came to, until other work
-    /// has begun. While other work than its own holds the issue, that work
-    /// has not begun yet.
-    pub fn finished(&self) -> Option<&Finished> {
-        self.finished.as_ref()
-    }
-
-    /// Its result kept, but no merge is to close it: somebody meant to work
-    /// on it again, whatever came of that.
-    pub(super) fn keep_open_on_merge(&mut self) {
-        if let Some(finished) = &mut self.finished {
-            finished.close_on_merge = false;
-        }
-    }
-
-    /// The work its views speak of: what holds it, else what last ended done
-    /// on it. Any other work on it is history.
-    pub fn current(&self) -> Option<&Holder> {
-        (self.held.as_ref().map(|hold| &hold.by))
-            .or_else(|| self.finished.as_ref().map(|finished| &finished.by))
     }
 
     /// Let its hold go by a person's hand, `at_work` saying whether the
@@ -166,15 +107,6 @@ impl LocalIssue {
             self.unaccept();
         }
         Ok(Some(words))
-    }
-
-    /// Whether it stands where the end its history says in the words `said`
-    /// left it, that end's result not kept: open, free, and nothing said since.
-    pub(super) fn recalls(&self, said: &str) -> bool {
-        self.open
-            && self.held.is_none()
-            && self.finished.is_none()
-            && self.notes.last().is_some_and(|note| note.text == said)
     }
 
     /// Let its hold go if `by` holds it, and say whether it is free now:
@@ -204,17 +136,17 @@ impl Issues {
 
     /// Issue `number` admitted to run by `by` at `now`, then taken as
     /// [`Self::take`] takes it: see [`super::drive::Change::Admit`]. Held by
-    /// `by`'s own task, it is that task's again; unheld, with `if_accepted`
-    /// it must be accepted.
+    /// `by`'s own task, it is that task's again; unheld, with `require_ready`
+    /// it must be *Ready*.
     pub(super) fn admit(
         &mut self,
         number: u64,
         by: Holder,
-        if_accepted: bool,
+        require_ready: bool,
         now: u64,
     ) -> Result<Applied, String> {
         let issue = self.find_mut(number)?;
-        if issue.open && issue.held.is_none() && if_accepted && !issue.accepted() {
+        if issue.open && issue.held.is_none() && require_ready && !issue.accepted() {
             return Err(format!("#{number} is not accepted to run"));
         }
         self.take(number, by, now)
@@ -256,9 +188,6 @@ impl Issues {
         if held == Some(&by) {
             return Ok(Applied::Already(number));
         }
-        // Only a start on its way: what was delivered stands until the work
-        // begins, but its merge no longer closes the issue.
-        issue.keep_open_on_merge();
         issue.held = Some(Hold {
             by: by.clone(),
             since: now,
@@ -267,7 +196,7 @@ impl Issues {
             Holder::Task { task, run } => format!("Taken by task {task} (run {run})"),
             Holder::Starting { .. } | Holder::Session { .. } => "Taken by a session".to_string(),
         };
-        issue.noted(text, now);
+        issue.mark(issue.state(), text, now);
         Ok(Applied::Named(number))
     }
 
@@ -295,31 +224,21 @@ impl Issues {
         else {
             return Applied::Stale(number);
         };
-        let said_pull = said_pull(pull.as_ref());
-        let done = done_note((task, run), None);
-        let text = match ended {
-            // Closed meanwhile, on the forge: only the hold goes, so opened
-            // again it owes nothing to this run.
-            RunEnd::Done { .. } if !issue.open => {
+        let mut to = issue.state();
+        let mut text = match ended {
+            // A forge it is kept in step with closes it, when its work
+            // merges: the run leaves it in review for that, ticked or not.
+            RunEnd::Done { finishes: true } if !forge_closes => {
                 issue.held = None;
-                done
+                to = State::Closed(ClosedAs::Done);
+                format!("Closed: task {task} (run {run}) succeeded")
             }
-            RunEnd::Done { finishes } => {
-                let by = Holder::Task {
-                    task: task.to_string(),
-                    run: run.to_string(),
-                };
-                issue.finish(by, pull, finishes);
-                // With a pull request, the work is over once it merges, not
-                // before anyone read it; a forge closes its own.
-                let closes = !forge_closes
-                    && (issue.finished.as_ref())
-                        .is_some_and(|f| f.close_on_merge && f.pull.is_none());
-                if closes {
-                    issue.close(format!("Closed: task {task} (run {run}) succeeded"), now);
-                    return Applied::Named(number);
+            RunEnd::Done { .. } => {
+                issue.held = None;
+                if to == State::Open(OpenAs::InProgress) {
+                    to = State::Open(OpenAs::InReview);
                 }
-                done
+                format!("Task {task} (run {run}) ended done")
             }
             // Whatever ended it, a Stop included, only a person starts it
             // again: once let go, no board may take it for accepted.
@@ -328,7 +247,6 @@ impl Issues {
                 format!("Task {task} (run {run}) ended unfinished")
             }
             RunEnd::TakenOver { conversation } => {
-                issue.finished = None;
                 issue.held = Some(Hold {
                     by: Holder::Session { conversation },
                     since: now,
@@ -336,31 +254,10 @@ impl Issues {
                 format!("Task {task} (run {run}) taken over by a session")
             }
         };
-        issue.noted(text + &said_pull, now);
-        Applied::Named(number)
-    }
-
-    /// What run `run` of task `task` delivered on issue `number` taken up
-    /// again: see [`super::drive::Change::Recall`]. Not said, the history
-    /// saying it already.
-    pub(super) fn recall(
-        &mut self,
-        number: u64,
-        (task, run): (&str, &str),
-        pull: Option<PullRef>,
-    ) -> Applied {
-        let said = done_note((task, run), pull.as_ref());
-        let Some(issue) = (self.find_mut(number).ok()).filter(|i| i.recalls(&said)) else {
-            return Applied::Stale(number);
-        };
-        issue.finished = Some(Finished {
-            by: Holder::Task {
-                task: task.to_string(),
-                run: run.to_string(),
-            },
-            pull,
-            close_on_merge: false,
-        });
+        if let Some(pull) = pull {
+            text.push_str(&format!(", pull request #{} {}", pull.number, pull.url));
+        }
+        issue.mark(to, text, now);
         Applied::Named(number)
     }
 
@@ -376,8 +273,12 @@ impl Issues {
         let Some(from) = issue.hand_on(at_work)? else {
             return Ok(Applied::Already(number));
         };
-        issue.keep_open_on_merge();
-        issue.noted(format!("Handed on from {from}"), now);
+        issue.updated = now;
+        issue.notes.push(Note {
+            at: now,
+            text: format!("Handed on from {from}"),
+            session: None,
+        });
         Ok(Applied::Named(number))
     }
 
@@ -401,36 +302,15 @@ impl Issues {
         }
     }
 
-    /// The work of `by`, holding issue `number`, has begun: see
-    /// [`super::drive::Change::Began`]. A task's own earlier result stands
-    /// while it goes on; any other work's is history, which the notes keep.
-    pub(super) fn began(&mut self, number: u64, by: &Holder) -> Applied {
-        let Some(issue) = (self.find_mut(number).ok())
-            .filter(|issue| issue.held.as_ref().is_some_and(|hold| hold.by == *by))
-        else {
-            return Applied::Stale(number);
-        };
-        match issue
-            .finished
-            .take_if(|finished| !finished.by.same_task(by))
-        {
-            Some(_) => Applied::Named(number),
-            None => Applied::Already(number),
-        }
-    }
-
     /// Issue `number`'s hold, if it is start `start`'s, made its
     /// `conversation`'s: see [`super::drive::Change::NameStart`]. The same
-    /// work, held as long, and begun now that its agent is up.
+    /// work, held as long.
     pub(super) fn name_start(&mut self, number: u64, start: &str, conversation: String) -> Applied {
         match self.held_by_start(number, start) {
             Some(Hold { by, .. }) => {
                 *by = Holder::Session {
                     conversation: Some(conversation),
                 };
-                if let Ok(issue) = self.find_mut(number) {
-                    issue.finished = None;
-                }
                 Applied::Named(number)
             }
             None => Applied::Stale(number),
@@ -450,8 +330,8 @@ impl Issues {
         Applied::Named(number)
     }
 
-    /// Issue `number`'s work finished by the session on `conversation`, which
-    /// stands at `standing`, and the issue let go: see
+    /// Issue `number` left *In review* and free by the session on
+    /// `conversation`, which stands at `standing`: see
     /// [`super::drive::Change::FinishBySession`]. Its note names the
     /// conversation, so the history still opens it.
     pub(super) fn finish_by_session(
@@ -470,10 +350,8 @@ impl Issues {
         if let Some(why) = standing.unfinished() {
             return Err(why.to_string());
         }
-        let by = Holder::Session {
-            conversation: Some(conversation.clone()),
-        };
-        issue.finish(by, None, false);
+        issue.held = None;
+        issue.put(State::Open(OpenAs::InReview));
         issue.updated = now;
         issue.notes.push(Note {
             at: now,

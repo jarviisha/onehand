@@ -12,8 +12,8 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement, StatefulInteractiveElement as _, Styled, div,
 };
-use onehand_core::issues::work::OnIssue;
-use onehand_core::task::work::{Act, Mark, pull_request_said};
+use onehand_core::issues::work::{Mark, OnIssue, row_mark};
+use onehand_core::task::work::{Act, Next, pull_request_said};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -25,7 +25,7 @@ pub(crate) fn mark_said(mark: Mark) -> &'static str {
     match mark {
         Mark::AtWork => "A task is at work on it",
         Mark::Queued => "Its task waits for its place",
-        Mark::NeedsPerson => "It needs you",
+        Mark::NeedsPerson => "Its task needs you",
         Mark::Session(standing) => standing.said(),
     }
 }
@@ -61,13 +61,14 @@ pub(crate) fn work_mark(
 /// Under an issue's facts, what its work in hand waits on, then where that
 /// task is in its workflow and what its pull request says once read. `None`
 /// for an issue with nothing to say there.
-pub(super) fn work_line(doing: &Doing, cx: &App) -> Option<AnyElement> {
-    let said = doing.next.said.clone()?;
+pub(super) fn work_line(doing: &Doing, next: &Next, open: bool, cx: &App) -> Option<AnyElement> {
     let theme = cx.palette();
     let muted = theme.muted_foreground;
-    let said_ink = match doing.next.asks() {
-        true => status_ink(cx).warning,
-        false => theme.foreground,
+    let warning = status_ink(cx).warning;
+    let said_ink = match (next.muted, row_mark(open, doing.held, Some(&doing.work))) {
+        (true, _) => muted,
+        (false, Some(Mark::NeedsPerson | Mark::Session(_))) => warning,
+        (false, Some(Mark::AtWork | Mark::Queued) | None) => theme.foreground,
     };
     let worked = doing.work.in_hand.as_ref();
     // The step by its place alone: the line above names it. Its words are
@@ -92,16 +93,26 @@ pub(super) fn work_line(doing: &Doing, cx: &App) -> Option<AnyElement> {
         .chain(pull_request)
         .filter(|part| !part.is_empty())
         .collect();
+    if !next.still_active && next.said.is_none() && meta.is_empty() {
+        return None;
+    }
+    let line = |text: String, ink| {
+        div()
+            .text_size(onehand_ui::tokens::CHROME_TEXT)
+            .text_color(ink)
+            .child(text)
+    };
     Some(
         div()
             .v_flex()
             .gap_1()
-            .child(
-                div()
-                    .text_size(onehand_ui::tokens::CHROME_TEXT)
-                    .text_color(said_ink)
-                    .child(said),
-            )
+            .when(next.still_active, |lines| {
+                lines.child(line(
+                    "Closed while its task still works".to_string(),
+                    warning,
+                ))
+            })
+            .children(next.said.clone().map(|said| line(said, said_ink)))
             .when(!meta.is_empty(), |lines| {
                 lines.child(div().text_xs().text_color(muted).child(meta.join(" · ")))
             })

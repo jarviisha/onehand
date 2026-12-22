@@ -706,7 +706,6 @@ fn the_runs_mode_is_set_before_its_first_prompt() {
     assert_eq!(fx, vec![Effect::Defer(Input::PicksAnswered)]);
     let fx = rig.on(Input::PicksAnswered);
     assert!(rig.submitted(), "{fx:?}");
-    assert!(fx.contains(&Effect::Save), "its going to work is written");
 }
 
 /// A run resumed into a wait (here its approval) sends no prompt, yet its

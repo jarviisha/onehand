@@ -435,21 +435,24 @@ fn adding_an_issue_on_a_column_says_so_and_writes_nothing(cx: &mut TestAppContex
 }
 
 /// Entering Done is written into the project's issues file: an issue of its
-/// own tracker with no pull request to wait for is closed.
+/// own tracker, marked *Ready* on its way there, reads *Done* afterwards.
 #[gpui::test]
-fn entering_done_closes_the_issue(cx: &mut TestAppContext) {
+fn entering_done_closes_the_issue_as_done(cx: &mut TestAppContext) {
+    use onehand_core::issues::{ClosedAs, State};
     let issues = serde_json::json!({
         "next": 5,
         "issues": [{"number": 4, "title": "Ship it", "open_as": "ready"}],
     });
-    assert!(!entered_done(cx, 66, issues, None).open());
+    let state = entered_done(cx, 66, issues, None);
+    assert_eq!(state, State::Closed(ClosedAs::Done));
 }
 
 /// The carrier writes the forge the board read its issues with: an issue
-/// linked to that forge, in a file kept in step with it, stays open for the
-/// forge's own close.
+/// linked to that forge, in a file kept in step with it, waits at
+/// *In review* for the forge's own close.
 #[gpui::test]
-fn entering_done_leaves_the_close_to_the_forge_the_board_read(cx: &mut TestAppContext) {
+fn entering_done_waits_in_review_on_the_forge_the_board_read(cx: &mut TestAppContext) {
+    use onehand_core::issues::{OpenAs, State};
     let issues = serde_json::json!({
         "next": 5,
         "synced_with": "Forge",
@@ -461,20 +464,21 @@ fn entering_done_leaves_the_close_to_the_forge_the_board_read(cx: &mut TestAppCo
                      "base": {"title": "Ship it", "open": true}},
         }],
     });
-    let issue = entered_done(cx, 67, issues, Some("Forge"));
-    assert!(issue.open() && !issue.accepted());
+    let state = entered_done(cx, 67, issues, Some("Forge"));
+    assert_eq!(state, State::Open(OpenAs::InReview));
 }
 
 /// Issue 4 of project `mint`, whose issues file holds `issues`, entering
-/// Done, the board having read it with the forge named `forge`: that issue
-/// once the write lands.
+/// Done, the board having read it with the forge named `forge`: where it
+/// stands once the write lands.
 fn entered_done(
     cx: &mut TestAppContext,
     mint: u64,
     issues: serde_json::Value,
     forge: Option<&str>,
-) -> onehand_core::issues::LocalIssue {
+) -> onehand_core::issues::State {
     use onehand_core::board::drive::Effect;
+    use onehand_core::issues::{OpenAs, State};
     use onehand_core::project::Project;
     let dir = folder(&format!("board-entered-done-{mint}"));
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
@@ -502,12 +506,14 @@ fn entered_done(
             cx,
         );
     });
-    let issue = || {
+    let state = || {
         let kept = onehand_core::issues::load_blocking(&file).ok()?;
-        kept.get(4).cloned()
+        Some(kept.get(4)?.state())
     };
-    until(cx, |_| issue().is_some_and(|issue| !issue.accepted()));
-    let landed = issue().unwrap();
+    until(cx, |_| {
+        state().is_some_and(|s| s != State::Open(OpenAs::Ready))
+    });
+    let landed = state().unwrap();
     let _ = std::fs::remove_dir_all(dir);
     landed
 }
@@ -515,10 +521,11 @@ fn entered_done(
 /// A board task's run ending done owes its issue the run's report, then
 /// the board's Done: written in that order, though the board's comes only
 /// after a later read, so the report finds the hold it names and the issue
-/// ends free and closed on its own tracker.
+/// ends free and *Done* on its own tracker.
 #[gpui::test]
 fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
     use onehand_core::board::Entry;
+    use onehand_core::issues::{ClosedAs, State};
     use onehand_core::task::IssueRef;
     use onehand_core::task::tasks::{Effect, Signal};
     use onehand_core::workflow::Outcome;
@@ -532,7 +539,7 @@ fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
     let (id, _, _, cx) = open_board("board-report-first", 105, board, cx);
     let file = onehand_core::project::file::issues_file(&id);
     let issues = serde_json::json!({"next": 5, "issues": [{
-        "number": 4, "title": "Ship it",
+        "number": 4, "title": "Ship it", "open_as": "in_progress",
         "held": {"by": {"kind": "task", "task": "t1", "run": "t1"}, "since": 1},
     }]});
     std::fs::write(&file, issues.to_string()).unwrap();
@@ -563,9 +570,11 @@ fn a_board_runs_report_is_written_before_its_done(cx: &mut TestAppContext) {
         let kept = onehand_core::issues::load_blocking(&file).ok()?;
         let issue = kept.get(4)?;
         let notes: Vec<String> = issue.notes().iter().map(|n| n.text.clone()).collect();
-        Some((issue.open(), issue.held().is_some(), notes))
+        Some((issue.state(), issue.held().is_some(), notes))
     };
-    until(cx, |_| read().is_some_and(|(open, _, _)| !open));
+    until(cx, |_| {
+        read().is_some_and(|(state, _, _)| state == State::Closed(ClosedAs::Done))
+    });
     let (_, held, notes) = read().unwrap();
     assert!(!held, "free");
     let at = |text: &str| notes.iter().position(|n| n.contains(text));
@@ -650,40 +659,6 @@ fn queueing_an_issue_puts_it_on_the_board_and_accepts_it(cx: &mut TestAppContext
     assert!(on, "on a column");
 }
 
-/// A *Queue* refused, To do being full, still takes back the right of the
-/// pull request delivered before it to close the issue, which stays in Done.
-#[gpui::test]
-fn a_queue_refused_keeps_the_issue_open_past_an_older_merge(cx: &mut TestAppContext) {
-    let mut board = Board::made("builtin:branch".into(), 2, &[1], 0);
-    board.columns[0].limit = Some(1);
-    board.done.push(onehand_core::board::Entry {
-        issue: 4,
-        ..onehand_core::board::Entry::default()
-    });
-    let (id, file, cx) = with_issue("board-queue-refused", 134, board, "new", cx);
-    let issues = serde_json::json!({"next": 5, "issues": [
-        {"number": 4, "title": "Ship it", "finished": {
-            "by": {"kind": "session", "conversation": "c"},
-            "pull": {"number": 81, "url": "https://forge/pull/81"},
-            "close_on_merge": true,
-        }},
-    ]});
-    std::fs::write(&file, issues.to_string()).unwrap();
-    let seen = Some(("Ship it".to_string(), String::new()));
-    cx.update(|window, cx| crate::board::queue(&id, 4, seen, false, window, cx));
-    let finished = || {
-        let kept = onehand_core::issues::load_blocking(&file).ok()?;
-        kept.get(4)?.finished().cloned()
-    };
-    until(cx, |_| finished().is_some_and(|f| !f.close_on_merge));
-    assert_eq!(finished().unwrap().pull.unwrap().number, 81);
-    let in_done = cx.update(|_, cx| {
-        let board = Shared::global(cx).boards.board(&id).unwrap();
-        board.done().iter().any(|e| e.issue == 4)
-    });
-    assert!(in_done, "refused, it stays where it was");
-}
-
 /// A person's Start needs no acceptance: an issue nobody queued, on a
 /// workflow column, is taken for the task the press starts.
 #[gpui::test]
@@ -700,11 +675,10 @@ fn a_persons_start_takes_an_issue_nobody_accepted(cx: &mut TestAppContext) {
         .ok_or_else(|| "no builtin:branch".to_string());
     cx.update(|_, cx| {
         let ids = vec![onehand_core::task::new_id()];
-        let (started, fx) = cx.update_global::<Shared, _>(|shared, _| {
+        let fx = cx.update_global::<Shared, _>(|shared, _| {
             shared.boards.start(&id, 4, false, false, ids, template)
         });
-        assert_eq!(started, Ok(()));
-        crate::board::carry(fx, cx);
+        crate::board::carry(fx.unwrap(), cx);
     });
     until(cx, |_| {
         notes_of(&file)
@@ -797,9 +771,8 @@ fn held_by_kept_task<'a>(
     (id, file, handle, cx)
 }
 
-/// An entry dragged into Done whose task rests, its hold kept: the hold goes,
-/// and the pull request its last run opened is waited for, its merge to close
-/// the issue. One whose task is at work keeps its hold.
+/// An entry dragged into Done whose task rests, its hold kept: the hold goes
+/// and the issue closes. One whose task is at work keeps both.
 #[gpui::test]
 fn entering_done_lets_a_resting_task_go_and_never_one_at_work(cx: &mut TestAppContext) {
     use onehand_core::board::drive::Effect;
@@ -816,8 +789,7 @@ fn entering_done_lets_a_resting_task_go_and_never_one_at_work(cx: &mut TestAppCo
     let read = || {
         let kept = onehand_core::issues::load_blocking(&file).unwrap();
         let issue = kept.get(4).unwrap();
-        let waits = (issue.finished()).is_some_and(|f| f.pull.is_some() && f.close_on_merge);
-        (issue.open(), issue.held().is_some(), waits)
+        (issue.open(), issue.held().is_some())
     };
     cx.update(|_, cx| crate::task::occupy("t1", handle, cx));
     done(cx);
@@ -825,7 +797,7 @@ fn entering_done_lets_a_resting_task_go_and_never_one_at_work(cx: &mut TestAppCo
         cx.run_until_parked();
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(read(), (true, true, false), "at work");
+    assert_eq!(read(), (true, true), "at work");
     let resting = onehand_core::issues::work::fixture::done_task("t1", "b", "Forge");
     cx.update(|_, cx| {
         crate::task::with_drive(cx, |d| {
@@ -835,7 +807,7 @@ fn entering_done_lets_a_resting_task_go_and_never_one_at_work(cx: &mut TestAppCo
         crate::task::keep(resting, cx);
     });
     done(cx);
-    until(cx, |_| read() == (true, false, true));
+    until(cx, |_| read() == (false, false));
 }
 
 /// A dismissed task takes its issue's acceptance with it, so its board does

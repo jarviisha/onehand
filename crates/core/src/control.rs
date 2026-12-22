@@ -745,26 +745,20 @@ fn offered(list: String) -> String {
     }
 }
 
-/// What `list_issues` answers from `kept`: its open issues, one per line,
-/// each with what the work on it reads as, if any. Its pull requests are not
-/// read for it.
-pub fn open_issues(
-    kept: &crate::issues::Issues,
-    work: &crate::issues::work::ByNumber,
-    live: &crate::issues::standing::Live,
-    now: u64,
-) -> String {
+/// What `list_issues` answers from `kept`: its open issues, one per line
+/// with where each stands.
+pub fn open_issues(kept: &crate::issues::Issues) -> String {
     let lines = kept
         .listed()
         .into_iter()
         .filter(|issue| issue.open())
         .map(|issue| {
-            let on = work.get(&issue.number());
-            let said = issue
-                .next(on, live, crate::task::work::PrSeen::Unread, now)
-                .said;
-            let said = said.map(|said| format!(" — {said}")).unwrap_or_default();
-            format!("#{} — {}{said}", issue.number(), issue.title())
+            format!(
+                "#{} — {} — {}",
+                issue.number(),
+                issue.title(),
+                issue.state().words()
+            )
         })
         .collect();
     listed(lines, "No open issue in this project")

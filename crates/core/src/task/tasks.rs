@@ -148,13 +148,6 @@ pub enum Signal<W> {
         run: Option<String>,
         outcome: Option<crate::workflow::Outcome>,
     },
-    /// Run `run` of task `task`, started on `issue`, went to work: no start
-    /// that failed any more. What that owes the issue is the link's.
-    IssueBegan {
-        issue: super::IssueRef,
-        task: String,
-        run: String,
-    },
     /// Task `task`, started on `issue` by whoever started it, which
     /// `finishes` it or not, let its last run `run` go, ended as `outcome`,
     /// taken over in the conversation `session` if so, having opened `pull`
@@ -168,9 +161,6 @@ pub enum Signal<W> {
         session: Option<String>,
         pull: Option<crate::workflow::PrOpened>,
     },
-    /// A person asked for a new run on `issue`, and was refused before the
-    /// issue was taken for it. What that owes the issue is the link's.
-    IssueAskedAgain { issue: super::IssueRef },
     /// Task `task`, started on `issue`, was dismissed, written: whatever
     /// hold of its own the issue keeps is to go.
     IssueLetGo {
@@ -565,9 +555,7 @@ impl<W: Copy> TasksDrive<W> {
         };
         match written {
             Ok(()) => {
-                // Retried before that was written, it works the issue again.
-                let gone = self.task(&id).filter(|_| !self.busy(&id));
-                if let Some(issue) = gone.and_then(Task::issue) {
+                if let Some(issue) = self.task(&id).and_then(Task::issue) {
                     let task = id.clone();
                     fx.push(Effect::Signal(Signal::IssueLetGo { issue, task }));
                 }
@@ -660,17 +648,6 @@ impl<W: Copy> TasksDrive<W> {
             return Some("Its worktree was removed".to_string());
         }
         self.busy(id).then(|| "It is at work".to_string())
-    }
-
-    /// A person asked for a next run of task `id`: why there can be none now,
-    /// if there cannot, its issue told all the same, since nothing will be
-    /// taken that would tell it.
-    #[must_use = "its effects are to be carried, refused or not"]
-    pub fn ask_next_run(&self, id: &str) -> (Option<String>, Vec<Effect<W>>) {
-        let refused = self.next_run_refused(id);
-        let issue = (refused.as_ref()).and_then(|_| self.task(id)?.issue.clone());
-        let told = issue.map(|issue| Effect::Signal(Signal::IssueAskedAgain { issue }));
-        (refused, told.into_iter().collect())
     }
 
     /// A next run `run` of `template` on task `id`, for the board's column

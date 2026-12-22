@@ -59,8 +59,10 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   through where it came from). The Issues views show the work on each issue by it, and a task's
   detail and the board lead back.
 - **A start takes its issue first**, with the task's id, before anything is made or a worktree cut:
-  a note names the task and run. Held by other work, or closed, the start makes nothing and says why
-  (*#N is being worked by another task*); one failing before its task was kept gives it back. *Start task…* starts as `start_issue` does (a supervised task from the issue's brief,
+  *New*, *Ready* or *In review* move to *In progress*, with a note naming the task and run. Held by
+  other work, or closed, the start makes nothing and says why (*#N is being worked by another
+  task*); one that took it and then failed before its task was kept gives it back, guarded by the
+  task's id. *Start task…* starts as `start_issue` does (a supervised task from the issue's brief,
   no origin), offered while the issue is open and free; it asks only the workflow (*Work an issue*
   first, never a checkout one), and what refuses it is said on its dialog, which stays.
 - **Retry, Resume, Extend and a next run take the issue** the same way for the run they make or
@@ -78,39 +80,36 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   says the session took it up; handed on meanwhile, the issue stays so and neither is written. A
   start that comes to nothing gives it back, even after its window has gone: that frees only the
   start's own hold, never the conversation's.
-- **An issue is open or closed**; the rest its work says, in one line (`task/work/next.rs`) in every
-  list, detail, board and tool: its holder's, else a board's start to come, else its result's.
-  Other tasks are history.
-- **Closing and the hold.** *Close issue* and *Reopen issue* let the hold go, so what that work
-  reports later is stale; *Hand on* lets it go alone, noted *Handed on from <what>*. All refuse
-  while the holder works (*Its session is still working*) or once other work took the issue.
+- **A person's mark and the hold.** A person marks *New*, *Ready*, *Done* or *Dropped*, which lets
+  the hold go, so what that work reports later is stale. *Hand on* lets it go alone, noted *Handed
+  on from <what>*. Both are refused while the holder is at work, a task or a session (*Its session
+  is still working*), and once other work took the issue since the press.
 - **A task that goes unfinished takes the acceptance with it**, stopped, failed, dismissed or handed
   on, so no board starts another; a session handed on leaves it.
-- **The result**: which work last ended done, run or session, its pull request, and whether its
-  merge is to close the issue. It stands until other work begins (a session's agent named its
-  conversation, a run prompted or ran a command), or a close or reopen.
-  Asking for work, refused too, or *Hand on* only stops its merge closing the issue. A merge alone closes nothing.
+- ***In progress* is the hold's**: let go, an issue stands where it did, acceptance aside.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
-  needing a person, failed, stopped or closed. *Finish work* writes the result and lets
-  the hold go in one write, refused while the session works or waits (*Its session is still
-  working*), stale once other work holds the issue. Closing the session keeps the hold, said
+  needing a person, failed, stopped or closed. *Finish work* moves the issue to *In review* and lets
+  the hold go in one write; it refuses while the session works or waits (*Its session is still
+  working*), and is stale once other work holds the issue. Closing the session keeps the hold, said
   in a notice with *Show issue*.
-- **A run's end reports to its issue**, for every task naming one: done lets it go and
-  writes the result; taken over passes it to that session's conversation; any other end keeps it
+- **A run's end reports to its issue**, for every task naming one: done lets it go, *In progress*
+  moving to *In review*; taken over passes it to that session's conversation; any other end keeps it
   held. Each leaves a note (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a
-  session*) with the pull request the run opened. Naming its run, one landing after a close
-  or hand-on is stale. A board task's report is written before the board's *Done* for the same
-  end; the issues file writes in the order asked. A dismissed one gives its hold back once the
-  dismissal is written. A failed write is said.
+  session*) with the pull request the run opened. The report names its run, so one landing after a
+  mark or hand-on is stale. A board task's report is written before the board's *Done* for the same
+  end; the issues file writes in the order asked. A dismissed task gives its hold back once the
+  dismissal is written. A failed write is said in a window holding the project.
 - **A task may finish its issue**: a person's choice when starting it, off unless chosen, never a
-  board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done with
-  no pull request closes the issue in the same report (*Closed: task t (run r) succeeded*); with one it
-  waits for the merge. One linked to the forge its file is in step with is the forge's to close.
-- **At boot**, once tasks are read, each local project's issues file is read and
+  board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done then closes the
+  issue as *Done* in the same report (*Closed: task t (run r) succeeded*). An issue kept in step with a
+  forge and linked to it is never closed by a run: it goes to *In review*, and the forge's close on
+  merge brings *Done* at the next sync, the board's rule for entering Done. A task file from before
+  the choice reads as not finishing.
+- **At boot**, once tasks are read, each local project's issues file is read off the UI thread and
   what an exit cut short is written in order: the report of a holding task's last run that ended
   done or taken over, and the hold of a task no longer kept, or dismissed, or of a session's start
-  cut off before its naming, given back unless taken since the boot began. A free issue whose last
-  note is a kept task's last done end gets that result back if it has none. A second boot writes nothing.
+  cut off before its naming, given back unless taken since the boot began. An end that keeps the issue is not reported again, so a second boot writes
+  nothing; nothing is taken at boot.
 
 ### The task detail
 

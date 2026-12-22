@@ -4,8 +4,6 @@ use crate::project::ProjectId;
 use crate::task::rooms::Room;
 use crate::workflow::{Outcome, Place, Stop, Template};
 
-mod left;
-
 fn now() -> Now {
     Now {
         secs: 100,
@@ -68,7 +66,6 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::KeepOpen { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. }) => rest.push(other),
@@ -138,7 +135,6 @@ fn said(fx: &[Effect]) -> Vec<String> {
                 issue, task, run, ..
             } => format!("next {issue} of {task} as {run}"),
             Effect::EnteredDone { issue, .. } => format!("entered {issue}"),
-            Effect::KeepOpen { issue, .. } => format!("keep open {issue}"),
             Effect::Held { .. } => "held".into(),
             Effect::Accept { issue, .. } => format!("accept {issue}"),
         })
@@ -522,7 +518,6 @@ fn an_issue_kept_in_step_enters_done_once() {
     let carried = fx.iter().find_map(|e| match e {
         Effect::EnteredDone { forge, task, .. } => Some((forge.clone(), task.clone())),
         Effect::Write(_)
-        | Effect::KeepOpen { .. }
         | Effect::Arm { .. }
         | Effect::Changed(_)
         | Effect::Signal(_)
@@ -611,7 +606,6 @@ fn a_start_left_on_the_board_by_a_failed_write_waits_for_the_next() {
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::KeepOpen { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. } => None,
@@ -800,10 +794,10 @@ fn one_place_two_returns_gives_one() {
 #[test]
 fn a_queued_issue_starts_only_once_its_accept_lands() {
     let mut d = drive(2, &[]);
-    let fx = d.queue(&id(), 7, Ok(()), None, now()).1;
+    let fx = d.queue(&id(), 7, Ok(()), None, now()).unwrap();
     assert_eq!(
         said(&land(&mut d, fx)),
-        ["keep open 7", "changed", "held", "accept 7", "read"]
+        ["changed", "held", "accept 7", "read"]
     );
     let unaccepted: Issues =
         serde_json::from_str(r#"{"next":99,"issues":[{"number":7,"title":"t7","open":true}]}"#)

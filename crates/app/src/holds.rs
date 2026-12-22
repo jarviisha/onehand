@@ -119,8 +119,8 @@ pub(crate) fn write_then(
 
 /// Write what a write cut off by the last exit left owed to the issues of
 /// every project here, read off the UI thread, each file's in order. Only
-/// ends, give-backs and results recalled, each guarded by the ids it names,
-/// so one landing after a newer start or mark changes nothing; nothing is taken, and no
+/// ends and give-backs, each guarded by the ids it names, so one landing
+/// after a newer start or mark changes nothing; nothing is taken, and no
 /// hold taken since `booted`, the second the boot began, is given back.
 pub(crate) fn settle(booted: u64, cx: &mut App) {
     let files: Vec<(PathBuf, PathBuf)> = (crate::state::Shared::global(cx).projects.iter())

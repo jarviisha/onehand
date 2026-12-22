@@ -511,15 +511,6 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
             let what = format!("Reporting to #{}", issue.number);
             crate::holds::write(&issue, owed, &what, cx);
         }
-        Signal::IssueBegan { issue, task, run } => {
-            let what = format!("Noting the start on #{}", issue.number);
-            let owed = link::owed_by_beginning(issue.number, &task, &run);
-            crate::holds::write(&issue, owed, &what, cx);
-        }
-        Signal::IssueAskedAgain { issue } => {
-            let what = format!("Keeping #{} open", issue.number);
-            crate::holds::write(&issue, link::asked_again(issue.number), &what, cx);
-        }
         Signal::IssueLetGo { issue, task } => {
             let what = format!("Giving #{} back", issue.number);
             crate::holds::write(&issue, link::let_go(issue.number, &task), &what, cx);

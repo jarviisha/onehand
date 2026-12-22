@@ -301,20 +301,13 @@ fn perform_now(
         }
         Call::ListIssues { project } => {
             let file = issue_file(&shell, &projects, project, &caller, cx)?;
-            let at = file.clone();
             let answer = answer.take();
             cx.spawn(async move |cx| {
                 let read = cx
                     .background_executor()
                     .spawn(async move { onehand_core::issues::load_blocking(&file) })
                     .await;
-                let outcome = read.map(|kept| {
-                    cx.update(|cx| {
-                        let work = crate::task::work_on(&at, &kept, cx);
-                        let live = crate::live_sessions::all(cx);
-                        control::open_issues(&kept, &work, &live, onehand_core::issues::now())
-                    })
-                });
+                let outcome = read.map(|kept| control::open_issues(&kept));
                 if let Some(answer) = answer {
                     let _ = answer.send(outcome);
                 }

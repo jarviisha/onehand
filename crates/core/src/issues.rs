@@ -30,8 +30,8 @@ pub mod template;
 pub mod work;
 
 pub(crate) use hold::AT_WORK;
-pub use hold::{Finished, Hold, Holder, PullRef, RunEnd};
-pub use state::closes_itself;
+pub use hold::{Hold, Holder, PullRef, RunEnd};
+pub use state::{closes_itself, ClosedAs, OpenAs, State};
 
 /// Every issue a project has, and the number the next one takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,16 +70,11 @@ pub struct LocalIssue {
     pub(crate) body: String,
     #[serde(default = "open_by_default")]
     pub(crate) open: bool,
-    /// A person accepted it to run, as it reads now; read through
-    /// `accepted`.
-    #[serde(
-        default,
-        rename = "open_as",
-        serialize_with = "state::write_accepted",
-        deserialize_with = "state::read_accepted",
-        skip_serializing_if = "std::ops::Not::not"
-    )]
-    pub(crate) accepted: bool,
+    /// Where it stands on either side of `open`; read through `state`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) open_as: Option<OpenAs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) closed_as: Option<ClosedAs>,
     #[serde(default)]
     pub(crate) labels: Vec<String>,
     /// When it was opened and last changed, in seconds since the Unix epoch.
@@ -102,10 +97,6 @@ pub struct LocalIssue {
     /// The work that holds it, if any; read through `held`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) held: Option<hold::Hold>,
-    /// The work that last ended done on it and what it delivered, until a
-    /// newer decision; read through `finished`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) finished: Option<Finished>,
 }
 
 /// What an issue says that both sides of a sync keep: everything but its
@@ -323,7 +314,8 @@ impl Issues {
             title: draft.title,
             body: draft.body,
             open: true,
-            accepted: false,
+            open_as: None,
+            closed_as: None,
             labels: draft.labels,
             created: now,
             updated: now,
@@ -331,7 +323,6 @@ impl Issues {
             link: None,
             imported_from: None,
             held: None,
-            finished: None,
         });
         Ok(number)
     }
@@ -682,14 +673,14 @@ pub fn supervised_brief_blocking(
 }
 
 /// [`supervised_brief_blocking`], the issue admitted to run by `by` and taken
-/// in the same write: with `if_accepted`, refused unless a person accepted
+/// in the same write: with `require_ready`, refused unless a person accepted
 /// it. The brief says what was admitted, read under that write's lock.
 pub fn admitted_brief_blocking(
     file: Option<PathBuf>,
     forge: Option<&'static dyn crate::connector::Connector>,
     number: u64,
     by: Holder,
-    if_accepted: bool,
+    require_ready: bool,
 ) -> Result<crate::workflow::Brief, String> {
     let file = file.ok_or("that folder's project keeps no issues here")?;
     let (kept, _) = update_blocking(&file, |kept| {
@@ -697,7 +688,7 @@ pub fn admitted_brief_blocking(
         let admit = drive::Change::Admit {
             number,
             by,
-            if_accepted,
+            require_ready,
         };
         admit.apply(kept, now())
     })?;

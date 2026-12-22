@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::connector::fake::Fake;
-use crate::issues::Draft;
+use crate::issues::{ClosedAs, Draft, OpenAs, State};
+
+const CLOSED: State = State::Closed(ClosedAs::Done);
 
 static FORGE: Fake = Fake::SERVING;
 static CONNECTORS: [&'static dyn Connector; 1] = [&FORGE];
@@ -200,9 +202,9 @@ fn a_write_landing_syncs_and_the_newest_refused_reads_again() {
     synced(&mut drive, 100);
     assert_eq!(
         names(&drive.show(
-            &Change::SetOpen {
+            &Change::SetState {
                 number: 1,
-                open: false,
+                state: CLOSED,
                 seen: None,
                 at_work: false,
             },
@@ -251,9 +253,9 @@ fn a_change_that_does_not_apply_is_left_for_its_write() {
     let (mut drive, _) = read(issues(false), 1);
     assert!(drive
         .show(
-            &Change::SetOpen {
+            &Change::SetState {
                 number: 9,
-                open: false,
+                state: CLOSED,
                 seen: None,
                 at_work: false,
             },
@@ -322,7 +324,7 @@ fn written(name: &str, writes: usize) -> Issues {
 }
 
 fn close_first(kept: &mut Issues) -> Result<(), String> {
-    kept.set_open(1, false, false, 2).map(drop)
+    kept.set_state(1, CLOSED, false, 2).map(drop)
 }
 
 fn first_open(shown: &Option<Issues>) -> bool {
@@ -381,7 +383,11 @@ fn an_older_write_landing_waits_for_the_newer_one() {
     let mut shown = Some(written("two", 1));
     close_first(shown.as_mut().unwrap()).unwrap();
     pending.send(Maker::View);
-    shown.as_mut().unwrap().set_open(1, true, false, 3).unwrap();
+    shown
+        .as_mut()
+        .unwrap()
+        .set_state(1, State::Open(OpenAs::New), false, 3)
+        .unwrap();
     pending.send(Maker::View);
     let mut first = written("two", 2);
     close_first(&mut first).unwrap();
@@ -403,9 +409,9 @@ fn a_change_is_made_as_it_is_named() {
     .apply(&mut kept, 2);
     assert_eq!(made, Ok(Applied::New(2)));
     assert_eq!(
-        Change::SetOpen {
+        Change::SetState {
             number: 2,
-            open: false,
+            state: CLOSED,
             seen: None,
             at_work: false,
         }
@@ -418,9 +424,9 @@ fn a_change_is_made_as_it_is_named() {
         Ok(Applied::Nothing)
     );
     assert!(kept.in_step_with("Forge"));
-    assert!(Change::SetOpen {
+    assert!(Change::SetState {
         number: 9,
-        open: false,
+        state: CLOSED,
         seen: None,
         at_work: false,
     }
@@ -754,9 +760,9 @@ fn marking_the_state_it_has_writes_nothing() {
     };
     crate::issues::update_blocking(&path, move |kept| kept.create(draft, 1)).unwrap();
     let before = std::fs::read(&path).unwrap();
-    let same = Change::SetOpen {
+    let same = Change::SetState {
         number: 1,
-        open: true,
+        state: State::Open(OpenAs::New),
         seen: None,
         at_work: false,
     };

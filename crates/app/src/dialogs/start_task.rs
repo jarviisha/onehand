@@ -173,8 +173,9 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         }))
 }
 
-/// *Close issue when finished*, `locked` while no start can be made or one
-/// is on its way; for an issue a forge closes, that it does, in its place.
+/// *Mark done when the run succeeds*, `locked` while no start can be made
+/// or one is on its way; under it, for an issue a forge closes, that the
+/// run will not close it.
 fn finishes_tick(
     on: bool,
     closes_itself: bool,
@@ -184,21 +185,26 @@ fn finishes_tick(
 ) -> gpui::Div {
     let weak = weak.clone();
     let muted = onehand_ui::Paint::palette(cx).muted_foreground;
-    if closes_itself {
-        let line = "Its forge closes this issue, not the run";
-        return div().text_xs().text_color(muted).child(line);
-    }
-    div().h_flex().child(onehand_ui::labelled_toggle(
-        "start-task-finishes",
-        on,
-        "Close issue when finished",
-        locked,
-        move |on: &bool, _, cx: &mut App| {
-            let on = *on;
-            let _ = weak.update(cx, |shell, cx| shell.tick_start_finishes(on, cx));
-        },
-        cx,
-    ))
+    div()
+        .v_flex()
+        .gap_1()
+        .child(div().h_flex().child(onehand_ui::labelled_toggle(
+            "start-task-finishes",
+            on,
+            "Mark done when the run succeeds",
+            locked,
+            move |on: &bool, _, cx: &mut App| {
+                let on = *on;
+                let _ = weak.update(cx, |shell, cx| shell.tick_start_finishes(on, cx));
+            },
+            cx,
+        )))
+        .when(closes_itself, |tick| {
+            tick.child(div().text_xs().text_color(muted).child(
+                "A forge closes this issue when its pull request merges; the run leaves it in \
+                 review.",
+            ))
+        })
 }
 
 /// Move the keyboard from `body`, which holds it as the dialog opens, to the

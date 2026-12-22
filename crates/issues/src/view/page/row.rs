@@ -8,9 +8,10 @@ use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement, Rems,
-    SharedString, StatefulInteractiveElement as _, Styled, div, relative, rems,
+    SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
 use onehand_core::issues::LabelKind;
+use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -42,17 +43,14 @@ const ISSUE_ROW_H: Rems = rems(2.5);
 /// room to be read.
 const NOTE_MAX: Rems = rems(14.);
 
-/// The most of its line that note takes, where the row is narrow.
-const NOTE_SHARE: f32 = 0.36;
-
 /// The labels' column: as wide on every row, so the head names it, and no
 /// wider, so three long ones leave the title room; what runs over is cut.
 const LABELS_W: Rems = rems(12.);
 
-/// The page's width, in rems, below which a row keeps only its title, its
-/// line and its age: the labels and the project would leave the title too
-/// little to be read beside that line.
-pub(super) const COLUMNS_MIN: f32 = 56.;
+/// The page's width, in rems, below which a row keeps only its title and its
+/// age: the labels and the project would leave the title too little to be
+/// read.
+pub(super) const COLUMNS_MIN: f32 = 46.;
 
 /// Where a row stands among the others, and how it is drawn there.
 pub(super) struct Place {
@@ -61,15 +59,17 @@ pub(super) struct Place {
     pub(super) picked: bool,
     /// The page is wide enough for the labels and the project.
     pub(super) columns: bool,
+    /// How the work on its issue stands, when a task works it or waits on
+    /// a person.
+    pub(super) mark: Option<Mark>,
     /// While the list chooses: whether it is chosen, and what keeps it from
     /// being. A press then chooses it.
     pub(super) choice: Option<(bool, Result<(), String>)>,
 }
 
 /// One issue on one line: whether it is open, the reference, the title, the
-/// priority's mark, the work's mark and the line it reads as, or where it
-/// went if it stopped matching; at the end its labels, its project and how
-/// long ago it changed.
+/// priority's mark, the work's mark and where it went if it stopped
+/// matching; at the end its labels, its project and how long ago it changed.
 pub(super) fn issue_row(
     i: usize,
     place: Place,
@@ -106,13 +106,13 @@ pub(super) fn issue_row(
         .child(onehand_ui::glyph(Icon::Folder).beside_meta())
         .child(div().min_w_0().truncate().child(project));
     // Whether it is open, in the hue of its state, the one coloured mark on
-    // the line: open in the success ink, closed in the closed ink; the word
-    // in its tooltip and its name.
+    // the line: open in the success ink, closed in the closed ink; the state
+    // itself in its tooltip and its name.
     let (glyph, hue) = match issue.open() {
         true => (Icon::CircleDot, ink.success),
         false => (Icon::CircleCheck, ink.closed),
     };
-    let said_state = if issue.open() { "Open" } else { "Closed" };
+    let said_state = issue.state().words();
     let state = div()
         .id(("issues-page-state", i))
         .role(gpui::accesskit::Role::Image)
@@ -126,7 +126,6 @@ pub(super) fn issue_row(
     // and the quieter inks.
     let title = onehand_ui::cut_name(("issues-page-title", i), issue.title().to_string())
         .flex_initial()
-        .debug_selector(move || format!("issues-page-title-{i}"))
         .font_medium();
     let priority = priority(issue.body()).map(|said| {
         let name = priority_name(&said).to_string();
@@ -146,13 +145,12 @@ pub(super) fn issue_row(
             )
     });
     // Where a row that stopped matching went, after the title; else, while
-    // the list chooses, what keeps an open issue from being chosen; else what
-    // its work reads as. Whole in its tooltip, being cut.
-    let said = (place.choice.as_ref())
+    // the list chooses, what keeps an open issue from being chosen, whole in
+    // its tooltip.
+    let refused = (place.choice.as_ref())
         .filter(|_| issue.open())
-        .and_then(|(_, can)| can.clone().err())
-        .or_else(|| row.item.next.said.clone());
-    let note = match (row.left.clone(), said) {
+        .and_then(|(_, can)| can.clone().err());
+    let note = match (row.left.clone(), refused) {
         (Some(left), _) => Some(
             div()
                 .id(("issues-page-left", i))
@@ -163,8 +161,7 @@ pub(super) fn issue_row(
             let said = why.clone();
             Some(
                 div()
-                    .id(("issues-page-said", i))
-                    .debug_selector(move || format!("issues-page-said-{i}"))
+                    .id(("issues-page-unchosen", i))
                     .text_color(muted)
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         onehand_ui::Tip::new(said.clone()).build(window, cx)
@@ -271,18 +268,11 @@ pub(super) fn issue_row(
                 .child(title)
                 .children(priority)
                 .children(
-                    (row.item.next.mark)
+                    place
+                        .mark
                         .map(|mark| work_mark(("issues-page-work", i), mark, muted, cx)),
                 )
-                .children(note.map(|note| {
-                    // A share of the line, so a long title gives way first and
-                    // a narrow row still leaves it most of the room.
-                    div()
-                        .h_flex()
-                        .flex_none()
-                        .max_w(relative(NOTE_SHARE))
-                        .child(note.min_w_0().max_w(NOTE_MAX).truncate().text_xs())
-                })),
+                .children(note.map(|note| note.flex_none().max_w(NOTE_MAX).truncate().text_xs())),
         )
         .when(place.columns, |line| line.child(labels).child(project))
         .child(updated);
@@ -372,97 +362,4 @@ pub(super) fn head_row(columns: bool, choosing: bool, cx: &mut Context<IssuesVie
         })
         .child(name("Updated").w(UPDATED_W).h_flex().justify_end())
         .into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::super::work::tests::{TWO_OPEN, rig_on};
-    use super::*;
-    use gpui::{Entity, TestAppContext, Window, px};
-    use onehand_core::issues::IssueKey;
-    use onehand_core::issues::work::ByNumber;
-    use onehand_core::task::work::Next;
-    use onehand_core::task::work::list::Item;
-
-    /// The page's first row in a box `width` rems wide, its line `said`.
-    struct Drawn {
-        said: &'static str,
-        view: Entity<IssuesView>,
-        root: std::path::PathBuf,
-        width: f32,
-    }
-
-    impl gpui::Render for Drawn {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let columns = self.width >= COLUMNS_MIN;
-            let row = self.view.update(cx, |view, cx| {
-                let issue = view.issues_of(&self.root, cx).unwrap().get(1).unwrap();
-                let issue = issue.clone();
-                let mut next: Next = view.next_of(&issue, None);
-                next.said = Some(self.said.into());
-                let item = Item {
-                    root: &self.root,
-                    key: IssueKey {
-                        file: self.root.clone(),
-                        number: 1,
-                    },
-                    issue: &issue,
-                    next,
-                };
-                let row = Row {
-                    item: &item,
-                    left: None,
-                    outside: false,
-                };
-                let place = Place {
-                    picked: false,
-                    columns,
-                    choice: None,
-                };
-                issue_row(0, place, &row, "a-project-with-a-long-name".into(), cx)
-            });
-            div().w(rems(self.width)).child(row)
-        }
-    }
-
-    /// Beside its line a long title keeps room to be read at every width,
-    /// and neither runs into the other.
-    #[gpui::test]
-    fn a_long_title_is_read_beside_its_line(cx: &mut TestAppContext) {
-        cx.update(onehand_ui::init);
-        let long = "a title long enough to be cut at any width the page is drawn at ".repeat(4);
-        let issues = TWO_OPEN.replace("\"one\"", &format!("\"{long}\""));
-        let rig = rig_on("row-strain", &issues, ByNumber::new(), None, &[], cx);
-        let mut whole = None;
-        for (said, width) in [
-            ("Verify failed: the command ended with code 101", 24.),
-            ("Verify failed: the command ended with code 101", 30.),
-            ("Verify failed: the command ended with code 101", 55.9),
-            ("Verify failed: the command ended with code 101", 56.),
-            ("Pull request #81 opened", 80.),
-            ("Pull request #81 opened", 56.),
-            ("Pull request #81 opened", 45.),
-        ] {
-            let (view, root) = (rig.view.clone(), rig.project.clone());
-            let drawn = Drawn {
-                said,
-                view,
-                root,
-                width,
-            };
-            let (_, cx) = cx.add_window_view(move |_, _| drawn);
-            cx.run_until_parked();
-            let title = cx.debug_bounds("issues-page-title-0").unwrap();
-            let note = cx.debug_bounds("issues-page-said-0").unwrap();
-            assert!(title.size.width >= px(7. * 16.), "{width}: {title:?}");
-            assert!(title.right() <= note.left(), "{width}");
-            assert!(note.size.width > px(4. * 16.), "{width}: {note:?}");
-            assert!(note.right() <= px(width * 16.), "{width}");
-            // A short line is never cut for a long title.
-            if said.starts_with("Pull") {
-                let whole = *whole.get_or_insert(note.size.width);
-                assert_eq!(note.size.width, whole, "{width}");
-            }
-        }
-    }
 }

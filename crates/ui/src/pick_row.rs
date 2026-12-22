@@ -26,8 +26,8 @@ pub enum PartInk {
     Warning,
     /// A thing's own colour (a label's tint), quietened under the pick.
     Own(Hsla),
-    /// A sentence (how its work stands, why a press on it is refused): the
-    /// muted ink, giving way where the line runs short.
+    /// Why a press on it is refused: the muted ink, giving way where the
+    /// line runs short.
     Reason,
 }
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::chat::attention::SessionSignal;
 use crate::chat::Link;
 use crate::issues::drive::Change;
-use crate::issues::{Draft, Issues};
+use crate::issues::{Draft, Issues, OpenAs, State};
 
 fn live(standings: &[(&str, Standing)]) -> Live {
     let mut live = Live::default();
@@ -27,9 +27,11 @@ fn worked_twice(earlier: &str, now: &str) -> Issues {
     };
     let changes = [
         Change::Create(draft),
-        Change::Accept {
+        Change::SetState {
             number: 1,
+            state: State::Open(OpenAs::Ready),
             seen: None,
+            at_work: false,
         },
         Change::Take {
             number: 1,

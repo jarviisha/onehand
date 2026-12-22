@@ -437,7 +437,7 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// *Close issue when finished* opens off; ticked, the task it starts
+/// *Mark done when the run succeeds* opens off; ticked, the task it starts
 /// finishes its issue.
 #[gpui::test]
 fn start_task_ticked_starts_a_task_that_finishes_its_issue(cx: &mut gpui::TestAppContext) {

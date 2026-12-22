@@ -1,54 +1,157 @@
-//! Whether an issue is open or closed, and whether a person accepted it to
-//! run: the two things kept about where it stands.
+//! Where an issue stands: one of four states while open, one of two once
+//! closed.
 //!
-//! **An issue is open or closed, and nothing else.** What is happening to it
-//! is its work's to say: who holds it ([`super::Hold`]) and what was last
-//! delivered on it ([`super::Finished`]), each kept as a fact of its own and
-//! none worked out from another.
+//! **Kept beside the open bit, never in place of it.** A forge says open and
+//! closed only, and a build before states reads `open` and drops what it does
+//! not know; with the bit left as it was, both read every issue rightly. Each
+//! side is kept in a field of its own, read only while the bit says that side,
+//! and absent when it holds its default, so an issue nobody marked is written
+//! as it always was.
 //!
-//! **Acceptance is permission, not progress.** It is checked in the same write
-//! as the text it accepts. Closing, reopening, work ending, a task going
-//! without finishing and a changed text on the forge each take it back, so
-//! nothing but a person's word ever has a board start an issue.
-//!
-//! It is written as `open_as: "ready"`, the word a build that kept more states
-//! reads it by; that build's other words read as not accepted, and go when
-//! the issue is next written.
+//! ***In progress* is the hold's, never kept.** An open issue some work holds
+//! reads *In progress*, and what is kept beside the bit is where it stood
+//! before: let go with its work unfinished, it stands there again, so none
+//! reads *In progress* with nobody on it, and a start that came to nothing
+//! never passes for an acceptance. *In review* is left by work that ended. A
+//! person marks neither.
 
-use super::drive::Opened;
-use super::{Finished, Holder, Issues, LocalIssue, Note, PullRef};
-use serde::{Deserialize, Deserializer, Serializer};
+use super::{Issues, LocalIssue, Note};
+use serde::{Deserialize, Serialize};
 
-/// How an accepted issue is written.
-const READY: &str = "ready";
-
-pub(super) fn write_accepted<S: Serializer>(_: &bool, to: S) -> Result<S::Ok, S::Error> {
-    to.serialize_str(READY)
+/// Where an open issue stands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenAs {
+    #[default]
+    New,
+    Ready,
+    InProgress,
+    InReview,
 }
 
-pub(super) fn read_accepted<'de, D: Deserializer<'de>>(from: D) -> Result<bool, D::Error> {
-    Ok(Option::<String>::deserialize(from)?.as_deref() == Some(READY))
+impl OpenAs {
+    /// Every open state, in the order a person meets them.
+    pub const ALL: [OpenAs; 4] = [
+        OpenAs::New,
+        OpenAs::Ready,
+        OpenAs::InProgress,
+        OpenAs::InReview,
+    ];
+}
+
+/// How a closed issue ended.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClosedAs {
+    #[default]
+    Done,
+    Dropped,
+}
+
+/// Where an issue stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Open(OpenAs),
+    Closed(ClosedAs),
+}
+
+impl State {
+    /// Every state, in the order a person meets them.
+    pub const ALL: [State; 6] = [
+        State::Open(OpenAs::New),
+        State::Open(OpenAs::Ready),
+        State::Open(OpenAs::InProgress),
+        State::Open(OpenAs::InReview),
+        State::Closed(ClosedAs::Done),
+        State::Closed(ClosedAs::Dropped),
+    ];
+
+    /// What a person calls it.
+    pub fn words(self) -> &'static str {
+        match self {
+            State::Open(OpenAs::New) => "New",
+            State::Open(OpenAs::Ready) => "Ready",
+            State::Open(OpenAs::InProgress) => "In progress",
+            State::Open(OpenAs::InReview) => "In review",
+            State::Closed(ClosedAs::Done) => "Done",
+            State::Closed(ClosedAs::Dropped) => "Dropped",
+        }
+    }
+
+    /// Whether a person may mark it. Each lets the issue's hold go: *New* and
+    /// *Ready* say no work holds it, and closing it ends the work. The other
+    /// two are the work's to bring.
+    pub fn by_hand(self) -> bool {
+        match self {
+            State::Open(OpenAs::New | OpenAs::Ready) | State::Closed(_) => true,
+            State::Open(OpenAs::InProgress | OpenAs::InReview) => false,
+        }
+    }
+
+    /// Why marking it is refused on an issue held as `held`, if it is: the
+    /// mark lets the hold go, and its holder is at work.
+    pub fn refused(self, held: crate::task::work::Held) -> Option<&'static str> {
+        held.at_work().filter(|_| self.by_hand())
+    }
+
+    /// Whether it is one of the open states.
+    pub fn open(self) -> bool {
+        match self {
+            State::Open(_) => true,
+            State::Closed(_) => false,
+        }
+    }
+
+    /// The note a move from `self` to `to` leaves, or `None` when it is no
+    /// move at all.
+    fn note_to(self, to: State) -> Option<String> {
+        if self == to {
+            return None;
+        }
+        let text = match (self, to) {
+            (State::Closed(_), State::Open(OpenAs::New)) => "Reopened".to_string(),
+            (State::Closed(_), State::Open(_)) => format!("Reopened as {}", to.words()),
+            (State::Open(_), State::Closed(ClosedAs::Done)) => "Closed".to_string(),
+            (State::Open(_) | State::Closed(_), State::Closed(ClosedAs::Dropped)) => {
+                "Closed as dropped".to_string()
+            }
+            (State::Closed(_), State::Closed(ClosedAs::Done)) => "Closed as done".to_string(),
+            (State::Open(_), State::Open(_)) => format!("Marked {}", to.words()),
+        };
+        Some(text)
+    }
 }
 
 impl LocalIssue {
+    /// Where it stands.
+    pub fn state(&self) -> State {
+        if !self.open {
+            State::Closed(self.closed_as.unwrap_or_default())
+        } else if self.held.is_some() {
+            State::Open(OpenAs::InProgress)
+        } else {
+            State::Open(self.once_free())
+        }
+    }
+
+    /// Where it stands, open, with nothing holding it. A file kept from when
+    /// *In progress* was written says it of an issue nobody is known to have
+    /// accepted: *New*.
+    fn once_free(&self) -> OpenAs {
+        match self.open_as.unwrap_or_default() {
+            OpenAs::InProgress => OpenAs::New,
+            kept @ (OpenAs::New | OpenAs::Ready | OpenAs::InReview) => kept,
+        }
+    }
+
     /// Whether a person accepted it to run and no work holds it.
     pub fn accepted(&self) -> bool {
         self.held.is_none() && self.accepted_once_free()
     }
 
     /// Whether it is accepted to run as soon as nothing holds it.
-    pub(super) fn accepted_once_free(&self) -> bool {
-        self.open && self.accepted
-    }
-
-    /// Whether, let go by a person, it is left accepted to run: a session
-    /// that stepped in leaves it so, a task takes the acceptance with it.
-    pub fn accepted_once_let_go(&self) -> bool {
-        let by_task = match self.held().map(|hold| &hold.by) {
-            Some(Holder::Task { .. }) => true,
-            Some(Holder::Starting { .. } | Holder::Session { .. }) | None => false,
-        };
-        self.accepted_once_free() && !by_task
+    pub fn accepted_once_free(&self) -> bool {
+        self.open && self.once_free() == OpenAs::Ready
     }
 
     /// Why a board would not start it, if it would not: the words a row says
@@ -61,8 +164,7 @@ impl LocalIssue {
             return Some(NOT_ACCEPTED_HELD);
         }
         // What last gave or took its acceptance: a change before a later
-        // *Queue* is not why it is not accepted now. *Marked* is what an
-        // older build wrote.
+        // *Queue* is not why it stands at *New* now.
         let changed = (self.notes.iter().rev().map(|note| note.text.as_str()))
             .find(|text| {
                 text.ends_with(UNACCEPTED)
@@ -72,48 +174,70 @@ impl LocalIssue {
                     || text.starts_with("Reopened")
             })
             .is_some_and(|text| text.ends_with(UNACCEPTED));
-        Some(match changed {
-            true => NOT_ACCEPTED_CHANGED,
-            false => "Queue to run",
-        })
+        match self.state() {
+            State::Open(OpenAs::New) if changed => Some(NOT_ACCEPTED_CHANGED),
+            State::Open(OpenAs::New) => Some("Queue to run"),
+            State::Open(OpenAs::InReview) => Some("in review"),
+            State::Open(OpenAs::Ready | OpenAs::InProgress) | State::Closed(_) => None,
+        }
     }
 
     /// Why a person's *Queue* would be refused by the issue itself: closed,
-    /// or held by other work.
+    /// held by other work, or in review.
     pub fn queue_refused(&self) -> Option<&'static str> {
         if !self.open {
             Some("It is closed")
         } else if self.held.is_some() {
             Some("It is being worked")
+        } else if self.state() == State::Open(OpenAs::InReview) {
+            Some("It is in review")
         } else {
             None
         }
     }
 
+    /// Whether it stands at the open state `only`, or anywhere when none is
+    /// named: what a list narrowed to one open state keeps.
+    pub fn in_open_state(&self, only: Option<OpenAs>) -> bool {
+        only.is_none_or(|open_as| self.state() == State::Open(open_as))
+    }
+
+    /// Put it at `state`: the bit, and the field of the side it lands on.
+    /// The other side's field is left as it was; it is not read. *In
+    /// progress* keeps where it stood, for when its hold goes.
+    pub(super) fn put(&mut self, state: State) {
+        match state {
+            State::Open(how) => {
+                self.open = true;
+                if how == OpenAs::InProgress {
+                    return;
+                }
+                self.open_as = (how != OpenAs::default()).then_some(how);
+            }
+            State::Closed(how) => {
+                self.open = false;
+                self.closed_as = (how != ClosedAs::default()).then_some(how);
+            }
+        }
+    }
+
     /// Its acceptance to run taken back, if it has one.
     pub(super) fn unaccept(&mut self) {
-        self.accepted = false;
+        if self.accepted_once_free() {
+            self.open_as = None;
+        }
     }
 
-    /// Closed, or opened again: a new decision either way, so neither what
-    /// was accepted nor what was delivered before it stands.
-    fn turn(&mut self, open: bool) {
-        self.open = open;
-        self.accepted = false;
-        self.finished = None;
-    }
-
-    /// Closed with a note saying `text`.
-    pub(super) fn close(&mut self, text: String, now: u64) {
-        self.turn(false);
-        self.noted(text, now);
-    }
-
-    /// The open bit turned to `open` on the forge named `from`, which the
-    /// history says. What holds it is kept: its work may still run.
+    /// The open bit turned to `open` on the forge named `from`: the side it
+    /// lands on takes its default, since a forge says open or closed and
+    /// nothing more, and the history says where it happened.
     pub(super) fn landed(&mut self, open: bool, from: &str, now: u64) {
-        self.turn(open);
-        let did = if open { "Reopened" } else { "Closed" };
+        let (state, did) = if open {
+            (State::Open(OpenAs::default()), "Reopened")
+        } else {
+            (State::Closed(ClosedAs::default()), "Closed")
+        };
+        self.put(state);
         self.notes.push(Note {
             at: now,
             text: format!("{did} on {from}"),
@@ -121,8 +245,10 @@ impl LocalIssue {
         });
     }
 
-    /// A change made at `now`: the stamp, and a note saying `text`.
-    pub(super) fn noted(&mut self, text: String, now: u64) {
+    /// Move it to `to` as a mark made at `now`: the state, the stamp, and a
+    /// note saying `text`.
+    pub(super) fn mark(&mut self, to: State, text: String, now: u64) {
+        self.put(to);
         self.updated = now;
         self.notes.push(Note {
             at: now,
@@ -133,29 +259,35 @@ impl LocalIssue {
 }
 
 impl Issues {
-    /// Issue `number` closed by a person, or with `open` opened again, and
-    /// whether that changed anything. Its hold goes too, so what the work
-    /// that held it reports later is stale: refused while `at_work` says its
-    /// holder is at work.
-    pub(super) fn set_open(
+    /// Mark issue `number` as standing at `state`, and say whether that
+    /// changed anything: marking the state it has writes neither a note nor
+    /// a stamp. A mark says the work that held it no longer does, so what it
+    /// reports later is stale: the hold goes too, refused while `at_work`
+    /// says its holder is at work. *In progress* and *In review* are
+    /// refused: only work brings them.
+    pub(crate) fn set_state(
         &mut self,
         number: u64,
-        open: bool,
+        state: State,
         at_work: bool,
         now: u64,
     ) -> Result<bool, String> {
         let issue = self.find_mut(number)?;
-        if issue.open == open {
-            return Ok(false);
+        let note = issue.state().note_to(state);
+        if !state.by_hand() {
+            return match note {
+                None => Ok(false),
+                Some(_) => Err(format!("Only work on it moves it to {}", state.words())),
+            };
         }
         let from = issue.hand_on(at_work)?;
-        let did = if open { "Reopened" } else { "Closed by you" };
-        let text = match from {
-            None => did.to_string(),
-            Some(from) => format!("{did}, handed on from {from}"),
+        let text = match (note, from) {
+            (None, None) => return Ok(false),
+            (Some(note), None) => note,
+            (None, Some(from)) => format!("Handed on from {from}"),
+            (Some(note), Some(from)) => format!("{note}, handed on from {from}"),
         };
-        issue.turn(open);
-        issue.noted(text, now);
+        issue.mark(state, text, now);
         Ok(true)
     }
 
@@ -170,98 +302,47 @@ impl Issues {
     }
 
     /// Issue `number`'s board entry, last worked by the run `by` if by any,
-    /// whose task `opened` a pull request or not, entered Done, the project's
-    /// connector being the one named `forge`, if any; and whether that changed
-    /// anything.
-    ///
-    /// Held by other work, a later run included, it is left alone; held by
-    /// that run, the hold goes and what it delivered is kept. Entering Done
-    /// asks for the close: with a pull request to wait for, its merge is to
-    /// make it; with none the issue closes here. One the forge closes stays
-    /// open for it. One closed already, or gone, is left alone.
-    pub(super) fn board_done(
+    /// entered Done, the project's connector being the one named `forge`,
+    /// if any; and whether that changed anything. Held by other work, a
+    /// later run included, it is left alone; held by that run, the hold goes. An open one is closed
+    /// as *Done*, unless the file is kept in step with that forge and the
+    /// issue is linked to it: then it is left open at *In review*, for the
+    /// forge's own close, which merging its work makes, to bring *Done*. One
+    /// never published has no close to wait for.
+    /// Later than any mark a person made on its way there, it stands over
+    /// it; one closed already, or gone, is left alone.
+    pub(crate) fn board_done(
         &mut self,
         number: u64,
         forge: Option<&str>,
-        by: Option<Holder>,
-        opened: Opened,
+        by: Option<&super::Holder>,
         now: u64,
     ) -> bool {
         let forge_closes = self.forge_closes(number, forge);
         let Some(issue) = self.find_mut(number).ok().filter(|issue| issue.open) else {
             return false;
         };
-        let held = issue.held.is_some();
-        if !issue.let_go_of(by.as_ref()) {
+        let stood = issue.state();
+        if !issue.let_go_of(by) {
             return false;
         }
-        let mut changed = held || issue.accepted;
-        issue.unaccept();
-        // Held by work that never began, the result before it stands.
-        let owed = held
-            && match (&issue.finished, &by) {
-                (Some(finished), Some(by)) => finished.by.same_task(by),
-                (None, _) => true,
-                (Some(_), None) => false,
-            };
-        // Free with no result, its entry's run is one other work came after,
-        // or an older build's: its pull request is no result to stand on, nor
-        // is the issue closed over it.
-        if issue.finished.is_none() && !held && opened != Opened::None {
-            if changed {
-                issue.noted("Entered Done on the board".into(), now);
-            }
-            return changed;
-        }
-        // One not read back is waited for only by its own task's result.
-        let unread = opened == Opened::Unread;
-        let waits = |f: &Finished| {
-            f.pull.is_some() || (unread && by.as_ref().is_some_and(|by| f.by.same_task(by)))
+        let to = match forge_closes {
+            true => State::Open(OpenAs::InReview),
+            false => State::Closed(ClosedAs::Done),
         };
-        // With no result to say that an earlier run's is settled, the issue is
-        // neither closed over it nor made to wait for it.
-        let in_doubt = opened == Opened::Earlier && issue.finished.is_none();
-        if let Some(by) = by.clone().filter(|_| owed) {
-            let pull = match opened {
-                Opened::Named(pull) => Some(pull),
-                Opened::None | Opened::Unread | Opened::Earlier => None,
-            };
-            issue.finish(by, pull, false);
-        }
-        if !forge_closes {
-            match issue.finished.as_mut().filter(|f| waits(f)) {
-                None if in_doubt => {}
-                None => {
-                    issue.close("Closed by the board, on entering Done".into(), now);
-                    return true;
-                }
-                Some(finished) => {
-                    changed |= !finished.close_on_merge;
-                    finished.close_on_merge = true;
-                }
-            }
-        }
-        if changed {
-            issue.noted("Entered Done on the board".into(), now);
-        }
-        changed
-    }
-
-    /// Issue `number` is to be worked again, or taken back out of Done: see
-    /// [`super::drive::Change::KeepOpen`].
-    pub(super) fn keep_open(&mut self, number: u64) -> bool {
-        let Ok(issue) = self.find_mut(number) else {
+        let Some(text) = stood.note_to(to) else {
             return false;
         };
-        let asked = issue.finished().is_some_and(|f| f.close_on_merge);
-        issue.keep_open_on_merge();
-        asked
+        issue.mark(to, format!("{text} on entering Done"), now);
+        true
     }
+}
 
+impl Issues {
     /// Issue `number` accepted to run as a person saw it, `seen` its title
-    /// and body if they are known. What was delivered stands until work
-    /// begins, but its merge no longer closes the issue. Refused while it is closed, held by a
-    /// session, or says something other than `seen` now.
+    /// and body if they are known: *New* goes to *Ready*. Refused while it is
+    /// closed, held, in review, or says something other than `seen` now; one
+    /// at *Ready* already is.
     pub(crate) fn accept(
         &mut self,
         number: u64,
@@ -276,8 +357,8 @@ impl Issues {
         // an accept landing after that start has nothing to do; a session's
         // is other work.
         match issue.held.as_ref().map(|hold| &hold.by) {
-            Some(Holder::Task { .. }) => return Ok(super::drive::Applied::Already(number)),
-            Some(Holder::Starting { .. } | Holder::Session { .. }) => {
+            Some(super::Holder::Task { .. }) => return Ok(super::drive::Applied::Already(number)),
+            Some(super::Holder::Starting { .. } | super::Holder::Session { .. }) => {
                 return Err(NOT_ACCEPTED_HELD.to_string())
             }
             None => {}
@@ -295,29 +376,17 @@ impl Issues {
         if seen.is_some_and(|(title, body)| stands != text(title, body)) {
             return Err(NOT_ACCEPTED_CHANGED.to_string());
         }
-        if issue.accepted {
-            return Ok(super::drive::Applied::Already(number));
+        match issue.state() {
+            State::Open(OpenAs::New) => {
+                issue.mark(State::Open(OpenAs::Ready), ACCEPTED.into(), now);
+                Ok(super::drive::Applied::Named(number))
+            }
+            State::Open(OpenAs::Ready | OpenAs::InProgress) => {
+                Ok(super::drive::Applied::Already(number))
+            }
+            State::Open(OpenAs::InReview) => Err(format!("#{number} is in review")),
+            State::Closed(_) => Err(format!("#{number} is closed")),
         }
-        issue.accepted = true;
-        issue.keep_open_on_merge();
-        issue.noted(ACCEPTED.into(), now);
-        Ok(super::drive::Applied::Named(number))
-    }
-}
-
-impl LocalIssue {
-    /// `by` let it go, its work done, having opened `pull` if it did, whose
-    /// merge is to close the issue if it `asks`. With none, the pull request
-    /// the same task recorded before stands; no other work's does.
-    pub(super) fn finish(&mut self, by: Holder, pull: Option<PullRef>, asks: bool) {
-        self.held = None;
-        self.accepted = false;
-        let kept = (self.finished.take()).filter(|kept| kept.by.same_task(&by));
-        self.finished = Some(Finished {
-            by,
-            close_on_merge: asks,
-            pull: pull.or_else(|| kept?.pull),
-        });
     }
 }
 

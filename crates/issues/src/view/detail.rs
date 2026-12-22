@@ -11,8 +11,8 @@ use gpui::{
 };
 use onehand_core::issues::template::{IssueTemplate, lacking};
 use onehand_core::issues::work::OnIssue;
-use onehand_core::issues::{LocalIssue, sync};
-use onehand_core::task::work::Next;
+use onehand_core::issues::{LocalIssue, State, sync};
+use onehand_core::task::work::Held;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::MarkdownStyle;
@@ -21,7 +21,10 @@ use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::TallLabel as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, middle_ink, status_ink, tab_chip};
+use onehand_ui::{
+    ControlSize, action, card_box, menu_below, menu_item, menu_refused, middle_ink, picker,
+    status_ink, tab_chip,
+};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -44,10 +47,8 @@ pub(super) struct Doing {
     /// for.
     pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
-    /// What the issue reads as, and what to offer on it.
-    pub(super) next: Next,
-    /// The address of the pull request its work delivered, as it was kept.
-    pub(super) pull: Option<String>,
+    /// What holds the issue.
+    pub(super) held: Held,
     /// The holder itself, which an act drawn here speaks for.
     pub(super) holder: Option<onehand_core::issues::Holder>,
     /// Drawn on the Issues page rather than in the Workbench's tab.
@@ -102,6 +103,7 @@ pub(super) fn issue_view(
     let number = issue.number();
     let theme = cx.palette();
     let muted = theme.muted_foreground;
+    let next = actions::next_for(issue, &doing);
     // A local issue has no number anyone else knows it by: it is a draft.
     let named = issue.reference().unwrap_or("Draft").to_string();
 
@@ -122,7 +124,7 @@ pub(super) fn issue_view(
                 .child(onehand_ui::glyph(Icon::ChevronRight).beside_meta())
                 .child(reference_link(issue, named, cx)),
         )
-        .child(actions::actions(root, issue, &doing, publish_to, cx))
+        .child(actions::actions(root, issue, &doing, &next, publish_to, cx))
         .children(nav);
 
     // What it is at a glance: its state, and what it is filed under. Where
@@ -132,7 +134,13 @@ pub(super) fn issue_view(
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_badge(issue, cx))
+        .child(state_picker(
+            root,
+            number,
+            issue.state(),
+            (doing.held, doing.holder.clone()),
+            cx,
+        ))
         .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
 
     // The title, the largest words on the issue: the whole of it, wrapped on
@@ -256,7 +264,7 @@ pub(super) fn issue_view(
         .child(tags)
         .child(title)
         .child(facts)
-        .children(work::work_line(&doing, cx));
+        .children(work::work_line(&doing, &next, issue.open(), cx));
 
     let section = match shown {
         IssueTab::Description => div()
@@ -333,17 +341,87 @@ fn centred(inner: gpui::Div) -> gpui::Div {
         .child(inner.w_full().max_w(PAGE_PROSE))
 }
 
-/// Whether the issue is open or closed, in the hue its mark on a list has.
-fn state_badge(issue: &LocalIssue, cx: &App) -> AnyElement {
-    let ink = status_ink(cx);
-    let (words, hue) = match issue.open() {
-        true => ("Open", ink.success),
-        false => ("Closed", ink.closed),
-    };
+/// The issue's state, a picker naming it in its words, on the set picker's
+/// fill since an issue always has one, opening the states a person marks: the
+/// open ones, then the closed ones, the current one among them, checked.
+/// Picking the current one writes nothing, which core decides. A mark refuses
+/// while the holder is at work, saying why, as core does, and speaks for the
+/// holder it was drawn with.
+fn state_picker(
+    root: &Path,
+    number: u64,
+    now: State,
+    (held, holder): (Held, Option<onehand_core::issues::Holder>),
+    cx: &mut Context<IssuesView>,
+) -> AnyElement {
+    let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx)
+        .accessibility_label(format!("State: {}", now.words()));
+    let view = cx.entity();
+    // Named by the project and the issue, so a menu held open across a switch
+    // never marks whichever issue took its place.
+    let id = SharedString::from(format!("issue-state-menu-{}-{number}", root.display()));
     div()
         .flex_none()
-        .child(onehand_ui::badge(words, onehand_ui::tint(hue, cx)))
+        .child(menu_below(id, trigger, move |mut menu, _, _| {
+            for row in state_rows(now, held) {
+                menu = match row {
+                    StateRow::Separator => menu.separator(),
+                    StateRow::Pick {
+                        state,
+                        refused: Some(why),
+                        ..
+                    } => menu.item(menu_refused(state.words(), why)),
+                    StateRow::Pick {
+                        state,
+                        marked,
+                        refused: None,
+                    } => {
+                        let (view, seen) = (view.clone(), holder.clone());
+                        menu.item(menu_item(state.words()).checked(marked).on_click(
+                            move |_, _, cx: &mut App| {
+                                let seen = seen.clone();
+                                view.update(cx, |view, cx| view.set_state(number, state, seen, cx))
+                            },
+                        ))
+                    }
+                };
+            }
+            menu
+        }))
         .into_any_element()
+}
+
+/// One row of the state's menu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StateRow {
+    Pick {
+        state: State,
+        marked: bool,
+        /// Why marking it is refused, if it is.
+        refused: Option<&'static str>,
+    },
+    /// Between the open states and the closed ones.
+    Separator,
+}
+
+/// The states the state's menu offers, in order: those a person marks, and
+/// `now`, marked, whoever brought it. The closed ones are parted from the
+/// open ones, each refused as core refuses it on an issue held as `held`.
+fn state_rows(now: State, held: Held) -> Vec<StateRow> {
+    let mut rows = Vec::new();
+    let mut was_open = None;
+    for state in (State::ALL.into_iter()).filter(|state| state.by_hand() || *state == now) {
+        if was_open.is_some_and(|open| open != state.open()) {
+            rows.push(StateRow::Separator);
+        }
+        was_open = Some(state.open());
+        rows.push(StateRow::Pick {
+            state,
+            marked: state == now,
+            refused: state.refused(held),
+        });
+    }
+    rows
 }
 
 /// The issue's reference in the trail: a link opening it on its forge where
@@ -632,3 +710,6 @@ fn excerpt(text: &str) -> String {
 
 pub(super) mod priority;
 pub(super) mod work;
+
+#[cfg(test)]
+mod tests;

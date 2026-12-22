@@ -11,6 +11,7 @@ use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
 use onehand_core::issues::Issues;
+use onehand_core::issues::drive::Change;
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
@@ -135,7 +136,6 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
-            Effect::KeepOpen { id, issue } => keep_open(&id, issue, cx),
             Effect::EnteredDone {
                 id,
                 issue,
@@ -281,12 +281,11 @@ pub(crate) fn queue(
         };
         cx.update(|cx| {
             let now = onehand_core::Now::read();
-            let (queued, fx) = cx.update_global::<Shared, _>(|shared, _| {
+            let queued = cx.update_global::<Shared, _>(|shared, _| {
                 shared.boards.queue(&project, issue, can, seen, now)
             });
-            carry(fx, cx);
             match queued {
-                Ok(()) => {}
+                Ok(fx) => carry(fx, cx),
                 Err(why) if saved => {
                     let note = crate::toast::warning(format!("Saved #{issue}, not queued: {why}"));
                     let _ = handle.update(cx, |_, window, cx| window.toast(note, cx));
@@ -350,15 +349,15 @@ pub(crate) fn queue_all(
                     Some((_, Err(why))) => Err(why.clone()),
                     None => Err("Its issues were not read".to_string()),
                 };
-                let (queued, fx) = cx.update_global::<Shared, _>(|shared, _| {
+                let queued = cx.update_global::<Shared, _>(|shared, _| {
                     shared.boards.queue(&id, issue, can, Some(seen), now)
                 });
-                // Each accept quiet, so a file refusing them all is not a
-                // toast each: an issue left unaccepted still offers its
-                // *Queue* where it stands.
-                carry(fx.into_iter().map(quiet).collect(), cx);
-                if let Err(why) = queued {
-                    refused.push(format!("#{issue} ({why})"));
+                match queued {
+                    // Each accept quiet, so a file refusing them all is not a
+                    // toast each: an issue left unaccepted still offers its
+                    // *Queue* where it stands.
+                    Ok(fx) => carry(fx.into_iter().map(quiet).collect(), cx),
+                    Err(why) => refused.push(format!("#{issue} ({why})")),
                 }
             }
             let gone = "its project is not kept here";
@@ -469,14 +468,14 @@ pub(crate) fn start_on_press(
     let task_lost = task.is_some_and(|task| crate::task::task(&task, cx).is_none());
     let working = entry_works(project, issue, cx);
     let ids = vec![onehand_core::task::new_id()];
-    let (started, fx) = cx.update_global::<Shared, _>(|shared, _| {
+    let started = cx.update_global::<Shared, _>(|shared, _| {
         shared
             .boards
             .start(project, issue, task_lost, working, ids, template)
     });
-    carry(fx, cx);
-    if let Err(why) = started {
-        window.toast(crate::toast::failed(&format!("Starting #{issue}"), why), cx);
+    match started {
+        Ok(fx) => carry(fx, cx),
+        Err(why) => window.toast(crate::toast::failed(&format!("Starting #{issue}"), why), cx),
     }
 }
 
@@ -515,40 +514,12 @@ pub(crate) fn entry_facts(
     board::line::Facts {
         working: task.is_some_and(|t| crate::task::is_working(t, cx)),
         run_here: task
-            .and_then(|t| cx.try_global::<crate::task::Tasks>()?.task(t))
+            .and_then(|t| crate::task::task(t, cx))
             .is_some_and(|t| t.runs().iter().any(|r| Some(&r.id) == entry.run.as_ref())),
         starting: (Shared::global(cx).boards.starting(project)).any(|n| n == entry.issue),
         start,
         not_accepted: None,
     }
-}
-
-/// What the row of each of `kept`'s issues says on the board of the project
-/// keeping them in `file`, for those standing in a column.
-pub(crate) fn lines(
-    file: &std::path::Path,
-    kept: &onehand_core::issues::Issues,
-    cx: &App,
-) -> Vec<(u64, board::line::Line)> {
-    let found =
-        project_of_file(file, cx).and_then(|id| Some((Shared::global(cx).boards.board(&id)?, id)));
-    let Some((b, project)) = found else {
-        return Vec::new();
-    };
-    let templates = crate::workflow::library(cx);
-    (b.columns.iter())
-        .flat_map(|column| column.entries.iter().map(move |entry| (column, entry)))
-        .map(|(column, entry)| {
-            let start = start_refused(&column.work, templates);
-            let facts = board::line::Facts {
-                not_accepted: (kept.get(entry.issue))
-                    .and_then(|issue| issue.not_accepted())
-                    .map(str::to_string),
-                ..entry_facts(&project, entry, start, cx)
-            };
-            (entry.issue, board::line::line(b, entry.issue, &facts).0)
-        })
-        .collect()
 }
 
 /// How many entries of `project`'s board wait on a person.
@@ -876,15 +847,6 @@ fn next_run(
     .detach();
 }
 
-/// Write what a person's asking for issue `number` of project `id` to be
-/// worked again owes it.
-fn keep_open(id: &ProjectId, number: u64, cx: &mut App) {
-    if let Some((root, file)) = local(id, cx) {
-        let change = onehand_core::issues::link::asked_again(number);
-        crate::holds::write_in(&root, file, change, &format!("Keeping #{number} open"), cx);
-    }
-}
-
 /// Write that issue `number` entered Done, `forge` being the name of the
 /// forge the board read its issues with and `task` the one its entry named:
 /// what that comes to is the change's.
@@ -897,9 +859,13 @@ fn entered_done(
     cx: &mut App,
 ) {
     // How its task stands is read now, not when the entry moved.
-    let task = task.and_then(|id| crate::task::task(&id, cx));
-    let entry = (task.as_ref()).map(|task| (task, crate::task::is_working(task.id(), cx)));
-    let change = onehand_core::issues::link::entered_done(number, forge, entry);
+    let by = task.and_then(|id| {
+        onehand_core::issues::link::at_rest(
+            &crate::task::task(&id, cx)?,
+            crate::task::is_working(&id, cx),
+        )
+    });
+    let change = Change::BoardDone { number, forge, by };
     let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {

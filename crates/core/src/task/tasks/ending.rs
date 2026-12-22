@@ -175,22 +175,10 @@ fn issue_ended<W>(task: &Task) -> Option<Signal<W>> {
         task: task.id.clone(),
         run: run.id.clone(),
         outcome: run.outcome.clone()?,
-        finishes: task.closes_its_issue(),
+        finishes: task.finishes,
         session: run.session.clone(),
         pull: run.pull_request.clone(),
     })
-}
-
-impl Task {
-    /// What its last run going to work tells the issue it was started on;
-    /// nothing for a task on none.
-    pub(super) fn issue_began<W>(&self) -> Option<Signal<W>> {
-        Some(Signal::IssueBegan {
-            issue: self.issue()?,
-            task: self.id.clone(),
-            run: self.runs.last()?.id.clone(),
-        })
-    }
 }
 
 /// Whether a check that ended as `run` passed; `None` when it was stopped

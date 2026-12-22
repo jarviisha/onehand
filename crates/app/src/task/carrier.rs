@@ -697,13 +697,12 @@ fn save(id: &str, cx: &mut App) {
         return;
     }
     let written = cx.update_global::<Tasks, _>(|t, _| {
-        let (task, fx) = tasks_link::save_run(&mut t.drive, &mut t.live.get_mut(id)?.drive)?;
-        Some((t.writer.save_said(task), fx))
+        let task = tasks_link::save_run(&mut t.drive, &t.live.get(id)?.drive)?;
+        Some(t.writer.save_said(task))
     });
-    let Some((written, fx)) = written else {
+    let Some(written) = written else {
         return;
     };
-    super::place::perform(fx, None, cx);
     let task = id.to_string();
     cx.spawn(async move |cx| {
         let written = written.await;
