@@ -120,6 +120,15 @@ pub fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
         }))
 }
 
+/// What lists under a title, on the title's own text axis: drawn out each
+/// side by a row's inset and the border it keeps clear for its focus ring, so
+/// the rows' words start where the title does and their fills stand off it.
+/// What clips its children goes inside it.
+pub fn under_title(rows: impl IntoElement) -> Div {
+    let layer = || div().v_flex().min_h_0();
+    layer().mx_neg_2().child(layer().mx_neg_px().child(rows))
+}
+
 /// A box on a page listing things, titled `title`. Its parts mark
 /// themselves for a test as `{title}-empty` and `{title}-cut`.
 pub fn list_box(title: impl Into<SharedString>) -> ListBox {
@@ -235,27 +244,26 @@ impl RenderOnce for ListBox {
             unboxed,
             scrolls,
         } = self;
-        let frame = |title: SharedString, control| match unboxed {
-            true => div()
-                .v_flex()
-                .gap_2()
-                .min_w_0()
-                // On its rows' text axis: their inset, and the border each
-                // keeps clear for its focus ring.
-                .child(
-                    card_title(title, count, control, cx)
-                        .px_2()
-                        .border_x_1()
-                        .border_color(gpui::transparent_black()),
-                ),
-            false => page_card(title, count, control, cx),
-        };
-        // The lines stand on the rows' text axis, inside the row's inset.
-        let line = |mark: String, line: AnyElement| {
-            div()
+        // Title, lines and rows' words stand on one axis. In a box the rows
+        // are drawn out to the title's; on the page itself, where their fills
+        // hold the column's edge, the title and lines go in to theirs.
+        let on_axis = |part: Div| match unboxed {
+            true => part
                 .px_2()
-                .debug_selector(move || mark.clone())
-                .child(line)
+                .border_x_1()
+                .border_color(gpui::transparent_black()),
+            false => part,
+        };
+        let frame = |title: SharedString, control| {
+            let title = on_axis(card_title(title, count, control, cx));
+            match unboxed {
+                true => div().v_flex().gap_2().min_w_0(),
+                false => crate::card_box(cx),
+            }
+            .child(title)
+        };
+        let line = |mark: String, line: AnyElement| {
+            on_axis(div()).child(div().debug_selector(move || mark.clone()).child(line))
         };
         let note = note.map(|words| line(format!("{title}-note"), meta_line(words, cx)));
         let warning = crate::status_ink(cx).warning;
@@ -294,8 +302,8 @@ impl RenderOnce for ListBox {
         let listed = (!rows.is_empty()).then(|| {
             let many = rows.len();
             let rows = ruled(rows, cx);
-            match scrolls {
-                None => rows.into_any_element(),
+            let listed = match scrolls {
+                None => rows,
                 // The rows and the hairline between each two,
                 Some((shown, handle)) => {
                     // each to a whole device pixel as the layout rounds them,
@@ -303,8 +311,12 @@ impl RenderOnce for ListBox {
                     let row = window.pixel_snap(tokens::ROW_H.to_pixels(window.rem_size()));
                     let line = window.pixel_snap(HAIRLINE);
                     let tall = row * shown as f32 + line * shown.saturating_sub(1) as f32;
-                    scrolled(&title, rows, tall, many > shown, &handle).into_any_element()
+                    scrolled(&title, rows, tall, many > shown, &handle)
                 }
+            };
+            match unboxed {
+                true => listed,
+                false => under_title(listed),
             }
         });
         frame(title, control)

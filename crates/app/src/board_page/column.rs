@@ -104,6 +104,7 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         .overflow_y_scroll()
         .restrict_scroll_to_axis()
         .track_scroll(&scroll)
+        .ml_neg_px()
         // The card's own inset, given back to the rows: the frame below
         // reaches through it, so the thumb runs down the card's edge in that
         // lane and never over a row.
@@ -154,6 +155,10 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .relative()
                 .v_flex()
                 .min_h_0()
+                // Its rows' words on the head's axis, drawn out by their
+                // inset and, on the list, their ring's border. The left
+                // alone: the right is the bar's lane.
+                .ml_neg_2()
                 .mr(SCROLLBAR_PULL)
                 .child(list)
                 .child(onehand_ui::scrollbar(&scroll).id(key.bar_id())),

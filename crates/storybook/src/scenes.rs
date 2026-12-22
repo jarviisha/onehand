@@ -16,6 +16,7 @@ use onehand_ui::tokens::{CHROME_TEXT, TITLE_WEIGHT};
 use onehand_ui::{
     FOLD_ROW_INDENT, Icon, Layout as _, Paint as _, PartInk, Press, cut_name, fold_row, glyph,
     lead_row, list_box, mark_slot, meta_line, named_row, page_card, pick_row, toggle, tree_row,
+    under_title,
 };
 use std::rc::Rc;
 
@@ -357,11 +358,11 @@ fn conversations(this: &WeakEntity<Storybook>, handles: &Handles, cx: &App) -> A
 /// A task's earlier runs in a card: each opens onto its step visits,
 /// indented to its name, each a fold row of a timeline.
 fn runs(this: &WeakEntity<Storybook>, scenes: &Scenes, handles: &Handles, cx: &App) -> AnyElement {
-    let mut card = page_card("Earlier runs", Some(RUNS.len()), None, cx);
+    let mut runs = div().v_flex().gap_2();
     for (i, (name, ended, when, visits)) in RUNS.iter().enumerate() {
         let key = format!("scene-run-{i}");
         let open = scenes.runs_open[i];
-        card = card.child(
+        runs = runs.child(
             fold_row(key.clone(), &handles.of(&key, cx), *name)
                 .detail(*ended)
                 .time(*when)
@@ -369,12 +370,14 @@ fn runs(this: &WeakEntity<Storybook>, scenes: &Scenes, handles: &Handles, cx: &A
         );
         if open {
             let marked = format!("{key}-visits");
-            card = card.child(
+            runs = runs.child(
                 div()
                     .debug_selector(move || marked)
                     .v_flex()
                     .gap_2()
                     .pl(FOLD_ROW_INDENT)
+                    .pr_2()
+                    .mr_px()
                     .children(visits.iter().enumerate().map(|(v, (step, why, at))| {
                         let key = format!("{key}-visit-{v}");
                         fold_row(key.clone(), &handles.of(&key, cx), *step)
@@ -385,7 +388,9 @@ fn runs(this: &WeakEntity<Storybook>, scenes: &Scenes, handles: &Handles, cx: &A
             );
         }
     }
-    card.into_any_element()
+    page_card("Earlier runs", Some(RUNS.len()), None, cx)
+        .child(under_title(runs))
+        .into_any_element()
 }
 
 /// The Issues list beside the picked issue read in full: a press on a row
