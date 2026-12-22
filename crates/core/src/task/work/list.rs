@@ -11,7 +11,8 @@
 //! issue opened from elsewhere that the filters leave out is pinned at the
 //! top.
 
-use crate::issues::{matches_query, IssueKey, LocalIssue, OpenAs};
+use super::{Next, WorkFilter};
+use crate::issues::{matches_query, IssueKey, LocalIssue};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -23,8 +24,9 @@ pub(crate) const LIST_CAP: usize = 500;
 pub struct Filters {
     /// The closed issues rather than the open ones.
     pub closed: bool,
-    /// One open state; not read while the closed issues are listed.
-    pub state: Option<OpenAs>,
+    /// How the work on them stands; not read while the closed issues are
+    /// listed.
+    pub work: Option<WorkFilter>,
     /// One project, by its root.
     pub project: Option<PathBuf>,
     pub label: Option<String>,
@@ -38,6 +40,8 @@ pub struct Item<'a> {
     pub root: &'a Path,
     pub key: IssueKey,
     pub issue: &'a LocalIssue,
+    /// What the work on it reads as.
+    pub next: Next,
 }
 
 /// The list as it is on screen, which [`list`] keeps still.
@@ -125,7 +129,7 @@ pub fn list<'a>(items: &'a [Item<'a>], filters: &Filters, held: &Held) -> Listed
     let matches = |item: &Item<'_>| {
         base(item)
             && item.issue.open != filters.closed
-            && (filters.closed || item.issue.in_open_state(filters.state))
+            && (filters.closed || (filters.work).is_none_or(|filter| item.next.passes(filter)))
     };
 
     let through: Vec<&Item<'_>> = items.iter().filter(|item| base(item)).collect();

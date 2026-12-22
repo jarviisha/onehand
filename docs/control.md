@@ -97,11 +97,11 @@ What the table adds is who may call it and what a description cannot say:
 | `read_workflow` | anyone; a shipped workflow's too |
 | `save_workflow` | anyone; checked as the editor's *Save* is. A shipped one is copied, never changed |
 | `start_workflow` | anyone; a task as the launcher makes it, blocked as its *Run* is |
-| `start_issue` | anyone; the brief is the project's own issue (default workflow `builtin:issue`). Supervised: nothing said on the forge, and the brief does not say the agent is alone. Takes the issue first; never marks it done on success, which is the person's tick in *Start task…* |
+| `start_issue` | anyone; the brief is the project's own issue (default workflow `builtin:issue`). Supervised: nothing said on the forge, and the brief does not say the agent is alone. Takes the issue first; never closes it on success, which is the person's tick in *Start task…* |
 | `list_tasks` | anyone; next actions as the Tasks page offers them |
 | `stop_task` | anyone; as the Tasks page's Stop |
 | `open_file` | anyone; shows the file in the Workbench without taking focus |
-| `list_issues` | anyone; the caller's project by default |
+| `list_issues` | anyone; the caller's project by default. Each open issue with the line its work reads as; no pull request is read for it |
 | `create_issue` | anyone; an open issue with the same title is not written again. Labels are the calling session's schedule's |
 | `build_on_host` | anyone; blocks the connection until done ([hosts.md](hosts.md#builds-on-a-host)) |
 | `session_state` | a session's agent only: the worker's state |

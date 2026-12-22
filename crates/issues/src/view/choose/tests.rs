@@ -126,7 +126,7 @@ impl gpui::Render for Listed {
 #[gpui::test]
 fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
     use super::super::list::Showing;
-    use onehand_core::issues::OpenAs;
+    use onehand_core::task::work::WorkFilter;
     const LABELLED: &str = r#"{"next": 3, "issues": [
         {"number": 1, "title": "one", "labels": ["a label with a long name"]},
         {"number": 2, "title": "two"}]}"#;
@@ -140,12 +140,12 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
         cx,
     );
     // Each pick over the open issues, then one kept over the closed.
-    let picks = std::iter::once(None).chain(OpenAs::ALL.map(Some));
+    let picks = std::iter::once(None).chain(WorkFilter::ALL.map(Some));
     let shown = picks.map(|picked| (picked, Showing::Open));
-    for (picked, showing) in shown.chain([(Some(OpenAs::InProgress), Showing::Closed)]) {
+    for (picked, showing) in shown.chain([(Some(WorkFilter::WaitingToStart), Showing::Closed)]) {
         rig.view.update(cx, |view, _| {
             view.showing = showing;
-            view.state_filter = picked;
+            view.work_filter = picked;
             view.label = picked.map(|_| "a label with a long name".into());
         });
         let mut whole = None;
@@ -165,8 +165,8 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
             let (fade, rows) = (at("issues-top-fade"), at("issues-rows"));
             assert!(fade.top() >= new.bottom(), "{picked:?} at {width}");
             assert_eq!(fade.bottom(), rows.top(), "{picked:?} at {width}");
-            let (half, state) = (at("issues-half"), at("issues-state"));
-            let trigger = at("issues-state-trigger");
+            let (half, state) = (at("issues-half"), at("issues-work"));
+            let trigger = at("issues-work-trigger");
             let label = at("issues-label");
             // Whole where there is room, the label giving way first.
             if width >= 28. {

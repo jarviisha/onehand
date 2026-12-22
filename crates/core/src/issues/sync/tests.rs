@@ -449,43 +449,53 @@ fn a_complete_change_list_spares_asking_about_a_closed_issue_that_did_not_change
 }
 
 #[test]
-fn a_conflict_settled_keeps_the_state_here() {
-    use crate::issues::{OpenAs, State};
+fn a_conflict_settled_keeps_the_result_here() {
     let file = scratch("conflict-state");
     let root = Path::new("/");
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
-    let in_review = State::Open(OpenAs::InReview);
+    let session = crate::issues::Holder::Session {
+        conversation: Some("c1".into()),
+    };
     crate::issues::update_blocking(&file, |issues| {
-        issues.find_mut(1).map(|issue| issue.put(in_review))
+        issues
+            .find_mut(1)
+            .map(|issue| issue.finish(session, None, false))
     })
     .unwrap();
+    let delivered = load(&file).get(1).unwrap().finished().cloned();
+    assert!(delivered.is_some());
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));
     sync_blocking(&file, root, &forge, 3).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
+    assert_eq!(load(&file).get(1).unwrap().finished(), delivered.as_ref());
     crate::issues::update_blocking(&file, |issues| issues.resolve(1, true, 4)).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
+    assert_eq!(load(&file).get(1).unwrap().finished(), delivered.as_ref());
     sync_blocking(&file, root, &forge, 5).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
+    assert_eq!(load(&file).get(1).unwrap().finished(), delivered.as_ref());
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
 /// Taking the forge's side of a conflict over the title takes the title
-/// alone: the state here stays.
+/// alone: what was delivered here stays.
 #[test]
-fn a_conflict_settled_with_theirs_keeps_the_state_here() {
-    use crate::issues::{OpenAs, State};
+fn a_conflict_settled_with_theirs_keeps_the_result_here() {
     let file = scratch("conflict-state-theirs");
     let root = Path::new("/");
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
-    let in_review = State::Open(OpenAs::InReview);
+    let session = crate::issues::Holder::Session {
+        conversation: Some("c1".into()),
+    };
     crate::issues::update_blocking(&file, |issues| {
-        issues.find_mut(1).map(|issue| issue.put(in_review))
+        issues
+            .find_mut(1)
+            .map(|issue| issue.finish(session, None, false))
     })
     .unwrap();
+    let delivered = load(&file).get(1).unwrap().finished().cloned();
+    assert!(delivered.is_some());
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));
@@ -493,8 +503,11 @@ fn a_conflict_settled_with_theirs_keeps_the_state_here() {
     crate::issues::update_blocking(&file, |issues| issues.resolve(1, false, 4)).unwrap();
     let kept = load(&file);
     let issue = kept.get(1).unwrap();
-    assert_eq!((issue.title.as_str(), issue.state()), ("theirs", in_review));
+    assert_eq!(
+        (issue.title.as_str(), issue.finished()),
+        ("theirs", delivered.as_ref())
+    );
     sync_blocking(&file, root, &forge, 5).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
+    assert_eq!(load(&file).get(1).unwrap().finished(), delivered.as_ref());
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }

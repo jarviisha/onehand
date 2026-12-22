@@ -15,7 +15,7 @@ pub(crate) struct StartTaskDraft {
     /// The issue's title, which the dialog names it by.
     pub(crate) title: String,
     /// A forge closes the issue when its pull request merges, so a run
-    /// that succeeds leaves it in review, ticked or not.
+    /// that succeeds leaves it open, ticked or not.
     pub(crate) closes_itself: bool,
     /// What the dialog's body tracks, given the keyboard as it opens, so its
     /// keys (Esc, Tab to its controls) are the dialog's until its first
@@ -27,7 +27,7 @@ pub(crate) struct StartTaskDraft {
     pub(crate) seat: Rc<Cell<bool>>,
     /// The workflow to run, by id, while one is on offer.
     pub(crate) workflow: Option<String>,
-    /// *Mark done when the run succeeds* is ticked: off until a person
+    /// *Close issue when finished* is ticked: off until a person
     /// ticks it.
     pub(crate) finishes: bool,
     /// Its start is on its way.
@@ -94,7 +94,7 @@ impl Shell {
         }
     }
 
-    /// The dialog's *Mark done when the run succeeds* is ticked when `on`.
+    /// The dialog's *Close issue when finished* is ticked when `on`.
     pub(crate) fn tick_start_finishes(&mut self, on: bool, cx: &mut Context<Self>) {
         if let Some(draft) = self.start_task_draft.as_mut().filter(|d| !d.starting) {
             draft.finishes = on;

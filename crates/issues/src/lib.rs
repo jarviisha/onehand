@@ -52,6 +52,10 @@ pub enum IssuesEvent {
     Task { id: String, act: Act },
     /// An issue of project `root` was handed on: its board may start it.
     HandedOn { root: PathBuf },
+    /// Show the board of project `root`.
+    ShowBoard { root: PathBuf },
+    /// Press *Start* on issue `number` of project `root`, on its board.
+    StartOnBoard { root: PathBuf, number: u64 },
     /// Put issue `number` of project `root` last in its board's Backlog.
     AddToBoard { root: PathBuf, number: u64 },
     /// Queue each issue named, by its project's root and its number, to run
@@ -69,7 +73,7 @@ pub enum IssuesEvent {
     },
     /// Ask which workflow to start a task with on issue `number` of project
     /// `root`, called `title`, and start it. `closes_itself` when a forge
-    /// closes the issue, so a run that succeeds leaves it in review.
+    /// closes the issue, so no run of a task does.
     StartTask {
         root: PathBuf,
         number: u64,
@@ -78,18 +82,18 @@ pub enum IssuesEvent {
     },
 }
 
-/// What holds issue `number` of the issues file `file`, as the views of it
-/// last read it: what the work on each issue is worked out with.
-pub fn holder(file: &Path, number: u64, cx: &App) -> Option<onehand_core::issues::Holder> {
-    view::holder(file, number, cx)
+/// The issues of the file `file`, as the views of it last read them: what the
+/// work on each issue is worked out with.
+pub fn kept<'a>(file: &Path, cx: &'a App) -> Option<&'a onehand_core::issues::Issues> {
+    view::kept(file, cx)
 }
 
 /// How an Issues view reaches the shell. Handed to the view when it is
 /// built, as its [`Asker`] is, so it is never on screen with nobody to tell.
 pub type Tell = Rc<dyn Fn(IssuesEvent, &mut Window, &mut App)>;
 
-/// How an Issues view learns which task works each issue of the issues file
-/// it is given: asked while the view draws, so what it shows follows the
+/// How an Issues view learns the work on each issue of the issues file it is
+/// given, and what its board says of it: asked while the view draws, so what it shows follows the
 /// tasks as they change.
 pub type WorkOf = Rc<dyn Fn(&Path, &App) -> ByNumber>;
 

@@ -94,7 +94,7 @@ fn a_done_entry_moves_on_by_itself_and_its_next_run_starts() {
 }
 
 /// Acceptance gates only an issue's first start: a task already working it
-/// moves on and runs again whatever the issue reads, In review or New.
+/// moves on and runs again whether or not the issue still stands accepted.
 #[test]
 fn a_task_moves_on_whether_or_not_its_issue_is_accepted() {
     let mut board = Board::made("a".into(), 2, &[], 1);
@@ -102,7 +102,7 @@ fn a_task_moves_on_whether_or_not_its_issue_is_accepted() {
     board
         .columns
         .push(column("ship", flow("b"), MovesOn::ByItself));
-    for open_as in ["in_review", "new"] {
+    for open_as in ["ready", "new"] {
         let read: Issues = serde_json::from_str(&format!(
             r#"{{"next":99,"issues":[{{"number":4,"title":"t4","open":true,"open_as":"{open_as}"}}]}}"#
         ))

@@ -222,12 +222,14 @@ is read against, as advice.
 _Avoid_: template on its own (that is a workflow)
 
 **State** (of an issue):
-Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
-*Dropped* once closed. A person marks it, but *In progress* and *In review* are the work's.
-A forge speaks only open and closed: its close reads *Done* and its reopen *New*; a sync that
-leaves open or closed as it was keeps the state. *Ready* is accepted to run: a board starts an issue
-no task works only then; a title or body changed on the forge takes it back to *New*.
-_Avoid_: status
+Open or closed, and nothing else: what is happening to it is its work's to say. *Accepted* is beside
+it, a person's word that a board may start it as it reads.
+_Avoid_: status, ready, in review
+
+**Result** (of an issue):
+What the work that last ended done on it came to, a task's or a session's alike: which work, and its
+pull request. It stands until other work begins.
+_Avoid_: outcome (that is a run's)
 
 **Hold**:
 The one piece of work, a task or a session, that an issue names as working it. Taken when a person
@@ -308,7 +310,7 @@ _Avoid_: queue (that is the places', `task/queue.rs`), ticket
 
 **Queue** (an issue):
 Put it last in its board's To do, or leave it where it waits with no task, and accept it to run as
-the person saw it, marking it *Ready*.
+the person saw it.
 Not *Queued*, which is a task waiting for its place.
 _Avoid_: approve, schedule
 

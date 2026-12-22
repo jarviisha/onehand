@@ -110,7 +110,7 @@ impl Tasks {
         self.drive.tasks()
     }
 
-    fn task(&self, id: &str) -> Option<&Task> {
+    pub(crate) fn task(&self, id: &str) -> Option<&Task> {
         self.drive.task(id)
     }
 
@@ -514,9 +514,22 @@ pub(crate) fn each<R>(cx: &App, look: impl Fn(&Task, bool) -> Option<R>) -> Vec<
 }
 
 /// The work on each issue kept in `file`, from every task that names one of
-/// its project's issues, read by reference: asked while a view draws.
+/// its project's issues, and what its board says of each, the issues as the
+/// views last read them: asked while a view draws.
 pub(crate) fn work_of_file(
     file: &std::path::Path,
+    cx: &App,
+) -> onehand_core::issues::work::ByNumber {
+    match onehand_issues::kept(file, cx) {
+        Some(kept) => work_on(file, kept, cx),
+        None => Default::default(),
+    }
+}
+
+/// [`work_of_file`], on `kept`, the issues of `file` as read now.
+pub(crate) fn work_on(
+    file: &std::path::Path,
+    kept: &onehand_core::issues::Issues,
     cx: &App,
 ) -> onehand_core::issues::work::ByNumber {
     let Some(t) = cx.try_global::<Tasks>() else {
@@ -526,11 +539,18 @@ pub(crate) fn work_of_file(
         file,
         t.tasks().iter(),
         |task| t.working(task.id()),
-        |number| onehand_issues::holder(file, number, cx),
+        |number| kept.get(number)?.current().cloned(),
     );
-    // What the card the work in hand waits on is about, as its row says.
+    // What the card the work in hand waits on is about, or what it waits for
+    // while it runs, as its row says.
     for worked in by.values_mut().filter_map(|on| on.in_hand.as_mut()) {
         worked.work.card = card_of(&worked.task, cx);
+        worked.work.waits_for = (t.task(&worked.task))
+            .filter(|task| t.working(task.id()).is_some())
+            .and_then(|task| listing::waits_for(t, task));
+    }
+    for (number, line) in crate::board::lines(file, kept, cx) {
+        by.entry(number).or_default().board = Some(line);
     }
     by
 }
@@ -642,12 +662,12 @@ pub(crate) fn retry(
 /// that run in one write off the UI thread, whatever the issue's state; a
 /// refusal, of the issue or of the task, is said in `window`.
 pub(crate) fn retry_with_text(id: &str, window: AnyWindowHandle, cx: &mut App) {
-    if let Some(why) = next_run_refused(id, cx) {
-        return crate::holds::refused(window, why, cx);
-    }
     let Some(issue) = task(id, cx).and_then(|task| task.issue()) else {
         return;
     };
+    if let Some(why) = with_drive(cx, |d| d.ask_next_run(id)).flatten() {
+        return crate::holds::refused(window, why, cx);
+    }
     let Some((root, file)) = crate::board::local(&issue.project, cx) else {
         return crate::holds::refused(window, "Its project is not kept here".into(), cx);
     };

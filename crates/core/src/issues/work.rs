@@ -3,11 +3,12 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
-use super::standing::{Live, Standing};
-use super::{Hold, Holder};
+use super::standing::Live;
+use super::{Hold, Holder, LocalIssue};
+use crate::board::line::Line;
 use crate::project::file::issues_file;
-use crate::task::work::{Held, Work};
-use crate::task::{Group, PrAsk, Task, Working};
+use crate::task::work::{next_action, Around, Delivered, Held, Next, PrSeen, Work};
+use crate::task::{PrAsk, Task, Working};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -37,37 +38,50 @@ pub struct Worked {
 /// All the work on one issue.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OnIssue {
-    /// The task holding the issue, when it is among the issue's tasks; none
-    /// while a session holds it; otherwise, with no hold or one of a task
-    /// not among them, the task last moved.
+    /// The task holding the issue, or, with nothing holding it, the one whose
+    /// result it stands on; none where a session does either, or nothing.
     pub in_hand: Option<Worked>,
     /// The others, newest first, at most [`EARLIER_SHOWN`].
     pub earlier: Vec<Worked>,
     /// How many more there were than are listed.
     pub earlier_left_out: usize,
+    /// What its row on its project's board says, while it stands in a
+    /// column: told by the app, which keeps the boards.
+    pub board: Option<Line>,
 }
 
-/// What a list of issues marks on an issue's row about the work on it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mark {
-    /// Its task works it.
-    AtWork,
-    /// Its task waits for its place before it can work.
-    Queued,
-    /// Its task waits on a person, or ended where one should look.
-    NeedsPerson,
-    /// The session holding it, at this standing, needs a person.
-    Session(Standing),
-}
-
-/// The mark on the row of an issue, `open` or closed: the session's holding
-/// it while that one needs a person, else its tasks' (`work`), if any.
-pub fn row_mark(open: bool, held: Held, work: Option<&OnIssue>) -> Option<Mark> {
-    match held {
-        Held::Session(Some(standing)) if open && standing.needs_person() => {
-            Some(Mark::Session(standing))
-        }
-        Held::Free | Held::Task { .. } | Held::Session(_) => work?.mark(open),
+impl LocalIssue {
+    /// What it reads as, the one answer every view and tool gives of it:
+    /// `work` the work on it, `live` the conversations open, `pr` the pull
+    /// request of its work as last read, at `now`.
+    pub fn next(&self, work: Option<&OnIssue>, live: &Live, pr: PrSeen<'_>, now: u64) -> Next {
+        let none = OnIssue::default();
+        let on = work.unwrap_or(&none);
+        let delivered = self.finished().map(|finished| Delivered {
+            pull: finished.pull.as_ref().map(|pull| pull.number),
+            session: finished.by.standing(live),
+        });
+        let mut next = next_action(
+            on.in_hand.as_ref().map(|worked| &worked.work),
+            Around {
+                open: self.open(),
+                closed_on: (self.link())
+                    .filter(|link| !link.base.open)
+                    .map(|link| link.connector.as_str()),
+                held: on.held(self.held(), live),
+                board: on.board.as_ref(),
+                delivered,
+                queued: self.accepted(),
+                conflicted: self.link().is_some_and(|link| link.conflict.is_some()),
+                pr,
+                now,
+                changed: on.changed_since_started(self.held(), self.title(), self.body()),
+            },
+        );
+        // One line, though a command's or a forge's words may be several.
+        next.said =
+            (next.said).map(|said| said.lines().map(str::trim).collect::<Vec<_>>().join(" "));
+        next
     }
 }
 
@@ -99,22 +113,6 @@ impl OnIssue {
             .filter(|worked| &worked.task == task)
             .is_some_and(|worked| worked.title != title || worked.body != body.trim())
     }
-
-    /// The mark on the row of an issue, `open` or closed, by its work in
-    /// hand: none for an issue no task works, for work that is history, and
-    /// for a closed issue whose work is over, which its view draws quieter.
-    pub fn mark(&self, open: bool) -> Option<Mark> {
-        let work = &self.in_hand.as_ref()?.work;
-        if !open && !work.active() {
-            return None;
-        }
-        match work.group {
-            Group::Running => Some(Mark::AtWork),
-            Group::Queued => Some(Mark::Queued),
-            Group::Waiting | Group::Ended => Some(Mark::NeedsPerson),
-            Group::Finished => None,
-        }
-    }
 }
 
 pub type ByNumber = BTreeMap<u64, OnIssue>;
@@ -136,12 +134,13 @@ pub fn start_offers<'a>(
 /// The work on each issue kept in `file`, from the tasks that name one of
 /// its project's issues. `working` says what a task is doing, and is asked
 /// only of those tasks, since telling it may cost the caller a look at a
-/// live run; `held`, what holds issue `n`, if anything.
+/// live run; `current`, the work issue `n` speaks of, if any
+/// ([`LocalIssue::current`]).
 pub fn of_file<'a>(
     file: &Path,
     tasks: impl Iterator<Item = &'a Task>,
     working: impl Fn(&Task) -> Option<Working>,
-    held: impl Fn(u64) -> Option<Holder>,
+    current: impl Fn(u64) -> Option<Holder>,
 ) -> ByNumber {
     let mut found: BTreeMap<u64, Vec<(&Task, Option<Working>)>> = BTreeMap::new();
     for task in tasks {
@@ -156,17 +155,15 @@ pub fn of_file<'a>(
         .into_iter()
         .map(|(number, mut tasks)| {
             tasks.sort_by_key(|(task, _)| std::cmp::Reverse(task.recency()));
-            // The holder first: a session's hold puts no task in hand.
-            let session = match held(number) {
-                Some(Holder::Task { task, .. }) => {
-                    if let Some(at) = tasks.iter().position(|(t, _)| t.id == task) {
-                        tasks[..=at].rotate_right(1);
-                    }
-                    false
-                }
-                Some(Holder::Starting { .. } | Holder::Session { .. }) => true,
-                None => false,
+            // The current one first; any other is history, however late it
+            // moved.
+            let at = match current(number) {
+                Some(Holder::Task { task, .. }) => tasks.iter().position(|(t, _)| t.id == task),
+                Some(Holder::Starting { .. } | Holder::Session { .. }) | None => None,
             };
+            if let Some(at) = at {
+                tasks[..=at].rotate_right(1);
+            }
             let mut worked = tasks.into_iter().map(|(task, working)| Worked {
                 task: task.id.clone(),
                 run: task.runs.last().map(|r| r.id.clone()).unwrap_or_default(),
@@ -182,7 +179,7 @@ pub fn of_file<'a>(
                 kept: task.runs.last().and_then(|r| r.pull_request.clone()),
                 moved: task.recency().0,
             });
-            let in_hand = if session { None } else { worked.next() };
+            let in_hand = at.and_then(|_| worked.next());
             let earlier: Vec<Worked> = worked.collect();
             let earlier_left_out = earlier.len().saturating_sub(EARLIER_SHOWN);
             let earlier = earlier.into_iter().take(EARLIER_SHOWN).collect();
@@ -192,6 +189,7 @@ pub fn of_file<'a>(
                     in_hand,
                     earlier,
                     earlier_left_out,
+                    board: None,
                 },
             )
         })

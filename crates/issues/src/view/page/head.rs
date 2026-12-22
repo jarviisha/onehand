@@ -194,12 +194,12 @@ impl IssuesView {
                     })),
             );
         // Anything narrowing the list but the tab, which is what is listed
-        // rather than a filter on it; the state too while the closed issues
+        // rather than a filter on it; the work too while the closed issues
         // show, kept as it is, so a switch moves nothing.
         let narrowed = !filters.query.is_empty()
             || filters.project.is_some()
             || filters.label.is_some()
-            || filters.state.is_some();
+            || filters.work.is_some();
         // Only while a filter is set, after the pickers, so nothing moves as
         // it comes and goes. A plain ghost: undoing a narrowing destroys
         // nothing, so it takes no danger ink.
@@ -229,18 +229,18 @@ impl IssuesView {
                     .gap_1()
                     .child(choose(false, "Open", listed.open, cx))
                     .child(choose(true, "Closed", listed.closed, cx))
-                    // The state narrows *Open* only, so it keeps to the
+                    // The work narrows *Open* only, so it keeps to the
                     // choices' line, the first filter after them: a narrow
                     // pane wraps the other pickers once, under it.
                     .child(
                         div()
                             .flex_none()
                             .ml_1()
-                            .child(super::super::list::state_filter(
-                                "issues-page-state",
-                                filters.state,
+                            .child(super::super::list::work_filter(
+                                "issues-page-work-filter",
+                                filters.work,
                                 filters.closed,
-                                |view, state, cx| view.filter(|f| f.state = state, cx),
+                                |view, work, cx| view.filter(|f| f.work = work, cx),
                                 cx,
                             )),
                     ),

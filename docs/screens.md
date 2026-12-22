@@ -188,30 +188,27 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The terminal's open state follows the project.
 - Plugins: what runs and what waits on a restart stand under the list, so neither moves it.
 - The Issues tab's filter bar, over the list and the issue: search, *Open* or
-  *Closed*, state, label, *Clear filters* (the one way to clear them). The filters never wrap. A
+  *Closed*, work, label, *Clear filters* (the one way to clear them). The filters never wrap. A
   filter picked while the issue shows alone shows the list.
 - Over its rows, *New issue* and *Queue several*; the rows fade out under these and the sync line.
-  The state picker (*Any state*, *New*, *Ready*, *In progress*, *In review*) stays under *Closed*,
-  keeping its pick, and refuses (*Closed issues have no open state*); a switch of project keeps it
+  The work picker (*Any work*, *Not queued*, *Waiting to start*, *At work*, *To review*, *Needs you*,
+  *Failed*) stays under *Closed*, keeping its pick, and refuses; a switch of project keeps it
   while the label goes. *Showing N of M open issues* while narrowed.
 - Esc closes the form, else goes back from the issue to the list.
-- A row ends on *working* while the session holding the issue works, then a mark: *A task is at work
-  on it*, *Its task waits for its place*, *Its task needs you*, *Its session needs you* or *failed*.
-- The issue, top down: a trail with its actions; its state and labels; the title; facts; where its
+- A row says where its work stands, in the issue's own line, and ends on a mark: at work, waiting for
+  its place, or needing you.
+- The issue, top down: a trail with its actions; *Open* or *Closed* and labels; the title; facts; where its
   work stands; a conflict; *Description*, *Activity N*, and *Work N* while any task has worked it.
 - Its actions: the work in hand's; *Open session*, or *Resume session* once closed, while a session
-  holds it; *Work on issue…* while it is free, then *Start task…* while it is open. *In review* with a
-  merged pull request puts *Mark done* first once no run works. *Finish work* and *Hand on* are in ⋯
-  alone. While its board can take it and has not accepted it, *Queue* takes the one button (refused,
+  holds it; *Work on issue…* while it is free, then *Start task…* while it is open; a merged pull
+  request puts *Close issue* first. *Finish work*, *Hand on*, *Close issue* and *Reopen issue* are else
+  in ⋯, refusing while the holder works. While its board can take it and has not accepted it, *Queue* takes the one button (refused,
   it is in ⋯ with why); *Add to Backlog* is in ⋯.
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
 - A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
   after the save says *Saved #N, not queued: <why>*.
-- *Start a task*: *Mark done when the run succeeds* is off as it opens. Enter presses nothing.
+- *Start a task*: *Close issue when finished* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
-- The state picker, here and on the Issues page, offers *New*, *Ready*, *Done* and *Dropped*, and
-  the current state, checked: no *Close issue*, no *Reopen issue*. Work alone brings the other two.
-  While the holder is at work, those four and *Hand on* refuse, saying why.
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to
   <host>…* or a failure with *Try again* until the host answers.
 
@@ -257,7 +254,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - *Schedules*: a project picker; a row per schedule, with its switch. Read again every minute. A
   row's text opens the form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over
   changes; problems stand along its foot, none on a new form nobody has changed.
-- *Issues*: *Refresh* and *New issue* in the head; search, *Open* and *Closed*, the state picker (as
+- *Issues*: *Refresh* and *New issue* in the head; search, *Open* and *Closed*, the work picker (as
   the tab's), project and label pickers, *Clear filters*. Columns *Issue*, *Title*, *Labels*,
   *Project*, *Updated*, labels and project dropped first. *Showing N of M open issues*.
 

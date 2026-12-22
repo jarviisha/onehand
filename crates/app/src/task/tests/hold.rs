@@ -1,5 +1,5 @@
 //! What a task on an issue owes it, as the run's carrier writes it into the
-//! real file: a run ended done lets the issue go *In review*, one a person
+//! real file: a run ended done lets the issue go with its result, one a person
 //! took over leaves it held by that person's conversation, and a dismissed
 //! task gives it back.
 
@@ -8,13 +8,13 @@ use crate::chat::session::tests::carrier;
 use crate::holds::tests::{holder, until_file};
 use gpui::{AnyWindowHandle, BorrowAppContext as _, TestAppContext};
 use onehand_core::chat::Chat;
-use onehand_core::issues::{Holder, OpenAs, State};
+use onehand_core::issues::{Holder, LocalIssue};
 use onehand_core::project::{Project, ProjectId, ProjectsDrive};
 use onehand_core::task::{IssueRef, Task};
 use std::path::PathBuf;
 
 /// Project `mint` kept by the process, its issues file holding issue 4
-/// *In progress*, held by `by` when some: the issue and its file.
+/// held by `by` when some: the issue and its file.
 fn issue_kept(mint: u64, by: Option<Holder>, cx: &mut TestAppContext) -> (IssueRef, PathBuf) {
     let root = super::temp_dir(&format!("hold-project-{mint}"));
     let project = Project::new(ProjectId::mint(mint), None, root);
@@ -24,9 +24,10 @@ fn issue_kept(mint: u64, by: Option<Holder>, cx: &mut TestAppContext) -> (IssueR
     };
     let file = onehand_core::project::file::issues_file(&project.id);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    let mut held = serde_json::json!({"number": 4, "title": "Ship it", "open_as": "in_progress"});
+    let mut held = serde_json::json!({"number": 4, "title": "Ship it"});
     if let Some(by) = by {
         held["held"] = serde_json::json!({"by": by, "since": 1});
+        held["finished"] = serde_json::json!({"by": {"kind": "task", "task": "old", "run": "old"}});
     }
     let issues = serde_json::json!({"next": 5, "issues": [held]});
     std::fs::write(&file, issues.to_string()).unwrap();
@@ -79,19 +80,24 @@ fn prompted_on_issue(
     (window, session, tx, requests, file)
 }
 
-/// Where issue 4 of `file` stands, as written.
-fn state(file: &std::path::Path) -> Option<State> {
-    let kept = onehand_core::issues::load_blocking(file).ok()?;
-    Some(kept.get(4)?.state())
+/// Issue 4 of `file`, as written.
+fn issue(file: &std::path::Path) -> LocalIssue {
+    let kept = onehand_core::issues::load_blocking(file).unwrap();
+    kept.get(4).unwrap().clone()
 }
 
 #[gpui::test]
 fn a_run_on_an_issue_ended_done_lets_it_go_in_review(cx: &mut TestAppContext) {
     let (_, _session, mut tx, _requests, file) = prompted_on_issue("40", 101, 40, cx);
+    // Its first prompt gone, the result before it is history already.
+    let old = || issue(&file).finished().is_some();
+    until_file(cx, || !old());
+    assert!(holder(&file).is_some(), "at work");
     carrier::turn(&mut tx);
     settle(cx);
     until_file(cx, || holder(&file).is_none());
-    assert_eq!(state(&file), Some(State::Open(OpenAs::InReview)));
+    let issue = issue(&file);
+    assert!(issue.open() && issue.finished().is_some());
 }
 
 /// The run's session's conversation, as its agent named it, is what the
@@ -121,7 +127,8 @@ fn a_run_on_an_issue_taken_over_leaves_it_to_the_session(cx: &mut TestAppContext
         conversation: Some("s1".into()),
     };
     until_file(cx, || holder(&file) == Some(by.clone()));
-    assert_eq!(state(&file), Some(State::Open(OpenAs::InProgress)));
+    let issue = issue(&file);
+    assert!(issue.open() && issue.finished().is_none());
 }
 
 #[gpui::test]

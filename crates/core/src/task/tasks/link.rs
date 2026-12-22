@@ -14,9 +14,16 @@ use crate::task::{Task, Working};
 use crate::workspace::{drive as workspace, WorkspaceDrive};
 
 /// `run` asked to be saved: the task it is of, keeping the run as it now
-/// stands, to write.
-pub fn save_run<W: Copy>(tasks: &mut TasksDrive<W>, run: &RunDrive) -> Option<Task> {
-    tasks.keep_run(run.task(), run.run().clone())
+/// stands, to write, and what else to do: its issue told once it went to
+/// work.
+pub fn save_run<W: Copy>(
+    tasks: &mut TasksDrive<W>,
+    run: &mut RunDrive,
+) -> Option<(Task, Vec<Effect<W>>)> {
+    let began = run.take_began();
+    let task = tasks.keep_run(run.task(), run.run().clone())?;
+    let told = task.issue_began().filter(|_| began);
+    Some((task, told.into_iter().map(Effect::Signal).collect()))
 }
 
 /// `run` finished, its current lane's session `chat` if it had one, on
@@ -32,14 +39,18 @@ pub fn finished<W: Copy>(
 ) -> Vec<Effect<W>> {
     let mut ended = run.run().clone();
     ended.ended_in(chat.and_then(|chat| chat.conversation_key().map(String::from)));
-    tasks.run_ended(
+    // It went to work and ended before a write said so: told first.
+    let began = (tasks.task(run.task()).filter(|_| run.began())).and_then(Task::issue_began);
+    let mut fx: Vec<Effect<W>> = began.into_iter().map(Effect::Signal).collect();
+    fx.extend(tasks.run_ended(
         run.task(),
         ended,
         run.pinned(),
         chat.is_some_and(|chat| chat.busy),
         uids,
         window,
-    )
+    ));
+    fx
 }
 
 /// Carry [`Effect::Keep`] for `start`, with the workspace of the window it
