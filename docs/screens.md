@@ -209,9 +209,9 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   after the save says *Saved #N, not queued: <why>*.
 - *Start a task*: *Mark done when the run succeeds* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
-- The state picker, here and on the Issues page, is the one way to change the state: no *Close
-  issue*, no *Reopen issue*. Picking the current one writes nothing. While a holding task is at work,
-  *New*, *Ready*, *Done* and *Dropped* refuse (*It is at work: Stop it first*).
+- The state picker, here and on the Issues page, offers *New*, *Ready*, *Done* and *Dropped*, and
+  the current state, checked: no *Close issue*, no *Reopen issue*. Work alone brings the other two.
+  While a holding task is at work, those four refuse (*It is at work: Stop it first*).
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to
   <host>…* or a failure with *Try again* until the host answers.
 

@@ -756,11 +756,10 @@ static MERGED_PR: Fake = Fake {
 };
 static MERGED_PR_ON: [&dyn Connector; 1] = [&MERGED_PR];
 
-/// Issue 1 *In review*, issue 2 *In progress*, both held by their done
-/// task's run.
+/// Issue 1 *In review* and free, its done task's report having let the hold
+/// go; issue 2 *In progress*, held by its task's run.
 const IN_REVIEW: &str = r#"{"next": 3, "issues": [
-    {"number": 1, "title": "one", "open_as": "in_review",
-     "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
+    {"number": 1, "title": "one", "open_as": "in_review"},
     {"number": 2, "title": "two", "open_as": "in_progress",
      "held": {"by": {"kind": "task", "task": "t2", "run": "r"}, "since": 1}}]}"#;
 
@@ -780,38 +779,6 @@ fn mark_done_on_an_issue_in_review_whose_pull_request_merged_closes_it(cx: &mut 
     assert_ne!(next.primary, Some(Act::MarkDone));
     assert!(!next.secondary.contains(&Act::MarkDone));
 
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
-    let doing = select(&rig, 1, cx);
-    let window = cx.add_empty_window();
-    press(&rig, Act::MarkDone, &doing, window);
-    settle(cx, |cx| {
-        rig.view.read_with(cx, |view, cx| {
-            view.issues_of(&rig.project, cx)
-                .and_then(|kept| kept.get(1))
-                .is_some_and(|issue| !issue.open())
-        })
-    });
-    let issue = kept_issue(&rig, 1, cx);
-    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
-    // Closing it lets the hold go, as the state picker's close does.
-    assert_eq!(
-        issue.notes().last().unwrap().text,
-        "Closed, handed on from task t1"
-    );
-    settle(cx, |cx| !held_on_disk(&rig, 1, cx));
-}
-
-/// Issue 1 *In review* and free: its done task's report let the hold go.
-const FREE_IN_REVIEW: &str = r#"{"next": 2, "issues": [
-    {"number": 1, "title": "one", "open_as": "in_review"}]}"#;
-
-#[gpui::test]
-fn mark_done_on_a_free_issue_in_review_closes_it(cx: &mut TestAppContext) {
-    use onehand_core::issues::{ClosedAs, State};
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("mark-done-free", FREE_IN_REVIEW, work, &MERGED_PR_ON, cx);
     select(&rig, 1, cx);
     read_landed(&rig, cx);
     assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
@@ -865,20 +832,26 @@ fn an_issue_naming_a_file_draws_its_files(cx: &mut TestAppContext) {
     draw(window);
 }
 
+/// Three issues held, as an issue is where *Hand on* says what follows: two
+/// accepted before their work took them, the last not.
+const HELD_ON_BOARD: &str = r#"{"next": 4, "issues": [
+    {"number": 1, "title": "one", "open_as": "ready",
+     "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
+    {"number": 2, "title": "two", "open_as": "ready",
+     "held": {"by": {"kind": "task", "task": "t2", "run": "r"}, "since": 1}},
+    {"number": 3, "title": "three",
+     "held": {"by": {"kind": "task", "task": "t3", "run": "r"}, "since": 1}}]}"#;
+
 #[gpui::test]
 fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppContext) {
-    let rig = rig_on(
-        "may-start",
-        TWO_OPEN,
-        ByNumber::new(),
-        board_of(&[2]),
-        &[],
-        cx,
-    );
+    let board = board_of(&[2, 3]);
+    let rig = rig_on("may-start", HELD_ON_BOARD, ByNumber::new(), board, &[], cx);
     let starts = |number, cx: &mut TestAppContext| {
+        let issue = kept_issue(&rig, number, cx);
         rig.view
-            .read_with(cx, |view, cx| view.board_starts(&rig.project, number, cx))
+            .read_with(cx, |view, cx| view.board_starts(&rig.project, &issue, cx))
     };
     assert!(starts(2, cx));
-    assert!(!starts(1, cx));
+    assert!(!starts(1, cx), "off the board");
+    assert!(!starts(3, cx), "nobody accepted it");
 }

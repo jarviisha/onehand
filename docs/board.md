@@ -55,7 +55,7 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`, `crates/core/
   starting on entry also needs a team place and, when the workflow's first step is limited, room
   there (a run waiting for room and a start on its way counted). Without them it waits, saying so.
 - **What waits in a column starting on entry is started**, within the same team and room. An issue
-  no task works leaves To do or starts only once accepted (*Ready*, or *In progress* and free).
+  no task works leaves To do or starts only once accepted (*Ready*).
 - **An issue entering a workflow column** gets a new task when none works it, else a next run of
   its task ([workflows.md](workflows.md#starting-queueing-and-resuming)): that column's workflow,
   from its first step, on the task's worktree.

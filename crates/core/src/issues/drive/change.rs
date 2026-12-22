@@ -12,9 +12,9 @@ pub enum Change {
     Create(Draft),
     /// Issue `number` as the form redrafted it.
     Edit { number: u64, draft: Draft },
-    /// Issue `number` marked as standing at `state`. Marking *New* or
-    /// *Ready*, or closing, lets its hold go too, refused while `at_work`
-    /// says the holding task is queued, running or waiting.
+    /// Issue `number` marked as standing at `state`, its hold let go too:
+    /// refused while `at_work` says the holding task is queued, running or
+    /// waiting, and for a state only work brings.
     SetState {
         number: u64,
         state: State,

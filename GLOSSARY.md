@@ -223,11 +223,10 @@ _Avoid_: template on its own (that is a workflow)
 
 **State** (of an issue):
 Where an issue stands, one of *New*, *Ready*, *In progress*, *In review* while open, and *Done* or
-*Dropped* once closed. Marked by a person, or moved by the work that holds the issue.
+*Dropped* once closed. A person marks it, but *In progress* and *In review* are the work's.
 A forge speaks only open and closed: its close reads *Done* and its reopen *New*; a sync that
 leaves open or closed as it was keeps the state. *Ready* is accepted to run: a board starts an issue
-no task works only when it is *Ready*, or *In progress* and free; a title or body changed on the
-forge takes either back to *New*.
+no task works only then; a title or body changed on the forge takes it back to *New*.
 _Avoid_: status
 
 **Hold**:

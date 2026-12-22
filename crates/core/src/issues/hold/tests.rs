@@ -16,7 +16,7 @@ fn one_issue(state: State) -> Issues {
             1,
         )
         .unwrap();
-    issues.set_state(1, state, false, 1).unwrap();
+    issues.find_mut(1).unwrap().put(state);
     issues
 }
 
@@ -150,9 +150,6 @@ fn a_session_take_on_a_hold_of_another_named_conversation_is_refused() {
 #[test]
 fn a_take_by_the_same_task_replaces_its_run() {
     let mut issues = held_ready();
-    issues
-        .set_state(1, State::Open(OpenAs::InReview), false, 3)
-        .unwrap();
     assert_eq!(
         take(&mut issues, task("t1", "r2"), 4),
         Ok(Applied::Named(1))
@@ -342,30 +339,20 @@ fn marking_ready_lets_the_hold_go_so_a_late_report_is_stale() {
 }
 
 #[test]
-fn closing_lets_the_hold_go_and_in_review_keeps_it() {
+fn closing_lets_the_hold_go_once_its_task_rests() {
     let mut issues = held_ready();
-    let mark = |state| Change::SetState {
-        number: 1,
-        state,
-        at_work: true,
-    };
-    assert_eq!(
-        mark(State::Open(OpenAs::InReview)).apply(&mut issues, 3),
-        Ok(Applied::Named(1))
-    );
-    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
-    let mut at_rest = issues.clone();
-    assert_eq!(
-        mark(State::Closed(ClosedAs::Dropped)).apply(&mut issues, 4),
-        Err(AT_WORK.to_string())
-    );
-    let dropped = Change::SetState {
+    let dropped = |at_work| Change::SetState {
         number: 1,
         state: State::Closed(ClosedAs::Dropped),
-        at_work: false,
+        at_work,
     };
-    dropped.apply(&mut at_rest, 4).unwrap();
-    assert_eq!(holder(&at_rest), None);
+    assert_eq!(
+        dropped(true).apply(&mut issues, 4),
+        Err(AT_WORK.to_string())
+    );
+    assert_eq!(holder(&issues), Some(&task("t1", "r1")));
+    dropped(false).apply(&mut issues, 4).unwrap();
+    assert_eq!(holder(&issues), None);
 }
 
 #[test]
@@ -621,6 +608,36 @@ fn a_requirement_changed_after_a_failed_start_waits_for_a_person() {
     assert_eq!(holder(&issues), None);
 }
 
+/// Work let go unfinished, by a person or by a start that came to nothing,
+/// leaves the issue where it stood: one nobody accepted is still not.
+#[test]
+fn work_let_go_unfinished_leaves_the_issue_where_it_stood() {
+    for stood in [OpenAs::New, OpenAs::Ready, OpenAs::InReview] {
+        let start = || {
+            let mut issues = one_issue(State::Open(stood));
+            take(&mut issues, starting("a"), 2).unwrap();
+            assert_eq!(
+                issues.get(1).unwrap().state(),
+                State::Open(OpenAs::InProgress)
+            );
+            issues
+        };
+        let mut handed_on = start();
+        release(&mut handed_on, None, false).unwrap();
+        let mut given_back = start();
+        give_back_start(&mut given_back, "a").unwrap();
+        let mut ran = one_issue(State::Open(stood));
+        take(&mut ran, task("t1", "r1"), 2).unwrap();
+        report(&mut ran, "r1", RunEnd::Kept).unwrap();
+        release(&mut ran, Some("t1"), false).unwrap();
+        for issues in [handed_on, given_back, ran] {
+            let issue = issues.get(1).unwrap();
+            assert_eq!(issue.state(), State::Open(stood));
+            assert_eq!(issue.accepted(), stood == OpenAs::Ready);
+        }
+    }
+}
+
 #[test]
 fn only_a_forges_change_of_text_takes_acceptance_back() {
     let mut issues = one_issue(State::Open(OpenAs::Ready));
@@ -650,6 +667,19 @@ fn only_a_forges_change_of_text_takes_acceptance_back() {
         issues.get(1).unwrap().state(),
         State::Open(OpenAs::InProgress)
     );
+    // Let go, nobody accepted what it says now, and its row says why.
+    release(&mut issues, None, false).unwrap();
+    let issue = issues.get(1).unwrap();
+    assert_eq!(issue.state(), State::Open(OpenAs::New));
+    assert_eq!(issue.not_accepted(), Some("changed since you queued it"));
+    // Taken back by a person since, it is only not queued.
+    issues
+        .set_state(1, State::Open(OpenAs::Ready), false, 9)
+        .unwrap();
+    issues
+        .set_state(1, State::Open(OpenAs::New), false, 9)
+        .unwrap();
+    assert_eq!(issues.get(1).unwrap().not_accepted(), Some("Queue to run"));
 }
 
 #[test]

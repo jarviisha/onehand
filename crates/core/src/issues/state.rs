@@ -7,6 +7,13 @@
 //! side is kept in a field of its own, read only while the bit says that side,
 //! and absent when it holds its default, so an issue nobody marked is written
 //! as it always was.
+//!
+//! ***In progress* is the hold's, never kept.** An open issue some work holds
+//! reads *In progress*, and what is kept beside the bit is where it stood
+//! before: let go with its work unfinished, it stands there again, so none
+//! reads *In progress* with nobody on it, and a start that came to nothing
+//! never passes for an acceptance. *In review* is left by work that ended. A
+//! person marks neither.
 
 use super::{Issues, LocalIssue, Note};
 use serde::{Deserialize, Serialize};
@@ -71,20 +78,21 @@ impl State {
         }
     }
 
-    /// Whether marking it lets the issue's hold go: *New* and *Ready* say no
-    /// work holds it, and closing it ends the work.
-    fn releases(self) -> bool {
+    /// Whether a person may mark it. Each lets the issue's hold go: *New* and
+    /// *Ready* say no work holds it, and closing it ends the work. The other
+    /// two are the work's to bring.
+    pub fn by_hand(self) -> bool {
         match self {
             State::Open(OpenAs::New | OpenAs::Ready) | State::Closed(_) => true,
             State::Open(OpenAs::InProgress | OpenAs::InReview) => false,
         }
     }
 
-    /// Why marking it is refused on an issue held as `held`, if it is: one
-    /// that lets the hold go, while the holding task is at work.
+    /// Why marking it is refused on an issue held as `held`, if it is: the
+    /// mark lets the hold go, and the holding task is at work.
     pub fn refused(self, held: crate::task::work::Held) -> Option<&'static str> {
         let at_work = held == crate::task::work::Held::Task { at_work: true };
-        (at_work && self.releases()).then_some(super::AT_WORK)
+        (at_work && self.by_hand()).then_some(super::AT_WORK)
     }
 
     /// Whether it is one of the open states.
@@ -118,21 +126,33 @@ impl State {
 impl LocalIssue {
     /// Where it stands.
     pub fn state(&self) -> State {
-        if self.open {
-            State::Open(self.open_as.unwrap_or_default())
-        } else {
+        if !self.open {
             State::Closed(self.closed_as.unwrap_or_default())
+        } else if self.held.is_some() {
+            State::Open(OpenAs::InProgress)
+        } else {
+            State::Open(self.once_free())
         }
     }
 
-    /// Whether a person accepted it to run and no work holds it: open, at
-    /// *Ready*, or at *In progress* after a start that failed.
+    /// Where it stands, open, with nothing holding it. A file kept from when
+    /// *In progress* was written says it of an issue nobody is known to have
+    /// accepted: *New*.
+    fn once_free(&self) -> OpenAs {
+        match self.open_as.unwrap_or_default() {
+            OpenAs::InProgress => OpenAs::New,
+            kept @ (OpenAs::New | OpenAs::Ready | OpenAs::InReview) => kept,
+        }
+    }
+
+    /// Whether a person accepted it to run and no work holds it.
     pub fn accepted(&self) -> bool {
-        let at = matches!(
-            self.state(),
-            State::Open(OpenAs::Ready | OpenAs::InProgress)
-        );
-        at && self.held.is_none()
+        self.held.is_none() && self.accepted_once_free()
+    }
+
+    /// Whether it is accepted to run as soon as nothing holds it.
+    pub fn accepted_once_free(&self) -> bool {
+        self.open && self.once_free() == OpenAs::Ready
     }
 
     /// Why a board would not start it, if it would not: the words a row says
@@ -144,7 +164,14 @@ impl LocalIssue {
         if self.held.is_some() {
             return Some(NOT_ACCEPTED_HELD);
         }
-        let changed = (self.notes.last()).is_some_and(|note| note.text.ends_with(UNACCEPTED));
+        // What brought it to *New* last: work let go since says its own.
+        let changed = (self.notes.iter().rev().map(|note| note.text.as_str()))
+            .find(|text| {
+                text.ends_with(UNACCEPTED)
+                    || text.starts_with("Marked New")
+                    || text.starts_with("Reopened")
+            })
+            .is_some_and(|text| text.ends_with(UNACCEPTED));
         match self.state() {
             State::Open(OpenAs::New) if changed => Some(NOT_ACCEPTED_CHANGED),
             State::Open(OpenAs::New) => Some("Queue to run"),
@@ -174,11 +201,15 @@ impl LocalIssue {
     }
 
     /// Put it at `state`: the bit, and the field of the side it lands on.
-    /// The other side's field is left as it was; it is not read.
+    /// The other side's field is left as it was; it is not read. *In
+    /// progress* keeps where it stood, for when its hold goes.
     pub(super) fn put(&mut self, state: State) {
         match state {
             State::Open(how) => {
                 self.open = true;
+                if how == OpenAs::InProgress {
+                    return;
+                }
                 self.open_as = (how != OpenAs::default()).then_some(how);
             }
             State::Closed(how) => {
@@ -221,9 +252,10 @@ impl LocalIssue {
 impl Issues {
     /// Mark issue `number` as standing at `state`, and say whether that
     /// changed anything: marking the state it has writes neither a note nor
-    /// a stamp. Marking *New* or *Ready*, or closing, says the work that
-    /// held it no longer does, so what it reports later is stale: the hold
-    /// goes too, refused while `at_work` says the holding task is at work.
+    /// a stamp. A mark says the work that held it no longer does, so what it
+    /// reports later is stale: the hold goes too, refused while `at_work`
+    /// says the holding task is at work. *In progress* and *In review* are
+    /// refused: only work brings them.
     pub(crate) fn set_state(
         &mut self,
         number: u64,
@@ -233,10 +265,13 @@ impl Issues {
     ) -> Result<bool, String> {
         let issue = self.find_mut(number)?;
         let note = issue.state().note_to(state);
-        let from = match state.releases() {
-            true => issue.hand_on(at_work)?,
-            false => None,
-        };
+        if !state.by_hand() {
+            return match note {
+                None => Ok(false),
+                Some(_) => Err(format!("Only work on it moves it to {}", state.words())),
+            };
+        }
+        let from = issue.hand_on(at_work)?;
         let text = match (note, from) {
             (None, None) => return Ok(false),
             (Some(note), None) => note,
@@ -278,7 +313,7 @@ impl Issues {
         let Some(issue) = self.find_mut(number).ok().filter(|issue| issue.open) else {
             return false;
         };
-        let was = issue.held.clone();
+        let stood = issue.state();
         if !issue.let_go_of(task) {
             return false;
         }
@@ -286,12 +321,10 @@ impl Issues {
             true => State::Open(OpenAs::InReview),
             false => State::Closed(ClosedAs::Done),
         };
-        let text = match (issue.state().note_to(to), was) {
-            (Some(text), _) => format!("{text} on entering Done"),
-            (None, Some(was)) => format!("Handed on from {} on entering Done", was.by.words()),
-            (None, None) => return false,
+        let Some(text) = stood.note_to(to) else {
+            return false;
         };
-        issue.mark(to, text, now);
+        issue.mark(to, format!("{text} on entering Done"), now);
         true
     }
 }
@@ -300,8 +333,7 @@ impl Issues {
     /// Issue `number` accepted to run as a person saw it, `seen` its title
     /// and body if they are known: *New* goes to *Ready*. Refused while it is
     /// closed, held, in review, or says something other than `seen` now; one
-    /// at *Ready* or after a start that failed (*In progress*, unheld)
-    /// already is.
+    /// at *Ready* already is.
     pub(crate) fn accept(
         &mut self,
         number: u64,

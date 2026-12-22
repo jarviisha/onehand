@@ -119,7 +119,7 @@ impl Issues {
     /// Issue `number` admitted to run by `by` at `now`, then taken as
     /// [`Self::take`] takes it: see [`super::drive::Change::Admit`]. Held by
     /// `by`'s own task, it is that task's again; unheld, with `require_ready`
-    /// it must be *Ready*, or *In progress* after a start that failed.
+    /// it must be *Ready*.
     pub(super) fn admit(
         &mut self,
         number: u64,
@@ -178,13 +178,7 @@ impl Issues {
             Holder::Task { task, run } => format!("Taken by task {task} (run {run})"),
             Holder::Starting { .. } | Holder::Session { .. } => "Taken by a session".to_string(),
         };
-        let to = match issue.state() {
-            State::Open(OpenAs::New | OpenAs::Ready | OpenAs::InReview) => {
-                State::Open(OpenAs::InProgress)
-            }
-            same @ (State::Open(OpenAs::InProgress) | State::Closed(_)) => same,
-        };
-        issue.mark(to, text, now);
+        issue.mark(issue.state(), text, now);
         Ok(Applied::Named(number))
     }
 

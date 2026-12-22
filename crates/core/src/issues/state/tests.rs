@@ -46,7 +46,7 @@ fn marking_writes_the_note_of_what_changed() {
         (State::Closed(ClosedAs::Done), "Closed as done"),
         (State::Open(OpenAs::New), "Reopened"),
         (State::Closed(ClosedAs::Done), "Closed"),
-        (State::Open(OpenAs::InReview), "Reopened as In review"),
+        (State::Open(OpenAs::Ready), "Reopened as Ready"),
     ];
     for (at, (state, note)) in (2..).zip(steps) {
         assert_eq!(issues.set_state(1, state, false, at), Ok(true));
@@ -64,16 +64,63 @@ fn marking_writes_the_note_of_what_changed() {
 
 #[test]
 fn marking_the_state_it_has_changes_nothing() {
+    let mut ready = one_issue();
+    ready.issues[0].put(State::Open(OpenAs::Ready));
+    let mut in_review = one_issue();
+    in_review.issues[0].put(State::Open(OpenAs::InReview));
+    for mut issues in [ready, in_review, taken()] {
+        let before = issues.clone();
+        let state = issues.get(1).unwrap().state();
+        assert_eq!(issues.set_state(1, state, false, 3), Ok(false));
+        assert_eq!(issues, before, "no note, no stamp, no hold let go");
+    }
+}
+
+/// Issue 1, *New*, taken by task `t1`.
+fn taken() -> Issues {
     let mut issues = one_issue();
+    let take = Change::Take {
+        number: 1,
+        by: crate::issues::Holder::Task {
+            task: "t1".into(),
+            run: "r1".into(),
+        },
+    };
+    take.apply(&mut issues, 2).unwrap();
     issues
-        .set_state(1, State::Open(OpenAs::InProgress), false, 2)
-        .unwrap();
-    let before = issues.clone();
-    assert_eq!(
-        issues.set_state(1, State::Open(OpenAs::InProgress), false, 3),
-        Ok(false)
-    );
-    assert_eq!(issues, before, "no note, no stamp");
+}
+
+/// *In progress* and *In review* are the work's to bring: marked on an issue
+/// free, closed or held, each is refused and changes nothing.
+#[test]
+fn a_person_marks_no_state_the_work_brings() {
+    let mut closed = one_issue();
+    closed.issues[0].put(State::Closed(ClosedAs::Done));
+    for (mut issues, state) in [
+        (one_issue(), OpenAs::InProgress),
+        (one_issue(), OpenAs::InReview),
+        (closed.clone(), OpenAs::InProgress),
+        (closed, OpenAs::InReview),
+        (taken(), OpenAs::InReview),
+    ] {
+        let before = issues.clone();
+        let why = issues.set_state(1, State::Open(state), false, 3);
+        assert!(
+            why.unwrap_err().starts_with("Only work on it moves it to"),
+            "{state:?}"
+        );
+        assert_eq!(issues, before);
+    }
+}
+
+/// A file kept from when *In progress* was written: free, nobody is known to
+/// have accepted it, so it reads *New* and no board starts it.
+#[test]
+fn a_free_issue_kept_as_in_progress_reads_new() {
+    let kept = r#"{"number":1,"title":"a","open":true,"open_as":"in_progress"}"#;
+    let issue: LocalIssue = serde_json::from_str(kept).unwrap();
+    assert_eq!(issue.state(), State::Open(OpenAs::New));
+    assert!(!issue.accepted());
 }
 
 /// An issue as the build before states kept it.
@@ -102,9 +149,7 @@ fn the_older_reader_reads_every_issue_open_as_meant() {
             )
             .unwrap();
     }
-    issues
-        .set_state(1, State::Open(OpenAs::InReview), false, 2)
-        .unwrap();
+    issues.issues[0].put(State::Open(OpenAs::InReview));
     issues
         .set_state(2, State::Closed(ClosedAs::Dropped), false, 2)
         .unwrap();
@@ -126,14 +171,12 @@ fn the_older_reader_reads_every_issue_open_as_meant() {
     );
 }
 
-/// In review is out of a forge's reach; *Ready* and an unheld *In
-/// progress* are not, as a changed text takes acceptance back.
+/// In review is out of a forge's reach; *Ready* is not, as a changed text
+/// takes acceptance back.
 #[test]
 fn a_sync_that_changes_no_bit_keeps_the_state() {
     let mut issues = one_issue();
-    issues
-        .set_state(1, State::Open(OpenAs::InReview), false, 2)
-        .unwrap();
+    issues.issues[0].put(State::Open(OpenAs::InReview));
     let title_only = said(&issues, "renamed there", true);
     issues.issues[0].apply(&title_only, "Forge", 3);
     assert_eq!(

@@ -71,12 +71,13 @@ impl IssuesView {
         ))
     }
 
-    /// Whether the board of `root`'s project may start issue `number` once
-    /// nothing holds it.
-    pub(super) fn board_starts(&self, root: &Path, number: u64, cx: &App) -> bool {
+    /// Whether the board of `root`'s project may start `issue` once nothing
+    /// holds it.
+    pub(super) fn board_starts(&self, root: &Path, issue: &LocalIssue, cx: &App) -> bool {
         (self.files.get(root))
             .and_then(|kept| (self.board_of)(&kept.file, cx))
-            .is_some_and(|board| board.may_start.contains(&number))
+            .is_some_and(|board| board.may_start.contains(&issue.number()))
+            && issue.accepted_once_free()
     }
 
     /// *Queue* for `issue` of `root`: none while its project has no board, it

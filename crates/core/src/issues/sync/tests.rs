@@ -449,39 +449,43 @@ fn a_complete_change_list_spares_asking_about_a_closed_issue_that_did_not_change
 }
 
 #[test]
-fn a_conflict_settled_keeps_the_state_marked_here() {
+fn a_conflict_settled_keeps_the_state_here() {
     use crate::issues::{OpenAs, State};
     let file = scratch("conflict-state");
     let root = Path::new("/");
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
-    let in_progress = State::Open(OpenAs::InProgress);
-    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_progress, false, 2))
-        .unwrap();
+    let in_review = State::Open(OpenAs::InReview);
+    crate::issues::update_blocking(&file, |issues| {
+        issues.find_mut(1).map(|issue| issue.put(in_review))
+    })
+    .unwrap();
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));
     sync_blocking(&file, root, &forge, 3).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
+    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
     crate::issues::update_blocking(&file, |issues| issues.resolve(1, true, 4)).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
+    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
     sync_blocking(&file, root, &forge, 5).unwrap();
-    assert_eq!(load(&file).get(1).unwrap().state(), in_progress);
+    assert_eq!(load(&file).get(1).unwrap().state(), in_review);
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
 /// Taking the forge's side of a conflict over the title takes the title
-/// alone: the state marked here stays.
+/// alone: the state here stays.
 #[test]
-fn a_conflict_settled_with_theirs_keeps_the_state_marked_here() {
+fn a_conflict_settled_with_theirs_keeps_the_state_here() {
     use crate::issues::{OpenAs, State};
     let file = scratch("conflict-state-theirs");
     let root = Path::new("/");
     let forge = Forge::with(vec![(7, snap("a", true, &[]))]);
     sync_blocking(&file, root, &forge, 1).unwrap();
     let in_review = State::Open(OpenAs::InReview);
-    crate::issues::update_blocking(&file, |issues| issues.set_state(1, in_review, false, 2))
-        .unwrap();
+    crate::issues::update_blocking(&file, |issues| {
+        issues.find_mut(1).map(|issue| issue.put(in_review))
+    })
+    .unwrap();
 
     edit(&file, 1, "mine");
     forge.set("7", snap("theirs", true, &[]));
