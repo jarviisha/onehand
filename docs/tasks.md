@@ -89,8 +89,7 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
 - **The result**: which work last ended done, run or session, its pull request, and whether its
   merge is to close the issue. It stands until other work begins (a session's agent named its
   conversation, a run sent a prompt or ran a command), or a close or reopen.
-  *Queue*, a take and *Hand on* only stop its merge closing the issue, so a failed start loses no
-  result. A merge alone closes nothing.
+  *Queue*, a take and *Hand on* only stop its merge closing the issue. A merge alone closes nothing.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* writes the result and lets
   the hold go in one write, refused while the session works or waits (*Its session is still
@@ -99,8 +98,8 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
 - **A run's end reports to its issue**, for every task naming one: done lets it go and
   writes the result; taken over passes it to that session's conversation; any other end keeps it
   held. Each leaves a note (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a
-  session*) with the pull request the run opened. The report names its run, so one landing after a
-  close or hand-on is stale. A board task's report is written before the board's *Done* for the same
+  session*) with the pull request the run opened. Naming its run, one landing after a close
+  or hand-on is stale. A board task's report is written before the board's *Done* for the same
   end; the issues file writes in the order asked. A dismissed one gives its hold back once the
   dismissal is written. A failed write is said.
 - **A task may finish its issue**: a person's choice when starting it, off unless chosen, never a
