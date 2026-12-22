@@ -74,10 +74,13 @@ impl SessionDrive {
         self.chat.continues(title);
     }
 
-    /// Arm `picks`, by group (`mode` for the mode), to be set once this
-    /// session connects fresh, before a held prompt goes.
-    pub fn arm_start_picks(&mut self, picks: Vec<(String, String)>) {
-        self.chat.arm_start_picks(picks);
+    /// Start this fresh session on `kept`: its picks once the agent is up
+    /// and before a held prompt goes, its plan and its level at once.
+    pub fn start_on(&mut self, kept: crate::chat::KeptSettings) -> Vec<Effect> {
+        self.chat.arm_start_picks(kept.picks);
+        let mut fx = self.set_plan(kept.plan);
+        fx.extend(self.set_permissions(kept.permissions));
+        fx
     }
 
     /// Set the agent's config option `id` (a model, an effort) to `value`.

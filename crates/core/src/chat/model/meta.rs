@@ -218,6 +218,15 @@ pub struct SelectorChoice {
     pub label: String,
 }
 
+/// What a session is set to, kept as a new conversation starts in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct KeptSettings {
+    /// What is picked of the agent's offer, by group.
+    pub picks: Vec<(String, String)>,
+    pub permissions: super::Permissions,
+    pub plan: bool,
+}
+
 impl Chat {
     /// The adapter's event stream is over: no turn runs and the link is
     /// lost.
@@ -270,6 +279,41 @@ impl Chat {
             permissions: self.permissions,
             plan: self.plan,
             continued: self.continued.clone(),
+        }
+    }
+
+    /// What this session is set to, for the next conversation in it: each
+    /// model, effort and fast pick, with its level and its plan. One still
+    /// armed for an agent not up yet stands over what the agent came up on.
+    /// Any other group of the agent's own is left out: one may be a
+    /// permissions switch, which the level alone sets.
+    pub fn settings_kept(&self) -> KeptSettings {
+        let mut picks: Vec<(String, String)> = (self.config_options.iter())
+            .filter(|o| o.role().is_some())
+            .filter_map(|o| Some((o.id.clone(), o.current.clone()?)))
+            .collect();
+        for (group, value) in self.pending_config.iter().chain(&self.start_picks) {
+            // Not offered yet, a group is known by its id alone.
+            let named = || crate::acp::ConfigOption {
+                id: group.clone(),
+                name: group.clone(),
+                category: None,
+                current: None,
+                choices: Vec::new(),
+            };
+            let offered = self.config_options.iter().find(|o| &o.id == group);
+            if offered
+                .map_or_else(|| named().role(), |o| o.role())
+                .is_some()
+            {
+                picks.retain(|(held, _)| held != group);
+                picks.push((group.clone(), value.clone()));
+            }
+        }
+        KeptSettings {
+            picks,
+            permissions: self.permissions,
+            plan: self.plan,
         }
     }
 
@@ -593,6 +637,8 @@ impl Chat {
             self.items.push(ChatItem::notice(said));
             return;
         }
+        // Picked anew, over what was armed for it.
+        self.start_picks.retain(|(group, _)| group != config_id);
         self.send_pick(
             config_id,
             AcpRequest::SetConfigOption {
@@ -624,17 +670,36 @@ impl Chat {
         self.start_picks = picks;
     }
 
-    /// Set the picks armed for a fresh session, the model included. One the
-    /// agent no longer offers is not sent, and the session says so.
+    /// Whether picks armed for a fresh session still wait to be set, the
+    /// agent up.
+    pub fn start_picks_wait(&self) -> bool {
+        self.link == super::Link::Connected && !self.start_picks.is_empty()
+    }
+
+    /// Set the picks armed for a fresh session, the model first: what else
+    /// the agent offers may follow it, so the rest wait for its answer and are
+    /// judged by the offer that comes with it. One the agent no longer offers
+    /// is not sent, and the session says so.
     pub(super) fn apply_start_picks(&mut self) {
-        let mut picks = std::mem::take(&mut self.start_picks);
-        // The model first: what else the agent offers may follow it.
-        let is_model = |group: &str| {
-            self.config_options
-                .iter()
-                .any(|o| o.id == group && o.role() == Some(crate::acp::Role::Model))
-        };
-        picks.sort_by_key(|(group, _)| !is_model(group));
+        let models: Vec<String> = (self.config_options.iter())
+            .filter(|o| o.role() == Some(crate::acp::Role::Model))
+            .map(|o| o.id.clone())
+            .collect();
+        if models.iter().any(|model| self.pick_waiting(model)) {
+            return;
+        }
+        let (first, rest) = std::mem::take(&mut self.start_picks)
+            .into_iter()
+            .partition::<Vec<_>, _>(|(group, _)| models.contains(group));
+        self.set_start_picks(first);
+        if models.iter().any(|model| self.pick_waiting(model)) {
+            self.start_picks = rest;
+            return;
+        }
+        self.set_start_picks(rest);
+    }
+
+    fn set_start_picks(&mut self, picks: Vec<(String, String)>) {
         for (group, value) in picks {
             let found = self.config_options.iter().find(|o| o.id == group);
             match found {

@@ -157,8 +157,8 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows at most ten rows, then how many more.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
-  disk, a fresh one starts with the same agent, at the project's *Permissions* (a worker's at
-  *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered and `/clear`
+  disk, a fresh one starts in the same session on the agent, model, effort, fast, *Plan* and
+  *Permissions* it had (a worker's or a host's at *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered and `/clear`
   is refused with a toast, its words kept, not queued.
   `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
 - *Run a workflow…* (`+`, the keymap, the Workflows page's *Run…*) opens the launcher
@@ -222,7 +222,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - No agent set up: `docs/agents.md`. Tasks: `docs/tasks.md`. A board: `docs/board.md`. Workflows:
   `docs/workflows.md`. Host and offloaded projects' pages: `docs/hosts.md`.
 - A project's page, top down: its head; *What are we building?* over the page's composer; *Start
-  in*, *Plan* and *Permissions*; *Past conversations*; *Worktrees*. It scrolls as one.
+  in*, *Plan* and *Permissions*; *Past conversations*. It scrolls as one, that list also in place.
 - The head: name; a line of path, git line and board link (*Board · N running · M to do · K waiting
   for you*, zero parts left out), the path cut first, a host's from its middle; then *Builds* and
   *Run check*.
@@ -244,16 +244,9 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   locked; once up it shows if the person still stands on the page, else waits on the rail. An agent
   that never comes up leaves no session, the page saying why, the words kept, *Start in* on the
   worktree cut. A first prompt the agent could not take returns to that session's composer.
-- *Past conversations*: every one of the project, whichever folder it ran in; *Resume*, *Continue in
+- *Past conversations*: every one of the project, whichever folder it ran in, unboxed, ten
+  in view and scrolling in place, the next 20 listed as the scroll nears the last; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
-- *Worktrees*, on this machine: a row per recorded worktree, its *Builds:* picker where *Builds*
-  shows (*Follow project*, *This machine*, each Linux build host; a pin reads where it goes, as the
-  chip does), *New session* picking it under *Start in*, and *Remove worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this
-  project* for a checkout of the folder no project records. 20; no box outside git.
-- *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
-  [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
-  refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
-  a process, another project, a task), listing each; judged again when answered.
 - *Builds* shows only for a project here that builds on a Linux host, or keeps a pick or pin whose
   host went, and only when this machine runs Linux. It reads the pick: *Builds: This machine*,
   *Builds: <host>*, *(hosts off)*, *(<host> not answering)*, *(cannot reach)*, *(removed)*,
@@ -277,14 +270,23 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   settings*), shows the sub-page alone under *Settings* (back). Back shows the nav, the same row
   picked, the keyboard on Settings; Esc does neither.
 - Appearance: the theme (*System*, *Light*, *Dark*) and *Reduce motion*.
-- Projects: one project whose sessions run here, a worker's row aside, picked by *Project*, the last
+- Projects: one project whose folder is here, a worker's row aside, picked by *Project*, the last
   picked while the window has it, else the first. A project's dots menu offers *Project settings…*
   after *Copy project path*.
 - Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
   suggesting the commands the folder offers and it does not route yet
   (`RoutedCommand::suggested`);
-  *Worktree folder* (*Beside the repository* or a folder). After it, the *Board* box
-  (`docs/board.md`).
+  *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*, then the *Board*
+  box (`docs/board.md`).
+- *Worktrees*, of a project folder on this machine, offloaded or not (an offloaded one shows this
+  alone): a row per recorded worktree, its *Builds:* picker where *Builds* shows (*Follow project*,
+  *This machine*, each Linux build host), *New session* picking it under *Start in*, and *Remove
+  worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this project*; then *New
+  worktree…*. 20; no box outside git.
+- *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
+  [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
+  refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
+  a process, another project, a task), listing each; judged again when answered.
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last

@@ -337,16 +337,22 @@ fn root(path: &str) -> onehand_core::workspace::ProjectRoot {
     root
 }
 
-/// Only a project whose sessions run here has a check command, build hosts
-/// or worktrees, so only such a project is offered; a worker's row is not one
-/// the person keeps.
+/// Only a project whose folder is here has worktrees or anything else to set,
+/// so only such a project is offered; a worker's row is not one the person
+/// keeps.
 #[test]
-fn the_projects_section_offers_only_projects_that_run_here() {
+fn the_projects_section_offers_only_projects_on_this_machine() {
     let mut on_host = root("/srv/app");
     on_host.host = Some(onehand_core::workspace::HostName("box".into()));
     let mut worker = root("/w");
     worker.transient = true;
-    let offered = super::projects::offered(&[root("/a"), on_host, worker, root("/b")]);
+    let mut away = root("/b");
+    away.offload = Some(onehand_core::workspace::Offloaded {
+        host: onehand_core::workspace::HostName("box".into()),
+        mirror: "/m".into(),
+        branch: None,
+    });
+    let offered = super::projects::offered(&[root("/a"), on_host, worker, away]);
     let paths: Vec<_> = offered.iter().map(|(path, _)| path.clone()).collect();
     assert_eq!(paths, [std::path::PathBuf::from("/a"), "/b".into()]);
     assert_eq!(offered[0].1, "a");

@@ -270,7 +270,7 @@ pub(crate) fn place(
     .detach();
 }
 
-/// How many of a project's worktrees a list draws (the page's box, the
+/// How many of a project's worktrees a list draws (Settings', the
 /// menus offering *In <branch>*) before it says how many it left out.
 pub(crate) const WORKTREES_SHOWN: usize = 20;
 
