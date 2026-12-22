@@ -741,3 +741,90 @@ fn a_queue_of_several_names_the_first_refused_and_counts_the_rest() {
         Some((true, format!("{first} and 2 more issues")))
     );
 }
+
+/// Issue 4, accepted once, held by run `t1` of task `t1`, which is kept.
+fn held_by_kept_task<'a>(
+    name: &str,
+    mint: u64,
+    cx: &'a mut TestAppContext,
+) -> (
+    ProjectId,
+    std::path::PathBuf,
+    gpui::AnyWindowHandle,
+    &'a mut VisualTestContext,
+) {
+    use onehand_core::issues::work::fixture;
+    let (id, _, handle, cx) = open_board(name, mint, Board::made("w".into(), 2, &[], 0), cx);
+    let file = onehand_core::project::file::issues_file(&id);
+    let issues = serde_json::json!({"next": 5, "issues": [{
+        "number": 4, "title": "Ship it", "open_as": "ready",
+        "held": {"by": {"kind": "task", "task": "t1", "run": "t1"}, "since": 1},
+    }]});
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, issues.to_string()).unwrap();
+    let on = onehand_core::task::IssueRef {
+        project: id.clone(),
+        number: 4,
+    };
+    let task = fixture::on_issue(fixture::done_task("t1", "b", "Forge"), on, None);
+    cx.update(|_, cx| crate::task::keep(task, cx));
+    (id, file, handle, cx)
+}
+
+/// An entry dragged into Done whose task rests, its hold kept: the hold goes
+/// and the issue closes. One whose task is at work keeps both.
+#[gpui::test]
+fn entering_done_lets_a_resting_task_go_and_never_one_at_work(cx: &mut TestAppContext) {
+    use onehand_core::board::drive::Effect;
+    let (id, file, handle, cx) = held_by_kept_task("done-held", 107, cx);
+    let done = |cx: &mut VisualTestContext| {
+        let effect = Effect::EnteredDone {
+            id: id.clone(),
+            issue: 4,
+            forge: None,
+            task: Some("t1".into()),
+        };
+        cx.update(|_, cx| crate::board::carry(vec![effect], cx));
+    };
+    let read = || {
+        let kept = onehand_core::issues::load_blocking(&file).unwrap();
+        let issue = kept.get(4).unwrap();
+        (issue.open(), issue.held().is_some())
+    };
+    cx.update(|_, cx| crate::task::occupy("t1", handle, cx));
+    done(cx);
+    for _ in 0..30 {
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(read(), (true, true), "at work");
+    let resting = onehand_core::issues::work::fixture::done_task("t1", "b", "Forge");
+    cx.update(|_, cx| {
+        crate::task::with_drive(cx, |d| {
+            *d = Default::default();
+            ((), Vec::new())
+        });
+        crate::task::keep(resting, cx);
+    });
+    done(cx);
+    until(cx, |_| read() == (false, false));
+}
+
+/// A dismissed task takes its issue's acceptance with it, so its board does
+/// not start another.
+#[gpui::test]
+fn a_dismissed_task_leaves_its_issue_not_accepted(cx: &mut TestAppContext) {
+    use onehand_core::task::tasks::{Effect, Signal};
+    let (id, file, _, cx) = held_by_kept_task("dismissed-held", 108, cx);
+    let said = Effect::Signal(Signal::IssueLetGo {
+        issue: onehand_core::task::IssueRef {
+            project: id,
+            number: 4,
+        },
+        task: "t1".into(),
+    });
+    cx.update(|_, cx| crate::task::with_drive(cx, |_| ((), vec![said])));
+    let read = || onehand_core::issues::load_blocking(&file).unwrap();
+    until(cx, |_| read().get(4).unwrap().held().is_none());
+    assert!(!read().get(4).unwrap().accepted());
+}

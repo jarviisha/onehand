@@ -82,9 +82,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   start's own hold, never the conversation's.
 - **A person's mark and the hold.** A person marks *New*, *Ready*, *Done* or *Dropped*, which lets
   the hold go, so what that work reports later is stale. *Hand on* lets it go alone, noted *Handed
-  on from <what>*. Both are refused while the holding task is queued, running or waiting (*It is at
-  work: Stop it first*); a session's hold is never at work.
-- ***In progress* is the hold's**: let go unfinished, an issue stands where it did before.
+  on from <what>*. Both are refused while the holder is at work, a task or a session (*Its session
+  is still working*), and once other work took the issue since the press.
+- **A task that goes unfinished takes the acceptance with it**, stopped, failed, dismissed or handed
+  on, so no board starts another; a session handed on leaves it.
+- ***In progress* is the hold's**: let go, an issue stands where it did, acceptance aside.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* moves the issue to *In review* and lets
   the hold go in one write; it refuses while the session works or waits (*Its session is still

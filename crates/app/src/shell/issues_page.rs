@@ -111,6 +111,13 @@ impl Shell {
                 }
                 crate::board::queue_all(found, lost, window, cx);
             }
+            E::HandedOn { root } => {
+                let project = (self.issues_file(&root, cx))
+                    .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
+                if let Some(id) = project {
+                    crate::board::look(&id, cx);
+                }
+            }
             E::Queue {
                 root,
                 number,

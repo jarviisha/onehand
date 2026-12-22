@@ -15,7 +15,7 @@
 //! written as it always was.
 
 use super::drive::Applied;
-use super::standing::Standing;
+use super::standing::{Standing, SESSION_AT_WORK};
 use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};
 use serde::{Deserialize, Serialize};
 
@@ -76,7 +76,7 @@ pub struct PullRef {
 }
 
 /// The words refusing a release, or a mark that would release, while the
-/// holding task is at work.
+/// holding task is at work. A session's are its standing's.
 pub(crate) const AT_WORK: &str = "It is at work: Stop it first";
 
 impl LocalIssue {
@@ -86,28 +86,34 @@ impl LocalIssue {
     }
 
     /// Let its hold go by a person's hand, `at_work` saying whether the
-    /// holding task is queued, running or waiting: refused then, since the
-    /// work would go on unheld. A session is never at work in this sense.
-    /// What held it, in words, or `None` when it was free.
+    /// holding task or session is: refused then, since the work would go on
+    /// unheld. A task takes the acceptance with it, so stopping one and
+    /// handing it on starts nothing; a session, which only stepped in,
+    /// leaves it. What held it, in words, or `None` when it was free.
     pub(super) fn hand_on(&mut self, at_work: bool) -> Result<Option<String>, String> {
         let Some(hold) = &self.held else {
             return Ok(None);
         };
-        if at_work && matches!(hold.by, Holder::Task { .. }) {
-            return Err(AT_WORK.to_string());
+        let task = match hold.by {
+            Holder::Task { .. } => true,
+            Holder::Starting { .. } | Holder::Session { .. } => false,
+        };
+        if at_work {
+            return Err(if task { AT_WORK } else { SESSION_AT_WORK }.to_string());
         }
         let words = hold.by.words();
         self.held = None;
+        if task {
+            self.unaccept();
+        }
         Ok(Some(words))
     }
 
-    /// Let its hold go if task `task` holds it, and say whether it is free
-    /// now: held by other work, or by any with no task named, it stays held.
-    pub(super) fn let_go_of(&mut self, task: Option<&str>) -> bool {
-        let Some(hold) = &self.held else {
-            return true;
-        };
-        if !task.is_some_and(|task| hold.by.task_is(task)) {
+    /// Let its hold go if `by` holds it, and say whether it is free now:
+    /// held by other work, a later run of the same task included, it stays
+    /// held.
+    pub(super) fn let_go_of(&mut self, by: Option<&Holder>) -> bool {
+        if self.held.as_ref().is_some_and(|hold| Some(&hold.by) != by) {
             return false;
         }
         self.held = None;
@@ -116,6 +122,18 @@ impl LocalIssue {
 }
 
 impl Issues {
+    /// Refused once other work than `seen` holds issue `number`: a person's
+    /// act waits its turn to be written, and speaks only for the holder they
+    /// saw. One let go meanwhile refuses nothing.
+    pub(super) fn still_held_by(&self, number: u64, seen: Option<&Holder>) -> Result<(), String> {
+        match self.get(number).and_then(LocalIssue::held) {
+            Some(hold) if Some(&hold.by) != seen => {
+                Err(format!("#{number} was taken by other work meanwhile"))
+            }
+            Some(_) | None => Ok(()),
+        }
+    }
+
     /// Issue `number` admitted to run by `by` at `now`, then taken as
     /// [`Self::take`] takes it: see [`super::drive::Change::Admit`]. Held by
     /// `by`'s own task, it is that task's again; unheld, with `require_ready`
@@ -222,7 +240,12 @@ impl Issues {
                 }
                 format!("Task {task} (run {run}) ended done")
             }
-            RunEnd::Kept => format!("Task {task} (run {run}) ended unfinished"),
+            // Whatever ended it, a Stop included, only a person starts it
+            // again: once let go, no board may take it for accepted.
+            RunEnd::Kept => {
+                issue.unaccept();
+                format!("Task {task} (run {run}) ended unfinished")
+            }
             RunEnd::TakenOver { conversation } => {
                 issue.held = Some(Hold {
                     by: Holder::Session { conversation },
@@ -238,37 +261,45 @@ impl Issues {
         Applied::Named(number)
     }
 
-    /// Issue `number`'s hold let go: see [`super::drive::Change::Release`].
+    /// Issue `number`'s hold let go by a person: see
+    /// [`super::drive::Change::Release`].
     pub(super) fn release(
         &mut self,
         number: u64,
-        task: Option<&str>,
         at_work: bool,
         now: u64,
     ) -> Result<Applied, String> {
-        let Some(task) = task else {
-            let issue = self.find_mut(number)?;
-            let Some(from) = issue.hand_on(at_work)? else {
-                return Ok(Applied::Already(number));
-            };
-            issue.updated = now;
-            issue.notes.push(Note {
-                at: now,
-                text: format!("Handed on from {from}"),
-                session: None,
-            });
-            return Ok(Applied::Named(number));
+        let issue = self.find_mut(number)?;
+        let Some(from) = issue.hand_on(at_work)? else {
+            return Ok(Applied::Already(number));
         };
-        // Guarded: a failed start, a dismissal or the boot giving back what
-        // that task took, said nowhere since the task says it.
+        issue.updated = now;
+        issue.notes.push(Note {
+            at: now,
+            text: format!("Handed on from {from}"),
+            session: None,
+        });
+        Ok(Applied::Named(number))
+    }
+
+    /// Issue `number`'s hold given back by task `task`: see
+    /// [`super::drive::Change::GiveBack`]. Said nowhere, since the task says
+    /// it.
+    pub(super) fn give_back(&mut self, number: u64, task: &str, ran: bool) -> Applied {
         let Ok(issue) = self.find_mut(number) else {
-            return Ok(Applied::Stale(number));
+            return Applied::Stale(number);
         };
-        Ok(match (issue.held.is_some(), issue.let_go_of(Some(task))) {
-            (false, _) => Applied::Already(number),
-            (true, true) => Applied::Named(number),
-            (true, false) => Applied::Stale(number),
-        })
+        match &issue.held {
+            None => Applied::Already(number),
+            Some(hold) if hold.by.task_is(task) => {
+                issue.held = None;
+                if ran {
+                    issue.unaccept();
+                }
+                Applied::Named(number)
+            }
+            Some(_) => Applied::Stale(number),
+        }
     }
 
     /// Issue `number`'s hold, if it is start `start`'s, made its

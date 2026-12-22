@@ -234,6 +234,8 @@ pub(super) struct Pressed {
     session: Option<String>,
     /// The task in hand, which a task's act is about.
     task: Option<String>,
+    /// What held the issue, which letting it go is about.
+    holder: Option<onehand_core::issues::Holder>,
     /// Where the pull request is, once read.
     pub(super) url: Option<String>,
 }
@@ -244,6 +246,7 @@ impl Pressed {
             act,
             number,
             session: doing.session.clone(),
+            holder: doing.holder.clone(),
             task: doing.work.in_hand.as_ref().map(|w| w.task.clone()),
             url: doing
                 .pr
@@ -267,18 +270,15 @@ impl Pressed {
         match self.act {
             Act::WorkOnIssue => view.ask_to_work(number, window, cx),
             Act::StartTask => view.start_task(number, window, cx),
-            // Whether its task is at work is read now, not when the menu was
-            // drawn: a menu left open outlives what it was drawn from.
+            // It speaks for the holder it was drawn with, since a menu left
+            // open outlives that; whether it is at work is read now.
             Act::HandOn => {
-                let at_work = view.holder_at_work(number, cx);
-                view.change_now(
-                    Change::Release {
-                        number,
-                        task: None,
-                        at_work,
-                    },
-                    cx,
-                )
+                let change = Change::Release {
+                    number,
+                    seen: self.holder,
+                    at_work: view.holder_at_work(number, cx),
+                };
+                view.hand_on(change, window, cx)
             }
             Act::OpenWorkingSession | Act::ResumeSession => {
                 if let Some(session) = self.session {
@@ -302,7 +302,7 @@ impl Pressed {
             Act::Edit => view.open_form(Some(number), window, cx),
             // As the state picker marks it: whether its holder is at work is
             // read at the press.
-            Act::MarkDone => view.set_state(number, State::Closed(ClosedAs::Done), cx),
+            Act::MarkDone => view.set_state(number, State::Closed(ClosedAs::Done), self.holder, cx),
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review

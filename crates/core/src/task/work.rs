@@ -448,9 +448,21 @@ pub enum Held {
     Task {
         at_work: bool,
     },
-    /// A person's session, which is never at work in that sense, and where
-    /// it stands: none for one that names no conversation to look for.
+    /// A person's session, and where it stands: none for one that names no conversation to look for.
     Session(Option<Standing>),
+}
+
+impl Held {
+    /// Why what holds it cannot be let go now, if it cannot: it is at work,
+    /// a task or a session alike, and would go on holding nothing. A session
+    /// that names no conversation cannot be told, and refuses nothing.
+    pub fn at_work(self) -> Option<&'static str> {
+        match self {
+            Held::Task { at_work } => at_work.then_some(crate::issues::AT_WORK),
+            Held::Session(standing) => standing.and_then(Standing::unfinished),
+            Held::Free => None,
+        }
+    }
 }
 
 /// What the issue around the work allows.

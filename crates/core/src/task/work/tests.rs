@@ -1382,10 +1382,15 @@ fn a_sessions_hold_offers_what_its_standing_allows() {
         let all = [offered, vec![Act::HandOn, Act::Edit]].concat();
         assert_eq!(acts(&next), (None, all), "{standing:?}");
         assert_eq!(next.refused(finish), refused, "{standing:?}");
-        assert_eq!(next.refused(Act::HandOn), None);
+        let at_work = match standing {
+            S::Starting => busy,
+            S::Failed | S::Waiting | S::Working | S::Stopped | S::Closed => refused,
+        };
+        assert_eq!(next.refused(Act::HandOn), at_work, "{standing:?}");
     }
     // One that names no conversation has nothing to open, or to finish.
     let next = next_action(None, held(Held::Session(None)));
     assert_eq!(next.said.as_deref(), Some("A session holds it"));
     assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
+    assert_eq!(next.refused(Act::HandOn), None, "never stuck");
 }

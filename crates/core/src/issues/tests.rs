@@ -70,7 +70,7 @@ fn a_session_taking_an_issue_up_is_kept_with_it() {
     );
     let notes = &issues.get(n).unwrap().notes;
     assert!(notes.iter().all(|note| note.session.is_none()));
-    issues.release(n, None, false, 3).unwrap();
+    issues.release(n, false, 3).unwrap();
     issues.take(n, by("s-1"), 4).unwrap();
     issues.taken_up(n, "Worked here", "s-1".into(), 4).unwrap();
     let note = issues.get(n).unwrap().notes.last().unwrap().clone();

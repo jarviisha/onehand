@@ -135,7 +135,7 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
 
 Code: `crates/app/src/board.rs`, `crates/core/src/board/drive/look.rs`, `crates/core/src/board/drive/seen.rs`
 
-When a column, an entry or the team changes or a board is made; an issue is accepted; a start lands, a board run ends
+When a column, an entry or the team changes or a board is made; an issue is accepted or handed on; a start lands, a board run ends
 done, or a person stops or takes one over; room frees at a step, whoever held it; a task out of
 time comes to rest, or Extend is pressed on one; the tasks are read at boot; and whenever the
 workflow library is read (at boot and after a workflow is saved or deleted), since a

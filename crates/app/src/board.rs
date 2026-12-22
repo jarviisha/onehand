@@ -858,11 +858,14 @@ fn entered_done(
     task: Option<String>,
     cx: &mut App,
 ) {
-    let change = Change::BoardDone {
-        number,
-        forge,
-        task,
-    };
+    // How its task stands is read now, not when the entry moved.
+    let by = task.and_then(|id| {
+        onehand_core::issues::link::at_rest(
+            &crate::task::task(&id, cx)?,
+            crate::task::is_working(&id, cx),
+        )
+    });
+    let change = Change::BoardDone { number, forge, by };
     let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {

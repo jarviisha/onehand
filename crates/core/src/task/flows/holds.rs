@@ -85,6 +85,7 @@ fn mark_ready(issues: &mut Issues) {
     let ready = Change::SetState {
         number: 1,
         state: State::Open(OpenAs::Ready),
+        seen: issues.get(1).unwrap().held().map(|hold| hold.by.clone()),
         at_work: false,
     };
     ready.apply(issues, NOW).unwrap();

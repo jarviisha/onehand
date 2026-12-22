@@ -50,6 +50,8 @@ pub enum IssuesEvent {
     /// Do `act` on the task `id`, one of those an issue's next action
     /// offers: the shell knows the tasks and carries it out.
     Task { id: String, act: Act },
+    /// An issue of project `root` was handed on: its board may start it.
+    HandedOn { root: PathBuf },
     /// Put issue `number` of project `root` last in its board's Backlog.
     AddToBoard { root: PathBuf, number: u64 },
     /// Queue each issue named, by its project's root and its number, to run

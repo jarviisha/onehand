@@ -596,20 +596,27 @@ impl IssuesView {
         (held, mark)
     }
 
-    /// Whether the task holding issue `number` of the project on screen is
-    /// at work, as the tasks say now.
+    /// Whether what holds issue `number` of the project on screen is at work,
+    /// as the tasks and sessions say now.
     fn holder_at_work(&self, number: u64, cx: &App) -> bool {
-        self.root.as_ref().is_some_and(|root| {
-            self.held(root, number, cx) == onehand_core::task::work::Held::Task { at_work: true }
-        })
+        (self.root.as_ref()).is_some_and(|root| self.held(root, number, cx).at_work().is_some())
     }
 
-    fn set_state(&mut self, number: u64, state: State, cx: &mut Context<Self>) {
+    /// Mark issue `number` as standing at `state`, `seen` being what held it
+    /// when the mark was drawn.
+    fn set_state(
+        &mut self,
+        number: u64,
+        state: State,
+        seen: Option<onehand_core::issues::Holder>,
+        cx: &mut Context<Self>,
+    ) {
         let at_work = self.holder_at_work(number, cx);
         self.change_now(
             onehand_core::issues::drive::Change::SetState {
                 number,
                 state,
+                seen,
                 at_work,
             },
             cx,
@@ -740,6 +747,7 @@ impl IssuesView {
             publishing,
             page: self.page.is_some(),
             session: conversation_holding(&issue),
+            holder: issue.held().map(|hold| hold.by.clone()),
             held,
             templates,
             project: self

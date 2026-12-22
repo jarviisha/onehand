@@ -49,6 +49,8 @@ pub(super) struct Doing {
     pub(super) session: Option<String>,
     /// What holds the issue.
     pub(super) held: Held,
+    /// The holder itself, which an act drawn here speaks for.
+    pub(super) holder: Option<onehand_core::issues::Holder>,
     /// Drawn on the Issues page rather than in the Workbench's tab.
     pub(super) page: bool,
     /// The issue is being sent to its forge.
@@ -132,7 +134,13 @@ pub(super) fn issue_view(
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_picker(root, number, issue.state(), doing.held, cx))
+        .child(state_picker(
+            root,
+            number,
+            issue.state(),
+            (doing.held, doing.holder.clone()),
+            cx,
+        ))
         .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
 
     // The title, the largest words on the issue: the whole of it, wrapped on
@@ -337,12 +345,13 @@ fn centred(inner: gpui::Div) -> gpui::Div {
 /// fill since an issue always has one, opening the states a person marks: the
 /// open ones, then the closed ones, the current one among them, checked.
 /// Picking the current one writes nothing, which core decides. A mark refuses
-/// while the holding task is at work, saying why, as core does.
+/// while the holder is at work, saying why, as core does, and speaks for the
+/// holder it was drawn with.
 fn state_picker(
     root: &Path,
     number: u64,
     now: State,
-    held: Held,
+    (held, holder): (Held, Option<onehand_core::issues::Holder>),
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
     let trigger = picker("issue-state", now.words(), true, ControlSize::Short, cx)
@@ -367,10 +376,11 @@ fn state_picker(
                         marked,
                         refused: None,
                     } => {
-                        let view = view.clone();
+                        let (view, seen) = (view.clone(), holder.clone());
                         menu.item(menu_item(state.words()).checked(marked).on_click(
                             move |_, _, cx: &mut App| {
-                                view.update(cx, |view, cx| view.set_state(number, state, cx))
+                                let seen = seen.clone();
+                                view.update(cx, |view, cx| view.set_state(number, state, seen, cx))
                             },
                         ))
                     }

@@ -28,7 +28,7 @@ fn the_header_mark_goes_when_the_issue_is_handed_on(cx: &mut TestAppContext) {
     until(cx, |cx| marked(&shell, cx) == Some(4));
     let hand_on = Change::Release {
         number: 4,
-        task: None,
+        seen: holder(&file),
         at_work: false,
     };
     cx.update(|_, cx| crate::holds::write_in(&root, file.clone(), hand_on, "Handing on", cx));

@@ -43,10 +43,17 @@ fn report(issues: &mut Issues, run: &str, ended: RunEnd) -> Result<Applied, Stri
 }
 
 fn release(issues: &mut Issues, task: Option<&str>, at_work: bool) -> Result<Applied, String> {
-    Change::Release {
-        number: 1,
-        task: task.map(str::to_string),
-        at_work,
+    match task {
+        Some(task) => Change::GiveBack {
+            number: 1,
+            task: task.into(),
+            ran: false,
+        },
+        None => Change::Release {
+            number: 1,
+            seen: holder(issues).cloned(),
+            at_work,
+        },
     }
     .apply(issues, 9)
 }
@@ -279,9 +286,13 @@ fn a_persons_release_is_refused_while_at_work_and_goes_through_at_rest() {
         Ok(Applied::Already(1)),
         "free"
     );
-    // A session that holds is never at work.
+    // A session at work refuses too, in its own words.
     take(&mut issues, Holder::Session { conversation: None }, 10).unwrap();
-    assert_eq!(release(&mut issues, None, true), Ok(Applied::Named(1)));
+    assert_eq!(
+        release(&mut issues, None, true),
+        Err("Its session is still working".to_string())
+    );
+    assert_eq!(release(&mut issues, None, false), Ok(Applied::Named(1)));
     assert_eq!(last_note(&issues), "Handed on from a session");
 }
 
@@ -309,10 +320,10 @@ fn a_guarded_release_of_a_free_issue_is_already_and_of_a_missing_one_stale() {
         release(&mut issues, Some("t1"), false),
         Ok(Applied::Already(1))
     );
-    let missing = Change::Release {
+    let missing = Change::GiveBack {
         number: 9,
-        task: Some("t1".into()),
-        at_work: false,
+        task: "t1".into(),
+        ran: true,
     };
     assert_eq!(missing.apply(&mut issues, 9), Ok(Applied::Stale(9)));
 }
@@ -323,6 +334,7 @@ fn marking_ready_lets_the_hold_go_so_a_late_report_is_stale() {
     let ready = |at_work| Change::SetState {
         number: 1,
         state: State::Open(OpenAs::Ready),
+        seen: Some(task("t1", "r1")),
         at_work,
     };
     assert_eq!(ready(true).apply(&mut issues, 3), Err(AT_WORK.to_string()));
@@ -344,6 +356,7 @@ fn closing_lets_the_hold_go_once_its_task_rests() {
     let dropped = |at_work| Change::SetState {
         number: 1,
         state: State::Closed(ClosedAs::Dropped),
+        seen: Some(task("t1", "r1")),
         at_work,
     };
     assert_eq!(
@@ -357,16 +370,22 @@ fn closing_lets_the_hold_go_once_its_task_rests() {
 
 #[test]
 fn entering_done_lets_its_own_task_go_and_leaves_other_work_alone() {
-    let done = |task: &str| Change::BoardDone {
+    let done = |id: &str, run: &str| Change::BoardDone {
         number: 1,
         forge: None,
-        task: Some(task.into()),
+        by: Some(task(id, run)),
     };
     let mut issues = held_ready();
     let before = issues.clone();
-    assert_eq!(done("t2").apply(&mut issues, 5), Ok(Applied::Already(1)));
-    assert_eq!(issues, before);
-    assert_eq!(done("t1").apply(&mut issues, 5), Ok(Applied::Named(1)));
+    // Another task's, and a later run of the same one.
+    for (id, run) in [("t2", "r1"), ("t1", "r0")] {
+        assert_eq!(done(id, run).apply(&mut issues, 5), Ok(Applied::Already(1)));
+        assert_eq!(issues, before);
+    }
+    assert_eq!(
+        done("t1", "r1").apply(&mut issues, 5),
+        Ok(Applied::Named(1))
+    );
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
     assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
@@ -489,6 +508,7 @@ fn marking_ready_makes_a_finishing_report_stale() {
     let ready = Change::SetState {
         number: 1,
         state: State::Open(OpenAs::Ready),
+        seen: Some(task("t1", "r1")),
         at_work: false,
     };
     ready.apply(&mut issues, 3).unwrap();
@@ -608,8 +628,9 @@ fn a_requirement_changed_after_a_failed_start_waits_for_a_person() {
     assert_eq!(holder(&issues), None);
 }
 
-/// Work let go unfinished, by a person or by a start that came to nothing,
-/// leaves the issue where it stood: one nobody accepted is still not.
+/// A session handed on or a start that came to nothing leaves the issue where
+/// it stood, one nobody accepted still not; a task that ran leaves it there
+/// too, but for the acceptance it takes along.
 #[test]
 fn work_let_go_unfinished_leaves_the_issue_where_it_stood() {
     for stood in [OpenAs::New, OpenAs::Ready, OpenAs::InReview] {
@@ -630,7 +651,13 @@ fn work_let_go_unfinished_leaves_the_issue_where_it_stood() {
         take(&mut ran, task("t1", "r1"), 2).unwrap();
         report(&mut ran, "r1", RunEnd::Kept).unwrap();
         release(&mut ran, Some("t1"), false).unwrap();
-        for issues in [handed_on, given_back, ran] {
+        let ran = ran.get(1).unwrap();
+        let left = match stood {
+            OpenAs::Ready => OpenAs::New,
+            kept => kept,
+        };
+        assert_eq!(ran.state(), State::Open(left));
+        for issues in [handed_on, given_back] {
             let issue = issues.get(1).unwrap();
             assert_eq!(issue.state(), State::Open(stood));
             assert_eq!(issue.accepted(), stood == OpenAs::Ready);
@@ -881,4 +908,135 @@ fn finishing_after_the_issue_moved_on_is_stale() {
             assert_eq!(issues, moved);
         }
     }
+}
+
+/// A person's act waits its turn to be written: other work, a later run of
+/// the same task included, that took the issue meanwhile keeps it.
+#[test]
+fn an_act_on_a_hold_since_replaced_changes_nothing() {
+    let seens = [
+        None,
+        Some(task("t1", "r0")),
+        Some(Holder::Session {
+            conversation: Some("c1".into()),
+        }),
+    ];
+    for seen in seens {
+        let mut issues = held_ready();
+        let before = issues.clone();
+        let hand_on = Change::Release {
+            number: 1,
+            seen: seen.clone(),
+            at_work: false,
+        };
+        let close = Change::SetState {
+            number: 1,
+            state: State::Closed(ClosedAs::Done),
+            seen,
+            at_work: false,
+        };
+        for act in [hand_on, close] {
+            assert_eq!(
+                act.apply(&mut issues, 9),
+                Err("#1 was taken by other work meanwhile".to_string())
+            );
+            assert_eq!(issues, before);
+        }
+    }
+}
+
+/// The holder a person saw let go meanwhile: there is nothing to hand on, and
+/// closing goes through.
+#[test]
+fn an_act_on_a_hold_since_let_go_goes_through() {
+    let mut issues = held_ready();
+    let seen = holder(&issues).cloned();
+    report(&mut issues, "r1", RunEnd::Done { finishes: false }).unwrap();
+    let hand_on = Change::Release {
+        number: 1,
+        seen: seen.clone(),
+        at_work: false,
+    };
+    assert_eq!(hand_on.apply(&mut issues, 9), Ok(Applied::Already(1)));
+    let close = Change::SetState {
+        number: 1,
+        state: State::Closed(ClosedAs::Done),
+        seen,
+        at_work: false,
+    };
+    assert_eq!(close.apply(&mut issues, 9), Ok(Applied::Named(1)));
+}
+
+/// A task that goes without finishing takes the acceptance with it, however
+/// it goes, so no board starts another after a Stop.
+#[test]
+fn a_task_let_go_unfinished_leaves_the_issue_not_accepted() {
+    let dismissed = || Change::GiveBack {
+        number: 1,
+        task: "t1".into(),
+        ran: true,
+    };
+    let handed_on = || Change::Release {
+        number: 1,
+        seen: Some(task("t1", "r1")),
+        at_work: false,
+    };
+    for ended in [true, false] {
+        for go in [dismissed(), handed_on()] {
+            let mut issues = held_ready();
+            // One cut off has no end to report.
+            if ended {
+                report(&mut issues, "r1", RunEnd::Kept).unwrap();
+                assert!(holder(&issues).is_some(), "still held");
+            }
+            go.apply(&mut issues, 9).unwrap();
+            let issue = issues.get(1).unwrap();
+            assert_eq!(issue.held(), None);
+            assert!(!issue.accepted());
+            assert_eq!(issue.not_accepted(), Some("Queue to run"));
+        }
+    }
+}
+
+/// A session only stepped in, and a start that came to nothing never ran:
+/// either leaves the acceptance.
+#[test]
+fn a_session_handed_on_and_a_failed_start_leave_the_issue_accepted() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    let session = Holder::Session {
+        conversation: Some("c1".into()),
+    };
+    take(&mut issues, session, 2).unwrap();
+    release(&mut issues, None, false).unwrap();
+    assert!(issues.get(1).unwrap().accepted());
+    take(&mut issues, task("t1", "r1"), 3).unwrap();
+    release(&mut issues, Some("t1"), false).unwrap();
+    assert!(issues.get(1).unwrap().accepted());
+    // Taken over, the run passes the issue on as it was.
+    take(&mut issues, task("t1", "r1"), 4).unwrap();
+    let conversation = Some("c1".to_string());
+    report(&mut issues, "r1", RunEnd::TakenOver { conversation }).unwrap();
+    release(&mut issues, None, false).unwrap();
+    assert!(issues.get(1).unwrap().accepted());
+}
+
+/// An issue changed on its forge, queued again, then stopped: the change is
+/// not why it is not accepted now.
+#[test]
+fn a_stop_after_a_later_queue_does_not_blame_an_older_change() {
+    let mut issues = one_issue(State::Open(OpenAs::Ready));
+    let changed = crate::issues::Snapshot {
+        title: "two".into(),
+        ..issues.get(1).unwrap().snapshot()
+    };
+    issues.issues[0].apply(&changed, "Forge", 2);
+    assert_eq!(
+        issues.get(1).unwrap().not_accepted(),
+        Some("changed since you queued it")
+    );
+    accept(&mut issues, "two", "").unwrap();
+    take(&mut issues, task("t1", "r1"), 3).unwrap();
+    report(&mut issues, "r1", RunEnd::Kept).unwrap();
+    release(&mut issues, None, false).unwrap();
+    assert_eq!(issues.get(1).unwrap().not_accepted(), Some("Queue to run"));
 }

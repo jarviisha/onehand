@@ -119,13 +119,32 @@ pub fn owed_by_end(
 }
 
 /// Issue `number`'s hold given back by task `task`, a start that failed
-/// before it was kept or a dismissal: it lets go only a hold of that task.
+/// before it was kept: it lets go only a hold of that task, and the issue
+/// stays accepted if it was, since nothing ran.
 pub fn give_back(number: u64, task: &str) -> Change {
-    Change::Release {
+    Change::GiveBack {
         number,
-        task: Some(task.to_string()),
-        at_work: false,
+        task: task.to_string(),
+        ran: false,
     }
+}
+
+/// Issue `number`'s hold let go with task `task`, dismissed or no longer
+/// kept: as [`give_back`], but its acceptance goes too, so putting a task
+/// away never has a board start another.
+pub fn let_go(number: u64, task: &str) -> Change {
+    Change::GiveBack {
+        number,
+        task: task.to_string(),
+        ran: true,
+    }
+}
+
+/// What `task` may still hold its issue as while at rest: its last run, or
+/// nothing while it is `working`, whose hold is not to be let go for it.
+pub fn at_rest(task: &Task, working: bool) -> Option<Holder> {
+    let run = task.runs.last().filter(|_| !working)?;
+    Some(take_for(&task.id, &run.id))
 }
 
 /// Issue `number`'s hold given back by the session start `start`: it lets go
@@ -166,7 +185,7 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         };
         let Some(held_by) = kept.iter().find(|t| t.id == *task && !t.dismissed) else {
             if hold.since < booted {
-                owed.push(give_back(issue.number, task));
+                owed.push(let_go(issue.number, task));
             }
             continue;
         };
