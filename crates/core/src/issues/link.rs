@@ -8,7 +8,8 @@
 //! issues file learns nothing of tasks beyond the ids in the change.
 
 use super::drive::{Change, Opened};
-use super::{Holder, Issues, PullRef, RunEnd};
+use super::hold::done_note;
+use super::{Holder, Issues, LocalIssue, PullRef, RunEnd};
 use crate::chat::Chat;
 use crate::task::Task;
 use crate::workflow::{Outcome, PrOpened, Stop};
@@ -205,10 +206,14 @@ fn give_back_start(number: u64, start: &str) -> Change {
 /// let go. A hold taken at or after `booted`, the second the boot began, is
 /// a start's racing it, its task perhaps not kept yet or its session
 /// starting: never given back here.
+///
+/// A free issue an older build left without the result of its last work is
+/// owed that too, once ([`recalled`]).
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
         let Some(hold) = issue.held() else {
+            owed.extend(recalled(issue, kept));
             continue;
         };
         let (task, run) = match &hold.by {
@@ -255,6 +260,24 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         }
     }
     owed
+}
+
+/// The result `issue` stands on with none kept, as an older build left one in
+/// review: that of the task among `kept` whose last run ended done, when that
+/// end, its pull request included, is the last thing the issue's history says.
+/// Anything said since, or a task or run gone, leaves the issue as it is.
+fn recalled(issue: &LocalIssue, kept: &[&Task]) -> Option<Change> {
+    kept.iter().find_map(|task| {
+        let run = (task.runs.last()).filter(|run| run.outcome == Some(Outcome::Done))?;
+        let pull = run.pull_request.as_ref().map(pull_ref);
+        let said = done_note((&task.id, &run.id), pull.as_ref());
+        issue.recalls(&said).then(|| Change::Recall {
+            number: issue.number,
+            task: task.id.clone(),
+            run: run.id.clone(),
+            pull,
+        })
+    })
 }
 
 #[cfg(test)]

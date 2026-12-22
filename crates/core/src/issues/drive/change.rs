@@ -60,6 +60,17 @@ pub enum Change {
         ended: RunEnd,
         pull: Option<PullRef>,
     },
+    /// What run `run` of task `task`, ended done, delivered on issue `number`,
+    /// `pull` its pull request, taken up again from its history, which an
+    /// older build wrote without a result. Stale unless the issue is open and
+    /// free with no result, and that end is the last thing said about it. Its
+    /// merge closes nothing.
+    Recall {
+        number: u64,
+        task: String,
+        run: String,
+        pull: Option<PullRef>,
+    },
     /// Issue `number`'s hold let go by a person, `seen` being the holder as
     /// they saw it: refused while `at_work` says that holder is at work, and
     /// once other work holds the issue.
@@ -221,6 +232,12 @@ impl Change {
                 ended,
                 pull,
             } => Ok(kept.report(number, (&task, &run), ended, pull, at)),
+            Self::Recall {
+                number,
+                task,
+                run,
+                pull,
+            } => Ok(kept.recall(number, (&task, &run), pull)),
             Self::Release {
                 number,
                 seen,
@@ -285,6 +302,7 @@ impl Change {
             | Self::Accept { .. }
             | Self::Admit { .. }
             | Self::Report { .. }
+            | Self::Recall { .. }
             | Self::Release { .. }
             | Self::GiveBack { .. }
             | Self::KeepOpen { .. }

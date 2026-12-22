@@ -105,6 +105,17 @@ pub struct Finished {
 /// holding task is at work. A session's are its standing's.
 pub(crate) const AT_WORK: &str = "It is at work: Stop it first";
 
+/// The note a run's done end leaves, `pull` being the pull request it opened.
+/// An older build wrote the same words, which is what a result is recalled by.
+pub(super) fn done_note((task, run): (&str, &str), pull: Option<&PullRef>) -> String {
+    format!("Task {task} (run {run}) ended done{}", said_pull(pull))
+}
+
+fn said_pull(pull: Option<&PullRef>) -> String {
+    pull.map(|pull| format!(", pull request #{} {}", pull.number, pull.url))
+        .unwrap_or_default()
+}
+
 impl LocalIssue {
     /// The work that holds it, if any.
     pub fn held(&self) -> Option<&Hold> {
@@ -155,6 +166,15 @@ impl LocalIssue {
             self.unaccept();
         }
         Ok(Some(words))
+    }
+
+    /// Whether it stands where the end its history says in the words `said`
+    /// left it, that end's result not kept: open, free, and nothing said since.
+    pub(super) fn recalls(&self, said: &str) -> bool {
+        self.open
+            && self.held.is_none()
+            && self.finished.is_none()
+            && self.notes.last().is_some_and(|note| note.text == said)
     }
 
     /// Let its hold go if `by` holds it, and say whether it is free now:
@@ -275,15 +295,14 @@ impl Issues {
         else {
             return Applied::Stale(number);
         };
-        let said_pull = (pull.as_ref())
-            .map(|pull| format!(", pull request #{} {}", pull.number, pull.url))
-            .unwrap_or_default();
+        let said_pull = said_pull(pull.as_ref());
+        let done = done_note((task, run), None);
         let text = match ended {
             // Closed meanwhile, on the forge: only the hold goes, so opened
             // again it owes nothing to this run.
             RunEnd::Done { .. } if !issue.open => {
                 issue.held = None;
-                format!("Task {task} (run {run}) ended done")
+                done
             }
             RunEnd::Done { finishes } => {
                 let by = Holder::Task {
@@ -300,7 +319,7 @@ impl Issues {
                     issue.close(format!("Closed: task {task} (run {run}) succeeded"), now);
                     return Applied::Named(number);
                 }
-                format!("Task {task} (run {run}) ended done")
+                done
             }
             // Whatever ended it, a Stop included, only a person starts it
             // again: once let go, no board may take it for accepted.
@@ -318,6 +337,30 @@ impl Issues {
             }
         };
         issue.noted(text + &said_pull, now);
+        Applied::Named(number)
+    }
+
+    /// What run `run` of task `task` delivered on issue `number` taken up
+    /// again: see [`super::drive::Change::Recall`]. Not said, the history
+    /// saying it already.
+    pub(super) fn recall(
+        &mut self,
+        number: u64,
+        (task, run): (&str, &str),
+        pull: Option<PullRef>,
+    ) -> Applied {
+        let said = done_note((task, run), pull.as_ref());
+        let Some(issue) = (self.find_mut(number).ok()).filter(|i| i.recalls(&said)) else {
+            return Applied::Stale(number);
+        };
+        issue.finished = Some(Finished {
+            by: Holder::Task {
+                task: task.to_string(),
+                run: run.to_string(),
+            },
+            pull,
+            close_on_merge: false,
+        });
         Applied::Named(number)
     }
 

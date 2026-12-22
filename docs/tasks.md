@@ -106,11 +106,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done with
   no pull request closes the issue in the same report (*Closed: task t (run r) succeeded*); with one it
   waits for the merge. One linked to the forge its file is in step with is the forge's to close.
-- **At boot**, once tasks are read, each local project's issues file is read off the UI thread and
+- **At boot**, once tasks are read, each local project's issues file is read and
   what an exit cut short is written in order: the report of a holding task's last run that ended
   done or taken over, and the hold of a task no longer kept, or dismissed, or of a session's start
-  cut off before its naming, given back unless taken since the boot began. An end that keeps the issue is not reported again, so a second boot writes
-  nothing; nothing is taken at boot.
+  cut off before its naming, given back unless taken since the boot began. A free issue whose last
+  note is a kept task's last done end gets that result back if it has none. A second boot writes nothing.
 
 ### The task detail
 

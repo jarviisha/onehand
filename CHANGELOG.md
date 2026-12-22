@@ -185,8 +185,9 @@ minor bump may break any of them.
   hand beside why the start failed, and goes only once the new work begins. Its merge no longer
   closes the issue from the moment new work is asked for, even when the asking is refused.
 - An issue file that carried more states reads rightly: open or closed as it was, and accepted only
-  if it was *Ready*. An older build reads the file rightly too and, when it writes, forgets what was
-  delivered.
+  if it was *Ready*. One left *In review* gets its result and pull request back at start while its
+  task is kept and nothing was said on it since; that merge closes nothing by itself. An older build
+  reads the file rightly too and, when it writes, forgets what was delivered.
 - The Issues tab's list is now at least 16.5rem wide.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by
