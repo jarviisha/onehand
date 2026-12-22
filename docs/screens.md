@@ -191,7 +191,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   *Closed*, work, label, *Clear filters* (the one way to clear them). The filters never wrap. A
   filter picked while the issue shows alone shows the list.
 - Over its rows, *New issue* and *Queue several*; the rows fade out under these and the sync line.
-  The work picker (*Any work*, *Not queued*, *Waiting to start*, *At work*, *To review*, *Needs you*,
+  The work picker (*Any work*, *Not queued*, *Waiting to start*, *At work*, *Delivered*, *Needs you*,
   *Failed*) stays under *Closed*, keeping its pick, and refuses; a switch of project keeps it
   while the label goes. *Showing N of M open issues* while narrowed.
 - Esc closes the form, else goes back from the issue to the list.

@@ -247,7 +247,7 @@ fn an_older_failure_never_speaks_over_a_sessions_result() {
     );
     assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
     assert!(!next.passes(WorkFilter::NeedsYou));
-    assert!(next.passes(WorkFilter::ToReview));
+    assert!(next.passes(WorkFilter::Delivered));
     // While that task holds it, its failure is what is said.
     let by = Holder::Task {
         task: "t1".into(),

@@ -176,7 +176,7 @@ minor bump may break any of them.
   failed no longer speaks over newer work. *Close issue* and *Reopen issue* are in the issue's `⋯`,
   refused while its work goes on, and *Close issue* is the button once its pull request merged. A
   picker beside the label's narrows open issues by their work: *Not queued*, *Waiting to start*, *At
-  work*, *To review*, *Needs you* or *Failed*. The history says what closed an issue: you, its board,
+  work*, *Delivered*, *Needs you* or *Failed*. The history says what closed an issue: you, its board,
   its task or its forge.
 - Entering Done on the board closes an issue with no pull request. One with a pull request stays open
   for its merge, and one linked to the forge its project is kept in step with is left to that forge.

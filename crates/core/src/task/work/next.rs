@@ -36,7 +36,7 @@ pub enum WorkFilter {
     /// Work holds it, running or at rest.
     AtWork,
     /// Free, with something delivered.
-    ToReview,
+    Delivered,
     NeedsYou,
     /// The work holding it ended unfinished, not by a person's Stop.
     Failed,
@@ -48,7 +48,7 @@ impl WorkFilter {
         WorkFilter::NotQueued,
         WorkFilter::WaitingToStart,
         WorkFilter::AtWork,
-        WorkFilter::ToReview,
+        WorkFilter::Delivered,
         WorkFilter::NeedsYou,
         WorkFilter::Failed,
     ];
@@ -58,7 +58,7 @@ impl WorkFilter {
             WorkFilter::NotQueued => "Not queued",
             WorkFilter::WaitingToStart => "Waiting to start",
             WorkFilter::AtWork => "At work",
-            WorkFilter::ToReview => "To review",
+            WorkFilter::Delivered => "Delivered",
             WorkFilter::NeedsYou => "Needs you",
             WorkFilter::Failed => "Failed",
         }
@@ -95,7 +95,7 @@ impl Next {
             WorkFilter::NotQueued
             | WorkFilter::WaitingToStart
             | WorkFilter::AtWork
-            | WorkFilter::ToReview => self.at == filter,
+            | WorkFilter::Delivered => self.at == filter,
             WorkFilter::NeedsYou => self.needs_you,
             WorkFilter::Failed => self.failed,
         }
@@ -295,7 +295,7 @@ fn free(work: Option<&Work>, around: Around<'_>) -> Next {
     if let Some(done) = around.delivered {
         let mut next = delivered(work, done, around.pr, around.now);
         next.secondary.extend(on_result(done, around.pr));
-        return next.at(WorkFilter::ToReview);
+        return next.at(WorkFilter::Delivered);
     }
     match (board, work) {
         (Some(line @ Line::NotAccepted(_)), _) => {
