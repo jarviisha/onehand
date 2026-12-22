@@ -169,9 +169,13 @@ minor bump may break any of them.
   *Show issue*, each opening the issue. A task's detail reads its pull request, shows it in its way
   out, and reads it again after a failed read and once a Retry starts a new run. The `start_issue`
   tool's task keeps the issue it was started on.
-- An issue carries a state a person marks from its state picker: *New*, *Ready*, *In progress*, *In
-  review*, *Done* or *Dropped*. *Close issue* and *Reopen issue* give way to it, and a picker
-  beside the label's narrows open issues by state. Entering Done on the board closes an issue as
+- An issue carries a state: *New*, *Ready*, *In progress*, *In review*, *Done* or *Dropped*. A person
+  marks *New*, *Ready*, *Done* or *Dropped* from its state picker; *In progress* and *In review* come
+  only from the work on it. Work let go unfinished leaves the issue where it stood before, so one
+  nobody accepted is not started by a board after a failed start. An issue an earlier build left
+  *In progress* reads *New* once nothing holds it: queue it again for a board to start it. *Close
+  issue* and *Reopen issue* give way to the picker, and a picker beside the label's narrows open
+  issues by state. Entering Done on the board closes an issue as
   *Done*, or marks one kept in step with a forge *In review* until the forge closes it. The
   `list_issues` tool says each issue's state. An older build still reads every issue as open or
   closed rightly and, when it writes, forgets the states (*New* or *Done* again). The Issues

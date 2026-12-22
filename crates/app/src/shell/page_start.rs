@@ -154,7 +154,8 @@ impl Shell {
                     let place = on.place(&start, |folder| folder.display().to_string());
                     ask.text = onehand_core::issues::prompt::work_prompt(&issue, &place, &ask.text);
                     ask.owed = Some(owed.clone());
-                    let on_board = crate::board::may_start(owed.file(), number, cx);
+                    let on_board = issue.accepted_once_free()
+                        && crate::board::may_start(owed.file(), number, cx);
                     shell.page_starts.issue_taken(&root, on_board);
                     shell.page_owed.insert(root.clone(), owed);
                     shell.place_send(root, start, branch, ask, window, cx);

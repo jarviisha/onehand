@@ -264,11 +264,29 @@ fn a_worktree_that_cannot_be_cut_gives_the_issue_back(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Let go while it waits on the project's board: said with the reason.
+/// Given back while it waits on the project's board: said with the reason
+/// where a person accepted it, since only then may the board start it.
 #[gpui::test]
 fn an_issue_given_back_to_its_board_says_so(cx: &mut TestAppContext) {
+    let said = given_back_to_its_board(918_033, true, cx);
+    assert!(said.ends_with(". The board may start it next"), "{said}");
+}
+
+#[gpui::test]
+fn an_unaccepted_issue_given_back_to_its_board_promises_no_start(cx: &mut TestAppContext) {
+    let said = given_back_to_its_board(918_034, false, cx);
+    assert!(!said.contains("The board may start it next"), "{said}");
+}
+
+/// What the page says once a start of an issue on a board, `accepted` or
+/// not, came to nothing.
+fn given_back_to_its_board(mint: u64, accepted: bool, cx: &mut TestAppContext) -> String {
     use gpui::BorrowAppContext as _;
-    let (shell, root, file, dir, cx) = on_page(918_033, None, cx);
+    let (shell, root, file, dir, cx) = on_page(mint, None, cx);
+    if !accepted {
+        let kept = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, kept.replace("\"ready\"", "\"new\"")).unwrap();
+    }
     let board = onehand_core::board::Board::made("builtin:board".into(), 1, &[4], 0);
     cx.update(|_, cx| {
         let id = crate::board::project_of_file(&file, cx).expect("a project");
@@ -280,8 +298,8 @@ fn an_issue_given_back_to_its_board_says_so(cx: &mut TestAppContext) {
     send(&shell, "", Some(StartIn::NewWorktree), cx);
     until(cx, |cx| failure(&shell, &root, cx).is_some());
     let said = failure(&shell, &root, cx).unwrap();
-    assert!(said.ends_with(". The board may start it next"), "{said}");
     let _ = std::fs::remove_dir_all(dir);
+    said
 }
 
 /// The agent never comes up in the worktree cut for the issue: it is given

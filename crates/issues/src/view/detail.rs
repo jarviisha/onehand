@@ -334,10 +334,10 @@ fn centred(inner: gpui::Div) -> gpui::Div {
 }
 
 /// The issue's state, a picker naming it in its words, on the set picker's
-/// fill since an issue always has one, opening the six states: the open
-/// ones, then the closed ones, the current one checked. Picking the current
-/// one writes nothing, which core decides. A mark that would let the hold go
-/// refuses while the holding task is at work, saying why, as core does.
+/// fill since an issue always has one, opening the states a person marks: the
+/// open ones, then the closed ones, the current one among them, checked.
+/// Picking the current one writes nothing, which core decides. A mark refuses
+/// while the holding task is at work, saying why, as core does.
 fn state_picker(
     root: &Path,
     number: u64,
@@ -394,13 +394,13 @@ enum StateRow {
     Separator,
 }
 
-/// The six states as the state's menu offers them, in order, the one `now`
-/// marked, the closed ones parted from the open ones, each refused as core
-/// refuses it on an issue held as `held`.
+/// The states the state's menu offers, in order: those a person marks, and
+/// `now`, marked, whoever brought it. The closed ones are parted from the
+/// open ones, each refused as core refuses it on an issue held as `held`.
 fn state_rows(now: State, held: Held) -> Vec<StateRow> {
     let mut rows = Vec::new();
     let mut was_open = None;
-    for state in State::ALL {
+    for state in (State::ALL.into_iter()).filter(|state| state.by_hand() || *state == now) {
         if was_open.is_some_and(|open| open != state.open()) {
             rows.push(StateRow::Separator);
         }

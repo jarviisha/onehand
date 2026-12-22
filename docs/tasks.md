@@ -80,10 +80,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   says the session took it up; handed on meanwhile, the issue stays so and neither is written. A
   start that comes to nothing gives it back, even after its window has gone: that frees only the
   start's own hold, never the conversation's.
-- **A person's mark and the hold.** Marking an issue *New* or *Ready*, or closing it, lets its hold
-  go, so what that work reports later is stale; *In progress* or *In review* keep it. *Hand on* lets
-  the hold go alone, noted *Handed on from <what>*. Both are refused while the holding task is
-  queued, running or waiting (*It is at work: Stop it first*); a session's hold is never at work.
+- **A person's mark and the hold.** A person marks *New*, *Ready*, *Done* or *Dropped*, which lets
+  the hold go, so what that work reports later is stale. *Hand on* lets it go alone, noted *Handed
+  on from <what>*. Both are refused while the holding task is queued, running or waiting (*It is at
+  work: Stop it first*); a session's hold is never at work.
+- ***In progress* is the hold's**: let go unfinished, an issue stands where it did before.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* moves the issue to *In review* and lets
   the hold go in one write; it refuses while the session works or waits (*Its session is still
@@ -98,10 +99,10 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   dismissal is written. A failed write is said in a window holding the project.
 - **A task may finish its issue**: a person's choice when starting it, off unless chosen, never a
   board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done then closes the
-  issue as *Done* in the same report (*Closed: task t (run r) succeeded*), even if a person marked it
-  *In review* meanwhile. An issue kept in step with a forge and linked to it is never closed by a
-  run: it goes to *In review*, and the forge's close on merge brings *Done* at the next sync, the
-  board's rule for entering Done. A task file from before the choice reads as not finishing.
+  issue as *Done* in the same report (*Closed: task t (run r) succeeded*). An issue kept in step with a
+  forge and linked to it is never closed by a run: it goes to *In review*, and the forge's close on
+  merge brings *Done* at the next sync, the board's rule for entering Done. A task file from before
+  the choice reads as not finishing.
 - **At boot**, once tasks are read, each local project's issues file is read off the UI thread and
   what an exit cut short is written in order: the report of a holding task's last run that ended
   done or taken over, and the hold of a task no longer kept, or dismissed, or of a session's start

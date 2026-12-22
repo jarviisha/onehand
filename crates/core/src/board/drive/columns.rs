@@ -303,8 +303,8 @@ impl BoardDrive {
         let mut fx = self.edit(id, false, |_| Some(begun));
         self.hold(id, vec![(issue, start)]);
         fx.push(self.say_held());
-        // No accept: the start takes it, and In progress is accepted, a hold
-        // given back or not; one sent beside it would find it held.
+        // No accept: a person's start needs none, and one sent beside it
+        // would find it held.
         Ok(fx)
     }
 

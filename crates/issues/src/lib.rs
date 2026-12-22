@@ -102,7 +102,7 @@ pub type BoardOf = Rc<dyn Fn(&Path, &App) -> Option<OnBoard>>;
 pub struct OnBoard {
     /// The issues on any of its entries: in its Backlog, a column or Done.
     pub issues: HashSet<u64>,
-    /// Those of them it may start by itself once nothing holds them.
+    /// Those of them it may start by itself, once accepted and held by nothing.
     pub may_start: HashSet<u64>,
     /// Why nothing can be added to it, when it cannot be read.
     pub refused: Option<String>,

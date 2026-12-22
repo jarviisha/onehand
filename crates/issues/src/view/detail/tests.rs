@@ -15,18 +15,18 @@ fn words(rows: &[StateRow]) -> Vec<&'static str> {
 }
 
 #[test]
-fn the_menu_offers_the_six_states_in_order_parted_once_between_open_and_closed() {
+fn the_menu_offers_what_a_person_marks_and_where_the_issue_stands() {
+    let offered = |now| words(&state_rows(now, Held::Free));
+    let marked = ["New", "Ready", "—", "Done", "Dropped"];
+    assert_eq!(offered(State::Open(OpenAs::New)), marked);
+    assert_eq!(offered(State::Closed(ClosedAs::Dropped)), marked);
     assert_eq!(
-        words(&state_rows(State::Open(OpenAs::New), Held::Free)),
-        [
-            "New",
-            "Ready",
-            "In progress",
-            "In review",
-            "—",
-            "Done",
-            "Dropped"
-        ]
+        offered(State::Open(OpenAs::InProgress)),
+        ["New", "Ready", "In progress", "—", "Done", "Dropped"]
+    );
+    assert_eq!(
+        offered(State::Open(OpenAs::InReview)),
+        ["New", "Ready", "In review", "—", "Done", "Dropped"]
     );
 }
 
@@ -46,10 +46,6 @@ fn the_menu_marks_the_current_state_alone() {
             .collect();
         assert_eq!(marked, [now]);
     }
-    assert_eq!(
-        words(&state_rows(State::Closed(ClosedAs::Dropped), Held::Free)),
-        words(&state_rows(State::Open(OpenAs::New), Held::Free))
-    );
 }
 
 #[test]

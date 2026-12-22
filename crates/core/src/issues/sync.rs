@@ -65,9 +65,9 @@ impl LocalIssue {
     /// Take what `from` says of this issue, noting a change of state, since
     /// one made on the forge is as much a part of its history as one made here.
     ///
-    /// **A changed title or body takes back its acceptance.** An unheld issue
-    /// at *Ready*, or at *In progress* after a start that failed, goes back to
-    /// *New*: what a person accepted to run is not what it says now. Labels
+    /// **A changed title or body takes back its acceptance.** One at *Ready*
+    /// goes back to *New*: what a person accepted to run is not what it says
+    /// now. One held stays the work's, and stands at *New* once let go. Labels
     /// never do.
     pub(super) fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
         if self.open != said.open {
@@ -81,11 +81,7 @@ impl LocalIssue {
         self.title = said.title.clone();
         self.body = said.body.clone();
         self.labels = said.labels.clone();
-        let accepted = matches!(
-            self.state(),
-            State::Open(OpenAs::Ready | OpenAs::InProgress)
-        );
-        if changed && accepted && self.held.is_none() {
+        if changed && self.accepted_once_free() {
             let text = format!("Changed on {from} {}", super::state::UNACCEPTED);
             self.mark(State::Open(OpenAs::New), text, now);
         }

@@ -750,7 +750,7 @@ impl IssuesView {
             tab: self.issue_tab,
             nav,
             board: self.board_offer(root, issue.number(), cx),
-            board_starts: self.board_starts(root, issue.number(), cx),
+            board_starts: self.board_starts(root, &issue, cx),
             queue: self.queue_offer(root, &issue, cx),
         };
         issue_view(root, &issue, body, publish_to, doing, window, cx)
