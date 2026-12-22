@@ -232,7 +232,7 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         if let Some(outcome) = last.outcome.as_ref().filter(|_| lets_go) {
             let session = last.session.clone();
             let pull = last.pull_request.as_ref();
-            let finishes = held_by.finishes;
+            let finishes = held_by.closes_its_issue();
             owed.push(owed_by_end(
                 issue.number,
                 task,

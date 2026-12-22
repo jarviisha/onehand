@@ -120,8 +120,8 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
 - **A run ending done** marks its entry done; the look after moves it on.
 - **Entering Done asks for the issue's close**, by itself or by a person, whether or not a run just
   ended. With no pull request it closes; with one it stays open for the merge, its result keeping
-  that asking. One linked to the forge its file is in step with is left to that forge. An issue
-  already closed is left alone.
+  that asking until the entry leaves Done. One linked to the forge its file is in step with is left
+  to that forge.
 - **A task a person stopped or took over stays in its column**, holding its issue; its team place
   frees and the board looks again. A task that ended unfinished (failed, ran out, timed out, lost
   its agent or session) stays too, under *Needs attention*, and the board does not look on its

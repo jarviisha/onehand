@@ -27,6 +27,7 @@ fn issue_kept(mint: u64, by: Option<Holder>, cx: &mut TestAppContext) -> (IssueR
     let mut held = serde_json::json!({"number": 4, "title": "Ship it"});
     if let Some(by) = by {
         held["held"] = serde_json::json!({"by": by, "since": 1});
+        held["finished"] = serde_json::json!({"by": {"kind": "task", "task": "old", "run": "old"}});
     }
     let issues = serde_json::json!({"next": 5, "issues": [held]});
     std::fs::write(&file, issues.to_string()).unwrap();
@@ -88,6 +89,10 @@ fn issue(file: &std::path::Path) -> LocalIssue {
 #[gpui::test]
 fn a_run_on_an_issue_ended_done_lets_it_go_in_review(cx: &mut TestAppContext) {
     let (_, _session, mut tx, _requests, file) = prompted_on_issue("40", 101, 40, cx);
+    // Its first prompt gone, the result before it is history already.
+    let old = || issue(&file).finished().is_some();
+    until_file(cx, || !old());
+    assert!(holder(&file).is_some(), "at work");
     carrier::turn(&mut tx);
     settle(cx);
     until_file(cx, || holder(&file).is_none());

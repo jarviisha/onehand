@@ -254,25 +254,62 @@ fn entering_done_with_a_pull_request_waits_for_the_merge() {
     }
 }
 
-/// A pull request nobody read back is waited for as one read is, and so is
-/// the one of an issue free with no result kept, as an older build left it.
+/// A pull request nobody read back is waited for as one read is.
 #[test]
 fn entering_done_waits_for_a_pull_request_not_read_back() {
-    for (pull, unread) in [(None, true), (Some(pull(4)), false)] {
-        let mut issues = one_issue();
-        let done = Change::BoardDone {
-            number: 1,
-            forge: None,
-            by: Some(run()),
-            pull: pull.clone(),
-            unread,
-        };
-        assert_eq!(done.apply(&mut issues, 5), Ok(Applied::Named(1)));
-        let issue = first(&issues);
-        assert!(issue.open());
-        let finished = issue.finished().unwrap();
-        assert_eq!((&finished.pull, finished.close_on_merge), (&pull, true));
+    let mut issues = one_issue();
+    issues.take(1, run(), 3).unwrap();
+    let done = Change::BoardDone {
+        number: 1,
+        forge: None,
+        by: Some(run()),
+        pull: None,
+        unread: true,
+    };
+    assert_eq!(done.apply(&mut issues, 5), Ok(Applied::Named(1)));
+    let issue = first(&issues);
+    assert!(issue.open());
+    let finished = issue.finished().unwrap();
+    assert_eq!((&finished.pull, finished.close_on_merge), (&None, true));
+}
+
+/// Free with no result, as an older build left it or as newer work handed on
+/// does, an issue whose entry's run opened a pull request is neither closed
+/// nor given that pull request back.
+#[test]
+fn entering_done_takes_up_no_pull_request_the_issue_does_not_stand_on() {
+    let mut superseded = delivered(one_issue(), Some(pull(4)));
+    let by = Holder::Starting { start: "a".into() };
+    superseded.take(1, by, 5).unwrap();
+    let named = Change::NameStart {
+        number: 1,
+        start: "a".into(),
+        conversation: "c1".into(),
+    };
+    named.apply(&mut superseded, 5).unwrap();
+    superseded.release(1, false, 5).unwrap();
+    for mut issues in [superseded, one_issue()] {
+        enter_done(&mut issues, None, Some(pull(4))).unwrap();
+        assert!(first(&issues).open());
+        assert_eq!(first(&issues).finished(), None);
     }
+}
+
+/// Asked to be worked again, an issue keeps its result and no merge closes
+/// it, even where the asking itself is then refused.
+#[test]
+fn an_issue_asked_to_be_worked_again_is_kept_open() {
+    let mut issues = delivered(one_issue(), Some(pull(4)));
+    enter_done(&mut issues, None, None).unwrap();
+    assert!(first(&issues).finished().unwrap().close_on_merge);
+    let asked = Change::KeepOpen { number: 1 };
+    assert_eq!(asked.clone().apply(&mut issues, 6), Ok(Applied::Named(1)));
+    let finished = first(&issues).finished().unwrap();
+    assert_eq!(
+        (&finished.pull, finished.close_on_merge),
+        (&Some(pull(4)), false)
+    );
+    assert_eq!(asked.apply(&mut issues, 7), Ok(Applied::Already(1)));
 }
 
 /// One the forge closes is left open for it, whatever its board and its pull

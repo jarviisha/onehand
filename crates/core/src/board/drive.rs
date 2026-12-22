@@ -198,6 +198,13 @@ pub enum Effect {
         /// The task its entry named as it entered, if one worked it.
         task: Option<String>,
     },
+    /// A person took issue `issue` of project `id` back out of Done: what
+    /// entering it asked for no longer stands, whatever its next work comes
+    /// to.
+    LeftDone {
+        id: ProjectId,
+        issue: u64,
+    },
     /// The tasks the boards hold now, every one of them: none of them is let
     /// go of as history, nor dismissed.
     Held {

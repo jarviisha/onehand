@@ -112,6 +112,8 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     seen,
                 };
                 if let Some((root, file)) = local(&id, cx) {
+                    // Of its own, so it stands though the queue is refused.
+                    keep_open(&id, issue, cx);
                     // Looked at again once it lands: the look that placing it
                     // asked for may have read the issue before.
                     let then = move |cx: &mut App| look(&id, cx);
@@ -135,6 +137,7 @@ pub(crate) fn carry(fx: Vec<Effect>, cx: &mut App) {
                     })
                 });
             }
+            Effect::LeftDone { id, issue } => keep_open(&id, issue, cx),
             Effect::EnteredDone {
                 id,
                 issue,
@@ -872,6 +875,15 @@ fn next_run(
         });
     })
     .detach();
+}
+
+/// Write that issue `number` of project `id` is to be worked again, or was
+/// taken back out of Done, so no older pull request's merge closes it.
+fn keep_open(id: &ProjectId, number: u64, cx: &mut App) {
+    if let Some((root, file)) = local(id, cx) {
+        let change = onehand_core::issues::drive::Change::KeepOpen { number };
+        crate::holds::write_in(&root, file, change, &format!("Keeping #{number} open"), cx);
+    }
 }
 
 /// Write that issue `number` entered Done, `forge` being the name of the

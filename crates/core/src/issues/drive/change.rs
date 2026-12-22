@@ -78,6 +78,10 @@ pub enum Change {
         task: String,
         ran: bool,
     },
+    /// A person asked for issue `number` to be worked again, or took it back
+    /// out of Done, whatever comes of that: no merge of what was delivered is
+    /// to close it, and the rest of that result stands.
+    KeepOpen { number: u64 },
     /// The work of `by`, which took issue `number`, has begun: what other work
     /// delivered before it is history now. Stale unless `by` still holds it.
     Began { number: u64, by: Holder },
@@ -215,6 +219,7 @@ impl Change {
                 kept.release(number, at_work, at)
             }
             Self::GiveBack { number, task, ran } => Ok(kept.give_back(number, &task, ran)),
+            Self::KeepOpen { number } => Ok(named_if(kept.keep_open(number), number)),
             Self::Began { number, by } => Ok(kept.began(number, &by)),
             Self::NameStart {
                 number,
@@ -271,6 +276,7 @@ impl Change {
             | Self::Report { .. }
             | Self::Release { .. }
             | Self::GiveBack { .. }
+            | Self::KeepOpen { .. }
             | Self::Began { .. }
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }

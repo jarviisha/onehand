@@ -66,6 +66,7 @@ fn answer(d: &mut BoardDrive, fx: Vec<Effect>, result: Result<(), String>) -> Ve
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
+            | Effect::LeftDone { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. }) => rest.push(other),
@@ -135,6 +136,7 @@ fn said(fx: &[Effect]) -> Vec<String> {
                 issue, task, run, ..
             } => format!("next {issue} of {task} as {run}"),
             Effect::EnteredDone { issue, .. } => format!("entered {issue}"),
+            Effect::LeftDone { issue, .. } => format!("left {issue}"),
             Effect::Held { .. } => "held".into(),
             Effect::Accept { issue, .. } => format!("accept {issue}"),
         })
@@ -518,6 +520,7 @@ fn an_issue_kept_in_step_enters_done_once() {
     let carried = fx.iter().find_map(|e| match e {
         Effect::EnteredDone { forge, task, .. } => Some((forge.clone(), task.clone())),
         Effect::Write(_)
+        | Effect::LeftDone { .. }
         | Effect::Arm { .. }
         | Effect::Changed(_)
         | Effect::Signal(_)
@@ -606,6 +609,7 @@ fn a_start_left_on_the_board_by_a_failed_write_waits_for_the_next() {
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
+            | Effect::LeftDone { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. } => None,

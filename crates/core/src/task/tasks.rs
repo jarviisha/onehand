@@ -562,7 +562,9 @@ impl<W: Copy> TasksDrive<W> {
         };
         match written {
             Ok(()) => {
-                if let Some(issue) = self.task(&id).and_then(Task::issue) {
+                // Retried before that was written, it works the issue again.
+                let gone = self.task(&id).filter(|_| !self.busy(&id));
+                if let Some(issue) = gone.and_then(Task::issue) {
                     let task = id.clone();
                     fx.push(Effect::Signal(Signal::IssueLetGo { issue, task }));
                 }

@@ -189,11 +189,21 @@ impl Issues {
         // Free with no result, as an older build left it, its pull request is
         // waited for all the same.
         // Held by work that never began, the result before it stands.
-        let owed = match (&issue.finished, &by) {
-            (None, _) => held || pull.is_some() || unread,
-            (Some(finished), Some(by)) => held && finished.by.same_task(by),
-            (Some(_), None) => false,
-        };
+        let owed = held
+            && match (&issue.finished, &by) {
+                (Some(finished), Some(by)) => finished.by.same_task(by),
+                (None, _) => true,
+                (Some(_), None) => false,
+            };
+        // Free with no result, its entry's run is one other work came after,
+        // or an older build's: its pull request is no result to stand on, nor
+        // is the issue closed over it.
+        if issue.finished.is_none() && !held && (pull.is_some() || unread) {
+            if changed {
+                issue.noted("Entered Done on the board".into(), now);
+            }
+            return changed;
+        }
         if let Some(by) = by.filter(|_| owed) {
             issue.finish(by, pull, false);
         }
@@ -217,6 +227,17 @@ impl Issues {
             issue.noted("Entered Done on the board".into(), now);
         }
         changed
+    }
+
+    /// Issue `number` is to be worked again, or taken back out of Done: see
+    /// [`super::drive::Change::KeepOpen`].
+    pub(super) fn keep_open(&mut self, number: u64) -> bool {
+        let Ok(issue) = self.find_mut(number) else {
+            return false;
+        };
+        let asked = issue.finished().is_some_and(|f| f.close_on_merge);
+        issue.keep_open_on_merge();
+        asked
     }
 
     /// Issue `number` accepted to run as a person saw it, `seen` its title

@@ -52,6 +52,7 @@ fn starts(fx: &[Effect]) -> usize {
             | Effect::ReadIssues { .. }
             | Effect::GivePlace { .. }
             | Effect::Resume { .. }
+            | Effect::LeftDone { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. } => false,
@@ -85,6 +86,7 @@ fn land(d: &mut BoardDrive, fx: Vec<Effect>) -> Vec<Effect> {
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
+            | Effect::LeftDone { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. }) => rest.push(other),
@@ -183,15 +185,28 @@ fn place_into_done_is_said_once_read() {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
+        | Effect::LeftDone { .. }
         | Effect::EnteredDone { .. }
         | Effect::Held { .. }
         | Effect::Accept { .. } => false,
     }));
     assert_eq!(d.board(&id()).unwrap().done[0].issue, 4);
     assert_eq!(d.entered[&id()].get(&4), Some(&None), "with no task");
-    // Queued again before that was said, it is worked, not closed.
-    let _ = d.queue(&id(), 4, Ok(()), None, now()).unwrap();
+    // Taken back out before that was said, by any way, it is not closed.
+    let left = |fx: Vec<Effect>| {
+        fx.iter()
+            .any(|e| matches!(e, Effect::LeftDone { issue: 4, .. }))
+    };
+    assert!(left(d.queue(&id(), 4, Ok(()), None, now()).unwrap()));
     assert_eq!(d.entered[&id()].get(&4), None);
+    for away in [true, false] {
+        d.place(&id(), 4, None, None, false, now()).unwrap();
+        assert!(left(match away {
+            true => d.back(&id(), 4, None, false, now()).unwrap(),
+            false => d.place(&id(), 4, Some("work"), None, false, now()).unwrap(),
+        }));
+        assert_eq!(d.entered[&id()].get(&4), None);
+    }
 }
 
 /// An entry its task worked, placed into Done by a person, enters Done
@@ -324,6 +339,7 @@ fn accepted(fx: &[Effect]) -> Vec<(u64, Option<(String, String)>)> {
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
+            | Effect::LeftDone { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. } => None,
         })

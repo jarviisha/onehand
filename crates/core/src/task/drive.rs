@@ -473,6 +473,7 @@ impl RunDrive {
         if self.over {
             return fx;
         }
+        let told = self.began;
         match input {
             Input::Appended
             | Input::TurnEnded
@@ -585,6 +586,10 @@ impl RunDrive {
                 None => {}
             },
         }
+        // Written now, however its prompt came to go, not at the next step.
+        if self.began && !told && !self.over && !fx.contains(&Effect::Save) {
+            fx.push(Effect::Save);
+        }
         fx
     }
 
@@ -609,10 +614,6 @@ impl RunDrive {
         if self.here.pending.is_some() && chat.link == Link::Connected {
             if let Some(text) = self.here.pending.take() {
                 self.send(text, chat, now, fx);
-            }
-            // Written now, not at the next step: the run went to work.
-            if self.began && !self.over {
-                fx.push(Effect::Save);
             }
             return;
         }

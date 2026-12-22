@@ -730,6 +730,16 @@ fn a_dismissal_lets_the_issue_go_only_once_written() {
         written: Ok(()),
     });
     assert!(issue_said(&fx).is_empty(), "on no issue");
+    // Retried before its dismissal was written, it keeps what it took again.
+    tasks.add(on_issue("3", None, Some(8)));
+    tasks.dismiss("3", WINDOW);
+    ask(&mut tasks, "3", "/a");
+    assert!(tasks.busy("3"));
+    let fx = tasks.handle(Input::Dismissed {
+        task: "3".into(),
+        written: Ok(()),
+    });
+    assert!(issue_said(&fx).is_empty(), "at work again");
 }
 
 /// A board's task that could not start once it was made fails, and says so

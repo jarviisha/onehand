@@ -402,18 +402,12 @@ fn a_task_that_finishes_its_issue_reports_so() {
     let issues = issues_held(&[(1, take_for("done", "r1"))]);
     let mut done = kept_task("done", "r1", Some(Outcome::Done));
     done.finishes = true;
-    assert_eq!(
-        owed_at_boot(&issues, &[&done], BOOTED),
-        vec![owed_by_end(
-            1,
-            "done",
-            "r1",
-            &Outcome::Done,
-            true,
-            None,
-            None
-        )]
-    );
+    let owed = |finishes| owed_by_end(1, "done", "r1", &Outcome::Done, finishes, None, None);
+    assert_eq!(owed_at_boot(&issues, &[&done], BOOTED), vec![owed(true)]);
+    // It opened a pull request nobody read back: the boot closes no more than
+    // the run's own end would have.
+    done.open_unread_pull_request();
+    assert_eq!(owed_at_boot(&issues, &[&done], BOOTED), vec![owed(false)]);
 }
 
 /// What a board entering Done lets go is the task's last run, whose pull

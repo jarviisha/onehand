@@ -116,6 +116,7 @@ impl BoardDrive {
         if self.starting.get(id).is_some_and(|s| s.contains(&issue)) {
             return Err("It is starting: wait for it to start".to_string());
         }
+        let left = to.is_some() && self.in_done(id, issue);
         let mut task = None;
         let mut accepted = false;
         let mut fx = self.change(id, |board| match to {
@@ -148,6 +149,9 @@ impl BoardDrive {
         if to.is_none() {
             (self.entered.entry(id.clone()).or_default()).insert(issue, task);
         }
+        if left {
+            fx.push(self.left_done(id, issue));
+        }
         if accepted {
             fx.push(accept(id, issue, None, false));
         }
@@ -179,6 +183,7 @@ impl BoardDrive {
         if let Some(why) = board.queue_refused(issue) {
             return Err(why);
         }
+        let left = self.in_done(id, issue);
         let mut fx = match board.at(issue) {
             Some(_) => Vec::new(),
             None => {
@@ -202,9 +207,8 @@ impl BoardDrive {
                 })?
             }
         };
-        // Taken out of Done before that was said, it has not entered it.
-        if let Some(entered) = self.entered.get_mut(id) {
-            entered.remove(&issue);
+        if left {
+            fx.push(self.left_done(id, issue));
         }
         fx.push(accept(id, issue, seen, true));
         fx.push(Effect::ReadIssues { id: id.clone() });
@@ -254,7 +258,11 @@ impl BoardDrive {
         if self.starting.get(id).is_some_and(|s| s.contains(&issue)) {
             return Err("It is starting: wait for it to start".to_string());
         }
+        let left = self.in_done(id, issue);
         let mut fx = self.change(id, |board| Ok(board.backed(issue, before, now.secs)))?;
+        if left {
+            fx.push(self.left_done(id, issue));
+        }
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)
     }
@@ -316,6 +324,23 @@ impl BoardDrive {
         // No accept: a person's start needs none, and one sent beside it
         // would find it held.
         Ok(fx)
+    }
+
+    /// Whether `issue` stands in Done on project `id`'s board.
+    fn in_done(&self, id: &ProjectId, issue: u64) -> bool {
+        (self.boards.board(id)).is_some_and(|b| b.done().iter().any(|e| e.issue == issue))
+    }
+
+    /// `issue` was taken back out of Done: said, and one whose entering was
+    /// not said yet never entered it.
+    fn left_done(&mut self, id: &ProjectId, issue: u64) -> Effect {
+        if let Some(entered) = self.entered.get_mut(id) {
+            entered.remove(&issue);
+        }
+        Effect::LeftDone {
+            id: id.clone(),
+            issue,
+        }
     }
 
     /// Change project `id`'s board by `make`, refused when it refuses, when

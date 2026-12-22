@@ -662,12 +662,15 @@ pub(crate) fn retry(
 /// that run in one write off the UI thread, whatever the issue's state; a
 /// refusal, of the issue or of the task, is said in `window`.
 pub(crate) fn retry_with_text(id: &str, window: AnyWindowHandle, cx: &mut App) {
-    if let Some(why) = next_run_refused(id, cx) {
-        return crate::holds::refused(window, why, cx);
-    }
     let Some(issue) = task(id, cx).and_then(|task| task.issue()) else {
         return;
     };
+    if let Some(why) = next_run_refused(id, cx) {
+        let number = issue.number;
+        let asked = onehand_core::issues::drive::Change::KeepOpen { number };
+        crate::holds::write(&issue, asked, &format!("Keeping #{number} open"), cx);
+        return crate::holds::refused(window, why, cx);
+    }
     let Some((root, file)) = crate::board::local(&issue.project, cx) else {
         return crate::holds::refused(window, "Its project is not kept here".into(), cx);
     };
