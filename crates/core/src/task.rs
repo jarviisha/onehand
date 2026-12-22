@@ -544,32 +544,6 @@ impl Task {
         self.opened_pull_request() && self.runs.iter().all(|run| run.pull_request.is_none())
     }
 
-    /// Its last run ended a pull request step with the forge having opened
-    /// one nobody read back.
-    #[cfg(test)]
-    pub(crate) fn open_unread_pull_request(&mut self) {
-        let run = self.runs.last_mut().expect("a run");
-        run.template.steps = vec![crate::workflow::StepSpec {
-            id: "pr".into(),
-            label: "PR".into(),
-            limit: None,
-            kind: StepKind::PullRequest,
-        }];
-        run.pull_request = None;
-        run.visits = vec![crate::workflow::Visit {
-            id: 1,
-            step: "pr".into(),
-            started_at: 1,
-            ended_at: Some(2),
-            start: None,
-            end: None,
-            output: None,
-            why: Some(crate::workflow::FORGE_DONE.into()),
-            command: None,
-            ran_with: None,
-        }];
-    }
-
     /// Whether its success is to close its issue: chosen as it was started,
     /// but not where a pull request nobody read back waits to be reviewed.
     pub(crate) fn closes_its_issue(&self) -> bool {

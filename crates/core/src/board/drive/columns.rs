@@ -11,6 +11,10 @@ use crate::project::{ProjectId, Toward};
 use crate::workflow::Template;
 use crate::Now;
 
+/// What a press that asks for an issue to be worked came to, and what there
+/// is to carry out of it, refused or not.
+type Asked = (Result<(), String>, Vec<Effect>);
+
 /// What a column no longer there is said as.
 const GONE: &str = "That column is gone";
 
@@ -150,7 +154,10 @@ impl BoardDrive {
             (self.entered.entry(id.clone()).or_default()).insert(issue, task);
         }
         if left {
-            fx.push(self.left_done(id, issue));
+            self.left_done(id, issue);
+        }
+        if left || accepted {
+            fx.push(keep_open(id, issue));
         }
         if accepted {
             fx.push(accept(id, issue, None, false));
@@ -165,7 +172,19 @@ impl BoardDrive {
     /// no task there so its work starts afresh; accepted where
     /// it waits with no task; else refused as [`Board::queue_refused`] says.
     /// The board is looked at again.
+    #[must_use = "its effects are to be carried, refused or not"]
     pub fn queue(
+        &mut self,
+        id: &ProjectId,
+        issue: u64,
+        can: Result<(), String>,
+        seen: Option<(String, String)>,
+        now: Now,
+    ) -> Asked {
+        asked(id, issue, self.queued(id, issue, can, seen, now))
+    }
+
+    fn queued(
         &mut self,
         id: &ProjectId,
         issue: u64,
@@ -208,7 +227,7 @@ impl BoardDrive {
             }
         };
         if left {
-            fx.push(self.left_done(id, issue));
+            self.left_done(id, issue);
         }
         fx.push(accept(id, issue, seen, true));
         fx.push(Effect::ReadIssues { id: id.clone() });
@@ -261,7 +280,8 @@ impl BoardDrive {
         let left = self.in_done(id, issue);
         let mut fx = self.change(id, |board| Ok(board.backed(issue, before, now.secs)))?;
         if left {
-            fx.push(self.left_done(id, issue));
+            self.left_done(id, issue);
+            fx.push(keep_open(id, issue));
         }
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)
@@ -272,7 +292,21 @@ impl BoardDrive {
     /// task when no task works it or its task was never kept (`task_lost`),
     /// else a next run of its task; held for the write that names it.
     /// Refused while its task works (`working`).
+    #[must_use = "its effects are to be carried, refused or not"]
     pub fn start(
+        &mut self,
+        id: &ProjectId,
+        issue: u64,
+        task_lost: bool,
+        working: bool,
+        ids: Vec<String>,
+        template: Result<Template, String>,
+    ) -> Asked {
+        let started = self.started(id, issue, task_lost, working, ids, template);
+        asked(id, issue, started)
+    }
+
+    fn started(
         &mut self,
         id: &ProjectId,
         issue: u64,
@@ -331,15 +365,11 @@ impl BoardDrive {
         (self.boards.board(id)).is_some_and(|b| b.done().iter().any(|e| e.issue == issue))
     }
 
-    /// `issue` was taken back out of Done: said, and one whose entering was
-    /// not said yet never entered it.
-    fn left_done(&mut self, id: &ProjectId, issue: u64) -> Effect {
+    /// `issue` was taken back out of Done: one whose entering was not said
+    /// yet never entered it.
+    fn left_done(&mut self, id: &ProjectId, issue: u64) {
         if let Some(entered) = self.entered.get_mut(id) {
             entered.remove(&issue);
-        }
-        Effect::LeftDone {
-            id: id.clone(),
-            issue,
         }
     }
 
@@ -359,6 +389,22 @@ impl BoardDrive {
         let mut fx = self.edit(id, false, |_| Some(changed));
         fx.push(self.say_held());
         Ok(fx)
+    }
+}
+
+/// What a person's press for `issue` of project `id` to be worked comes to,
+/// `made` its effects or why it is refused: refused too, the asking alone
+/// keeps the issue open past the merge of what was delivered.
+fn asked(id: &ProjectId, issue: u64, made: Result<Vec<Effect>, String>) -> Asked {
+    let mut fx = vec![keep_open(id, issue)];
+    let answer = made.map(|more| fx.extend(more));
+    (answer, fx)
+}
+
+fn keep_open(id: &ProjectId, issue: u64) -> Effect {
+    Effect::KeepOpen {
+        id: id.clone(),
+        issue,
     }
 }
 

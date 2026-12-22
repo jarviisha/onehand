@@ -23,16 +23,14 @@ pub enum Change {
         at_work: bool,
     },
     /// Issue `number`'s board entry entered Done, `by` being its task's last
-    /// run, at rest, if there is one, `pull` the pull request that run opened,
-    /// if it did, `unread` when it opened one nobody read back, and the
-    /// project's connector the one so named, if any. Held by any other run or
-    /// work, it changes nothing.
+    /// run, at rest, if there is one, `opened` the pull request to wait for,
+    /// and the project's connector the one so named, if any. Held by any other
+    /// run or work, it changes nothing.
     BoardDone {
         number: u64,
         forge: Option<String>,
         by: Option<Holder>,
-        pull: Option<PullRef>,
-        unread: bool,
+        opened: Opened,
     },
     /// Issue `number` taken by `by`, as its work starts: refused while it
     /// is closed or other work holds it.
@@ -46,11 +44,11 @@ pub enum Change {
         seen: Option<(String, String)>,
     },
     /// Issue `number` admitted to run by `by` and taken, in one write: with
-    /// `require_ready`, refused unless it was accepted.
+    /// `if_accepted`, refused unless it was accepted.
     Admit {
         number: u64,
         by: Holder,
-        require_ready: bool,
+        if_accepted: bool,
     },
     /// How run `run` of task `task`, holding issue `number`, ended, and the
     /// pull request it opened, if it did. Stale once the issue names
@@ -126,6 +124,20 @@ pub enum Change {
     CreateUnlessOpen(Draft),
 }
 
+/// What is known of the pull request a task at rest opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Opened {
+    /// It opened none.
+    None,
+    /// It opened one nobody read back.
+    Unread,
+    /// An earlier run opened one and its last run none. How that one stands
+    /// is not known, and after a reopen it is the one merged already.
+    Earlier,
+    /// Its last run opened this one.
+    Named(PullRef),
+}
+
 /// What a change came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Applied {
@@ -190,10 +202,9 @@ impl Change {
                 number,
                 forge,
                 by,
-                pull,
-                unread,
+                opened,
             } => Ok(named_if(
-                kept.board_done(number, forge.as_deref(), by, (pull, unread), at),
+                kept.board_done(number, forge.as_deref(), by, opened, at),
                 number,
             )),
             Self::Take { number, by } => kept.take(number, by, at),
@@ -201,8 +212,8 @@ impl Change {
             Self::Admit {
                 number,
                 by,
-                require_ready,
-            } => kept.admit(number, by, require_ready, at),
+                if_accepted,
+            } => kept.admit(number, by, if_accepted, at),
             Self::Report {
                 number,
                 task,

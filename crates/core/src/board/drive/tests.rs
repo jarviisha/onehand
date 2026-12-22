@@ -55,7 +55,7 @@ fn write_of(fx: Vec<Effect>) -> Box<BoardWrite> {
             | Effect::Resume { .. }
             | Effect::Start { .. }
             | Effect::NextRun { .. }
-            | Effect::LeftDone { .. }
+            | Effect::KeepOpen { .. }
             | Effect::EnteredDone { .. }
             | Effect::Held { .. }
             | Effect::Accept { .. } => None,
@@ -192,7 +192,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::LeftDone { .. }
+        | Effect::KeepOpen { .. }
         | Effect::EnteredDone { .. }
         | Effect::Held { .. }
         | Effect::Accept { .. } => false,
@@ -208,7 +208,7 @@ fn a_failed_write_puts_the_board_back() {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::LeftDone { .. }
+        | Effect::KeepOpen { .. }
         | Effect::EnteredDone { .. }
         | Effect::Held { .. }
         | Effect::Accept { .. } => false,
@@ -231,7 +231,7 @@ fn set_team_waits_then_writes_once() {
                 | Effect::Resume { .. }
                 | Effect::Start { .. }
                 | Effect::NextRun { .. }
-                | Effect::LeftDone { .. }
+                | Effect::KeepOpen { .. }
                 | Effect::EnteredDone { .. }
                 | Effect::Held { .. }
                 | Effect::Accept { .. } => None,
@@ -293,7 +293,7 @@ fn a_change_says_changed() {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::LeftDone { .. }
+        | Effect::KeepOpen { .. }
         | Effect::EnteredDone { .. }
         | Effect::Held { .. }
         | Effect::Accept { .. } => false,
@@ -350,7 +350,7 @@ fn reads(fx: &[Effect]) -> bool {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
-        | Effect::LeftDone { .. }
+        | Effect::KeepOpen { .. }
         | Effect::EnteredDone { .. }
         | Effect::Held { .. }
         | Effect::Accept { .. } => false,

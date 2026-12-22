@@ -65,6 +65,9 @@ impl LocalIssue {
             on.in_hand.as_ref().map(|worked| &worked.work),
             Around {
                 open: self.open(),
+                closed_on: (self.link())
+                    .filter(|link| !link.base.open)
+                    .map(|link| link.connector.as_str()),
                 held: on.held(self.held(), live),
                 board: on.board.as_ref(),
                 delivered,

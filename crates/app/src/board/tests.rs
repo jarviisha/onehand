@@ -650,6 +650,40 @@ fn queueing_an_issue_puts_it_on_the_board_and_accepts_it(cx: &mut TestAppContext
     assert!(on, "on a column");
 }
 
+/// A *Queue* refused, To do being full, still takes back the right of the
+/// pull request delivered before it to close the issue, which stays in Done.
+#[gpui::test]
+fn a_queue_refused_keeps_the_issue_open_past_an_older_merge(cx: &mut TestAppContext) {
+    let mut board = Board::made("builtin:branch".into(), 2, &[1], 0);
+    board.columns[0].limit = Some(1);
+    board.done.push(onehand_core::board::Entry {
+        issue: 4,
+        ..onehand_core::board::Entry::default()
+    });
+    let (id, file, cx) = with_issue("board-queue-refused", 134, board, "new", cx);
+    let issues = serde_json::json!({"next": 5, "issues": [
+        {"number": 4, "title": "Ship it", "finished": {
+            "by": {"kind": "session", "conversation": "c"},
+            "pull": {"number": 81, "url": "https://forge/pull/81"},
+            "close_on_merge": true,
+        }},
+    ]});
+    std::fs::write(&file, issues.to_string()).unwrap();
+    let seen = Some(("Ship it".to_string(), String::new()));
+    cx.update(|window, cx| crate::board::queue(&id, 4, seen, false, window, cx));
+    let finished = || {
+        let kept = onehand_core::issues::load_blocking(&file).ok()?;
+        kept.get(4)?.finished().cloned()
+    };
+    until(cx, |_| finished().is_some_and(|f| !f.close_on_merge));
+    assert_eq!(finished().unwrap().pull.unwrap().number, 81);
+    let in_done = cx.update(|_, cx| {
+        let board = Shared::global(cx).boards.board(&id).unwrap();
+        board.done().iter().any(|e| e.issue == 4)
+    });
+    assert!(in_done, "refused, it stays where it was");
+}
+
 /// A person's Start needs no acceptance: an issue nobody queued, on a
 /// workflow column, is taken for the task the press starts.
 #[gpui::test]
@@ -666,10 +700,11 @@ fn a_persons_start_takes_an_issue_nobody_accepted(cx: &mut TestAppContext) {
         .ok_or_else(|| "no builtin:branch".to_string());
     cx.update(|_, cx| {
         let ids = vec![onehand_core::task::new_id()];
-        let fx = cx.update_global::<Shared, _>(|shared, _| {
+        let (started, fx) = cx.update_global::<Shared, _>(|shared, _| {
             shared.boards.start(&id, 4, false, false, ids, template)
         });
-        crate::board::carry(fx.unwrap(), cx);
+        assert_eq!(started, Ok(()));
+        crate::board::carry(fx, cx);
     });
     until(cx, |_| {
         notes_of(&file)

@@ -141,7 +141,7 @@ impl Next {
 /// never hides what an active run needs.**
 pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     let mut next = match around.held {
-        Held::Session(standing) => by_session(standing, around.open),
+        Held::Session(standing) => by_session(standing, around.open, around.closed_on),
         Held::Task { .. } => match work {
             Some(work) => by_task(work, around),
             None => row(None, None, &[]).at(WorkFilter::AtWork),
@@ -197,7 +197,7 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
 /// What an issue a session holds says and offers, by where that session
 /// stands. One on its way has nothing to show or finish yet, and one that
 /// names no conversation nothing to open.
-fn by_session(standing: Option<Standing>, open: bool) -> Next {
+fn by_session(standing: Option<Standing>, open: bool, closed_on: Option<&str>) -> Next {
     let at = WorkFilter::AtWork;
     let Some(standing) = standing else {
         return row(open.then(|| "A session holds it".into()), None, &[]).at(at);
@@ -211,7 +211,7 @@ fn by_session(standing: Option<Standing>, open: bool) -> Next {
     };
     let said = match (open, standing.unfinished()) {
         (true, _) => Some(standing.said().to_string()),
-        (false, Some(_)) => Some(STILL_ACTIVE.to_string()),
+        (false, Some(_)) => Some(still_active(closed_on)),
         (false, None) => None,
     };
     let asks = standing.needs_person() && said.is_some();
@@ -225,8 +225,12 @@ fn by_session(standing: Option<Standing>, open: bool) -> Next {
     next
 }
 
-/// What a closed issue says while its work goes on.
-const STILL_ACTIVE: &str = "Closed, its work still runs";
+/// What a closed issue says while its work goes on, `on` the forge that has
+/// it closed, if one does.
+fn still_active(on: Option<&str>) -> String {
+    let on = on.map_or_else(String::new, |forge| format!(" on {forge}"));
+    format!("Closed{on}, its work still runs")
+}
 
 /// What the task holding the issue asks.
 fn by_task(work: &Work, around: Around<'_>) -> Next {
@@ -263,7 +267,7 @@ fn by_task(work: &Work, around: Around<'_>) -> Next {
     };
     next.failed = work.group == Group::Ended;
     if !around.open {
-        next.said = Some(STILL_ACTIVE.into());
+        next.said = Some(still_active(around.closed_on));
     }
     // However the run ended, its pull request merged: closing the issue, a
     // person's to do, is what comes next.

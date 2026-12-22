@@ -198,10 +198,11 @@ pub enum Effect {
         /// The task its entry named as it entered, if one worked it.
         task: Option<String>,
     },
-    /// A person took issue `issue` of project `id` back out of Done: what
-    /// entering it asked for no longer stands, whatever its next work comes
-    /// to.
-    LeftDone {
+    /// A person asked for issue `issue` of project `id` to be worked again,
+    /// or took it back out of Done, the asking refused or not: no merge of
+    /// what was delivered is to close it, whatever its next work comes to.
+    /// Carried before any [`Effect::Accept`] of the same press.
+    KeepOpen {
         id: ProjectId,
         issue: u64,
     },

@@ -88,8 +88,8 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   on, so no board starts another; a session handed on leaves it.
 - **The result**: which work last ended done, run or session, its pull request, and whether its
   merge is to close the issue. It stands until other work begins (a session's agent named its
-  conversation, a run sent a prompt or ran a command), or a close or reopen.
-  *Queue*, a take and *Hand on* only stop its merge closing the issue. A merge alone closes nothing.
+  conversation, a run prompted or ran a command), or a close or reopen.
+  Asking for work, refused too, or *Hand on* only stops its merge closing the issue. A merge alone closes nothing.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* writes the result and lets
   the hold go in one write, refused while the session works or waits (*Its session is still

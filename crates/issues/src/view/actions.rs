@@ -61,7 +61,7 @@ impl IssuesView {
         (self.files.get(root))
             .and_then(|kept| (self.board_of)(&kept.file, cx))
             .is_some_and(|board| board.may_start.contains(&issue.number()))
-            && issue.accepted_once_free()
+            && issue.accepted_once_let_go()
     }
 
     /// *Queue* for `issue` of `root`: none while its project has no board, it

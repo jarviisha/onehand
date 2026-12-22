@@ -1,5 +1,5 @@
 use super::*;
-use crate::issues::drive::{write_blocking, Applied, Change};
+use crate::issues::drive::{write_blocking, Applied, Change, Opened};
 use crate::issues::standing::Standing;
 use crate::issues::Draft;
 
@@ -394,8 +394,7 @@ fn entering_done_lets_its_own_task_go_and_leaves_other_work_alone() {
         number: 1,
         forge: None,
         by: Some(task(id, run)),
-        pull: None,
-        unread: false,
+        opened: Opened::None,
     };
     let mut issues = held_ready();
     let before = issues.clone();
@@ -606,8 +605,7 @@ fn done_after_a_failed_start_stands_on_the_earlier_result() {
         number: 1,
         forge: None,
         by: Some(task("t2", "r1")),
-        pull: None,
-        unread: false,
+        opened: Opened::None,
     };
     assert_eq!(done.apply(&mut issues, 11), Ok(Applied::Named(1)));
     let issue = first(&issues);
@@ -700,11 +698,11 @@ fn accept(issues: &mut Issues, title: &str, body: &str) -> Result<Applied, Strin
     .apply(issues, 5)
 }
 
-fn admit(issues: &mut Issues, by: Holder, require_ready: bool) -> Result<Applied, String> {
+fn admit(issues: &mut Issues, by: Holder, if_accepted: bool) -> Result<Applied, String> {
     Change::Admit {
         number: 1,
         by,
-        require_ready,
+        if_accepted,
     }
     .apply(issues, 6)
 }

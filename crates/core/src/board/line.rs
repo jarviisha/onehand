@@ -56,6 +56,24 @@ impl Line {
             Line::NotAccepted(why) => format!("Not accepted: {why}"),
         }
     }
+
+    /// What a row on this line says, of its `own` words and its work's `read`:
+    /// the work's where it has the issue, or other work holds it, which no
+    /// acceptance is about; else its own.
+    pub fn or_its_works<T>(&self, own: Option<T>, read: Option<T>) -> Option<T> {
+        match self {
+            Line::Task => read,
+            Line::NotAccepted(_) => read.or(own),
+            Line::Since(_)
+            | Line::WaitingForStart
+            | Line::WaitingForTeam
+            | Line::Starting
+            | Line::DoneHere
+            | Line::WaitingForRoom(_)
+            | Line::DidNotStart
+            | Line::CannotStart(_) => own,
+        }
+    }
 }
 
 /// What the row of `issue` on `board` says and offers: `run_here` says

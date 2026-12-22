@@ -118,10 +118,10 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
   there; a Retry or Resume from the Tasks page counts too. Any other task's end moves and closes
   nothing.
 - **A run ending done** marks its entry done; the look after moves it on.
-- **Entering Done asks for the issue's close**, by itself or by a person, whether or not a run just
-  ended. With no pull request it closes; with one it stays open for the merge, its result keeping
-  that asking until the entry leaves Done. One linked to the forge its file is in step with is left
-  to that forge.
+- **Entering Done asks for the issue's close**, by itself or by a person, a run just
+  ended or not. With no pull request it closes; with one it stays open for the merge, its result keeping
+  that asking until the entry leaves Done or work is asked for. With only an earlier run's it stays
+  open. One linked to the forge its file is in step with is left to it.
 - **A task a person stopped or took over stays in its column**, holding its issue; its team place
   frees and the board looks again. A task that ended unfinished (failed, ran out, timed out, lost
   its agent or session) stays too, under *Needs attention*, and the board does not look on its

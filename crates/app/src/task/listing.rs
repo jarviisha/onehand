@@ -74,8 +74,6 @@ pub(crate) fn rows(roots: &[PathBuf], cx: &App) -> Vec<Row> {
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
-/// Task `task` as the pages list it; `held_at`, the board's column holding
-/// it, is said while it is not at work.
 /// What `task`, under way, waits for before it goes on: a place on its
 /// board's team, or room at its step.
 pub(super) fn waits_for(t: &Tasks, task: &Task) -> Option<String> {
@@ -87,6 +85,8 @@ pub(super) fn waits_for(t: &Tasks, task: &Task) -> Option<String> {
     Some(format!("Waiting for room at {}", step.label))
 }
 
+/// Task `task` as the pages list it; `held_at`, the board's column holding
+/// it, is said while it is not at work.
 fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
     let working = t.working(task.id());
     let run = task.runs().last();
@@ -98,9 +98,10 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         .map_or_else(String::new, |step| step.label.clone());
     let waits_for_room = working.is_some() && t.drive.waits_for_room(task.id()).is_some();
     let opened = task.done_with_pull_request().filter(|_| working.is_none());
+    let waits_for = working.and_then(|_| waits_for(t, task));
     let at = match (working, task.ended_said()) {
         (None, Some(said)) => opened.map_or(said, opened_said),
-        (Some(_), _) if waits_for(t, task).is_some() => waits_for(t, task).unwrap_or_default(),
+        (Some(_), _) if waits_for.is_some() => waits_for.unwrap_or_default(),
         // Its session's level comes down to the board's: not sure to hold
         // until the agent answers.
         (Some(_), _) => match super::session_chat(task.id(), cx).and_then(|chat| chat.lowering()) {

@@ -15,6 +15,7 @@
 //! reads it by; that build's other words read as not accepted, and go when
 //! the issue is next written.
 
+use super::drive::Opened;
 use super::{Finished, Holder, Issues, LocalIssue, Note, PullRef};
 use serde::{Deserialize, Deserializer, Serializer};
 
@@ -36,8 +37,18 @@ impl LocalIssue {
     }
 
     /// Whether it is accepted to run as soon as nothing holds it.
-    pub fn accepted_once_free(&self) -> bool {
+    pub(super) fn accepted_once_free(&self) -> bool {
         self.open && self.accepted
+    }
+
+    /// Whether, let go by a person, it is left accepted to run: a session
+    /// that stepped in leaves it so, a task takes the acceptance with it.
+    pub fn accepted_once_let_go(&self) -> bool {
+        let by_task = match self.held().map(|hold| &hold.by) {
+            Some(Holder::Task { .. }) => true,
+            Some(Holder::Starting { .. } | Holder::Session { .. }) | None => false,
+        };
+        self.accepted_once_free() && !by_task
     }
 
     /// Why a board would not start it, if it would not: the words a row says
@@ -159,9 +170,9 @@ impl Issues {
     }
 
     /// Issue `number`'s board entry, last worked by the run `by` if by any,
-    /// which opened `pull` if it did, `unread` when nobody read it back,
-    /// entered Done, the project's connector being the one named `forge`, if
-    /// any; and whether that changed anything.
+    /// whose task `opened` a pull request or not, entered Done, the project's
+    /// connector being the one named `forge`, if any; and whether that changed
+    /// anything.
     ///
     /// Held by other work, a later run included, it is left alone; held by
     /// that run, the hold goes and what it delivered is kept. Entering Done
@@ -173,7 +184,7 @@ impl Issues {
         number: u64,
         forge: Option<&str>,
         by: Option<Holder>,
-        (pull, unread): (Option<PullRef>, bool),
+        opened: Opened,
         now: u64,
     ) -> bool {
         let forge_closes = self.forge_closes(number, forge);
@@ -186,8 +197,6 @@ impl Issues {
         }
         let mut changed = held || issue.accepted;
         issue.unaccept();
-        // Free with no result, as an older build left it, its pull request is
-        // waited for all the same.
         // Held by work that never began, the result before it stands.
         let owed = held
             && match (&issue.finished, &by) {
@@ -198,21 +207,30 @@ impl Issues {
         // Free with no result, its entry's run is one other work came after,
         // or an older build's: its pull request is no result to stand on, nor
         // is the issue closed over it.
-        if issue.finished.is_none() && !held && (pull.is_some() || unread) {
+        if issue.finished.is_none() && !held && opened != Opened::None {
             if changed {
                 issue.noted("Entered Done on the board".into(), now);
             }
             return changed;
         }
-        if let Some(by) = by.filter(|_| owed) {
+        // One not read back is waited for only by its own task's result.
+        let unread = opened == Opened::Unread;
+        let waits = |f: &Finished| {
+            f.pull.is_some() || (unread && by.as_ref().is_some_and(|by| f.by.same_task(by)))
+        };
+        // With no result to say that an earlier run's is settled, the issue is
+        // neither closed over it nor made to wait for it.
+        let in_doubt = opened == Opened::Earlier && issue.finished.is_none();
+        if let Some(by) = by.clone().filter(|_| owed) {
+            let pull = match opened {
+                Opened::Named(pull) => Some(pull),
+                Opened::None | Opened::Unread | Opened::Earlier => None,
+            };
             issue.finish(by, pull, false);
         }
         if !forge_closes {
-            match issue
-                .finished
-                .as_mut()
-                .filter(|f| f.pull.is_some() || unread)
-            {
+            match issue.finished.as_mut().filter(|f| waits(f)) {
+                None if in_doubt => {}
                 None => {
                     issue.close("Closed by the board, on entering Done".into(), now);
                     return true;

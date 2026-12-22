@@ -7,7 +7,7 @@
 //! dismissal gives back, and what a cut-off write left owed at boot. The
 //! issues file learns nothing of tasks beyond the ids in the change.
 
-use super::drive::Change;
+use super::drive::{Change, Opened};
 use super::{Holder, Issues, PullRef, RunEnd};
 use crate::chat::Chat;
 use crate::task::Task;
@@ -147,23 +147,33 @@ pub fn let_go(number: u64, task: &str) -> Change {
     }
 }
 
+/// A person asked for issue `number` to be worked again, whatever comes of
+/// it: what was delivered stands, and its merge no longer closes the issue.
+pub fn asked_again(number: u64) -> Change {
+    Change::KeepOpen { number }
+}
+
 /// Issue `number`'s board entry entered Done, the project's connector being
-/// the one named `forge`, if any: `task` is the one its entry named, while at
-/// rest; one at work is left out, whose hold is not to be let go for it.
-pub fn entered_done(number: u64, forge: Option<String>, task: Option<&Task>) -> Change {
+/// the one named `forge`, if any: `entry` is the task its entry named, and
+/// whether that is at work, whose hold is then not to be let go for it. The
+/// pull request of an earlier run is not named: after a reopen it is the one
+/// merged already.
+pub fn entered_done(number: u64, forge: Option<String>, entry: Option<(&Task, bool)>) -> Change {
+    let task = entry.filter(|(_, at_work)| !at_work).map(|(task, _)| task);
     let last = task.and_then(|task| Some((task, task.runs.last()?)));
     Change::BoardDone {
         number,
         forge,
         by: last.map(|(task, run)| take_for(&task.id, &run.id)),
-        pull: task.and_then(|task| {
-            let opened = task.runs.iter().rev();
-            opened
-                .filter_map(|run| run.pull_request.as_ref())
-                .next()
-                .map(pull_ref)
-        }),
-        unread: task.is_some_and(Task::pull_request_unread),
+        opened: match last {
+            Some((task, run)) => match &run.pull_request {
+                Some(pull) => Opened::Named(pull_ref(pull)),
+                None if task.pull_request_unread() => Opened::Unread,
+                None if task.opened_pull_request() => Opened::Earlier,
+                None => Opened::None,
+            },
+            None => Opened::None,
+        },
     }
 }
 

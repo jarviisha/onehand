@@ -836,19 +836,22 @@ fn an_issue_naming_a_file_draws_its_files(cx: &mut TestAppContext) {
     draw(window);
 }
 
-/// Three issues held, as an issue is where *Hand on* says what follows: two
-/// accepted before their work took them, the last not.
-const HELD_ON_BOARD: &str = r#"{"next": 4, "issues": [
+/// Four issues held, as an issue is where *Hand on* says what follows: two
+/// by sessions, accepted before they took them, one by a session nobody
+/// accepted, and one accepted that a task holds, as one cut off does.
+const HELD_ON_BOARD: &str = r#"{"next": 5, "issues": [
     {"number": 1, "title": "one", "open_as": "ready",
-     "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
+     "held": {"by": {"kind": "session", "conversation": "c1"}, "since": 1}},
     {"number": 2, "title": "two", "open_as": "ready",
-     "held": {"by": {"kind": "task", "task": "t2", "run": "r"}, "since": 1}},
+     "held": {"by": {"kind": "session", "conversation": "c2"}, "since": 1}},
     {"number": 3, "title": "three",
-     "held": {"by": {"kind": "task", "task": "t3", "run": "r"}, "since": 1}}]}"#;
+     "held": {"by": {"kind": "session", "conversation": "c3"}, "since": 1}},
+    {"number": 4, "title": "four", "open_as": "ready",
+     "held": {"by": {"kind": "task", "task": "t4", "run": "r"}, "since": 1}}]}"#;
 
 #[gpui::test]
 fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppContext) {
-    let board = board_of(&[2, 3]);
+    let board = board_of(&[2, 3, 4]);
     let rig = rig_on("may-start", HELD_ON_BOARD, ByNumber::new(), board, &[], cx);
     let starts = |number, cx: &mut TestAppContext| {
         let issue = kept_issue(&rig, number, cx);
@@ -858,6 +861,7 @@ fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppCon
     assert!(starts(2, cx));
     assert!(!starts(1, cx), "off the board");
     assert!(!starts(3, cx), "nobody accepted it");
+    assert!(!starts(4, cx), "a task takes the acceptance with it");
 }
 
 /// The pull request read for one task never speaks for the next one, which

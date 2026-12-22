@@ -393,20 +393,7 @@ impl BoardPage {
         };
         // Its work says itself where it has the issue; its place says the
         // rest.
-        let words = words.map(|words| (words, ink));
-        let words = match line {
-            Line::Task => read_as,
-            // Held by other work, which no acceptance is about.
-            Line::NotAccepted(_) => read_as.or(words),
-            Line::Since(_)
-            | Line::WaitingForStart
-            | Line::WaitingForTeam
-            | Line::Starting
-            | Line::DoneHere
-            | Line::WaitingForRoom(_)
-            | Line::DidNotStart
-            | Line::CannotStart(_) => words,
-        };
+        let words = line.or_its_works(words.map(|words| (words, ink)), read_as);
         match row {
             Some(row) => self.task_row(row, words, moves, drags, cx),
             None => {

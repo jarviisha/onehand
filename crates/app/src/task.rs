@@ -665,10 +665,7 @@ pub(crate) fn retry_with_text(id: &str, window: AnyWindowHandle, cx: &mut App) {
     let Some(issue) = task(id, cx).and_then(|task| task.issue()) else {
         return;
     };
-    if let Some(why) = next_run_refused(id, cx) {
-        let number = issue.number;
-        let asked = onehand_core::issues::drive::Change::KeepOpen { number };
-        crate::holds::write(&issue, asked, &format!("Keeping #{number} open"), cx);
+    if let Some(why) = with_drive(cx, |d| d.ask_next_run(id)).flatten() {
         return crate::holds::refused(window, why, cx);
     }
     let Some((root, file)) = crate::board::local(&issue.project, cx) else {

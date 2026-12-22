@@ -1,5 +1,5 @@
 use super::*;
-use crate::issues::drive::{Applied, Change};
+use crate::issues::drive::{Applied, Change, Opened};
 use crate::issues::{Draft, RunEnd, Snapshot};
 
 fn one_issue() -> Issues {
@@ -190,8 +190,7 @@ fn enter_done(
         number: 1,
         forge: forge.map(str::to_string),
         by: Some(run()),
-        pull,
-        unread: false,
+        opened: pull.map_or(Opened::None, Opened::Named),
     }
     .apply(issues, 5)
 }
@@ -263,8 +262,7 @@ fn entering_done_waits_for_a_pull_request_not_read_back() {
         number: 1,
         forge: None,
         by: Some(run()),
-        pull: None,
-        unread: true,
+        opened: Opened::Unread,
     };
     assert_eq!(done.apply(&mut issues, 5), Ok(Applied::Named(1)));
     let issue = first(&issues);

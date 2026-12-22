@@ -481,6 +481,8 @@ impl Held {
 pub struct Around<'a> {
     /// The issue is open.
     pub open: bool,
+    /// The forge that has it closed, as last read, if one has.
+    pub closed_on: Option<&'a str>,
     pub held: Held,
     /// What the issue's row on its board says, while it stands in a column.
     pub board: Option<&'a Line>,
@@ -513,6 +515,7 @@ impl<'a> Around<'a> {
     pub fn alone(pr: PrSeen<'a>, now: u64) -> Self {
         Self {
             open: true,
+            closed_on: None,
             held: Held::Free,
             board: None,
             delivered: None,

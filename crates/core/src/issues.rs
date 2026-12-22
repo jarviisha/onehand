@@ -682,14 +682,14 @@ pub fn supervised_brief_blocking(
 }
 
 /// [`supervised_brief_blocking`], the issue admitted to run by `by` and taken
-/// in the same write: with `require_ready`, refused unless a person accepted
+/// in the same write: with `if_accepted`, refused unless a person accepted
 /// it. The brief says what was admitted, read under that write's lock.
 pub fn admitted_brief_blocking(
     file: Option<PathBuf>,
     forge: Option<&'static dyn crate::connector::Connector>,
     number: u64,
     by: Holder,
-    require_ready: bool,
+    if_accepted: bool,
 ) -> Result<crate::workflow::Brief, String> {
     let file = file.ok_or("that folder's project keeps no issues here")?;
     let (kept, _) = update_blocking(&file, |kept| {
@@ -697,7 +697,7 @@ pub fn admitted_brief_blocking(
         let admit = drive::Change::Admit {
             number,
             by,
-            require_ready,
+            if_accepted,
         };
         admit.apply(kept, now())
     })?;

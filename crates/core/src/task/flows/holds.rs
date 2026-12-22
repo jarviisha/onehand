@@ -127,6 +127,7 @@ fn told(flow: &Flow) -> (Vec<Change>, Vec<Change>) {
             | Signal::CheckEnded { .. }
             | Signal::ScheduleEnded { .. }
             | Signal::BoardEnded { .. }
+            | Signal::IssueAskedAgain { .. }
             | Signal::IssueLetGo { .. }
             | Signal::DismissFailed { .. }
             | Signal::NotRemoved { .. }

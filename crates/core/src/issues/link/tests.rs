@@ -406,8 +406,34 @@ fn a_task_that_finishes_its_issue_reports_so() {
     assert_eq!(owed_at_boot(&issues, &[&done], BOOTED), vec![owed(true)]);
     // It opened a pull request nobody read back: the boot closes no more than
     // the run's own end would have.
-    done.open_unread_pull_request();
+    open_unread_pull_request(&mut done);
     assert_eq!(owed_at_boot(&issues, &[&done], BOOTED), vec![owed(false)]);
+}
+
+/// Its last run ended a pull request step with the forge having opened one
+/// nobody read back.
+fn open_unread_pull_request(task: &mut Task) {
+    use crate::workflow::{StepKind, StepSpec, Visit, FORGE_DONE};
+    let run = task.runs.last_mut().unwrap();
+    run.template.steps = vec![StepSpec {
+        id: "pr".into(),
+        label: "PR".into(),
+        limit: None,
+        kind: StepKind::PullRequest,
+    }];
+    run.pull_request = None;
+    run.visits = vec![Visit {
+        id: 1,
+        step: "pr".into(),
+        started_at: 1,
+        ended_at: Some(2),
+        start: None,
+        end: None,
+        output: None,
+        why: Some(FORGE_DONE.into()),
+        command: None,
+        ran_with: None,
+    }];
 }
 
 /// What a board entering Done lets go is the task's last run, whose pull
@@ -415,17 +441,19 @@ fn a_task_that_finishes_its_issue_reports_so() {
 #[test]
 fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
     let mut task = kept_task("t1", "r2", Some(Outcome::Done));
-    let done = |by, pull| Change::BoardDone {
+    let done = |by, opened| Change::BoardDone {
         number: 3,
         forge: Some("Forge".into()),
         by,
-        pull,
-        unread: false,
+        opened,
     };
-    let entered = |task: Option<&Task>| entered_done(3, Some("Forge".into()), task);
+    let entered =
+        |task: Option<&Task>| entered_done(3, Some("Forge".into()), task.map(|task| (task, false)));
     let last = Some(take_for("t1", "r2"));
-    assert_eq!(entered(Some(&task)), done(last.clone(), None));
-    assert_eq!(entered(None), done(None, None));
+    assert_eq!(entered(Some(&task)), done(last.clone(), Opened::None));
+    assert_eq!(entered(None), done(None, Opened::None));
+    let at_work = entered_done(3, Some("Forge".into()), Some((&task, true)));
+    assert_eq!(at_work, done(None, Opened::None), "its hold is not to go");
     task.runs.last_mut().unwrap().pull_request = Some(PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
@@ -434,5 +462,42 @@ fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
         number: 7,
         url: "https://forge/pr/7".into(),
     };
-    assert_eq!(entered(Some(&task)), done(last, Some(pull)));
+    assert_eq!(entered(Some(&task)), done(last, Opened::Named(pull)));
+    // An earlier run's is never named: after a reopen it is the one merged.
+    let mut later = task.runs[0].clone();
+    (later.id, later.pull_request) = ("r3".into(), None);
+    task.runs.push(later);
+    let last = Some(take_for("t1", "r3"));
+    assert_eq!(entered(Some(&task)), done(last, Opened::Earlier));
+}
+
+/// An issue closed by its merge, reopened, and worked again by a run of the
+/// same task that opened nothing: put in Done, it stands on no merged pull
+/// request, and is not closed over one either.
+#[test]
+fn done_after_a_reopen_never_stands_on_the_merged_pull_request() {
+    let mut task = kept_task("t1", "r1", Some(Outcome::Done));
+    task.runs[0].pull_request = Some(PrOpened {
+        number: 7,
+        url: "https://forge/pr/7".into(),
+    });
+    let mut later = task.runs[0].clone();
+    (later.id, later.pull_request) = ("r2".into(), None);
+    later.outcome = Some(Outcome::Failed("no".into()));
+    task.runs.push(later);
+    let mut issues = issues_held(&[(3, take_for("t1", "r2"))]);
+    let done = entered_done(3, None, Some((&task, false)));
+    done.apply(&mut issues, 5).unwrap();
+    let issue = issues.get(3).unwrap();
+    assert!(issue.open());
+    assert_eq!(issue.held(), None);
+    let finished = issue.finished().unwrap();
+    assert_eq!((&finished.pull, finished.close_on_merge), (&None, false));
+    // That run ended done instead: its result says there is none to wait for.
+    let mut issues = issues_held(&[(3, take_for("t1", "r2"))]);
+    let ended = owed_by_end(3, "t1", "r2", &Outcome::Done, false, None, None);
+    ended.apply(&mut issues, 5).unwrap();
+    let done = entered_done(3, None, Some((&task, false)));
+    done.apply(&mut issues, 6).unwrap();
+    assert!(!issues.get(3).unwrap().open());
 }

@@ -1291,6 +1291,75 @@ fn list_issues_says_each_open_issue_with_what_its_work_reads_as() {
     );
 }
 
+/// One line per situation, the same wherever it is read: what the issue
+/// says of itself, which the list, the page and the detail draw, is what
+/// `list_issues` prints, and what its board row says where work has it.
+#[test]
+fn an_issue_reads_the_same_on_every_surface() {
+    use crate::board::line::Line;
+    use crate::issues::standing::{Live, Standing};
+    use crate::issues::work::{ByNumber, OnIssue};
+    use crate::task::work::PrSeen;
+    let kept: crate::issues::Issues = serde_json::from_str(
+        r#"{"next": 9, "issues": [
+            {"number": 1, "title": "quiet"},
+            {"number": 2, "title": "waits", "open_as": "ready"},
+            {"number": 3, "title": "refused"},
+            {"number": 4, "title": "not accepted"},
+            {"number": 5, "title": "held by a session at rest",
+             "held": {"by": {"kind": "session", "conversation": "c1"}, "since": 1}},
+            {"number": 6, "title": "finished",
+             "finished": {"by": {"kind": "session", "conversation": "c1"}}},
+            {"number": 7, "title": "pull request",
+             "finished": {"by": {"kind": "session", "conversation": "c1"},
+                          "pull": {"number": 7, "url": "https://forge/pull/7"}}},
+            {"number": 8, "title": "started again, refused",
+             "finished": {"by": {"kind": "session", "conversation": "c1"},
+                          "pull": {"number": 7, "url": "https://forge/pull/7"}}}
+        ]}"#,
+    )
+    .unwrap();
+    let on = |line| OnIssue {
+        board: Some(line),
+        ..OnIssue::default()
+    };
+    let work: ByNumber = [
+        (2, on(Line::WaitingForTeam)),
+        (3, on(Line::DidNotStart)),
+        (4, on(Line::NotAccepted("Queue to run".into()))),
+        (8, on(Line::DidNotStart)),
+    ]
+    .into();
+    let live = Live::default();
+    let listed = open_issues(&kept, &work, &live, 5);
+    for (number, said) in [
+        (1, None),
+        (2, Some("Waiting for a team place")),
+        (3, Some("Did not start")),
+        (4, Some("Not accepted: Queue to run")),
+        (5, Some(Standing::Closed.said())),
+        (6, Some("Finished, no pull request")),
+        (7, Some("Pull request #7 opened")),
+        (8, Some("Did not start")),
+    ] {
+        let issue = kept.get(number).unwrap();
+        let next = issue.next(work.get(&number), &live, PrSeen::Unread, 5);
+        assert_eq!(next.said.as_deref(), said, "#{number}");
+        let mut line = format!("#{number} — {}", issue.title());
+        if let Some(said) = said {
+            line.push_str(&format!(" — {said}"));
+        }
+        assert!(listed.lines().any(|l| l.ends_with(&line)), "{listed}");
+        // On the board, its place says the place, its work the rest.
+        let place = work.get(&number).and_then(|on| on.board.as_ref());
+        let row = match place {
+            Some(place) => place.or_its_works(Some(place.words()), next.said),
+            None => Line::Task.or_its_works(None, next.said),
+        };
+        assert_eq!(row.as_deref(), said, "#{number} on the board");
+    }
+}
+
 /// The tool table people and agents read lists every tool, in the order the
 /// catalogue offers them, and marks exactly the ones kept from outside
 /// programs.

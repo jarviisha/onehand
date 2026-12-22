@@ -102,9 +102,7 @@ impl Shell {
                 // Each found by its issues file, as one issue's *Queue* is.
                 let (mut found, mut lost) = (Vec::new(), Vec::new());
                 for (root, number, seen) in items {
-                    let project = (self.issues_file(&root, cx))
-                        .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
-                    match project {
+                    match self.board_at(&root, cx) {
                         Some(id) => found.push((id, number, seen)),
                         None => lost.push(number),
                     }
@@ -112,9 +110,7 @@ impl Shell {
                 crate::board::queue_all(found, lost, window, cx);
             }
             E::HandedOn { root } => {
-                let project = (self.issues_file(&root, cx))
-                    .and_then(|kept| crate::board::project_of_file(&kept.file, cx));
-                if let Some(id) = project {
+                if let Some(id) = self.board_at(&root, cx) {
                     crate::board::look(&id, cx);
                 }
             }

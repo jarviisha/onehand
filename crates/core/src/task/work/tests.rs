@@ -705,6 +705,18 @@ fn an_active_task_on_a_closed_issue_keeps_its_controls() {
         acts(&next),
         (Some(Act::AnswerInSession), vec![Act::Stop, Act::Edit])
     );
+    // Its forge has it closed: said, for its work and for a session's.
+    let there = Around {
+        closed_on: Some("GitHub"),
+        ..closed()
+    };
+    let said = Some("Closed on GitHub, its work still runs".to_string());
+    assert_eq!(next_of(&task, Some(Working::Waiting), there).said, said);
+    let by_session = Around {
+        held: Held::Session(Some(Standing::Working)),
+        ..there
+    };
+    assert_eq!(next_action(None, by_session).said, said);
 }
 
 #[test]

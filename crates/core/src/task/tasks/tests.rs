@@ -78,6 +78,7 @@ fn name<W>(e: &Effect<W>) -> &'static str {
             Signal::BoardEnded { .. } => "Signal::BoardEnded",
             Signal::IssueEnded { .. } => "Signal::IssueEnded",
             Signal::IssueBegan { .. } => "Signal::IssueBegan",
+            Signal::IssueAskedAgain { .. } => "Signal::IssueAskedAgain",
             Signal::IssueLetGo { .. } => "Signal::IssueLetGo",
             Signal::DismissFailed { .. } => "Signal::DismissFailed",
             Signal::NotRemoved { .. } => "Signal::NotRemoved",
@@ -1718,4 +1719,26 @@ fn a_retried_run_hands_on_what_it_carried_or_was_handed() {
     );
     let run = tasks.task("2").unwrap().runs().last().unwrap().clone();
     assert_eq!(run.handover.as_deref(), Some("from before"));
+}
+
+/// Asked for a next run it cannot have, a task still tells its issue that
+/// new work was asked for; one that can have it says nothing, since taking
+/// the issue does.
+#[test]
+fn a_next_run_asked_for_and_refused_still_tells_its_issue() {
+    let mut tasks: TasksDrive<Win> = TasksDrive::default();
+    let mut gone = on_issue("1", None, Some(7));
+    gone.worktree_removed = true;
+    let issue = gone.issue().unwrap();
+    tasks.add(gone);
+    tasks.add(on_issue("2", None, Some(8)));
+    let (why, fx) = tasks.ask_next_run("1");
+    assert_eq!(why.as_deref(), Some("Its worktree was removed"));
+    assert_eq!(fx.len(), 1);
+    assert!(has(&fx, |e| matches!(
+        e,
+        Effect::Signal(Signal::IssueAskedAgain { issue: told }) if *told == issue
+    )));
+    let (why, fx) = tasks.ask_next_run("2");
+    assert_eq!((why, fx.len()), (None, 0));
 }

@@ -183,7 +183,7 @@ minor bump may break any of them.
   An issue opened again can be queued from Done, and its work starts afresh.
 - A start that fails no longer costs an issue what was delivered before it: its pull request stays at
   hand beside why the start failed, and goes only once the new work begins. Its merge no longer
-  closes the issue from the moment new work is asked for.
+  closes the issue from the moment new work is asked for, even when the asking is refused.
 - An issue file that carried more states reads rightly: open or closed as it was, and accepted only
   if it was *Ready*. An older build reads the file rightly too and, when it writes, forgets what was
   delivered.
