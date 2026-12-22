@@ -790,3 +790,97 @@ fn a_view_kept_from_an_earlier_frame_takes_a_drag(cx: &mut TestAppContext) {
         picked_in(cx)
     );
 }
+
+/// A panel holding kept Markdown and watching nothing, as a Workbench panel
+/// does.
+struct Unwatched(Entity<Prose>);
+
+impl Render for Unwatched {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let read = self.0.read(cx);
+        div()
+            .debug_selector(|| "unwatched".into())
+            .child(View::new(read.doc.clone(), read.error.clone()).participant(&self.0, cx))
+    }
+}
+
+struct HoldingUnwatched(Entity<Unwatched>);
+
+impl Render for HoldingUnwatched {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w(px(360.))
+            .h(px(200.))
+            .child(gpui::AnyView::from(self.0.clone()).cached(gpui::StyleRefinement::default()))
+    }
+}
+
+/// A drag in a cached panel draws the panel again at each move, not only
+/// once the button is let go.
+#[gpui::test]
+fn a_drag_draws_a_cached_panel_as_it_moves(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let window = crate::add_root_window(cx, |_, cx| {
+        let prose = cx.new(|cx| Prose::new("kept words here\n", cx));
+        let held = cx.new(|_| Unwatched(prose));
+        cx.new(|_| HoldingUnwatched(held))
+    });
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
+    cx.run_until_parked();
+    let view = cx.debug_bounds("unwatched").expect("drawn");
+    cx.simulate_mouse_down(
+        on_first_line(view, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    let mut lengths = Vec::new();
+    for x in [30., 60., 90.] {
+        cx.simulate_mouse_move(
+            on_first_line(view, px(x)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        cx.run_until_parked();
+        lengths.push(picked_in(cx).trim().len());
+    }
+    assert!(
+        lengths[0] > 0 && lengths.windows(2).all(|pair| pair[0] < pair[1]),
+        "{lengths:?}"
+    );
+}
+
+/// A drag that ran past a list's edge, scrolling it, then came back copies
+/// only the rows between its ends: none of those it passed and left.
+#[gpui::test]
+fn a_drag_come_back_copies_only_what_it_covers(cx: &mut TestAppContext) {
+    let (cx, list) = listed(80, cx);
+    let row = cx.debug_bounds("row-0").expect("drawn");
+    cx.simulate_mouse_down(
+        on_first_line(row, px(1.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    let below = point(row.left() + px(40.), row.top() + LIST_BOX + px(100.));
+    cx.simulate_mouse_move(below, MouseButton::Left, Modifiers::none());
+    for _ in 0..40 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    assert!(list.logical_scroll_top().item_ix > 20, "scrolled away");
+    let inside = point(row.left() + px(200.), row.top() + LIST_BOX / 2.);
+    cx.simulate_mouse_move(inside, MouseButton::Left, Modifiers::none());
+    cx.simulate_event(ScrollWheelEvent {
+        position: inside,
+        delta: ScrollDelta::Pixels(point(px(0.), px(100_000.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    cx.simulate_mouse_up(inside, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    let picked = picked_in(cx);
+    let rows = picked.lines().filter(|line| !line.is_empty()).count();
+    let shown = (LIST_BOX / row.size.height).ceil() as usize;
+    assert!(picked.starts_with("row0 words"), "{picked:?}");
+    assert!((2..=shown).contains(&rows), "{rows} rows: {picked:?}");
+}
