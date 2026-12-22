@@ -6,15 +6,15 @@
 
 use super::IssuesView;
 use super::detail::Doing;
-use super::work::PrRead;
+use crate::IssuesEvent;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
     div,
 };
+use onehand_core::issues::LocalIssue;
 use onehand_core::issues::drive::Change;
-use onehand_core::issues::{ClosedAs, LocalIssue, OpenAs, State};
-use onehand_core::task::work::{Act, Around, Next, PrSeen, next_action};
+use onehand_core::task::work::{Act, Next};
 use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -29,22 +29,6 @@ use std::path::Path;
 /// with what is done to the issue itself. One, because the actions share the
 /// title's row.
 const SHOWN: usize = 1;
-
-/// What to offer about `issue`, as core decides it from the task in hand and
-/// what was read of its pull request.
-pub(super) fn next_for(issue: &LocalIssue, doing: &Doing) -> Next {
-    next_action(
-        doing.work.in_hand.as_ref().map(|worked| &worked.work),
-        Around {
-            open: issue.open(),
-            in_review: issue.state() == State::Open(OpenAs::InReview),
-            pr: doing.pr.as_ref().map_or(PrSeen::Unread, PrRead::seen),
-            held: doing.held,
-            now: onehand_core::issues::now(),
-            changed: (doing.work).changed_since_started(issue.held(), issue.title(), issue.body()),
-        },
-    )
-}
 
 impl IssuesView {
     /// *Add to board* for issue `number` of `root`: none while its project
@@ -77,7 +61,7 @@ impl IssuesView {
         (self.files.get(root))
             .and_then(|kept| (self.board_of)(&kept.file, cx))
             .is_some_and(|board| board.may_start.contains(&issue.number()))
-            && issue.accepted_once_free()
+            && issue.accepted_once_let_go()
     }
 
     /// *Queue* for `issue` of `root`: none while its project has no board, it
@@ -128,10 +112,10 @@ pub(super) fn actions(
     root: &Path,
     issue: &LocalIssue,
     doing: &Doing,
-    next: &Next,
     publish_to: Option<&'static str>,
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
+    let next = &doing.next;
     let number = issue.number();
     // No forge call gives a branch's address, so *Open branch* has nothing to
     // open; *Show task* stands beside it.
@@ -141,14 +125,22 @@ pub(super) fn actions(
         .chain(next.secondary.clone())
         .filter(|act| *act != Act::OpenBranch)
         .collect();
-    // *Queue*, while offered, takes the one button: the rest go to ⋯.
-    let queue = doing.queue == Some(Ok(()));
+    // *Queue*, while offered, takes the one button where the work asks for
+    // nothing else: the rest go to ⋯.
+    let asks = next.primary.is_some_and(|act| act != Act::OpenBranch);
+    let queue = doing.queue == Some(Ok(())) && !asks;
     // *Edit*, *Hand on* and *Finish work* live in ⋯, never in a button of
-    // their own.
+    // their own; so do closing and reopening, until the work asks for it.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
-        .filter(|act| !matches!(act, Act::Edit | Act::HandOn | Act::FinishWork))
+        .filter(|act| {
+            next.primary == Some(*act)
+                || !matches!(
+                    act,
+                    Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue
+                )
+        })
         .take(if queue { 0 } else { SHOWN })
         .collect();
     let seen = (issue.title().to_string(), issue.body().to_string());
@@ -176,20 +168,22 @@ pub(super) fn actions(
                     .quiet(cx),
             )
         })
-        .child(more_menu(root, issue, doing, next, rest, publish_to, cx))
+        .child(more_menu(root, issue, doing, rest, queue, publish_to, cx))
         .into_any_element()
 }
 
 fn tooltip(act: Act) -> Option<&'static str> {
     match act {
-        Act::OpenWorkingSession => Some("Show the session holding this issue"),
+        Act::OpenWorkingSession => Some("Show the session on this issue"),
         Act::ResumeSession => Some("Open its conversation again"),
         Act::WorkOnIssue => Some("Start a session on it from the project's page"),
         Act::StartTask => Some("Start a task on this issue with a workflow you pick"),
         Act::RetryWithText => Some(
             "It changed since its task started: run the task again from its first step on the text it reads now",
         ),
-        Act::Edit | Act::HandOn | Act::FinishWork => None,
+        Act::ShowOnBoard => Some("Show the project's board"),
+        Act::StartOnBoard => Some("Start it in its column of the board"),
+        Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue => None,
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -200,7 +194,6 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::Retry
         | Act::RetryCurrent
         | Act::RemoveWorktree
-        | Act::MarkDone
         | Act::OpenPullRequest
         | Act::OpenBranch
         | Act::Refresh => None,
@@ -256,7 +249,8 @@ impl Pressed {
                 .or_else(|| {
                     let kept = doing.work.in_hand.as_ref()?.kept.as_ref()?;
                     Some(kept.url.clone())
-                }),
+                })
+                .or_else(|| doing.pull.clone()),
         }
     }
 
@@ -300,9 +294,17 @@ impl Pressed {
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
-            // As the state picker marks it: whether its holder is at work is
-            // read at the press.
-            Act::MarkDone => view.set_state(number, State::Closed(ClosedAs::Done), self.holder, cx),
+            Act::CloseIssue => view.set_open(number, false, self.holder, cx),
+            Act::ReopenIssue => view.set_open(number, true, self.holder, cx),
+            Act::ShowOnBoard => view.tell_later(window, cx, |root| IssuesEvent::ShowBoard {
+                root: root.to_path_buf(),
+            }),
+            Act::StartOnBoard => {
+                view.tell_later(window, cx, move |root| IssuesEvent::StartOnBoard {
+                    root: root.to_path_buf(),
+                    number,
+                })
+            }
             Act::OpenSession
             | Act::AnswerInSession
             | Act::Review
@@ -348,7 +350,9 @@ pub(super) enum MoreRow {
     AddToBoard,
     /// *Add to Backlog*, refused for the reason given.
     BoardRefused(String),
-    /// *Queue*, refused for the reason given; offered, it has a button.
+    /// *Queue*, offered while another act has the one button.
+    Queue,
+    /// *Queue*, refused for the reason given.
     QueueRefused(String),
     /// *Publish to* the forge named.
     Publish(&'static str),
@@ -366,13 +370,15 @@ impl MoreRow {
         Some(match self {
             // A menu row has no tooltip, and *Finish work*'s words alone would
             // not say the issue is let go.
-            MoreRow::Act(Act::FinishWork) => "Finish work: mark it In review and free it".into(),
+            MoreRow::Act(Act::FinishWork) => {
+                "Finish work: keep its result and free the issue".into()
+            }
             MoreRow::Act(Act::HandOn) if board_starts => {
                 "Hand on: the board may start it next".into()
             }
             MoreRow::Act(act) | MoreRow::Refused(act, _) => act.label().into(),
             MoreRow::AddToBoard | MoreRow::BoardRefused(_) => "Add to Backlog".into(),
-            MoreRow::QueueRefused(_) => "Queue".into(),
+            MoreRow::Queue | MoreRow::QueueRefused(_) => "Queue".into(),
             MoreRow::Publish(forge) => {
                 format!("Publish to {forge}: open it there and keep the two in step")
             }
@@ -384,10 +390,10 @@ impl MoreRow {
     }
 }
 
-/// What the ⋯ menu holds: the acts that got no button, *Queue* while it
-/// refuses and *Add to Backlog* while the project has a board, publishing, the way to the Issues page from the
-/// tab, then where the issue lives on its forge, parted from what is above
-/// it. Its state is the state picker's to change, never this menu's.
+/// What the ⋯ menu holds: the acts that got no button, *Queue* while it has
+/// none (`queue`) and *Add to Backlog* while the project has a board,
+/// publishing, the way to the Issues page from the tab, then where the issue
+/// lives on its forge, parted from what is above it.
 pub(super) fn more_rows(
     overflow: &[Act],
     next: &Next,
@@ -403,8 +409,10 @@ pub(super) fn more_rows(
             None => MoreRow::Act(act),
         })
         .collect();
-    if let Some(Err(why)) = queue {
-        rows.push(MoreRow::QueueRefused(why.clone()));
+    match queue {
+        Some(Ok(())) => rows.push(MoreRow::Queue),
+        Some(Err(why)) => rows.push(MoreRow::QueueRefused(why.clone())),
+        None => {}
     }
     match board {
         Some(Ok(())) => rows.push(MoreRow::AddToBoard),
@@ -430,8 +438,8 @@ fn more_menu(
     root: &Path,
     issue: &LocalIssue,
     doing: &Doing,
-    next: &Next,
     overflow: Vec<Act>,
+    queue_has_button: bool,
     publish_to: Option<&'static str>,
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
@@ -442,13 +450,14 @@ fn more_menu(
     // The tab leads to the page, where there is room to read the issue.
     let rows = more_rows(
         &overflow,
-        next,
-        doing.queue.as_ref(),
+        &doing.next,
+        (doing.queue.as_ref()).filter(|_| !queue_has_button),
         doing.board.as_ref(),
         publish_to,
         !doing.page,
         forge.as_deref(),
     );
+    let seen = (issue.title().to_string(), issue.body().to_string());
     let pressed: Vec<(Act, Pressed)> = overflow
         .into_iter()
         .map(|act| (act, Pressed::of(act, number, doing)))
@@ -482,6 +491,13 @@ fn more_menu(
                     MoreRow::AddToBoard => {
                         menu.item(menu_item(said).on_click(move |_, window, cx: &mut App| {
                             view.update(cx, |view, cx| view.add_to_board(number, window, cx))
+                        }))
+                    }
+                    MoreRow::Queue => {
+                        let seen = seen.clone();
+                        menu.item(menu_item(said).on_click(move |_, window, cx: &mut App| {
+                            let seen = seen.clone();
+                            view.update(cx, |view, cx| view.queue(number, seen, false, window, cx))
                         }))
                     }
                     MoreRow::BoardRefused(why) | MoreRow::QueueRefused(why) => {

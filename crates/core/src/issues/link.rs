@@ -7,8 +7,9 @@
 //! dismissal gives back, and what a cut-off write left owed at boot. The
 //! issues file learns nothing of tasks beyond the ids in the change.
 
-use super::drive::Change;
-use super::{Holder, Issues, PullRef, RunEnd};
+use super::drive::{Change, Opened};
+use super::hold::done_note;
+use super::{Holder, Issues, LocalIssue, PullRef, RunEnd};
 use crate::chat::Chat;
 use crate::task::Task;
 use crate::workflow::{Outcome, PrOpened, Stop};
@@ -83,6 +84,16 @@ pub fn take_for(task: &str, run: &str) -> Holder {
     }
 }
 
+/// What run `run` of task `task`, on issue `number`, owes it once it went to
+/// work: a start that never gets there owes nothing, so it costs the issue
+/// no result.
+pub fn owed_by_beginning(number: u64, task: &str, run: &str) -> Change {
+    Change::Began {
+        number,
+        by: take_for(task, run),
+    }
+}
+
 /// The report run `run` of task `task`, which `finishes` its issue or not,
 /// owes issue `number` for ending as `outcome`, in the conversation
 /// `session` when a person took it over, having opened `pull`, if it did.
@@ -111,10 +122,7 @@ pub fn owed_by_end(
         task: task.to_string(),
         run: run.to_string(),
         ended,
-        pull: pull.map(|pull| PullRef {
-            number: pull.number,
-            url: pull.url.clone(),
-        }),
+        pull: pull.map(pull_ref),
     }
 }
 
@@ -140,11 +148,42 @@ pub fn let_go(number: u64, task: &str) -> Change {
     }
 }
 
-/// What `task` may still hold its issue as while at rest: its last run, or
-/// nothing while it is `working`, whose hold is not to be let go for it.
-pub fn at_rest(task: &Task, working: bool) -> Option<Holder> {
-    let run = task.runs.last().filter(|_| !working)?;
-    Some(take_for(&task.id, &run.id))
+/// A person asked for issue `number` to be worked again, whatever comes of
+/// it: what was delivered stands, and its merge no longer closes the issue.
+pub fn asked_again(number: u64) -> Change {
+    Change::KeepOpen { number }
+}
+
+/// Issue `number`'s board entry entered Done, the project's connector being
+/// the one named `forge`, if any: `entry` is the task its entry named, and
+/// whether that is at work, whose hold is then not to be let go for it. The
+/// pull request of an earlier run is not named: after a reopen it is the one
+/// merged already.
+pub fn entered_done(number: u64, forge: Option<String>, entry: Option<(&Task, bool)>) -> Change {
+    let task = entry.filter(|(_, at_work)| !at_work).map(|(task, _)| task);
+    let last = task.and_then(|task| Some((task, task.runs.last()?)));
+    Change::BoardDone {
+        number,
+        forge,
+        by: last.map(|(task, run)| take_for(&task.id, &run.id)),
+        opened: match last {
+            Some((task, run)) => match &run.pull_request {
+                Some(pull) => Opened::Named(pull_ref(pull)),
+                None if task.pull_request_unread() => Opened::Unread,
+                None if task.opened_pull_request() => Opened::Earlier,
+                None => Opened::None,
+            },
+            None => Opened::None,
+        },
+    }
+}
+
+/// The pull request a run opened, as an issue names it.
+fn pull_ref(pull: &PrOpened) -> PullRef {
+    PullRef {
+        number: pull.number,
+        url: pull.url.clone(),
+    }
 }
 
 /// Issue `number`'s hold given back by the session start `start`: it lets go
@@ -167,10 +206,14 @@ fn give_back_start(number: u64, start: &str) -> Change {
 /// let go. A hold taken at or after `booted`, the second the boot began, is
 /// a start's racing it, its task perhaps not kept yet or its session
 /// starting: never given back here.
+///
+/// A free issue an older build left without the result of its last work is
+/// owed that too, once ([`recalled`]).
 pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change> {
     let mut owed = Vec::new();
     for issue in &issues.issues {
         let Some(hold) = issue.held() else {
+            owed.extend(recalled(issue, kept));
             continue;
         };
         let (task, run) = match &hold.by {
@@ -204,7 +247,7 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         if let Some(outcome) = last.outcome.as_ref().filter(|_| lets_go) {
             let session = last.session.clone();
             let pull = last.pull_request.as_ref();
-            let finishes = held_by.finishes;
+            let finishes = held_by.closes_its_issue();
             owed.push(owed_by_end(
                 issue.number,
                 task,
@@ -217,6 +260,24 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
         }
     }
     owed
+}
+
+/// The result `issue` stands on with none kept, as an older build left one in
+/// review: that of the task among `kept` whose last run ended done, when that
+/// end, its pull request included, is the last thing the issue's history says.
+/// Anything said since, or a task or run gone, leaves the issue as it is.
+fn recalled(issue: &LocalIssue, kept: &[&Task]) -> Option<Change> {
+    kept.iter().find_map(|task| {
+        let run = (task.runs.last()).filter(|run| run.outcome == Some(Outcome::Done))?;
+        let pull = run.pull_request.as_ref().map(pull_ref);
+        let said = done_note((&task.id, &run.id), pull.as_ref());
+        issue.recalls(&said).then(|| Change::Recall {
+            number: issue.number,
+            task: task.id.clone(),
+            run: run.id.clone(),
+            pull,
+        })
+    })
 }
 
 #[cfg(test)]

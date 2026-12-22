@@ -124,14 +124,7 @@ pub(super) fn ended(mut task: Task, outcome: Outcome, why: Option<&str>) -> Task
 }
 
 fn open() -> Around<'static> {
-    Around {
-        open: true,
-        in_review: false,
-        held: Held::Free,
-        pr: PrSeen::Unread,
-        now: 1_000,
-        changed: false,
-    }
+    Around::alone(PrSeen::Unread, 1_000)
 }
 
 fn closed() -> Around<'static> {
@@ -157,14 +150,19 @@ fn next_of(task: &Task, working: Option<Working>, around: Around<'_>) -> Next {
     next_action(Some(&Work::of(task, working, None)), around)
 }
 
+/// What `next` offers, but for its last: closing the issue, or opening it
+/// again, which is always there and has a test of its own.
 fn acts(next: &Next) -> (Option<Act>, Vec<Act>) {
-    (next.primary, next.secondary.clone())
+    let mut others = next.secondary.clone();
+    if matches!(others.last(), Some(Act::CloseIssue | Act::ReopenIssue)) {
+        others.pop();
+    }
+    (next.primary, others)
 }
 
 #[test]
 fn a_closed_issue_with_no_run_offers_no_start() {
     let next = next_action(None, closed());
-    // The state badge is the way back to open; the next action offers none.
     assert_eq!(acts(&next), (None, vec![Act::Edit]));
 }
 
@@ -404,18 +402,18 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
             ..open()
         },
     );
-    assert_eq!(next.said.as_deref(), Some("Review it on GitHub"));
+    assert_eq!(next.said.as_deref(), Some("Review #7 on GitHub, a draft"));
     assert_eq!(
         acts(&next),
         (
             Some(Act::OpenPullRequest),
-            vec![Act::WorkOnIssue, Act::StartTask, Act::Edit]
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
         )
     );
 }
 
 #[test]
-fn a_merged_pull_request_leaves_the_issue_to_say_whether_anything_is_left() {
+fn a_merged_pull_request_offers_closing_the_issue() {
     let task = ended(
         at(task("1", forge_flow(), Some("GitHub")), 6, 900),
         Outcome::Done,
@@ -430,10 +428,13 @@ fn a_merged_pull_request_leaves_the_issue_to_say_whether_anything_is_left() {
             ..open()
         },
     );
-    assert_eq!(next.said, None);
+    assert_eq!(next.said.as_deref(), Some("#7 merged"));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
+        (
+            Some(Act::CloseIssue),
+            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
+        )
     );
 }
 
@@ -452,9 +453,10 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     assert_eq!(
         acts(&next),
         (
-            None,
+            Some(Act::CloseIssue),
             vec![
                 Act::RemoveWorktree,
+                Act::ShowTask,
                 Act::WorkOnIssue,
                 Act::StartTask,
                 Act::Edit
@@ -476,26 +478,33 @@ fn a_merged_worktree_run_offers_removing_its_worktree() {
     assert!(!Work::of(&task, None, None).removal_offered(None));
 }
 
+/// However the holding task's run ended, its pull request merged: closing
+/// comes first, its own way out after it; never while a run is active.
 #[test]
-fn an_issue_in_review_whose_pull_request_merged_offers_mark_done() {
-    let task = ended(
-        at(task("1", forge_flow(), Some("GitHub")), 6, 900),
-        Outcome::Done,
-        None,
-    );
+fn a_held_issue_whose_pull_request_merged_offers_closing_after_any_end() {
     let merged = pr(PrState::Merged, false);
-    let in_review = |pr| Around {
-        in_review: true,
+    let at_rest = |pr| Around {
         held: Held::Task { at_work: false },
         pr,
         ..open()
     };
-    let next = next_of(&task, None, in_review(PrSeen::Read(Some(&merged))));
-    assert_eq!(next.primary, Some(Act::MarkDone));
-    assert_eq!(Act::MarkDone.label(), "Mark done");
-
-    // Not while the pull request is open, closed unmerged, unread or failed
-    // to read.
+    let failed = ended(
+        at(task("1", forge_flow(), Some("GitHub")), 6, 900),
+        Outcome::Failed("checks failed".into()),
+        None,
+    );
+    let next = next_of(&failed, None, at_rest(PrSeen::Read(Some(&merged))));
+    assert_eq!(next.primary, Some(Act::CloseIssue));
+    assert_eq!(next.secondary.first(), Some(&Act::Retry));
+    assert!(!next.secondary.contains(&Act::CloseIssue), "said once");
+    let stopped = ended(
+        at(task("2", forge_flow(), Some("GitHub")), 6, 900),
+        Outcome::Stopped(Stop::ByPerson),
+        None,
+    );
+    let next = next_of(&stopped, None, at_rest(PrSeen::Read(Some(&merged))));
+    assert_eq!(next.primary, Some(Act::CloseIssue));
+    // Not while the pull request is anything but merged.
     let open_pr = pr(PrState::Open, false);
     let shut = pr(PrState::Closed, false);
     for seen in [
@@ -505,84 +514,32 @@ fn an_issue_in_review_whose_pull_request_merged_offers_mark_done() {
         PrSeen::Unread,
         PrSeen::Failed("gh: no network"),
     ] {
-        let next = next_of(&task, None, in_review(seen));
-        assert_ne!(next.primary, Some(Act::MarkDone), "offered for {seen:?}");
-        assert!(!next.secondary.contains(&Act::MarkDone));
+        let next = next_of(&failed, None, at_rest(seen));
+        assert_eq!(next.primary, Some(Act::Retry), "{seen:?}");
     }
-    // Nor for an issue in any other state, its pull request merged.
-    let elsewhere = Around {
-        in_review: false,
-        ..in_review(PrSeen::Read(Some(&merged)))
-    };
-    let next = next_of(&task, None, elsewhere);
-    assert_eq!(next.primary, None);
-    assert!(!next.secondary.contains(&Act::MarkDone));
-}
-
-#[test]
-fn an_issue_in_review_whose_pull_request_merged_offers_mark_done_after_any_end() {
-    let merged = pr(PrState::Merged, false);
-    let in_review = Around {
-        in_review: true,
-        held: Held::Task { at_work: false },
-        pr: PrSeen::Read(Some(&merged)),
-        ..open()
-    };
-    let opened = |task: Task| {
-        let mut task = task;
-        task.runs.last_mut().unwrap().pull_request = Some(crate::workflow::PrOpened {
-            number: 1,
-            url: "https://forge/pr/1".into(),
-        });
-        task
-    };
-    // Failed after opening it: Retry steps aside.
-    let failed = ended(
-        opened(at(task("1", forge_flow(), Some("GitHub")), 6, 900)),
-        Outcome::Failed("checks failed".into()),
-        None,
-    );
-    let next = next_of(&failed, None, in_review);
-    assert_eq!(next.primary, Some(Act::MarkDone));
-    assert_eq!(next.secondary.first(), Some(&Act::Retry));
-    // Stopped by a person, with no primary of its own.
-    let stopped = ended(
-        opened(at(task("2", forge_flow(), Some("GitHub")), 6, 900)),
-        Outcome::Stopped(Stop::ByPerson),
-        None,
-    );
-    assert_eq!(
-        next_of(&stopped, None, in_review).primary,
-        Some(Act::MarkDone)
-    );
-    // Never while a run is active.
     let running = at(task("3", forge_flow(), Some("GitHub")), 6, 900);
-    let next = next_of(&running, Some(Working::Running), in_review);
-    assert_ne!(next.primary, Some(Act::MarkDone));
-    assert!(!next.secondary.contains(&Act::MarkDone));
+    let working = Around {
+        held: Held::Task { at_work: true },
+        ..at_rest(PrSeen::Read(Some(&merged)))
+    };
+    let next = next_of(&running, Some(Working::Running), working);
+    assert_ne!(next.primary, Some(Act::CloseIssue));
 }
 
 #[test]
-fn a_pull_request_closed_unmerged_is_reopened_not_the_issue() {
+fn a_pull_request_closed_unmerged_is_opened_and_closes_nothing() {
     let task = ended(
         at(task("1", forge_flow(), Some("GitHub")), 6, 900),
         Outcome::Done,
         None,
     );
     let shut = pr(PrState::Closed, false);
-    let next = next_of(
-        &task,
-        None,
-        Around {
-            pr: PrSeen::Read(Some(&shut)),
-            ..open()
-        },
-    );
-    assert!(next
-        .said
-        .clone()
-        .unwrap()
-        .contains("reopen the pull request, not the issue"));
+    let around = Around {
+        pr: PrSeen::Read(Some(&shut)),
+        ..open()
+    };
+    let next = next_of(&task, None, around);
+    assert_eq!(next.said.as_deref(), Some("#7 was closed without merging"));
     assert_eq!(
         acts(&next),
         (
@@ -609,7 +566,7 @@ fn a_workflow_with_no_pull_request_step_ends_on_its_branch() {
             ..open()
         },
     );
-    assert_eq!(next.said.as_deref(), Some("The branch is the result"));
+    assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
     assert_eq!(
         acts(&next),
         (
@@ -627,11 +584,7 @@ fn a_done_run_where_no_forge_serves_is_looked_at_on_its_branch() {
         None,
     );
     let next = next_of(&task, None, open());
-    assert!(next
-        .said
-        .clone()
-        .unwrap()
-        .contains("close the issue when satisfied"));
+    assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
     assert_eq!(
         acts(&next),
         (
@@ -720,10 +673,7 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
         (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
     );
     let next = next_of(&merged_task, None, merged_around);
-    assert_eq!(
-        acts(&next),
-        (None, vec![Act::WorkOnIssue, Act::StartTask, Act::Edit])
-    );
+    assert!(next.secondary.contains(&Act::WorkOnIssue));
     // Never a second agent beside a task at work.
     let running = at(task("3", forge_flow(), None), 2, 900);
     let next = next_of(&running, Some(Working::Running), open());
@@ -731,40 +681,42 @@ fn an_issue_whose_task_is_over_still_offers_a_session_on_it() {
 }
 
 #[test]
-fn an_ended_task_on_a_closed_issue_mutes() {
-    let task = ended(
-        at(task("1", forge_flow(), None), 3, 900),
+fn an_ended_task_on_a_closed_issue_says_nothing() {
+    for outcome in [
         Outcome::Exhausted {
             step: "verify".into(),
         },
-        None,
-    );
-    let next = next_of(&task, None, closed());
-    assert!(next.muted && !next.still_active);
-    assert_eq!(
-        acts(&next),
-        (None, vec![Act::ShowTask, Act::WorkOnIssue, Act::Edit])
-    );
-    // Done where no forge serves: the issue is closed already, so closing it
-    // is no longer asked.
-    let done = ended(
-        at(self::task("2", forge_flow(), None), 6, 900),
         Outcome::Done,
-        None,
-    );
-    let next = next_of(&done, None, closed());
-    assert_eq!(next.said.as_deref(), Some("Look at the branch"));
+    ] {
+        let task = ended(at(task("1", forge_flow(), None), 3, 900), outcome, None);
+        let next = next_of(&task, None, closed());
+        assert_eq!((next.said.as_deref(), next.mark), (None, None));
+        assert_eq!(acts(&next), (None, vec![Act::ShowTask, Act::Edit]));
+    }
 }
 
 #[test]
 fn an_active_task_on_a_closed_issue_keeps_its_controls() {
     let task = at(task("1", forge_flow(), None), 2, 900);
     let next = next_of(&task, Some(Working::Waiting), closed());
-    assert!(next.still_active && !next.muted);
+    assert_eq!(next.said.as_deref(), Some("Closed, its work still runs"));
+    assert_eq!(next.mark, Some(Mark::NeedsPerson));
     assert_eq!(
         acts(&next),
         (Some(Act::AnswerInSession), vec![Act::Stop, Act::Edit])
     );
+    // Its forge has it closed: said, for its work and for a session's.
+    let there = Around {
+        closed_on: Some("GitHub"),
+        ..closed()
+    };
+    let said = Some("Closed on GitHub, its work still runs".to_string());
+    assert_eq!(next_of(&task, Some(Working::Waiting), there).said, said);
+    let by_session = Around {
+        held: Held::Session(Some(Standing::Working)),
+        ..there
+    };
+    assert_eq!(next_action(None, by_session).said, said);
 }
 
 #[test]
@@ -801,12 +753,11 @@ fn a_done_run_with_no_branch_is_never_left_reading_a_pull_request() {
     work.branch = None;
     assert!(!work.has_pull_request());
     let next = next_action(Some(&work), open());
-    assert_eq!(next.said.as_deref(), Some("The branch is the result"));
+    assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
 }
 
 /// Before the forge is read, a pull request the run recorded is said as
-/// opened, never as open, and offered to open; with none recorded, it is
-/// being read.
+/// opened, never as open, and offered to open.
 #[test]
 fn a_recorded_pull_request_is_said_opened_until_it_is_read() {
     let done = ended(
@@ -820,8 +771,25 @@ fn a_recorded_pull_request_is_said_opened_until_it_is_read() {
     let mut unrecorded = done.clone();
     unrecorded.runs[0].pull_request = None;
     let next = next_action(Some(&Work::of(&unrecorded, None, None)), open());
-    assert_eq!(next.said.as_deref(), Some("Reading the pull request…"));
+    assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
+    assert_eq!(next.primary, Some(Act::OpenBranch));
+    // Its step ended with the forge having opened one nobody read back.
+    unrecorded.runs[0].visits.push(Visit {
+        why: Some(crate::workflow::FORGE_DONE.into()),
+        ..at(task("2", forge_flow(), None), 5, 900).runs[0].visits[0].clone()
+    });
+    let next = next_action(Some(&Work::of(&unrecorded, None, None)), open());
+    assert_eq!(
+        next.said.as_deref(),
+        Some("Pull request opened, not read yet")
+    );
     assert_eq!(next.primary, None);
+    // Nor does its success close the issue while nobody read which one.
+    unrecorded.finishes = true;
+    assert!(!unrecorded.closes_its_issue());
+    let mut recorded = done;
+    recorded.finishes = true;
+    assert!(recorded.closes_its_issue());
 }
 
 /// A task whose run, driven by the engine, answered its plan and waits for
@@ -1217,12 +1185,12 @@ fn a_way_out_is_shown_for_an_ended_task_and_a_done_one_with_a_pull_request() {
     assert_eq!(reading.said.as_deref(), Some("Pull request #1 opened"));
     let open_pr = pr(PrState::Open, false);
     let open = way_out(&work, PrSeen::Read(Some(&open_pr)), 1_000).unwrap();
-    assert_eq!(open.said.as_deref(), Some("Review it on GitHub"));
+    assert_eq!(open.said.as_deref(), Some("Review #7 on GitHub"));
     assert_eq!((open.acts, open.primary), (Vec::new(), None));
-    // Merged, nothing left to say: still shown, for its pull request's line.
     let merged_pr = pr(PrState::Merged, false);
     let merged = way_out(&work, PrSeen::Read(Some(&merged_pr)), 1_000).unwrap();
-    assert_eq!(merged.said, None);
+    assert_eq!(merged.said.as_deref(), Some("#7 merged"));
+    assert_eq!((merged.acts, merged.primary), (Vec::new(), None));
     let failed_read = way_out(&work, PrSeen::Failed("gh: no network"), 1_000).unwrap();
     assert_eq!(failed_read.acts, [Act::Refresh]);
     assert_eq!(failed_read.primary, Some(Act::Refresh));
@@ -1272,7 +1240,15 @@ fn a_held_issue_offers_hand_on_and_no_second_start() {
         None,
     );
     let next = next_of(&stopped, None, held(Held::Task { at_work: false }));
-    assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
+    assert_eq!(
+        acts(&next),
+        (
+            None,
+            vec![Act::Retry, Act::ShowTask, Act::HandOn, Act::Edit]
+        )
+    );
+    assert_eq!(next.said.as_deref(), Some("You stopped it at Implement"));
+    assert_eq!(next.mark, None, "the person did it");
     assert_eq!(next.refused(Act::HandOn), None);
 }
 
@@ -1294,7 +1270,16 @@ fn a_changed_issue_offers_retry_with_current_text_once_its_task_rests() {
     let next = next_of(&stopped, None, changed(Held::Task { at_work: false }));
     assert_eq!(
         acts(&next),
-        (None, vec![Act::RetryWithText, Act::HandOn, Act::Edit])
+        (
+            None,
+            vec![
+                Act::RetryWithText,
+                Act::Retry,
+                Act::ShowTask,
+                Act::HandOn,
+                Act::Edit
+            ]
+        )
     );
     let same = Around {
         changed: false,
@@ -1302,7 +1287,7 @@ fn a_changed_issue_offers_retry_with_current_text_once_its_task_rests() {
     };
     assert_eq!(
         acts(&next_of(&stopped, None, same)).1,
-        [Act::HandOn, Act::Edit]
+        [Act::Retry, Act::ShowTask, Act::HandOn, Act::Edit]
     );
     let running = at(task("1", forge_flow(), None), 2, 900);
     let busy = next_of(
@@ -1393,4 +1378,222 @@ fn a_sessions_hold_offers_what_its_standing_allows() {
     assert_eq!(next.said.as_deref(), Some("A session holds it"));
     assert_eq!(acts(&next), (None, vec![Act::HandOn, Act::Edit]));
     assert_eq!(next.refused(Act::HandOn), None, "never stuck");
+}
+
+/// Closing and opening again are always offered, last, and refuse while what
+/// holds the issue is at work, as *Hand on* does.
+#[test]
+fn closing_or_reopening_is_offered_last_and_refused_while_work_goes_on() {
+    for (around, act) in [(open(), Act::CloseIssue), (closed(), Act::ReopenIssue)] {
+        let next = next_action(None, around);
+        assert_eq!(next.secondary.last(), Some(&act));
+        assert_eq!(next.refused(act), None);
+    }
+    for around in [
+        held(Held::Task { at_work: true }),
+        held(Held::Session(Some(Standing::Waiting))),
+        held(Held::Session(Some(Standing::Starting))),
+    ] {
+        let next = next_action(None, around);
+        assert!(next.refused(Act::CloseIssue).is_some(), "{around:?}");
+        assert_eq!(next.refused(Act::CloseIssue), next.refused(Act::HandOn));
+    }
+    for around in [
+        held(Held::Task { at_work: false }),
+        held(Held::Session(Some(Standing::Stopped))),
+    ] {
+        assert_eq!(next_action(None, around).refused(Act::CloseIssue), None);
+    }
+}
+
+/// What an issue free of work says of its board: a start that is coming, one
+/// a person is to press, one that cannot be, and one nobody accepted.
+#[test]
+fn a_free_issue_says_what_its_board_waits_for() {
+    use WorkFilter as F;
+    for (line, said, primary, at, needs_you) in [
+        (
+            Line::WaitingForTeam,
+            Some("Waiting for a team place"),
+            Some(Act::ShowOnBoard),
+            F::WaitingToStart,
+            false,
+        ),
+        (
+            Line::WaitingForStart,
+            Some("Waiting for Start"),
+            Some(Act::StartOnBoard),
+            F::WaitingToStart,
+            true,
+        ),
+        (
+            Line::DidNotStart,
+            Some("Did not start"),
+            Some(Act::StartOnBoard),
+            F::WaitingToStart,
+            true,
+        ),
+        (
+            Line::CannotStart("No workflow here".into()),
+            Some("No workflow here"),
+            Some(Act::ShowOnBoard),
+            F::WaitingToStart,
+            true,
+        ),
+        (
+            Line::NotAccepted("Queue to run".into()),
+            Some("Not accepted: Queue to run"),
+            None,
+            F::NotQueued,
+            true,
+        ),
+        (
+            Line::WaitingForRoom("Review".into()),
+            Some("Waiting for room in Review"),
+            Some(Act::ShowOnBoard),
+            F::WaitingToStart,
+            false,
+        ),
+        (Line::Since(3), None, None, F::NotQueued, false),
+    ] {
+        let around = Around {
+            board: Some(&line),
+            ..open()
+        };
+        let next = next_action(None, around);
+        assert_eq!(next.said.as_deref(), said, "{line:?}");
+        assert_eq!(next.primary, primary, "{line:?}");
+        assert!(next.passes(at), "{line:?}");
+        assert_eq!(next.passes(F::NeedsYou), needs_you, "{line:?}");
+        // Closed, though still on its board, it waits for nothing there.
+        let around = Around {
+            board: Some(&line),
+            ..closed()
+        };
+        let next = next_action(None, around);
+        assert_eq!((next.said, next.primary), (None, None), "{line:?}");
+    }
+}
+
+/// Work on its way, or that could not start, says its own line and keeps the
+/// pull request delivered before it at hand; queued behind a full column, an
+/// issue waits rather than reads as delivered.
+#[test]
+fn a_start_says_its_own_line_and_keeps_the_earlier_pull_request() {
+    let delivered = Some(Delivered {
+        pull: Some(7),
+        session: None,
+    });
+    for line in [
+        Line::WaitingForTeam,
+        Line::DidNotStart,
+        Line::CannotStart("No workflow here".into()),
+        Line::WaitingForRoom("Work".into()),
+    ] {
+        let around = Around {
+            board: Some(&line),
+            delivered,
+            queued: true,
+            ..open()
+        };
+        let next = next_action(None, around);
+        assert_eq!(next.said, Some(line.words()), "{line:?}");
+        assert!(next.secondary.contains(&Act::OpenPullRequest), "{line:?}");
+    }
+    let end = Outcome::Failed("The agent did not come up".into());
+    let failed = ended(task("1", forge_flow(), Some("GitHub")), end, None);
+    let around = Around {
+        held: Held::Task { at_work: false },
+        delivered,
+        ..open()
+    };
+    let next = next_action(Some(&Work::of(&failed, None, None)), around);
+    assert_eq!(next.said.as_deref(), Some("The agent did not come up"));
+    assert_eq!(next.primary, Some(Act::Retry));
+    assert!(next.secondary.contains(&Act::OpenPullRequest));
+}
+
+/// Every open issue is found under exactly one of the first four filters, and
+/// one that failed needs a person.
+#[test]
+fn every_open_issue_is_in_one_of_the_first_four_filters() {
+    let flow = || at(task("1", forge_flow(), Some("GitHub")), 2, 900);
+    let end = |outcome| ended(flow(), outcome, None);
+    let mut dismissed = end(Outcome::Failed("no".into()));
+    dismissed.dismissed = true;
+    let works = [
+        (flow(), Some(Working::Running)),
+        (flow(), Some(Working::Queued)),
+        (flow(), Some(Working::Waiting)),
+        (flow(), None),
+        (end(Outcome::Failed("no".into())), None),
+        (end(Outcome::Stopped(Stop::ByPerson)), None),
+        (end(Outcome::Stopped(Stop::TimedOut)), None),
+        (end(Outcome::Stopped(Stop::LinkLost)), None),
+        (end(Outcome::Done), None),
+        (dismissed, None),
+    ]
+    .map(|(task, working)| Work::of(&task, working, None));
+    let lines = [
+        Line::Since(1),
+        Line::WaitingForStart,
+        Line::WaitingForTeam,
+        Line::Starting,
+        Line::Task,
+        Line::DoneHere,
+        Line::WaitingForRoom("Review".into()),
+        Line::DidNotStart,
+        Line::CannotStart("no".into()),
+        Line::NotAccepted("no".into()),
+    ];
+    let mut read = Vec::new();
+    for work in &works {
+        let at_work = work.active();
+        read.push(next_action(Some(work), held(Held::Task { at_work })));
+    }
+    for standing in [
+        None,
+        Some(Standing::Starting),
+        Some(Standing::Failed),
+        Some(Standing::Waiting),
+        Some(Standing::Working),
+        Some(Standing::Stopped),
+        Some(Standing::Closed),
+    ] {
+        read.push(next_action(None, held(Held::Session(standing))));
+        for pull in [None, Some(4)] {
+            let around = Around {
+                delivered: Some(Delivered {
+                    pull,
+                    session: standing,
+                }),
+                ..open()
+            };
+            read.push(next_action(None, around));
+        }
+    }
+    for line in &lines {
+        let around = Around {
+            board: Some(line),
+            ..open()
+        };
+        read.push(next_action(None, around));
+        let around = Around {
+            conflicted: true,
+            ..around
+        };
+        let next = next_action(None, around);
+        assert!(
+            next.passes(WorkFilter::NeedsYou),
+            "a conflict is a person's"
+        );
+        read.push(next);
+    }
+    for next in read {
+        let parts = WorkFilter::ALL[..4].iter().filter(|f| next.passes(**f));
+        assert_eq!(parts.count(), 1, "{next:?}");
+        if next.passes(WorkFilter::Failed) {
+            assert!(next.passes(WorkFilter::NeedsYou), "{next:?}");
+        }
+    }
 }

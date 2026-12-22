@@ -47,6 +47,7 @@ fn held(fx: &[Effect]) -> Option<HashSet<String>> {
         | Effect::Resume { .. }
         | Effect::Start { .. }
         | Effect::NextRun { .. }
+        | Effect::KeepOpen { .. }
         | Effect::EnteredDone { .. } => None,
     })
 }

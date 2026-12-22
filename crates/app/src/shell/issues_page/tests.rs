@@ -326,7 +326,7 @@ fn start_task_on_an_issue_opens_its_dialog(cx: &mut TestAppContext) {
 }
 
 /// The work on an issue reads the issue's hold from its file: the task
-/// holding it is in hand, over a newer one.
+/// holding it is in hand, and with no hold and no result none is.
 #[gpui::test]
 fn the_work_on_an_issue_has_its_holder_in_hand(cx: &mut TestAppContext) {
     use crate::holds::tests::{project, until};
@@ -350,14 +350,12 @@ fn the_work_on_an_issue_has_its_holder_in_hand(cx: &mut TestAppContext) {
                 .map(|w| w.task.clone())
         })
     };
-    // With no hold, one of them is in hand; the hold names the other.
-    let newest = in_hand(cx).expect("a task in hand");
-    let holder = if newest == "t1" { "t2" } else { "t1" };
+    assert_eq!(in_hand(cx), None);
     let issues = serde_json::json!({"next": 5, "issues": [{
-        "number": 4, "title": "Ship it", "open_as": "in_progress",
-        "held": {"by": {"kind": "task", "task": holder, "run": "r"}, "since": 1}}]});
+        "number": 4, "title": "Ship it",
+        "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}}]});
     std::fs::write(&file, issues.to_string()).unwrap();
     let _view = cx.update(|_, cx| onehand_issues::testing::OpenView::new(&root, &file, cx));
-    until(cx, |cx| in_hand(cx).as_deref() == Some(holder));
+    until(cx, |cx| in_hand(cx).as_deref() == Some("t1"));
     let _ = std::fs::remove_dir_all(dir);
 }

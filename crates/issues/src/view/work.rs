@@ -41,11 +41,7 @@ impl IssuesView {
             Some(kept) => (self.work_of)(&kept.file, cx),
             None => Default::default(),
         };
-        let work = by_number.remove(&number).unwrap_or(OnIssue {
-            in_hand: None,
-            earlier: Vec::new(),
-            earlier_left_out: 0,
-        });
+        let work = by_number.remove(&number).unwrap_or_default();
         let Some(ask) = work.in_hand.as_ref().and_then(|w| w.pull_request.clone()) else {
             return (work, None);
         };

@@ -1,5 +1,5 @@
 use super::*;
-use onehand_core::issues::{OpenAs, State};
+use onehand_core::task::work::{Next, PrSeen, WorkFilter};
 
 /// GitHub's #6 and #12, both open, and a closed draft, read the way the mode
 /// reads them: from the file.
@@ -38,6 +38,11 @@ fn load(text: &str) -> Issues {
     issues
 }
 
+/// What an issue reads as with no work told of it.
+fn reads(issue: &LocalIssue) -> Next {
+    issue.next(None, &Default::default(), PrSeen::Unread, 0)
+}
+
 fn titles(rows: &[&LocalIssue]) -> Vec<String> {
     rows.iter().map(|issue| issue.title().to_string()).collect()
 }
@@ -48,7 +53,7 @@ fn a_hash_query_narrows_by_reference_and_names_the_exact_one() {
     let by = |query| Narrowing {
         query,
         label: None,
-        state: None,
+        work: None,
     };
     let (rows, open, closed) = listed(&issues, &by("#1"), Showing::Open);
     assert_eq!(titles(&rows), ["Add search"]);
@@ -67,7 +72,7 @@ fn a_word_narrows_by_title_and_the_counts_follow_it() {
         &Narrowing {
             query: "DRAFT",
             label: None,
-            state: None,
+            work: None,
         },
         Showing::Open,
     );
@@ -83,21 +88,23 @@ fn a_label_narrows_to_the_issues_carrying_it() {
         &Narrowing {
             query: "",
             label: Some("bug"),
-            state: None,
+            work: None,
         },
         Showing::Open,
     );
     assert_eq!(titles(&rows), ["Fix the footer"]);
 }
 
-/// The state narrows the open issues, and the line under them counts what
-/// it left of the open ones; the counts on the picker stay whole.
+/// The work filter narrows the open issues, and the line under them counts
+/// what it left of the open ones; the counts on the picker stay whole.
 #[test]
-fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
+fn the_work_filter_narrows_the_open_issues_and_the_line_counts_it() {
     let issues = load(
         r#"{"next": 5, "issues": [
-            {"number": 1, "title": "Fix the build", "open_as": "in_review"},
-            {"number": 2, "title": "Add search", "open_as": "ready"},
+            {"number": 1, "title": "Fix the build",
+             "finished": {"by": {"kind": "session", "conversation": "c"}}},
+            {"number": 2, "title": "Add search",
+             "held": {"by": {"kind": "session", "conversation": "d"}, "since": 1}},
             {"number": 3, "title": "Tidy up"},
             {"number": 4, "title": "Old draft", "open": false}
         ]}"#,
@@ -105,7 +112,7 @@ fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
     let narrowing = Narrowing {
         query: "",
         label: None,
-        state: Some(OpenAs::InReview),
+        work: Some((WorkFilter::ToReview, &reads)),
     };
     let (rows, open, closed) = listed(&issues, &narrowing, Showing::Open);
     assert_eq!(titles(&rows), ["Fix the build"]);
@@ -114,22 +121,22 @@ fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
         showing_line(&issues, &narrowing, Showing::Open, rows.len()).as_deref(),
         Some("Showing 1 of 3 open issues")
     );
-    // The closed ones take no state.
+    // The closed ones take no work filter.
     let (rows, ..) = listed(&issues, &narrowing, Showing::Closed);
     assert_eq!(titles(&rows), ["Old draft"]);
     assert_eq!(showing_line(&issues, &narrowing, Showing::Closed, 1), None);
 }
 
-/// A jump to an issue the state filter would hide drops the filter; one to
-/// an issue in it, or to a closed one, keeps it.
+/// A jump to an issue the work filter would hide drops the filter; one to an
+/// issue it lets through, or to a closed one, keeps it.
 #[test]
-fn a_jump_drops_a_state_filter_only_where_it_would_hide_the_issue() {
-    use onehand_core::issues::ClosedAs;
-    let ready = Some(OpenAs::Ready);
-    assert_eq!(after_jump(ready, State::Open(OpenAs::New)), None);
-    assert_eq!(after_jump(ready, State::Open(OpenAs::Ready)), ready);
-    assert_eq!(after_jump(ready, State::Closed(ClosedAs::Done)), ready);
-    assert_eq!(after_jump(None, State::Open(OpenAs::New)), None);
+fn a_jump_drops_a_work_filter_only_where_it_would_hide_the_issue() {
+    let free = reads(kept().get(1).unwrap());
+    let not_queued = Some(WorkFilter::NotQueued);
+    assert_eq!(after_jump(Some(WorkFilter::AtWork), Some(&free)), None);
+    assert_eq!(after_jump(not_queued, Some(&free)), not_queued);
+    assert_eq!(after_jump(not_queued, None), not_queued);
+    assert_eq!(after_jump(None, Some(&free)), None);
 }
 
 /// The filter bar drops its words under the threshold and keeps them at and
@@ -140,42 +147,4 @@ fn the_filter_bar_drops_its_words_where_it_is_narrow() {
     assert!(!bar_worded(rems(BAR_WORDS_MIN.0 - 0.1)));
     assert!(bar_worded(BAR_WORDS_MIN));
     assert!(bar_worded(rems(f32::INFINITY)));
-}
-
-/// A row's mark and its words follow how the work in hand stands, for
-/// every group: at work, waiting for its place, needing a person, or none;
-/// and a closed issue whose work is over carries none, while one whose task
-/// still works keeps its mark.
-#[test]
-fn a_row_is_marked_by_how_its_work_stands() {
-    use super::super::detail::work::mark_said;
-    use onehand_core::issues::work::{OnIssue, fixture};
-    use onehand_core::task::Group;
-    let on = |group| {
-        let mut worked = fixture::running("1");
-        worked.work.group = group;
-        OnIssue {
-            in_hand: Some(worked),
-            earlier: Vec::new(),
-            earlier_left_out: 0,
-        }
-    };
-    let said = |group, open| on(group).mark(open).map(mark_said);
-    let at_work = Some("A task is at work on it");
-    let queued = Some("Its task waits for its place");
-    let needs = Some("Its task needs you");
-    assert_eq!(said(Group::Running, true), at_work);
-    assert_eq!(said(Group::Queued, true), queued);
-    assert_eq!(said(Group::Waiting, true), needs);
-    assert_eq!(said(Group::Ended, true), needs);
-    assert_eq!(said(Group::Finished, true), None);
-    assert_eq!(said(Group::Running, false), at_work);
-    assert_eq!(said(Group::Ended, false), None);
-    assert_eq!(said(Group::Finished, false), None);
-    let none = OnIssue {
-        in_hand: None,
-        earlier: Vec::new(),
-        earlier_left_out: 0,
-    };
-    assert_eq!(none.mark(true), None);
 }

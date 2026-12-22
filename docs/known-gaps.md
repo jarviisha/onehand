@@ -181,12 +181,14 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   time.
 - **Settings says a column's gone workflow in muted ink**, not the board's warning ink.
 - **A refused quiet button on a board row reads close to plain words.**
-- **An issue *In review* reads *Done* at the next sync, not at the merge**; syncs run when the
-  file is first read, then only while an Issues view is on it.
+- **No merge closes a local issue yet**, whatever asked for it: its detail says *#N merged* and a
+  person presses *Close issue*. A session's result names no pull request.
+- **A forge's close reaches an issue at the next sync**: as the file is first read, then only while
+  an Issues view is on it.
 - **A turn, *Resume* or *Extend* begun as *Finish work* or *Hand on* is written** works on a free issue.
 - **A Retry stopped while queued holds its issue for a run never made**: *Hand on* frees it.
 - **A failing forge probe at a board's read reads as no forge**, so an issue entering Done is
-  closed rather than held at *In review*.
+  closed here.
 - **A *Hand on* written in the one frame between a refused renewal's take and re-take is
   overwritten** (`holds::back_to_last_run`).
 - **A task pushed out of the history cap while holding its issue lets go only at the next boot**

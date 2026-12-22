@@ -372,8 +372,9 @@ impl Flow {
             RunEffect::Defer(input) => self.run_input(id, input),
             RunEffect::Save => {
                 let Flow { tasks, runs, .. } = self;
-                let saved = tasks_link::save_run(tasks, &runs[id].run);
-                assert!(saved.is_some(), "a run's write is its task's");
+                let run = &mut runs.get_mut(id).expect("a run under way").run;
+                let (_, fx) = tasks_link::save_run(tasks, run).expect("a run's write");
+                self.queue.extend(fx.into_iter().map(Work::Tasks));
                 self.run_input(id, RunInput::Saved(Ok(())));
             }
             RunEffect::Signal(signal) => self.said.push(format!("{signal:?}")),

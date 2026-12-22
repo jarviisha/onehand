@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod change;
-pub use change::{Applied, Change};
+pub use change::{Applied, Change, Opened};
 
 /// How long a file kept in step waits between the syncs that only come round.
 pub(crate) const SYNC_GAP: Duration = Duration::from_secs(60);
