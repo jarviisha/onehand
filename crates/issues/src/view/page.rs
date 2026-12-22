@@ -408,7 +408,7 @@ impl IssuesView {
                 let on = (work.get(&key.file)).and_then(|by| by.get(&key.number));
                 Some(Item {
                     root,
-                    next: self.next_of(root, issue, on),
+                    next: self.next_of(issue, on),
                     key,
                     issue,
                 })

@@ -110,7 +110,7 @@ impl Tasks {
         self.drive.tasks()
     }
 
-    fn task(&self, id: &str) -> Option<&Task> {
+    pub(crate) fn task(&self, id: &str) -> Option<&Task> {
         self.drive.task(id)
     }
 
@@ -541,9 +541,13 @@ pub(crate) fn work_on(
         |task| t.working(task.id()),
         |number| kept.get(number)?.current().cloned(),
     );
-    // What the card the work in hand waits on is about, as its row says.
+    // What the card the work in hand waits on is about, or what it waits for
+    // while it runs, as its row says.
     for worked in by.values_mut().filter_map(|on| on.in_hand.as_mut()) {
         worked.work.card = card_of(&worked.task, cx);
+        worked.work.waits_for = (t.task(&worked.task))
+            .filter(|task| t.working(task.id()).is_some())
+            .and_then(|task| listing::waits_for(t, task));
     }
     for (number, line) in crate::board::lines(file, kept, cx) {
         by.entry(number).or_default().board = Some(line);

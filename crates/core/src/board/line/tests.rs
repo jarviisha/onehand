@@ -316,3 +316,40 @@ fn an_issue_nobody_accepted_says_so_and_offers_queue_where_it_waits() {
         (Line::WaitingForStart, Some(EntryAct::Start))
     );
 }
+
+/// An accepted issue in To do waits for what its next column waits for: a
+/// team place, or room there; one a person moves on only stands there.
+#[test]
+fn an_accepted_issue_in_to_do_says_what_it_waits_for() {
+    let todo = |moves_on| column("todo", Work::Person, Starts::OnEntry, moves_on);
+    let next = |starts| Some(column("work", flow(), starts, MovesOn::ByItself));
+    let said = |b: &Board| line(b, 4, &Facts::default());
+    let b = board(
+        todo(MovesOn::ByItself),
+        entry(None, false),
+        next(Starts::OnEntry),
+    );
+    assert_eq!(said(&b), (Line::WaitingForTeam, None));
+    let mut full = b.clone();
+    full.columns[1].limit = Some(1);
+    full.columns[1].entries.push(Entry {
+        issue: 9,
+        ..Entry::default()
+    });
+    let name = full.columns[1].name.clone();
+    assert_eq!(said(&full), (Line::WaitingForRoom(name), None));
+    for b in [
+        board(
+            todo(MovesOn::ByPerson),
+            entry(None, false),
+            next(Starts::OnEntry),
+        ),
+        board(
+            todo(MovesOn::ByItself),
+            entry(None, false),
+            next(Starts::OnPress),
+        ),
+    ] {
+        assert_eq!(said(&b), (Line::Since(77), None));
+    }
+}

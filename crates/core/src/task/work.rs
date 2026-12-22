@@ -108,6 +108,9 @@ pub struct Work {
     /// What the card it waits on is about, told by the app, which holds its
     /// session; `None` until it does.
     pub card: Option<crate::chat::CardAbout>,
+    /// What it waits for while it runs, a place on its board's team or room
+    /// at its step, in words; told by the app, `None` until it does.
+    pub waits_for: Option<String>,
 }
 
 impl Work {
@@ -132,6 +135,7 @@ impl Work {
         Self {
             timeout_moved: false,
             card: None,
+            waits_for: None,
             group: task.group(working),
             step,
             since,

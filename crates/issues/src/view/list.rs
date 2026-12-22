@@ -75,12 +75,12 @@ impl IssuesView {
             Some(_) => self.work_of_tab(cx),
             None => Default::default(),
         };
-        let root = self.root.clone().unwrap_or_default();
+        let next_of: &dyn Fn(&LocalIssue) -> _ =
+            &|issue| self.next_of(issue, work.get(&issue.number()));
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
-            work: self.work_filter,
-            next: &|issue| self.next_of(&root, issue, work.get(&issue.number())),
+            work: self.work_filter.map(|filter| (filter, next_of)),
         };
         listed(issues, &narrowing, self.showing)
             .0
@@ -184,7 +184,7 @@ impl IssuesView {
         };
         let to = (issue.open() && self.work_filter.is_some()).then(|| {
             let work = self.work_of_tab(cx);
-            self.next_of(&root, &issue, work.get(&issue.number()))
+            self.next_of(&issue, work.get(&issue.number()))
         });
         self.work_filter = after_jump(self.work_filter, to.as_ref());
         if self
@@ -229,7 +229,6 @@ impl IssuesView {
             query: &text,
             label: self.label.as_deref(),
             work: None,
-            next: &|issue| self.next_of(std::path::Path::new(""), issue, None),
         };
         let (_, open, closed) = listed(issues, &narrowing, self.showing);
         // The bar spans the tab, so the tab's width is the bar's.
@@ -350,14 +349,12 @@ impl IssuesView {
         let query = self.query(window, cx);
         let text = query.value(cx).to_string();
         let work = self.work_of_tab(cx);
-        let root = self.root.clone().unwrap_or_default();
         let this = &*self;
-        let next_of = |issue: &LocalIssue| this.next_of(&root, issue, work.get(&issue.number()));
+        let next_of = |issue: &LocalIssue| this.next_of(issue, work.get(&issue.number()));
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
-            work: self.work_filter,
-            next: &next_of,
+            work: self.work_filter.map(|filter| (filter, &next_of as Reads)),
         };
         let (rows, ..) = listed(issues, &narrowing, self.showing);
         let selected = self
@@ -722,7 +719,7 @@ mod row;
 mod state;
 
 pub(super) use state::work_filter;
-use state::{Narrowing, after_jump, gives_way, half_filter, listed, showing_line};
+use state::{Narrowing, Reads, after_jump, gives_way, half_filter, listed, showing_line};
 
 #[cfg(test)]
 mod tests;

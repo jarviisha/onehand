@@ -90,7 +90,7 @@ pub fn line(board: &Board, issue: u64, facts: &Facts) -> (Line, Option<EntryAct>
         }
     }
     match column.work {
-        Work::Person => (Line::Since(entry.since), None),
+        Work::Person => (waits_to_leave(column, next, entry, facts), None),
         Work::Workflow { .. } => {
             if starting {
                 return (Line::Starting, None);
@@ -142,6 +142,25 @@ pub fn waiting(board: &Board, facts: impl Fn(&Column, &Entry) -> Facts) -> usize
             act.is_some()
         })
         .count()
+}
+
+/// What a row in a person's `column` says: what keeps it from the column
+/// `next`, where a column moving on by itself sends it, else since when it
+/// stands there.
+fn waits_to_leave(column: &Column, next: Option<&Column>, entry: &Entry, facts: &Facts) -> Line {
+    let accepted = entry.task.is_some() || facts.not_accepted.is_none();
+    let goes = column.moves_on == MovesOn::ByItself && accepted && !facts.working;
+    match next.filter(|_| goes) {
+        Some(next) if (next.limit).is_some_and(|limit| next.entries.len() >= limit as usize) => {
+            Line::WaitingForRoom(next.name.clone())
+        }
+        Some(next)
+            if matches!(next.work, Work::Workflow { .. }) && next.starts == Starts::OnEntry =>
+        {
+            Line::WaitingForTeam
+        }
+        Some(_) | None => Line::Since(entry.since),
+    }
 }
 
 /// What a row done in `column` says, `next` the column it moves on to.

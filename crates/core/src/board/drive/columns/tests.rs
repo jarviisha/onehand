@@ -189,6 +189,9 @@ fn place_into_done_is_said_once_read() {
     }));
     assert_eq!(d.board(&id()).unwrap().done[0].issue, 4);
     assert_eq!(d.entered[&id()].get(&4), Some(&None), "with no task");
+    // Queued again before that was said, it is worked, not closed.
+    let _ = d.queue(&id(), 4, Ok(()), None, now()).unwrap();
+    assert_eq!(d.entered[&id()].get(&4), None);
 }
 
 /// An entry its task worked, placed into Done by a person, enters Done

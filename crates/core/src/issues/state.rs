@@ -159,7 +159,7 @@ impl Issues {
     }
 
     /// Issue `number`'s board entry, last worked by the run `by` if by any,
-    /// which opened `pull` if it did, entered Done, the project's connector
+    /// which opened `pull` if it did, `unread` when nobody read it back, entered Done, the project's connector
     /// being the one named `forge`, if any; and whether that changed
     /// anything.
     ///
@@ -173,7 +173,7 @@ impl Issues {
         number: u64,
         forge: Option<&str>,
         by: Option<Holder>,
-        pull: Option<PullRef>,
+        (pull, unread): (Option<PullRef>, bool),
         now: u64,
     ) -> bool {
         let forge_closes = self.forge_closes(number, forge);
@@ -186,11 +186,18 @@ impl Issues {
         }
         let mut changed = held || issue.accepted;
         issue.unaccept();
-        if let Some(by) = by.filter(|_| held) {
+        // Free with no result, as an older build left it, its pull request is
+        // waited for all the same.
+        let owed = held || (issue.finished.is_none() && (pull.is_some() || unread));
+        if let Some(by) = by.filter(|_| owed) {
             issue.finish(by, pull, false);
         }
         if !forge_closes {
-            match issue.finished.as_mut().filter(|f| f.pull.is_some()) {
+            match issue
+                .finished
+                .as_mut()
+                .filter(|f| f.pull.is_some() || unread)
+            {
                 None => {
                     issue.close("Closed by the board, on entering Done".into(), now);
                     return true;

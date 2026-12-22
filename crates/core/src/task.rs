@@ -538,6 +538,18 @@ impl Task {
         })
     }
 
+    /// Whether it opened a pull request no run recorded, as when it could not
+    /// be read back: which one is not known here.
+    pub fn pull_request_unread(&self) -> bool {
+        self.opened_pull_request() && self.runs.iter().all(|run| run.pull_request.is_none())
+    }
+
+    /// Whether its success is to close its issue: chosen as it was started,
+    /// but not where a pull request nobody read back waits to be reviewed.
+    pub(crate) fn closes_its_issue(&self) -> bool {
+        self.finishes && !self.pull_request_unread()
+    }
+
     /// How it stands: its last run's outcome, `None` while that run has not
     /// ended, or stopped by a person when it was called off before any run.
     pub fn outcome(&self) -> Option<Outcome> {

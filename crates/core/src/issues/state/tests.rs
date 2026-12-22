@@ -191,6 +191,7 @@ fn enter_done(
         forge: forge.map(str::to_string),
         by: Some(run()),
         pull,
+        unread: false,
     }
     .apply(issues, 5)
 }
@@ -250,6 +251,27 @@ fn entering_done_with_a_pull_request_waits_for_the_merge() {
         let before = issues.clone();
         assert_eq!(enter_done(&mut issues, None, None), Ok(Applied::Already(1)));
         assert_eq!(issues, before, "nothing said twice");
+    }
+}
+
+/// A pull request nobody read back is waited for as one read is, and so is
+/// the one of an issue free with no result kept, as an older build left it.
+#[test]
+fn entering_done_waits_for_a_pull_request_not_read_back() {
+    for (pull, unread) in [(None, true), (Some(pull(4)), false)] {
+        let mut issues = one_issue();
+        let done = Change::BoardDone {
+            number: 1,
+            forge: None,
+            by: Some(run()),
+            pull: pull.clone(),
+            unread,
+        };
+        assert_eq!(done.apply(&mut issues, 5), Ok(Applied::Named(1)));
+        let issue = first(&issues);
+        assert!(issue.open());
+        let finished = issue.finished().unwrap();
+        assert_eq!((&finished.pull, finished.close_on_merge), (&pull, true));
     }
 }
 

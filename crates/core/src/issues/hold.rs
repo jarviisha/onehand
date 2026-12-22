@@ -7,7 +7,7 @@
 //! before its write lands.
 //!
 //! **A report is guarded by the run it names.** A run's end is told late, and
-//! a person may have marked the issue or handed it on meanwhile; a report
+//! a person may have closed the issue or handed it on meanwhile; a report
 //! naming a run the issue no longer names is stale and changes nothing, so it
 //! never overwrites the newer word.
 //!

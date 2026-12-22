@@ -175,7 +175,7 @@ fn issue_ended<W>(task: &Task) -> Option<Signal<W>> {
         task: task.id.clone(),
         run: run.id.clone(),
         outcome: run.outcome.clone()?,
-        finishes: task.finishes,
+        finishes: task.closes_its_issue(),
         session: run.session.clone(),
         pull: run.pull_request.clone(),
     })

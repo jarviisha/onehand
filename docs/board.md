@@ -168,13 +168,13 @@ while its project has a board. An empty Backlog says *No issues yet*. A Backlog 
 
 | Where it stands | Its line |
 |---|---|
-| In a person's column | `#N · <age>`, since it entered |
+| In a person's column, waiting for nothing | `#N · <age>`, since it entered |
 | Starts on a press, not started | *Waiting for Start* |
-| Starts on entry, not started | *Waiting for a team place* |
+| Starts on entry, or accepted for a next column that does, not started | *Waiting for a team place* |
 | Its start on its way | *Starting* |
 | Its run here under way, or ended | the Tasks page's words for its task |
 | Done here, moved on by a person | *Done here*, then *Pull request #N opened* if it opened one |
-| Done here, the next column full | *Waiting for room in <column>* |
+| To move on by itself, the next column full | *Waiting for room in <column>* |
 | Its start never landed | *Did not start*, warning ink |
 | Not started, its column unable to start it | why (*Its workflow, <id>, is gone*, or the workflow's reason), warning ink |
 | Not accepted, in To do or starting on entry | *Not accepted: <why>* |

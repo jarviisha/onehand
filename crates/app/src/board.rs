@@ -513,7 +513,7 @@ pub(crate) fn entry_facts(
     board::line::Facts {
         working: task.is_some_and(|t| crate::task::is_working(t, cx)),
         run_here: task
-            .and_then(|t| crate::task::task(t, cx))
+            .and_then(|t| cx.try_global::<crate::task::Tasks>()?.task(t))
             .is_some_and(|t| t.runs().iter().any(|r| Some(&r.id) == entry.run.as_ref())),
         starting: (Shared::global(cx).boards.starting(project)).any(|n| n == entry.issue),
         start,

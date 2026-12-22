@@ -426,6 +426,7 @@ fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
         forge: Some("Forge".into()),
         by,
         pull,
+        unread: false,
     };
     let entered = |task: Option<&Task>| entered_done(3, Some("Forge".into()), task);
     let last = Some(take_for("t1", "r2"));

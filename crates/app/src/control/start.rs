@@ -17,7 +17,7 @@ pub(crate) fn template(id: &str, cx: &App) -> Result<Template, String> {
 
 /// A start that is not the launcher's, said as the caller reads it: a
 /// tool's, or `origin` `None` for a person's from an issue. `finishes` when
-/// its run succeeding marks its issue done, only ever a person's choice.
+/// its run succeeding closes its issue, only ever a person's choice.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn start(
     window: gpui::AnyWindowHandle,
@@ -55,7 +55,7 @@ pub(super) async fn start(
 /// Start `template` on issue `number` of the project at `root` as the
 /// `start_issue` tool does: a supervised task from the issue's brief, which
 /// takes the issue first. `origin` is who started it, `None` for a person;
-/// `finishes` when its run succeeding marks the issue done.
+/// `finishes` when its run succeeding closes the issue.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn start_issue(
     window: gpui::AnyWindowHandle,

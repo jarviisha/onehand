@@ -127,7 +127,8 @@ pub(super) fn actions(
         .collect();
     // *Queue*, while offered, takes the one button where the work asks for
     // nothing else: the rest go to ⋯.
-    let queue = doing.queue == Some(Ok(())) && next.primary.is_none();
+    let asks = next.primary.is_some_and(|act| act != Act::OpenBranch);
+    let queue = doing.queue == Some(Ok(())) && !asks;
     // *Edit*, *Hand on* and *Finish work* live in ⋯, never in a button of
     // their own; so do closing and reopening, until the work asks for it.
     let shown: Vec<Act> = rest

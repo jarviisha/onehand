@@ -61,7 +61,7 @@ impl LocalIssue {
             pull: finished.pull.as_ref().map(|pull| pull.number),
             session: finished.by.standing(live),
         });
-        next_action(
+        let mut next = next_action(
             on.in_hand.as_ref().map(|worked| &worked.work),
             Around {
                 open: self.open(),
@@ -73,7 +73,11 @@ impl LocalIssue {
                 now,
                 changed: on.changed_since_started(self.held(), self.title(), self.body()),
             },
-        )
+        );
+        // One line, though a command's or a forge's words may be several.
+        next.said =
+            (next.said).map(|said| said.lines().map(str::trim).collect::<Vec<_>>().join(" "));
+        next
     }
 }
 

@@ -146,7 +146,14 @@ pub fn entered_done(number: u64, forge: Option<String>, task: Option<&Task>) -> 
         number,
         forge,
         by: last.map(|(task, run)| take_for(&task.id, &run.id)),
-        pull: last.and_then(|(_, run)| run.pull_request.as_ref().map(pull_ref)),
+        pull: task.and_then(|task| {
+            let opened = task.runs.iter().rev();
+            opened
+                .filter_map(|run| run.pull_request.as_ref())
+                .next()
+                .map(pull_ref)
+        }),
+        unread: task.is_some_and(Task::pull_request_unread),
     }
 }
 

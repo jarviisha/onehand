@@ -269,13 +269,19 @@ fn by_task(work: &Work, around: Around<'_>) -> Next {
 
 /// What an open issue nothing holds reads as.
 fn free(work: Option<&Work>, around: Around<'_>) -> Next {
-    if let Some(next) = around.board.and_then(waiting) {
+    // Closed, it waits on no board.
+    let board = around.board.filter(|_| around.open);
+    if let Some(next) = board.and_then(waiting) {
         return next;
     }
     if let Some(done) = around.delivered {
         return delivered(work, done, around.pr).at(WorkFilter::ToReview);
     }
-    match (around.board, work) {
+    match (board, work) {
+        // Accepted, with no work done on it yet: the next column is full.
+        (Some(line @ Line::WaitingForRoom(_)), _) => {
+            row(Some(line.words()), Some(Act::ShowOnBoard), &[]).at(WorkFilter::WaitingToStart)
+        }
         (Some(line @ Line::NotAccepted(_)), _) => {
             row(Some(line.words()), None, &[Act::ShowOnBoard]).marked(Some(Mark::NeedsPerson))
         }
@@ -321,6 +327,9 @@ fn by_stand(work: &Work, around: Around<'_>) -> Next {
         .map(|step| step.label.as_str())
         .unwrap_or("");
     match &work.stand {
+        Stand::Running if work.waits_for.is_some() => {
+            row(work.waits_for.clone(), None, &[Act::OpenSession, Act::Stop])
+        }
         Stand::Running => {
             let mut said = format!("Working on {step}");
             if let Some(since) = work.since {
@@ -444,6 +453,10 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
             Some(Act::OpenPullRequest),
             back,
         ),
+        // Opened, and not read back when it was: its number is not known.
+        (PrSeen::Unread, None) if work.is_some_and(|work| work.opened_pull_request) => {
+            row(Some("Pull request opened, not read yet".into()), None, back)
+        }
         (PrSeen::Unread | PrSeen::Read(None), None) => {
             let said = Some("Finished, no pull request".into());
             let branch = work.is_some_and(|work| work.forge.is_some() && work.branch.is_some());

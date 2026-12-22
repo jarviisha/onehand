@@ -586,10 +586,12 @@ impl IssuesView {
     /// What `issue` of `root` reads as, `work` being the work on it: core's
     /// one answer, drawn by every row and the detail alike. Its pull request
     /// speaks once read, which only the issue opened has it.
-    fn next_of(&self, root: &Path, issue: &LocalIssue, work: Option<&OnIssue>) -> Next {
-        let read = (self.pr_issue.as_ref())
-            .is_some_and(|(at, number)| at == root && *number == issue.number());
-        let pr = (self.pr.as_ref().filter(|_| read)).map_or(PrSeen::Unread, work::PrRead::seen);
+    fn next_of(&self, issue: &LocalIssue, work: Option<&OnIssue>) -> Next {
+        // Read for the work in hand, never for one before it.
+        let ask = work.and_then(|on| on.in_hand.as_ref()?.pull_request.as_ref());
+        let pr = (self.pr.as_ref())
+            .filter(|read| ask.is_some_and(|ask| read.stands_for(ask)))
+            .map_or(PrSeen::Unread, work::PrRead::seen);
         issue.next(work, &self.live, pr, issues::now())
     }
 
@@ -730,7 +732,7 @@ impl IssuesView {
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
         let (work, pr) = self.work_on(root, issue.number(), cx);
-        let next = self.next_of(root, &issue, Some(&work));
+        let next = self.next_of(&issue, Some(&work));
         let work_focus = (work.in_hand.iter().chain(&work.earlier))
             .map(|worked| {
                 (self.work_rows.entry(worked.task.clone()))

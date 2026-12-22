@@ -54,7 +54,6 @@ fn a_hash_query_narrows_by_reference_and_names_the_exact_one() {
         query,
         label: None,
         work: None,
-        next: &reads,
     };
     let (rows, open, closed) = listed(&issues, &by("#1"), Showing::Open);
     assert_eq!(titles(&rows), ["Add search"]);
@@ -74,7 +73,6 @@ fn a_word_narrows_by_title_and_the_counts_follow_it() {
             query: "DRAFT",
             label: None,
             work: None,
-            next: &reads,
         },
         Showing::Open,
     );
@@ -91,7 +89,6 @@ fn a_label_narrows_to_the_issues_carrying_it() {
             query: "",
             label: Some("bug"),
             work: None,
-            next: &reads,
         },
         Showing::Open,
     );
@@ -115,8 +112,7 @@ fn the_work_filter_narrows_the_open_issues_and_the_line_counts_it() {
     let narrowing = Narrowing {
         query: "",
         label: None,
-        work: Some(WorkFilter::ToReview),
-        next: &reads,
+        work: Some((WorkFilter::ToReview, &reads)),
     };
     let (rows, open, closed) = listed(&issues, &narrowing, Showing::Open);
     assert_eq!(titles(&rows), ["Fix the build"]);

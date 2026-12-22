@@ -18,13 +18,9 @@ use onehand_ui::RowAct;
 use std::rc::Rc;
 
 /// The line of a board's row whose issue some work has, in the words every
-/// view of the issue has, warning where it asks for a person. None where its
-/// task `row` waits for a place or for room, which only its own words say.
-fn row_reads(
-    next: Option<&Next>,
-    row: Option<&crate::task::Row>,
-) -> Option<(String, onehand_ui::LineInk)> {
-    let next = next.filter(|_| !row.is_some_and(|row| row.waits_for_room))?;
+/// view of the issue has, warning where it asks for a person.
+fn row_reads(next: Option<&Next>) -> Option<(String, onehand_ui::LineInk)> {
+    let next = next?;
     let ink = match next.asks() {
         true => onehand_ui::LineInk::Warning,
         false => onehand_ui::LineInk::Facts,
@@ -335,7 +331,7 @@ impl BoardPage {
         let offered = offers(board, issue, act.as_ref(), &standing);
         let page = cx.entity().downgrade();
         let moves = row_acts(&page, id, board, issue, &offered, act.as_ref());
-        let read_as = row_reads(next, row.as_ref());
+        let read_as = row_reads(next);
         let words = match &line {
             Line::Task => None,
             Line::Since(since) => Some(format!("#{issue} · {}", onehand_core::age(now, *since))),
@@ -436,7 +432,7 @@ impl BoardPage {
             .as_deref()
             .and_then(|t| view.rows.get(t))
             .cloned();
-        let read_as = row_reads(next, row.as_ref());
+        let read_as = row_reads(next);
         match row {
             Some(row) => self.task_row(row, read_as, acts, |row| row, cx),
             None => {

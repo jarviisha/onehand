@@ -199,7 +199,7 @@ fn an_outside_call_lands_in_the_window_in_front(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A tool's task never marks its issue done when its run succeeds: that is
+/// A tool's task never closes its issue when its run succeeds: that is
 /// only ever a person's choice, so `start_issue` and `start_workflow` both
 /// keep a task that does not finish.
 #[gpui::test]

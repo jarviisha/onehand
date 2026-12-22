@@ -202,6 +202,10 @@ impl BoardDrive {
                 })?
             }
         };
+        // Taken out of Done before that was said, it has not entered it.
+        if let Some(entered) = self.entered.get_mut(id) {
+            entered.remove(&issue);
+        }
         fx.push(accept(id, issue, seen, true));
         fx.push(Effect::ReadIssues { id: id.clone() });
         Ok(fx)

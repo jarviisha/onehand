@@ -24,13 +24,15 @@ pub enum Change {
     },
     /// Issue `number`'s board entry entered Done, `by` being its task's last
     /// run, at rest, if there is one, `pull` the pull request that run opened,
-    /// if it did, and the project's connector the one so named, if any. Held
-    /// by any other run or work, it changes nothing.
+    /// if it did, `unread` when it opened one nobody read back, and the
+    /// project's connector the one so named, if any. Held by any other run or
+    /// work, it changes nothing.
     BoardDone {
         number: u64,
         forge: Option<String>,
         by: Option<Holder>,
         pull: Option<PullRef>,
+        unread: bool,
     },
     /// Issue `number` taken by `by`, as its work starts: refused while it
     /// is closed or other work holds it.
@@ -182,8 +184,9 @@ impl Change {
                 forge,
                 by,
                 pull,
+                unread,
             } => Ok(named_if(
-                kept.board_done(number, forge.as_deref(), by, pull, at),
+                kept.board_done(number, forge.as_deref(), by, (pull, unread), at),
                 number,
             )),
             Self::Take { number, by } => kept.take(number, by, at),

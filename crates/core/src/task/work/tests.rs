@@ -761,6 +761,23 @@ fn a_recorded_pull_request_is_said_opened_until_it_is_read() {
     let next = next_action(Some(&Work::of(&unrecorded, None, None)), open());
     assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
     assert_eq!(next.primary, Some(Act::OpenBranch));
+    // Its step ended with the forge having opened one nobody read back.
+    unrecorded.runs[0].visits.push(Visit {
+        why: Some(crate::workflow::FORGE_DONE.into()),
+        ..at(task("2", forge_flow(), None), 5, 900).runs[0].visits[0].clone()
+    });
+    let next = next_action(Some(&Work::of(&unrecorded, None, None)), open());
+    assert_eq!(
+        next.said.as_deref(),
+        Some("Pull request opened, not read yet")
+    );
+    assert_eq!(next.primary, None);
+    // Nor does its success close the issue while nobody read which one.
+    unrecorded.finishes = true;
+    assert!(!unrecorded.closes_its_issue());
+    let mut recorded = done;
+    recorded.finishes = true;
+    assert!(recorded.closes_its_issue());
 }
 
 /// A task whose run, driven by the engine, answered its plan and waits for
@@ -1418,6 +1435,13 @@ fn a_free_issue_says_what_its_board_waits_for() {
             F::NotQueued,
             true,
         ),
+        (
+            Line::WaitingForRoom("Review".into()),
+            Some("Waiting for room in Review"),
+            Some(Act::ShowOnBoard),
+            F::WaitingToStart,
+            false,
+        ),
         (Line::Since(3), None, None, F::NotQueued, false),
     ] {
         let around = Around {
@@ -1429,6 +1453,13 @@ fn a_free_issue_says_what_its_board_waits_for() {
         assert_eq!(next.primary, primary, "{line:?}");
         assert!(next.passes(at), "{line:?}");
         assert_eq!(next.passes(F::NeedsYou), needs_you, "{line:?}");
+        // Closed, though still on its board, it waits for nothing there.
+        let around = Around {
+            board: Some(&line),
+            ..closed()
+        };
+        let next = next_action(None, around);
+        assert_eq!((next.said, next.primary), (None, None), "{line:?}");
     }
 }
 

@@ -395,6 +395,7 @@ fn entering_done_lets_its_own_task_go_and_leaves_other_work_alone() {
         forge: None,
         by: Some(task(id, run)),
         pull: None,
+        unread: false,
     };
     let mut issues = held_ready();
     let before = issues.clone();
@@ -447,7 +448,6 @@ fn a_done_report_of_a_task_that_finishes_closes_the_issue() {
     assert_eq!(report(&mut issues, "r1", FINISHES), Ok(Applied::Named(1)));
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
-    assert!(!issue.open());
     assert!(!issue.open());
     assert_eq!(last_note(&issues), "Closed: task t1 (run r1) succeeded");
 }

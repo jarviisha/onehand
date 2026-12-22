@@ -20,8 +20,7 @@ pub(crate) struct Row {
     /// What it waits on a person for, or why it ended, in the words its
     /// detail has; none for a task working or finished.
     pub(crate) waits: Option<String>,
-    /// It works, but waits for room at a full step before going on there, or
-    /// for a place on its board's team to go on at all.
+    /// It works, but waits for room at a full step before going on there.
     pub(crate) waits_for_room: bool,
     /// Its run ended done, having opened the pull request of this number,
     /// whose state nothing here has read.
@@ -77,6 +76,17 @@ pub(crate) fn rows(roots: &[PathBuf], cx: &App) -> Vec<Row> {
 
 /// Task `task` as the pages list it; `held_at`, the board's column holding
 /// it, is said while it is not at work.
+/// What `task`, under way, waits for before it goes on: a place on its
+/// board's team, or room at its step.
+pub(super) fn waits_for(t: &Tasks, task: &Task) -> Option<String> {
+    if t.return_asked(task.id()).is_some() {
+        return Some("Waiting for a team place".to_string());
+    }
+    t.drive.waits_for_room(task.id())?;
+    let step = task.runs().last().and_then(Run::current)?;
+    Some(format!("Waiting for room at {}", step.label))
+}
+
 fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
     let working = t.working(task.id());
     let run = task.runs().last();
@@ -86,14 +96,11 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         .filter(|run| !run.template.is_prompt())
         .and_then(Run::current)
         .map_or_else(String::new, |step| step.label.clone());
-    let returning = working.is_some() && t.return_asked(task.id()).is_some();
-    let waits_for_room =
-        returning || (working.is_some() && t.drive.waits_for_room(task.id()).is_some());
+    let waits_for_room = working.is_some() && t.drive.waits_for_room(task.id()).is_some();
     let opened = task.done_with_pull_request().filter(|_| working.is_none());
     let at = match (working, task.ended_said()) {
         (None, Some(said)) => opened.map_or(said, opened_said),
-        (Some(_), _) if returning => "Waiting for a team place".to_string(),
-        (Some(_), _) if waits_for_room => format!("Waiting for room at {step}"),
+        (Some(_), _) if waits_for(t, task).is_some() => waits_for(t, task).unwrap_or_default(),
         // Its session's level comes down to the board's: not sure to hold
         // until the agent answers.
         (Some(_), _) => match super::session_chat(task.id(), cx).and_then(|chat| chat.lowering()) {

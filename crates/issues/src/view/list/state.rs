@@ -12,17 +12,19 @@ use onehand_core::task::work::{Next, WorkFilter};
 use onehand_ui::Refuses as _;
 use onehand_ui::{ControlSize, menu_below, menu_item, picker};
 
+/// What an issue reads as.
+pub(super) type Reads<'a> = &'a dyn Fn(&LocalIssue) -> Next;
+
 /// What the list is narrowed to: the search, a label if one is picked, and
-/// how its work stands if that is. Whether an issue is open is decided apart, since
-/// the counts of the open and the closed are counts of what the search and
-/// the label let through.
+/// how its work stands if that is. Whether an issue is open is decided apart,
+/// since the counts of the open and the closed are counts of what the search
+/// and the label let through.
 pub(super) struct Narrowing<'a> {
     pub(super) query: &'a str,
     pub(super) label: Option<&'a str>,
-    /// Read only while the open issues show.
-    pub(super) work: Option<WorkFilter>,
-    /// What an issue reads as, asked only while `work` narrows.
-    pub(super) next: &'a dyn Fn(&LocalIssue) -> Next,
+    /// The filter, and what an issue reads as; read only while the open
+    /// issues show.
+    pub(super) work: Option<(WorkFilter, Reads<'a>)>,
 }
 
 impl Narrowing<'_> {
@@ -36,7 +38,7 @@ impl Narrowing<'_> {
     /// Whether `issue`, on the half that shows, stands as picked.
     fn stands(&self, issue: &LocalIssue, showing: Showing) -> bool {
         match showing {
-            Showing::Open => (self.work).is_none_or(|filter| (self.next)(issue).passes(filter)),
+            Showing::Open => (self.work).is_none_or(|(filter, next)| next(issue).passes(filter)),
             Showing::Closed => true,
         }
     }
@@ -202,8 +204,8 @@ pub(in crate::view) fn work_filter(
     }
     // Cut on a narrow bar, what is picked is said whole here.
     let trigger = trigger.tooltip(match picked {
-        Some(_) => format!("{words}: the work the open issues are narrowed to"),
-        None => "Show only open issues whose work stands so".to_string(),
+        Some(_) => format!("Open issues by their work: {words}"),
+        None => "Narrow the open issues by their work".to_string(),
     });
     let view = cx.entity();
     menu_below(

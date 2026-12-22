@@ -133,7 +133,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             .unwrap()
             .clone();
         Doing {
-            next: view.next_of(&rig.project, &issue, Some(&work)),
+            next: view.next_of(&issue, Some(&work)),
             pull: (issue.finished())
                 .and_then(|finished| finished.pull.as_ref())
                 .map(|pull| pull.url.clone()),
@@ -679,7 +679,7 @@ fn a_row_is_marked_by_its_sessions_standing(cx: &mut TestAppContext) {
     ] {
         stands(&rig, standing, cx);
         let issue = kept_issue(&rig, 2, cx);
-        let next = (rig.view).read_with(cx, |view, _| view.next_of(&rig.project, &issue, None));
+        let next = (rig.view).read_with(cx, |view, _| view.next_of(&issue, None));
         assert_eq!(next.mark.map(mark_said), said, "{standing:?}");
     }
 }
@@ -858,4 +858,32 @@ fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppCon
     assert!(starts(2, cx));
     assert!(!starts(1, cx), "off the board");
     assert!(!starts(3, cx), "nobody accepted it");
+}
+
+/// The pull request read for one task never speaks for the next one, which
+/// opened none.
+#[gpui::test]
+fn a_read_pull_request_never_speaks_for_a_newer_task(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("newer-task", TWO_OPEN, work, &OPEN_PR_ON, cx);
+    select(&rig, 1, cx);
+    read_landed(&rig, cx);
+    let issue = kept_issue(&rig, 1, cx);
+    let read = |work: Worked| {
+        rig.view
+            .read_with(cx, |view, _| view.next_of(&issue, Some(&on(work))))
+    };
+    let old = read(fixture::done("t1", "b1", "Forge"));
+    assert_eq!(old.primary, Some(Act::OpenPullRequest));
+    let newer = read(fixture::stopped("t2"));
+    assert!(!newer.secondary.contains(&Act::OpenPullRequest));
+    assert_ne!(newer.primary, Some(Act::OpenPullRequest));
+    assert_eq!(newer.said, {
+        rig.view.update(cx, |view, _| view.pr = None);
+        let issue = kept_issue(&rig, 1, cx);
+        let on = on(fixture::stopped("t2"));
+        (rig.view
+            .read_with(cx, |view, _| view.next_of(&issue, Some(&on))))
+        .said
+    });
 }
