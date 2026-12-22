@@ -208,9 +208,11 @@ impl PullsDrive {
     /// The pull request `task` delivered, while it is open and waits for a
     /// review: its own, or for a task on an issue the one that issue, open
     /// and free, stands on by that task, which a later run or a person's link
-    /// may have named.
+    /// may have named. A task whose last run did not end done asks for more
+    /// than a review.
     pub fn to_review(&self, task: &crate::task::Task) -> Option<PullRef> {
-        let pull = match task.issue().filter(|_| !task.dismissed) {
+        let done = task.outcome() == Some(crate::workflow::Outcome::Done);
+        let pull = match task.issue().filter(|_| done && !task.dismissed) {
             Some(issue) => (self.projects.iter().filter(|p| p.id == issue.project))
                 .flat_map(|p| &p.deliveries)
                 .find(|d| {
@@ -225,9 +227,14 @@ impl PullsDrive {
 
     /// Why none waiting for a review at `roots` may not be so yet.
     pub fn unsure(&self, roots: &[PathBuf]) -> Option<Unsure> {
-        let known: BTreeMap<&str, Option<&Known>> = (self.named())
-            .filter(|(_, project)| project.forge.is_some() && roots.contains(&project.root))
-            .map(|(pull, _)| (pull.url.as_str(), self.known(&pull.url)))
+        let by_task = |d: &&Delivery| matches!(d.by, Holder::Task { .. });
+        let known: BTreeMap<&str, Option<&Known>> = (self.projects.iter())
+            .filter(|project| project.forge.is_some() && roots.contains(&project.root))
+            .flat_map(|project| {
+                let on_issues = project.deliveries.iter().filter(by_task);
+                on_issues.map(|d| &d.pull).chain(&project.tasks)
+            })
+            .map(|pull| (pull.url.as_str(), self.known(&pull.url)))
             .collect();
         if !self.gathered || known.values().any(Option::is_none) {
             return Some(Unsure::Reading);

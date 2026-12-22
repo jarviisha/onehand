@@ -467,11 +467,15 @@ fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
     };
     assert_eq!(entered(Some(&task)), done(last, Opened::Named(pull.into())));
     // An earlier run's is never named: after a reopen it is the one merged.
+    let earlier = task.runs.last().unwrap().pull_request.clone().unwrap();
     let mut later = task.runs[0].clone();
     (later.id, later.pull_request) = ("r3".into(), None);
     task.runs.push(later);
     let last = Some(take_for("t1", "r3"));
-    assert_eq!(entered(Some(&task)), done(last, Opened::Earlier));
+    assert_eq!(
+        entered(Some(&task)),
+        done(last, Opened::Earlier(vec![earlier]))
+    );
 }
 
 /// An issue closed by its merge, reopened, and worked again by a run of the

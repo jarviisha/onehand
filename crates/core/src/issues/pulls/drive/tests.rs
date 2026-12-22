@@ -315,8 +315,8 @@ fn none_to_review_is_sure_only_once_all_were_read() {
     let mut d = PullsDrive::default();
     assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
     let _ = d.look();
+    // A session's, never read, is no task's to list.
     let _ = d.handle(project(vec![of(1, true, false)], vec![pull(2)]));
-    let _ = land(&mut d, 1, PrState::Open, 5);
     assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
     assert_eq!(d.unsure(&[]), None, "of no project shown");
     let _ = d.handle(Input::Answered {
@@ -374,6 +374,9 @@ fn an_open_one_waits_for_a_review_while_it_is_what_stands() {
     let d = read(by_task(9), PrState::Open);
     assert_eq!(d.to_review(&issue), Some(pull(9)));
     assert_eq!(d.to_review(&later), Some(pull(9)));
+    let mut failed = later.clone();
+    failed.runs[0].outcome = Some(crate::workflow::Outcome::Failed("no".into()));
+    assert_eq!(d.to_review(&failed), None, "it needs attention");
     // Newer work, a session's, is what the issue stands on.
     let d = read(of(7, false, false), PrState::Open);
     assert_eq!(d.to_review(&issue), None);

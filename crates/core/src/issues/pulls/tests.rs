@@ -211,6 +211,39 @@ fn a_retry_after_a_reopen_brings_no_old_merge_back() {
     assert_eq!(kept(&issues), (Some(81), false));
 }
 
+/// A later run that opened none keeps the earlier one's in the result, and
+/// its entry entering Done asks for that merge only where a run had the pull
+/// request since the issue was opened again.
+#[test]
+fn a_next_run_brings_no_old_merge_back() {
+    for (had, closes) in [(vec![3, 3], false), (vec![3, 7], true)] {
+        let mut issues = retried(3, true);
+        issues.take(1, task("r3"), 9).unwrap();
+        let ended = Change::Report {
+            number: 1,
+            task: "t1".into(),
+            run: "r3".into(),
+            ended: RunEnd::Done { finishes: false },
+            pull: None,
+        };
+        ended.apply(&mut issues, 10).unwrap();
+        let pulls = had.iter().map(|&at| crate::workflow::PrOpened {
+            at,
+            ..pull(81).into()
+        });
+        let done = Change::BoardDone {
+            number: 1,
+            forge: None,
+            by: Some(task("r3")),
+            opened: crate::issues::drive::Opened::Earlier(pulls.collect()),
+        };
+        done.apply(&mut issues, 11).unwrap();
+        assert_eq!(kept(&issues), (Some(81), closes), "{had:?}");
+        let _ = merged(&mut issues, task("r3"), 81);
+        assert_eq!(issues.get(1).unwrap().open(), !closes, "{had:?}");
+    }
+}
+
 #[test]
 fn a_merge_of_another_pull_request_closes_nothing() {
     let mut issues = delivered(true);

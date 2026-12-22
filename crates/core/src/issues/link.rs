@@ -170,7 +170,11 @@ pub fn entered_done(number: u64, forge: Option<String>, entry: Option<(&Task, bo
             Some((task, run)) => match &run.pull_request {
                 Some(pull) => Opened::Named(pull.clone()),
                 None if task.pull_request_unread() => Opened::Unread,
-                None if task.opened_pull_request() => Opened::Earlier,
+                None if task.opened_pull_request() => Opened::Earlier(
+                    (task.runs.iter())
+                        .filter_map(|run| run.pull_request.clone())
+                        .collect(),
+                ),
                 None => Opened::None,
             },
             None => Opened::None,

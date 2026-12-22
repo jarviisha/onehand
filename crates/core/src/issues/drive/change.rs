@@ -173,7 +173,8 @@ pub enum Opened {
     Unread,
     /// An earlier run opened one and its last run none. How that one stands
     /// is not known, and after a reopen it is the one merged already.
-    Earlier,
+    /// These are those its runs had, each with when.
+    Earlier(Vec<PrOpened>),
     /// Its last run opened this one.
     Named(PrOpened),
 }

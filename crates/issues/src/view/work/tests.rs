@@ -991,8 +991,9 @@ fn what_a_result_offers_names_that_result(cx: &mut TestAppContext) {
     press(&rig, Act::LinkPull, &doing, window);
     assert!(matches!(
         rig.told.borrow().last(),
-        Some(IssuesEvent::LinkPull { number: 1, by, closes_itself: false, .. })
-            if by.conversation() == Some("c1")
+        Some(IssuesEvent::LinkPull {
+            number: 1, by, current: Some(current), closes: false, closes_itself: false, ..
+        }) if by.conversation() == Some("c1") && current.number == 8
     ));
     press(&rig, Act::Refresh, &doing, window);
     assert!(matches!(

@@ -198,10 +198,19 @@ impl Issues {
         if !issue.let_go_of(by.as_ref()) {
             return false;
         }
-        // Opened again since, the issue waits for no merge of that one.
-        let earlier = match &opened {
-            Opened::Named(pull) => issue.reopened_since(pull).then(|| pull.named()),
-            Opened::None | Opened::Unread | Opened::Earlier => None,
+        // Opened again since each time the task had it, the pull request the
+        // result names, kept from an earlier run too, is waited for no more.
+        let had = match &opened {
+            Opened::Named(pull) => std::slice::from_ref(pull),
+            Opened::Earlier(pulls) => pulls,
+            Opened::None | Opened::Unread => &[],
+        };
+        let (since, before): (Vec<_>, Vec<_>) = (had.iter())
+            .map(|pull| (pull.named(), issue.reopened_since(pull)))
+            .partition(|(_, reopened)| !reopened);
+        let outlived = |finished: &Finished| {
+            let names = |(pull, _): &(PullRef, bool)| finished.pull.as_ref() == Some(pull);
+            before.iter().any(names) && !since.iter().any(names)
         };
         let mut changed = held || issue.accepted;
         issue.unaccept();
@@ -228,11 +237,11 @@ impl Issues {
         };
         // With no result to say that an earlier run's is settled, the issue is
         // neither closed over it nor made to wait for it.
-        let in_doubt = opened == Opened::Earlier && issue.finished.is_none();
+        let in_doubt = matches!(opened, Opened::Earlier(_)) && issue.finished.is_none();
         if let Some(by) = by.clone().filter(|_| owed) {
             let pull = match opened {
                 Opened::Named(pull) => Some(pull.named()),
-                Opened::None | Opened::Unread | Opened::Earlier => None,
+                Opened::None | Opened::Unread | Opened::Earlier(_) => None,
             };
             issue.finish(by, pull, false);
         }
@@ -243,7 +252,7 @@ impl Issues {
                     issue.close("Closed by the board, on entering Done".into(), now);
                     return true;
                 }
-                Some(finished) if earlier.is_some() && finished.pull == earlier => {}
+                Some(finished) if outlived(finished) => {}
                 Some(finished) => {
                     changed |= !finished.close_on_merge;
                     finished.close_on_merge = true;
