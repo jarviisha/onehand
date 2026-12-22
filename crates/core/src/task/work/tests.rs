@@ -136,6 +136,7 @@ fn closed() -> Around<'static> {
 
 pub(super) fn pr(state: PrState, draft: bool) -> PullRequest {
     PullRequest {
+        title: String::new(),
         url: "https://forge/pr/7".into(),
         number: 7,
         state,
@@ -1077,6 +1078,7 @@ fn opened(branch: Option<&str>, forge: Option<&str>, did: bool) -> Task {
         t.runs[0].pull_request = Some(crate::workflow::PrOpened {
             number: 1,
             url: String::new(),
+            at: 0,
         });
     }
     t
@@ -1624,6 +1626,16 @@ fn a_delivered_pull_request_says_where_it_stands_on_its_forge() {
         approved: true,
         ..read.clone()
     };
+    let conflicting = PullRequest {
+        conflicting: true,
+        ..approved.clone()
+    };
+    let checked = |state| PullRequest {
+        approved: true,
+        number: 7,
+        ..pr_with(PrState::Open, false, &[CheckState::Passed, state])
+    };
+    let (failing, pending) = (checked(CheckState::Failed), checked(CheckState::Pending));
     let merged = pr(PrState::Merged, false);
     let said = |done, pr| {
         let next = stands_on(done, pr);
@@ -1635,8 +1647,15 @@ fn a_delivered_pull_request_says_where_it_stands_on_its_forge() {
         (PrSeen::Read(Some(&read)), "Review #7 on Forge", open_it),
         (PrSeen::Read(Some(&approved)), "Merge #7 on Forge", open_it),
         (
-            PrSeen::Stale(&read, 1_000 - 300),
-            "Review #7 on Forge, as of 5m ago",
+            PrSeen::Read(Some(&conflicting)),
+            "Review #7 on Forge",
+            open_it,
+        ),
+        (PrSeen::Read(Some(&failing)), "Review #7 on Forge", open_it),
+        (PrSeen::Read(Some(&pending)), "Review #7 on Forge", open_it),
+        (
+            PrSeen::Stale(&read, 1_000 - 300, "offline"),
+            "Review #7 on Forge, as of 5m ago: offline",
             Act::Refresh,
         ),
         (PrSeen::Read(Some(&merged)), "#7 merged", Act::CloseIssue),
@@ -1691,12 +1710,8 @@ fn whether_a_merge_closes_is_offered_only_where_it_is_onehands_to_do() {
 
 #[test]
 fn what_a_lookup_left_is_said_until_one_is_linked() {
-    use crate::issues::{pulls::Lookup, PullRef};
-    let pull = |number| PullRef {
-        number,
-        url: String::new(),
-    };
-    let several = Lookup::Several(vec![pull(7), pull(8)]);
+    use crate::issues::pulls::Lookup;
+    let several = Lookup::Several(vec![pr(PrState::Open, false); 2]);
     let failed = Lookup::Failed("offline".into());
     let done = |looked, pull| Delivered {
         pull,
@@ -1711,5 +1726,8 @@ fn what_a_lookup_left_is_said_until_one_is_linked() {
     assert!(next.secondary.contains(&Act::LinkPull));
     let next = stands_on(done(&failed, None), PrSeen::Unread);
     let said = next.said.unwrap();
-    assert_eq!(said, "Finished, no pull request found: offline");
+    assert_eq!(
+        said,
+        "Finished, looking for its pull request failed: offline"
+    );
 }

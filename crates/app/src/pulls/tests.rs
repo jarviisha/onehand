@@ -98,6 +98,18 @@ fn a_done_task_is_to_review_while_its_pull_request_is_open(cx: &mut gpui::TestAp
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// *To review* says there is none only once every pull request was read.
+#[test]
+fn to_review_says_nothing_only_once_all_was_read() {
+    use crate::tasks_page::nothing_to_review as said;
+    use onehand_core::issues::pulls::drive::Unsure;
+    assert_eq!(said(None), "Nothing to review");
+    assert_eq!(said(Some(Unsure::Reading)), "Reading the pull requests…");
+    let unread = |n| said(Some(Unsure::Unread(n)));
+    assert_eq!(unread(1), "1 pull request could not be read");
+    assert_eq!(unread(3), "3 pull requests could not be read");
+}
+
 /// *Link* says on the dialog what it cannot read, and keeps it up.
 #[gpui::test]
 fn a_link_refused_is_said_on_the_dialog(cx: &mut gpui::TestAppContext) {
@@ -114,11 +126,18 @@ fn a_link_refused_is_said_on_the_dialog(cx: &mut gpui::TestAppContext) {
                 by: Holder::Session {
                     conversation: Some("s1".into()),
                 },
+                current: Some(PullRef {
+                    number: 8,
+                    url: URL.into(),
+                }),
+                closes: true,
                 closes_itself: false,
             };
             shell.open_link_pull(on, Vec::new(), window, cx);
             let draft = shell.link_pull_draft().unwrap();
-            assert!(!draft.closes, "off until ticked");
+            // Linking again keeps what a merge was to do.
+            assert!(draft.closes);
+            assert_eq!(draft.typed.value(cx), "8");
             draft.typed.clone().set_value("soon", window, cx);
             shell.commit_link_pull(cx);
             let draft = shell.link_pull_draft().unwrap();

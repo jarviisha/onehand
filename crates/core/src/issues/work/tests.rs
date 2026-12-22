@@ -177,6 +177,7 @@ fn the_pull_request_a_run_kept_is_carried() {
     task.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     });
     let by = of_current(&[task], "t1");
     assert_eq!(

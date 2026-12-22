@@ -15,6 +15,7 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
+use onehand_core::issues::pulls::drive::Unsure;
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
 use std::path::{Path, PathBuf};
@@ -303,11 +304,12 @@ impl TasksPage {
             "Nothing needs you",
             cx,
         );
+        let unsure = crate::state::Shared::global(cx).pulls.unsure(&roots);
         let to_review = card(
             Section::ToReview.heading(),
             "tasks-to-review",
             to_review,
-            "Nothing to review",
+            &nothing_to_review(unsure),
             cx,
         );
         let running = card(
@@ -558,6 +560,17 @@ impl TaskAct {
             false => button,
         };
         button.on_click(move |event, window, cx| press(event, window, cx))
+    }
+}
+
+/// What *To review* says with nothing in it: that there is nothing only once
+/// every pull request was read.
+pub(crate) fn nothing_to_review(unsure: Option<Unsure>) -> String {
+    match unsure {
+        None => "Nothing to review".into(),
+        Some(Unsure::Reading) => "Reading the pull requests…".into(),
+        Some(Unsure::Unread(1)) => "1 pull request could not be read".into(),
+        Some(Unsure::Unread(many)) => format!("{many} pull requests could not be read"),
     }
 }
 

@@ -137,8 +137,8 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         Group::Running | Group::Queued | Group::Finished => None,
     };
     let live = t.live.get(task.id());
-    let to_review = (task.delivered_pull())
-        .filter(|_| working.is_none() && crate::state::Shared::global(cx).pulls.to_review(task));
+    let pulls = &crate::state::Shared::global(cx).pulls;
+    let to_review = pulls.to_review(task).filter(|_| working.is_none());
     Row {
         id: task.id().to_string(),
         title: task.brief().title.clone(),

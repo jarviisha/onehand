@@ -35,6 +35,7 @@ pub struct RemoteIssue {
 pub struct PullRequest {
     pub url: String,
     pub number: u64,
+    pub title: String,
     pub state: PrState,
     pub draft: bool,
     /// Its reviewers approved it, as the forge weighs their reviews.
@@ -46,6 +47,23 @@ pub struct PullRequest {
     pub conflicting: bool,
     /// Every check reported on `head`, required or not.
     pub checks: Vec<Check>,
+}
+
+impl PullRequest {
+    /// It as an issue names it.
+    pub fn named(&self) -> crate::issues::PullRef {
+        crate::issues::PullRef {
+            number: self.number,
+            url: self.url.clone(),
+        }
+    }
+
+    /// Whether nothing the forge reports is in the way of merging it: ready,
+    /// approved, no conflict, and no check failing or still running.
+    pub fn mergeable(&self) -> bool {
+        let passed = |check: &Check| check.state == CheckState::Passed;
+        self.approved && !self.draft && !self.conflicting && self.checks.iter().all(passed)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -271,6 +289,7 @@ pub mod fake {
     /// ends in a number, else the first.
     pub fn pull(state: PrState, url: &str) -> PullRequest {
         PullRequest {
+            title: String::new(),
             url: url.to_string(),
             number: (url.rsplit('/').next())
                 .and_then(|n| n.parse().ok())

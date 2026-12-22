@@ -343,7 +343,17 @@ fn a_closed_entry_whose_task_rests_goes_to_done() {
     let got = look(&board, &issues(&[], &[4]), None, room(2), &yes, &rests, 5);
     assert_eq!(got.board.done[0].issue, 4);
     assert!(got.starts.is_empty());
-    assert_eq!(got.entered, [(4, Some("t4".to_string()))]);
+    assert!(got.entered.is_empty(), "closed already, it owes no close");
+    for (closed, busy, due) in [
+        (true, false, true),
+        (true, true, false),
+        (false, false, false),
+    ] {
+        let open: &[u64] = if closed { &[] } else { &[4] };
+        let shut: &[u64] = if closed { &[4] } else { &[] };
+        let kept = board.closed_at_rest(&issues(open, shut), &|_| busy);
+        assert_eq!(kept, due, "{closed} {busy}");
+    }
     let again = look(
         &got.board,
         &issues(&[4], &[]),

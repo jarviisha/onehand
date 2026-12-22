@@ -16,7 +16,9 @@
 
 use super::drive::Applied;
 use super::standing::{Standing, SESSION_AT_WORK};
+use super::state::REOPENED;
 use super::{Issues, LocalIssue, Note};
+use crate::workflow::PrOpened;
 use serde::{Deserialize, Serialize};
 
 /// The work that holds an issue, and since when, in seconds since the epoch.
@@ -185,6 +187,13 @@ impl LocalIssue {
             && self.notes.last().is_some_and(|note| note.text == said)
     }
 
+    /// Whether it was opened again since a run had `pull`, a retry carrying
+    /// it on: what merges then is what was found wanting, so it closes
+    /// nothing. One whose time is not known came before any reopen.
+    pub(super) fn reopened_since(&self, pull: &PrOpened) -> bool {
+        (self.notes.iter()).any(|note| note.text.starts_with(REOPENED) && note.at >= pull.at)
+    }
+
     /// Let its hold go if `by` holds it, and say whether it is free now:
     /// held by other work, a later run of the same task included, it stays
     /// held.
@@ -287,7 +296,7 @@ impl Issues {
         number: u64,
         (task, run): (&str, &str),
         ended: RunEnd,
-        pull: Option<PullRef>,
+        pull: Option<PrOpened>,
         now: u64,
     ) -> Applied {
         let names = |hold: &Hold| {
@@ -303,6 +312,8 @@ impl Issues {
         else {
             return Applied::Stale(number);
         };
+        let earlier = pull.as_ref().is_some_and(|pull| issue.reopened_since(pull));
+        let pull = pull.as_ref().map(PrOpened::named);
         let said_pull = said_pull(pull.as_ref());
         let done = done_note((task, run), None);
         let text = match ended {
@@ -317,7 +328,7 @@ impl Issues {
                     task: task.to_string(),
                     run: run.to_string(),
                 };
-                issue.finish(by, pull, finishes);
+                issue.finish(by, pull, finishes && !earlier);
                 // With a pull request, the work is over once it merges, not
                 // before anyone read it; a forge closes its own.
                 let closes = !forge_closes

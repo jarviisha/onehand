@@ -146,15 +146,17 @@ impl IssuesView {
         &mut self,
         number: u64,
         by: onehand_core::issues::Holder,
-        found: Vec<onehand_core::issues::PullRef>,
+        found: Vec<onehand_core::connector::PullRequest>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((title, closes_itself)) = (self.root.as_deref())
+        let Some((title, finished, closes_itself)) = (self.root.as_deref())
             .and_then(|root| self.issues_of(root, cx))
             .and_then(|issues| {
-                let title = issues.get(number)?.title().to_string();
-                Some((title, issues::closes_itself(issues, number)))
+                let issue = issues.get(number)?;
+                let finished = issue.finished().filter(|f| f.by == by).cloned();
+                let closes_itself = issues::closes_itself(issues, number);
+                Some((issue.title().to_string(), finished, closes_itself))
             })
         else {
             return;
@@ -164,6 +166,8 @@ impl IssuesView {
             number,
             title,
             by,
+            closes: finished.as_ref().is_some_and(|f| f.close_on_merge),
+            current: finished.and_then(|f| f.pull),
             found,
             closes_itself,
         });

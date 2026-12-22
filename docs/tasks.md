@@ -87,10 +87,11 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   merge is to close the issue. It stands until other work begins (a session's agent named its
   conversation, a run prompted or ran a command), or a close or reopen.
   Asking for work, refused too, or *Hand on* only stops its merge closing the issue.
-- **Its pull request is read by its address** every 2 minutes (50 a turn, oldest read first) while a
+- **Its pull request is read by its address** every 2 minutes (50 a turn) while a
   window holds the project, and as the issue is opened; one merged, never again. Merged, it closes a
-  local issue whose result asks (*Close issue when merged*, in ⋯), has a linked one synced (*#N merged,
-  still open on GitHub*) and closes no other. A failed read keeps the last, *as of 5m ago*.
+  local issue whose result asks (*Close issue when merged*, in ⋯), syncs a linked one (*#N merged,
+  still open on GitHub*) and closes no other. One from before a reopen
+  closes nothing. A failed read keeps the last, *as of 5m ago*.
 - ***Finish work* looks once for a pull request**, open on a branch cut for the issue, and links a
   single one. *Link pull request…* offers several, and takes any of the repository.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,

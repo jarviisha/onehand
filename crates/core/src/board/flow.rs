@@ -67,9 +67,10 @@ pub(crate) fn look(
     }
     let mut starts = Vec::new();
     let mut entered = Vec::new();
-    for (issue, task) in closed_in_columns(&board, issues, at_work) {
+    // Closed already, it owes no close: opened again meanwhile, it is not to
+    // be closed for having been moved.
+    for issue in closed_in_columns(&board, issues, at_work) {
         board = board.to_done(issue, now);
-        entered.push((issue, task));
     }
     let mut started: HashSet<u64> = HashSet::new();
     // Last first, so the room a move leaves downstream is seen by the column
@@ -137,19 +138,19 @@ pub(crate) fn look(
     }
 }
 
-/// The issues, each with its entry's task, closed while their entry stands in the Backlog or a column of
-/// `board`, whose task is not `at_work`: a look moves them to Done, so nothing
+/// The issues closed while their entry stands in the Backlog or a column of
+/// `board`, its task not `at_work`: a look moves them to Done, so nothing
 /// starts them, now or once they are opened again.
 pub(crate) fn closed_in_columns(
     board: &Board,
     issues: &Issues,
     at_work: &dyn Fn(&Entry) -> bool,
-) -> Vec<(u64, Option<String>)> {
+) -> Vec<u64> {
     (board.backlog.iter())
         .chain(board.columns.iter().flat_map(|column| &column.entries))
         .filter(|e| e.task.is_some() && !at_work(e))
         .filter(|e| issues.get(e.issue).is_some_and(|i| !i.open()))
-        .map(|e| (e.issue, e.task.clone()))
+        .map(|e| e.issue)
         .collect()
 }
 

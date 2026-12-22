@@ -82,6 +82,9 @@ pub struct Known {
     pub last: Option<(PullRequest, u64)>,
     /// Why the newest read failed, when it did.
     pub failed: Option<String>,
+    /// When it was last asked for, answered or not: what turns go round by,
+    /// so one that always fails keeps no other from its turn.
+    pub tried: u64,
     /// A sync landed after it was found merged, so an issue it delivered that
     /// is open still is open on its forge too.
     pub synced: bool,
@@ -91,6 +94,15 @@ impl Known {
     fn state(&self) -> Option<PrState> {
         self.last.as_ref().map(|(pr, _)| pr.state)
     }
+}
+
+/// What is not known of the pull requests delivered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unsure {
+    /// One, or what was delivered at all, was never read and is to be.
+    Reading,
+    /// This many could not be read, none of them ever.
+    Unread(usize),
 }
 
 /// One read to make.
@@ -126,7 +138,12 @@ pub enum Effect {
 
 /// What the front end reports back.
 pub enum Input {
-    Gathered(Vec<Project>),
+    /// What was read, and the projects held whose issues could not be: what
+    /// is known of those stands.
+    Gathered {
+        read: Vec<Project>,
+        unread: Vec<ProjectId>,
+    },
     Answered {
         url: String,
         read: Result<Option<PullRequest>, String>,
@@ -156,6 +173,8 @@ pub enum Input {
 pub struct PullsDrive {
     known: HashMap<String, Known>,
     projects: Vec<Project>,
+    /// What was delivered was read once.
+    gathered: bool,
     /// Whether the turn under way reads everything, or only what was never
     /// read or is asked for.
     all: bool,
@@ -186,19 +205,36 @@ impl PullsDrive {
         self.known(url).and_then(Known::state) == Some(PrState::Open)
     }
 
-    /// Whether what `task` delivered waits for a review: its pull request
-    /// open and, for a task on an issue, that issue open, free and standing
-    /// on it.
-    pub fn to_review(&self, task: &crate::task::Task) -> bool {
-        let Some(pull) = task.delivered_pull() else {
-            return false;
-        };
-        let stands = |issue: crate::task::IssueRef| {
-            (self.projects.iter().filter(|p| p.id == issue.project))
+    /// The pull request `task` delivered, while it is open and waits for a
+    /// review: its own, or for a task on an issue the one that issue, open
+    /// and free, stands on by that task, which a later run or a person's link
+    /// may have named.
+    pub fn to_review(&self, task: &crate::task::Task) -> Option<PullRef> {
+        let pull = match task.issue().filter(|_| !task.dismissed) {
+            Some(issue) => (self.projects.iter().filter(|p| p.id == issue.project))
                 .flat_map(|p| &p.deliveries)
-                .any(|d| d.issue == issue.number && d.pull.url == pull.url)
+                .find(|d| {
+                    let by = matches!(&d.by, Holder::Task { task: by, .. } if by == task.id());
+                    d.issue == issue.number && by
+                })
+                .map(|d| d.pull.clone()),
+            None => task.delivered_pull(),
         };
-        self.open(&pull.url) && task.issue().is_none_or(stands)
+        pull.filter(|pull| self.open(&pull.url))
+    }
+
+    /// Why none waiting for a review at `roots` may not be so yet.
+    pub fn unsure(&self, roots: &[PathBuf]) -> Option<Unsure> {
+        let known: BTreeMap<&str, Option<&Known>> = (self.named())
+            .filter(|(_, project)| project.forge.is_some() && roots.contains(&project.root))
+            .map(|(pull, _)| (pull.url.as_str(), self.known(&pull.url)))
+            .collect();
+        if !self.gathered || known.values().any(Option::is_none) {
+            return Some(Unsure::Reading);
+        }
+        let never = |known: &&&Known| known.last.is_none();
+        let unread = known.values().flatten().filter(never).count();
+        (unread > 0).then_some(Unsure::Unread(unread))
     }
 
     /// What the lookup for issue `issue` of project `id`, finished by `by`,
@@ -260,8 +296,10 @@ impl PullsDrive {
                 self.look()
             }
             Input::Elapsed { .. } => Vec::new(),
-            Input::Gathered(projects) => {
-                self.projects = projects;
+            Input::Gathered { read, unread } => {
+                self.projects.retain(|project| unread.contains(&project.id));
+                self.projects.extend(read);
+                self.gathered = true;
                 let named: BTreeSet<String> =
                     self.named().map(|(pull, _)| pull.url.clone()).collect();
                 self.known.retain(|url, _| named.contains(url));
@@ -277,6 +315,7 @@ impl PullsDrive {
             }
             Input::Answered { url, read, now } => {
                 let known = self.known.entry(url.clone()).or_default();
+                known.tried = now.secs;
                 match read {
                     Ok(Some(pr)) => {
                         known.last = Some((pr, now.secs));
@@ -314,7 +353,11 @@ impl PullsDrive {
                         closes: None,
                     },
                 }],
-                Lookup::None => Vec::new(),
+                Lookup::None => {
+                    // An older lookup's word goes with it.
+                    self.looked.remove(&(id, issue));
+                    vec![Effect::Changed]
+                }
                 Lookup::Several(_) | Lookup::Failed(_) => {
                     self.looked.insert((id, issue), (by, found));
                     vec![Effect::Changed]
@@ -333,7 +376,7 @@ impl PullsDrive {
     }
 
     /// What this turn reads: what a person asked for, then the least recently
-    /// read, one that failed before any answer first.
+    /// tried, one never tried first.
     fn due(&self) -> Vec<Ask> {
         let mut due: BTreeMap<&str, (bool, u64, Ask)> = BTreeMap::new();
         for (pull, project) in self.named() {
@@ -346,7 +389,7 @@ impl PullsDrive {
             if merged || !(self.all || asked || known.is_none()) {
                 continue;
             }
-            let read = known.and_then(|k| k.last.as_ref()).map_or(0, |(_, at)| *at);
+            let read = known.map_or(0, |k| k.tried);
             let ask = Ask {
                 url: pull.url.clone(),
                 root: project.root.clone(),

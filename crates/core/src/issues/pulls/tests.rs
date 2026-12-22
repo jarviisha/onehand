@@ -46,7 +46,7 @@ fn delivered(finishes: bool) -> Issues {
         task: "t1".into(),
         run: "r1".into(),
         ended: RunEnd::Done { finishes },
-        pull: Some(pull(81)),
+        pull: Some(pull(81).into()),
     };
     done.apply(&mut issues, 3).unwrap();
     issues
@@ -156,6 +156,61 @@ fn a_merge_after_the_issue_moved_on_changes_nothing() {
     }
 }
 
+/// Issue 1 opened again at 6, then retried by run r2 with #81 carried over
+/// from the run before, which had it at `at`, and ending done, or its entry
+/// entering Done, whichever `ended` says.
+fn retried(at: u64, ended: bool) -> Issues {
+    let mut issues = delivered(true);
+    issues.set_open(1, false, false, 5).unwrap();
+    issues.set_open(1, true, false, 6).unwrap();
+    issues.take(1, task("r2"), 7).unwrap();
+    let pull = crate::workflow::PrOpened {
+        at,
+        ..pull(81).into()
+    };
+    let change = match ended {
+        true => Change::Report {
+            number: 1,
+            task: "t1".into(),
+            run: "r2".into(),
+            ended: RunEnd::Done { finishes: true },
+            pull: Some(pull),
+        },
+        false => Change::BoardDone {
+            number: 1,
+            forge: None,
+            by: Some(task("r2")),
+            opened: crate::issues::drive::Opened::Named(pull),
+        },
+    };
+    change.apply(&mut issues, 8).unwrap();
+    issues
+}
+
+/// Retry carries the pull request on: one from before the issue was opened
+/// again is still what it stands on, and its merge closes nothing.
+#[test]
+fn a_retry_after_a_reopen_brings_no_old_merge_back() {
+    for ended in [true, false] {
+        for (at, closes) in [(0, false), (3, false), (7, true)] {
+            let mut issues = retried(at, ended);
+            assert_eq!(kept(&issues), (Some(81), closes), "{at} {ended}");
+            let _ = merged(&mut issues, task("r2"), 81);
+            assert_eq!(issues.get(1).unwrap().open(), !closes, "{at} {ended}");
+        }
+    }
+    // The entry entering Done after the run's end was told asks for nothing.
+    let mut issues = retried(3, true);
+    let done = Change::BoardDone {
+        number: 1,
+        forge: None,
+        by: Some(task("r2")),
+        opened: crate::issues::drive::Opened::Named(pull(81).into()),
+    };
+    done.apply(&mut issues, 9).unwrap();
+    assert_eq!(kept(&issues), (Some(81), false));
+}
+
 #[test]
 fn a_merge_of_another_pull_request_closes_nothing() {
     let mut issues = delivered(true);
@@ -241,7 +296,16 @@ fn a_pull_request_is_typed_by_number_or_address() {
     ] {
         assert_eq!(read(&at), Ok((81, Some(URL.into()))), "{at}");
     }
-    for wrong in ["", "fix", "--web", "https://forge.test/o/r", "-1"] {
+    let numbered = "https://forge.test/7/2048/pull/81";
+    assert_eq!(read(numbered), Ok((81, Some(numbered.into()))));
+    for wrong in [
+        "",
+        "fix",
+        "https://forge.test/7/2048",
+        "--web",
+        "https://forge.test/o/r",
+        "-1",
+    ] {
         assert!(read(wrong).is_err(), "{wrong}");
     }
 }

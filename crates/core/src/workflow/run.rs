@@ -164,6 +164,33 @@ pub enum Failure {
 pub struct PrOpened {
     pub number: u64,
     pub url: String,
+    /// When the step had it, in seconds since the epoch, a retry's copy
+    /// keeping that of the run before: what an issue opened again since is
+    /// told from. 0 in a run kept before this was.
+    #[serde(default)]
+    pub at: u64,
+}
+
+impl PrOpened {
+    /// It as an issue names it.
+    pub fn named(&self) -> crate::issues::PullRef {
+        crate::issues::PullRef {
+            number: self.number,
+            url: self.url.clone(),
+        }
+    }
+}
+
+/// One a test names as an issue does, had at no known time.
+#[cfg(test)]
+impl From<crate::issues::PullRef> for PrOpened {
+    fn from(pull: crate::issues::PullRef) -> Self {
+        Self {
+            number: pull.number,
+            url: pull.url,
+            at: 0,
+        }
+    }
 }
 
 /// Why a run stopped before its steps were done.

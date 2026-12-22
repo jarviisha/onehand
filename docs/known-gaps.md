@@ -181,7 +181,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   time.
 - **Settings says a column's gone workflow in muted ink**, not the board's warning ink.
 - **A refused quiet button on a board row reads close to plain words.**
-- **Only a branch cut for the issue is looked up**: any other's pull request is linked by hand, one an issue.
+- **Only a branch cut for the issue, by its title now, is looked up**: any other's pull request is linked by hand, one an issue.
 - **A forge's close reaches an issue at the next sync**: as the file is first read, then only while
   an Issues view is on it.
 - **A turn, *Resume* or *Extend* begun as *Finish work* or *Hand on* is written** works on a free issue.

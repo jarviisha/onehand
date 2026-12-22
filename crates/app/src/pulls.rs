@@ -110,15 +110,20 @@ fn gather(cx: &mut App) {
         (!busy && task.issue().is_none()).then(|| (task.setup().repo.clone(), pull))
     });
     cx.spawn(async move |cx| {
-        let read = cx
+        let (read, unread) = cx
             .background_executor()
             .spawn(async move {
-                (held.into_iter())
-                    .map(|(id, root, file)| {
-                        let read = crate::board::read_blocking(&file, &root);
-                        let (issues, forge) = read
-                            .inspect_err(|why| eprintln!("onehand: {why}"))
-                            .unwrap_or_default();
+                let mut unread = Vec::new();
+                let read = (held.into_iter())
+                    .filter_map(|(id, root, file)| {
+                        let (issues, forge) = match crate::board::read_blocking(&file, &root) {
+                            Ok(read) => read,
+                            Err(why) => {
+                                eprintln!("onehand: {why}");
+                                unread.push(id);
+                                return None;
+                            }
+                        };
                         let mine = tasks.extract_if(.., |(repo, _)| *repo == root);
                         let project = Project {
                             id,
@@ -127,9 +132,10 @@ fn gather(cx: &mut App) {
                             tasks: mine.map(|(_, pull)| pull).collect(),
                             root,
                         };
-                        (project, issues)
+                        Some((project, issues))
                     })
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                (read, unread)
             })
             .await;
         cx.update(|cx| {
@@ -143,8 +149,8 @@ fn gather(cx: &mut App) {
                     crate::board::look(&project.id, cx);
                 }
             }
-            let projects = read.into_iter().map(|(project, _)| project).collect();
-            handle(Input::Gathered(projects), cx);
+            let read = read.into_iter().map(|(project, _)| project).collect();
+            handle(Input::Gathered { read, unread }, cx);
         });
     })
     .detach();

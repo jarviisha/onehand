@@ -465,10 +465,12 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
         ),
         // What was last read stands, and says when: nothing is concluded from
         // a read that failed.
-        (PrSeen::Stale(pr, at), _) => {
+        (PrSeen::Stale(pr, at, why), _) => {
             let mut next = delivered(work, done, PrSeen::Read(Some(pr)), now);
             let since = crate::rel_time(now, at);
-            next.said = next.said.map(|said| format!("{said}, as of {since}"));
+            next.said = next
+                .said
+                .map(|said| format!("{said}, as of {since}: {why}"));
             next.secondary
                 .splice(0..0, next.primary.replace(Act::Refresh));
             next
@@ -490,7 +492,9 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
         }
         (PrSeen::Unread | PrSeen::Read(None), None) => {
             let said = Some(match done.looked {
-                Some(Lookup::Failed(why)) => format!("Finished, no pull request found: {why}"),
+                Some(Lookup::Failed(why)) => {
+                    format!("Finished, looking for its pull request failed: {why}")
+                }
                 Some(Lookup::None | Lookup::One(_) | Lookup::Several(_)) | None => {
                     "Finished, no pull request".into()
                 }
@@ -512,11 +516,7 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
             match pr.state {
                 PrState::Open => {
                     let draft = if pr.draft { ", a draft" } else { "" };
-                    let does = if pr.approved && !pr.draft {
-                        "Merge"
-                    } else {
-                        "Review"
-                    };
+                    let does = if pr.mergeable() { "Merge" } else { "Review" };
                     let said = format!("{does} #{number}{on}{draft}");
                     row(Some(said), Some(Act::OpenPullRequest), back)
                 }

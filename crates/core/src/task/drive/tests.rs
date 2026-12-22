@@ -1223,6 +1223,7 @@ fn forging() -> Rig {
 
 fn pr(draft: bool, checks: &[CheckState]) -> PullRequest {
     PullRequest {
+        title: String::new(),
         url: "https://forge/pr/7".into(),
         number: 7,
         state: PrState::Open,

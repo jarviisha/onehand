@@ -3,6 +3,7 @@
 
 use super::super::standing::Standing;
 use super::super::{Draft, Holder, Issues, PullRef, RunEnd};
+use crate::workflow::PrOpened;
 
 /// A change to an issues file: one a person makes, or what the work on an
 /// issue says of it (its take, its run's report, its hold given back).
@@ -58,7 +59,7 @@ pub enum Change {
         task: String,
         run: String,
         ended: RunEnd,
-        pull: Option<PullRef>,
+        pull: Option<PrOpened>,
     },
     /// What run `run` of task `task`, ended done, delivered on issue `number`,
     /// `pull` its pull request, taken up again from its history, which an
@@ -174,7 +175,7 @@ pub enum Opened {
     /// is not known, and after a reopen it is the one merged already.
     Earlier,
     /// Its last run opened this one.
-    Named(PullRef),
+    Named(PrOpened),
 }
 
 /// What a change came to.

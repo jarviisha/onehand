@@ -67,14 +67,17 @@ pub enum IssuesEvent {
         conversation: String,
     },
     /// Ask which pull request is what `by` delivered on issue `number` of
-    /// project `root`, called `title`: `found` are those that fit, and
+    /// project `root`, called `title`: `current` is the one named now, whose
+    /// merge `closes` the issue or not, `found` are those that fit, and
     /// `closes_itself` when a forge closes the issue, so no merge asks to.
     LinkPull {
         root: PathBuf,
         number: u64,
         title: String,
         by: onehand_core::issues::Holder,
-        found: Vec<onehand_core::issues::PullRef>,
+        current: Option<onehand_core::issues::PullRef>,
+        closes: bool,
+        found: Vec<onehand_core::connector::PullRequest>,
         closes_itself: bool,
     },
     /// Show the board of project `root`.

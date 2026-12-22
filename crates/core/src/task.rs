@@ -359,11 +359,7 @@ impl Task {
     /// while the task is not dismissed: what may be a person's to review.
     pub fn delivered_pull(&self) -> Option<crate::issues::PullRef> {
         self.done_with_pull_request().filter(|_| !self.dismissed)?;
-        let opened = self.runs.last()?.pull_request.as_ref()?;
-        Some(crate::issues::PullRef {
-            number: opened.number,
-            url: opened.url.clone(),
-        })
+        Some(self.runs.last()?.pull_request.as_ref()?.named())
     }
 
     /// What to read its pull request by: only for a task that opened one,

@@ -456,8 +456,9 @@ pub enum PrSeen<'a> {
     Unread,
     /// Read: the one opened from the branch, if there is one.
     Read(Option<&'a PullRequest>),
-    /// Read at this time, in seconds past the epoch; the reads since failed.
-    Stale(&'a PullRequest, u64),
+    /// Read at this time, in seconds past the epoch; the reads since failed,
+    /// the newest for this reason.
+    Stale(&'a PullRequest, u64, &'a str),
     /// Never read: the last try failed, and why.
     Failed(&'a str),
 }
@@ -470,7 +471,7 @@ impl<'a> PrSeen<'a> {
         };
         match (&known.last, &known.failed) {
             (Some((pr, _)), None) => Self::Read(Some(pr)),
-            (Some((pr, at)), Some(_)) => Self::Stale(pr, *at),
+            (Some((pr, at)), Some(why)) => Self::Stale(pr, *at, why),
             (None, Some(why)) => Self::Failed(why),
             (None, None) => Self::Unread,
         }
@@ -480,7 +481,7 @@ impl<'a> PrSeen<'a> {
     pub fn pull(self) -> Option<&'a PullRequest> {
         match self {
             Self::Read(pr) => pr,
-            Self::Stale(pr, _) => Some(pr),
+            Self::Stale(pr, ..) => Some(pr),
             Self::Unread | Self::Failed(_) => None,
         }
     }

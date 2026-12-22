@@ -125,6 +125,8 @@ impl Shell {
                 number,
                 title,
                 by,
+                current,
+                closes,
                 found,
                 closes_itself,
             } => {
@@ -133,6 +135,8 @@ impl Shell {
                     number,
                     title,
                     by,
+                    current,
+                    closes,
                     closes_itself,
                 };
                 self.open_link_pull(on, found, window, cx);

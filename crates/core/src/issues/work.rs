@@ -318,6 +318,7 @@ pub mod fixture {
         task.runs[0].pull_request = Some(PrOpened {
             number: 1,
             url: "https://forge/kept/1".into(),
+            at: 0,
         });
         task
     }

@@ -629,6 +629,7 @@ fn a_task_on_an_issue_says_its_end_whoever_started_it() {
         run.pull_request = Some(crate::workflow::PrOpened {
             number: 4,
             url: "u".into(),
+            at: 0,
         });
         tasks.run_ended("1", run, usize::MAX, false, Vec::new(), WINDOW);
         let fx = tasks.handle(Input::Free {
@@ -649,7 +650,8 @@ fn a_task_on_an_issue_says_its_end_whoever_started_it() {
                     session: Some("c1".into()),
                     pull: Some(crate::workflow::PrOpened {
                         number: 4,
-                        url: "u".into()
+                        url: "u".into(),
+                        at: 0,
                     }),
                 }],
                 "{origin:?}"

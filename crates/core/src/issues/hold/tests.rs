@@ -100,7 +100,7 @@ fn report_with(issues: &mut Issues, by: (&str, &str), finishes: bool, pull: Opti
         task: by.0.into(),
         run: by.1.into(),
         ended: RunEnd::Done { finishes },
-        pull,
+        pull: pull.map(Into::into),
     }
     .apply(issues, 9)
     .unwrap();

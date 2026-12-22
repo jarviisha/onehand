@@ -11,7 +11,7 @@
 
 use super::drive::Applied;
 use super::{prompt, Holder, Issues, LocalIssue, PullRef};
-use crate::connector::{self, Connector};
+use crate::connector::{self, Connector, PullRequest};
 use std::path::Path;
 
 pub mod drive;
@@ -22,7 +22,7 @@ pub mod drive;
 pub enum Lookup {
     None,
     One(PullRef),
-    Several(Vec<PullRef>),
+    Several(Vec<PullRequest>),
     /// The forge or the session's folder could not be read, and why.
     Failed(String),
 }
@@ -34,6 +34,10 @@ pub struct Typed {
     /// Its address, when that is what was typed.
     url: Option<String>,
 }
+
+/// How many parts of an address, cut at `/`, name its repository: the
+/// scheme, the gap after it, the host, the owner and the name.
+const REPOSITORY_PARTS: usize = 5;
 
 impl Typed {
     /// `text` as a number, `#` before it or not, or an address ending
@@ -49,9 +53,11 @@ impl Typed {
             return Err(refused());
         }
         let mut upto = 0;
-        for part in address.split('/') {
+        for (at, part) in address.split('/').enumerate() {
             upto += part.len() + 1;
-            if let Ok(number) = part.parse() {
+            // Past the host, the owner and the repository, each of which may
+            // be a number too.
+            if let Some(number) = part.parse().ok().filter(|_| at >= REPOSITORY_PARTS) {
                 let url = address[..upto - 1].to_string();
                 return Ok(Self {
                     number,
@@ -76,10 +82,7 @@ impl Typed {
         let same =
             |url: &str| (self.url.as_ref()).is_none_or(|typed| typed.eq_ignore_ascii_case(url));
         match found {
-            Some(pr) if same(&pr.url) => Ok(PullRef {
-                number: pr.number,
-                url: pr.url,
-            }),
+            Some(pr) if same(&pr.url) => Ok(pr.named()),
             Some(_) => Err("That pull request is of another repository".into()),
             None if self.url.is_some() => {
                 Err(format!("This repository has no pull request #{number}"))
@@ -100,7 +103,7 @@ pub fn look_up_blocking(
     number: u64,
     folder: &Path,
 ) -> Lookup {
-    let look = || -> Result<Vec<PullRef>, String> {
+    let look = || -> Result<Vec<PullRequest>, String> {
         let issues = super::load_blocking(file)?;
         // On no branch, or one cut for something else: nothing to ask by.
         let Ok(branch) = crate::worktree::current_branch_blocking(folder) else {
@@ -110,19 +113,13 @@ pub fn look_up_blocking(
         let Some(forge) = connector::serving(connectors, root).ok().filter(|_| cut) else {
             return Ok(Vec::new());
         };
-        let found = connectors[forge].open_pull_requests_blocking(root, &branch)?;
-        Ok((found.into_iter())
-            .map(|pr| PullRef {
-                number: pr.number,
-                url: pr.url,
-            })
-            .collect())
+        connectors[forge].open_pull_requests_blocking(root, &branch)
     };
     match look() {
         Err(why) => Lookup::Failed(why),
         Ok(mut found) => match found.len() {
             0 => Lookup::None,
-            1 => Lookup::One(found.remove(0)),
+            1 => Lookup::One(found.remove(0).named()),
             _ => Lookup::Several(found),
         },
     }

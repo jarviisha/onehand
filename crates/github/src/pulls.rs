@@ -5,8 +5,8 @@ use onehand_core::connector::{Check, CheckState, PrState, PullRequest};
 use serde::Deserialize;
 
 /// What a pull request is read by.
-pub(super) const FIELDS: &str = "url,number,state,isDraft,headRefOid,mergeable,statusCheckRollup,\
-     isCrossRepository,reviewDecision";
+pub(super) const FIELDS: &str = "url,number,title,state,isDraft,headRefOid,mergeable,\
+     statusCheckRollup,isCrossRepository,reviewDecision";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +32,8 @@ struct Entry {
 struct Row {
     url: String,
     number: u64,
+    #[serde(default)]
+    title: String,
     state: String,
     is_draft: bool,
     head_ref_oid: String,
@@ -91,6 +93,7 @@ fn read(row: Row) -> PullRequest {
     PullRequest {
         url: row.url,
         number: row.number,
+        title: row.title,
         state: state(&row.state),
         draft: row.is_draft,
         approved: row.review_decision.as_deref() == Some("APPROVED"),

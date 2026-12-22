@@ -290,6 +290,7 @@ fn delivered() -> Issues {
     let pull = PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     };
     let done = owed_by_end(1, "t0", "r0", &Outcome::Done, true, None, Some(&pull));
     done.apply(&mut issues, NOW).unwrap();

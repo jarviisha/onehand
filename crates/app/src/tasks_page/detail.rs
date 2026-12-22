@@ -517,7 +517,7 @@ fn way_out(
     let reading = task.pull_request_ask().is_some();
     let recorded = (task.runs().last()).and_then(|run| run.pull_request.as_ref());
     let line = match (pr, recorded) {
-        (PrSeen::Read(Some(pr)) | PrSeen::Stale(pr, _), _) => {
+        (PrSeen::Read(Some(pr)) | PrSeen::Stale(pr, ..), _) => {
             let said = pull_request_said(pr);
             let tip = format!("{said}: {}", Act::OpenPullRequest.label().to_lowercase());
             Some(pull_request_line(said, tip, pr.url.clone()).into_any_element())

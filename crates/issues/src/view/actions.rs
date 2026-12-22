@@ -250,7 +250,7 @@ pub(super) struct Pressed {
     /// The pull request the issue stands on, free.
     stands_on: Option<String>,
     /// Those a lookup left to pick from.
-    found: Vec<onehand_core::issues::PullRef>,
+    found: Vec<onehand_core::connector::PullRequest>,
     /// Where the pull request is, once read.
     pub(super) url: Option<String>,
 }

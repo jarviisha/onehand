@@ -42,13 +42,15 @@ fn of(issue: u64, asks: bool, linked: bool) -> Delivery {
 }
 
 fn project(deliveries: Vec<Delivery>, tasks: Vec<PullRef>) -> Input {
-    Input::Gathered(vec![Project {
+    let read = vec![Project {
         id: id(),
         root: PathBuf::from("/r"),
         forge: Some(&FORGE),
         deliveries,
         tasks,
-    }])
+    }];
+    let unread = Vec::new();
+    Input::Gathered { read, unread }
 }
 
 fn said(fx: &[Effect]) -> Vec<String> {
@@ -236,18 +238,100 @@ fn a_lookup_links_one_and_leaves_several_for_a_person() {
         said(&d.handle(told))
     };
     assert_eq!(found(Lookup::One(pull(81))), ["link 1"]);
-    assert!(found(Lookup::None).is_empty());
-    let several = Lookup::Several(vec![pull(81), pull(82)]);
+    assert_eq!(found(Lookup::None), ["changed"]);
+    let several = Lookup::Several([81, 82].map(|n| answer(PrState::Open, &url(n))).into());
     assert_eq!(found(several.clone()), ["changed"]);
     assert_eq!(d.looked(&id(), 1, &by()), Some(&several));
     let other = Holder::Session {
         conversation: Some("newer".into()),
     };
     assert_eq!(d.looked(&id(), 1, &other), None);
+    // Looked up again and none found, the older word goes.
+    let (id, by) = (id(), by());
+    let _ = d.handle(Input::LookedUp {
+        id: id.clone(),
+        issue: 1,
+        by: by.clone(),
+        found: Lookup::None,
+    });
+    assert_eq!(d.looked(&id, 1, &by), None);
+}
+
+/// Those that always fail take their turn as the others do, and keep none
+/// from theirs.
+#[test]
+fn reads_that_always_fail_starve_no_other() {
+    let all: Vec<_> = (1..=TURN_READS as u64 + 1)
+        .map(|n| of(n, false, false))
+        .collect();
+    let mut d = PullsDrive::default();
+    let mut read = BTreeSet::new();
+    for turn in 1..=2 {
+        let _ = match turn {
+            1 => d.look(),
+            _ => d.handle(Input::Elapsed { token: 1 }),
+        };
+        let fx = d.handle(project(all.clone(), vec![]));
+        let [Effect::Read(asks)] = &fx[..] else {
+            panic!("{:?}", said(&fx));
+        };
+        for Ask { url, .. } in asks {
+            read.insert(url.clone());
+            let _ = d.handle(Input::Answered {
+                url: url.clone(),
+                read: Err("gone".into()),
+                now: at(turn * 200),
+            });
+        }
+        let _ = d.handle(Input::TurnRead);
+    }
+    assert_eq!(read.len(), all.len());
+}
+
+/// A project whose issues could not be read keeps what was known of it, and a
+/// person's *Refresh* on it still reads.
+#[test]
+fn a_project_not_read_keeps_what_is_known() {
+    let mut d = turned(&[of(1, true, false)], PrState::Open);
+    let _ = d.refresh(&url(1));
+    let fx = d.handle(Input::Gathered {
+        read: vec![],
+        unread: vec![id()],
+    });
+    assert_eq!(said(&fx), ["read 1"]);
+    assert!(d.open(&url(1)));
+    let _ = d.handle(Input::TurnRead);
+    let _ = d.look();
+    let _ = d.handle(Input::Gathered {
+        read: vec![],
+        unread: vec![],
+    });
+    assert!(d.known(&url(1)).is_none(), "closed, it is let go");
+}
+
+#[test]
+fn none_to_review_is_sure_only_once_all_were_read() {
+    let roots = [PathBuf::from("/r")];
+    let mut d = PullsDrive::default();
+    assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
+    let _ = d.look();
+    let _ = d.handle(project(vec![of(1, true, false)], vec![pull(2)]));
+    let _ = land(&mut d, 1, PrState::Open, 5);
+    assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
+    assert_eq!(d.unsure(&[]), None, "of no project shown");
+    let _ = d.handle(Input::Answered {
+        url: url(2),
+        read: Err("offline".into()),
+        now: at(6),
+    });
+    assert_eq!(d.unsure(&roots), Some(Unsure::Unread(1)));
+    let _ = land(&mut d, 2, PrState::Closed, 7);
+    assert_eq!(d.unsure(&roots), None);
 }
 
 /// Open, what a task on no issue delivered waits for a review; a task on an
-/// issue only while that issue still stands on it.
+/// issue only while that issue still stands on it, by whatever pull request
+/// it names now.
 #[test]
 fn an_open_one_waits_for_a_review_while_it_is_what_stands() {
     use crate::issues::work::fixture;
@@ -255,6 +339,7 @@ fn an_open_one_waits_for_a_review_while_it_is_what_stands() {
     alone.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 7,
         url: url(7),
+        at: 0,
     });
     let on = |number| crate::task::IssueRef {
         project: id(),
@@ -262,15 +347,42 @@ fn an_open_one_waits_for_a_review_while_it_is_what_stands() {
     };
     let issue = fixture::on_issue(alone.clone(), on(7), None);
     let another = fixture::on_issue(alone.clone(), on(8), None);
-    let d = turned(&[of(7, false, false)], PrState::Open);
-    assert!(d.to_review(&alone) && d.to_review(&issue));
-    assert!(!d.to_review(&another), "its issue stands on none");
-    let mut gone = alone.clone();
-    gone.dismissed = true;
-    assert!(!d.to_review(&gone));
-    for state in [PrState::Merged, PrState::Closed] {
-        let d = turned(&[of(7, false, false)], state);
-        assert!(!d.to_review(&alone), "{state:?}");
+    let by_task = |pull_request| Delivery {
+        by: Holder::Task {
+            task: "t1".into(),
+            run: "r9".into(),
+        },
+        pull: pull(pull_request),
+        ..of(7, false, false)
+    };
+    let read = |of: Delivery, state| {
+        let mut d = PullsDrive::default();
+        let _ = d.look();
+        let _ = d.handle(project(vec![of], vec![pull(7)]));
+        for number in [7, 9] {
+            let _ = land(&mut d, number, state, 10);
+        }
+        d
+    };
+    let d = read(by_task(7), PrState::Open);
+    assert_eq!(d.to_review(&alone), Some(pull(7)));
+    assert_eq!(d.to_review(&issue), Some(pull(7)));
+    assert_eq!(d.to_review(&another), None, "its issue stands on none");
+    // Linked to another by hand, or its last run having opened none.
+    let mut later = issue.clone();
+    later.runs[0].pull_request = None;
+    let d = read(by_task(9), PrState::Open);
+    assert_eq!(d.to_review(&issue), Some(pull(9)));
+    assert_eq!(d.to_review(&later), Some(pull(9)));
+    // Newer work, a session's, is what the issue stands on.
+    let d = read(of(7, false, false), PrState::Open);
+    assert_eq!(d.to_review(&issue), None);
+    for mut gone in [alone.clone(), issue.clone()] {
+        gone.dismissed = true;
+        assert_eq!(read(by_task(7), PrState::Open).to_review(&gone), None);
     }
-    assert!(!PullsDrive::default().to_review(&alone), "not read yet");
+    for state in [PrState::Merged, PrState::Closed] {
+        assert_eq!(read(by_task(7), state).to_review(&alone), None, "{state:?}");
+    }
+    assert_eq!(PullsDrive::default().to_review(&alone), None, "not read");
 }

@@ -10,6 +10,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
+use onehand_ui::Locked as _;
 use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
 
 /// How many of the pull requests a lookup found the menu lists.
@@ -28,9 +29,9 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let (issue, closes, closes_itself) =
         (draft.on.title.clone(), draft.closes, draft.on.closes_itself);
     let more = draft.found.len().saturating_sub(FOUND_SHOWN);
-    let found: Vec<u64> = (draft.found.iter())
+    let found: Vec<(u64, String)> = (draft.found.iter())
         .take(FOUND_SHOWN)
-        .map(|pull| pull.number)
+        .map(|pull| (pull.number, format!("#{} {}", pull.number, pull.title)))
         .collect();
     let weak = cx.entity().downgrade();
 
@@ -49,15 +50,15 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 let (found, weak) = (found.clone(), weak.clone());
                 let trigger = onehand_ui::picker(
                     "link-pull-found-trigger",
-                    "Found",
+                    "Pull requests found",
                     false,
                     ControlSize::Tall,
                     cx,
                 );
                 crate::controls::menu_below("link-pull-found", trigger, move |mut menu, _, _| {
-                    for number in found.clone() {
+                    for (number, words) in found.clone() {
                         let weak = weak.clone();
-                        let row = crate::controls::menu_item(format!("#{number}"));
+                        let row = crate::controls::menu_item(words);
                         menu = menu.item(row.on_click(move |_, window, cx| {
                             let _ = weak
                                 .update(cx, |shell, cx| shell.pick_link_pull(number, window, cx));
@@ -85,7 +86,7 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(text_input(&typed, cx).tall()),
+                                .child(text_input(&typed, cx).tall().locked(linking)),
                         )
                         .children(picker),
                     cx,
@@ -151,10 +152,8 @@ fn closes_tick(on: bool, locked: bool, weak: &gpui::WeakEntity<Shell>, cx: &App)
             },
             cx,
         )))
-        .child(
-            div()
-                .text_xs()
-                .text_color(muted)
-                .child("One merged already closes the issue at once"),
-        )
+        .child(div().text_xs().text_color(muted).child(match on {
+            true => "One merged already closes the issue at once",
+            false => "The issue stays open once it merges",
+        }))
 }

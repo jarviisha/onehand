@@ -4,6 +4,7 @@
 
 use super::Shell;
 use gpui::{Context, Subscription, Window};
+use onehand_core::connector::PullRequest;
 use onehand_core::issues::drive::{Applied, Change};
 use onehand_core::issues::pulls::Typed;
 use onehand_core::issues::{Holder, PullRef};
@@ -17,6 +18,10 @@ pub(crate) struct Linked {
     /// The issue's title, which the dialog names it by.
     pub(crate) title: String,
     pub(crate) by: Holder,
+    /// The pull request it names now, which the dialog opens on.
+    pub(crate) current: Option<PullRef>,
+    /// Whether a merge closes the issue now.
+    pub(crate) closes: bool,
     /// A forge closes the issue, so no merge asks to.
     pub(crate) closes_itself: bool,
 }
@@ -27,8 +32,8 @@ pub(crate) struct LinkPullDraft {
     /// The pull request's number or address.
     pub(crate) typed: onehand_ui::TextBox,
     /// Those the lookup found, to pick from.
-    pub(crate) found: Vec<PullRef>,
-    /// *Close issue when merged* is ticked: off until a person ticks it.
+    pub(crate) found: Vec<PullRequest>,
+    /// *Close issue when merged* is ticked: as it stands until a person turns it.
     pub(crate) closes: bool,
     /// The forge is being asked, or the link written.
     pub(crate) linking: bool,
@@ -46,7 +51,7 @@ impl Shell {
     pub(crate) fn open_link_pull(
         &mut self,
         on: Linked,
-        found: Vec<PullRef>,
+        found: Vec<PullRequest>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -55,6 +60,9 @@ impl Shell {
         }
         self.remember_focus(window, cx);
         let typed = onehand_ui::TextBox::new(window, cx, |b| b.placeholder("81 or its address"));
+        if let Some(current) = &on.current {
+            typed.set_value(current.number.to_string(), window, cx);
+        }
         let typing = onehand_ui::on_typed_in(&typed, window, cx, |shell: &mut Self, _, _, cx| {
             if let Some(draft) = shell.link_pull_draft.as_mut() {
                 draft.error = None;
@@ -63,10 +71,10 @@ impl Shell {
         });
         typed.focus_handle(cx).focus(window, cx);
         self.link_pull_draft = Some(LinkPullDraft {
+            closes: on.closes,
             on,
             typed,
             found,
-            closes: false,
             linking: false,
             error: None,
             _typing: typing,
@@ -150,7 +158,9 @@ impl Shell {
             };
             let _ = shell.update(cx, |shell: &mut Self, cx| {
                 let refused = match linked {
-                    Ok(Applied::Stale(_)) => Some("Other work has the issue now".to_string()),
+                    Ok(Applied::Stale(_)) => Some(
+                        "The issue moved on meanwhile: close this and look at it again".to_string(),
+                    ),
                     Ok(_) => None,
                     Err(why) => Some(why),
                 };

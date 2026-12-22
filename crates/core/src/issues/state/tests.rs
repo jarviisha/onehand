@@ -65,7 +65,7 @@ fn delivered(mut issues: Issues, pull: Option<PullRef>) -> Issues {
         task: "t1".into(),
         run: "r1".into(),
         ended: RunEnd::Done { finishes: false },
-        pull,
+        pull: pull.map(Into::into),
     }
     .apply(&mut issues, 4)
     .unwrap();
@@ -190,7 +190,7 @@ fn enter_done(
         number: 1,
         forge: forge.map(str::to_string),
         by: Some(run()),
-        opened: pull.map_or(Opened::None, Opened::Named),
+        opened: pull.map_or(Opened::None, |pull| Opened::Named(pull.into())),
     }
     .apply(issues, 5)
 }

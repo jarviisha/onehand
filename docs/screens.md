@@ -207,7 +207,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
 - A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
   after the save says *Saved #N, not queued: <why>*.
-- *Link a pull request*: its number or address, those found, *Close issue when merged*, off.
+- *Link a pull request*: its number or address, those found, *Close issue when merged*, as they stand.
 - *Start a task*: *Close issue when finished* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to
