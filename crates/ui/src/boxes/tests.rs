@@ -220,6 +220,7 @@ impl Render for Aligned {
             .failed("The things could not be read")
             .rows(rows)
             .cut(Cut::more(3))
+            .control(div().debug_selector(|| "end".into()).child("All"))
             .note("1 older thing was removed");
         if self.unboxed {
             list = list.unboxed();
@@ -262,6 +263,14 @@ fn a_list_and_its_title_stand_on_one_text_axis(cx: &mut TestAppContext) {
                 assert!(off < px(1.), "{at}: {sel} stands {off:?} off the title");
             }
             let (around, row) = (part("around"), part("row-one"));
+            // Drawn out as far on the right, short of a scrolling list's bar.
+            if !scrolls {
+                let (left, right) = (title - row.left(), row.right() - part("end").right());
+                assert!(
+                    (left - right).abs() < px(1.),
+                    "{at}: {left:?} out on the left, {right:?} on the right"
+                );
+            }
             assert!(
                 row.left() >= around.left() && row.right() <= around.right(),
                 "{at}: {row:?} leaves {around:?}"

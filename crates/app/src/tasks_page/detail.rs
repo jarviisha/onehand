@@ -330,6 +330,9 @@ pub(super) fn task_detail(
                         .v_flex()
                         .gap_2()
                         .pl(onehand_ui::FOLD_ROW_INDENT)
+                        // Ending where the last run's own box ends it.
+                        .pr_2()
+                        .mr_px()
                         .children(visits::timeline(detail, run, false, cx)),
                 );
             }
