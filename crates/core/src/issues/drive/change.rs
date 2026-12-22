@@ -2,7 +2,7 @@
 //! screen and again on the file under its lock, so the one rule answers both.
 
 use super::super::standing::Standing;
-use super::super::{Draft, Holder, Issues, PullRef, RunEnd, State};
+use super::super::{Draft, Holder, Issues, PullRef, RunEnd};
 
 /// A change to an issues file: one a person makes, or what the work on an
 /// issue says of it (its take, its run's report, its hold given back).
@@ -12,31 +12,33 @@ pub enum Change {
     Create(Draft),
     /// Issue `number` as the form redrafted it.
     Edit { number: u64, draft: Draft },
-    /// Issue `number` marked as standing at `state`, its hold let go too:
-    /// refused while `at_work` says the holder is at work, once other work
-    /// than `seen`, the holder as the person saw it, holds the issue, and
-    /// for a state only work brings.
-    SetState {
+    /// Issue `number` closed by a person, or with `open` opened again, its
+    /// hold let go too: refused while `at_work` says the holder is at work,
+    /// and once other work than `seen`, the holder as the person saw it,
+    /// holds the issue.
+    SetOpen {
         number: u64,
-        state: State,
+        open: bool,
         seen: Option<Holder>,
         at_work: bool,
     },
     /// Issue `number`'s board entry entered Done, `by` being its task's last
-    /// run, at rest, if there is one, and the project's connector the one so
-    /// named, if any. Held by any other run or work, it changes nothing.
+    /// run, at rest, if there is one, `pull` the pull request that run opened,
+    /// if it did, and the project's connector the one so named, if any. Held
+    /// by any other run or work, it changes nothing.
     BoardDone {
         number: u64,
         forge: Option<String>,
         by: Option<Holder>,
+        pull: Option<PullRef>,
     },
     /// Issue `number` taken by `by`, as its work starts: refused while it
     /// is closed or other work holds it.
     Take { number: u64, by: Holder },
     /// Issue `number` accepted to run as a person saw it, `seen` its title
     /// and body, or as it stands with none (a move on the board, which shows
-    /// it as read): *New* goes to *Ready*, without a hold let go. Refused
-    /// while it is closed, held, or changed since.
+    /// it as read), no hold let go. Refused while it is closed, held by a
+    /// session, or changed since.
     Accept {
         number: u64,
         seen: Option<(String, String)>,
@@ -85,8 +87,8 @@ pub enum Change {
     /// Issue `number`'s hold let go if the session start `start` holds it,
     /// its conversation not named. Stale for any other hold, and for none.
     GiveBackStart { number: u64, start: String },
-    /// Issue `number`'s work called finished by a person: *In review*, and
-    /// let go from the session on `conversation`, in one write. Refused
+    /// Issue `number`'s work called finished by a person: its result kept,
+    /// and let go from the session on `conversation`, in one write. Refused
     /// while that session, at `standing` as read at the press, still works;
     /// stale unless it still holds the issue.
     FinishBySession {
@@ -125,12 +127,12 @@ pub enum Applied {
     /// It opened a new issue, so numbered.
     New(u64),
     /// The issue so numbered already says what the change says: an open
-    /// one has the title, it stands at the state marked, or, entering Done,
-    /// it is closed, gone or already *In review*, or held as taken. Nothing
+    /// one has the title, it is open or closed as asked, or, entering Done,
+    /// it is closed, gone or done already, or held as taken. Nothing
     /// changed.
     Already(u64),
     /// It speaks for work that no longer holds the issue so numbered, which
-    /// a person marked or handed on meanwhile. Nothing changed.
+    /// a person closed or handed on meanwhile. Nothing changed.
     Stale(u64),
 }
 
@@ -165,18 +167,23 @@ impl Change {
             Self::Edit { number, draft } => kept
                 .edit(number, draft, at)
                 .map(|()| Applied::Named(number)),
-            Self::SetState {
+            Self::SetOpen {
                 number,
-                state,
+                open,
                 seen,
                 at_work,
             } => {
                 kept.still_held_by(number, seen.as_ref())?;
-                kept.set_state(number, state, at_work, at)
+                kept.set_open(number, open, at_work, at)
                     .map(|changed| named_if(changed, number))
             }
-            Self::BoardDone { number, forge, by } => Ok(named_if(
-                kept.board_done(number, forge.as_deref(), by.as_ref(), at),
+            Self::BoardDone {
+                number,
+                forge,
+                by,
+                pull,
+            } => Ok(named_if(
+                kept.board_done(number, forge.as_deref(), by, pull, at),
                 number,
             )),
             Self::Take { number, by } => kept.take(number, by, at),
@@ -263,7 +270,7 @@ impl Change {
             | Self::TakenUp { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }
-            | Self::SetState { .. }
+            | Self::SetOpen { .. }
             | Self::BoardDone { .. }
             | Self::Resolve { .. }
             | Self::SyncWith(_)

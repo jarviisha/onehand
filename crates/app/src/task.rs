@@ -514,9 +514,22 @@ pub(crate) fn each<R>(cx: &App, look: impl Fn(&Task, bool) -> Option<R>) -> Vec<
 }
 
 /// The work on each issue kept in `file`, from every task that names one of
-/// its project's issues, read by reference: asked while a view draws.
+/// its project's issues, and what its board says of each, the issues as the
+/// views last read them: asked while a view draws.
 pub(crate) fn work_of_file(
     file: &std::path::Path,
+    cx: &App,
+) -> onehand_core::issues::work::ByNumber {
+    match onehand_issues::kept(file, cx) {
+        Some(kept) => work_on(file, kept, cx),
+        None => Default::default(),
+    }
+}
+
+/// [`work_of_file`], on `kept`, the issues of `file` as read now.
+pub(crate) fn work_on(
+    file: &std::path::Path,
+    kept: &onehand_core::issues::Issues,
     cx: &App,
 ) -> onehand_core::issues::work::ByNumber {
     let Some(t) = cx.try_global::<Tasks>() else {
@@ -526,11 +539,14 @@ pub(crate) fn work_of_file(
         file,
         t.tasks().iter(),
         |task| t.working(task.id()),
-        |number| onehand_issues::holder(file, number, cx),
+        |number| kept.get(number)?.current().cloned(),
     );
     // What the card the work in hand waits on is about, as its row says.
     for worked in by.values_mut().filter_map(|on| on.in_hand.as_mut()) {
         worked.work.card = card_of(&worked.task, cx);
+    }
+    for (number, line) in crate::board::lines(file, kept, cx) {
+        by.entry(number).or_default().board = Some(line);
     }
     by
 }

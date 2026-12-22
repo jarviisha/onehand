@@ -1251,24 +1251,42 @@ fn review_verdict_is_for_sessions_only() {
     assert!(!tool_names().contains(&"review_verdict"));
 }
 
-/// `list_issues` says each open issue with its state; the closed are left
-/// out, and none open says so.
+/// `list_issues` says each open issue with what its work reads as, if
+/// anything; the closed are left out, and none open says so.
 #[test]
-fn list_issues_says_each_open_issue_with_its_state() {
+fn list_issues_says_each_open_issue_with_what_its_work_reads_as() {
     let kept: crate::issues::Issues = serde_json::from_str(
-        r#"{"next": 4, "issues": [
+        r#"{"next": 5, "issues": [
             {"number": 1, "title": "Add search"},
             {"number": 2, "title": "Old draft", "open": false},
-            {"number": 3, "title": "Fix the build", "open_as": "ready"}
+            {"number": 3, "title": "Fix the build",
+             "held": {"by": {"kind": "session", "conversation": null}, "since": 1}},
+            {"number": 4, "title": "Speed it up",
+             "finished": {"by": {"kind": "session", "conversation": "c1"},
+                          "pull": {"number": 7, "url": "https://forge/pull/7"}}}
         ]}"#,
     )
     .unwrap();
-    let said = open_issues(&kept);
-    assert!(said.contains("#3 — Fix the build — Ready"), "{said}");
-    assert!(said.contains("#1 — Add search — New"), "{said}");
-    assert!(!said.contains("Old draft"), "{said}");
+    let said = |kept: &crate::issues::Issues| {
+        open_issues(kept, &Default::default(), &Default::default(), 5)
+    };
+    let listed = said(&kept);
+    let lines: Vec<&str> = listed.lines().collect();
+    assert!(
+        lines.iter().any(|l| l.ends_with("#1 — Add search")),
+        "{listed}"
+    );
+    assert!(
+        listed.contains("#3 — Fix the build — A session holds it"),
+        "{listed}"
+    );
+    assert!(
+        listed.contains("#4 — Speed it up — Pull request #7 opened"),
+        "{listed}"
+    );
+    assert!(!listed.contains("Old draft"), "{listed}");
     assert_eq!(
-        open_issues(&crate::issues::Issues::default()),
+        said(&crate::issues::Issues::default()),
         "No open issue in this project"
     );
 }

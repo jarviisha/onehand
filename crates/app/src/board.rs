@@ -11,7 +11,6 @@ use onehand_core::board;
 use onehand_core::board::drive::{BoardWrite, Effect, Facts, Input, Signal};
 use onehand_core::connector::Connector;
 use onehand_core::issues::Issues;
-use onehand_core::issues::drive::Change;
 use onehand_core::project::ProjectId;
 use onehand_core::task::{Grant, IssueRef, Origin, Starting};
 use onehand_core::workflow::Template;
@@ -522,6 +521,34 @@ pub(crate) fn entry_facts(
     }
 }
 
+/// What the row of each of `kept`'s issues says on the board of the project
+/// keeping them in `file`, for those standing in a column.
+pub(crate) fn lines(
+    file: &std::path::Path,
+    kept: &onehand_core::issues::Issues,
+    cx: &App,
+) -> Vec<(u64, board::line::Line)> {
+    let found =
+        project_of_file(file, cx).and_then(|id| Some((Shared::global(cx).boards.board(&id)?, id)));
+    let Some((b, project)) = found else {
+        return Vec::new();
+    };
+    let templates = crate::workflow::library(cx);
+    (b.columns.iter())
+        .flat_map(|column| column.entries.iter().map(move |entry| (column, entry)))
+        .map(|(column, entry)| {
+            let start = start_refused(&column.work, templates);
+            let facts = board::line::Facts {
+                not_accepted: (kept.get(entry.issue))
+                    .and_then(|issue| issue.not_accepted())
+                    .map(str::to_string),
+                ..entry_facts(&project, entry, start, cx)
+            };
+            (entry.issue, board::line::line(b, entry.issue, &facts).0)
+        })
+        .collect()
+}
+
 /// How many entries of `project`'s board wait on a person.
 pub(crate) fn waiting(project: &ProjectId, cx: &App) -> usize {
     let Some(b) = Shared::global(cx).boards.board(project) else {
@@ -859,13 +886,9 @@ fn entered_done(
     cx: &mut App,
 ) {
     // How its task stands is read now, not when the entry moved.
-    let by = task.and_then(|id| {
-        onehand_core::issues::link::at_rest(
-            &crate::task::task(&id, cx)?,
-            crate::task::is_working(&id, cx),
-        )
-    });
-    let change = Change::BoardDone { number, forge, by };
+    let at_rest = (task.filter(|id| !crate::task::is_working(id, cx)))
+        .and_then(|id| crate::task::task(&id, cx));
+    let change = onehand_core::issues::link::entered_done(number, forge, at_rest.as_ref());
     let at = root.clone();
     let answer = move |written: Result<_, String>, cx: &mut App| {
         if let Err(why) = written {

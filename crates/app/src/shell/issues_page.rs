@@ -118,6 +118,14 @@ impl Shell {
                     crate::board::look(&id, cx);
                 }
             }
+            E::ShowBoard { root } => match self.board_at(&root, cx) {
+                Some(id) => self.show_board(id, window, cx),
+                None => self.say_refused("Its project is not kept here".into(), window, cx),
+            },
+            E::StartOnBoard { root, number } => match self.board_at(&root, cx) {
+                Some(id) => crate::board::start_on_press(&id, number, window, cx),
+                None => self.say_refused("Its project is not kept here".into(), window, cx),
+            },
             E::Queue {
                 root,
                 number,
@@ -133,6 +141,11 @@ impl Shell {
                 }
             }
         }
+    }
+
+    /// The project keeping its issues at `root`, whose board that is.
+    fn board_at(&self, root: &Path, cx: &gpui::App) -> Option<onehand_core::project::ProjectId> {
+        crate::board::project_of_file(&self.issues_file(root, cx)?.file, cx)
     }
 
     /// Carry out `act` on the task `id`, which an issue's next action offered:
@@ -172,7 +185,10 @@ impl Shell {
             | Act::ResumeSession
             | Act::FinishWork
             | Act::Edit
-            | Act::MarkDone
+            | Act::CloseIssue
+            | Act::ReopenIssue
+            | Act::ShowOnBoard
+            | Act::StartOnBoard
             | Act::OpenPullRequest
             | Act::OpenBranch
             | Act::Refresh => return,

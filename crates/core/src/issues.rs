@@ -30,8 +30,8 @@ pub mod template;
 pub mod work;
 
 pub(crate) use hold::AT_WORK;
-pub use hold::{Hold, Holder, PullRef, RunEnd};
-pub use state::{closes_itself, ClosedAs, OpenAs, State};
+pub use hold::{Finished, Hold, Holder, PullRef, RunEnd};
+pub use state::closes_itself;
 
 /// Every issue a project has, and the number the next one takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,11 +70,16 @@ pub struct LocalIssue {
     pub(crate) body: String,
     #[serde(default = "open_by_default")]
     pub(crate) open: bool,
-    /// Where it stands on either side of `open`; read through `state`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) open_as: Option<OpenAs>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) closed_as: Option<ClosedAs>,
+    /// A person accepted it to run, as it reads now; read through
+    /// `accepted`.
+    #[serde(
+        default,
+        rename = "open_as",
+        serialize_with = "state::write_accepted",
+        deserialize_with = "state::read_accepted",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub(crate) accepted: bool,
     #[serde(default)]
     pub(crate) labels: Vec<String>,
     /// When it was opened and last changed, in seconds since the Unix epoch.
@@ -97,6 +102,10 @@ pub struct LocalIssue {
     /// The work that holds it, if any; read through `held`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) held: Option<hold::Hold>,
+    /// The work that last ended done on it and what it delivered, until a
+    /// newer decision; read through `finished`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) finished: Option<Finished>,
 }
 
 /// What an issue says that both sides of a sync keep: everything but its
@@ -314,8 +323,7 @@ impl Issues {
             title: draft.title,
             body: draft.body,
             open: true,
-            open_as: None,
-            closed_as: None,
+            accepted: false,
             labels: draft.labels,
             created: now,
             updated: now,
@@ -323,6 +331,7 @@ impl Issues {
             link: None,
             imported_from: None,
             held: None,
+            finished: None,
         });
         Ok(number)
     }

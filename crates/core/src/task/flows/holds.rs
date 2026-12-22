@@ -1,7 +1,7 @@
 //! A task started on an issue it holds, its run's end told, and what the
 //! link answers for that end applied to the issues in memory: done, the
-//! issue is free and in review; marked *Ready* by a person on the way, the
-//! late report is stale and the person's mark stands. A task started to
+//! issue is free with the run's result; handed on and queued again by a
+//! person on the way, the late report is stale and the person's word stands. A task started to
 //! finish its issue closes it on the success of a Retry, never on the
 //! failure before it.
 
@@ -9,7 +9,7 @@ use super::harness::{repo, Flow};
 use crate::acp::AcpEvent;
 use crate::issues::drive::{Applied, Change};
 use crate::issues::link::{owed_by_end, take_for};
-use crate::issues::{ClosedAs, Draft, Issues, OpenAs, State};
+use crate::issues::{Draft, Issues};
 use crate::project::ProjectId;
 use crate::task::tasks::Signal;
 use crate::task::{IssueRef, Origin, Starting};
@@ -69,7 +69,7 @@ fn starting(project: &Path, template: &Template) -> Starting {
     }
 }
 
-/// Issue #1, marked *Ready*.
+/// Issue #1, accepted to run.
 fn ready() -> Issues {
     let mut issues = Issues::default();
     let draft = Draft {
@@ -77,18 +77,23 @@ fn ready() -> Issues {
         ..Draft::default()
     };
     Change::Create(draft).apply(&mut issues, NOW).unwrap();
-    mark_ready(&mut issues);
+    queue(&mut issues);
     issues
 }
 
-fn mark_ready(issues: &mut Issues) {
-    let ready = Change::SetState {
+/// Handed on from whatever holds it, then queued, by a person.
+fn queue(issues: &mut Issues) {
+    let hand_on = Change::Release {
         number: 1,
-        state: State::Open(OpenAs::Ready),
         seen: issues.get(1).unwrap().held().map(|hold| hold.by.clone()),
         at_work: false,
     };
-    ready.apply(issues, NOW).unwrap();
+    hand_on.apply(issues, NOW).unwrap();
+    let accept = Change::Accept {
+        number: 1,
+        seen: None,
+    };
+    accept.apply(issues, NOW).unwrap();
 }
 
 /// What the link answers for every end the tasks told an issue of.
@@ -160,12 +165,11 @@ fn started_and_done(
 }
 
 #[test]
-fn a_run_done_leaves_its_issue_free_and_in_review() {
+fn a_run_done_leaves_its_issue_free_with_its_result() {
     let mut issues = ready();
     let owed = started_and_done("flow-holds-done", &mut issues, |issues| {
         let issue = issues.get(1).unwrap();
         assert!(issue.held().is_some());
-        assert_eq!(issue.state(), State::Open(OpenAs::InProgress));
     });
     assert_eq!(owed.len(), 1, "{owed:?}");
     for change in owed {
@@ -173,15 +177,16 @@ fn a_run_done_leaves_its_issue_free_and_in_review() {
     }
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
-    assert_eq!(issue.state(), State::Open(OpenAs::InReview));
+    assert!(issue.open());
+    assert_eq!(issue.finished().unwrap().by, take_for("t1", "t1"));
 }
 
-/// A person marks the issue *Ready* while the run's success is on its way:
-/// the mark lets the hold go, and the late report changes nothing.
+/// A person hands the issue on and queues it while the run's success is on
+/// its way: the late report changes nothing.
 #[test]
-fn a_persons_ready_on_the_way_makes_the_late_report_stale() {
+fn a_persons_queue_on_the_way_makes_the_late_report_stale() {
     let mut issues = ready();
-    let owed = started_and_done("flow-holds-ready", &mut issues, mark_ready);
+    let owed = started_and_done("flow-holds-ready", &mut issues, queue);
     let before = issues.clone();
     assert_eq!(owed.len(), 1, "{owed:?}");
     for change in owed {
@@ -189,13 +194,12 @@ fn a_persons_ready_on_the_way_makes_the_late_report_stale() {
     }
     assert_eq!(issues, before);
     let issue = issues.get(1).unwrap();
-    assert_eq!(issue.held(), None);
-    assert_eq!(issue.state(), State::Open(OpenAs::Ready));
+    assert!(issue.accepted());
 }
 
 /// A person's start ticked to finish its issue: its run fails, which keeps
-/// the issue held and in progress; its Retry, taking the hold for the new
-/// run, succeeds and closes the issue as *Done*.
+/// the issue held and open; its Retry, taking the hold for the new
+/// run, succeeds and closes the issue.
 #[test]
 fn a_task_that_finishes_closes_its_issue_on_its_retrys_success_only() {
     let mut issues = ready();
@@ -238,7 +242,7 @@ fn a_task_that_finishes_closes_its_issue_on_its_retrys_success_only() {
     }
     let issue = issues.get(1).unwrap();
     assert!(issue.held().is_some(), "the failure keeps the hold");
-    assert_eq!(issue.state(), State::Open(OpenAs::InProgress));
+    assert!(issue.open());
 
     assert_eq!(
         take("r2").apply(&mut issues, NOW + 2),
@@ -260,6 +264,6 @@ fn a_task_that_finishes_closes_its_issue_on_its_retrys_success_only() {
     }
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
-    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
+    assert!(!issue.open());
     let _ = std::fs::remove_dir_all(project);
 }

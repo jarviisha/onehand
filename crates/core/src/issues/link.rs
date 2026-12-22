@@ -111,10 +111,7 @@ pub fn owed_by_end(
         task: task.to_string(),
         run: run.to_string(),
         ended,
-        pull: pull.map(|pull| PullRef {
-            number: pull.number,
-            url: pull.url.clone(),
-        }),
+        pull: pull.map(pull_ref),
     }
 }
 
@@ -140,11 +137,25 @@ pub fn let_go(number: u64, task: &str) -> Change {
     }
 }
 
-/// What `task` may still hold its issue as while at rest: its last run, or
-/// nothing while it is `working`, whose hold is not to be let go for it.
-pub fn at_rest(task: &Task, working: bool) -> Option<Holder> {
-    let run = task.runs.last().filter(|_| !working)?;
-    Some(take_for(&task.id, &run.id))
+/// Issue `number`'s board entry entered Done, the project's connector being
+/// the one named `forge`, if any: `task` is the one its entry named, while at
+/// rest; one at work is left out, whose hold is not to be let go for it.
+pub fn entered_done(number: u64, forge: Option<String>, task: Option<&Task>) -> Change {
+    let last = task.and_then(|task| Some((task, task.runs.last()?)));
+    Change::BoardDone {
+        number,
+        forge,
+        by: last.map(|(task, run)| take_for(&task.id, &run.id)),
+        pull: last.and_then(|(_, run)| run.pull_request.as_ref().map(pull_ref)),
+    }
+}
+
+/// The pull request a run opened, as an issue names it.
+fn pull_ref(pull: &PrOpened) -> PullRef {
+    PullRef {
+        number: pull.number,
+        url: pull.url.clone(),
+    }
 }
 
 /// Issue `number`'s hold given back by the session start `start`: it lets go

@@ -16,7 +16,7 @@
 
 use super::drive::Applied;
 use super::standing::{Standing, SESSION_AT_WORK};
-use super::{ClosedAs, Issues, LocalIssue, Note, OpenAs, State};
+use super::{Issues, LocalIssue, Note};
 use serde::{Deserialize, Serialize};
 
 /// The work that holds an issue, and since when, in seconds since the epoch.
@@ -68,11 +68,26 @@ pub enum RunEnd {
     TakenOver { conversation: Option<String> },
 }
 
-/// The pull request a run opened.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A pull request, by its number and address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRef {
     pub number: u64,
     pub url: String,
+}
+
+/// What the work that last ended done on an issue came to: a task's run and a
+/// session alike. It says only which work and which pull request; how the run
+/// went is the task's to say, what was said the session's, and whether it
+/// merged the forge's. A result, never a state: only work ending writes it,
+/// and any newer decision about the issue clears it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finished {
+    pub by: Holder,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull: Option<PullRef>,
+    /// The merge of `pull` is to close the issue, unless a forge closes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub close_on_merge: bool,
 }
 
 /// The words refusing a release, or a mark that would release, while the
@@ -83,6 +98,19 @@ impl LocalIssue {
     /// The work that holds it, if any.
     pub fn held(&self) -> Option<&Hold> {
         self.held.as_ref()
+    }
+
+    /// What the work that last ended done on it came to, until a newer
+    /// decision.
+    pub fn finished(&self) -> Option<&Finished> {
+        self.finished.as_ref()
+    }
+
+    /// The work its views speak of: what holds it, else what last ended done
+    /// on it. Any other work on it is history.
+    pub fn current(&self) -> Option<&Holder> {
+        (self.held.as_ref().map(|hold| &hold.by))
+            .or_else(|| self.finished.as_ref().map(|finished| &finished.by))
     }
 
     /// Let its hold go by a person's hand, `at_work` saying whether the
@@ -137,7 +165,7 @@ impl Issues {
     /// Issue `number` admitted to run by `by` at `now`, then taken as
     /// [`Self::take`] takes it: see [`super::drive::Change::Admit`]. Held by
     /// `by`'s own task, it is that task's again; unheld, with `require_ready`
-    /// it must be *Ready*.
+    /// it must be accepted.
     pub(super) fn admit(
         &mut self,
         number: u64,
@@ -188,6 +216,17 @@ impl Issues {
         if held == Some(&by) {
             return Ok(Applied::Already(number));
         }
+        // The same task going on, in its next column or a Retry, still stands
+        // by what it delivered; any other work makes that history.
+        let goes_on = match &by {
+            Holder::Task { task, .. } => {
+                (issue.finished.as_ref()).is_some_and(|finished| finished.by.task_is(task))
+            }
+            Holder::Starting { .. } | Holder::Session { .. } => false,
+        };
+        if !goes_on {
+            issue.finished = None;
+        }
         issue.held = Some(Hold {
             by: by.clone(),
             since: now,
@@ -196,7 +235,7 @@ impl Issues {
             Holder::Task { task, run } => format!("Taken by task {task} (run {run})"),
             Holder::Starting { .. } | Holder::Session { .. } => "Taken by a session".to_string(),
         };
-        issue.mark(issue.state(), text, now);
+        issue.noted(text, now);
         Ok(Applied::Named(number))
     }
 
@@ -224,19 +263,30 @@ impl Issues {
         else {
             return Applied::Stale(number);
         };
-        let mut to = issue.state();
-        let mut text = match ended {
-            // A forge it is kept in step with closes it, when its work
-            // merges: the run leaves it in review for that, ticked or not.
-            RunEnd::Done { finishes: true } if !forge_closes => {
+        let said_pull = (pull.as_ref())
+            .map(|pull| format!(", pull request #{} {}", pull.number, pull.url))
+            .unwrap_or_default();
+        let text = match ended {
+            // Closed meanwhile, on the forge: only the hold goes, so opened
+            // again it owes nothing to this run.
+            RunEnd::Done { .. } if !issue.open => {
                 issue.held = None;
-                to = State::Closed(ClosedAs::Done);
-                format!("Closed: task {task} (run {run}) succeeded")
+                format!("Task {task} (run {run}) ended done")
             }
-            RunEnd::Done { .. } => {
-                issue.held = None;
-                if to == State::Open(OpenAs::InProgress) {
-                    to = State::Open(OpenAs::InReview);
+            RunEnd::Done { finishes } => {
+                let by = Holder::Task {
+                    task: task.to_string(),
+                    run: run.to_string(),
+                };
+                issue.finish(by, pull, finishes);
+                // With a pull request, the work is over once it merges, not
+                // before anyone read it; a forge closes its own.
+                let closes = !forge_closes
+                    && (issue.finished.as_ref())
+                        .is_some_and(|f| f.close_on_merge && f.pull.is_none());
+                if closes {
+                    issue.close(format!("Closed: task {task} (run {run}) succeeded"), now);
+                    return Applied::Named(number);
                 }
                 format!("Task {task} (run {run}) ended done")
             }
@@ -247,6 +297,7 @@ impl Issues {
                 format!("Task {task} (run {run}) ended unfinished")
             }
             RunEnd::TakenOver { conversation } => {
+                issue.finished = None;
                 issue.held = Some(Hold {
                     by: Holder::Session { conversation },
                     since: now,
@@ -254,10 +305,7 @@ impl Issues {
                 format!("Task {task} (run {run}) taken over by a session")
             }
         };
-        if let Some(pull) = pull {
-            text.push_str(&format!(", pull request #{} {}", pull.number, pull.url));
-        }
-        issue.mark(to, text, now);
+        issue.noted(text + &said_pull, now);
         Applied::Named(number)
     }
 
@@ -273,12 +321,9 @@ impl Issues {
         let Some(from) = issue.hand_on(at_work)? else {
             return Ok(Applied::Already(number));
         };
-        issue.updated = now;
-        issue.notes.push(Note {
-            at: now,
-            text: format!("Handed on from {from}"),
-            session: None,
-        });
+        // What goes on is new work.
+        issue.finished = None;
+        issue.noted(format!("Handed on from {from}"), now);
         Ok(Applied::Named(number))
     }
 
@@ -330,8 +375,8 @@ impl Issues {
         Applied::Named(number)
     }
 
-    /// Issue `number` left *In review* and free by the session on
-    /// `conversation`, which stands at `standing`: see
+    /// Issue `number`'s work finished by the session on `conversation`, which
+    /// stands at `standing`, and the issue let go: see
     /// [`super::drive::Change::FinishBySession`]. Its note names the
     /// conversation, so the history still opens it.
     pub(super) fn finish_by_session(
@@ -350,8 +395,10 @@ impl Issues {
         if let Some(why) = standing.unfinished() {
             return Err(why.to_string());
         }
-        issue.held = None;
-        issue.put(State::Open(OpenAs::InReview));
+        let by = Holder::Session {
+            conversation: Some(conversation.clone()),
+        };
+        issue.finish(by, None, false);
         issue.updated = now;
         issue.notes.push(Note {
             at: now,

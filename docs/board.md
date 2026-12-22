@@ -55,7 +55,7 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`, `crates/core/
   starting on entry also needs a team place and, when the workflow's first step is limited, room
   there (a run waiting for room and a start on its way counted). Without them it waits, saying so.
 - **What waits in a column starting on entry is started**, within the same team and room. An issue
-  no task works leaves To do or starts only once accepted (*Ready*).
+  no task works leaves To do or starts only once accepted.
 - **An issue entering a workflow column** gets a new task when none works it, else a next run of
   its task ([workflows.md](workflows.md#starting-queueing-and-resuming)): that column's workflow,
   from its first step, on the task's worktree.
@@ -75,8 +75,8 @@ is starting: wait for it to start*); a refusal is said in a notification.
   past a full team and needs no acceptance. It makes a new task when none works the issue or its
   task was never kept, else a next run.
 - **Queue** (on an issue, its form or a row) puts it last in To do from off the board or the
-  Backlog, or leaves it where it waits with no task, and accepts it as seen; refused in Done or
-  past To do. Entering To do or a workflow column with no task accepts too, quietly. A title or
+  Backlog, or leaves it where it waits with no task, and accepts it as seen; from Done it keeps no
+  task, so its work starts afresh; refused past To do. Entering To do or a workflow column with no task accepts too, quietly. A title or
   body changed on the forge undoes it.
 - **Back to Backlog** puts it from a column or Done into the Backlog, before a row or last, its task
   kept and what it did in its column forgotten; within the Backlog it reorders.
@@ -118,11 +118,10 @@ Code: `crates/app/src/board.rs`, `crates/core/src/board/drive.rs`
   there; a Retry or Resume from the Tasks page counts too. Any other task's end moves and closes
   nothing.
 - **A run ending done** marks its entry done; the look after moves it on.
-- **Entering Done closes the issue as *Done***, by itself or by a person, whether or not a run just
-  ended. An issue kept in step with a forge and linked there is left open at *In review*: the pull
-  request's merge closes it there, and the next sync brings *Done* (one never published there closes
-  as *Done*). Entering Done stands over any mark a person made on the way; an issue already closed
-  is left alone, and nothing closes it again later.
+- **Entering Done asks for the issue's close**, by itself or by a person, whether or not a run just
+  ended. With no pull request it closes; with one it stays open for the merge, its result keeping
+  that asking. One linked to the forge its file is in step with is left to that forge. An issue
+  already closed is left alone.
 - **A task a person stopped or took over stays in its column**, holding its issue; its team place
   frees and the board looks again. A task that ended unfinished (failed, ran out, timed out, lost
   its agent or session) stays too, under *Needs attention*, and the board does not look on its

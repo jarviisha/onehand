@@ -422,9 +422,10 @@ fn a_reorder_or_a_tasks_move_accepts_nothing() {
 }
 
 /// An issue waiting with no task in a workflow column is accepted where it
-/// stands; one in Done is refused.
+/// stands; one in Done, opened again, enters To do with no task, so its work
+/// starts afresh and never on the merged branch.
 #[test]
-fn queueing_accepts_in_place_where_it_waits_and_refuses_in_done() {
+fn queueing_accepts_in_place_where_it_waits_and_takes_one_out_of_done() {
     let mut board = Board::made("a".into(), 2, &[], 1);
     board.columns[1].entries.push(Entry {
         issue: 5,
@@ -434,14 +435,20 @@ fn queueing_accepts_in_place_where_it_waits_and_refuses_in_done() {
     board.done.push(Entry {
         issue: 8,
         since: 1,
+        task: Some("t".into()),
+        run: Some("r".into()),
         ..Entry::default()
     });
     let mut d = drive(board);
     let fx = d.queue(&id(), 5, Ok(()), None, now()).unwrap();
     assert!(!fx.iter().any(|e| matches!(e, Effect::Write(_))));
     assert_eq!(accepted(&fx), [(5, None)]);
-    assert_eq!(
-        d.queue(&id(), 8, Ok(()), None, now()).err().as_deref(),
-        Some("It is already done on the board")
-    );
+    let closed = Err("It is closed".to_string());
+    assert!(d.queue(&id(), 8, closed, None, now()).is_err());
+    let fx = d.queue(&id(), 8, Ok(()), None, now()).unwrap();
+    assert_eq!(accepted(&fx), [(8, None)]);
+    let board = d.board(&id()).unwrap();
+    assert!(board.done().is_empty());
+    let (at, entry) = board.at(8).unwrap();
+    assert_eq!((at, &entry.task, &entry.run), (0, &None, &None));
 }

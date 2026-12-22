@@ -416,11 +416,28 @@ fn a_task_that_finishes_its_issue_reports_so() {
     );
 }
 
-/// What a board entering Done lets go is the task's last run, and nothing
-/// while the task works.
+/// What a board entering Done lets go is the task's last run, whose pull
+/// request goes along, and nothing for an entry whose task is not at rest.
 #[test]
-fn a_task_at_rest_is_named_by_its_last_run_and_one_at_work_not_at_all() {
-    let task = kept_task("t1", "r2", Some(Outcome::Failed("no".into())));
-    assert_eq!(at_rest(&task, false), Some(take_for("t1", "r2")));
-    assert_eq!(at_rest(&task, true), None);
+fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
+    let mut task = kept_task("t1", "r2", Some(Outcome::Done));
+    let done = |by, pull| Change::BoardDone {
+        number: 3,
+        forge: Some("Forge".into()),
+        by,
+        pull,
+    };
+    let entered = |task: Option<&Task>| entered_done(3, Some("Forge".into()), task);
+    let last = Some(take_for("t1", "r2"));
+    assert_eq!(entered(Some(&task)), done(last.clone(), None));
+    assert_eq!(entered(None), done(None, None));
+    task.runs.last_mut().unwrap().pull_request = Some(PrOpened {
+        number: 7,
+        url: "https://forge/pr/7".into(),
+    });
+    let pull = PullRef {
+        number: 7,
+        url: "https://forge/pr/7".into(),
+    };
+    assert_eq!(entered(Some(&task)), done(last, Some(pull)));
 }

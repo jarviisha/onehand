@@ -5,10 +5,9 @@ use super::super::IssuesView;
 use super::super::detail::work::work_mark;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, ClickEvent, Context, IntoElement};
-use onehand_core::issues::standing::Standing;
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{self, LocalIssue};
-use onehand_core::task::work::Held;
+use onehand_core::task::work::Next;
 use onehand_ui::PartInk;
 
 /// What a row says of an issue that changed since the task holding it
@@ -19,10 +18,9 @@ const CHANGED: &str = "changed";
 impl IssuesView {
     /// One issue: its title, up to two lines of it, over a muted line saying
     /// how it is named, its first label and how many more, and when it last
-    /// changed, and that a session works it; a mark while a task works it or
-    /// waits on a person, from `work`, or the session holding it waits on
-    /// one; and, in the warning ink, that it changed since the task holding
-    /// it started.
+    /// changed, then the line its work reads as (`next`) and its mark; and, in
+    /// the warning ink, that it changed since the task holding it, of `work`,
+    /// started.
     /// While the list chooses, `choice` says whether it is chosen and, on an
     /// open issue, what keeps it from being; a press then chooses it.
     pub(super) fn row(
@@ -30,15 +28,13 @@ impl IssuesView {
         issue: &LocalIssue,
         selected: bool,
         work: Option<&OnIssue>,
+        next: Next,
         choice: Option<(bool, Result<(), String>)>,
-        now: u64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let number = issue.number();
         let muted = onehand_ui::row_muted(selected, cx);
         let conflicted = issue.link().is_some_and(|l| l.conflict.is_some());
-        let (held, mark) = self.held_and_mark(issue, work);
-        let working = held == Held::Session(Some(Standing::Working));
         let changed = issue.open()
             && work.is_some_and(|work| {
                 work.changed_since_started(issue.held(), issue.title(), issue.body())
@@ -61,17 +57,24 @@ impl IssuesView {
                     row.part(format!("+{}", issue.labels().len() - 1), PartInk::Facts)
                 })
         })
-        .part(onehand_core::rel_time(now, issue.updated()), PartInk::Facts)
+        .part(
+            onehand_core::rel_time(issues::now(), issue.updated()),
+            PartInk::Facts,
+        )
         .when(conflicted, |row| row.part("decide", PartInk::Warning))
         .when(changed, |row| row.part(CHANGED, PartInk::Warning))
-        .when(working, |row| row.part("working", PartInk::Facts))
+        // While it cannot be chosen, why stands in the line's place.
+        .when_some(
+            next.said.filter(|_| !matches!(&choice, Some((_, Err(_))))),
+            |row, said| row.part(said, PartInk::Reason),
+        )
         .when_some(choice, |row, (chosen, can)| {
             row.choice(chosen)
                 .when_some(can.err().filter(|_| open), |row, why| {
                     row.part(why, PartInk::Reason)
                 })
         })
-        .when_some(mark, |row, mark| {
+        .when_some(next.mark, |row, mark| {
             row.mark(work_mark(("issue-work-mark", number), mark, muted, cx))
         })
         .picks(std::rc::Rc::new(cx.listener(

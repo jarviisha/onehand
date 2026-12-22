@@ -157,7 +157,8 @@ impl BoardDrive {
 
     /// Queue `issue` of project `id` to run, accepted as a person saw it
     /// (`seen`): put last in To do from off the board (refused with `can`'s
-    /// reason when it may not go on one) or from the Backlog; accepted where
+    /// reason when it may not go on one), from the Backlog, or from Done, with
+    /// no task there so its work starts afresh; accepted where
     /// it waits with no task; else refused as [`Board::queue_refused`] says.
     /// The board is looked at again.
     pub fn queue(
@@ -181,7 +182,8 @@ impl BoardDrive {
         let mut fx = match board.at(issue) {
             Some(_) => Vec::new(),
             None => {
-                if !board.on_entry(issue) {
+                let done = board.done().iter().any(|e| e.issue == issue);
+                if done || !board.on_entry(issue) {
                     can?;
                 }
                 self.change(id, |board| {
@@ -192,7 +194,11 @@ impl BoardDrive {
                     {
                         return Err(format!("{} is full", todo.name));
                     }
-                    Ok(board.placed(issue, 0, None, now.secs))
+                    let from = match done {
+                        true => board.removed(issue),
+                        false => board.clone(),
+                    };
+                    Ok(from.placed(issue, 0, None, now.secs))
                 })?
             }
         };

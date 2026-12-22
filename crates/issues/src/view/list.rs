@@ -71,10 +71,16 @@ impl IssuesView {
             .as_ref()
             .map(|query| query.value(cx).to_string())
             .unwrap_or_default();
+        let work = match self.work_filter {
+            Some(_) => self.work_of_tab(cx),
+            None => Default::default(),
+        };
+        let root = self.root.clone().unwrap_or_default();
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
-            state: self.state_filter,
+            work: self.work_filter,
+            next: &|issue| self.next_of(&root, issue, work.get(&issue.number())),
         };
         listed(issues, &narrowing, self.showing)
             .0
@@ -106,7 +112,7 @@ impl IssuesView {
             query.set_value("", window, cx);
         }
         self.label = None;
-        self.state_filter = None;
+        self.work_filter = None;
         self.showing = Showing::Open;
         self.show_list();
         cx.notify();
@@ -158,10 +164,10 @@ impl IssuesView {
         if self.state_mut().is_none_or(|state| state.form.is_some()) {
             return;
         }
-        let Some((number, state, labels)) = self
+        let Some(issue) = self
             .issues_of(&root, cx)
             .and_then(|kept| named(kept, query))
-            .map(|issue| (issue.number(), issue.state(), issue.labels().to_vec()))
+            .cloned()
         else {
             return;
         };
@@ -169,18 +175,22 @@ impl IssuesView {
         // another number (`#1` on the way to `#12`), so a narrow tab keeps
         // the list showing with the row marked, and a click opens it.
         if let Some(state) = self.state_mut() {
-            state.selected = Some(number);
+            state.selected = Some(issue.number());
         }
-        self.showing = if state.open() {
+        self.showing = if issue.open() {
             Showing::Open
         } else {
             Showing::Closed
         };
-        self.state_filter = after_jump(self.state_filter, state);
+        let to = (issue.open() && self.work_filter.is_some()).then(|| {
+            let work = self.work_of_tab(cx);
+            self.next_of(&root, &issue, work.get(&issue.number()))
+        });
+        self.work_filter = after_jump(self.work_filter, to.as_ref());
         if self
             .label
             .as_ref()
-            .is_some_and(|label| !labels.contains(label))
+            .is_some_and(|label| !issue.labels().contains(label))
         {
             self.label = None;
         }
@@ -188,7 +198,7 @@ impl IssuesView {
 
     /// The dock's filter bar, over the list and the issue both, so it stays
     /// in reach while the two show one at a time: the search, open or closed,
-    /// the state, the label and *Clear filters*. Where the dock is too narrow
+    /// the work, the label and *Clear filters*. Where the dock is too narrow
     /// for all, the search shrinks, then the label picker, then the two others,
     /// *Clear filters* keeps only its icon and the count goes.
     pub(super) fn search_bar(
@@ -208,29 +218,31 @@ impl IssuesView {
             self.label = None;
         }
         let query = self.query(window, cx);
-        // The state counts while the closed issues show too: it is kept.
+        // The work filter counts while the closed issues show too: it is kept.
         let text = query.value(cx).to_string();
         let narrowed = !text.is_empty()
             || self.label.is_some()
-            || self.state_filter.is_some()
+            || self.work_filter.is_some()
             || self.showing == Showing::Closed;
+        // The switch counts what the search and the label let through.
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
-            state: self.state_filter,
+            work: None,
+            next: &|issue| self.next_of(std::path::Path::new(""), issue, None),
         };
         let (_, open, closed) = listed(issues, &narrowing, self.showing);
         // The bar spans the tab, so the tab's width is the bar's.
         let worded = bar_worded(self.width.get());
         let root = self.root.as_deref();
         let half = half_filter(root, self.showing, (open, closed), worded, cx);
-        // The state narrows the open half only, and refuses over the closed.
-        let state = state_filter(
-            "issues-state-filter",
-            self.state_filter,
+        // The work narrows the open half only, and refuses over the closed.
+        let by_work = work_filter(
+            "issues-work-filter",
+            self.work_filter,
             self.showing == Showing::Closed,
-            |view, state, cx| {
-                view.state_filter = state;
+            |view, filter, cx| {
+                view.work_filter = filter;
                 view.show_list();
                 cx.notify();
             },
@@ -292,11 +304,11 @@ impl IssuesView {
                         div()
                             .min_w_0()
                             .h_flex()
-                            .debug_selector(|| "issues-state".into())
-                            .child(state),
+                            .debug_selector(|| "issues-work".into())
+                            .child(by_work),
                     )
                     .children(self.label_menu(issues, cx).map(|label| {
-                        // Gives way before the state does.
+                        // Gives way before the work filter does.
                         div()
                             .min_w(LABEL_MIN)
                             .flex_shrink(1000.)
@@ -337,10 +349,15 @@ impl IssuesView {
         let drafting = self.state_mut().is_some_and(|state| state.form.is_some());
         let query = self.query(window, cx);
         let text = query.value(cx).to_string();
+        let work = self.work_of_tab(cx);
+        let root = self.root.clone().unwrap_or_default();
+        let this = &*self;
+        let next_of = |issue: &LocalIssue| this.next_of(&root, issue, work.get(&issue.number()));
         let narrowing = Narrowing {
             query: &text,
             label: self.label.as_deref(),
-            state: self.state_filter,
+            work: self.work_filter,
+            next: &next_of,
         };
         let (rows, ..) = listed(issues, &narrowing, self.showing);
         let selected = self
@@ -416,8 +433,6 @@ impl IssuesView {
         } else {
             None
         };
-        let now = issues::now();
-        let work = self.work_of_tab(cx);
         let drawn: Vec<AnyElement> = rows
             .iter()
             .take(LIST_CAP)
@@ -428,8 +443,8 @@ impl IssuesView {
                     issue,
                     selected == Some(issue.number()),
                     work.get(&issue.number()),
+                    next_of(issue),
                     choice,
-                    now,
                     cx,
                 )
             })
@@ -706,7 +721,7 @@ pub(super) fn chip(label: String, cx: &App) -> onehand_ui::Badge {
 mod row;
 mod state;
 
-pub(super) use state::state_filter;
+pub(super) use state::work_filter;
 use state::{Narrowing, after_jump, gives_way, half_filter, listed, showing_line};
 
 #[cfg(test)]

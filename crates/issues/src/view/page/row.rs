@@ -11,7 +11,6 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled, div, rems,
 };
 use onehand_core::issues::LabelKind;
-use onehand_core::issues::work::Mark;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -59,17 +58,14 @@ pub(super) struct Place {
     pub(super) picked: bool,
     /// The page is wide enough for the labels and the project.
     pub(super) columns: bool,
-    /// How the work on its issue stands, when a task works it or waits on
-    /// a person.
-    pub(super) mark: Option<Mark>,
     /// While the list chooses: whether it is chosen, and what keeps it from
     /// being. A press then chooses it.
     pub(super) choice: Option<(bool, Result<(), String>)>,
 }
 
 /// One issue on one line: whether it is open, the reference, the title, the
-/// priority's mark, the work's mark and where it went if it stopped
-/// matching; at the end its labels, its project and how long ago it changed.
+/// priority's mark, the work's mark and the line it reads as, or where it
+/// went if it stopped matching; at the end its labels, its project and how long ago it changed.
 pub(super) fn issue_row(
     i: usize,
     place: Place,
@@ -106,13 +102,13 @@ pub(super) fn issue_row(
         .child(onehand_ui::glyph(Icon::Folder).beside_meta())
         .child(div().min_w_0().truncate().child(project));
     // Whether it is open, in the hue of its state, the one coloured mark on
-    // the line: open in the success ink, closed in the closed ink; the state
-    // itself in its tooltip and its name.
+    // the line: open in the success ink, closed in the closed ink; the word
+    // in its tooltip and its name.
     let (glyph, hue) = match issue.open() {
         true => (Icon::CircleDot, ink.success),
         false => (Icon::CircleCheck, ink.closed),
     };
-    let said_state = issue.state().words();
+    let said_state = if issue.open() { "Open" } else { "Closed" };
     let state = div()
         .id(("issues-page-state", i))
         .role(gpui::accesskit::Role::Image)
@@ -145,12 +141,13 @@ pub(super) fn issue_row(
             )
     });
     // Where a row that stopped matching went, after the title; else, while
-    // the list chooses, what keeps an open issue from being chosen, whole in
-    // its tooltip.
-    let refused = (place.choice.as_ref())
+    // the list chooses, what keeps an open issue from being chosen; else what
+    // its work reads as. Whole in its tooltip, being cut.
+    let said = (place.choice.as_ref())
         .filter(|_| issue.open())
-        .and_then(|(_, can)| can.clone().err());
-    let note = match (row.left.clone(), refused) {
+        .and_then(|(_, can)| can.clone().err())
+        .or_else(|| row.item.next.said.clone());
+    let note = match (row.left.clone(), said) {
         (Some(left), _) => Some(
             div()
                 .id(("issues-page-left", i))
@@ -161,7 +158,7 @@ pub(super) fn issue_row(
             let said = why.clone();
             Some(
                 div()
-                    .id(("issues-page-unchosen", i))
+                    .id(("issues-page-said", i))
                     .text_color(muted)
                     .tooltip(onehand_ui::tip(move |window, cx| {
                         onehand_ui::Tip::new(said.clone()).build(window, cx)
@@ -268,8 +265,7 @@ pub(super) fn issue_row(
                 .child(title)
                 .children(priority)
                 .children(
-                    place
-                        .mark
+                    (row.item.next.mark)
                         .map(|mark| work_mark(("issues-page-work", i), mark, muted, cx)),
                 )
                 .children(note.map(|note| note.flex_none().max_w(NOTE_MAX).truncate().text_xs())),

@@ -2,16 +2,16 @@
 //! the next action follows the task in hand, its pull request is read once
 //! for the task and run in hand, and a task's act goes to the shell.
 
-use super::super::actions::{self, Pressed};
+use super::super::actions::Pressed;
 use super::super::detail::{Doing, IssueTab};
-use super::super::{IssuesView, conversation_holding, work::PrRead};
+use super::super::{IssuesView, conversation_of, work::PrRead};
 use crate::{IssuesEvent, OnBoard};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use onehand_core::connector::fake::Fake;
 use onehand_core::connector::{Connector, PrState};
 use onehand_core::issues::standing::{Live, Standing};
 use onehand_core::issues::work::{ByNumber, OnIssue, Worked, fixture};
-use onehand_core::task::work::{Act, Held, Next};
+use onehand_core::task::work::{Act, Next};
 use onehand_core::workbench::KeptIssues;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -34,8 +34,7 @@ pub(crate) const FIRST_CLOSED: &str = r#"{"next": 3, "issues": [
 fn on(worked: Worked) -> OnIssue {
     OnIssue {
         in_hand: Some(worked),
-        earlier: Vec::new(),
-        earlier_left_out: 0,
+        ..OnIssue::default()
     }
 }
 
@@ -131,14 +130,18 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             .issues_of(&rig.project, cx)
             .unwrap()
             .get(number)
-            .cloned();
+            .unwrap()
+            .clone();
         Doing {
+            next: view.next_of(&rig.project, &issue, Some(&work)),
+            pull: (issue.finished())
+                .and_then(|finished| finished.pull.as_ref())
+                .map(|pull| pull.url.clone()),
             work,
             work_focus: Vec::new(),
             pr,
-            session: issue.as_ref().and_then(conversation_holding),
-            holder: issue.and_then(|issue| Some(issue.held()?.by.clone())),
-            held: view.held(&rig.project, number, cx),
+            session: conversation_of(&issue),
+            holder: issue.held().map(|hold| hold.by.clone()),
             page: false,
             publishing: false,
             templates: Vec::new(),
@@ -153,16 +156,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
 }
 
 fn next_of(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Next {
-    let doing = select(rig, number, cx);
-    rig.view.update(cx, |view, cx| {
-        let issue = view
-            .issues_of(&rig.project, cx)
-            .unwrap()
-            .get(number)
-            .unwrap()
-            .clone();
-        actions::next_for(&issue, &doing)
-    })
+    select(rig, number, cx).next
 }
 
 fn pr_read(rig: &Rig, cx: &mut TestAppContext) -> Option<PrRead> {
@@ -206,7 +200,10 @@ fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppConte
     let rig = rig("running", TWO_OPEN, work, &[], cx);
     let next = next_of(&rig, 1, cx);
     assert!(next.said.unwrap().starts_with("Working on"));
-    assert_eq!(next.secondary, [Act::OpenSession, Act::Stop, Act::Edit]);
+    assert_eq!(
+        next.secondary,
+        [Act::OpenSession, Act::Stop, Act::Edit, Act::CloseIssue]
+    );
 }
 
 #[gpui::test]
@@ -217,7 +214,7 @@ fn an_issue_whose_task_was_stopped_can_still_be_worked_on(cx: &mut TestAppContex
     assert_eq!(next.primary, None);
     assert_eq!(
         next.secondary,
-        [Act::WorkOnIssue, Act::StartTask, Act::Edit]
+        [Act::WorkOnIssue, Act::StartTask, Act::Edit, Act::CloseIssue]
     );
 }
 
@@ -333,7 +330,8 @@ fn a_read_that_fails_says_why_and_offers_refresh(cx: &mut TestAppContext) {
 fn a_closed_issue_whose_task_still_works_says_so(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::running("t1")))].into();
     let rig = rig("closed", FIRST_CLOSED, work, &[], cx);
-    assert!(next_of(&rig, 1, cx).still_active);
+    let next = next_of(&rig, 1, cx);
+    assert_eq!(next.said.as_deref(), Some("Closed, its work still runs"));
 }
 
 #[gpui::test]
@@ -472,60 +470,42 @@ fn kept_issue(rig: &Rig, number: u64, cx: &mut TestAppContext) -> onehand_core::
 }
 
 #[gpui::test]
-fn picking_ready_on_a_new_issue_marks_it_ready(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
-    let rig = rig("mark-ready", TWO_OPEN, ByNumber::new(), &[], cx);
-    select(&rig, 1, cx);
-    assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
-    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
-    rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::Ready), seen, cx)
-    });
+fn closing_an_issue_shows_at_once_and_is_written(cx: &mut TestAppContext) {
+    let rig = rig("close", TWO_OPEN, ByNumber::new(), &[], cx);
+    let doing = select(&rig, 1, cx);
     let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
+    let window = cx.add_empty_window();
+    press(&rig, Act::CloseIssue, &doing, window);
     settle(cx, |cx| {
         rig.view.read_with(cx, |view, cx| {
             view.issues_of(&rig.project, cx)
                 .and_then(|kept| kept.get(1))
-                .is_some_and(|issue| !issue.notes().is_empty())
+                .is_some_and(|issue| !issue.open())
         })
     });
     let issue = kept_issue(&rig, 1, cx);
-    assert_eq!(issue.state(), State::Open(OpenAs::Ready));
-    assert_eq!(issue.notes().last().unwrap().text, "Marked Ready");
-    // Shown first, then written: the file follows.
-    settle(cx, |_| {
-        onehand_core::issues::load_blocking(&file)
-            .is_ok_and(|kept| kept.get(1).unwrap().state() == State::Open(OpenAs::Ready))
-    });
-}
-
-#[gpui::test]
-fn picking_the_current_state_writes_nothing(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
-    let rig = rig("mark-same", TWO_OPEN, ByNumber::new(), &[], cx);
-    select(&rig, 1, cx);
-    let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
-    let before = std::fs::read(&file).unwrap();
-    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
-    rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), seen, cx)
-    });
-    // Long enough for a write, were one made, to land.
-    for _ in 0..30 {
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    let issue = kept_issue(&rig, 1, cx);
-    assert_eq!(issue.state(), State::Open(OpenAs::New));
-    assert!(issue.notes().is_empty());
-    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert_eq!(issue.notes().last().unwrap().text, "Closed by you");
+    let open_on_disk = |open| {
+        let file = file.clone();
+        move |_: &TestAppContext| {
+            onehand_core::issues::load_blocking(&file)
+                .is_ok_and(|kept| kept.get(1).unwrap().open() == open)
+        }
+    };
+    settle(cx, open_on_disk(false));
+    // Closed, it offers the way back.
+    let doing = select(&rig, 1, cx);
+    assert_eq!(doing.next.secondary.last(), Some(&Act::ReopenIssue));
+    let window = cx.add_empty_window();
+    press(&rig, Act::ReopenIssue, &doing, window);
+    settle(cx, open_on_disk(true));
 }
 
 /// Issue 1 held by task `t1`'s run `r`, issue 2 by a session in `c9`.
 const HELD: &str = r#"{"next": 3, "issues": [
-    {"number": 1, "title": "one", "open_as": "in_progress",
+    {"number": 1, "title": "one", "open": true,
      "held": {"by": {"kind": "task", "task": "t1", "run": "r"}, "since": 1}},
-    {"number": 2, "title": "two", "open_as": "in_progress",
+    {"number": 2, "title": "two", "open": true,
      "held": {"by": {"kind": "session", "conversation": "c9"}, "since": 1}}]}"#;
 
 #[gpui::test]
@@ -534,7 +514,7 @@ fn pressing_start_task_tells_the_shell_which_issue(cx: &mut TestAppContext) {
     let next = next_of(&rig, 2, cx);
     assert_eq!(
         next.secondary,
-        [Act::WorkOnIssue, Act::StartTask, Act::Edit]
+        [Act::WorkOnIssue, Act::StartTask, Act::Edit, Act::CloseIssue]
     );
     let doing = select(&rig, 2, cx);
     let window = cx.add_empty_window();
@@ -598,40 +578,31 @@ fn held_on_disk(rig: &Rig, number: u64, cx: &TestAppContext) -> bool {
 }
 
 #[gpui::test]
-fn marking_new_while_the_holding_task_is_at_work_is_refused(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
+fn closing_while_the_holding_task_is_at_work_is_refused(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::running("t1")))].into();
-    let rig = rig("mark-at-work", HELD, work, &[], cx);
-    select(&rig, 1, cx);
-    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
-    rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), seen, cx)
-    });
+    let rig = rig("close-at-work", HELD, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::CloseIssue, &doing, window);
     settle(cx, |cx| {
         rig.view.read_with(cx, |view, _| view.failed.is_some())
     });
     let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
     assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
     assert!(held_on_disk(&rig, 1, cx));
-    assert_eq!(
-        kept_issue(&rig, 1, cx).state(),
-        State::Open(OpenAs::InProgress)
-    );
+    assert!(kept_issue(&rig, 1, cx).open());
 }
 
 #[gpui::test]
-fn marking_new_once_the_holding_task_is_at_rest_lets_it_go(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
+fn closing_once_the_holding_task_is_at_rest_lets_it_go(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::stopped("t1")))].into();
-    let rig = rig("mark-at-rest", HELD, work, &[], cx);
-    select(&rig, 1, cx);
-    assert_eq!(next_of(&rig, 1, cx).refused(Act::HandOn), None);
-    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
-    rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), seen, cx)
-    });
+    let rig = rig("close-at-rest", HELD, work, &[], cx);
+    let doing = select(&rig, 1, cx);
+    assert_eq!(doing.next.refused(Act::CloseIssue), None);
+    let window = cx.add_empty_window();
+    press(&rig, Act::CloseIssue, &doing, window);
     settle(cx, |cx| !held_on_disk(&rig, 1, cx));
-    assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
+    assert!(!kept_issue(&rig, 1, cx).open());
 }
 
 #[gpui::test]
@@ -662,10 +633,9 @@ fn stands(rig: &Rig, standing: Standing, cx: &mut TestAppContext) {
 
 /// Drawn while the session had stopped, pressed once it works again: read
 /// at the press, so refused, and the issue stays as it was. Pressed when it
-/// has stopped for good, the issue is in review and free.
+/// has stopped for good, the issue is free and keeps the session's result.
 #[gpui::test]
 fn finish_reads_the_session_at_the_press(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
     let rig = rig("finish", HELD, ByNumber::new(), &[], cx);
     stands(&rig, Standing::Stopped, cx);
     let doing = select(&rig, 2, cx);
@@ -688,10 +658,9 @@ fn finish_reads_the_session_at_the_press(cx: &mut TestAppContext) {
     stands(&rig, Standing::Stopped, cx);
     finish(cx);
     settle(cx, |cx| !held_on_disk(&rig, 2, cx));
-    assert_eq!(
-        kept_issue(&rig, 2, cx).state(),
-        State::Open(OpenAs::InReview)
-    );
+    let issue = kept_issue(&rig, 2, cx);
+    assert!(issue.open());
+    assert_eq!(issue.finished().unwrap().by.conversation(), Some("c9"));
 }
 
 /// A row says a session works it only while it does, and carries the bell
@@ -710,9 +679,8 @@ fn a_row_is_marked_by_its_sessions_standing(cx: &mut TestAppContext) {
     ] {
         stands(&rig, standing, cx);
         let issue = kept_issue(&rig, 2, cx);
-        let (held, mark) = (rig.view).read_with(cx, |view, _| view.held_and_mark(&issue, None));
-        assert_eq!(held, Held::Session(Some(standing)));
-        assert_eq!(mark.map(mark_said), said, "{standing:?}");
+        let next = (rig.view).read_with(cx, |view, _| view.next_of(&rig.project, &issue, None));
+        assert_eq!(next.mark.map(mark_said), said, "{standing:?}");
     }
 }
 
@@ -732,7 +700,8 @@ fn an_issue_a_session_holds_says_so_and_opens_it(cx: &mut TestAppContext) {
             Act::OpenWorkingSession,
             Act::FinishWork,
             Act::HandOn,
-            Act::Edit
+            Act::Edit,
+            Act::CloseIssue
         ]
     );
     let doing = select(&rig, 2, cx);
@@ -774,7 +743,7 @@ fn hand_on_drawn_for_an_earlier_holder_leaves_the_new_one(cx: &mut TestAppContex
     let mut doing = select(&rig, 1, cx);
     doing.holder = Some(onehand_core::issues::link::take_for("t0", "r"));
     let window = cx.add_empty_window();
-    for act in [Act::HandOn, Act::MarkDone] {
+    for act in [Act::HandOn, Act::CloseIssue] {
         rig.view.update(window, |view, _| view.failed = None);
         press(&rig, act, &doing, window);
         settle(window, |cx| {
@@ -792,35 +761,34 @@ static MERGED_PR: Fake = Fake {
 };
 static MERGED_PR_ON: [&dyn Connector; 1] = [&MERGED_PR];
 
-/// Issue 1 *In review* and free, its done task's report having let the hold
-/// go; issue 2 *In progress*, held by its task's run.
-const IN_REVIEW: &str = r#"{"next": 3, "issues": [
-    {"number": 1, "title": "one", "open_as": "in_review"},
-    {"number": 2, "title": "two", "open_as": "in_progress",
+/// Issue 1 free, standing on what its done task delivered; issue 2 held by
+/// its task's run.
+const DELIVERED: &str = r#"{"next": 3, "issues": [
+    {"number": 1, "title": "one", "finished": {"by": {"kind": "task", "task": "t1", "run": "r"},
+     "pull": {"number": 1, "url": "https://forge/kept/1"}}},
+    {"number": 2, "title": "two",
      "held": {"by": {"kind": "task", "task": "t2", "run": "r"}, "since": 1}}]}"#;
 
+/// A merge closes nothing by itself: the issue stays open, and closing it is
+/// the one thing to press.
 #[gpui::test]
-fn mark_done_on_an_issue_in_review_whose_pull_request_merged_closes_it(cx: &mut TestAppContext) {
-    use onehand_core::issues::{ClosedAs, State};
+fn an_issue_whose_pull_request_merged_offers_closing_it(cx: &mut TestAppContext) {
     let work = [
         (1, on(fixture::done("t1", "b1", "Forge"))),
-        (2, on(fixture::done("t2", "b1", "Forge"))),
+        (2, on(fixture::running("t2"))),
     ]
     .into();
-    let rig = rig("mark-done", IN_REVIEW, work, &MERGED_PR_ON, cx);
-    // In progress, its pull request merged: closing it is not offered.
-    select(&rig, 2, cx);
+    let rig = rig("merged", DELIVERED, work, &MERGED_PR_ON, cx);
+    assert_ne!(next_of(&rig, 2, cx).primary, Some(Act::CloseIssue));
+    let next = next_of(&rig, 1, cx);
+    assert_eq!(next.said.as_deref(), Some("Pull request #1 opened"));
     read_landed(&rig, cx);
-    let next = next_of(&rig, 2, cx);
-    assert_ne!(next.primary, Some(Act::MarkDone));
-    assert!(!next.secondary.contains(&Act::MarkDone));
-
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::MarkDone));
     let doing = select(&rig, 1, cx);
+    assert_eq!(doing.next.said.as_deref(), Some("#1 merged"));
+    assert_eq!(doing.next.primary, Some(Act::CloseIssue));
+    assert!(kept_issue(&rig, 1, cx).open());
     let window = cx.add_empty_window();
-    press(&rig, Act::MarkDone, &doing, window);
+    press(&rig, Act::CloseIssue, &doing, window);
     settle(cx, |cx| {
         rig.view.read_with(cx, |view, cx| {
             view.issues_of(&rig.project, cx)
@@ -829,8 +797,8 @@ fn mark_done_on_an_issue_in_review_whose_pull_request_merged_closes_it(cx: &mut 
         })
     });
     let issue = kept_issue(&rig, 1, cx);
-    assert_eq!(issue.state(), State::Closed(ClosedAs::Done));
-    assert_eq!(issue.notes().last().unwrap().text, "Closed");
+    assert_eq!(issue.finished(), None);
+    assert_eq!(issue.notes().last().unwrap().text, "Closed by you");
 }
 
 /// The files a body names are drawn under it without the view reading

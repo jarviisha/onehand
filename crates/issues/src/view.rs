@@ -13,7 +13,9 @@ use gpui::{
 };
 use onehand_core::connector::Connector;
 use onehand_core::issues::standing::Live;
-use onehand_core::issues::{self, Issues, LocalIssue, State};
+use onehand_core::issues::work::OnIssue;
+use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_core::task::work::{Next, PrSeen, WorkFilter};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::Layout;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
@@ -37,7 +39,7 @@ mod work;
 use detail::{Doing, issue_view};
 use form::{Form, form_view};
 use list::Showing;
-pub(crate) use store::{IssuesFile, holder};
+pub(crate) use store::{IssuesFile, kept};
 
 /// Write `change` into `file`, of the project at `root`, through the drive
 /// every view of it shares, made outside every view; `answer` hears what it
@@ -187,8 +189,8 @@ pub(crate) struct IssuesView {
     /// The one label the list is narrowed to, if any. Dropped on a switch of
     /// project, whose issues carry labels of their own.
     label: Option<String>,
-    /// The one open state the open issues are narrowed to, if any.
-    state_filter: Option<issues::OpenAs>,
+    /// What the open issues are narrowed to by the work on them, if anything.
+    work_filter: Option<WorkFilter>,
     /// How the mode asks the Workbench for something — a file opened in the
     /// editor.
     ask: Asker,
@@ -308,7 +310,7 @@ impl IssuesView {
             tab_focus: cx.focus_handle(),
             work_rows: HashMap::new(),
             label: None,
-            state_filter: None,
+            work_filter: None,
             ask,
             tell,
             work_of,
@@ -581,19 +583,14 @@ impl IssuesView {
         .detach();
     }
 
-    /// What holds `issue`, worked by `work`, and the mark its row carries.
-    fn held_and_mark(
-        &self,
-        issue: &LocalIssue,
-        work: Option<&onehand_core::issues::work::OnIssue>,
-    ) -> (
-        onehand_core::task::work::Held,
-        Option<onehand_core::issues::work::Mark>,
-    ) {
-        let none = Default::default();
-        let held = work.unwrap_or(&none).held(issue.held(), &self.live);
-        let mark = onehand_core::issues::work::row_mark(issue.open(), held, work);
-        (held, mark)
+    /// What `issue` of `root` reads as, `work` being the work on it: core's
+    /// one answer, drawn by every row and the detail alike. Its pull request
+    /// speaks once read, which only the issue opened has it.
+    fn next_of(&self, root: &Path, issue: &LocalIssue, work: Option<&OnIssue>) -> Next {
+        let read = (self.pr_issue.as_ref())
+            .is_some_and(|(at, number)| at == root && *number == issue.number());
+        let pr = (self.pr.as_ref().filter(|_| read)).map_or(PrSeen::Unread, work::PrRead::seen);
+        issue.next(work, &self.live, pr, issues::now())
     }
 
     /// Whether what holds issue `number` of the project on screen is at work,
@@ -602,20 +599,20 @@ impl IssuesView {
         (self.root.as_ref()).is_some_and(|root| self.held(root, number, cx).at_work().is_some())
     }
 
-    /// Mark issue `number` as standing at `state`, `seen` being what held it
-    /// when the mark was drawn.
-    fn set_state(
+    /// Close issue `number`, or with `open` open it again, `seen` being what
+    /// held it when that was drawn. Whether it is at work is read now.
+    fn set_open(
         &mut self,
         number: u64,
-        state: State,
+        open: bool,
         seen: Option<onehand_core::issues::Holder>,
         cx: &mut Context<Self>,
     ) {
         let at_work = self.holder_at_work(number, cx);
         self.change_now(
-            onehand_core::issues::drive::Change::SetState {
+            onehand_core::issues::drive::Change::SetOpen {
                 number,
-                state,
+                open,
                 seen,
                 at_work,
             },
@@ -624,9 +621,10 @@ impl IssuesView {
     }
 }
 
-/// The conversation of the session holding `issue`, once it is named.
-fn conversation_holding(issue: &LocalIssue) -> Option<String> {
-    issue.held()?.by.conversation().map(str::to_string)
+/// The conversation of the session holding `issue`, once it is named, or of
+/// the one whose result it stands on.
+fn conversation_of(issue: &LocalIssue) -> Option<String> {
+    issue.current()?.conversation().map(str::to_string)
 }
 
 impl Render for IssuesView {
@@ -732,7 +730,7 @@ impl IssuesView {
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
         let (work, pr) = self.work_on(root, issue.number(), cx);
-        let held = work.held(issue.held(), &self.live);
+        let next = self.next_of(root, &issue, Some(&work));
         let work_focus = (work.in_hand.iter().chain(&work.earlier))
             .map(|worked| {
                 (self.work_rows.entry(worked.task.clone()))
@@ -746,9 +744,12 @@ impl IssuesView {
             pr,
             publishing,
             page: self.page.is_some(),
-            session: conversation_holding(&issue),
+            session: conversation_of(&issue),
             holder: issue.held().map(|hold| hold.by.clone()),
-            held,
+            pull: (issue.finished())
+                .and_then(|finished| finished.pull.as_ref())
+                .map(|pull| pull.url.clone()),
+            next,
             templates,
             project: self
                 .page

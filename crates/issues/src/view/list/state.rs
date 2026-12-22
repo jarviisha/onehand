@@ -1,5 +1,5 @@
-//! The list's narrowing: what lets an issue through, the state picker
-//! that narrows the open issues, and the line counting what is left.
+//! The list's narrowing: what lets an issue through, the picker that narrows
+//! the open issues by the work on them, and the line counting what is left.
 
 use super::super::IssuesView;
 use super::Showing;
@@ -7,19 +7,22 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, SharedString,
     Styled as _, Window,
 };
-use onehand_core::issues::{self, Issues, LocalIssue, OpenAs, State};
+use onehand_core::issues::{self, Issues, LocalIssue};
+use onehand_core::task::work::{Next, WorkFilter};
 use onehand_ui::Refuses as _;
 use onehand_ui::{ControlSize, menu_below, menu_item, picker};
 
 /// What the list is narrowed to: the search, a label if one is picked, and
-/// an open state if one is. Whether an issue is open is decided apart, since
+/// how its work stands if that is. Whether an issue is open is decided apart, since
 /// the counts of the open and the closed are counts of what the search and
 /// the label let through.
 pub(super) struct Narrowing<'a> {
     pub(super) query: &'a str,
     pub(super) label: Option<&'a str>,
     /// Read only while the open issues show.
-    pub(super) state: Option<OpenAs>,
+    pub(super) work: Option<WorkFilter>,
+    /// What an issue reads as, asked only while `work` narrows.
+    pub(super) next: &'a dyn Fn(&LocalIssue) -> Next,
 }
 
 impl Narrowing<'_> {
@@ -27,13 +30,13 @@ impl Narrowing<'_> {
     fn narrows(&self, showing: Showing) -> bool {
         !self.query.is_empty()
             || self.label.is_some()
-            || (showing == Showing::Open && self.state.is_some())
+            || (showing == Showing::Open && self.work.is_some())
     }
 
-    /// Whether `issue`, on the half that shows, is in the state picked.
-    fn in_state(&self, issue: &LocalIssue, showing: Showing) -> bool {
+    /// Whether `issue`, on the half that shows, stands as picked.
+    fn stands(&self, issue: &LocalIssue, showing: Showing) -> bool {
         match showing {
-            Showing::Open => issue.in_open_state(self.state),
+            Showing::Open => (self.work).is_none_or(|filter| (self.next)(issue).passes(filter)),
             Showing::Closed => true,
         }
     }
@@ -67,7 +70,7 @@ pub(super) fn listed<'a>(
     let rows = through
         .into_iter()
         .filter(|issue| {
-            issue.open() == (showing == Showing::Open) && narrowing.in_state(issue, showing)
+            issue.open() == (showing == Showing::Open) && narrowing.stands(issue, showing)
         })
         .collect();
     (rows, open, closed)
@@ -98,13 +101,11 @@ pub(super) fn showing_line(
         })
 }
 
-/// The state filter once the search jumped to an issue at `to`: dropped
-/// where it would hide that issue's row, else kept, as it is under *Closed*.
-pub(super) fn after_jump(filter: Option<OpenAs>, to: State) -> Option<OpenAs> {
-    match to {
-        State::Open(now) => filter.filter(|open_as| *open_as == now),
-        State::Closed(_) => filter,
-    }
+/// The work filter once the search jumped to an issue reading as `to`, or a
+/// closed one with none: dropped where it would hide that issue's row, else
+/// kept, as it is under *Closed*.
+pub(super) fn after_jump(filter: Option<WorkFilter>, to: Option<&Next>) -> Option<WorkFilter> {
+    filter.filter(|filter| to.is_none_or(|next| next.passes(*filter)))
 }
 
 /// How the wrapper a bar lays out gives way with the picker in it.
@@ -169,19 +170,19 @@ pub(super) fn half_filter(
     .into_any_element()
 }
 
-/// The picker narrowing the open issues to one state: *Any state* while
-/// it narrows nothing, else the state's name on the secondary fill; `pick`
-/// takes what is picked. While the closed issues show it stays in its place
-/// with what was picked, kept for the return to the open ones, so nothing
-/// beside it moves, and refuses: they have no open state.
-pub(in crate::view) fn state_filter(
+/// The picker narrowing the open issues by how the work on them stands:
+/// *Any work* while it narrows nothing, else what was picked on the secondary
+/// fill; `pick` takes what is picked. While the closed issues show it stays in
+/// its place with what was picked, kept for the return to the open ones, so
+/// nothing beside it moves, and refuses: their work is over.
+pub(in crate::view) fn work_filter(
     id: &str,
-    picked: Option<OpenAs>,
+    picked: Option<WorkFilter>,
     closed: bool,
-    pick: fn(&mut IssuesView, Option<OpenAs>, &mut Context<IssuesView>),
+    pick: fn(&mut IssuesView, Option<WorkFilter>, &mut Context<IssuesView>),
     cx: &mut Context<IssuesView>,
 ) -> AnyElement {
-    let words = picked.map_or("Any state", |open_as| State::Open(open_as).words());
+    let words = picked.map_or("Any work", WorkFilter::words);
     let trigger = picker(
         SharedString::from(format!("{id}-trigger")),
         words,
@@ -189,37 +190,37 @@ pub(in crate::view) fn state_filter(
         ControlSize::Short,
         cx,
     )
-    .accessibility_label(format!("Open issues in state: {words}"))
+    .accessibility_label(format!("Open issues by their work: {words}"))
     // Its words truncate where its bar is too narrow for every filter.
     .flex_shrink(1.)
     .min_w_0()
-    .debug_selector(|| "issues-state-trigger".into());
+    .debug_selector(|| "issues-work-trigger".into());
     if closed {
         return trigger
-            .refuses(Some("Closed issues have no open state"))
+            .refuses(Some("Closed issues have no work to narrow by"))
             .into_any_element();
     }
-    // Cut on a narrow bar, the state picked is said whole here.
+    // Cut on a narrow bar, what is picked is said whole here.
     let trigger = trigger.tooltip(match picked {
-        Some(_) => format!("{words}: the state the open issues are narrowed to"),
-        None => "Show only open issues in a state".to_string(),
+        Some(_) => format!("{words}: the work the open issues are narrowed to"),
+        None => "Show only open issues whose work stands so".to_string(),
     });
     let view = cx.entity();
     menu_below(
         SharedString::from(id.to_string()),
         trigger,
         move |menu, _, _| {
-            let row = |words: &'static str, state: Option<OpenAs>| {
+            let row = |words: &'static str, filter: Option<WorkFilter>| {
                 let view = view.clone();
-                menu_item(words).checked(picked == state).on_click(
+                menu_item(words).checked(picked == filter).on_click(
                     move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                        view.update(cx, |view, cx| pick(view, state, cx))
+                        view.update(cx, |view, cx| pick(view, filter, cx))
                     },
                 )
             };
-            let mut menu = menu.item(row("Any state", None));
-            for open_as in OpenAs::ALL {
-                menu = menu.item(row(State::Open(open_as).words(), Some(open_as)));
+            let mut menu = menu.item(row("Any work", None));
+            for filter in WorkFilter::ALL {
+                menu = menu.item(row(filter.words(), Some(filter)));
             }
             menu
         },

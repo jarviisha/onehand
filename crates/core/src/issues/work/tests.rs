@@ -1,7 +1,9 @@
 use super::*;
-use crate::issues::Holder;
+use crate::issues::drive::Change;
+use crate::issues::{Holder, Issues, RunEnd};
 use crate::project::ProjectId;
-use crate::task::IssueRef;
+use crate::task::work::{Act, WorkFilter};
+use crate::task::{Group, IssueRef};
 use crate::workflow::{builtin, Brief, Setup};
 use std::path::PathBuf;
 
@@ -47,6 +49,22 @@ fn task_on(project: ProjectId, number: u64, id: &str, at: u64) -> Task {
     task
 }
 
+/// The work on the issues with `current`, a task by its id, the one each
+/// speaks of.
+fn of_current(tasks: &[Task], current: &str) -> ByNumber {
+    of_file(
+        &issues_file(&p1()),
+        tasks.iter(),
+        |_| None,
+        |_| {
+            Some(Holder::Task {
+                task: current.into(),
+                run: "r".into(),
+            })
+        },
+    )
+}
+
 fn of(tasks: &[Task]) -> ByNumber {
     of_file(&issues_file(&p1()), tasks.iter(), |_| None, |_| None)
 }
@@ -68,15 +86,22 @@ fn only_a_task_on_an_issue_of_the_file_is_asked_what_it_is_doing() {
             asked.borrow_mut().push(task.id.clone());
             Some(Working::Running)
         },
-        |_| None,
+        |_| {
+            Some(Holder::Task {
+                task: "t-here".into(),
+                run: "r".into(),
+            })
+        },
     );
     assert_eq!(asked.into_inner(), ["t-here"]);
     let worked = by[&5].in_hand.as_ref().unwrap();
     assert_eq!(worked.work.group, Group::Running);
 }
 
+/// No work holds the issue and none delivered: every task on it is history,
+/// however late it moved, the newest first.
 #[test]
-fn the_newest_task_on_an_issue_is_in_hand_and_the_rest_are_earlier() {
+fn a_task_that_is_not_the_issues_current_work_is_history() {
     let mut none = task_on(p1(), 5, "t40", 40);
     none.issue = None;
     let tasks = [
@@ -87,22 +112,22 @@ fn the_newest_task_on_an_issue_is_in_hand_and_the_rest_are_earlier() {
         none,
     ];
     let by = of(&tasks);
-    assert_eq!(by[&5].in_hand.as_ref().unwrap().task, "t30");
+    assert!(by[&5].in_hand.is_none());
     assert_eq!(
         by[&5]
             .earlier
             .iter()
             .map(|w| w.task.as_str())
             .collect::<Vec<_>>(),
-        ["t20", "t10"]
+        ["t30", "t20", "t10"]
     );
-    assert_eq!(by[&6].earlier.len(), 0);
+    assert_eq!(by[&6].earlier.len(), 1);
     assert_eq!(by.len(), 2);
 }
 
 /// The task holding an issue is in hand over a newer one; a session's hold
-/// puts none in hand, every task earlier; a hold of a task not among them
-/// leaves the newest in hand.
+/// puts none in hand, every task earlier; so does the hold of a task not
+/// among them.
 #[test]
 fn the_holders_task_is_in_hand_over_a_newer_one() {
     let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
@@ -123,15 +148,12 @@ fn the_holders_task_is_in_hand_over_a_newer_one() {
     let earlier: Vec<&str> = by[&5].earlier.iter().map(|w| w.task.as_str()).collect();
     assert_eq!(earlier, ["t30"]);
     let starting = Holder::Starting { start: "a".into() };
-    for session in [Holder::Session { conversation: None }, starting] {
-        let by = held(Some(session));
+    let session = Holder::Session { conversation: None };
+    for other in [session, starting, task("gone")] {
+        let by = held(Some(other));
         assert!(by[&5].in_hand.is_none());
         assert_eq!(by[&5].earlier.len(), 2);
     }
-    assert_eq!(
-        held(Some(task("gone")))[&5].in_hand.as_ref().unwrap().task,
-        "t30"
-    );
 }
 
 #[test]
@@ -146,7 +168,7 @@ fn earlier_work_is_cut_at_the_cap_and_counted() {
         .collect();
     let on = &of(&tasks)[&1];
     assert_eq!(on.earlier.len(), EARLIER_SHOWN);
-    assert_eq!(on.earlier_left_out, 3);
+    assert_eq!(on.earlier_left_out, 4);
 }
 
 #[test]
@@ -156,11 +178,12 @@ fn the_pull_request_a_run_kept_is_carried() {
         number: 7,
         url: "https://forge/pr/7".into(),
     });
-    let by = of(&[task, task_on(p1(), 4, "t2", 1)]);
+    let by = of_current(&[task], "t1");
     assert_eq!(
         by[&3].in_hand.as_ref().unwrap().kept.as_ref().unwrap().url,
         "https://forge/pr/7"
     );
+    let by = of_current(&[task_on(p1(), 4, "t2", 1)], "t2");
     assert!(by[&4].in_hand.as_ref().unwrap().kept.is_none());
 }
 
@@ -168,51 +191,122 @@ fn the_pull_request_a_run_kept_is_carried() {
 /// are told apart.
 #[test]
 fn each_task_carries_when_it_last_moved() {
-    let by = of(&[task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)]);
+    let by = of_current(
+        &[task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)],
+        "t30",
+    );
     assert_eq!(by[&5].in_hand.as_ref().unwrap().moved, 30);
     assert_eq!(by[&5].earlier[0].moved, 10);
 }
 
-/// The row's mark follows the work in hand for every group, and a closed
-/// issue keeps a mark only while its work is still active.
-#[test]
-fn an_issue_is_marked_by_its_work_and_a_closed_one_only_while_it_works() {
-    let on = |group| {
-        let mut worked = fixture::running("1");
-        worked.work.group = group;
-        OnIssue {
-            in_hand: Some(worked),
-            earlier: Vec::new(),
-            earlier_left_out: 0,
-        }
-    };
-    for (group, open, closed) in [
-        (Group::Running, Some(Mark::AtWork), Some(Mark::AtWork)),
-        (Group::Queued, Some(Mark::Queued), Some(Mark::Queued)),
-        (
-            Group::Waiting,
-            Some(Mark::NeedsPerson),
-            Some(Mark::NeedsPerson),
-        ),
-        (Group::Ended, Some(Mark::NeedsPerson), None),
-        (Group::Finished, None, None),
-    ] {
-        assert_eq!(on(group).mark(true), open, "{group:?} open");
-        assert_eq!(on(group).mark(false), closed, "{group:?} closed");
+/// Issue 5 after `changes`, and what it reads as beside `tasks`.
+fn read_after(tasks: &[Task], changes: Vec<Change>) -> Next {
+    let mut issues: Issues =
+        serde_json::from_str(r#"{"next":6,"issues":[{"number":5,"title":"a"}]}"#).unwrap();
+    for change in changes {
+        change.apply(&mut issues, 50).unwrap();
     }
-    let none = OnIssue {
-        in_hand: None,
-        earlier: Vec::new(),
-        earlier_left_out: 0,
+    let on = of_file(
+        &issues_file(&p1()),
+        tasks.iter(),
+        |_| None,
+        |n| issues.get(n).and_then(|issue| issue.current().cloned()),
+    );
+    let live = Live::default();
+    (issues.get(5).unwrap()).next(on.get(&5), &live, PrSeen::Unread, 60)
+}
+
+fn take(by: Holder) -> Change {
+    Change::Take { number: 5, by }
+}
+
+fn session() -> Holder {
+    Holder::Session {
+        conversation: Some("c1".into()),
+    }
+}
+
+fn finish_work() -> Change {
+    Change::FinishBySession {
+        number: 5,
+        conversation: "c1".into(),
+        standing: crate::issues::standing::Standing::Stopped,
+    }
+}
+
+/// An older task failed, then a session finished the work: the issue speaks
+/// of the session's result, and the failure is history.
+#[test]
+fn an_older_failure_never_speaks_over_a_sessions_result() {
+    let mut failed = task_on(p1(), 5, "t1", 40);
+    failed.runs[0].outcome = Some(crate::workflow::Outcome::Failed("boom".into()));
+    let next = read_after(
+        std::slice::from_ref(&failed),
+        vec![take(session()), finish_work()],
+    );
+    assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
+    assert!(!next.passes(WorkFilter::NeedsYou));
+    assert!(next.passes(WorkFilter::ToReview));
+    // While that task holds it, its failure is what is said.
+    let by = Holder::Task {
+        task: "t1".into(),
+        run: failed.runs[0].id.clone(),
     };
-    assert_eq!(none.mark(true), None);
+    let next = read_after(&[failed], vec![take(by)]);
+    assert_eq!(next.said.as_deref(), Some("boom"));
+    assert!(next.passes(WorkFilter::Failed));
+}
+
+/// The same result reads the same whether a task or a session delivered it;
+/// only the way back to the work differs.
+#[test]
+fn a_task_and_a_session_that_finished_alike_read_alike() {
+    let mut done = task_on(p1(), 5, "t1", 40);
+    done.runs[0].outcome = Some(crate::workflow::Outcome::Done);
+    let run = done.runs[0].id.clone();
+    let by_task = read_after(
+        &[done],
+        vec![
+            take(Holder::Task {
+                task: "t1".into(),
+                run: run.clone(),
+            }),
+            Change::Report {
+                number: 5,
+                task: "t1".into(),
+                run,
+                ended: RunEnd::Done { finishes: false },
+                pull: None,
+            },
+        ],
+    );
+    let by_session = read_after(&[], vec![take(session()), finish_work()]);
+    assert_eq!(by_task.said, by_session.said);
+    assert_eq!(by_task.mark, by_session.mark);
+    for filter in WorkFilter::ALL {
+        assert_eq!(by_task.passes(filter), by_session.passes(filter));
+    }
+    assert!(by_task.secondary.contains(&Act::ShowTask));
+    assert_eq!(by_session.primary, Some(Act::ResumeSession));
+}
+
+/// Once closed, by whatever closed it, nothing of the work is left to say.
+#[test]
+fn a_closed_issue_says_nothing_of_the_work_delivered_on_it() {
+    let close = Change::SetOpen {
+        number: 5,
+        open: false,
+        seen: None,
+        at_work: false,
+    };
+    let next = read_after(&[], vec![take(session()), finish_work(), close]);
+    assert_eq!((next.said, next.mark), (None, None));
 }
 
 #[test]
 fn a_hold_is_at_work_only_while_its_own_task_in_hand_is() {
-    use crate::issues::standing::{Live, Standing};
+    use crate::issues::standing::Standing;
     use crate::issues::Hold;
-    use crate::task::work::Held;
     let tasks = [task_on(p1(), 5, "t10", 10), task_on(p1(), 5, "t30", 30)];
     let hold = |by: Holder| Hold { by, since: 1 };
     let task = |id: &str| {

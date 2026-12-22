@@ -394,6 +394,10 @@ impl IssuesView {
                     .map(|issue| (root.clone(), issue))
             })
             .collect();
+        let files: BTreeSet<PathBuf> = (owned.iter())
+            .filter_map(|(root, _)| Some(self.files.get(root)?.file.clone()))
+            .collect();
+        let work = self.work_of_files(files.iter(), cx);
         let items: Vec<Item<'_>> = owned
             .iter()
             .filter_map(|(root, issue)| {
@@ -401,7 +405,13 @@ impl IssuesView {
                     file: self.files.get(root)?.file.clone(),
                     number: issue.number(),
                 };
-                Some(Item { root, key, issue })
+                let on = (work.get(&key.file)).and_then(|by| by.get(&key.number));
+                Some(Item {
+                    root,
+                    next: self.next_of(root, issue, on),
+                    key,
+                    issue,
+                })
             })
             .collect();
         let query = self.query(window, cx);
@@ -479,7 +489,6 @@ impl IssuesView {
                 .map(|(_, label)| label.clone())
                 .unwrap_or_default()
         };
-        let work = self.work_of_files(listed.rows.iter().map(|row| &row.item.key.file), cx);
         let rows: Vec<AnyElement> = listed
             .rows
             .iter()
@@ -487,15 +496,10 @@ impl IssuesView {
             .map(|(i, row)| {
                 let picked = selected == Some(&row.item.key);
                 let project = label_of(row.item.root);
-                let work = work
-                    .get(&row.item.key.file)
-                    .and_then(|by| by.get(&row.item.key.number));
-                let (_, mark) = self.held_and_mark(row.item.issue, work);
                 let choice = self.choice_of(row.item.root, row.item.issue, cx);
                 let place = row::Place {
                     picked,
                     columns,
-                    mark,
                     choice,
                 };
                 issue_row(i, place, row, project, cx)
@@ -570,7 +574,7 @@ impl IssuesView {
     }
 
     /// Every filter but the tab back to where it starts: the search, the
-    /// state, the project and the label.
+    /// work, the project and the label.
     fn clear_narrowing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(query) = self.query.clone() {
             query.set_value("", window, cx);

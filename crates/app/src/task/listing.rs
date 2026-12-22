@@ -20,7 +20,8 @@ pub(crate) struct Row {
     /// What it waits on a person for, or why it ended, in the words its
     /// detail has; none for a task working or finished.
     pub(crate) waits: Option<String>,
-    /// It works, but waits for room at a full step before going on there.
+    /// It works, but waits for room at a full step before going on there, or
+    /// for a place on its board's team to go on at all.
     pub(crate) waits_for_room: bool,
     /// Its run ended done, having opened the pull request of this number,
     /// whose state nothing here has read.
@@ -85,13 +86,13 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         .filter(|run| !run.template.is_prompt())
         .and_then(Run::current)
         .map_or_else(String::new, |step| step.label.clone());
-    let waits_for_room = working.is_some() && t.drive.waits_for_room(task.id()).is_some();
+    let returning = working.is_some() && t.return_asked(task.id()).is_some();
+    let waits_for_room =
+        returning || (working.is_some() && t.drive.waits_for_room(task.id()).is_some());
     let opened = task.done_with_pull_request().filter(|_| working.is_none());
     let at = match (working, task.ended_said()) {
         (None, Some(said)) => opened.map_or(said, opened_said),
-        (Some(_), _) if t.return_asked(task.id()).is_some() => {
-            "Waiting for a team place".to_string()
-        }
+        (Some(_), _) if returning => "Waiting for a team place".to_string(),
         (Some(_), _) if waits_for_room => format!("Waiting for room at {step}"),
         // Its session's level comes down to the board's: not sure to hold
         // until the agent answers.
@@ -111,14 +112,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         Group::Waiting | Group::Ended => {
             let mut work = Work::of(task, working, None);
             work.card = super::card_of(task.id(), cx);
-            let around = Around {
-                open: true,
-                in_review: false,
-                held: onehand_core::task::work::Held::Free,
-                pr: PrSeen::Unread,
-                now: onehand_core::Now::read().secs,
-                changed: false,
-            };
+            let around = Around::alone(PrSeen::Unread, onehand_core::Now::read().secs);
             next_action(Some(&work), around).said
         }
         Group::Running | Group::Queued | Group::Finished => None,

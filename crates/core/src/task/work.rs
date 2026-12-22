@@ -6,6 +6,7 @@
 //! from the task and its runs.
 
 use super::{Group, PrAsk, Task, Working};
+use crate::board::line::Line;
 use crate::connector::{CheckState, Connector, PrState, PullRequest};
 use crate::issues::standing::Standing;
 use crate::workflow::{Failure, Outcome, Run, StepKind, Stop};
@@ -14,7 +15,7 @@ pub mod list;
 mod next;
 mod review;
 
-pub use next::{next_action, Next};
+pub use next::{next_action, Mark, Next, WorkFilter};
 pub use review::{last_lines, Checked, UnderReview, Waits, ANSWER_CHANGED, ANSWER_LINES};
 
 /// A step, as where it stands in its run's workflow: *Verify · step 3 of 6*.
@@ -369,7 +370,7 @@ pub enum Act {
     OpenWorkingSession,
     /// Open again the conversation holding the issue, open in none.
     ResumeSession,
-    /// Call a session's work finished: the issue *In review*, held by
+    /// Call a session's work finished: its result kept, the issue held by
     /// nobody.
     FinishWork,
     Edit,
@@ -391,9 +392,12 @@ pub enum Act {
     /// Remove the worktree and its branch, once its pull request merged:
     /// judged first, and asked in a modal.
     RemoveWorktree,
-    /// Mark the issue *Done*: its work's pull request merged while it was
-    /// *In review*.
-    MarkDone,
+    CloseIssue,
+    ReopenIssue,
+    /// Show the board the issue stands on.
+    ShowOnBoard,
+    /// Press the board's *Start* on it.
+    StartOnBoard,
     OpenPullRequest,
     OpenBranch,
     Refresh,
@@ -421,7 +425,10 @@ impl Act {
             Self::RetryCurrent => "Retry with current settings…",
             Self::RetryWithText => "Retry with current text",
             Self::RemoveWorktree => "Remove worktree…",
-            Self::MarkDone => "Mark done",
+            Self::CloseIssue => "Close issue",
+            Self::ReopenIssue => "Reopen issue",
+            Self::ShowOnBoard => "Show on board",
+            Self::StartOnBoard => "Start",
             Self::OpenPullRequest => "Open pull request",
             Self::OpenBranch => "Open branch",
             Self::Refresh => "Refresh",
@@ -470,15 +477,45 @@ impl Held {
 pub struct Around<'a> {
     /// The issue is open.
     pub open: bool,
-    /// The issue is *In review*.
-    pub in_review: bool,
     pub held: Held,
+    /// What the issue's row on its board says, while it stands in a column.
+    pub board: Option<&'a Line>,
+    /// What the work that last ended done on the issue came to.
+    pub delivered: Option<Delivered>,
+    /// It and its forge disagree, which a person settles.
+    pub conflicted: bool,
     pub pr: PrSeen<'a>,
     /// Seconds past the epoch, for how long a step has worked.
     pub now: u64,
     /// The issue reads otherwise than the brief the task holding it works
     /// on.
     pub changed: bool,
+}
+
+/// What work that ended done delivered, a task's and a session's alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Delivered {
+    /// The number of its pull request, if it has one.
+    pub pull: Option<u64>,
+    /// Where the session that did it stands; none for a task's.
+    pub session: Option<Standing>,
+}
+
+impl<'a> Around<'a> {
+    /// A task looked at by itself, its pull request read as `pr`: no issue
+    /// around it to hold it, close it or wait on a board.
+    pub fn alone(pr: PrSeen<'a>, now: u64) -> Self {
+        Self {
+            open: true,
+            held: Held::Free,
+            board: None,
+            delivered: None,
+            conflicted: false,
+            pr,
+            now,
+            changed: false,
+        }
+    }
 }
 
 /// What a task's own detail says as its way out: what its work waits on
@@ -507,15 +544,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
         PrSeen::Read(pr) => pr.is_some(),
         PrSeen::Unread | PrSeen::Failed(_) => false,
     };
-    let around = Around {
-        open: true,
-        in_review: false,
-        held: Held::Free,
-        pr,
-        now,
-        changed: false,
-    };
-    let next = next_action(Some(work), around);
+    let next = next_action(Some(work), Around::alone(pr, now));
     if next.said.is_none() && !read {
         return None;
     }
@@ -541,7 +570,10 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::Retry
             | Act::RetryWithText
             | Act::RemoveWorktree
-            | Act::MarkDone
+            | Act::CloseIssue
+            | Act::ReopenIssue
+            | Act::ShowOnBoard
+            | Act::StartOnBoard
             | Act::OpenPullRequest
             | Act::OpenBranch => false,
         })

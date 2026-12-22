@@ -16,7 +16,7 @@
 //! until a person says otherwise, and an app that published notes on its own
 //! schedule would be one nobody could write drafts in.
 
-use super::{Issues, Link, LocalIssue, Note, OpenAs, Snapshot, State};
+use super::{Issues, Link, LocalIssue, Note, Snapshot};
 use crate::connector::{Connector, RemoteIssue, SyncListing};
 use std::collections::HashSet;
 use std::path::Path;
@@ -65,10 +65,9 @@ impl LocalIssue {
     /// Take what `from` says of this issue, noting a change of state, since
     /// one made on the forge is as much a part of its history as one made here.
     ///
-    /// **A changed title or body takes back its acceptance.** One at *Ready*
-    /// goes back to *New*: what a person accepted to run is not what it says
-    /// now. One held stays the work's, and stands at *New* once let go. Labels
-    /// never do.
+    /// **A changed title or body takes back its acceptance.** What
+    /// a person accepted to run is not what it says now. One held stays the
+    /// work's, and is not accepted once let go. Labels never do.
     pub(super) fn apply(&mut self, said: &Snapshot, from: &str, now: u64) {
         if self.open != said.open {
             self.landed(said.open, from, now);
@@ -83,7 +82,8 @@ impl LocalIssue {
         self.labels = said.labels.clone();
         if changed && self.accepted_once_free() {
             let text = format!("Changed on {from} {}", super::state::UNACCEPTED);
-            self.mark(State::Open(OpenAs::New), text, now);
+            self.unaccept();
+            self.noted(text, now);
         }
     }
 }
@@ -351,8 +351,7 @@ fn import(issues: &mut Issues, connector: &str, remote: &RemoteIssue, now: u64) 
         title: said.title.clone(),
         body: said.body.clone(),
         open: said.open,
-        open_as: None,
-        closed_as: None,
+        accepted: false,
         labels: said.labels.clone(),
         created: now,
         updated: now,
@@ -366,6 +365,7 @@ fn import(issues: &mut Issues, connector: &str, remote: &RemoteIssue, now: u64) 
         }),
         imported_from: Some(connector.to_string()),
         held: None,
+        finished: None,
     });
 }
 

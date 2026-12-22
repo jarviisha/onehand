@@ -162,7 +162,6 @@ fn a_project_with_no_issues_here_refuses_nothing(cx: &mut TestAppContext) {
 /// nothing.
 #[gpui::test]
 fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext) {
-    use onehand_core::issues::{OpenAs, State};
     let dir = folder("holds-boot");
     let (handle, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
     let (id, _, file) = project(104, &dir, None, handle, &shell, cx);
@@ -170,10 +169,10 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     let held_since = |task: &str, since: u64| serde_json::json!({"by": {"kind": "task", "task": task, "run": task}, "since": since});
     let held = |task: &str| held_since(task, 1);
     let issues = serde_json::json!({"next": 8, "issues": [
-        {"number": 4, "title": "Done", "open_as": "in_progress", "held": held("t1")},
-        {"number": 5, "title": "Gone", "open_as": "in_progress", "held": held("gone")},
+        {"number": 4, "title": "Done", "held": held("t1")},
+        {"number": 5, "title": "Gone", "held": held("gone")},
         {"number": 6, "title": "Free", "open_as": "ready"},
-        {"number": 7, "title": "Starting", "open_as": "in_progress", "held": held_since("new", booted)},
+        {"number": 7, "title": "Starting", "held": held_since("new", booted)},
     ]});
     std::fs::write(&file, issues.to_string()).unwrap();
     let on = |number| IssueRef {
@@ -196,7 +195,11 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     });
     let kept = read();
     let four = kept.get(4).unwrap();
-    assert_eq!(four.state(), State::Open(OpenAs::InReview));
+    assert!(four.open());
+    assert_eq!(
+        four.finished().map(|finished| &finished.by),
+        Some(&onehand_core::issues::link::take_for("t1", "t1"))
+    );
     let reports = four
         .notes()
         .iter()
@@ -204,7 +207,7 @@ fn the_boot_settles_what_a_cut_off_write_left_owed_once(cx: &mut TestAppContext)
     assert_eq!(reports.count(), 1);
     let six = kept.get(6).unwrap();
     assert!(six.held().is_none(), "nothing taken");
-    assert_eq!(six.state(), State::Open(OpenAs::Ready));
+    assert!(six.accepted());
     assert!(
         kept.get(7).unwrap().held().is_some(),
         "taken since the boot"
@@ -233,8 +236,8 @@ fn the_boot_frees_a_start_cut_off(cx: &mut TestAppContext) {
     let booted = 100;
     let held = |start: &str, since: u64| serde_json::json!({"by": {"kind": "starting", "start": start}, "since": since});
     let issues = serde_json::json!({"next": 6, "issues": [
-        {"number": 4, "title": "Cut off", "open_as": "in_progress", "held": held("a", 1)},
-        {"number": 5, "title": "Starting", "open_as": "in_progress", "held": held("b", booted)},
+        {"number": 4, "title": "Cut off", "held": held("a", 1)},
+        {"number": 5, "title": "Starting", "held": held("b", booted)},
     ]});
     std::fs::write(&file, issues.to_string()).unwrap();
     cx.update(|_, cx| super::settle(booted, cx));
