@@ -228,7 +228,7 @@ _Avoid_: status, ready, in review
 
 **Result** (of an issue):
 What the work that last ended done on it came to, a task's or a session's alike: which work, and its
-pull request. A newer decision clears it.
+pull request. It stands until other work begins.
 _Avoid_: outcome (that is a run's)
 
 **Hold**:

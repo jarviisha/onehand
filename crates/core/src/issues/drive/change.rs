@@ -78,8 +78,11 @@ pub enum Change {
         task: String,
         ran: bool,
     },
+    /// The work of `by`, which took issue `number`, has begun: what other work
+    /// delivered before it is history now. Stale unless `by` still holds it.
+    Began { number: u64, by: Holder },
     /// Issue `number`, taken by the session start `start`, now worked in
-    /// `conversation`, which its agent named. Stale unless that start
+    /// `conversation`, which its agent named, so begun. Stale unless that start
     /// still holds it: handed on meanwhile, it stays handed on.
     NameStart {
         number: u64,
@@ -212,6 +215,7 @@ impl Change {
                 kept.release(number, at_work, at)
             }
             Self::GiveBack { number, task, ran } => Ok(kept.give_back(number, &task, ran)),
+            Self::Began { number, by } => Ok(kept.began(number, &by)),
             Self::NameStart {
                 number,
                 start,
@@ -267,6 +271,7 @@ impl Change {
             | Self::Report { .. }
             | Self::Release { .. }
             | Self::GiveBack { .. }
+            | Self::Began { .. }
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }
             | Self::FinishBySession { .. }

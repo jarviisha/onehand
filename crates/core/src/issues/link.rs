@@ -83,6 +83,16 @@ pub fn take_for(task: &str, run: &str) -> Holder {
     }
 }
 
+/// What run `run` of task `task`, on issue `number`, owes it once it went to
+/// work: a start that never gets there owes nothing, so it costs the issue
+/// no result.
+pub fn owed_by_beginning(number: u64, task: &str, run: &str) -> Change {
+    Change::Began {
+        number,
+        by: take_for(task, run),
+    }
+}
+
 /// The report run `run` of task `task`, which `finishes` its issue or not,
 /// owes issue `number` for ending as `outcome`, in the conversation
 /// `session` when a person took it over, having opened `pull`, if it did.

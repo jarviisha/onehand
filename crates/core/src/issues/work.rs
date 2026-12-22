@@ -68,6 +68,7 @@ impl LocalIssue {
                 held: on.held(self.held(), live),
                 board: on.board.as_ref(),
                 delivered,
+                queued: self.accepted(),
                 conflicted: self.link().is_some_and(|link| link.conflict.is_some()),
                 pr,
                 now,

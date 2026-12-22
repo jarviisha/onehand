@@ -46,7 +46,7 @@ impl RunDrive {
                 }
             }
             Action::RunCommand(command) => {
-                self.command = true;
+                (self.command, self.began) = (true, true);
                 self.asked.push(Asked::Note(format!("Running: {command}")));
                 fx.push(Effect::RunCommand {
                     dir,
@@ -66,6 +66,7 @@ impl RunDrive {
             Action::AwaitExtend => {}
             Action::AwaitRoom => self.await_room(true, now, fx),
             Action::Push(commit) => {
+                self.began = true;
                 self.asked.push(Asked::Note(format!(
                     "Pushing {}, which the check passed on",
                     short(&commit)
@@ -73,6 +74,7 @@ impl RunDrive {
                 self.push(commit, fx);
             }
             Action::OpenPullRequest => {
+                self.began = true;
                 self.asked
                     .push(Asked::Note("Opening the pull request".to_string()));
                 self.open_pull_request(fx);
@@ -99,7 +101,7 @@ impl RunDrive {
         match action {
             Action::Finish(outcome) => return self.finish(None, outcome, now, fx),
             Action::RunCommand(command) if self.sessionless => {
-                self.command = true;
+                (self.command, self.began) = (true, true);
                 fx.push(Effect::RunCommand {
                     dir,
                     command,
@@ -172,6 +174,7 @@ impl RunDrive {
         self.answer_from = chat.items.len();
         self.sent_at = Some(now.at);
         self.budget.resume(now.at);
+        self.began = true;
         self.asked.push(Asked::Prompt { text, at: fx.len() });
     }
 

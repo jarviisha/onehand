@@ -159,9 +159,9 @@ impl Issues {
     }
 
     /// Issue `number`'s board entry, last worked by the run `by` if by any,
-    /// which opened `pull` if it did, `unread` when nobody read it back, entered Done, the project's connector
-    /// being the one named `forge`, if any; and whether that changed
-    /// anything.
+    /// which opened `pull` if it did, `unread` when nobody read it back,
+    /// entered Done, the project's connector being the one named `forge`, if
+    /// any; and whether that changed anything.
     ///
     /// Held by other work, a later run included, it is left alone; held by
     /// that run, the hold goes and what it delivered is kept. Entering Done
@@ -188,7 +188,12 @@ impl Issues {
         issue.unaccept();
         // Free with no result, as an older build left it, its pull request is
         // waited for all the same.
-        let owed = held || (issue.finished.is_none() && (pull.is_some() || unread));
+        // Held by work that never began, the result before it stands.
+        let owed = match (&issue.finished, &by) {
+            (None, _) => held || pull.is_some() || unread,
+            (Some(finished), Some(by)) => held && finished.by.same_task(by),
+            (Some(_), None) => false,
+        };
         if let Some(by) = by.filter(|_| owed) {
             issue.finish(by, pull, false);
         }
@@ -215,8 +220,8 @@ impl Issues {
     }
 
     /// Issue `number` accepted to run as a person saw it, `seen` its title
-    /// and body if they are known: a new decision, so what was delivered
-    /// before it no longer stands. Refused while it is closed, held by a
+    /// and body if they are known. What was delivered stands until work
+    /// begins, but its merge no longer closes the issue. Refused while it is closed, held by a
     /// session, or says something other than `seen` now.
     pub(crate) fn accept(
         &mut self,
@@ -255,24 +260,23 @@ impl Issues {
             return Ok(super::drive::Applied::Already(number));
         }
         issue.accepted = true;
-        issue.finished = None;
+        issue.keep_open_on_merge();
         issue.noted(ACCEPTED.into(), now);
         Ok(super::drive::Applied::Named(number))
     }
 }
 
 impl LocalIssue {
-    /// `by` let it go, its work done, having opened `pull` if it did. With
-    /// none, the pull request already recorded stands, which can only be the
-    /// same task's: any other work's take cleared it. So does its choice of
-    /// closing on the merge, which is `asks` the first time.
+    /// `by` let it go, its work done, having opened `pull` if it did, whose
+    /// merge is to close the issue if it `asks`. With none, the pull request
+    /// the same task recorded before stands; no other work's does.
     pub(super) fn finish(&mut self, by: Holder, pull: Option<PullRef>, asks: bool) {
         self.held = None;
         self.accepted = false;
-        let kept = self.finished.take();
+        let kept = (self.finished.take()).filter(|kept| kept.by.same_task(&by));
         self.finished = Some(Finished {
             by,
-            close_on_merge: kept.as_ref().map_or(asks, |kept| kept.close_on_merge),
+            close_on_merge: asks,
             pull: pull.or_else(|| kept?.pull),
         });
     }

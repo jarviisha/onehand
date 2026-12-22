@@ -1463,6 +1463,44 @@ fn a_free_issue_says_what_its_board_waits_for() {
     }
 }
 
+/// Work on its way, or that could not start, says its own line and keeps the
+/// pull request delivered before it at hand; queued behind a full column, an
+/// issue waits rather than reads as delivered.
+#[test]
+fn a_start_says_its_own_line_and_keeps_the_earlier_pull_request() {
+    let delivered = Some(Delivered {
+        pull: Some(7),
+        session: None,
+    });
+    for line in [
+        Line::WaitingForTeam,
+        Line::DidNotStart,
+        Line::CannotStart("No workflow here".into()),
+        Line::WaitingForRoom("Work".into()),
+    ] {
+        let around = Around {
+            board: Some(&line),
+            delivered,
+            queued: true,
+            ..open()
+        };
+        let next = next_action(None, around);
+        assert_eq!(next.said, Some(line.words()), "{line:?}");
+        assert!(next.secondary.contains(&Act::OpenPullRequest), "{line:?}");
+    }
+    let end = Outcome::Failed("The agent did not come up".into());
+    let failed = ended(task("1", forge_flow(), Some("GitHub")), end, None);
+    let around = Around {
+        held: Held::Task { at_work: false },
+        delivered,
+        ..open()
+    };
+    let next = next_action(Some(&Work::of(&failed, None, None)), around);
+    assert_eq!(next.said.as_deref(), Some("The agent did not come up"));
+    assert_eq!(next.primary, Some(Act::Retry));
+    assert!(next.secondary.contains(&Act::OpenPullRequest));
+}
+
 /// Every open issue is found under exactly one of the first four filters, and
 /// one that failed needs a person.
 #[test]

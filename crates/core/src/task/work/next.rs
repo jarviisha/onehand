@@ -151,6 +151,14 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
             None => free(work, around),
         },
     };
+    // What was delivered stands while newer work is on its way or could not
+    // start: its pull request stays at hand under that work's own line.
+    let coming = around.held != Held::Free || next.at == WorkFilter::WaitingToStart;
+    let kept = coming && around.open && around.delivered.is_some_and(|done| done.pull.is_some());
+    let offered = |act| next.primary == Some(act) || next.secondary.contains(&act);
+    if kept && !offered(Act::OpenPullRequest) {
+        next.secondary.push(Act::OpenPullRequest);
+    }
     // The issue reads otherwise than the text its holding task started
     // from: once that task is not at work, it is retried on what it reads.
     if around.open && around.changed && around.held == (Held::Task { at_work: false }) {
@@ -274,14 +282,15 @@ fn free(work: Option<&Work>, around: Around<'_>) -> Next {
     if let Some(next) = board.and_then(waiting) {
         return next;
     }
+    // Accepted, with no work begun on it yet: the next column is full.
+    let coming = around.queued || around.delivered.is_none();
+    if let Some(line @ Line::WaitingForRoom(_)) = board.filter(|_| coming) {
+        return row(Some(line.words()), Some(Act::ShowOnBoard), &[]).at(WorkFilter::WaitingToStart);
+    }
     if let Some(done) = around.delivered {
         return delivered(work, done, around.pr).at(WorkFilter::ToReview);
     }
     match (board, work) {
-        // Accepted, with no work done on it yet: the next column is full.
-        (Some(line @ Line::WaitingForRoom(_)), _) => {
-            row(Some(line.words()), Some(Act::ShowOnBoard), &[]).at(WorkFilter::WaitingToStart)
-        }
         (Some(line @ Line::NotAccepted(_)), _) => {
             row(Some(line.words()), None, &[Act::ShowOnBoard]).marked(Some(Mark::NeedsPerson))
         }

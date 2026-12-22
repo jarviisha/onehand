@@ -148,6 +148,13 @@ pub enum Signal<W> {
         run: Option<String>,
         outcome: Option<crate::workflow::Outcome>,
     },
+    /// Run `run` of task `task`, started on `issue`, went to work: no start
+    /// that failed any more. What that owes the issue is the link's.
+    IssueBegan {
+        issue: super::IssueRef,
+        task: String,
+        run: String,
+    },
     /// Task `task`, started on `issue` by whoever started it, which
     /// `finishes` it or not, let its last run `run` go, ended as `outcome`,
     /// taken over in the conversation `session` if so, having opened `pull`

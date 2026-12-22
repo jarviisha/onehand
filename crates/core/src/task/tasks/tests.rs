@@ -77,6 +77,7 @@ fn name<W>(e: &Effect<W>) -> &'static str {
             Signal::ScheduleEnded { .. } => "Signal::ScheduleEnded",
             Signal::BoardEnded { .. } => "Signal::BoardEnded",
             Signal::IssueEnded { .. } => "Signal::IssueEnded",
+            Signal::IssueBegan { .. } => "Signal::IssueBegan",
             Signal::IssueLetGo { .. } => "Signal::IssueLetGo",
             Signal::DismissFailed { .. } => "Signal::DismissFailed",
             Signal::NotRemoved { .. } => "Signal::NotRemoved",

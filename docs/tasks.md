@@ -59,10 +59,8 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   through where it came from). The Issues views show the work on each issue by it, and a task's
   detail and the board lead back.
 - **A start takes its issue first**, with the task's id, before anything is made or a worktree cut:
-  a note names the task and run. Held by
-  other work, or closed, the start makes nothing and says why (*#N is being worked by another
-  task*); one that took it and then failed before its task was kept gives it back, guarded by the
-  task's id. *Start task…* starts as `start_issue` does (a supervised task from the issue's brief,
+  a note names the task and run. Held by other work, or closed, the start makes nothing and says why
+  (*#N is being worked by another task*); one failing before its task was kept gives it back. *Start task…* starts as `start_issue` does (a supervised task from the issue's brief,
   no origin), offered while the issue is open and free; it asks only the workflow (*Work an issue*
   first, never a checkout one), and what refuses it is said on its dialog, which stays.
 - **Retry, Resume, Extend and a next run take the issue** the same way for the run they make or
@@ -89,8 +87,10 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
 - **A task that goes unfinished takes the acceptance with it**, stopped, failed, dismissed or handed
   on, so no board starts another; a session handed on leaves it.
 - **The result**: which work last ended done, run or session, its pull request, and whether its
-  merge is to close the issue; the same task's next run keeps these two. Other work's take, *Queue*,
-  *Hand on*, a close or a reopen clears it. A merge alone closes nothing.
+  merge is to close the issue. It stands until other work begins (a session's agent named its
+  conversation, a run sent its first prompt or ran a command), or the issue is closed or reopened.
+  *Queue*, a take and *Hand on* only stop its merge closing the issue, so a failed start loses no
+  pull request. A merge alone closes nothing.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* writes the result and lets
   the hold go in one write; it refuses while the session works or waits (*Its session is still
@@ -102,7 +102,7 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   session*) with the pull request the run opened. The report names its run, so one landing after a
   close or hand-on is stale. A board task's report is written before the board's *Done* for the same
   end; the issues file writes in the order asked. A dismissed one gives its hold back once the
-  dismissal is written. A failed write is said in a window holding the project.
+  dismissal is written. A failed write is said.
 - **A task may finish its issue**: a person's choice when starting it, off unless chosen, never a
   board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done with
   no pull request closes the issue in the same report (*Closed: task t (run r) succeeded*); with one it

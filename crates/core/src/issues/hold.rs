@@ -47,6 +47,14 @@ impl Holder {
         }
     }
 
+    /// Whether it and `other` are one task's, whatever their runs.
+    pub(super) fn same_task(&self, other: &Holder) -> bool {
+        match other {
+            Holder::Task { task, .. } => self.task_is(task),
+            Holder::Starting { .. } | Holder::Session { .. } => false,
+        }
+    }
+
     /// Whether it is task `id`'s.
     fn task_is(&self, id: &str) -> bool {
         match self {
@@ -79,7 +87,10 @@ pub struct PullRef {
 /// session alike. It says only which work and which pull request; how the run
 /// went is the task's to say, what was said the session's, and whether it
 /// merged the forge's. A result, never a state: only work ending writes it,
-/// and any newer decision about the issue clears it.
+/// and it stands until other work has really begun, or the issue is closed or
+/// opened again. A start on its way takes back only `close_on_merge`, so one
+/// that comes to nothing loses no result, and no older merge closes an issue
+/// somebody meant to work on again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finished {
     pub by: Holder,
@@ -100,10 +111,19 @@ impl LocalIssue {
         self.held.as_ref()
     }
 
-    /// What the work that last ended done on it came to, until a newer
-    /// decision.
+    /// What the work that last ended done on it came to, until other work
+    /// has begun. While other work than its own holds the issue, that work
+    /// has not begun yet.
     pub fn finished(&self) -> Option<&Finished> {
         self.finished.as_ref()
+    }
+
+    /// Its result kept, but no merge is to close it: somebody meant to work
+    /// on it again, whatever came of that.
+    pub(super) fn keep_open_on_merge(&mut self) {
+        if let Some(finished) = &mut self.finished {
+            finished.close_on_merge = false;
+        }
     }
 
     /// The work its views speak of: what holds it, else what last ended done
@@ -216,17 +236,9 @@ impl Issues {
         if held == Some(&by) {
             return Ok(Applied::Already(number));
         }
-        // The same task going on, in its next column or a Retry, still stands
-        // by what it delivered; any other work makes that history.
-        let goes_on = match &by {
-            Holder::Task { task, .. } => {
-                (issue.finished.as_ref()).is_some_and(|finished| finished.by.task_is(task))
-            }
-            Holder::Starting { .. } | Holder::Session { .. } => false,
-        };
-        if !goes_on {
-            issue.finished = None;
-        }
+        // Only a start on its way: what was delivered stands until the work
+        // begins, but its merge no longer closes the issue.
+        issue.keep_open_on_merge();
         issue.held = Some(Hold {
             by: by.clone(),
             since: now,
@@ -321,8 +333,7 @@ impl Issues {
         let Some(from) = issue.hand_on(at_work)? else {
             return Ok(Applied::Already(number));
         };
-        // What goes on is new work.
-        issue.finished = None;
+        issue.keep_open_on_merge();
         issue.noted(format!("Handed on from {from}"), now);
         Ok(Applied::Named(number))
     }
@@ -347,15 +358,36 @@ impl Issues {
         }
     }
 
+    /// The work of `by`, holding issue `number`, has begun: see
+    /// [`super::drive::Change::Began`]. A task's own earlier result stands
+    /// while it goes on; any other work's is history, which the notes keep.
+    pub(super) fn began(&mut self, number: u64, by: &Holder) -> Applied {
+        let Some(issue) = (self.find_mut(number).ok())
+            .filter(|issue| issue.held.as_ref().is_some_and(|hold| hold.by == *by))
+        else {
+            return Applied::Stale(number);
+        };
+        match issue
+            .finished
+            .take_if(|finished| !finished.by.same_task(by))
+        {
+            Some(_) => Applied::Named(number),
+            None => Applied::Already(number),
+        }
+    }
+
     /// Issue `number`'s hold, if it is start `start`'s, made its
     /// `conversation`'s: see [`super::drive::Change::NameStart`]. The same
-    /// work, held as long.
+    /// work, held as long, and begun now that its agent is up.
     pub(super) fn name_start(&mut self, number: u64, start: &str, conversation: String) -> Applied {
         match self.held_by_start(number, start) {
             Some(Hold { by, .. }) => {
                 *by = Holder::Session {
                     conversation: Some(conversation),
                 };
+                if let Ok(issue) = self.find_mut(number) {
+                    issue.finished = None;
+                }
                 Applied::Named(number)
             }
             None => Applied::Stale(number),

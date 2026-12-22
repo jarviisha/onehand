@@ -495,60 +495,125 @@ fn a_task_that_finishes_with_a_pull_request_leaves_the_issue_open_for_its_merge(
 }
 
 /// A task's next column, or its Retry, is the same work: a run of it that
-/// opened no pull request still stands by the one before, and by what was
-/// chosen for its merge. Any other work makes both history.
+/// opened no pull request still stands by the one before, whose merge closes
+/// the issue only if that run asks again.
 #[test]
-fn a_result_outlives_its_own_tasks_next_run_and_no_other_work() {
-    let delivered = || {
-        let mut issues = held_ready();
-        report_with(&mut issues, ("t1", "r1"), true, Some(pull(4)));
-        issues
-    };
-    let mut same = delivered();
-    take(&mut same, task("t1", "r2"), 10).unwrap();
-    assert!(first(&same).finished().is_some());
-    report_with(&mut same, ("t1", "r2"), false, None);
-    assert_eq!(
-        first(&same).finished(),
-        Some(&Finished {
-            close_on_merge: true,
-            ..result(task("t1", "r2"), Some(pull(4)))
-        })
-    );
-    // A later pull request takes its place.
-    take(&mut same, task("t1", "r3"), 11).unwrap();
-    report_with(&mut same, ("t1", "r3"), false, Some(pull(5)));
-    assert_eq!(first(&same).finished().unwrap().pull, Some(pull(5)));
-
-    for other in [task("t2", "r1"), conversation("c1"), starting("a")] {
-        let mut issues = delivered();
-        take(&mut issues, other.clone(), 10).unwrap();
-        assert_eq!(first(&issues).finished(), None, "{other:?}");
-        assert_eq!(first(&issues).current(), Some(&other));
+fn a_result_outlives_its_own_tasks_next_run() {
+    for asks in [true, false] {
+        let mut same = delivered();
+        take(&mut same, task("t1", "r2"), 10).unwrap();
+        let began = Change::Began {
+            number: 1,
+            by: task("t1", "r2"),
+        };
+        assert_eq!(began.apply(&mut same, 10), Ok(Applied::Already(1)));
+        assert!(!first(&same).finished().unwrap().close_on_merge);
+        report_with(&mut same, ("t1", "r2"), asks, None);
+        assert_eq!(
+            first(&same).finished(),
+            Some(&Finished {
+                close_on_merge: asks,
+                ..result(task("t1", "r2"), Some(pull(4)))
+            })
+        );
+        // A later pull request takes its place.
+        take(&mut same, task("t1", "r3"), 11).unwrap();
+        report_with(&mut same, ("t1", "r3"), false, Some(pull(5)));
+        assert_eq!(first(&same).finished().unwrap().pull, Some(pull(5)));
     }
 }
 
-/// Every newer decision about the issue makes what was delivered history.
+/// Issue 1 free, standing on pull request 4, whose merge is to close it.
+fn delivered() -> Issues {
+    let mut issues = held_ready();
+    report_with(&mut issues, ("t1", "r1"), true, Some(pull(4)));
+    assert!(first(&issues).finished().unwrap().close_on_merge);
+    issues
+}
+
+/// Nothing short of work that began takes what was delivered before it, and
+/// everything on the way there takes its right to close the issue.
 #[test]
-fn a_newer_decision_clears_the_result() {
-    let delivered = || {
-        let mut issues = held_ready();
-        report_with(&mut issues, ("t1", "r1"), false, Some(pull(4)));
-        issues
-    };
+fn a_start_on_its_way_keeps_the_result_and_not_its_closing() {
+    let kept = Some(result(task("t1", "r1"), Some(pull(4))));
     let mut queued = delivered();
     accept(&mut queued, "one", "").unwrap();
-    assert_eq!(first(&queued).finished(), None);
-    // The same task went on, and was handed on or taken over by a session.
-    let mut handed_on = delivered();
-    take(&mut handed_on, task("t1", "r2"), 10).unwrap();
-    release(&mut handed_on, None, false).unwrap();
-    assert_eq!(first(&handed_on).finished(), None);
+    assert_eq!(first(&queued).finished(), kept.as_ref());
+    for other in [task("t2", "r1"), starting("a")] {
+        let mut issues = queued.clone();
+        take(&mut issues, other.clone(), 10).unwrap();
+        assert_eq!(first(&issues).current(), Some(&other));
+        assert_eq!(first(&issues).finished(), kept.as_ref(), "{other:?}");
+        // Another's beginning is no word of this one's.
+        let late = Change::Began {
+            number: 1,
+            by: task("t3", "r1"),
+        };
+        assert_eq!(late.apply(&mut issues, 10), Ok(Applied::Stale(1)));
+        // Given back, or its failed start handed on.
+        let mut handed_on = issues.clone();
+        release(&mut handed_on, None, false).unwrap();
+        assert_eq!(first(&handed_on).finished(), kept.as_ref());
+        release(&mut issues, Some("t2"), false).unwrap();
+        give_back_start(&mut issues, "a").unwrap();
+        assert_eq!(first(&issues).held(), None);
+        assert_eq!(first(&issues).finished(), kept.as_ref());
+    }
+}
+
+/// Work that began, whoever does it, makes what was delivered history, and a
+/// run of no pull request never takes another task's for its own.
+#[test]
+fn work_that_began_makes_the_result_history() {
+    let mut task_began = delivered();
+    take(&mut task_began, task("t2", "r1"), 10).unwrap();
+    let mut told_late = task_began.clone();
+    let began = Change::Began {
+        number: 1,
+        by: task("t2", "r1"),
+    };
+    assert_eq!(began.apply(&mut task_began, 10), Ok(Applied::Named(1)));
+    assert_eq!(first(&task_began).finished(), None);
+    // Its beginning never written, its end says it all the same.
+    report_with(&mut told_late, ("t2", "r1"), false, None);
+    assert_eq!(
+        first(&told_late).finished(),
+        Some(&result(task("t2", "r1"), None))
+    );
+    let mut session = delivered();
+    take(&mut session, starting("a"), 10).unwrap();
+    let named = Change::NameStart {
+        number: 1,
+        start: "a".into(),
+        conversation: "c1".into(),
+    };
+    assert_eq!(named.apply(&mut session, 10), Ok(Applied::Named(1)));
+    assert_eq!(first(&session).finished(), None);
     let mut taken_over = delivered();
     take(&mut taken_over, task("t1", "r2"), 10).unwrap();
     let conversation = Some("c1".to_string());
     report(&mut taken_over, "r2", RunEnd::TakenOver { conversation }).unwrap();
     assert_eq!(first(&taken_over).finished(), None);
+}
+
+/// Put in Done while held by a run that never began, the issue waits on the
+/// pull request delivered before it, and is not closed as having none.
+#[test]
+fn done_after_a_failed_start_stands_on_the_earlier_result() {
+    let mut issues = delivered();
+    take(&mut issues, task("t2", "r1"), 10).unwrap();
+    let done = Change::BoardDone {
+        number: 1,
+        forge: None,
+        by: Some(task("t2", "r1")),
+        pull: None,
+        unread: false,
+    };
+    assert_eq!(done.apply(&mut issues, 11), Ok(Applied::Named(1)));
+    let issue = first(&issues);
+    assert!(issue.open());
+    assert_eq!(issue.held(), None);
+    assert_eq!(issue.finished().unwrap().pull, Some(pull(4)));
 }
 
 /// The forge closed the issue while its run worked: the run's end frees it

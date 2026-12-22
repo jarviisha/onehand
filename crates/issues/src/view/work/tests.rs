@@ -864,8 +864,13 @@ fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppCon
 /// opened none.
 #[gpui::test]
 fn a_read_pull_request_never_speaks_for_a_newer_task(cx: &mut TestAppContext) {
+    static NEWER: Fake = Fake {
+        pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
+        ..Fake::SERVING
+    };
+    static NEWER_ON: [&dyn Connector; 1] = [&NEWER];
     let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("newer-task", TWO_OPEN, work, &OPEN_PR_ON, cx);
+    let rig = rig("newer-task", TWO_OPEN, work, &NEWER_ON, cx);
     select(&rig, 1, cx);
     read_landed(&rig, cx);
     let issue = kept_issue(&rig, 1, cx);
@@ -886,4 +891,55 @@ fn a_read_pull_request_never_speaks_for_a_newer_task(cx: &mut TestAppContext) {
             .read_with(cx, |view, _| view.next_of(&issue, Some(&on))))
         .said
     });
+}
+
+/// The merge of an earlier pull request, read while newer work is on its way
+/// or could not start, closes nothing and offers no close: the newer work's
+/// own line stands, the older pull request still at hand.
+#[gpui::test]
+fn an_older_merge_never_closes_an_issue_being_started_again(cx: &mut TestAppContext) {
+    static MERGED: Fake = Fake {
+        pulls: &[("b1", PrState::Merged, "https://forge/pr/1")],
+        ..Fake::SERVING
+    };
+    static MERGED_ON: [&dyn Connector; 1] = [&MERGED];
+    let starting = DELIVERED.replacen(
+        r#""title": "one","#,
+        r#""title": "one", "held": {"by": {"kind": "task", "task": "t9", "run": "r"}, "since": 1},"#,
+        1,
+    );
+    for (name, newer) in [
+        ("older-merge-running", fixture::running("t9")),
+        ("older-merge-stopped", fixture::stopped("t9")),
+    ] {
+        // Read for the older task before the newer one was in hand.
+        let mut work = on(newer);
+        work.earlier.push(fixture::done("t1", "b1", "Forge"));
+        let rig = rig(name, &starting, [(1, work)].into(), &MERGED_ON, cx);
+        select(&rig, 1, cx);
+        let ask = fixture::done("t1", "b1", "Forge").pull_request.unwrap();
+        let mut read = PrRead::asked(&ask);
+        let key = read.key.clone();
+        let answer = MERGED.pull_request_for_blocking(&ask.repo, &ask.branch);
+        // Late: nothing asks for it any more, so it lands nowhere.
+        rig.view
+            .update(cx, |view, cx| view.landed(&key, answer.clone(), cx));
+        assert!(pr_read(&rig, cx).is_none());
+        // Landed just before, it speaks only for the older task.
+        assert!(read.land(&key, answer));
+        rig.view.update(cx, |view, _| view.pr = Some(read));
+        let issue = kept_issue(&rig, 1, cx);
+        let on = on(match name {
+            "older-merge-running" => fixture::running("t9"),
+            _ => fixture::stopped("t9"),
+        });
+        let next = rig
+            .view
+            .read_with(cx, |view, _| view.next_of(&issue, Some(&on)));
+        assert_ne!(next.primary, Some(Act::CloseIssue), "{name}");
+        assert!(!next.said.unwrap().contains("merged"), "{name}");
+        assert!(next.secondary.contains(&Act::OpenPullRequest), "{name}");
+        let kept = kept_issue(&rig, 1, cx);
+        assert!(kept.open() && kept.finished().is_some(), "{name}");
+    }
 }

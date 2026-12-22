@@ -8,12 +8,12 @@
 use super::harness::{repo, Flow};
 use crate::acp::AcpEvent;
 use crate::issues::drive::{Applied, Change};
-use crate::issues::link::{owed_by_end, take_for};
+use crate::issues::link::{owed_by_beginning, owed_by_end, take_for};
 use crate::issues::{Draft, Issues};
 use crate::project::ProjectId;
 use crate::task::tasks::Signal;
 use crate::task::{IssueRef, Origin, Starting};
-use crate::workflow::{Brief, Outcome, StepKind, StepSpec, Template};
+use crate::workflow::{Brief, Outcome, PrOpened, StepKind, StepSpec, Template};
 use std::path::Path;
 
 const NOW: u64 = 1_800_000_000;
@@ -96,11 +96,15 @@ fn queue(issues: &mut Issues) {
     accept.apply(issues, NOW).unwrap();
 }
 
-/// What the link answers for every end the tasks told an issue of.
-fn owed(flow: &Flow) -> Vec<Change> {
-    flow.signals
-        .iter()
-        .filter_map(|signal| match signal {
+/// What the link answers for every run the tasks told an issue of: those
+/// that went to work, and those that ended.
+fn told(flow: &Flow) -> (Vec<Change>, Vec<Change>) {
+    let (mut begun, mut ended) = (Vec::new(), Vec::new());
+    for signal in &flow.signals {
+        match signal {
+            Signal::IssueBegan { issue, task, run } => {
+                begun.push(owed_by_beginning(issue.number, task, run))
+            }
             Signal::IssueEnded {
                 issue,
                 task,
@@ -109,7 +113,7 @@ fn owed(flow: &Flow) -> Vec<Change> {
                 finishes,
                 session,
                 pull,
-            } => Some(owed_by_end(
+            } => ended.push(owed_by_end(
                 issue.number,
                 task,
                 run,
@@ -129,9 +133,15 @@ fn owed(flow: &Flow) -> Vec<Change> {
             | Signal::Removed { .. }
             | Signal::RemoveFailed { .. }
             | Signal::SaveFailed(_)
-            | Signal::PinFailed(_) => None,
-        })
-        .collect()
+            | Signal::PinFailed(_) => {}
+        }
+    }
+    (begun, ended)
+}
+
+/// What every ended run owes.
+fn owed(flow: &Flow) -> Vec<Change> {
+    told(flow).1
 }
 
 /// The issue taken for the flow's first task, that task started on it and
@@ -265,5 +275,106 @@ fn a_task_that_finishes_closes_its_issue_on_its_retrys_success_only() {
     let issue = issues.get(1).unwrap();
     assert_eq!(issue.held(), None);
     assert!(!issue.open());
+    let _ = std::fs::remove_dir_all(project);
+}
+
+/// Issue #1 free, standing on the pull request an earlier task delivered,
+/// whose merge was to close it.
+fn delivered() -> Issues {
+    let mut issues = ready();
+    let by = take_for("t0", "r0");
+    (Change::Take { number: 1, by })
+        .apply(&mut issues, NOW)
+        .unwrap();
+    let pull = PrOpened {
+        number: 7,
+        url: "https://forge/pr/7".into(),
+    };
+    let done = owed_by_end(1, "t0", "r0", &Outcome::Done, true, None, Some(&pull));
+    done.apply(&mut issues, NOW).unwrap();
+    assert!(issues.get(1).unwrap().finished().unwrap().close_on_merge);
+    issues
+}
+
+/// The number of the pull request the issue stands on.
+fn stands_on(issues: &Issues) -> Option<u64> {
+    let finished = issues.get(1).unwrap().finished()?;
+    assert!(!finished.close_on_merge, "no older merge closes it");
+    finished.pull.as_ref().map(|pull| pull.number)
+}
+
+/// A start that fails before its agent is given anything keeps what was
+/// delivered before it, without its right to close; the Retry that goes to
+/// work makes it history, its note still telling of it, and failing after
+/// that brings nothing back.
+#[test]
+fn only_a_start_that_goes_to_work_makes_the_earlier_result_history() {
+    let mut issues = delivered();
+    queue(&mut issues);
+    assert_eq!(stands_on(&issues), Some(7), "queued only");
+    let project = repo("flow-holds-start-fails");
+    let template = one_turn();
+    let mut flow = Flow::new(vec![template.clone()], NOW);
+    let by = take_for("t1", "t1");
+    (Change::Take { number: 1, by })
+        .apply(&mut issues, NOW + 1)
+        .unwrap();
+    assert_eq!(stands_on(&issues), Some(7), "taken only");
+    // Its folder goes before it begins, so nothing reaches an agent.
+    std::fs::remove_dir_all(&project).unwrap();
+    let board = Origin::Board {
+        project: issue().project,
+        issue: 1,
+    };
+    let id = flow.start(Starting {
+        origin: Some(board),
+        ..starting(&project, &template)
+    });
+    let project = repo("flow-holds-start-fails");
+    let task = flow.tasks.task(&id).unwrap();
+    assert!(matches!(task.outcome(), Some(Outcome::Failed(_))));
+    assert_eq!(told(&flow).0, []);
+    for change in owed(&flow) {
+        change.apply(&mut issues, NOW + 2).unwrap();
+    }
+    assert!(
+        issues.get(1).unwrap().held().is_some(),
+        "its error is shown"
+    );
+    assert_eq!(stands_on(&issues), Some(7), "the start failed");
+
+    let by = take_for("t1", "r2");
+    (Change::Take { number: 1, by })
+        .apply(&mut issues, NOW + 3)
+        .unwrap();
+    assert_eq!(stands_on(&issues), Some(7), "started again");
+    flow.retry(&id, "r2", template);
+    let begun = told(&flow).0;
+    assert_eq!(begun, [owed_by_beginning(1, "t1", "r2")]);
+    for change in begun {
+        assert_eq!(change.apply(&mut issues, NOW + 4), Ok(Applied::Named(1)));
+    }
+    assert_eq!(issues.get(1).unwrap().finished(), None, "at work");
+    let notes = issues.get(1).unwrap().notes();
+    assert!(notes
+        .iter()
+        .any(|note| note.text.contains("https://forge/pr/7")));
+
+    for event in [
+        AcpEvent::Error {
+            text: "The turn failed".into(),
+            detail: None,
+        },
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+    ] {
+        flow.agent(&id, event);
+    }
+    let failed = owed(&flow).pop().unwrap();
+    assert_eq!(failed.apply(&mut issues, NOW + 5), Ok(Applied::Named(1)));
+    let issue = issues.get(1).unwrap();
+    assert!(issue.held().is_some());
+    assert_eq!(issue.finished(), None, "begun, then failed");
     let _ = std::fs::remove_dir_all(project);
 }

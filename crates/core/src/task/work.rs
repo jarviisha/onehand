@@ -486,6 +486,8 @@ pub struct Around<'a> {
     pub board: Option<&'a Line>,
     /// What the work that last ended done on the issue came to.
     pub delivered: Option<Delivered>,
+    /// A person accepted it to run and nothing has taken it since.
+    pub queued: bool,
     /// It and its forge disagree, which a person settles.
     pub conflicted: bool,
     pub pr: PrSeen<'a>,
@@ -514,6 +516,7 @@ impl<'a> Around<'a> {
             held: Held::Free,
             board: None,
             delivered: None,
+            queued: false,
             conflicted: false,
             pr,
             now,
