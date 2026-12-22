@@ -283,6 +283,10 @@ minor bump may break any of them.
 
 ### The window
 
+- A project's page lists every past conversation, ten in view and more as they are scrolled, and
+  no longer its worktrees: they are in Settings ▸ Projects, an offloaded project's too.
+- *New conversation* and `/clear` keep what the session was set to: its model, effort, fast, *Plan*
+  and *Permissions*, where the level went back to the project's. A worker's still opens at *Manual*.
 - A launch lists the sessions that were open in the workspace's window again, under their
   projects, in their order and by their names, and shows the one that was on screen. Only that one
   connects; the others do when shown. A session never prompted is not listed again, nor is one a

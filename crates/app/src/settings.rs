@@ -27,7 +27,9 @@ pub use hosts::HostDraft;
 use hosts::hosts_page;
 use pages::{appearance_page, connections_page, workspace_page};
 use projects::projects_page;
-pub(crate) use projects::{BUILD_HOSTS_SHOWN, offered as offered_projects, shown as shown_project};
+pub(crate) use projects::{
+    BUILD_HOSTS_SHOWN, WorktreesFound, offered as offered_projects, shown as shown_project,
+};
 pub use telegram::TelegramDraft;
 
 /// The add/edit form's fields. `editing` is `Some(i)` when an existing agent is
@@ -352,6 +354,7 @@ pub(crate) fn list_row(
         .child(
             div()
                 .flex_none()
+                .max_w_full()
                 .ml_auto()
                 .h_flex()
                 .items_center()

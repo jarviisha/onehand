@@ -427,6 +427,7 @@ impl Chat {
                     self.native_sent = None;
                 }
                 self.confirmed.insert(group, value);
+                self.apply_start_picks();
             }
             AcpEvent::PickRefused { group, why } => {
                 if self.pick_answered(&group) {
@@ -436,6 +437,7 @@ impl Chat {
                         self.native_refused();
                     }
                 }
+                self.apply_start_picks();
             }
             AcpEvent::TerminalOutput { terminal_id, chunk } => {
                 let view = self.terminals.entry(terminal_id).or_default();

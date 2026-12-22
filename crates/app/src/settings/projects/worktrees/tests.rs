@@ -66,21 +66,21 @@ fn a_row_the_record_no_longer_holds_is_not_drawn() {
 }
 
 #[test]
-fn a_folder_outside_git_with_no_worktrees_draws_no_box() {
+fn a_folder_outside_git_with_no_worktrees_draws_no_group() {
     let mut p = project();
     let failed: Read = Err("not a git repository".to_string());
-    assert!(shows_box(&p, Some(&failed)));
+    assert!(shows_group(&p, Some(&failed)));
     p.worktrees.clear();
     assert!(
-        !shows_box(&p, Some(&failed)),
+        !shows_group(&p, Some(&failed)),
         "nothing to say but a failure"
     );
-    assert!(shows_box(&p, Some(&Ok(Vec::new()))));
-    assert!(shows_box(&p, None));
+    assert!(shows_group(&p, Some(&Ok(Vec::new()))));
+    assert!(shows_group(&p, None));
 }
 
 #[test]
-fn the_worktrees_box_lists_recorded_missing_and_offered() {
+fn the_worktrees_group_lists_recorded_missing_and_offered() {
     let p = project();
     let read = Ok(vec![
         WorktreeRow::Recorded {
@@ -110,10 +110,10 @@ fn the_worktrees_box_lists_recorded_missing_and_offered() {
     assert_eq!(lines[2].folder, PathBuf::from("/r-y"));
 }
 
-/// The page reads git's worktrees of the project on screen: a checkout git
+/// Settings reads git's worktrees of the project it shows: a checkout git
 /// lists that the project does not record is offered.
 #[gpui::test]
-fn the_page_reads_git_for_its_worktrees(cx: &mut gpui::TestAppContext) {
+fn settings_reads_git_for_the_projects_worktrees(cx: &mut gpui::TestAppContext) {
     use crate::shell::rig;
     let dir = rig::folder("page-worktrees");
     let (handle, shell, cx) = rig::shell(cx, dir.join("tasks"), Vec::new());
@@ -121,17 +121,16 @@ fn the_page_reads_git_for_its_worktrees(cx: &mut gpui::TestAppContext) {
     let project = Project::new(ProjectId::mint(913_001), None, main.clone());
     rig::keep_projects(handle, &shell, vec![project], cx);
     let at = main.clone();
-    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_root(at, window, cx);
+            shell.show_project_settings(main.clone(), window, cx);
+        })
+    });
     let mut read = None;
     for _ in 0..300 {
         cx.run_until_parked();
-        read = cx.update(|_, cx| {
-            let chat = shell.read(cx).chat_pane().read(cx);
-            chat.empty
-                .as_ref()
-                .filter(|page| page.path == main)
-                .and_then(|page| page.worktrees.clone())
-        });
+        read = cx.update(|_, cx| shell.read(cx).worktrees_read(&main).cloned());
         if read.is_some() {
             break;
         }
@@ -140,10 +139,34 @@ fn the_page_reads_git_for_its_worktrees(cx: &mut gpui::TestAppContext) {
     assert_eq!(
         read,
         Some(Ok(vec![WorktreeRow::Offered(Listed {
-            path: wt,
+            path: wt.clone(),
             branch: Some("w".into())
         })]))
     );
+    // Taken in, it is read again, as the project's own.
+    let listed = Listed {
+        path: wt.clone(),
+        branch: Some("w".into()),
+    };
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let add = crate::shell::WorktreeAct::Add(listed);
+            shell.worktree_act(&main, add, window, cx)
+        })
+    });
+    let own = Some(Ok(vec![WorktreeRow::Recorded {
+        path: wt.clone(),
+        on_disk: true,
+    }]));
+    for _ in 0..300 {
+        cx.run_until_parked();
+        read = cx.update(|_, cx| shell.read(cx).worktrees_read(&main).cloned());
+        if read == own {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(read, own);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -166,12 +189,14 @@ fn a_worktree_removed_outside_reads_missing_after_a_git_read(cx: &mut gpui::Test
     });
     rig::keep_projects(handle, &shell, vec![project], cx);
     let at = main.clone();
-    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
-    let read = |cx: &mut gpui::VisualTestContext| {
-        cx.update(|_, cx| {
-            let chat = shell.read(cx).chat_pane().read(cx);
-            chat.empty.as_ref().and_then(|page| page.worktrees.clone())
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_root(at, window, cx);
+            shell.show_project_settings(main.clone(), window, cx);
         })
+    });
+    let read = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| shell.read(cx).worktrees_read(&main).cloned())
     };
     let on_disk = |on_disk| {
         Some(Ok(vec![WorktreeRow::Recorded {

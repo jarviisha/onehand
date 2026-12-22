@@ -44,6 +44,7 @@ impl Shell {
                 Effect::Changed => {
                     // The project page's menu says what the tree holds too.
                     self.sync_project_facts(cx);
+                    self.follow_worktrees(cx);
                     // A row came, left or found its project.
                     self.tell_issue_files(cx);
                     // Settings' Projects page may show one that came, and a

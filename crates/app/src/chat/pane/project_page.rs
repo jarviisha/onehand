@@ -17,19 +17,22 @@ mod host;
 mod no_agent;
 pub(super) use host::focus_rows as host_rows;
 mod offload_box;
-mod worktrees_box;
 
 #[cfg(test)]
 mod tests;
 
-/// How many past conversations the project page lists.
+/// How many past conversations the project page lists at first, and how many
+/// more each time its scroll nears the last of them.
 ///
-/// The page is an entrance, not an archive browser: the newest handful is what
-/// "where was I" needs, and a project worked in for months would otherwise draw
-/// a column of hundreds for the sake of the two or three anybody came for. What
-/// the cap cut off is said on screen rather than silently dropped. The list
-/// scrolls as well, because this many rows already outgrows a short window.
-const HOME_ROWS: usize = 8;
+/// Every conversation is reached by scrolling on, and a project worked in for
+/// months draws no more rows than were scrolled to. What is not listed yet is
+/// counted under the list.
+// ponytail: every row scrolled to stays drawn; draw only those in view if a
+// page scrolled through thousands turns slow.
+const HOME_ROWS: usize = 20;
+
+/// How many of them show at once, the rest scrolled to in place.
+const HOME_VIEW: usize = 10;
 
 /// How much faster than the part beside it a part of a line that gives way
 /// first shrinks. Flex shares a shortfall by each part's shrink factor times
@@ -77,24 +80,20 @@ pub(super) struct EmptyProject {
     /// changes — a menu still offering *Pin to top* on a project pinned a
     /// second ago is worse than one that does not offer it at all.
     pub(super) facts: ProjectFacts,
-    /// git's list of the project's worktrees, as its rows; `None` while it is
-    /// read.
-    pub(super) worktrees: Option<worktrees_box::Read>,
-    /// How many sessions run in each folder of the project, the shell's.
-    pub(super) worktree_sessions: std::collections::HashMap<PathBuf, usize>,
-    /// The worktrees the project records, as the shell last told them: a
-    /// change is what reads git's list again. `None` until told.
-    pub(super) recorded: Option<Vec<PathBuf>>,
-    /// The newest read of git's worktrees asked, so an older answer landing
-    /// late is dropped.
-    pub(super) worktrees_asked: u64,
     /// The project's worktrees on disk, by folder and branch, as the shell
     /// last told them: what *In <branch>* lists.
     pub(super) on_disk: Vec<(PathBuf, String)>,
-    /// One focus handle per past conversation the page lists, by place: each
+    /// One focus handle per past conversation the page lists so far, by place,
+    /// so their number is how many it lists ([`ChatPane::list_more`]): each
     /// row is a tab stop, so the keyboard reaches its *Delete…* as the pointer
     /// does.
     pub(super) rows: Vec<FocusHandle>,
+    /// The page's scroll and that of its conversations' own view, moved to
+    /// keep the row the keyboard goes to in view.
+    pub(super) scroll: gpui::ScrollHandle,
+    pub(super) list_scroll: gpui::ScrollHandle,
+    /// The conversation the keyboard was on as the page was last drawn.
+    pub(super) focused: std::cell::Cell<Option<usize>>,
     /// One focus handle per session of its host the page lists, by place, so
     /// the keyboard opens one with `Enter` as the pointer does; none on a
     /// page with no host.
@@ -120,8 +119,7 @@ impl EmptyProject {
     }
 }
 
-/// The focus handles for the page's listed conversations, one per row it can
-/// list.
+/// The focus handles for one more run of the page's listed conversations.
 pub(super) fn home_rows(cx: &mut App) -> Vec<FocusHandle> {
     (0..HOME_ROWS)
         .map(|_| cx.focus_handle().tab_stop(true))
@@ -267,6 +265,29 @@ impl ChatPane {
         .detach();
     }
 
+    /// The folders of the project on screen its *Start in* offers, by branch,
+    /// told by the shell.
+    pub(crate) fn set_worktrees_on_disk(
+        &mut self,
+        on_disk: Vec<(PathBuf, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(project) = self.empty.as_mut().filter(|p| p.on_disk != on_disk) {
+            project.on_disk = on_disk;
+            cx.notify();
+        }
+    }
+
+    /// List the next past conversations on the project's page, unless it
+    /// already lists more than the `listed` the ask was made over.
+    fn list_more(&mut self, listed: usize, cx: &mut Context<Self>) {
+        let more = home_rows(cx);
+        if let Some(project) = self.empty.as_mut().filter(|p| p.rows.len() == listed) {
+            project.rows.extend(more);
+            cx.notify();
+        }
+    }
+
     /// Ask before deleting a conversation, and delete only on the answer.
     ///
     /// A modal rather than a control that arms on the first press and acts on
@@ -360,12 +381,11 @@ impl ChatPane {
     /// entered by is here instead: the conversations already had in it, newest
     /// first and across every agent, and the button that starts a fresh one.
     ///
-    /// **Three layers.** The page's own surface carries its head: the
+    /// The page's own surface carries its head: the
     /// project's name, where it is and what git says, and what it can start.
-    /// Each group under it stands on a surface a step up, one under another:
-    /// the history, then what the project needs and is set to, so
-    /// what belongs together reads as one object rather than as text loose on
-    /// the page.
+    /// Under it, one under another: the host's sessions in a box, the history
+    /// on the page itself in a view of its own that scrolls, and the offloaded
+    /// code in a box.
     pub(super) fn project_home(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         // Ahead of whether there is a project: with no agent nothing can be
         // started anywhere, and that is the first thing to put right.
@@ -380,19 +400,26 @@ impl ChatPane {
             return onehand_ui::hint("Add a project to start a session", cx);
         };
         let now = onehand_core::chat::now_secs();
-        // Bounded, and the bound says so below. A project worked in for months
-        // has more archives than this page is for.
+        // As many as were scrolled to, and how many are left is said below.
+        let listed = project.rows.len();
+        // The row the keyboard has just come to, brought into view, which
+        // lists the next ones as a scroll there does.
+        let focused = project.rows.iter().position(|row| row.is_focused(window));
+        let arrived = focused
+            .filter(|_| window.last_input_was_keyboard())
+            .filter(|_| project.focused.get() != focused);
+        project.focused.set(focused);
         let shown: Vec<ConvMeta> = project
             .history
             .iter()
             .flatten()
-            .take(HOME_ROWS)
+            .take(listed)
             .cloned()
             .collect();
         let hidden = project
             .history
             .as_ref()
-            .map_or(0, |all| all.len().saturating_sub(HOME_ROWS));
+            .map_or(0, |all| all.len().saturating_sub(listed));
         // `None` is the scan still running, `Some([])` is a project that has
         // never been prompted. Both draw a line, and they must not draw the
         // same one: telling a user with a hundred conversations that they have
@@ -496,6 +523,7 @@ impl ChatPane {
             cx,
         );
 
+        let more = cx.entity().downgrade();
         let history = onehand_ui::list_box("Past conversations")
             .when_some(project.history.as_ref().map(Vec::len), |card, n| {
                 card.count(n)
@@ -585,14 +613,27 @@ impl ChatPane {
                             cx.emit(resumed.event())
                         })))
                         .acts("Conversation actions", acts);
-                        row.into_any_element()
+                        div()
+                            .relative()
+                            .child(row)
+                            .children((arrived == Some(i)).then(|| {
+                                let boxes = [&project.list_scroll, &project.scroll];
+                                bring_into_view(boxes.map(Clone::clone), cx.entity_id())
+                            }))
+                            // On the last row while some are left.
+                            .children(
+                                (hidden > 0 && i + 1 == listed)
+                                    .then(|| lists_more(more.clone(), listed)),
+                            )
+                            .into_any_element()
                     }),
             )
-            .cut(onehand_ui::Cut::more(hidden));
+            .cut(onehand_ui::Cut::more(hidden))
+            .unboxed()
+            .scrolls(HOME_VIEW, &project.list_scroll);
 
-        // One column at every width: the history leads, and what the project
-        // needs and is set to follows under it, so the page reads top to
-        // bottom however wide the pane is.
+        // One column at every width, so the page reads top to bottom however
+        // wide the pane is.
         let body = div()
             .v_flex()
             .gap_4()
@@ -606,11 +647,6 @@ impl ChatPane {
             // An offloaded project's conversations from before it went stay
             // readable here, under the host's.
             .children((project.host.is_none() || project.mirror.is_some()).then_some(history))
-            .children(
-                kept.as_ref()
-                    .filter(|kept| worktrees_box::shows_box(kept, project.worktrees.as_ref()))
-                    .map(|kept| worktrees_box::worktrees_box(project, kept, cx)),
-            )
             .children(
                 project
                     .mirror
@@ -630,6 +666,7 @@ impl ChatPane {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
+                    .track_scroll(&project.scroll)
                     .px_8()
                     .py_6()
                     .child(
@@ -649,6 +686,55 @@ impl ChatPane {
             )
             .into_any_element()
     }
+}
+
+/// Laid over a row, moves each of `boxes`, the innermost first, to show the
+/// row whole and draws `view` again; nothing where it is in view already.
+fn bring_into_view(boxes: [gpui::ScrollHandle; 2], view: gpui::EntityId) -> impl IntoElement {
+    gpui::canvas(
+        move |mut row, _, cx| {
+            let mut moved = false;
+            for scroll in &boxes {
+                let seen = scroll.bounds();
+                let by = if row.top() < seen.top() {
+                    seen.top() - row.top()
+                } else if row.bottom() > seen.bottom() {
+                    seen.bottom() - row.bottom()
+                } else {
+                    continue;
+                };
+                let mut offset = scroll.offset();
+                offset.y += by;
+                scroll.set_offset(offset);
+                row.origin.y += by;
+                moved = true;
+            }
+            if moved {
+                cx.defer(move |cx| cx.notify(view));
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_full()
+}
+
+/// Laid over the last of the `listed` conversations, has the page list the
+/// next once that row is within a view's height of being seen.
+fn lists_more(pane: gpui::WeakEntity<ChatPane>, listed: usize) -> impl IntoElement {
+    gpui::canvas(
+        move |row, window, cx| {
+            let view = window.content_mask().bounds;
+            if row.bottom() < view.bottom() + view.size.height {
+                cx.defer(move |cx| {
+                    let _ = pane.update(cx, |pane, cx| pane.list_more(listed, cx));
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_full()
 }
 
 /// What the board's link says: what works on it, what waits in its To do

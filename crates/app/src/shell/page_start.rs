@@ -387,13 +387,15 @@ impl Shell {
         // agent reads them.
         session.update(cx, |session, cx| {
             session.drive(cx, |chat, _| {
-                chat.arm_start_picks(picks);
                 if let Some(title) = continued {
                     chat.continues(title);
                 }
-                let mut fx = chat.set_plan(plan);
-                fx.extend(chat.set_permissions(permissions));
-                ((), fx)
+                let kept = onehand_core::chat::KeptSettings {
+                    picks,
+                    permissions,
+                    plan,
+                };
+                ((), chat.start_on(kept))
             });
             session.prompt_when_up(&text, &staged, Origin::Person, cx)
         });

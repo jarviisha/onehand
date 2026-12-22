@@ -26,8 +26,7 @@ use std::collections::HashMap;
 mod body;
 mod bridge;
 mod build_chip;
-use build_chip::pin_picker;
-pub(crate) use build_chip::toggle_host_builds;
+pub(crate) use build_chip::{pin_picker, toggle_host_builds};
 mod events;
 mod float;
 pub(crate) use float::CloseSubagent;
@@ -61,7 +60,7 @@ mod unshown;
 mod worker_band;
 pub use events::{
     Carried, ChatPaneEvent, Continuing, FromIssue, PageSend, ProjectAction, Restart, SessionSignal,
-    StartIn, WorktreeAct,
+    StartIn,
 };
 use header::Archives;
 pub use pages::PageKind;
