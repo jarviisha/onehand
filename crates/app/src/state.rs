@@ -49,6 +49,9 @@ pub struct Shared {
     /// Read at boot beside the projects, changed only through it, carried by
     /// `crate::board`.
     pub boards: onehand_core::board::drive::BoardDrive,
+    /// The pull requests delivered work names: one drive for every window,
+    /// carried by `crate::pulls`.
+    pub pulls: onehand_core::issues::pulls::drive::PullsDrive,
     /// The tokio runtime every ACP adapter runs on (see [`crate::acp`]).
     pub acp: AcpRuntime<crate::control::Token>,
     /// The one connection to each host, shared by every window's projects there.
@@ -126,6 +129,7 @@ impl Shared {
                 Default::default(),
                 onehand_core::project::file::store_dir(),
             ),
+            pulls: Default::default(),
             // A runtime this process cannot start means no agent can ever run,
             // which is the whole app -- there is nothing useful to degrade to.
             #[cfg(not(test))]

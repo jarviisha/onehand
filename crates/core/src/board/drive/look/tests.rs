@@ -99,6 +99,7 @@ fn facts(running: usize) -> Facts {
         running,
         returns_waiting: Vec::new(),
         cut_off: Vec::new(),
+        at_work: Default::default(),
         first: HashMap::new(),
         window: true,
         ids: (0..8).map(|n| format!("id{n}")).collect(),

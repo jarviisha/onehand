@@ -16,7 +16,7 @@ use onehand_ui::{Tint, badge, mark_slot};
 /// How many page rows the rail draws, each with a focus of its own.
 pub(super) const PAGES: usize = 4;
 
-/// Tasks with how many tasks need a person, Issues, Workflows and
+/// Tasks with how many need a person and how many wait for a review, Issues, Workflows and
 /// Schedules, in the order of `focus`.
 pub(super) fn pages(
     shell: &Shell,
@@ -26,7 +26,15 @@ pub(super) fn pages(
 ) -> impl IntoElement + use<> {
     let [tasks_focus, issues, workflows, schedules] = focus;
     let ring = |focus: &FocusHandle| focus.is_focused(window) && window.last_input_was_keyboard();
-    let tasks = attention_pill(crate::task::attention(&shell.page_roots(), cx));
+    let (attention, to_review) = crate::task::needing(&shell.page_roots(), cx);
+    let secondary = cx.palette().secondary_foreground;
+    let muted = cx.palette().muted_foreground;
+    // Two counts, never in one ink: what is wrong, then what is ready.
+    let tasks = (attention_pill(attention)
+        .map(|n| (n, secondary))
+        .into_iter())
+    .chain((to_review > 0).then(|| (format!("{to_review} to review"), muted)))
+    .collect();
     div()
         .v_flex()
         .flex_none()
@@ -49,7 +57,7 @@ pub(super) fn pages(
             (issues, ring(issues), "rail-issues", "Issues"),
             onehand_ui::glyph(onehand_ui::Icon::CircleDot),
             shell.issues_shown(cx),
-            None,
+            Vec::new(),
             (
                 "Every issue of every project, and where its work stands",
                 None,
@@ -61,7 +69,7 @@ pub(super) fn pages(
             (workflows, ring(workflows), "rail-workflows", "Workflows"),
             onehand_ui::glyph(Icon::Play),
             shell.workflows_shown(cx),
-            None,
+            Vec::new(),
             ("Every workflow, to run one or write one", None),
             cx,
             |shell, window, cx| shell.show_workflows(window, cx),
@@ -70,7 +78,7 @@ pub(super) fn pages(
             (schedules, ring(schedules), "rail-schedules", "Schedules"),
             onehand_ui::glyph(Icon::Calendar),
             shell.schedules_shown(cx),
-            None,
+            Vec::new(),
             (
                 "Every schedule, and when each runs next",
                 Some(&crate::shell::ShowSchedules),
@@ -87,7 +95,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
     (focus, ring, id, label): (&FocusHandle, bool, &'static str, &'static str),
     icon: onehand_ui::Glyph,
     on: bool,
-    count: Option<String>,
+    counts: Vec<(String, gpui::Hsla)>,
     (tip, key): (&'static str, Option<&'static dyn gpui::Action>),
     cx: &mut Context<Shell>,
     go: F,
@@ -120,8 +128,24 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| go(shell, window, cx)),
         )
         .child(mark_slot(icon.beside_chrome()))
-        .child(div().flex_1().child(label))
-        .children(count.map(|n| badge(n, rail_badge(cx.palette().secondary_foreground, cx))))
+        .debug_selector(move || id.to_string())
+        .child(
+            div()
+                .debug_selector(move || format!("{id}-label"))
+                .flex_1()
+                .child(label),
+        )
+        .child(
+            div()
+                .h_flex()
+                .flex_none()
+                .gap_1()
+                .children((counts.into_iter()).enumerate().map(|(i, (said, ink))| {
+                    div()
+                        .debug_selector(move || format!("{id}-count-{i}"))
+                        .child(badge(said, rail_badge(ink, cx)))
+                })),
+        )
         .children(ring.then(|| super::row::key_ring(cx)))
 }
 

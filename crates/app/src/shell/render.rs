@@ -323,6 +323,12 @@ impl Render for Shell {
                     .is_some()
                     .then(|| crate::dialogs::start_task(self, window, cx)),
             )
+            // And *Link pull request…*, opened from an issue.
+            .children(
+                self.link_pull_draft
+                    .is_some()
+                    .then(|| crate::dialogs::link_pull(self, window, cx)),
+            )
             // And the agent form, opened from Settings' rows, rebuilt every
             // frame.
             .children(
@@ -375,6 +381,7 @@ impl Shell {
             || self.route_draft.is_some()
             || self.column_draft.is_some()
             || self.start_task_draft.is_some()
+            || self.link_pull_draft.is_some()
             || self.workflow_launcher.is_some()
             || self.agent_form
     }

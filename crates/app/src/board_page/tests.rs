@@ -11,6 +11,7 @@ fn row(group: Group, at: &str, waits: Option<&str>) -> Row {
         waits: waits.map(str::to_string),
         waits_for_room: false,
         opened: None,
+        to_review: None,
         project: "/p".into(),
         group,
         session: None,

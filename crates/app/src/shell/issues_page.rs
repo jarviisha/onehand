@@ -109,7 +109,35 @@ impl Shell {
                 }
                 crate::board::queue_all(found, lost, window, cx);
             }
-            E::HandedOn { root } => {
+            E::ReadPull { url } => crate::pulls::refresh(&url, cx),
+            E::LookAtPulls => crate::pulls::look(cx),
+            E::LookUpPull {
+                root,
+                number,
+                conversation,
+            } => {
+                if let Some(id) = self.board_at(&root, cx) {
+                    crate::pulls::look_up(id, number, conversation, cx);
+                }
+            }
+            E::LinkPull {
+                root,
+                number,
+                title,
+                by,
+                found,
+                closes_itself,
+            } => {
+                let on = super::Linked {
+                    root,
+                    number,
+                    title,
+                    by,
+                    closes_itself,
+                };
+                self.open_link_pull(on, found, window, cx);
+            }
+            E::LookAtBoard { root } => {
                 if let Some(id) = self.board_at(&root, cx) {
                     crate::board::look(&id, cx);
                 }
@@ -185,6 +213,9 @@ impl Shell {
             | Act::ReopenIssue
             | Act::ShowOnBoard
             | Act::StartOnBoard
+            | Act::LinkPull
+            | Act::CloseWhenMerged
+            | Act::KeepWhenMerged
             | Act::OpenPullRequest
             | Act::OpenBranch
             | Act::Refresh => return,

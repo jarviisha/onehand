@@ -134,9 +134,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             .clone();
         Doing {
             next: view.next_of(&issue, Some(&work)),
-            pull: (issue.finished())
-                .and_then(|finished| finished.pull.as_ref())
-                .map(|pull| pull.url.clone()),
+            finished: issue.finished().map(|f| (f.by.clone(), f.pull.clone())),
             work,
             work_focus: Vec::new(),
             pr,
@@ -616,11 +614,11 @@ fn hand_on_at_rest_lets_the_issue_go(cx: &mut TestAppContext) {
     // The shell hears it once it is written, so the board looks again.
     settle(cx, |_| {
         matches!(rig.told.borrow().last(),
-            Some(IssuesEvent::HandedOn { root }) if *root == rig.project)
+            Some(IssuesEvent::LookAtBoard { root }) if *root == rig.project)
     });
     assert!(matches!(
         rig.told.borrow().last(),
-        Some(IssuesEvent::HandedOn { .. })
+        Some(IssuesEvent::LookAtBoard { .. })
     ));
 }
 
@@ -661,6 +659,11 @@ fn finish_reads_the_session_at_the_press(cx: &mut TestAppContext) {
     let issue = kept_issue(&rig, 2, cx);
     assert!(issue.open());
     assert_eq!(issue.finished().unwrap().by.conversation(), Some("c9"));
+    // Written, it is told to look for the pull request that session opened.
+    settle(cx, |_| {
+        matches!(rig.told.borrow().last(),
+            Some(IssuesEvent::LookUpPull { number: 2, conversation, .. }) if conversation == "c9")
+    });
 }
 
 /// A row says a session works it only while it does, and carries the bell
@@ -755,12 +758,6 @@ fn hand_on_drawn_for_an_earlier_holder_leaves_the_new_one(cx: &mut TestAppContex
     }
 }
 
-static MERGED_PR: Fake = Fake {
-    pulls: &[("b1", PrState::Merged, "https://forge/pr/1")],
-    ..Fake::SERVING
-};
-static MERGED_PR_ON: [&dyn Connector; 1] = [&MERGED_PR];
-
 /// Issue 1 free, standing on what its done task delivered; issue 2 held by
 /// its task's run.
 const DELIVERED: &str = r#"{"next": 3, "issues": [
@@ -773,16 +770,18 @@ const DELIVERED: &str = r#"{"next": 3, "issues": [
 /// the one thing to press.
 #[gpui::test]
 fn an_issue_whose_pull_request_merged_offers_closing_it(cx: &mut TestAppContext) {
-    let work = [
-        (1, on(fixture::done("t1", "b1", "Forge"))),
-        (2, on(fixture::running("t2"))),
-    ]
-    .into();
-    let rig = rig("merged", DELIVERED, work, &MERGED_PR_ON, cx);
+    let mut merged = on(fixture::done("t1", "b1", "Forge"));
+    let read = onehand_core::connector::fake::pull(PrState::Merged, "https://forge/kept/1");
+    merged.pull = Some(onehand_core::issues::work::OnPull {
+        known: Some(onehand_core::issues::pulls::drive::Known {
+            last: Some((read, 1)),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let work = [(1, merged), (2, on(fixture::running("t2")))].into();
+    let rig = rig("merged", DELIVERED, work, &[], cx);
     assert_ne!(next_of(&rig, 2, cx).primary, Some(Act::CloseIssue));
-    let next = next_of(&rig, 1, cx);
-    assert_eq!(next.said.as_deref(), Some("Pull request #1 opened"));
-    read_landed(&rig, cx);
     let doing = select(&rig, 1, cx);
     assert_eq!(doing.next.said.as_deref(), Some("#1 merged"));
     assert_eq!(doing.next.primary, Some(Act::CloseIssue));
@@ -946,4 +945,68 @@ fn an_older_merge_never_closes_an_issue_being_started_again(cx: &mut TestAppCont
         let kept = kept_issue(&rig, 1, cx);
         assert!(kept.open() && kept.finished().is_some(), "{name}");
     }
+}
+
+/// Issue 1, free, standing on pull request 8 of the session on `c1`.
+const ON_PULL: &str = r#"{"next": 2, "issues": [
+    {"number": 1, "title": "one", "open": true,
+     "finished": {"by": {"kind": "session", "conversation": "c1"},
+                  "pull": {"number": 8, "url": "https://forge/pr/8"}}}]}"#;
+
+/// Drawn on an issue standing on a pull request, the detail has it read
+/// again, once, and never asks by the branch.
+#[gpui::test]
+fn opening_an_issue_has_what_it_stands_on_read_again(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
+    let rig = rig("read-pull", ON_PULL, work, &[], cx);
+    cx.update(onehand_ui::init);
+    let window = cx.add_empty_window();
+    window.update(|window, app| {
+        rig.view.update(app, |view, cx| {
+            view.show_issue(1, cx);
+            let issues = view.issues_of(&rig.project, cx).unwrap().clone();
+            for _ in 0..2 {
+                view.detail(&rig.project, &issues, None, window, cx);
+            }
+            assert!(view.pr.is_none());
+        })
+    });
+    window.run_until_parked();
+    let told = rig.told.borrow();
+    assert_eq!(told.len(), 1);
+    assert!(matches!(
+        told.last(),
+        Some(IssuesEvent::ReadPull { url }) if url == "https://forge/pr/8"
+    ));
+}
+
+/// What is offered on a result acts on that result: *Close issue when merged*
+/// is written, then the pull requests looked at, and *Link pull request…*
+/// and *Refresh* name it to the shell.
+#[gpui::test]
+fn what_a_result_offers_names_that_result(cx: &mut TestAppContext) {
+    let rig = rig("result-acts", ON_PULL, ByNumber::new(), &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    press(&rig, Act::LinkPull, &doing, window);
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::LinkPull { number: 1, by, closes_itself: false, .. })
+            if by.conversation() == Some("c1")
+    ));
+    press(&rig, Act::Refresh, &doing, window);
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::ReadPull { url }) if url == "https://forge/pr/8"
+    ));
+    press(&rig, Act::CloseWhenMerged, &doing, window);
+    settle(cx, |_| {
+        matches!(rig.told.borrow().last(), Some(IssuesEvent::LookAtPulls))
+    });
+    let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
+    assert!(
+        std::fs::read_to_string(file)
+            .unwrap()
+            .contains("close_on_merge")
+    );
 }

@@ -106,7 +106,7 @@ pub(super) fn task_line(row: &Row, column: &str) -> String {
         return row.at.clone();
     }
     let word = match row.group.section() {
-        Section::Finished => None,
+        Section::Finished | Section::ToReview => None,
         section @ (Section::NeedsAttention | Section::Running | Section::Queued) => {
             Some(section.heading())
         }
@@ -133,6 +133,7 @@ pub(super) fn task_offers(row: &Row) -> Vec<Option<crate::tasks_page::TaskAct>> 
         | TaskAct::OpenSession
         | TaskAct::Stop
         | TaskAct::Resume
+        | TaskAct::OpenPullRequest
         | TaskAct::Retry => true,
     };
     std::iter::once(None)

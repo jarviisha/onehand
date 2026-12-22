@@ -37,6 +37,8 @@ pub struct PullRequest {
     pub number: u64,
     pub state: PrState,
     pub draft: bool,
+    /// Its reviewers approved it, as the forge weighs their reviews.
+    pub approved: bool,
     /// The commit the pull request is at, as the forge last saw it pushed.
     pub head: String,
     /// The forge says it cannot be merged as it stands: it conflicts with its
@@ -107,6 +109,29 @@ pub trait Connector: Send + Sync + 'static {
         root: &Path,
         branch: &str,
     ) -> Result<Option<PullRequest>, String>;
+
+    /// The pull request `at`, its number in the repository of `root` or its
+    /// address, or `None` when the forge has none there.
+    fn pull_request_at_blocking(
+        &self,
+        _root: &Path,
+        _at: &str,
+    ) -> Result<Option<PullRequest>, String> {
+        Err(format!(
+            "{} reads no pull request by its address.",
+            self.name()
+        ))
+    }
+
+    /// The open pull requests from `branch` of this repository itself, a
+    /// fork's on a branch of the same name left out.
+    fn open_pull_requests_blocking(
+        &self,
+        _root: &Path,
+        _branch: &str,
+    ) -> Result<Vec<PullRequest>, String> {
+        Err(format!("{} lists no pull requests.", self.name()))
+    }
 
     /// Put `commit` on the forge as `branch`. Plain `git push` to `origin`
     /// unless a connector knows another way in.
@@ -242,6 +267,23 @@ pub mod fake {
         }
     }
 
+    /// A pull request at `state` and `url`, numbered by its address where that
+    /// ends in a number, else the first.
+    pub fn pull(state: PrState, url: &str) -> PullRequest {
+        PullRequest {
+            url: url.to_string(),
+            number: (url.rsplit('/').next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(1),
+            state,
+            draft: false,
+            approved: false,
+            head: String::new(),
+            conflicting: false,
+            checks: Vec::new(),
+        }
+    }
+
     impl Connector for Fake {
         fn name(&self) -> &'static str {
             self.name
@@ -271,15 +313,32 @@ pub mod fake {
                 .pulls
                 .iter()
                 .find(|(on, _, _)| *on == branch)
-                .map(|&(_, state, url)| PullRequest {
-                    url: url.to_string(),
-                    number: 1,
-                    state,
-                    draft: false,
-                    head: String::new(),
-                    conflicting: false,
-                    checks: Vec::new(),
-                }))
+                .map(|&(_, state, url)| pull(state, url)))
+        }
+        fn pull_request_at_blocking(
+            &self,
+            _: &Path,
+            at: &str,
+        ) -> Result<Option<PullRequest>, String> {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(why) = self.read_fails {
+                return Err(why.to_string());
+            }
+            let found = self.pulls.iter().find(|(_, _, url)| *url == at);
+            Ok(found.map(|&(_, state, url)| pull(state, url)))
+        }
+        fn open_pull_requests_blocking(
+            &self,
+            _: &Path,
+            branch: &str,
+        ) -> Result<Vec<PullRequest>, String> {
+            if let Some(why) = self.read_fails {
+                return Err(why.to_string());
+            }
+            Ok((self.pulls.iter())
+                .filter(|(on, state, _)| *on == branch && *state == PrState::Open)
+                .map(|&(_, state, url)| pull(state, url))
+                .collect())
         }
         fn open_pull_request_blocking(
             &self,

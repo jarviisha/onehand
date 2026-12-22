@@ -48,18 +48,31 @@ impl IssuesView {
     /// write it after; a write that fails is said once, and the newest one
     /// failing puts back what is on disk.
     pub(super) fn change_now(&mut self, change: Change, cx: &mut Context<Self>) {
-        if let Some(file) = self.state_mut().map(|state| state.file.clone()) {
-            file.update(cx, |file, cx| file.show(&change, cx));
-        }
+        self.show(&change, cx);
         self.write(change, false, cx);
     }
 
-    /// Write `change`, a hold let go by hand, and once it lands say so to the
-    /// shell from `window`: the project's board may start the issue now.
-    pub(super) fn hand_on(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
+    fn show(&mut self, change: &Change, cx: &mut Context<Self>) {
+        if let Some(file) = self.state_mut().map(|state| state.file.clone()) {
+            file.update(cx, |file, cx| file.show(change, cx));
+        }
+    }
+
+    /// [`Self::change_now`], and once it is written tell the shell `event`
+    /// of the project's root, from `window`.
+    pub(super) fn change_told(
+        &mut self,
+        change: Change,
+        event: impl FnOnce(PathBuf) -> IssuesEvent,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show(&change, cx);
         let key = self.write(change, false, cx);
-        if let Some(asked) = key.and_then(|key| self.asked.get_mut(&key)) {
-            asked.handed_on = Some(window.window_handle());
+        if let Some((root, of)) = key
+            && let Some(asked) = self.asked.get_mut(&(root.clone(), of))
+        {
+            asked.then = Some((event(root), window.window_handle()));
         }
     }
 
@@ -104,7 +117,7 @@ impl IssuesView {
             waited,
             picked,
             queue: None,
-            handed_on: None,
+            then: None,
         };
         self.asked.insert((root.clone(), of), asked);
         Some((root, of))
@@ -146,9 +159,8 @@ impl IssuesView {
                             state.selected = Some(to);
                         }
                         self.status = None;
-                        if let Some(window) = asked.handed_on.filter(|_| number.wrote()) {
-                            let (tell, root) = (self.tell.clone(), root.to_path_buf());
-                            let event = IssuesEvent::HandedOn { root };
+                        if let Some((event, window)) = asked.then.filter(|_| number.wrote()) {
+                            let tell = self.tell.clone();
                             cx.defer(move |cx| {
                                 let _ = window.update(cx, |_, window, cx| tell(event, window, cx));
                             });
@@ -189,8 +201,9 @@ pub(super) struct Asked {
     picked: Option<u64>,
     /// What to queue the issue it names as, and the window that asked.
     queue: Option<((String, String), AnyWindowHandle)>,
-    /// The window to say from that it let an issue's hold go.
-    handed_on: Option<AnyWindowHandle>,
+    /// What to tell the shell once it is written, and the window to say it
+    /// from.
+    then: Option<(IssuesEvent, AnyWindowHandle)>,
 }
 
 #[cfg(test)]

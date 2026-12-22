@@ -87,6 +87,10 @@ pub enum Group {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     NeedsAttention,
+    /// Done, its pull request open: a person's to review. Told apart from
+    /// [`Self::Finished`] only by reading the pull request, so no group is
+    /// listed here by itself.
+    ToReview,
     Running,
     Queued,
     Finished,
@@ -98,6 +102,7 @@ impl Section {
     pub fn heading(self) -> &'static str {
         match self {
             Self::NeedsAttention => "Needs attention",
+            Self::ToReview => "To review",
             Self::Running => "Running",
             Self::Queued => "Queued",
             Self::Finished => "Finished",
@@ -348,6 +353,17 @@ impl Task {
             .last()
             .filter(|run| run.outcome == Some(Outcome::Done))?;
         Some(run.pull_request.as_ref()?.number)
+    }
+
+    /// The pull request its last run recorded, once that run ended done and
+    /// while the task is not dismissed: what may be a person's to review.
+    pub fn delivered_pull(&self) -> Option<crate::issues::PullRef> {
+        self.done_with_pull_request().filter(|_| !self.dismissed)?;
+        let opened = self.runs.last()?.pull_request.as_ref()?;
+        Some(crate::issues::PullRef {
+            number: opened.number,
+            url: opened.url.clone(),
+        })
     }
 
     /// What to read its pull request by: only for a task that opened one,

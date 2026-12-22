@@ -27,7 +27,7 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 
 Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
-- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, nothing at zero),
+- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, then *N to review*, nothing at zero),
   *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card counted
   under *Tasks* alone), its search and filter menu; the list, ending on *Add project…* and *Add a
   project on a host…*.
@@ -207,6 +207,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
 - A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
   after the save says *Saved #N, not queued: <why>*.
+- *Link a pull request*: its number or address, those found, *Close issue when merged*, off.
 - *Start a task*: *Close issue when finished* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to

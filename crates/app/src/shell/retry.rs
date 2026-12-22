@@ -510,6 +510,7 @@ impl Shell {
             E::RetryTask(id) => self.begin_retry(id.clone(), window, cx),
             E::RetryTaskCurrent(id) => self.begin_retry_current(id.clone(), window, cx),
             E::RemoveWorktree(id) => self.remove_worktree(id.clone(), window, cx),
+            E::OpenPullRequest(url) => cx.open_url(url),
             E::StopTask(id) => {
                 let id = id.clone();
                 cx.defer(move |cx| crate::task::stop_task(&id, cx));

@@ -909,6 +909,63 @@ mod strain {
         assert_one_height(&rows.iter().map(|r| r.row).collect::<Vec<_>>(), "the rows");
     }
 
+    /// The Tasks row holds both its counts, three figures each, on one line
+    /// inside the narrowest rail, its name whole beside them.
+    #[gpui::test]
+    fn the_tasks_row_holds_both_its_counts(cx: &mut TestAppContext) {
+        use onehand_core::connector::{PrState, fake};
+        use onehand_core::issues::pulls::drive::Input;
+        use onehand_core::issues::work::fixture;
+        let dir = folder("strain-rail-counts");
+        let mut ws = Workspace::seeded("/tmp");
+        ws.roots = vec![ProjectRoot::new("/repo")];
+        ws.layout.rail_w = PanelLayout::RAIL_MIN;
+        let (_, _, cx) = shell_on(cx, dir.join("tasks"), Vec::new(), ws);
+        cx.update(|_, cx| {
+            use gpui::BorrowAppContext as _;
+            for i in 0..120 {
+                let done = fixture::done_task(&format!("d{i}"), "b", "Forge");
+                // Its one run never ended: cut off, which needs a person.
+                let cut = onehand_core::task::Task::new(
+                    format!("c{i}"),
+                    onehand_core::workflow::Template::blank("Issue"),
+                    done.brief().clone(),
+                    done.setup().clone(),
+                );
+                crate::task::add(done, cx);
+                crate::task::add(cut, cx);
+            }
+            let url = fixture::done_task("d", "b", "Forge")
+                .delivered_pull()
+                .unwrap()
+                .url;
+            let read = Ok(Some(fake::pull(PrState::Open, &url)));
+            let now = onehand_core::Now::read();
+            cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                let _ = shared.pulls.handle(Input::Answered { url, read, now });
+            });
+            assert_eq!(crate::task::needing(&["/repo".into()], cx), (120, 120));
+            cx.refresh_windows();
+        });
+        cx.run_until_parked();
+        let rail = bounds(cx, "rail");
+        let row = bounds(cx, "rail-tasks");
+        let label = bounds(cx, "rail-tasks-label");
+        let counts = [
+            bounds(cx, "rail-tasks-count-0"),
+            bounds(cx, "rail-tasks-count-1"),
+        ];
+        assert_inside(row, rail, "the Tasks row");
+        assert!(label.size.width >= text_width("Tasks", cx), "{label:?}");
+        for count in counts {
+            assert_inside(count, row, "a count");
+        }
+        assert!(label.right() <= counts[0].left() + SLACK);
+        assert!(counts[0].right() <= counts[1].left() + SLACK);
+        assert_one_height(&counts, "the counts");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[gpui::test]
     fn a_project_row_stays_inside_the_rail(cx: &mut TestAppContext) {
         inside(rail("inside", PanelLayout::RAIL_MIN, cx));

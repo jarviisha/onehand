@@ -50,8 +50,33 @@ pub enum IssuesEvent {
     /// Do `act` on the task `id`, one of those an issue's next action
     /// offers: the shell knows the tasks and carries it out.
     Task { id: String, act: Act },
-    /// An issue of project `root` was handed on: its board may start it.
-    HandedOn { root: PathBuf },
+    /// An issue of project `root` was handed on, closed or opened again: its
+    /// board may start it, or move it to Done.
+    LookAtBoard { root: PathBuf },
+    /// Read the pull request at `url` again, an issue being opened on it or
+    /// a person having asked.
+    ReadPull { url: String },
+    /// What an issue delivered was changed by hand: its pull request may have
+    /// merged already.
+    LookAtPulls,
+    /// The session on `conversation` finished its work on issue `number` of
+    /// project `root`: look once for the pull request it opened.
+    LookUpPull {
+        root: PathBuf,
+        number: u64,
+        conversation: String,
+    },
+    /// Ask which pull request is what `by` delivered on issue `number` of
+    /// project `root`, called `title`: `found` are those that fit, and
+    /// `closes_itself` when a forge closes the issue, so no merge asks to.
+    LinkPull {
+        root: PathBuf,
+        number: u64,
+        title: String,
+        by: onehand_core::issues::Holder,
+        found: Vec<onehand_core::issues::PullRef>,
+        closes_itself: bool,
+    },
     /// Show the board of project `root`.
     ShowBoard { root: PathBuf },
     /// Press *Start* on issue `number` of project `root`, on its board.
@@ -219,6 +244,12 @@ pub fn write(
     cx: &mut App,
 ) {
     view::write_outside(root, file, change, connectors, Box::new(answer), cx);
+}
+
+/// Read the issues file `file` again where a view holds it, something
+/// outside every view (a sync after a merge) having written it.
+pub fn reload(file: &Path, cx: &mut App) {
+    view::reload(file, cx);
 }
 
 /// One project's issues as every view of them holds them, for a page that

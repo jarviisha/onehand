@@ -52,6 +52,10 @@ fn yes(_: &str) -> bool {
     true
 }
 
+fn rests(_: &Entry) -> bool {
+    false
+}
+
 fn said(starts: &[Begin]) -> Vec<String> {
     starts
         .iter()
@@ -69,7 +73,15 @@ fn said(starts: &[Begin]) -> Vec<String> {
 #[test]
 fn the_made_shape_pulls_as_before() {
     let board = Board::made("a".into(), 2, &[4, 9, 11], 1);
-    let got = look(&board, &issues(&[4, 9, 11], &[]), None, room(2), &yes, 5);
+    let got = look(
+        &board,
+        &issues(&[4, 9, 11], &[]),
+        None,
+        room(2),
+        &yes,
+        &rests,
+        5,
+    );
     assert_eq!(said(&got.starts), ["new 4 at 1", "new 9 at 1"]);
     assert_eq!(got.board.todo(), [11]);
     let work: Vec<u64> = got.board.columns[1]
@@ -87,7 +99,7 @@ fn a_done_entry_moves_on_by_itself_and_its_next_run_starts() {
     board
         .columns
         .push(column("ship", flow("b"), MovesOn::ByItself));
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, &rests, 5);
     assert_eq!(said(&got.starts), ["next 4 of t at 2"]);
     assert!(got.board.columns[1].entries.is_empty());
     assert_eq!(got.board.columns[2].entries[0].run, None);
@@ -107,7 +119,7 @@ fn a_task_moves_on_whether_or_not_its_issue_is_accepted() {
             r#"{{"next":99,"issues":[{{"number":4,"title":"t4","open":true,"open_as":"{open_as}"}}]}}"#
         ))
         .unwrap();
-        let got = look(&board, &read, None, room(2), &yes, 5);
+        let got = look(&board, &read, None, room(2), &yes, &rests, 5);
         assert_eq!(said(&got.starts), ["next 4 of t at 2"], "{open_as}");
     }
 }
@@ -124,7 +136,15 @@ fn a_ready_entry_waits_when_the_next_column_is_full() {
         ..Entry::default()
     });
     board.columns.push(review);
-    let got = look(&board, &issues(&[4, 8], &[]), None, room(2), &yes, 5);
+    let got = look(
+        &board,
+        &issues(&[4, 8], &[]),
+        None,
+        room(2),
+        &yes,
+        &rests,
+        5,
+    );
     assert_eq!(
         got.board.columns[1].entries.len(),
         1,
@@ -139,7 +159,15 @@ fn a_move_and_a_start_share_the_team() {
         issue: 7,
         ..Entry::default()
     });
-    let got = look(&board, &issues(&[4, 7], &[]), None, room(1), &yes, 5);
+    let got = look(
+        &board,
+        &issues(&[4, 7], &[]),
+        None,
+        room(1),
+        &yes,
+        &rests,
+        5,
+    );
     assert_eq!(
         said(&got.starts),
         ["new 4 at 1"],
@@ -161,7 +189,7 @@ fn the_first_steps_room_is_per_workflow() {
     let mut r = room(4);
     r.first.insert("a".into(), Some((1, 0)));
     r.first.insert("b".into(), Some((1, 0)));
-    let got = look(&board, &issues(&[4, 5, 6], &[]), None, r, &yes, 5);
+    let got = look(&board, &issues(&[4, 5, 6], &[]), None, r, &yes, &rests, 5);
     assert_eq!(said(&got.starts), ["new 4 at 1", "next 6 of t at 2"]);
 }
 
@@ -169,7 +197,7 @@ fn the_first_steps_room_is_per_workflow() {
 fn a_person_moves_on_column_keeps_its_entries() {
     let mut board = Board::made("a".into(), 2, &[4], 1);
     board.columns[0].moves_on = MovesOn::ByPerson;
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, &rests, 5);
     assert!(got.starts.is_empty());
     assert_eq!(got.board.todo(), [4]);
 }
@@ -178,7 +206,7 @@ fn a_person_moves_on_column_keeps_its_entries() {
 fn entering_done_is_said() {
     let mut board = Board::made("a".into(), 2, &[], 1);
     board.columns[1].entries.push(task(4, "t", true));
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, &rests, 5);
     assert_eq!(got.entered, [(4, Some("t".to_string()))]);
     assert_eq!(got.board.done[0].issue, 4);
 }
@@ -192,7 +220,15 @@ fn a_closed_issue_without_a_task_is_dropped_anywhere() {
         ..Entry::default()
     });
     board.columns[1].entries.push(task(6, "t", false));
-    let got = look(&board, &issues(&[], &[4, 5, 6]), None, room(0), &yes, 5);
+    let got = look(
+        &board,
+        &issues(&[], &[4, 5, 6]),
+        None,
+        room(0),
+        &yes,
+        &|_| true,
+        5,
+    );
     assert!(got.board.todo().is_empty());
     let left: Vec<u64> = got.board.columns[1]
         .entries
@@ -205,7 +241,15 @@ fn a_closed_issue_without_a_task_is_dropped_anywhere() {
 #[test]
 fn an_unusable_column_starts_nothing() {
     let board = Board::made("a".into(), 2, &[4], 1);
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &|_| false, 5);
+    let got = look(
+        &board,
+        &issues(&[4], &[]),
+        None,
+        room(2),
+        &|_| false,
+        &rests,
+        5,
+    );
     assert!(got.starts.is_empty());
     assert_eq!(got.board.todo(), [4]);
 }
@@ -214,7 +258,7 @@ fn an_unusable_column_starts_nothing() {
 fn an_entry_started_or_done_is_not_started_again() {
     let mut board = Board::made("a".into(), 2, &[], 1);
     board.columns[1].entries.push(task(4, "t", false));
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, &rests, 5);
     assert!(got.starts.is_empty());
 }
 
@@ -234,7 +278,15 @@ fn the_look_drops_closed_backlog_entries_no_task_works() {
         task: Some("t".into()),
         ..Entry::default()
     });
-    let got = look(&board, &issues(&[4], &[2, 5]), None, room(2), &yes, 5);
+    let got = look(
+        &board,
+        &issues(&[4], &[2, 5]),
+        None,
+        room(2),
+        &yes,
+        &|_| true,
+        5,
+    );
     let kept: Vec<u64> = got.board.backlog().iter().map(|e| e.issue).collect();
     assert_eq!(kept, [4, 5]);
     assert_eq!(got.board.columns, board.columns);
@@ -250,7 +302,7 @@ fn nothing_in_the_backlog_is_ever_started() {
         issue: 4,
         ..Entry::default()
     });
-    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, 5);
+    let got = look(&board, &issues(&[4], &[]), None, room(2), &yes, &rests, 5);
     assert!(got.starts.is_empty(), "{:?}", said(&got.starts));
     assert_eq!(got.board.backlog().len(), 1);
     assert!(got.board.columns.iter().all(|c| c.entries.is_empty()));
@@ -267,7 +319,40 @@ fn an_issue_nobody_accepted_waits_in_to_do() {
         {"number":9,"title":"t9","open":true,"open_as":"ready"}]}"#,
     )
     .unwrap();
-    let got = look(&board, &read, None, room(2), &yes, 5);
+    let got = look(&board, &read, None, room(2), &yes, &rests, 5);
     assert_eq!(said(&got.starts), ["new 9 at 1"]);
     assert_eq!(got.board.todo(), [4]);
+}
+
+/// Closed while its task rests between two columns, by whatever closed it: it
+/// goes to Done and starts nothing, then or once it is opened again.
+#[test]
+fn a_closed_entry_whose_task_rests_goes_to_done() {
+    let mut board = Board::made("a".into(), 2, &[], 1);
+    board.columns[1].entries.push(task(4, "t4", false));
+    let working = look(
+        &board,
+        &issues(&[], &[4]),
+        None,
+        room(2),
+        &yes,
+        &|_| true,
+        5,
+    );
+    assert_eq!(working.board.columns[1].entries.len(), 1);
+    let got = look(&board, &issues(&[], &[4]), None, room(2), &yes, &rests, 5);
+    assert_eq!(got.board.done[0].issue, 4);
+    assert!(got.starts.is_empty());
+    assert_eq!(got.entered, [(4, Some("t4".to_string()))]);
+    let again = look(
+        &got.board,
+        &issues(&[4], &[]),
+        None,
+        room(2),
+        &yes,
+        &rests,
+        6,
+    );
+    assert!(again.starts.is_empty());
+    assert_eq!(again.board.done[0].issue, 4);
 }

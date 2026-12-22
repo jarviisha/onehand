@@ -14,6 +14,7 @@ use gpui::{
 };
 use onehand_core::issues::LocalIssue;
 use onehand_core::issues::drive::Change;
+use onehand_core::issues::pulls::Lookup;
 use onehand_core::task::work::{Act, Next};
 use onehand_ui::Action;
 use onehand_ui::Icon;
@@ -130,7 +131,8 @@ pub(super) fn actions(
     let asks = next.primary.is_some_and(|act| act != Act::OpenBranch);
     let queue = doing.queue == Some(Ok(())) && !asks;
     // *Edit*, *Hand on* and *Finish work* live in ⋯, never in a button of
-    // their own; so do closing and reopening, until the work asks for it.
+    // their own; so do closing and reopening, and what changes the result,
+    // until the work asks for it.
     let shown: Vec<Act> = rest
         .iter()
         .copied()
@@ -138,7 +140,14 @@ pub(super) fn actions(
             next.primary == Some(*act)
                 || !matches!(
                     act,
-                    Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue
+                    Act::Edit
+                        | Act::HandOn
+                        | Act::FinishWork
+                        | Act::CloseIssue
+                        | Act::ReopenIssue
+                        | Act::LinkPull
+                        | Act::CloseWhenMerged
+                        | Act::KeepWhenMerged
                 )
         })
         .take(if queue { 0 } else { SHOWN })
@@ -184,6 +193,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::ShowOnBoard => Some("Show the project's board"),
         Act::StartOnBoard => Some("Start it in its column of the board"),
         Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue => None,
+        Act::LinkPull => Some("Pick which pull request this work opened"),
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -194,6 +204,8 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::Retry
         | Act::RetryCurrent
         | Act::RemoveWorktree
+        | Act::CloseWhenMerged
+        | Act::KeepWhenMerged
         | Act::OpenPullRequest
         | Act::OpenBranch
         | Act::Refresh => None,
@@ -229,6 +241,16 @@ pub(super) struct Pressed {
     task: Option<String>,
     /// What held the issue, which letting it go is about.
     holder: Option<onehand_core::issues::Holder>,
+    /// Whose result the issue stands on, which linking and what a merge does
+    /// are about.
+    finished: Option<(
+        onehand_core::issues::Holder,
+        Option<onehand_core::issues::PullRef>,
+    )>,
+    /// The pull request the issue stands on, free.
+    stands_on: Option<String>,
+    /// Those a lookup left to pick from.
+    found: Vec<onehand_core::issues::PullRef>,
     /// Where the pull request is, once read.
     pub(super) url: Option<String>,
 }
@@ -241,16 +263,21 @@ impl Pressed {
             session: doing.session.clone(),
             holder: doing.holder.clone(),
             task: doing.work.in_hand.as_ref().map(|w| w.task.clone()),
-            url: doing
-                .pr
-                .as_ref()
-                .and_then(|pr| pr.read.as_ref()?.as_ref().ok()?.as_ref())
-                .map(|pr| pr.url.clone())
+            finished: doing.finished.clone(),
+            stands_on: doing.stands_on().map(|pull| pull.url.clone()),
+            found: match doing.work.pull.as_ref().and_then(|on| on.looked.as_ref()) {
+                Some(Lookup::Several(found)) => found.clone(),
+                Some(Lookup::None | Lookup::One(_) | Lookup::Failed(_)) | None => Vec::new(),
+            },
+            // The one it stands on before the one its task's run kept, which
+            // a person may have replaced.
+            url: (doing.stands_on().map(|pull| pull.url.clone()))
+                .or_else(|| doing.pull_request().map(|pr| pr.url.clone()))
                 .or_else(|| {
                     let kept = doing.work.in_hand.as_ref()?.kept.as_ref()?;
                     Some(kept.url.clone())
                 })
-                .or_else(|| doing.pull.clone()),
+                .or_else(|| Some(doing.finished.as_ref()?.1.as_ref()?.url.clone())),
         }
     }
 
@@ -272,7 +299,8 @@ impl Pressed {
                     seen: self.holder,
                     at_work: view.holder_at_work(number, cx),
                 };
-                view.hand_on(change, window, cx)
+                let event = |root| IssuesEvent::LookAtBoard { root };
+                view.change_told(change, event, window, cx)
             }
             Act::OpenWorkingSession | Act::ResumeSession => {
                 if let Some(session) = self.session {
@@ -283,19 +311,22 @@ impl Pressed {
             Act::FinishWork => {
                 if let Some(conversation) = self.session {
                     let standing = view.live.of(&conversation);
-                    view.change_now(
-                        Change::FinishBySession {
-                            number,
-                            conversation,
-                            standing,
-                        },
-                        cx,
-                    )
+                    let change = Change::FinishBySession {
+                        number,
+                        conversation: conversation.clone(),
+                        standing,
+                    };
+                    let event = move |root| IssuesEvent::LookUpPull {
+                        root,
+                        number,
+                        conversation,
+                    };
+                    view.change_told(change, event, window, cx)
                 }
             }
             Act::Edit => view.open_form(Some(number), window, cx),
-            Act::CloseIssue => view.set_open(number, false, self.holder, cx),
-            Act::ReopenIssue => view.set_open(number, true, self.holder, cx),
+            Act::CloseIssue => view.set_open(number, false, self.holder, window, cx),
+            Act::ReopenIssue => view.set_open(number, true, self.holder, window, cx),
             Act::ShowOnBoard => view.tell_later(window, cx, |root| IssuesEvent::ShowBoard {
                 root: root.to_path_buf(),
             }),
@@ -334,7 +365,23 @@ impl Pressed {
                     }
                 }
             }
-            Act::Refresh => view.refresh_pr(cx),
+            Act::Refresh => view.refresh_pr(self.stands_on, window, cx),
+            Act::CloseWhenMerged | Act::KeepWhenMerged => {
+                if let Some((by, Some(pull))) = self.finished {
+                    let change = Change::CloseWhenMerged {
+                        number,
+                        by,
+                        pull,
+                        on: self.act == Act::CloseWhenMerged,
+                    };
+                    view.change_told(change, |_| IssuesEvent::LookAtPulls, window, cx)
+                }
+            }
+            Act::LinkPull => {
+                if let Some((by, _)) = self.finished {
+                    view.link_pull(number, by, self.found, window, cx)
+                }
+            }
             // Left out of what is offered, so a press never arrives.
             Act::OpenBranch => {}
         }

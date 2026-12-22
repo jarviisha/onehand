@@ -513,6 +513,7 @@ impl Shell {
             route_draft: None,
             column_draft: None,
             start_task_draft: None,
+            link_pull_draft: None,
             route_suggestions: HashMap::new(),
             offload_locks: HashMap::new(),
             dialog_return: None,

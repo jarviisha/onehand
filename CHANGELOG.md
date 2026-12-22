@@ -189,6 +189,16 @@ minor bump may break any of them.
   task is kept and nothing was said on it since; that merge closes nothing by itself. An older build
   reads the file rightly too and, when it writes, forgets what was delivered.
 - The Issues tab's list is now at least 16.5rem wide.
+- An issue's pull request is read by itself, every two minutes while a window holds the project and
+  as the issue is opened, so its line says *Review #81*, *Merge #81* once approved, or that it merged,
+  with *as of 5m ago* while the forge cannot be reached. Its merge closes a local issue when a person
+  asked for that: *Close issue when finished* on the task, or *Close issue when merged* in the issue's
+  `⋯`. An issue linked to a forge is synced instead, and says when it is *still open on GitHub*.
+- *Finish work* looks for the pull request the session opened on the issue's own branch and links it.
+  *Link pull request…* in the issue's `⋯` names one by hand, by its number or address.
+- The Tasks page lists done tasks whose pull request is open under *To review*, and the rail counts
+  them beside the tasks that need attention.
+- An issue closed while it stands in a column of the board, its task at rest, goes to Done.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by
   a session*. A run's end moves the issue only while the run still holds it: done leaves it free

@@ -46,8 +46,11 @@ pub(super) struct Doing {
     pub(super) session: Option<String>,
     /// What the issue reads as, and what to offer on it.
     pub(super) next: Next,
-    /// The address of the pull request its work delivered, as it was kept.
-    pub(super) pull: Option<String>,
+    /// Whose result the issue stands on, and the pull request it names.
+    pub(super) finished: Option<(
+        onehand_core::issues::Holder,
+        Option<onehand_core::issues::PullRef>,
+    )>,
     /// The holder itself, which an act drawn here speaks for.
     pub(super) holder: Option<onehand_core::issues::Holder>,
     /// Drawn on the Issues page rather than in the Workbench's tab.
@@ -72,6 +75,27 @@ pub(super) struct Doing {
     /// *Queue*, while the issue's project has a board and the issue is not
     /// accepted on it: offered, or refused for the reason given.
     pub(super) queue: Option<Result<(), String>>,
+}
+
+impl Doing {
+    /// The pull request as last read: the one the issue stands on, by its
+    /// address, else the one of the task in hand.
+    pub(super) fn pull_request(&self) -> Option<&onehand_core::connector::PullRequest> {
+        let known = (self.work.pull.as_ref())
+            .and_then(|on| on.known.as_ref()?.last.as_ref())
+            .filter(|_| self.holder.is_none());
+        known.map(|(pr, _)| pr).or_else(|| {
+            let read = self.pr.as_ref()?.read.as_ref()?;
+            read.as_ref().ok()?.as_ref()
+        })
+    }
+
+    /// The pull request the issue stands on, free, as it is kept.
+    pub(super) fn stands_on(&self) -> Option<&onehand_core::issues::PullRef> {
+        (self.finished.as_ref())
+            .filter(|_| self.holder.is_none())
+            .and_then(|(_, pull)| pull.as_ref())
+    }
 }
 
 /// The sections an issue's head switches between: what it says, everything

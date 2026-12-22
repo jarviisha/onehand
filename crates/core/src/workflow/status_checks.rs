@@ -144,6 +144,7 @@ mod tests {
             number: 1,
             state,
             draft: false,
+            approved: false,
             head: String::new(),
             conflicting: false,
             checks: Vec::new(),

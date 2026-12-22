@@ -129,6 +129,14 @@ impl LocalIssue {
         self.finished.as_ref()
     }
 
+    /// The pull request it stands on: the one its result names, while nothing
+    /// holds it.
+    pub fn stands_on_pull(&self) -> Option<&PullRef> {
+        (self.finished.as_ref())
+            .filter(|_| self.held.is_none())
+            .and_then(|finished| finished.pull.as_ref())
+    }
+
     /// Its result kept, but no merge is to close it: somebody meant to work
     /// on it again, whatever came of that.
     pub(super) fn keep_open_on_merge(&mut self) {

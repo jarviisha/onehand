@@ -403,6 +403,12 @@ pub enum Act {
     /// Press the board's *Start* on it.
     StartOnBoard,
     OpenPullRequest,
+    /// Name the pull request of what was delivered, or another in its place.
+    LinkPull,
+    /// Have the merge of what was delivered close the issue.
+    CloseWhenMerged,
+    /// Leave the issue open when what was delivered merges.
+    KeepWhenMerged,
     OpenBranch,
     Refresh,
 }
@@ -434,6 +440,9 @@ impl Act {
             Self::ShowOnBoard => "Show on board",
             Self::StartOnBoard => "Start",
             Self::OpenPullRequest => "Open pull request",
+            Self::LinkPull => "Link pull request…",
+            Self::CloseWhenMerged => "Close issue when merged",
+            Self::KeepWhenMerged => "Keep issue open when merged",
             Self::OpenBranch => "Open branch",
             Self::Refresh => "Refresh",
         }
@@ -447,8 +456,34 @@ pub enum PrSeen<'a> {
     Unread,
     /// Read: the one opened from the branch, if there is one.
     Read(Option<&'a PullRequest>),
-    /// The last read failed, and why.
+    /// Read at this time, in seconds past the epoch; the reads since failed.
+    Stale(&'a PullRequest, u64),
+    /// Never read: the last try failed, and why.
     Failed(&'a str),
+}
+
+impl<'a> PrSeen<'a> {
+    /// What `known` says of a pull request read by its address.
+    pub fn of(known: Option<&'a crate::issues::pulls::drive::Known>) -> Self {
+        let Some(known) = known else {
+            return Self::Unread;
+        };
+        match (&known.last, &known.failed) {
+            (Some((pr, _)), None) => Self::Read(Some(pr)),
+            (Some((pr, at)), Some(_)) => Self::Stale(pr, *at),
+            (None, Some(why)) => Self::Failed(why),
+            (None, None) => Self::Unread,
+        }
+    }
+
+    /// The pull request as last read, if it was.
+    pub fn pull(self) -> Option<&'a PullRequest> {
+        match self {
+            Self::Read(pr) => pr,
+            Self::Stale(pr, _) => Some(pr),
+            Self::Unread | Self::Failed(_) => None,
+        }
+    }
 }
 
 /// What holds an issue, as what to offer on it is decided from.
@@ -487,7 +522,7 @@ pub struct Around<'a> {
     /// What the issue's row on its board says, while it stands in a column.
     pub board: Option<&'a Line>,
     /// What the work that last ended done on the issue came to.
-    pub delivered: Option<Delivered>,
+    pub delivered: Option<Delivered<'a>>,
     /// A person accepted it to run and nothing has taken it since.
     pub queued: bool,
     /// It and its forge disagree, which a person settles.
@@ -501,12 +536,21 @@ pub struct Around<'a> {
 }
 
 /// What work that ended done delivered, a task's and a session's alike.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Delivered {
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Delivered<'a> {
     /// The number of its pull request, if it has one.
     pub pull: Option<u64>,
     /// Where the session that did it stands; none for a task's.
     pub session: Option<Standing>,
+    /// The forge its pull request is on, for work no task names one for.
+    pub forge: Option<&'a str>,
+    /// Whether the merge is to close the issue; none where that is not
+    /// onehand's to do, the issue being its forge's to close.
+    pub closes: Option<bool>,
+    /// Merged, the issue was still open on its forge at the sync after.
+    pub still_open: bool,
+    /// What looking for its pull request left for a person.
+    pub looked: Option<&'a crate::issues::pulls::Lookup>,
 }
 
 impl<'a> Around<'a> {
@@ -550,10 +594,7 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
         Group::Finished if work.opened_pull_request => {}
         Group::Finished | Group::Running | Group::Queued | Group::Waiting => return None,
     }
-    let read = match pr {
-        PrSeen::Read(pr) => pr.is_some(),
-        PrSeen::Unread | PrSeen::Failed(_) => false,
-    };
+    let read = pr.pull().is_some();
     let next = next_action(Some(work), Around::alone(pr, now));
     if next.said.is_none() && !read {
         return None;
@@ -585,6 +626,9 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::ShowOnBoard
             | Act::StartOnBoard
             | Act::OpenPullRequest
+            | Act::LinkPull
+            | Act::CloseWhenMerged
+            | Act::KeepWhenMerged
             | Act::OpenBranch => false,
         })
         .collect();

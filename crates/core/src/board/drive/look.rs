@@ -26,6 +26,8 @@ pub struct Facts {
     /// The board's tasks cut off and not working now: what *Resume all*
     /// queued and is still to resume.
     pub cut_off: Vec<String>,
+    /// The board's tasks at work, queued, running or waiting.
+    pub at_work: BTreeSet<String>,
     /// The room at each workflow's first step, by its id, when that step is
     /// limited.
     pub first: HashMap<String, Option<Room>>,
@@ -189,7 +191,12 @@ impl BoardDrive {
                 })
                 .collect(),
         };
-        let decided = flow::look(board, issues, forge, room, &usable, now.secs);
+        let on_its_way = self.starting.get(id);
+        let at_work = |entry: &crate::board::Entry| {
+            on_its_way.is_some_and(|starting| starting.contains(&entry.issue))
+                || (entry.task.as_ref()).is_some_and(|task| facts.at_work.contains(task))
+        };
+        let decided = flow::look(board, issues, forge, room, &usable, &at_work, now.secs);
         entered.extend(decided.entered);
         // Each start paired with its id first, so an entry is begun only with
         // a start to stand for it; one left without waits for the next look.

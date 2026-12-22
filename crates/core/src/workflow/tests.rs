@@ -1445,6 +1445,7 @@ fn pull_request(state: PrState, checks: &[(&str, CheckState)], conflicting: bool
         number: 7,
         state,
         draft: true,
+        approved: false,
         head: "b".into(),
         conflicting,
         checks: checks

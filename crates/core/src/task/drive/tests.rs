@@ -1227,6 +1227,7 @@ fn pr(draft: bool, checks: &[CheckState]) -> PullRequest {
         number: 7,
         state: PrState::Open,
         draft,
+        approved: false,
         head: "a".into(),
         conflicting: false,
         checks: checks

@@ -4,7 +4,7 @@
 use super::Tasks;
 use gpui::{AnyWindowHandle, App};
 use onehand_core::task::work::{Around, PrSeen, Work, next_action};
-use onehand_core::task::{Group, Origin, Source, Task, sort_listed};
+use onehand_core::task::{Group, Origin, Section, Source, Task, sort_listed};
 use onehand_core::workflow::Run;
 use std::path::PathBuf;
 
@@ -22,9 +22,10 @@ pub(crate) struct Row {
     pub(crate) waits: Option<String>,
     /// It works, but waits for room at a full step before going on there.
     pub(crate) waits_for_room: bool,
-    /// Its run ended done, having opened the pull request of this number,
-    /// whose state nothing here has read.
+    /// Its run ended done, having opened the pull request of this number.
     pub(crate) opened: Option<u64>,
+    /// The address of its pull request, read open and waiting for a review.
+    pub(crate) to_review: Option<String>,
     /// The project it was started from.
     pub(crate) project: PathBuf,
     pub(crate) group: Group,
@@ -40,6 +41,16 @@ pub(crate) struct Row {
     pub(crate) stopping: bool,
     /// Its run ran out of time and waits to be extended.
     pub(crate) extendable: bool,
+}
+
+impl Row {
+    /// The heading the task is listed under.
+    pub(crate) fn section(&self) -> Section {
+        match self.to_review {
+            Some(_) => Section::ToReview,
+            None => self.group.section(),
+        }
+    }
 }
 
 /// Whether a check is running on the project at `root`, so its *Run check*
@@ -126,6 +137,8 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         Group::Running | Group::Queued | Group::Finished => None,
     };
     let live = t.live.get(task.id());
+    let to_review = (task.delivered_pull())
+        .filter(|_| working.is_none() && crate::state::Shared::global(cx).pulls.to_review(task));
     Row {
         id: task.id().to_string(),
         title: task.brief().title.clone(),
@@ -142,6 +155,7 @@ fn row_of(t: &Tasks, task: &Task, held_at: Option<&str>, cx: &App) -> Row {
         waits,
         waits_for_room,
         opened,
+        to_review: to_review.map(|pull| pull.url),
         project: task.setup().repo.clone(),
         group,
         session: live.and_then(|d| Some((d.uid()?, d.window))),
@@ -158,14 +172,13 @@ pub(crate) fn opened_said(number: u64) -> String {
     format!("Pull request #{number} opened")
 }
 
-/// How many tasks of the projects at `roots` need a person: waiting on one,
-/// or ended on something nobody chose. Counted from [`rows`], so the rail
-/// and the page cannot disagree.
-pub(crate) fn attention(roots: &[PathBuf], cx: &App) -> usize {
-    rows(roots, cx)
-        .iter()
-        .filter(|row| row.group.needs_attention())
-        .count()
+/// How many tasks of the projects at `roots` need a person, waiting on one or
+/// ended on something nobody chose, and how many delivered a pull request to
+/// review. Counted from [`rows`], so the rail and the page cannot disagree.
+pub(crate) fn needing(roots: &[PathBuf], cx: &App) -> (usize, usize) {
+    let rows = rows(roots, cx);
+    let under = |section| rows.iter().filter(|row| row.section() == section).count();
+    (under(Section::NeedsAttention), under(Section::ToReview))
 }
 
 /// How many finished tasks of the projects at `roots` were let go since

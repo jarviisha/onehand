@@ -123,6 +123,7 @@ impl Connector for Recording {
             number: 7,
             state: PrState::Open,
             draft: true,
+            approved: false,
             head: pushed.unwrap_or_default().to_string(),
             conflicting: false,
             checks: state

@@ -1,5 +1,6 @@
 //! A look at a board of any columns, decided whole: the closed issues no
-//! task works dropped, from the Backlog as from a column, the entries ready
+//! task was made for dropped, from the Backlog as from a column, and those one
+//! was moved to Done once it is not at work, the entries ready
 //! to move on that move on by themselves moved, and the entries waiting in
 //! a column that starts on entry started, within the team's places and each
 //! workflow's first-step room. Nothing in the Backlog starts or moves by
@@ -43,13 +44,15 @@ pub(crate) enum Begin {
 }
 
 /// Look at `board` over its issues as just read: see the module header.
-/// `usable` says whether a column's workflow can run now.
+/// `usable` says whether a column's workflow can run now, `at_work` whether an
+/// entry's task works or its next run is on its way.
 pub(crate) fn look(
     board: &Board,
     issues: &Issues,
     forge: Option<&'static dyn Connector>,
     room: Room,
     usable: &dyn Fn(&str) -> bool,
+    at_work: &dyn Fn(&Entry) -> bool,
     now: u64,
 ) -> Decided {
     let mut room = room;
@@ -64,6 +67,10 @@ pub(crate) fn look(
     }
     let mut starts = Vec::new();
     let mut entered = Vec::new();
+    for (issue, task) in closed_in_columns(&board, issues, at_work) {
+        board = board.to_done(issue, now);
+        entered.push((issue, task));
+    }
     let mut started: HashSet<u64> = HashSet::new();
     // Last first, so the room a move leaves downstream is seen by the column
     // before, and an entry moves at most once.
@@ -127,6 +134,31 @@ pub(crate) fn look(
         board,
         starts,
         entered,
+    }
+}
+
+/// The issues, each with its entry's task, closed while their entry stands in the Backlog or a column of
+/// `board`, whose task is not `at_work`: a look moves them to Done, so nothing
+/// starts them, now or once they are opened again.
+pub(crate) fn closed_in_columns(
+    board: &Board,
+    issues: &Issues,
+    at_work: &dyn Fn(&Entry) -> bool,
+) -> Vec<(u64, Option<String>)> {
+    (board.backlog.iter())
+        .chain(board.columns.iter().flat_map(|column| &column.entries))
+        .filter(|e| e.task.is_some() && !at_work(e))
+        .filter(|e| issues.get(e.issue).is_some_and(|i| !i.open()))
+        .map(|e| (e.issue, e.task.clone()))
+        .collect()
+}
+
+impl Board {
+    /// Whether an entry stands in the Backlog or a column though its issue is
+    /// closed and its task is not `at_work`: a look moves it to Done.
+    pub fn closed_at_rest(&self, issues: &Issues, at_work: &dyn Fn(&str) -> bool) -> bool {
+        let at_work = |entry: &Entry| entry.task.as_deref().is_some_and(at_work);
+        !closed_in_columns(self, issues, &at_work).is_empty()
     }
 }
 

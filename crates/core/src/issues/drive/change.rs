@@ -114,6 +114,34 @@ pub enum Change {
         conversation: String,
         standing: Standing,
     },
+    /// `pull` named as what the work of `by` delivered on issue `number`:
+    /// picked by a person, in place of any there, `closes` whether its merge
+    /// is to close the issue; or, `closes` absent, found as the work was
+    /// finished, which only fills a result naming none and closes nothing.
+    /// Stale unless the issue is open, free, not queued again and stands on
+    /// that result.
+    LinkPull {
+        number: u64,
+        by: Holder,
+        pull: PullRef,
+        closes: Option<bool>,
+    },
+    /// Whether the merge of `pull`, delivered by `by`, is to close issue
+    /// `number`. Stale as [`Self::LinkPull`] is, once the result names
+    /// another, and for an issue its forge closes.
+    CloseWhenMerged {
+        number: u64,
+        by: Holder,
+        pull: PullRef,
+        on: bool,
+    },
+    /// `pull`, delivered by `by` on issue `number`, merged: the issue closes
+    /// if its result asked for that. Stale as [`Self::CloseWhenMerged`] is.
+    Merged {
+        number: u64,
+        by: Holder,
+        pull: PullRef,
+    },
     /// Issue `number`'s conflict with its forge settled, this side's copy
     /// kept or the forge's.
     Resolve { number: u64, keep_mine: bool },
@@ -260,6 +288,19 @@ impl Change {
                 conversation,
                 standing,
             } => kept.finish_by_session(number, conversation, standing, at),
+            Self::LinkPull {
+                number,
+                by,
+                pull,
+                closes,
+            } => Ok(kept.link_pull(number, &by, pull, closes, at)),
+            Self::CloseWhenMerged {
+                number,
+                by,
+                pull,
+                on,
+            } => Ok(kept.close_when_merged(number, (&by, &pull), on, at)),
+            Self::Merged { number, by, pull } => Ok(kept.merged(number, &by, &pull, at)),
             Self::Resolve { number, keep_mine } => kept
                 .resolve(number, keep_mine, at)
                 .map(|()| Applied::Named(number)),
@@ -310,6 +351,9 @@ impl Change {
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }
             | Self::FinishBySession { .. }
+            | Self::LinkPull { .. }
+            | Self::CloseWhenMerged { .. }
+            | Self::Merged { .. }
             | Self::TakenUp { .. } => false,
             Self::Create(_)
             | Self::Edit { .. }
