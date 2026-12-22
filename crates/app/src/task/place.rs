@@ -513,7 +513,7 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
         }
         Signal::IssueLetGo { issue, task } => {
             let what = format!("Giving #{} back", issue.number);
-            crate::holds::write(&issue, link::give_back(issue.number, &task), &what, cx);
+            crate::holds::write(&issue, link::let_go(issue.number, &task), &what, cx);
         }
         Signal::DismissFailed { window, why } => {
             toast(window, crate::toast::failed("Dismissing the task", why), cx)

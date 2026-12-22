@@ -211,7 +211,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   While it starts, *Cancel*, ✕ and Esc refuse.
 - The state picker, here and on the Issues page, offers *New*, *Ready*, *Done* and *Dropped*, and
   the current state, checked: no *Close issue*, no *Reopen issue*. Work alone brings the other two.
-  While a holding task is at work, those four refuse (*It is at work: Stop it first*).
+  While the holder is at work, those four and *Hand on* refuse, saying why.
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to
   <host>…* or a failure with *Try again* until the host answers.
 

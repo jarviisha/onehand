@@ -595,6 +595,12 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A task that is stopped, fails, is dismissed or is handed on no longer leaves its issue accepted to
+  run, so a board does not start another one by itself: *Queue* it again. A session handed on leaves
+  the issue accepted, and the board looks at once.
+- *Hand on* and a mark of an issue's state refuse while the session holding it works or waits, as they
+  do for a task, and change nothing when other work took the issue meanwhile. An entry moving into
+  Done no longer lets go of a later run of its task.
 - A lead's worker no longer works past its level: an agent that stays looser refuses the open or the
   turn, saying where it is. Telegram's `/options` and a lead's answers say *Agent at Bypass* too.
 - A workflow's run stops at a step, saying why, when its agent stays looser than the step's

@@ -30,6 +30,7 @@ fn worked_twice(earlier: &str, now: &str) -> Issues {
         Change::SetState {
             number: 1,
             state: State::Open(OpenAs::Ready),
+            seen: None,
             at_work: false,
         },
         Change::Take {
@@ -43,7 +44,7 @@ fn worked_twice(earlier: &str, now: &str) -> Issues {
         },
         Change::Release {
             number: 1,
-            task: None,
+            seen: Some(session(earlier)),
             at_work: false,
         },
         Change::Take {

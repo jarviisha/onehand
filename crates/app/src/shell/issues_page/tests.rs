@@ -195,7 +195,8 @@ fn an_issues_add_to_board_puts_it_in_the_backlog(cx: &mut TestAppContext) {
     std::fs::write(&file, r#"{"next":3,"issues":[{"number":2,"title":"b"}]}"#).unwrap();
     keep_projects(handle, &shell, vec![project], cx);
     let at = root.clone();
-    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let opened = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(opened, window, cx)));
     let none = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
     assert!(none.is_none(), "no board yet, so nothing offered");
     let i = id.clone();
@@ -226,9 +227,31 @@ fn an_issues_add_to_board_puts_it_in_the_backlog(cx: &mut TestAppContext) {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let on = cx.update(|_, cx| crate::board::on_board_of_file(&file, cx));
+    assert_eq!(backlog(cx), [2]);
+    // An issue handed on has the board look, seen here by its dropping one
+    // closed on disk since.
+    std::fs::write(
+        &file,
+        r#"{"next":3,"issues":[{"number":2,"title":"b","open":false}]}"#,
+    )
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(backlog(cx), [2], "nothing looked yet");
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.on_issues_event(IssuesEvent::HandedOn { root: at }, window, cx)
+        })
+    });
+    for _ in 0..300 {
+        cx.run_until_parked();
+        if backlog(cx).is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(backlog(cx).is_empty(), "the board looked");
     let _ = std::fs::remove_file(&file);
     let _ = std::fs::remove_dir_all(dir);
-    assert_eq!(backlog(cx), [2]);
     assert!(
         on.is_some_and(|on| on.issues.contains(&2)),
         "the view reads it on the board"

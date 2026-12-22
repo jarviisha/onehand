@@ -89,10 +89,9 @@ impl State {
     }
 
     /// Why marking it is refused on an issue held as `held`, if it is: the
-    /// mark lets the hold go, and the holding task is at work.
+    /// mark lets the hold go, and its holder is at work.
     pub fn refused(self, held: crate::task::work::Held) -> Option<&'static str> {
-        let at_work = held == crate::task::work::Held::Task { at_work: true };
-        (at_work && self.by_hand()).then_some(super::AT_WORK)
+        held.at_work().filter(|_| self.by_hand())
     }
 
     /// Whether it is one of the open states.
@@ -164,10 +163,13 @@ impl LocalIssue {
         if self.held.is_some() {
             return Some(NOT_ACCEPTED_HELD);
         }
-        // What brought it to *New* last: work let go since says its own.
+        // What last gave or took its acceptance: a change before a later
+        // *Queue* is not why it stands at *New* now.
         let changed = (self.notes.iter().rev().map(|note| note.text.as_str()))
             .find(|text| {
                 text.ends_with(UNACCEPTED)
+                    || text.starts_with(ACCEPTED)
+                    || text.starts_with("Marked Ready")
                     || text.starts_with("Marked New")
                     || text.starts_with("Reopened")
             })
@@ -219,6 +221,13 @@ impl LocalIssue {
         }
     }
 
+    /// Its acceptance to run taken back, if it has one.
+    pub(super) fn unaccept(&mut self) {
+        if self.accepted_once_free() {
+            self.open_as = None;
+        }
+    }
+
     /// The open bit turned to `open` on the forge named `from`: the side it
     /// lands on takes its default, since a forge says open or closed and
     /// nothing more, and the history says where it happened.
@@ -254,7 +263,7 @@ impl Issues {
     /// changed anything: marking the state it has writes neither a note nor
     /// a stamp. A mark says the work that held it no longer does, so what it
     /// reports later is stale: the hold goes too, refused while `at_work`
-    /// says the holding task is at work. *In progress* and *In review* are
+    /// says its holder is at work. *In progress* and *In review* are
     /// refused: only work brings them.
     pub(crate) fn set_state(
         &mut self,
@@ -292,10 +301,10 @@ impl Issues {
         })
     }
 
-    /// Issue `number`'s board entry, worked by task `task` if by any,
+    /// Issue `number`'s board entry, last worked by the run `by` if by any,
     /// entered Done, the project's connector being the one named `forge`,
-    /// if any; and whether that changed anything. Held by other work, it is
-    /// left alone; held by that task, the hold goes. An open one is closed
+    /// if any; and whether that changed anything. Held by other work, a
+    /// later run included, it is left alone; held by that run, the hold goes. An open one is closed
     /// as *Done*, unless the file is kept in step with that forge and the
     /// issue is linked to it: then it is left open at *In review*, for the
     /// forge's own close, which merging its work makes, to bring *Done*. One
@@ -306,7 +315,7 @@ impl Issues {
         &mut self,
         number: u64,
         forge: Option<&str>,
-        task: Option<&str>,
+        by: Option<&super::Holder>,
         now: u64,
     ) -> bool {
         let forge_closes = self.forge_closes(number, forge);
@@ -314,7 +323,7 @@ impl Issues {
             return false;
         };
         let stood = issue.state();
-        if !issue.let_go_of(task) {
+        if !issue.let_go_of(by) {
             return false;
         }
         let to = match forge_closes {
@@ -369,7 +378,7 @@ impl Issues {
         }
         match issue.state() {
             State::Open(OpenAs::New) => {
-                issue.mark(State::Open(OpenAs::Ready), "Accepted to run".into(), now);
+                issue.mark(State::Open(OpenAs::Ready), ACCEPTED.into(), now);
                 Ok(super::drive::Applied::Named(number))
             }
             State::Open(OpenAs::Ready | OpenAs::InProgress) => {
@@ -380,6 +389,9 @@ impl Issues {
         }
     }
 }
+
+/// The note an acceptance leaves.
+const ACCEPTED: &str = "Accepted to run";
 
 /// How the note that takes an issue's acceptance back ends.
 pub(super) const UNACCEPTED: &str = "after it was accepted";

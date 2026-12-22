@@ -4,7 +4,7 @@
 
 use super::IssuesView;
 use crate::IssuesEvent;
-use gpui::{AnyWindowHandle, Context};
+use gpui::{AnyWindowHandle, Context, Window};
 use onehand_core::issues::drive::{Change, Signal, moves_selection};
 use std::path::{Path, PathBuf};
 
@@ -54,6 +54,15 @@ impl IssuesView {
         self.write(change, false, cx);
     }
 
+    /// Write `change`, a hold let go by hand, and once it lands say so to the
+    /// shell from `window`: the project's board may start the issue now.
+    pub(super) fn hand_on(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
+        let key = self.write(change, false, cx);
+        if let Some(asked) = key.and_then(|key| self.asked.get_mut(&key)) {
+            asked.handed_on = Some(window.window_handle());
+        }
+    }
+
     /// Make a change to the active project's issues and write it, then show
     /// what is now kept — selecting the issue the change names, if any. The
     /// project's form waits on its *Save* meanwhile. With `queue`, the issue
@@ -95,6 +104,7 @@ impl IssuesView {
             waited,
             picked,
             queue: None,
+            handed_on: None,
         };
         self.asked.insert((root.clone(), of), asked);
         Some((root, of))
@@ -136,6 +146,13 @@ impl IssuesView {
                             state.selected = Some(to);
                         }
                         self.status = None;
+                        if let Some(window) = asked.handed_on.filter(|_| number.wrote()) {
+                            let (tell, root) = (self.tell.clone(), root.to_path_buf());
+                            let event = IssuesEvent::HandedOn { root };
+                            cx.defer(move |cx| {
+                                let _ = window.update(cx, |_, window, cx| tell(event, window, cx));
+                            });
+                        }
                         if let (Some((seen, window)), Some(number)) = (asked.queue, number.issue())
                         {
                             let (tell, root) = (self.tell.clone(), root.to_path_buf());
@@ -172,6 +189,8 @@ pub(super) struct Asked {
     picked: Option<u64>,
     /// What to queue the issue it names as, and the window that asked.
     queue: Option<((String, String), AnyWindowHandle)>,
+    /// The window to say from that it let an issue's hold go.
+    handed_on: Option<AnyWindowHandle>,
 }
 
 #[cfg(test)]

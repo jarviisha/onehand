@@ -240,7 +240,7 @@ fn enter_done(issues: &mut Issues, forge: Option<&str>) -> Result<Applied, Strin
     Change::BoardDone {
         number: 1,
         forge: forge.map(str::to_string),
-        task: None,
+        by: None,
     }
     .apply(issues, 5)
 }

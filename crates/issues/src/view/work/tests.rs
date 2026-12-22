@@ -137,6 +137,7 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             work_focus: Vec::new(),
             pr,
             session: issue.as_ref().and_then(conversation_holding),
+            holder: issue.and_then(|issue| Some(issue.held()?.by.clone())),
             held: view.held(&rig.project, number, cx),
             page: false,
             publishing: false,
@@ -476,8 +477,9 @@ fn picking_ready_on_a_new_issue_marks_it_ready(cx: &mut TestAppContext) {
     let rig = rig("mark-ready", TWO_OPEN, ByNumber::new(), &[], cx);
     select(&rig, 1, cx);
     assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
+    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
     rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::Ready), cx)
+        view.set_state(1, State::Open(OpenAs::Ready), seen, cx)
     });
     let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
     settle(cx, |cx| {
@@ -504,8 +506,9 @@ fn picking_the_current_state_writes_nothing(cx: &mut TestAppContext) {
     select(&rig, 1, cx);
     let file = rig.view.read_with(cx, |view, _| view.file().unwrap().1);
     let before = std::fs::read(&file).unwrap();
+    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
     rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), cx)
+        view.set_state(1, State::Open(OpenAs::New), seen, cx)
     });
     // Long enough for a write, were one made, to land.
     for _ in 0..30 {
@@ -600,8 +603,9 @@ fn marking_new_while_the_holding_task_is_at_work_is_refused(cx: &mut TestAppCont
     let work = [(1, on(fixture::running("t1")))].into();
     let rig = rig("mark-at-work", HELD, work, &[], cx);
     select(&rig, 1, cx);
+    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
     rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), cx)
+        view.set_state(1, State::Open(OpenAs::New), seen, cx)
     });
     settle(cx, |cx| {
         rig.view.read_with(cx, |view, _| view.failed.is_some())
@@ -622,8 +626,9 @@ fn marking_new_once_the_holding_task_is_at_rest_lets_it_go(cx: &mut TestAppConte
     let rig = rig("mark-at-rest", HELD, work, &[], cx);
     select(&rig, 1, cx);
     assert_eq!(next_of(&rig, 1, cx).refused(Act::HandOn), None);
+    let seen = kept_issue(&rig, 1, cx).held().map(|hold| hold.by.clone());
     rig.view.update(cx, |view, cx| {
-        view.set_state(1, State::Open(OpenAs::New), cx)
+        view.set_state(1, State::Open(OpenAs::New), seen, cx)
     });
     settle(cx, |cx| !held_on_disk(&rig, 1, cx));
     assert_eq!(kept_issue(&rig, 1, cx).state(), State::Open(OpenAs::New));
@@ -637,6 +642,15 @@ fn hand_on_at_rest_lets_the_issue_go(cx: &mut TestAppContext) {
     let window = cx.add_empty_window();
     press(&rig, Act::HandOn, &doing, window);
     settle(cx, |cx| !held_on_disk(&rig, 1, cx));
+    // The shell hears it once it is written, so the board looks again.
+    settle(cx, |_| {
+        matches!(rig.told.borrow().last(),
+            Some(IssuesEvent::HandedOn { root }) if *root == rig.project)
+    });
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::HandedOn { .. })
+    ));
 }
 
 /// The session on `c9`, which holds issue 2, stands at `standing`.
@@ -748,6 +762,28 @@ fn hand_on_pressed_while_its_task_is_at_work_leaves_the_hold(cx: &mut TestAppCon
     let failed = rig.view.read_with(cx, |view, _| view.failed.clone());
     assert_eq!(failed.unwrap().1, "It is at work: Stop it first");
     assert!(held_on_disk(&rig, 1, cx));
+    assert!(rig.told.borrow().is_empty(), "nothing was handed on");
+}
+
+/// A menu left open while other work took the issue: its *Hand on* was for
+/// the holder it was drawn with, and the new one keeps the issue.
+#[gpui::test]
+fn hand_on_drawn_for_an_earlier_holder_leaves_the_new_one(cx: &mut TestAppContext) {
+    let work = [(1, on(fixture::stopped("t1")))].into();
+    let rig = rig("hand-on-stale", HELD, work, &[], cx);
+    let mut doing = select(&rig, 1, cx);
+    doing.holder = Some(onehand_core::issues::link::take_for("t0", "r"));
+    let window = cx.add_empty_window();
+    for act in [Act::HandOn, Act::MarkDone] {
+        rig.view.update(window, |view, _| view.failed = None);
+        press(&rig, act, &doing, window);
+        settle(window, |cx| {
+            rig.view.read_with(cx, |view, _| view.failed.is_some())
+        });
+        let failed = rig.view.read_with(window, |view, _| view.failed.clone());
+        assert_eq!(failed.unwrap().1, "#1 was taken by other work meanwhile");
+        assert!(held_on_disk(&rig, 1, window));
+    }
 }
 
 static MERGED_PR: Fake = Fake {

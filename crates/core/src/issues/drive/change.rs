@@ -13,20 +13,22 @@ pub enum Change {
     /// Issue `number` as the form redrafted it.
     Edit { number: u64, draft: Draft },
     /// Issue `number` marked as standing at `state`, its hold let go too:
-    /// refused while `at_work` says the holding task is queued, running or
-    /// waiting, and for a state only work brings.
+    /// refused while `at_work` says the holder is at work, once other work
+    /// than `seen`, the holder as the person saw it, holds the issue, and
+    /// for a state only work brings.
     SetState {
         number: u64,
         state: State,
+        seen: Option<Holder>,
         at_work: bool,
     },
-    /// Issue `number`'s board entry, worked by task `task` if by any,
-    /// entered Done, the project's connector being the one so named, if
-    /// any. Held by other work, it changes nothing.
+    /// Issue `number`'s board entry entered Done, `by` being its task's last
+    /// run, at rest, if there is one, and the project's connector the one so
+    /// named, if any. Held by any other run or work, it changes nothing.
     BoardDone {
         number: u64,
         forge: Option<String>,
-        task: Option<String>,
+        by: Option<Holder>,
     },
     /// Issue `number` taken by `by`, as its work starts: refused while it
     /// is closed or other work holds it.
@@ -56,13 +58,21 @@ pub enum Change {
         ended: RunEnd,
         pull: Option<PullRef>,
     },
-    /// Issue `number`'s hold let go: by a person with no `task`, refused
-    /// while `at_work` says the holding task is at work; else only a hold
-    /// of task `task`'s, without a word, stale for any other.
+    /// Issue `number`'s hold let go by a person, `seen` being the holder as
+    /// they saw it: refused while `at_work` says that holder is at work, and
+    /// once other work holds the issue.
     Release {
         number: u64,
-        task: Option<String>,
+        seen: Option<Holder>,
         at_work: bool,
+    },
+    /// Issue `number`'s hold given back if it is task `task`'s, without a
+    /// word; stale for any other. A task that `ran` takes the issue's
+    /// acceptance with it; a start that made none leaves it.
+    GiveBack {
+        number: u64,
+        task: String,
+        ran: bool,
     },
     /// Issue `number`, taken by the session start `start`, now worked in
     /// `conversation`, which its agent named. Stale unless that start
@@ -158,16 +168,15 @@ impl Change {
             Self::SetState {
                 number,
                 state,
+                seen,
                 at_work,
-            } => kept
-                .set_state(number, state, at_work, at)
-                .map(|changed| named_if(changed, number)),
-            Self::BoardDone {
-                number,
-                forge,
-                task,
-            } => Ok(named_if(
-                kept.board_done(number, forge.as_deref(), task.as_deref(), at),
+            } => {
+                kept.still_held_by(number, seen.as_ref())?;
+                kept.set_state(number, state, at_work, at)
+                    .map(|changed| named_if(changed, number))
+            }
+            Self::BoardDone { number, forge, by } => Ok(named_if(
+                kept.board_done(number, forge.as_deref(), by.as_ref(), at),
                 number,
             )),
             Self::Take { number, by } => kept.take(number, by, at),
@@ -186,9 +195,13 @@ impl Change {
             } => Ok(kept.report(number, (&task, &run), ended, pull, at)),
             Self::Release {
                 number,
-                task,
+                seen,
                 at_work,
-            } => kept.release(number, task.as_deref(), at_work, at),
+            } => {
+                kept.still_held_by(number, seen.as_ref())?;
+                kept.release(number, at_work, at)
+            }
+            Self::GiveBack { number, task, ran } => Ok(kept.give_back(number, &task, ran)),
             Self::NameStart {
                 number,
                 start,
@@ -243,6 +256,7 @@ impl Change {
             | Self::Admit { .. }
             | Self::Report { .. }
             | Self::Release { .. }
+            | Self::GiveBack { .. }
             | Self::NameStart { .. }
             | Self::GiveBackStart { .. }
             | Self::FinishBySession { .. }

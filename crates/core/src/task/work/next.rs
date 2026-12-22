@@ -19,14 +19,14 @@ pub struct Next {
     pub muted: bool,
     /// The issue is closed while its work is still active, which is said.
     pub still_active: bool,
-    /// The one act offered that refuses, and why.
-    refusal: Option<(Act, &'static str)>,
+    /// The acts offered that refuse, and why.
+    refusals: Vec<(Act, &'static str)>,
 }
 
 impl Next {
     /// Why `act`, offered, refuses a press; `None` when it goes.
     pub fn refused(&self, act: Act) -> Option<&'static str> {
-        self.refusal.filter(|(a, _)| *a == act).map(|(_, why)| why)
+        (self.refusals.iter().find(|(a, _)| *a == act)).map(|(_, why)| *why)
     }
 }
 
@@ -38,7 +38,7 @@ impl Next {
 /// What holds the issue decides the rest. Free and open, *Work on issue…* and
 /// *Start task…* are offered, after a task's own acts, its primary staying
 /// the primary. Held, neither is, since either would be refused; *Hand on*
-/// is, refusing while the holding task is at work, with *Stop* at hand. Held
+/// is, refusing while the holder is at work, a task's with *Stop* at hand. Held
 /// by a session, where that session stands is said, with the way to it and
 /// *Finish work*, which refuses while it works.
 ///
@@ -64,16 +64,15 @@ pub fn next_action(work: Option<&Work>, around: Around<'_>) -> Next {
     match around.held {
         Held::Free => {}
         Held::Task { at_work } => {
-            if at_work {
-                if next.primary != Some(Act::Stop) && !next.secondary.contains(&Act::Stop) {
-                    next.secondary.push(Act::Stop);
-                }
-                next.refusal = Some((Act::HandOn, crate::issues::AT_WORK));
+            let offered = next.primary == Some(Act::Stop) || next.secondary.contains(&Act::Stop);
+            if at_work && !offered {
+                next.secondary.push(Act::Stop);
             }
             next.secondary.push(Act::HandOn);
         }
         Held::Session(_) => next.secondary.push(Act::HandOn),
     }
+    (next.refusals).extend(around.held.at_work().map(|why| (Act::HandOn, why)));
     next.secondary.push(Act::Edit);
     next
 }
@@ -95,7 +94,7 @@ fn by_session(standing: Option<Standing>, open: bool) -> Next {
     let mut next = row(Some(standing.said().into()), None, way.as_slice());
     if open && way.is_some() {
         next.secondary.push(Act::FinishWork);
-        next.refusal = standing.unfinished().map(|why| (Act::FinishWork, why));
+        (next.refusals).extend(standing.unfinished().map(|why| (Act::FinishWork, why)));
     }
     next
 }
@@ -137,7 +136,7 @@ fn row(said: Option<String>, primary: Option<Act>, secondary: &[Act]) -> Next {
         secondary: secondary.to_vec(),
         muted: false,
         still_active: false,
-        refusal: None,
+        refusals: Vec::new(),
     }
 }
 

@@ -75,4 +75,13 @@ fn a_mark_that_would_let_a_working_hold_go_refuses_in_the_menu() {
     );
     assert!(refused(Held::Task { at_work: false }).is_empty());
     assert!(refused(Held::Session(None)).is_empty());
+    // A session at work refuses as a task does, one at rest does not.
+    use onehand_core::issues::standing::Standing;
+    let session = |standing| refused(Held::Session(Some(standing)));
+    assert_eq!(
+        session(Standing::Working)[0],
+        ("New", "Its session is still working")
+    );
+    assert_eq!(session(Standing::Waiting).len(), 4);
+    assert!(session(Standing::Stopped).is_empty());
 }

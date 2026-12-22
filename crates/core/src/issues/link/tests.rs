@@ -59,7 +59,7 @@ fn a_sessions_note_follows_only_a_naming_that_went_through() {
     let (_, named, note) = owed.heard(&drive).unwrap();
     let mut handed = issues.clone();
     handed.take(n, start.clone(), 2).unwrap();
-    handed.release(n, None, false, 3).unwrap();
+    handed.release(n, false, 3).unwrap();
     handed.take(n, take_for("t", "r"), 3).unwrap();
     assert_eq!(named.clone().apply(&mut handed, 4), Ok(Applied::Stale(n)));
     let before = handed.get(n).unwrap().notes.len();
@@ -179,10 +179,10 @@ fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
 fn giving_back_is_guarded_by_the_task() {
     assert_eq!(
         give_back(3, "t1"),
-        Change::Release {
+        Change::GiveBack {
             number: 3,
-            task: Some("t1".into()),
-            at_work: false,
+            task: "t1".into(),
+            ran: false,
         }
     );
 }
@@ -202,10 +202,7 @@ fn at_boot_a_hold_taken_since_the_boot_began_is_left_alone() {
         "taken as it began"
     );
     assert!(owed_at_boot(&issues, &[], 1).is_empty(), "taken after");
-    assert_eq!(
-        owed_at_boot(&issues, &[], 3),
-        vec![give_back(1, "starting")]
-    );
+    assert_eq!(owed_at_boot(&issues, &[], 3), vec![let_go(1, "starting")]);
 }
 
 fn issues_held(holds: &[(u64, Holder)]) -> Issues {
@@ -289,7 +286,7 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
                 None,
                 done.runs[0].pull_request.as_ref()
             ),
-            give_back(2, "gone"),
+            let_go(2, "gone"),
         ]
     );
     assert!(!owed.iter().any(|c| matches!(c, Change::Take { .. })));
@@ -340,7 +337,7 @@ fn at_boot_a_taken_over_run_passes_its_conversation_and_a_dismissed_task_lets_go
                 Some("c1".into()),
                 None
             ),
-            give_back(2, "dismissed"),
+            let_go(2, "dismissed"),
         ]
     );
 }
@@ -417,4 +414,13 @@ fn a_task_that_finishes_its_issue_reports_so() {
             None
         )]
     );
+}
+
+/// What a board entering Done lets go is the task's last run, and nothing
+/// while the task works.
+#[test]
+fn a_task_at_rest_is_named_by_its_last_run_and_one_at_work_not_at_all() {
+    let task = kept_task("t1", "r2", Some(Outcome::Failed("no".into())));
+    assert_eq!(at_rest(&task, false), Some(take_for("t1", "r2")));
+    assert_eq!(at_rest(&task, true), None);
 }

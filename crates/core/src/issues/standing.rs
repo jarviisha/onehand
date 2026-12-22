@@ -8,6 +8,9 @@ use crate::chat::attention::SessionSignal;
 use crate::chat::Link;
 use std::collections::BTreeMap;
 
+/// Why what a session at work holds is not let go or called finished.
+pub(crate) const SESSION_AT_WORK: &str = "Its session is still working";
+
 /// Where the session holding an issue stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Standing {
@@ -90,10 +93,11 @@ impl Standing {
         }
     }
 
-    /// Why its work cannot be called finished now, if it cannot.
+    /// Why its work cannot be called finished, nor its issue let go, now, if
+    /// it cannot.
     pub fn unfinished(self) -> Option<&'static str> {
         match self {
-            Self::Starting | Self::Waiting | Self::Working => Some("Its session is still working"),
+            Self::Starting | Self::Waiting | Self::Working => Some(SESSION_AT_WORK),
             Self::Failed | Self::Stopped | Self::Closed => None,
         }
     }

@@ -205,6 +205,7 @@ fn a_write_landing_syncs_and_the_newest_refused_reads_again() {
             &Change::SetState {
                 number: 1,
                 state: CLOSED,
+                seen: None,
                 at_work: false,
             },
             at(2)
@@ -255,6 +256,7 @@ fn a_change_that_does_not_apply_is_left_for_its_write() {
             &Change::SetState {
                 number: 9,
                 state: CLOSED,
+                seen: None,
                 at_work: false,
             },
             at(2)
@@ -410,6 +412,7 @@ fn a_change_is_made_as_it_is_named() {
         Change::SetState {
             number: 2,
             state: CLOSED,
+            seen: None,
             at_work: false,
         }
         .apply(&mut kept, 3),
@@ -424,6 +427,7 @@ fn a_change_is_made_as_it_is_named() {
     assert!(Change::SetState {
         number: 9,
         state: CLOSED,
+        seen: None,
         at_work: false,
     }
     .apply(&mut kept, 5)
@@ -533,7 +537,7 @@ fn the_holds_changes_are_not_shown_before_their_write() {
         },
         Change::Release {
             number: 1,
-            task: None,
+            seen: None,
             at_work: false,
         },
     ];
@@ -759,6 +763,7 @@ fn marking_the_state_it_has_writes_nothing() {
     let same = Change::SetState {
         number: 1,
         state: State::Open(OpenAs::New),
+        seen: None,
         at_work: false,
     };
     let (_, applied) = write_blocking(&path, same, 2).unwrap();
