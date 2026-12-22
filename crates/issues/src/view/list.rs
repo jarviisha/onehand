@@ -361,9 +361,8 @@ impl IssuesView {
                 .collect();
             self.choose_bar(shown, cx)
         });
-        // *Queue several* on the secondary fill, since it starts the line: its
-        // fill stands on the rows' text edge, where a ghost's words would
-        // stand in from it. *New issue* ends the line, with or without it.
+        // *New issue* starts the line, its fill on the rows' text edge, and
+        // *Queue several*, a ghost, ends it.
         let head = div()
             .w_full()
             .flex_none()
@@ -373,33 +372,29 @@ impl IssuesView {
             .gap_2()
             .px(onehand_ui::tokens::ROW_INSET)
             .py_2()
+            .child(
+                // The tab's one primary, what it is for, but while the form
+                // it opened holds that.
+                action("issues-new")
+                    .debug_selector(|| "issues-new".into())
+                    .when(drafting, |button| button.secondary())
+                    .when(!drafting, |button| button.primary())
+                    .short()
+                    .icon(onehand_ui::glyph(Icon::Plus))
+                    .label("New issue")
+                    .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
+                        view.open_form(None, window, cx)
+                    })),
+            )
             .when(board, |head| {
                 head.child(
                     div()
                         .flex_none()
+                        .ml_auto()
                         .debug_selector(|| "issues-queue-several".into())
-                        .child(self.choose_button(cx).secondary()),
+                        .child(self.choose_button(cx)),
                 )
-            })
-            .child(
-                // The tab's one primary, what it is for, but while the form
-                // it opened holds that.
-                div()
-                    .flex_none()
-                    .ml_auto()
-                    .debug_selector(|| "issues-new".into())
-                    .child(
-                        action("issues-new")
-                            .when(drafting, |button| button.secondary())
-                            .when(!drafting, |button| button.primary())
-                            .short()
-                            .icon(onehand_ui::glyph(Icon::Plus))
-                            .label("New issue")
-                            .on_click(cx.listener(|view, _: &ClickEvent, window, cx| {
-                                view.open_form(None, window, cx)
-                            })),
-                    ),
-            );
+            });
         let head = match choosing {
             Some(bar) => div()
                 .w_full()

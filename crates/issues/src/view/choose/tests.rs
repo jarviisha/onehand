@@ -120,7 +120,7 @@ impl gpui::Render for Listed {
     }
 }
 
-/// *Queue several* and *New issue* share one line, on the row insets; the
+/// *New issue* and *Queue several* share one line, on the row insets; the
 /// filter bar's pickers never meet, and its last press stays inside the
 /// narrowest dock with every filter set.
 #[gpui::test]
@@ -157,10 +157,10 @@ fn the_tabs_controls_keep_to_their_edges(cx: &mut TestAppContext) {
             let start = gpui::px(16.);
             let end = gpui::px((width - 1.) * 16.);
             let (queue, new) = (at("issues-queue-several"), at("issues-new"));
-            assert_eq!(queue.left(), start, "{picked:?} at {width}");
-            assert_eq!(new.right(), end, "{picked:?} at {width}");
+            assert_eq!(new.left(), start, "{picked:?} at {width}");
+            assert_eq!(queue.right(), end, "{picked:?} at {width}");
             assert_eq!(queue.center().y, new.center().y, "{picked:?} at {width}");
-            assert!(queue.right() < new.left(), "{picked:?} at {width}");
+            assert!(new.right() < queue.left(), "{picked:?} at {width}");
             let (half, state) = (at("issues-half"), at("issues-state"));
             let trigger = at("issues-state-trigger");
             let label = at("issues-label");

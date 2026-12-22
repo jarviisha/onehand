@@ -171,14 +171,15 @@ impl IssuesView {
         }
     }
 
-    /// What starts choosing, offered while a project listed has a board; the
-    /// caller gives it the variant its place takes.
-    pub(super) fn choose_button(&self, cx: &mut Context<Self>) -> onehand_ui::Action {
+    /// What starts choosing, offered while a project listed has a board.
+    pub(super) fn choose_button(&self, cx: &mut Context<Self>) -> AnyElement {
         action("issues-choose")
             .short()
+            .quiet(cx)
             .label("Queue several")
             .tooltip(QUEUE_SEVERAL)
             .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.start_choosing(cx)))
+            .into_any_element()
     }
 
     /// The bar over the rows while choosing: *Choose all* of the rows

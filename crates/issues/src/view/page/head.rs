@@ -171,9 +171,7 @@ impl IssuesView {
             .h_flex()
             .items_center()
             .gap_2()
-            .when(offer, |actions| {
-                actions.child(self.choose_button(cx).quiet(cx))
-            })
+            .when(offer, |actions| actions.child(self.choose_button(cx)))
             .child(
                 action("issues-page-refresh")
                     .flex_none()

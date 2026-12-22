@@ -190,7 +190,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The Issues tab's filter bar, over the list and the issue: search, *Open* or
   *Closed*, state, label, *Clear filters* (the one way to clear them). The filters never wrap. A
   filter picked while the issue shows alone shows the list.
-- Over its rows, *Queue several* and *New issue*. The state picker (*Any state*, *New*, *Ready*,
+- Over its rows, *New issue* and *Queue several*. The state picker (*Any state*, *New*, *Ready*,
   *In progress*, *In review*) stays under *Closed*, keeping its pick, and refuses (*Closed issues
   have no open state*); a switch of project keeps it while the label goes. *Showing N of M open
   issues* while narrowed.
