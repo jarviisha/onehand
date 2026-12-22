@@ -1007,10 +1007,10 @@ fn the_page_sends_its_projects_permissions(cx: &mut gpui::TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// `/clear` starts at the level the project keeps, not at the one the
-/// session was on.
+/// `/clear` keeps what the session was set to, over the level its project
+/// keeps.
 #[gpui::test]
-fn clear_starts_at_its_projects_permissions(cx: &mut gpui::TestAppContext) {
+fn clear_keeps_what_the_session_was_set_to(cx: &mut gpui::TestAppContext) {
     use onehand_core::chat::Permissions;
     use onehand_core::workspace::drive::StartsOn;
     let spec = crate::shell::rig::nowhere();
@@ -1041,7 +1041,12 @@ fn clear_starts_at_its_projects_permissions(cx: &mut gpui::TestAppContext) {
     cx.update(|_, cx| {
         old.update(cx, |session, cx| {
             session.drive(cx, |chat, _| {
-                ((), chat.set_permissions(Permissions::Bypass))
+                let kept = onehand_core::chat::KeptSettings {
+                    picks: vec![("effort".into(), "high".into())],
+                    permissions: Permissions::Bypass,
+                    plan: true,
+                };
+                ((), chat.start_on(kept))
             })
         })
     });
@@ -1054,8 +1059,9 @@ fn clear_starts_at_its_projects_permissions(cx: &mut gpui::TestAppContext) {
     cx.run_until_parked();
     let new = session(cx);
     assert_ne!(old.entity_id(), new.entity_id(), "a fresh conversation");
-    let level = cx.update(|_, cx| new.read(cx).chat().permissions());
-    assert_eq!(level, Permissions::AllowEdits);
+    let kept = cx.update(|_, cx| new.read(cx).chat().settings_kept());
+    assert_eq!((kept.permissions, kept.plan), (Permissions::Bypass, true));
+    assert_eq!(kept.picks, [("effort".to_string(), "high".to_string())]);
     let _ = std::fs::remove_dir_all(dir);
 }
 

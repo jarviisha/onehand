@@ -67,6 +67,7 @@ pub use boot::{boot, open_or_focus, seed_workspace};
 pub use drafts::{BranchDraft, Draft, WorktreeDraft};
 pub use workflows::WorkflowLauncher;
 pub(crate) use workflows::{Asked, brief, first_agent};
+pub(crate) use worktrees::WorktreeAct;
 
 /// Whether the window may close now; it may ask first and close later itself.
 type CloseGuard = std::rc::Rc<dyn Fn(&mut gpui::Window, &mut gpui::App) -> bool>;
@@ -262,6 +263,8 @@ pub struct Shell {
     settings_page: SettingsPage,
     /// The project Settings' Projects page was last pointed at, by folder.
     settings_project: Option<std::path::PathBuf>,
+    /// git's worktrees of the project that page shows, as last read.
+    worktrees_read: Option<worktrees::WorktreesRead>,
     /// The sends under way from this window's project pages.
     page_starts: onehand_core::workspace::page_starts::PageStarts,
     /// The sessions a page started off screen, waiting on their agent, with

@@ -61,14 +61,14 @@ impl Permissions {
         }
     }
 
-    /// The level a new conversation in a session a person has open starts at,
-    /// never the one left behind: its project's `default`. *Manual* in a
-    /// `worker`'s, which its lead's level bounds, and `on_host`, where the
-    /// host answers.
-    pub fn of_new_conversation(default: Self, worker: bool, on_host: bool) -> Self {
+    /// The level a new conversation in a session a person has open starts at:
+    /// `kept`, the one of the conversation it leaves, or its project's own
+    /// where it leaves none. *Manual* in a `worker`'s, which its lead's level
+    /// bounds, and `on_host`, where the host answers.
+    pub fn of_new_conversation(kept: Self, worker: bool, on_host: bool) -> Self {
         match worker || on_host {
             true => Self::Manual,
-            false => default,
+            false => kept,
         }
     }
 

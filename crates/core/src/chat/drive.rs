@@ -586,7 +586,7 @@ impl SessionDrive {
             );
         }
         match self.chat.link {
-            Link::Connected if !self.level_awaited(origin) => self.prompt_held(
+            Link::Connected if !self.setting_awaited(origin) => self.prompt_held(
                 Held {
                     text: text.to_string(),
                     staged: staged.to_vec(),
@@ -609,8 +609,13 @@ impl SessionDrive {
         }
     }
 
-    /// Whether a prompt from `origin` waits for the agent to answer the mode
+    /// Whether a prompt from `origin` waits for the agent to be set as asked:
+    /// for the picks its session starts on, and, from a tool, for the mode
     /// sent to bring it down to its level.
+    fn setting_awaited(&self, origin: Origin) -> bool {
+        self.chat.start_picks_wait() || self.level_awaited(origin)
+    }
+
     fn level_awaited(&self, origin: Origin) -> bool {
         origin == Origin::Tools
             && self.chat.looser().is_some()
@@ -740,7 +745,7 @@ impl SessionDrive {
                 }
             }
         }
-        let waits = (self.held.as_ref()).is_some_and(|held| self.level_awaited(held.origin));
+        let waits = (self.held.as_ref()).is_some_and(|held| self.setting_awaited(held.origin));
         if let Some(held) = (self.held).take_if(|_| !waits && self.chat.link != Link::Connecting) {
             match self.chat.link {
                 Link::Connected => fx.extend(self.prompt_held(held, now).1),

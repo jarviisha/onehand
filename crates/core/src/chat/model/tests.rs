@@ -3730,6 +3730,81 @@ fn start_picks_are_set_when_a_fresh_session_connects() {
     )));
 }
 
+/// What a session is set to is what a new conversation in it starts on: the
+/// picks in force, or those armed while its agent never came up.
+#[test]
+fn a_sessions_settings_are_kept_for_the_next_conversation() {
+    let (mut chat, _rx) = chat_with_tx();
+    let effort = |chat: &Chat| {
+        (chat.settings_kept().picks.into_iter())
+            .find(|(group, _)| group == "effort")
+            .map(|(_, value)| value)
+    };
+    chat.set_config_option("effort", "high");
+    chat.set_plan(true);
+    chat.set_permissions(crate::chat::Permissions::Auto);
+    assert_eq!(effort(&chat).as_deref(), Some("high"));
+    let kept = chat.settings_kept();
+    assert!(kept.plan);
+    assert_eq!(kept.permissions, crate::chat::Permissions::Auto);
+
+    // Neither is lost while the agent is not up, nor to what it comes up on;
+    // a group with no role is never one of them.
+    let armed = vec![("effort".to_string(), "high".to_string())];
+    let mut waiting = Chat::default();
+    waiting.arm_start_picks(armed.clone());
+    assert_eq!(waiting.settings_kept().picks, armed);
+    let mut resuming = Chat::default();
+    let switch = ("allow_all".to_string(), "on".to_string());
+    resuming.arm_prefs(vec![armed[0].clone(), switch.clone()]);
+    assert_eq!(resuming.settings_kept().picks, armed);
+    let (mut coming_up, _rx) = chat_with_tx();
+    let mut group = coming_up.config_options[0].clone();
+    (group.id, group.name) = (switch.0.clone(), "Allow all".into());
+    coming_up.config_options.push(group);
+    coming_up.arm_start_picks(armed);
+    assert_eq!(effort(&coming_up).as_deref(), Some("high"));
+    assert!(!coming_up
+        .settings_kept()
+        .picks
+        .iter()
+        .any(|(g, _)| *g == switch.0));
+}
+
+/// What only the picked model offers is set once its answer brings the offer,
+/// and is not said to be gone before.
+#[test]
+fn start_picks_wait_for_the_models_own_offer() {
+    let (mut chat, _rx) = chat_with_tx();
+    let mut offer = chat.config_options.clone();
+    chat.config_options.retain(|o| o.id == "model");
+    chat.arm_start_picks(vec![
+        ("effort".into(), "high".into()),
+        ("model".into(), "opus".into()),
+    ]);
+    chat.apply(AcpEvent::Connected {
+        tx: chat.tx.clone().unwrap(),
+        resumed: false,
+        forkable: false,
+    });
+    assert!(chat.start_picks_wait(), "a held prompt waits with them");
+    offer[1].current = Some("opus".into());
+    chat.apply(AcpEvent::ConfigOptions(offer));
+    chat.apply(AcpEvent::PickConfirmed {
+        group: "model".into(),
+        value: "opus".into(),
+    });
+    assert!(!chat.start_picks_wait());
+    assert!(notices(&chat).is_empty());
+    let sent: Vec<String> = std::iter::from_fn(|| recv(&mut chat).ok())
+        .filter_map(|r| match r {
+            AcpRequest::SetConfigOption { config_id, .. } => Some(config_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent, ["model", "effort"]);
+}
+
 /// A pick the agent no longer offers is not sent, and the session says so.
 #[test]
 fn a_start_pick_no_longer_offered_is_said_and_skipped() {

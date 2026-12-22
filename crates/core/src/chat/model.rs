@@ -32,7 +32,9 @@ pub use items::{
     MAX_TERM_BYTES,
 };
 pub(crate) use meta::summarize_title;
-pub use meta::{Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR};
+pub use meta::{
+    KeptSettings, Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR,
+};
 pub use permissions::Permissions;
 pub use subagent::{Standing, SubagentItem, SubagentState};
 pub use turn::{draft_blocker, CardAbout, QueuedPrompt, SubmitBlock, TurnActivity};

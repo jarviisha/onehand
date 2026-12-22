@@ -60,14 +60,14 @@ fn opened<'a>(
 #[gpui::test]
 fn adding_an_offered_checkout_records_it_and_its_row_holds_it(cx: &mut TestAppContext) {
     let (dir, shell, cx, project, main, wt) = opened("wt-add", 914_001, cx, |_, _| {});
-    let at = wt.clone();
+    let (at, root) = (wt.clone(), main.clone());
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
             let listed = onehand_core::worktree::Listed {
                 path: at,
                 branch: Some("w".into()),
             };
-            shell.worktree_act(crate::chat::pane::WorktreeAct::Add(listed), window, cx)
+            shell.worktree_act(&root, crate::shell::WorktreeAct::Add(listed), window, cx)
         })
     });
     cx.run_until_parked();
@@ -88,7 +88,7 @@ fn adding_an_offered_checkout_records_it_and_its_row_holds_it(cx: &mut TestAppCo
 
 #[gpui::test]
 fn removing_a_worktree_forgets_it_and_its_folder_goes(cx: &mut TestAppContext) {
-    let (dir, shell, cx, project, _, wt) = opened("wt-remove", 914_002, cx, |p, _| {
+    let (dir, shell, cx, project, main, wt) = opened("wt-remove", 914_002, cx, |p, _| {
         let wt = std::fs::canonicalize(p.path.parent().unwrap().join("wt")).unwrap();
         p.worktrees.push(Worktree {
             path: wt,
@@ -100,7 +100,11 @@ fn removing_a_worktree_forgets_it_and_its_folder_goes(cx: &mut TestAppContext) {
         });
     });
     let at = wt.clone();
-    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.remove_worktree_now(at, window, cx)));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.remove_worktree_now(main, at, window, cx)
+        })
+    });
     let busy = cx.update(|_, cx| Shared::global(cx).projects.removing(&wt));
     assert!(busy, "under way: a second press is not taken");
     until(cx, |cx| {
@@ -172,7 +176,7 @@ fn a_missing_worktree_folder_is_refused_in_the_form(cx: &mut TestAppContext) {
 /// under way, and the record says what is on disk.
 #[gpui::test]
 fn a_removal_whose_window_closes_still_ends(cx: &mut TestAppContext) {
-    let (dir, shell, cx, project, _, wt) = opened("wt-remove-closed", 914_005, cx, |p, _| {
+    let (dir, shell, cx, project, main, wt) = opened("wt-remove-closed", 914_005, cx, |p, _| {
         let wt = std::fs::canonicalize(p.path.parent().unwrap().join("wt")).unwrap();
         p.worktrees.push(Worktree {
             path: wt,
@@ -185,7 +189,9 @@ fn a_removal_whose_window_closes_still_ends(cx: &mut TestAppContext) {
     });
     let at = wt.clone();
     cx.update(|window, cx| {
-        shell.update(cx, |shell, cx| shell.remove_worktree_now(at, window, cx));
+        shell.update(cx, |shell, cx| {
+            shell.remove_worktree_now(main, at, window, cx)
+        });
         window.remove_window();
     });
     drop(shell);

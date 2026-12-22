@@ -1,6 +1,6 @@
 //! The Projects page: one project of the window at a time, its check
-//! command, the hosts it builds on, the commands it routes there and where
-//! its new worktrees go.
+//! command, the hosts it builds on, the commands it routes there, where its
+//! new worktrees go, the worktrees it has and its board.
 //!
 //! **Here and not on the project's page.** The page is where work on a
 //! project starts and is found again; what the project is *set to* changes
@@ -9,6 +9,7 @@
 
 mod board;
 mod routes;
+mod worktrees;
 
 use super::{about, list_row, list_rows, page_head, section};
 use crate::controls::Named as _;
@@ -23,16 +24,18 @@ use onehand_ui::{Short as _, ShortIcon as _, Tall as _};
 #[cfg(test)]
 pub(super) use routes::route_line;
 use std::path::{Path, PathBuf};
+pub(crate) use worktrees::Read as WorktreesFound;
 
 /// How many build hosts the page lists before it says how many it left out.
 pub(crate) const BUILD_HOSTS_SHOWN: usize = 20;
 
 /// The projects of `roots` this page is about, by folder and name: those
-/// whose sessions run on this machine, a worker's row left out.
+/// whose folder is on this machine, a worker's row left out. An offloaded one
+/// keeps its worktrees here, and has nothing else to set.
 pub(crate) fn offered(roots: &[ProjectRoot]) -> Vec<(PathBuf, String)> {
     roots
         .iter()
-        .filter(|root| !root.transient && root.runs_here())
+        .filter(|root| !root.transient)
         .filter_map(|root| Some((root.local_path()?.to_path_buf(), root.label.clone())))
         .collect()
 }
@@ -80,7 +83,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
                         .text_color(cx.palette().muted_foreground)
-                        .child("No project here runs on this machine"),
+                        .child("No project here is on this machine"),
                 ),
             )
             .into_any_element();
@@ -92,13 +95,19 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let routes = shell.routes_of(&root, cx);
     let check = shell.check_input(&root);
     let parent = crate::projects::worktree_parent(&root, cx);
-    page.child(section(None, None, cx).child(onehand_ui::field(
+    let page = page.child(section(None, None, cx).child(onehand_ui::field(
         "Project",
         None,
         picker(handle, &offered, &root, cx),
         cx,
-    )))
-    .child(
+    )));
+    let row = at.map(|at| &roots[at]);
+    let trees = row.and_then(|row| worktrees::worktrees_section(handle, row, cx));
+    // What the rest sets acts on a folder whose sessions run here.
+    if !row.is_some_and(ProjectRoot::runs_here) {
+        return page.children(trees).into_any_element();
+    }
+    page.child(
         section(None, None, cx)
             .children(check.map(|input| {
                 onehand_ui::field(
@@ -112,6 +121,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             .child(routes::routed_commands(handle, &root, &routes, cx))
             .child(worktree_folder(handle, &root, parent.as_deref(), cx)),
     )
+    .children(trees)
     .child(board::board_section(handle, &root, cx))
     .into_any_element()
 }
@@ -254,6 +264,13 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
     .into_any_element()
 }
 
+/// `path` as a row says it, led by `~` under the home folder.
+fn short_path(path: &Path) -> String {
+    std::env::home_dir()
+        .and_then(|home| Some(format!("~/{}", path.strip_prefix(&home).ok()?.display())))
+        .unwrap_or_else(|| path.display().to_string())
+}
+
 /// Where the project's new worktrees go, and the ways to change it.
 fn worktree_folder(
     handle: &Entity<Shell>,
@@ -262,15 +279,7 @@ fn worktree_folder(
     cx: &App,
 ) -> AnyElement {
     let place = match parent {
-        Some(parent) => match std::env::home_dir().and_then(|home| {
-            parent
-                .strip_prefix(&home)
-                .ok()
-                .map(|rest| format!("~/{}", rest.display()))
-        }) {
-            Some(short) => short,
-            None => parent.display().to_string(),
-        },
+        Some(parent) => short_path(parent),
         None => "Beside the repository".to_string(),
     };
     let (pick, clear) = (handle.clone(), handle.clone());
