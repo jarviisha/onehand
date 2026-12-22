@@ -33,7 +33,7 @@ how it holds under strain, and how it behaves while it waits, fails, refuses or 
 
 - When: a page holds several groups.
 - Then: each stands in a box, read as one object; what groups inside it (a form's fields, a
-  box's rows) takes the plain treatments.
+  box's rows) takes the plain treatments. A list may be `unboxed`.
 - Checked by: look.
 
 ### Hierarchy
@@ -506,7 +506,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: it stops at a named cap and says why in meta text, in words `onehand_core::cut` makes:
   past the cap, how many more (`Cut`: `cut_line`, `Menu::cut`, `ListBox::cut`), under the
   list, or above a history read newest last (`Cut::above`); narrowed by a search or a filter,
-  how many of how many (`shown_of`).
+  how many of how many (`shown_of`). A list may add its cap again as its end nears view.
 - Checked by: guard `cap_words_are_made_in_one_place`; test `cut_words_agree_with_their_count`;
   review for a new list's cap.
 

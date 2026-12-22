@@ -2,7 +2,7 @@
 //! the cap, titled long, in the narrowest pane and zoomed, in the box that
 //! scrolls them.
 
-use super::HOME_ROWS;
+use super::{HOME_ROWS, HOME_VIEW};
 use crate::shell::rig::strain::{
     NARROWEST, SHORT, SLACK, TO_150, WIDE, assert_inside, assert_one_height, bounds, long, same,
     selector, unbroken, width, zoom_steps,
@@ -115,23 +115,129 @@ fn a_project_page_with_no_conversations_draws_no_rows(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("Past conversations-cut").is_none());
 }
 
+/// The page lists a run of conversations and says how many are left; scrolled
+/// to its end it lists the next, until none is left.
 #[gpui::test]
-fn past_the_cap_the_page_says_how_many_more(cx: &mut TestAppContext) {
-    let (_, cx) = page(
-        "strain-home-cap",
-        913_002,
-        &titled(HOME_ROWS + 1, SHORT),
-        cx,
-    );
+fn scrolling_on_lists_every_conversation(cx: &mut TestAppContext) {
+    let n = HOME_ROWS * 6 + 1;
+    let (_, cx) = page("strain-home-cap", 913_002, &titled(n, SHORT), cx);
+    let listed = |cx: &mut VisualTestContext| {
+        (0..n)
+            .take_while(|i| cx.debug_bounds(selector(format!("home-row-{i}"))).is_some())
+            .count()
+    };
+    let at_rest = listed(cx);
     assert!(
-        cx.debug_bounds(selector(format!("home-row-{}", HOME_ROWS - 1)))
-            .is_some()
-    );
-    assert!(
-        cx.debug_bounds(selector(format!("home-row-{HOME_ROWS}")))
-            .is_none()
+        // What fills the view and one more under it, in runs.
+        at_rest <= HOME_ROWS * 2,
+        "{at_rest} listed before any scroll"
     );
     bounds(cx, "Past conversations-cut");
+    for _ in 0..n {
+        if listed(cx) == n {
+            break;
+        }
+        scroll_to_end(cx);
+    }
+    assert_eq!(listed(cx), n);
+    assert!(cx.debug_bounds("Past conversations-cut").is_none());
+}
+
+/// The conversations show ten at a time in a view of their own.
+#[gpui::test]
+fn ten_conversations_show_at_a_time(cx: &mut TestAppContext) {
+    // Every zoom between too: a row's height is a whole pixel at few of them.
+    for steps in 0..=TO_150 {
+        let mut cx = TestAppContext::single();
+        let (shell, cx) = page(
+            "strain-home-view",
+            913_004,
+            &titled(HOME_ROWS, SHORT),
+            &mut cx,
+        );
+        zoom_pane(&shell, steps, cx);
+        let view = bounds(cx, "Past conversations-view");
+        let rows = rows(HOME_VIEW + 1, cx);
+        let (last, next) = (rows[HOME_VIEW - 1].0, rows[HOME_VIEW].0);
+        assert!(same(last.bottom(), view.bottom()), "{last:?} ends {view:?}");
+        assert!(
+            next.top() >= view.bottom() - px(0.5),
+            "{next:?} under {view:?}"
+        );
+    }
+    // Ten of them fill it and scroll nowhere, with no bar over their actions.
+    for steps in 0..=TO_150 {
+        let mut cx = TestAppContext::single();
+        let (shell, cx) = page(
+            "strain-home-ten",
+            913_006,
+            &titled(HOME_VIEW, SHORT),
+            &mut cx,
+        );
+        zoom_pane(&shell, steps, cx);
+        let room = cx.update(|_, cx| {
+            let pane = shell.read(cx).chat_pane().read(cx);
+            pane.empty.as_ref().unwrap().list_scroll.max_offset().y
+        });
+        assert!(room < px(0.5), "{room:?} to scroll at step {steps}");
+    }
+    let (_, cx) = page("strain-home-few", 913_005, &titled(3, SHORT), cx);
+    let (view, last) = (bounds(cx, "Past conversations-view"), rows(3, cx)[2].0);
+    assert!(same(last.bottom(), view.bottom()), "no room held for more");
+}
+
+/// The keyboard reaches every conversation: the row it comes to is brought
+/// into view, and the next are listed as it nears the last.
+#[gpui::test]
+fn the_keyboard_reaches_every_conversation(cx: &mut TestAppContext) {
+    let n = HOME_ROWS * 2 + 5;
+    let (shell, cx) = page("strain-home-keys", 913_003, &titled(n, SHORT), cx);
+    cx.simulate_resize(size(NARROWEST, crate::shell::rig::strain::SHORT_WINDOW_H));
+    cx.run_until_parked();
+    for i in 0..n {
+        // A key first, so the keyboard is what moved the focus.
+        cx.simulate_keystrokes("tab");
+        cx.update(|window, cx| {
+            let pane = shell.read(cx).chat_pane().clone();
+            let row = pane.read(cx).empty.as_ref().unwrap().rows[i].clone();
+            row.focus(window, cx);
+        });
+        cx.run_until_parked();
+        let (row, page) = (
+            bounds(cx, selector(format!("home-row-{i}"))),
+            bounds(cx, "project-page"),
+        );
+        let view = bounds(cx, "Past conversations-view");
+        assert!(
+            row.top() >= view.top() && row.bottom() <= view.bottom() + px(0.5),
+            "row {i} out of its view: {row:?} in {view:?}"
+        );
+        assert!(
+            row.top() >= page.top() && row.bottom() <= page.bottom(),
+            "row {i} out of view: {row:?} in {page:?}"
+        );
+    }
+    // Scrolled away from by the wheel, it does not pull the list back.
+    let offset = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let pane = shell.read(cx).chat_pane().read(cx);
+            pane.empty.as_ref().unwrap().list_scroll.offset().y
+        })
+    };
+    let at = offset(cx);
+    let view = bounds(cx, "Past conversations-view");
+    cx.simulate_event(ScrollWheelEvent {
+        position: view.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(400.))),
+        modifiers: Modifiers::none(),
+        touch_phase: TouchPhase::Moved,
+    });
+    cx.run_until_parked();
+    let scrolled = offset(cx);
+    assert!(scrolled > at, "the wheel moves the list");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(offset(cx), scrolled);
 }
 
 /// The zooms and the widths the rows are drawn at.
@@ -546,9 +652,11 @@ fn the_last_row_stands_off_the_end_of_its_box(cx: &mut TestAppContext) {
 fn rows_in_a_scrolling_box_keep_a_lane_beside_its_scrollbar(cx: &mut TestAppContext) {
     let cx = overfull("strain-home-lane", 913_040, cx);
     let page = bounds(cx, "project-page");
+    let view = bounds(cx, "Past conversations-view");
     for (i, (row, _)) in rows(HOME_ROWS, cx).into_iter().enumerate() {
         assert!(
-            row.right() + onehand_ui::tokens::SCROLLBAR_W <= page.right(),
+            row.right() + onehand_ui::tokens::SCROLLBAR_W <= page.right()
+                && row.right() + onehand_ui::tokens::SCROLLBAR_W <= view.right(),
             "row {i} runs under the scrollbar: {row:?} in {page:?}"
         );
     }

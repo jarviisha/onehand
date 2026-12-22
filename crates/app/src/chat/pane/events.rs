@@ -46,20 +46,6 @@ pub enum ProjectAction {
     Remove,
 }
 
-/// What the project page's *Worktrees* asks of the window, each about a
-/// folder of the project on screen.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum WorktreeAct {
-    /// Start a session in this worktree.
-    NewSession(PathBuf),
-    /// Ask whether to remove this worktree, and remove it.
-    Remove(PathBuf),
-    /// Take in this checkout git lists as the project's.
-    Add(onehand_core::worktree::Listed),
-    /// Forget this missing worktree.
-    Forget(PathBuf),
-}
-
 /// Where a session sent from a project's page is to run.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum StartIn {
@@ -306,8 +292,6 @@ pub enum ChatPaneEvent {
     RunCheck,
     /// Show the board of project `0`.
     ShowBoard(onehand_core::project::ProjectId),
-    /// What the project page's *Worktrees* asks.
-    Worktree(WorktreeAct),
     /// `host` runs another build of the host service, with sessions
     /// mid-turn, so session `uid` there was not attached, or, with no `uid`,
     /// the project page could not list its sessions: either waits for them,

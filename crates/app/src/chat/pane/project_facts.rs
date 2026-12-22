@@ -19,8 +19,8 @@ pub struct ProjectFacts {
     /// It is its project's own folder, which has the project's name: a
     /// worktree's row is named for its folder, and renames nothing.
     pub renames: bool,
-    /// It has settings of its own, kept in Settings: a project whose sessions
-    /// run here, a worker's row aside.
+    /// It has settings of its own, kept in Settings: a project whose folder is
+    /// on this machine, a worker's row aside.
     pub settings: bool,
     /// It has a board this machine runs, so its menu offers it.
     pub board: bool,
@@ -41,7 +41,7 @@ impl ProjectFacts {
             check: local && root.check.is_some(),
             asks: false,
             renames: root.project.is_some(),
-            settings: local && !root.transient,
+            settings: root.host.is_none() && !root.transient,
             // Read from the project store by whoever has it at hand.
             board: false,
             offload: match (&root.host, &root.offload) {

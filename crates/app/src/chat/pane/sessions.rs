@@ -708,12 +708,11 @@ impl ChatPane {
                 // repository, no switch offered" is what a menu drawn in that
                 // moment can honestly say.
                 facts: ProjectFacts::default(),
-                worktrees: None,
-                worktree_sessions: Default::default(),
-                recorded: None,
-                worktrees_asked: 0,
                 on_disk: Vec::new(),
                 rows: super::project_page::home_rows(cx),
+                scroll: gpui::ScrollHandle::new(),
+                list_scroll: gpui::ScrollHandle::new(),
+                focused: Default::default(),
                 host_rows,
             }
         });

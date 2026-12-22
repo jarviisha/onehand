@@ -608,7 +608,7 @@ In the window:
   the folder. An unreadable `offload.json` reads as the host holding the code, so a copy back stops
   rather than writes.
 - **What it does not do** is what a host project does not, its Workbench aside: workflows, tasks,
-  schedules, worktrees, the check command, onehand's tools and the remote bridge reach only
+  schedules, cutting a worktree, the check command, onehand's tools and the remote bridge reach only
   projects whose sessions run here.
 - **Settling a copy back that stopped:** the page's box *Bringing the code back stopped* lists what
   changed. *Check again* checks as a turn end does: a file added and removed again, or deleted and

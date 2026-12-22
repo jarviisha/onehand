@@ -5,16 +5,17 @@ use super::{ChatPane, ChatPaneEvent, rel_time};
 use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
-use onehand_core::chat::Permissions;
+use onehand_core::chat::{Chat, KeptSettings, Permissions};
 use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
 use onehand_ui::Paint;
 use std::path::Path;
 
-/// The title and the key of the conversation `chat` is on, before it is left.
-fn left_behind(chat: &onehand_core::chat::Chat) -> (Option<String>, Option<String>) {
+/// The title and the key of the conversation `chat` is on, before it is left,
+/// and what the session is set to.
+fn left_behind(chat: &Chat) -> (Option<String>, Option<String>, KeptSettings) {
     let key = chat.conversation_key().map(str::to_string);
-    (chat.conversation_title(), key)
+    (chat.conversation_title(), key, chat.settings_kept())
 }
 
 impl ChatPane {
@@ -88,7 +89,8 @@ impl ChatPane {
     ///
     /// The picker's *Start a new conversation*, without the picker: the same
     /// refusals *Resume in this session…* has, and the name and settings of
-    /// the conversation left written on the way out.
+    /// the conversation left written on the way out. The fresh one starts on
+    /// those settings.
     ///
     /// **The live session is taken apart first.** Connecting over a live
     /// session carries its names into the replacement, which is right for a
@@ -105,13 +107,13 @@ impl ChatPane {
             return false;
         }
         session.update(cx, |session, cx| session.save_meta(cx));
-        let (label, conversation) = left_behind(session.read(cx).chat());
+        let (label, conversation, kept) = left_behind(session.read(cx).chat());
         drop(session);
         if let Some(conv) = self.conversations.get_mut(&uid) {
             conv.disconnect();
         }
         self.start(uid, None, cx);
-        self.take_project_level(uid, cx);
+        self.start_on(uid, Some(kept), cx);
         cx.emit(ChatPaneEvent::LeftConversation {
             uid,
             label,
@@ -121,9 +123,10 @@ impl ChatPane {
         true
     }
 
-    /// Set the conversation just started fresh in `uid` to the level its
-    /// project keeps, before its agent is up to be asked anything.
-    fn take_project_level(&mut self, uid: u64, cx: &mut Context<Self>) {
+    /// Set the conversation just started fresh in `uid` to `kept`, what the
+    /// one it left was set to, or to its project's level where it left none,
+    /// before its agent is up to be asked anything.
+    fn start_on(&mut self, uid: u64, kept: Option<KeptSettings>, cx: &mut Context<Self>) {
         let Some(session) = self.session_of(uid).cloned() else {
             return;
         };
@@ -131,13 +134,16 @@ impl ChatPane {
             let session = session.read(cx);
             (session.chat().root.clone(), session.on_host)
         };
-        let default = crate::projects::of(&root, cx)
-            .map(|project| project.permissions)
-            .unwrap_or_default();
+        let mut kept = kept.unwrap_or_else(|| KeptSettings {
+            permissions: crate::projects::of(&root, cx)
+                .map(|project| project.permissions)
+                .unwrap_or_default(),
+            ..KeptSettings::default()
+        });
         let worker = crate::control::lead_of(uid).is_some();
-        let level = Permissions::of_new_conversation(default, worker, on_host);
+        kept.permissions = Permissions::of_new_conversation(kept.permissions, worker, on_host);
         session.update(cx, |session, cx| {
-            session.drive(cx, |chat, _| ((), chat.set_permissions(level)))
+            session.drive(cx, |chat, _| ((), chat.start_on(kept)))
         });
     }
 
@@ -162,9 +168,10 @@ impl ChatPane {
         if !self.start(uid, None, cx) {
             return false;
         }
-        self.take_project_level(uid, cx);
         let leaves = left.is_some();
-        if let Some((label, conversation)) = left {
+        let kept = left.as_ref().map(|(_, _, kept)| kept.clone());
+        self.start_on(uid, kept, cx);
+        if let Some((label, conversation, _)) = left {
             cx.emit(ChatPaneEvent::LeftConversation {
                 uid,
                 label,

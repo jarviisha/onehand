@@ -69,6 +69,20 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
                 .into_any_element(),
         ),
         (
+            "Unboxed, two rows in view",
+            onehand_ui::list_box("Conversations")
+                .count(3)
+                .rows(["Notes", "Drafts", "Archive"].map(|name| {
+                    let key = format!("boxes-scrolled-{name}");
+                    onehand_ui::lead_row(key.clone(), &handles.of(&key, cx), name)
+                        .lead_words("2h")
+                        .into_any_element()
+                }))
+                .unboxed()
+                .scrolls(2, &handles.1)
+                .into_any_element(),
+        ),
+        (
             "Unbroken title",
             onehand_ui::list_box(unbroken())
                 .count(3)
