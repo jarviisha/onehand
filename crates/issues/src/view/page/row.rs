@@ -8,7 +8,7 @@ use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement, Rems,
-    SharedString, StatefulInteractiveElement as _, Styled, div, rems,
+    SharedString, StatefulInteractiveElement as _, Styled, div, relative, rems,
 };
 use onehand_core::issues::LabelKind;
 use onehand_core::task::work::list::Row;
@@ -41,6 +41,9 @@ const ISSUE_ROW_H: Rems = rems(2.5);
 /// The widest the note beside a title gets, so a long one leaves the title
 /// room to be read.
 const NOTE_MAX: Rems = rems(14.);
+
+/// The most of its line that note takes, where the row is narrow.
+const NOTE_SHARE: f32 = 0.36;
 
 /// The labels' column: as wide on every row, so the head names it, and no
 /// wider, so three long ones leave the title room; what runs over is cut.
@@ -272,11 +275,13 @@ pub(super) fn issue_row(
                         .map(|mark| work_mark(("issues-page-work", i), mark, muted, cx)),
                 )
                 .children(note.map(|note| {
-                    note.flex_initial()
-                        .min_w_0()
-                        .max_w(NOTE_MAX)
-                        .truncate()
-                        .text_xs()
+                    // A share of the line, so a long title gives way first and
+                    // a narrow row still leaves it most of the room.
+                    div()
+                        .h_flex()
+                        .flex_none()
+                        .max_w(relative(NOTE_SHARE))
+                        .child(note.min_w_0().max_w(NOTE_MAX).truncate().text_xs())
                 })),
         )
         .when(place.columns, |line| line.child(labels).child(project))
@@ -379,8 +384,9 @@ mod tests {
     use onehand_core::task::work::Next;
     use onehand_core::task::work::list::Item;
 
-    /// The page's first row in a box `width` rems wide, its line a long one.
+    /// The page's first row in a box `width` rems wide, its line `said`.
     struct Drawn {
+        said: &'static str,
         view: Entity<IssuesView>,
         root: std::path::PathBuf,
         width: f32,
@@ -393,7 +399,7 @@ mod tests {
                 let issue = view.issues_of(&self.root, cx).unwrap().get(1).unwrap();
                 let issue = issue.clone();
                 let mut next: Next = view.next_of(&issue, None);
-                next.said = Some("Verify failed: the command ended with code 101".into());
+                next.said = Some(self.said.into());
                 let item = Item {
                     root: &self.root,
                     key: IssueKey {
@@ -427,16 +433,36 @@ mod tests {
         let long = "a title long enough to be cut at any width the page is drawn at ".repeat(4);
         let issues = TWO_OPEN.replace("\"one\"", &format!("\"{long}\""));
         let rig = rig_on("row-strain", &issues, ByNumber::new(), None, &[], cx);
-        for width in [24., 30., 45., 55.9, 56., 80.] {
+        let mut whole = None;
+        for (said, width) in [
+            ("Verify failed: the command ended with code 101", 24.),
+            ("Verify failed: the command ended with code 101", 30.),
+            ("Verify failed: the command ended with code 101", 55.9),
+            ("Verify failed: the command ended with code 101", 56.),
+            ("Pull request #81 opened", 80.),
+            ("Pull request #81 opened", 56.),
+            ("Pull request #81 opened", 45.),
+        ] {
             let (view, root) = (rig.view.clone(), rig.project.clone());
-            let (_, cx) = cx.add_window_view(move |_, _| Drawn { view, root, width });
+            let drawn = Drawn {
+                said,
+                view,
+                root,
+                width,
+            };
+            let (_, cx) = cx.add_window_view(move |_, _| drawn);
             cx.run_until_parked();
             let title = cx.debug_bounds("issues-page-title-0").unwrap();
-            let said = cx.debug_bounds("issues-page-said-0").unwrap();
-            assert!(title.size.width >= px(8. * 16.), "{width}: {title:?}");
-            assert!(title.right() <= said.left(), "{width}");
-            assert!(said.size.width > px(16.), "{width}: {said:?}");
-            assert!(said.right() <= px(width * 16.), "{width}");
+            let note = cx.debug_bounds("issues-page-said-0").unwrap();
+            assert!(title.size.width >= px(7. * 16.), "{width}: {title:?}");
+            assert!(title.right() <= note.left(), "{width}");
+            assert!(note.size.width > px(4. * 16.), "{width}: {note:?}");
+            assert!(note.right() <= px(width * 16.), "{width}");
+            // A short line is never cut for a long title.
+            if said.starts_with("Pull") {
+                let whole = *whole.get_or_insert(note.size.width);
+                assert_eq!(note.size.width, whole, "{width}");
+            }
         }
     }
 }
