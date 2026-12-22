@@ -91,7 +91,7 @@ fn a_label_narrows_to_the_issues_carrying_it() {
 }
 
 /// The state narrows the open issues, and the line under them counts what
-/// it left of the open ones; the counts on the switch stay whole.
+/// it left of the open ones; the counts on the picker stay whole.
 #[test]
 fn a_state_narrows_the_open_issues_and_the_line_counts_it() {
     let issues = load(
@@ -132,14 +132,14 @@ fn a_jump_drops_a_state_filter_only_where_it_would_hide_the_issue() {
     assert_eq!(after_jump(None, State::Open(OpenAs::New)), None);
 }
 
-/// *New issue* drops its word under the threshold and keeps it at and past
-/// it; a tab not measured yet draws as though there were room.
+/// The filter bar drops its words under the threshold and keeps them at and
+/// past it; a tab not measured yet draws as though there were room.
 #[test]
-fn new_issue_drops_its_word_where_the_bar_is_narrow() {
-    assert!(!new_issue_worded(rems(24.)));
-    assert!(!new_issue_worded(rems(NEW_ISSUE_WORD_MIN.0 - 0.1)));
-    assert!(new_issue_worded(NEW_ISSUE_WORD_MIN));
-    assert!(new_issue_worded(rems(f32::INFINITY)));
+fn the_filter_bar_drops_its_words_where_it_is_narrow() {
+    assert!(!bar_worded(rems(24.)));
+    assert!(!bar_worded(rems(BAR_WORDS_MIN.0 - 0.1)));
+    assert!(bar_worded(BAR_WORDS_MIN));
+    assert!(bar_worded(rems(f32::INFINITY)));
 }
 
 /// A row's mark and its words follow how the work in hand stands, for

@@ -3,7 +3,7 @@
 //! rule with them; what lives here is each tab's buffer, the reads and writes
 //! carried off the UI loop, and the drawing.
 
-use crate::buffers::{Lead, StripHandlers, body, file_bar, new_buffer, standing_line, top_fade};
+use crate::buffers::{Lead, StripHandlers, body, file_bar, new_buffer, standing_line};
 
 use gpui::{
     AnyView, AnyWindowHandle, App, AppContext as _, Context, Entity, IntoElement, ParentElement,
@@ -506,7 +506,7 @@ impl Render for EditorView {
                     .relative()
                     .v_flex()
                     .child(body)
-                    .child(top_fade(cx)),
+                    .child(onehand_ui::top_fade(cx)),
             )
             .children(standing.map(|status| status_line(status, status_ink(cx).warning)))
             .children(locked.map(|why| status_line(why, cx.palette().muted_foreground)))
