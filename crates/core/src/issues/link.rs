@@ -9,7 +9,7 @@
 
 use super::drive::{Change, Opened};
 use super::hold::done_note;
-use super::{Holder, Issues, LocalIssue, PullRef, RunEnd};
+use super::{Holder, Issues, LocalIssue, RunEnd};
 use crate::chat::Chat;
 use crate::task::Task;
 use crate::workflow::{Outcome, PrOpened, Stop};
@@ -122,7 +122,7 @@ pub fn owed_by_end(
         task: task.to_string(),
         run: run.to_string(),
         ended,
-        pull: pull.map(pull_ref),
+        pull: pull.cloned(),
     }
 }
 
@@ -168,21 +168,17 @@ pub fn entered_done(number: u64, forge: Option<String>, entry: Option<(&Task, bo
         by: last.map(|(task, run)| take_for(&task.id, &run.id)),
         opened: match last {
             Some((task, run)) => match &run.pull_request {
-                Some(pull) => Opened::Named(pull_ref(pull)),
+                Some(pull) => Opened::Named(pull.clone()),
                 None if task.pull_request_unread() => Opened::Unread,
-                None if task.opened_pull_request() => Opened::Earlier,
+                None if task.opened_pull_request() => Opened::Earlier(
+                    (task.runs.iter())
+                        .filter_map(|run| run.pull_request.clone())
+                        .collect(),
+                ),
                 None => Opened::None,
             },
             None => Opened::None,
         },
-    }
-}
-
-/// The pull request a run opened, as an issue names it.
-fn pull_ref(pull: &PrOpened) -> PullRef {
-    PullRef {
-        number: pull.number,
-        url: pull.url.clone(),
     }
 }
 
@@ -269,7 +265,7 @@ pub fn owed_at_boot(issues: &Issues, kept: &[&Task], booted: u64) -> Vec<Change>
 fn recalled(issue: &LocalIssue, kept: &[&Task]) -> Option<Change> {
     kept.iter().find_map(|task| {
         let run = (task.runs.last()).filter(|run| run.outcome == Some(Outcome::Done))?;
-        let pull = run.pull_request.as_ref().map(pull_ref);
+        let pull = run.pull_request.as_ref().map(PrOpened::named);
         let said = done_note((&task.id, &run.id), pull.as_ref());
         issue.recalls(&said).then(|| Change::Recall {
             number: issue.number,

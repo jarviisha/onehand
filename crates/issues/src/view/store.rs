@@ -53,11 +53,15 @@ impl Deref for IssuesFile {
     }
 }
 
+/// The file `path`, while a view holds it.
+pub(crate) fn held_already(path: &Path, cx: &App) -> Option<Entity<IssuesFile>> {
+    cx.try_global::<Files>()?.0.get(path)?.upgrade()
+}
+
 /// The issues of the file `path`, as every view of the file last read them;
 /// none while no view holds the file.
 pub(crate) fn kept<'a>(path: &Path, cx: &'a App) -> Option<&'a onehand_core::issues::Issues> {
-    let file = cx.try_global::<Files>()?.0.get(path)?.upgrade()?;
-    file.read(cx).issues.as_ref()
+    held_already(path, cx)?.read(cx).issues.as_ref()
 }
 
 impl IssuesFile {

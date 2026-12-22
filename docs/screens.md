@@ -27,7 +27,7 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
 
 Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/attention.rs`, `crates/core/src/workspace/drive.rs`
 
-- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, nothing at zero),
+- Top to bottom: *New session*; *Tasks* (counting tasks that need attention, then *N to review*, nothing at zero),
   *Issues*, *Workflows*, *Schedules*; *Sessions* with *N need attention* (a task's card counted
   under *Tasks* alone), its search and filter menu; the list, ending on *Add project…* and *Add a
   project on a host…*.
@@ -191,7 +191,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   *Closed*, work, label, *Clear filters* (the one way to clear them). The filters never wrap. A
   filter picked while the issue shows alone shows the list.
 - Over its rows, *New issue* and *Queue several*; the rows fade out under these and the sync line.
-  The work picker (*Any work*, *Not queued*, *Waiting to start*, *At work*, *To review*, *Needs you*,
+  The work picker (*Any work*, *Not queued*, *Waiting to start*, *At work*, *Delivered*, *Needs you*,
   *Failed*) stays under *Closed*, keeping its pick, and refuses; a switch of project keeps it
   while the label goes. *Showing N of M open issues* while narrowed.
 - Esc closes the form, else goes back from the issue to the list.
@@ -207,6 +207,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
 - A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
   after the save says *Saved #N, not queued: <why>*.
+- *Link a pull request*: its number or address, those found, *Close issue when merged*, as they stand.
 - *Start a task*: *Close issue when finished* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.
 - On a host project the Workbench offers the Editor (with Files) alone; both docks say *Attaching to

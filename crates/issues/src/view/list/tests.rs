@@ -112,7 +112,7 @@ fn the_work_filter_narrows_the_open_issues_and_the_line_counts_it() {
     let narrowing = Narrowing {
         query: "",
         label: None,
-        work: Some((WorkFilter::ToReview, &reads)),
+        work: Some((WorkFilter::Delivered, &reads)),
     };
     let (rows, open, closed) = listed(&issues, &narrowing, Showing::Open);
     assert_eq!(titles(&rows), ["Fix the build"]);

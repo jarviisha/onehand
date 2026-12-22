@@ -7,7 +7,8 @@
 //! *Refresh*.
 
 use super::IssuesView;
-use gpui::{App, Context};
+use crate::IssuesEvent;
+use gpui::{App, Context, Window};
 use onehand_core::connector::PullRequest;
 use onehand_core::issues::work::{ByNumber, OnIssue};
 use onehand_core::task::work::{Held, read_pull_request_blocking};
@@ -29,11 +30,7 @@ impl IssuesView {
         number: u64,
         cx: &mut Context<Self>,
     ) -> (OnIssue, Option<PrRead>) {
-        if self
-            .pr_issue
-            .as_ref()
-            .is_none_or(|(at, n)| at != root || *n != number)
-        {
+        if !self.pr_is_of(root, number) {
             self.pr = None;
             self.pr_issue = Some((root.to_path_buf(), number));
         }
@@ -42,7 +39,12 @@ impl IssuesView {
             None => Default::default(),
         };
         let work = by_number.remove(&number).unwrap_or_default();
-        let Some(ask) = work.in_hand.as_ref().and_then(|w| w.pull_request.clone()) else {
+        // What a free issue stands on is read by its address, for every view.
+        let stands = (self.issues_of(root, cx))
+            .and_then(|issues| issues.get(number)?.stands_on_pull())
+            .is_some();
+        let ask = (work.in_hand.as_ref()).and_then(|w| w.pull_request.clone());
+        let Some(ask) = ask.filter(|_| !stands) else {
             return (work, None);
         };
         if self.pr.as_ref().is_none_or(|read| !read.stands_for(&ask)) {
@@ -60,6 +62,11 @@ impl IssuesView {
             .detach();
         }
         (work, self.pr.clone())
+    }
+
+    /// Whether issue `number` of `root` is the one last drawn in full.
+    pub(super) fn pr_is_of(&self, root: &Path, number: u64) -> bool {
+        (self.pr_issue.as_ref()).is_some_and(|(at, n)| at == root && *n == number)
     }
 
     /// The forge's answer for the pull request of `key`: kept only if that
@@ -112,8 +119,17 @@ impl IssuesView {
         work.unwrap_or_default().held(hold, &self.live)
     }
 
-    /// Read the pull request again, the next time the issue is drawn.
-    pub(super) fn refresh_pr(&mut self, cx: &mut Context<Self>) {
+    /// Read the pull request again: the one the issue stands on, at `url`,
+    /// now, any other the next time the issue is drawn.
+    pub(super) fn refresh_pr(
+        &mut self,
+        url: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(url) = url {
+            return self.tell_later(window, cx, move |_| IssuesEvent::ReadPull { url });
+        }
         self.pr = None;
         cx.notify();
     }

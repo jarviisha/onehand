@@ -113,7 +113,7 @@ impl LocalIssue {
     /// history says. What holds it is kept: its work may still run.
     pub(super) fn landed(&mut self, open: bool, from: &str, now: u64) {
         self.turn(open);
-        let did = if open { "Reopened" } else { "Closed" };
+        let did = if open { REOPENED } else { "Closed" };
         self.notes.push(Note {
             at: now,
             text: format!("{did} on {from}"),
@@ -132,6 +132,9 @@ impl LocalIssue {
     }
 }
 
+/// How a note saying the issue was opened again starts.
+pub(super) const REOPENED: &str = "Reopened";
+
 impl Issues {
     /// Issue `number` closed by a person, or with `open` opened again, and
     /// whether that changed anything. Its hold goes too, so what the work
@@ -149,7 +152,7 @@ impl Issues {
             return Ok(false);
         }
         let from = issue.hand_on(at_work)?;
-        let did = if open { "Reopened" } else { "Closed by you" };
+        let did = if open { REOPENED } else { "Closed by you" };
         let text = match from {
             None => did.to_string(),
             Some(from) => format!("{did}, handed on from {from}"),
@@ -195,6 +198,20 @@ impl Issues {
         if !issue.let_go_of(by.as_ref()) {
             return false;
         }
+        // Opened again since each time the task had it, the pull request the
+        // result names, kept from an earlier run too, is waited for no more.
+        let had = match &opened {
+            Opened::Named(pull) => std::slice::from_ref(pull),
+            Opened::Earlier(pulls) => pulls,
+            Opened::None | Opened::Unread => &[],
+        };
+        let (since, before): (Vec<_>, Vec<_>) = (had.iter())
+            .map(|pull| (pull.named(), issue.reopened_since(pull)))
+            .partition(|(_, reopened)| !reopened);
+        let outlived = |finished: &Finished| {
+            let names = |(pull, _): &(PullRef, bool)| finished.pull.as_ref() == Some(pull);
+            before.iter().any(names) && !since.iter().any(names)
+        };
         let mut changed = held || issue.accepted;
         issue.unaccept();
         // Held by work that never began, the result before it stands.
@@ -220,11 +237,11 @@ impl Issues {
         };
         // With no result to say that an earlier run's is settled, the issue is
         // neither closed over it nor made to wait for it.
-        let in_doubt = opened == Opened::Earlier && issue.finished.is_none();
+        let in_doubt = matches!(opened, Opened::Earlier(_)) && issue.finished.is_none();
         if let Some(by) = by.clone().filter(|_| owed) {
             let pull = match opened {
-                Opened::Named(pull) => Some(pull),
-                Opened::None | Opened::Unread | Opened::Earlier => None,
+                Opened::Named(pull) => Some(pull.named()),
+                Opened::None | Opened::Unread | Opened::Earlier(_) => None,
             };
             issue.finish(by, pull, false);
         }
@@ -235,6 +252,7 @@ impl Issues {
                     issue.close("Closed by the board, on entering Done".into(), now);
                     return true;
                 }
+                Some(finished) if outlived(finished) => {}
                 Some(finished) => {
                     changed |= !finished.close_on_merge;
                     finished.close_on_merge = true;

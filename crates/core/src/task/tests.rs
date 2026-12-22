@@ -134,6 +134,7 @@ fn a_done_run_says_the_pull_request_it_recorded() {
     t.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 81,
         url: String::new(),
+        at: 0,
     });
     assert_eq!(t.done_with_pull_request(), None, "not ended");
     t.runs[0].outcome = Some(Outcome::Failed("boom".into()));
@@ -670,6 +671,7 @@ fn a_task_file_from_before_part_b_reads_and_saves_unchanged() {
     run.pull_request = Some(crate::workflow::PrOpened {
         number: 7,
         url: "u".into(),
+        at: 0,
     });
     let back: Task = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
     assert_eq!(back, t);
@@ -729,6 +731,7 @@ fn a_task_knows_it_opened_a_pull_request() {
     t.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 7,
         url: "u".into(),
+        at: 0,
     });
     assert!(t.opened_pull_request());
 }

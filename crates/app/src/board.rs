@@ -686,6 +686,12 @@ fn facts(id: &ProjectId, root: Option<&Path>, cx: &App) -> Facts {
             .into_iter()
             .map(|(_, task)| task)
             .collect(),
+        at_work: crate::task::each(cx, |task, busy| {
+            (busy && board.is_some_and(|board| board.holds(task.id())))
+                .then(|| task.id().to_string())
+        })
+        .into_iter()
+        .collect(),
         first,
         window,
         ids: (0..usize::from(board::model::MOST_TEAM) + waiting)
@@ -968,7 +974,7 @@ pub(crate) fn serving(root: &Path) -> Option<&'static dyn Connector> {
 }
 
 /// The issues in `file`, and the forge serving `root` if any. Blocking.
-fn read_blocking(
+pub(crate) fn read_blocking(
     file: &Path,
     root: &Path,
 ) -> Result<(Issues, Option<&'static dyn Connector>), String> {

@@ -69,6 +69,16 @@ pub(crate) fn held(
     shared
 }
 
+/// Read `file` again where a view holds it, something having written it.
+pub(crate) fn reload(file: &Path, cx: &mut App) {
+    if let Some(shared) = store::held_already(file, cx) {
+        shared.update(cx, |shared, cx| {
+            shared.mark_stale();
+            shared.load_if_stale(cx);
+        });
+    }
+}
+
 /// An Issues view open on one project, for the tests of what writes an
 /// issues file from outside the views.
 #[cfg(feature = "test-support")]
@@ -608,18 +618,18 @@ impl IssuesView {
         number: u64,
         open: bool,
         seen: Option<onehand_core::issues::Holder>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
         let at_work = self.holder_at_work(number, cx);
-        self.change_now(
-            onehand_core::issues::drive::Change::SetOpen {
-                number,
-                open,
-                seen,
-                at_work,
-            },
-            cx,
-        );
+        let change = onehand_core::issues::drive::Change::SetOpen {
+            number,
+            open,
+            seen,
+            at_work,
+        };
+        // Closed, its entry on the board goes to Done.
+        self.change_told(change, |root| IssuesEvent::LookAtBoard { root }, window, cx);
     }
 }
 
@@ -731,7 +741,14 @@ impl IssuesView {
         let templates = state.file.read(cx).templates.clone();
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
+        let opened = !self.pr_is_of(root, issue.number());
         let (work, pr) = self.work_on(root, issue.number(), cx);
+        // Opened anew, what it stands on is read again: a turn may be
+        // minutes away.
+        if opened && let Some(pull) = issue.stands_on_pull() {
+            let url = pull.url.clone();
+            self.tell_later(window, cx, move |_| IssuesEvent::ReadPull { url });
+        }
         let next = self.next_of(&issue, Some(&work));
         let work_focus = (work.in_hand.iter().chain(&work.earlier))
             .map(|worked| {
@@ -748,9 +765,7 @@ impl IssuesView {
             page: self.page.is_some(),
             session: conversation_of(&issue),
             holder: issue.held().map(|hold| hold.by.clone()),
-            pull: (issue.finished())
-                .and_then(|finished| finished.pull.as_ref())
-                .map(|pull| pull.url.clone()),
+            finished: (issue.finished()).map(|f| (f.by.clone(), f.pull.clone())),
             next,
             templates,
             project: self

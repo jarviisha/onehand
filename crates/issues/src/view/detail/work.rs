@@ -80,13 +80,7 @@ pub(super) fn work_line(doing: &Doing, cx: &App) -> Option<AnyElement> {
             .collect::<Vec<_>>()
             .join(" · ")
     });
-    let pull_request = doing
-        .pr
-        .as_ref()
-        .and_then(|read| read.read.as_ref())
-        .and_then(|read| read.as_ref().ok())
-        .and_then(Option::as_ref)
-        .map(pull_request_said);
+    let pull_request = doing.pull_request().map(pull_request_said);
     let meta: Vec<String> = place
         .into_iter()
         .chain(pull_request)

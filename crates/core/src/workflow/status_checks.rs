@@ -140,10 +140,12 @@ mod tests {
 
     fn pr(state: PrState) -> PullRequest {
         PullRequest {
+            title: String::new(),
             url: "u/1".into(),
             number: 1,
             state,
             draft: false,
+            approved: false,
             head: String::new(),
             conflicting: false,
             checks: Vec::new(),

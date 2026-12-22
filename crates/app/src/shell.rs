@@ -41,6 +41,7 @@ mod issues_page;
 mod kept_sessions;
 mod off_screen;
 pub(crate) use off_screen::open_step_session;
+mod link_pull;
 mod offload;
 mod page_start;
 mod pages;
@@ -53,6 +54,7 @@ mod roots;
 mod sessions;
 mod settings_page;
 mod start_task;
+pub(crate) use link_pull::Linked;
 pub(crate) use settings_page::apply_appearance;
 pub(crate) use start_task::offers as start_task_offers;
 mod still_held;
@@ -322,6 +324,8 @@ pub struct Shell {
     column_draft: Option<board_columns::ColumnDraft>,
     /// The *Start task…* dialog on an issue, while it is up.
     start_task_draft: Option<start_task::StartTaskDraft>,
+    /// The *Link pull request…* dialog, while it is up.
+    link_pull_draft: Option<link_pull::LinkPullDraft>,
     /// The commands each project folder suggests routing, read once a folder.
     route_suggestions: HashMap<PathBuf, Vec<&'static str>>,
     /// The folders of this window's offloaded projects whose writers are

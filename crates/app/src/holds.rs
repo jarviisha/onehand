@@ -8,7 +8,7 @@
 
 use gpui::{App, AsyncApp};
 use onehand_core::issues::Holder;
-use onehand_core::issues::drive::Change;
+use onehand_core::issues::drive::{Applied, Change};
 use onehand_core::task::IssueRef;
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
@@ -32,8 +32,19 @@ pub(crate) async fn take_in(
     by: Holder,
     cx: &mut AsyncApp,
 ) -> Result<(), String> {
-    let (tell, told) = futures::channel::oneshot::channel();
     let change = Change::Take { number, by };
+    write_told(root, file, change, cx).await.map(|_| ())
+}
+
+/// Write `change` into the issues file `file` of the project at `root`, and
+/// wait for what it came to.
+pub(crate) async fn write_told(
+    root: &Path,
+    file: PathBuf,
+    change: Change,
+    cx: &mut AsyncApp,
+) -> Result<Applied, String> {
+    let (tell, told) = futures::channel::oneshot::channel();
     cx.update(|cx| {
         let answer = move |done, _: &mut App| {
             let _ = tell.send(done);
@@ -47,10 +58,8 @@ pub(crate) async fn take_in(
             cx,
         );
     });
-    match told.await {
-        Ok(done) => done.map(|_| ()),
-        Err(_) => Err(format!("#{number} was not taken")),
-    }
+    told.await
+        .unwrap_or_else(|_| Err("The issue was not written".into()))
 }
 
 /// Take `issue`, when there is one, for `by`, then `go` with what the take

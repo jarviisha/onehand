@@ -509,7 +509,11 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
                 pull.as_ref(),
             );
             let what = format!("Reporting to #{}", issue.number);
-            crate::holds::write(&issue, owed, &what, cx);
+            if let Some((root, file)) = crate::board::local(&issue.project, cx) {
+                // What it delivered is read once its issue names it.
+                let then = crate::pulls::look;
+                crate::holds::write_then(&root, file, owed, Some(what), then, cx);
+            }
         }
         Signal::IssueBegan { issue, task, run } => {
             let what = format!("Noting the start on #{}", issue.number);

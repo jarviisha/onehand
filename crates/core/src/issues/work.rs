@@ -3,6 +3,7 @@
 //! A project's issues are drawn by two views; both read the same answer from
 //! here, so neither decides which task is the one in hand.
 
+use super::pulls::{drive::Known, Lookup};
 use super::standing::Live;
 use super::{Hold, Holder, LocalIssue};
 use crate::board::line::Line;
@@ -48,19 +49,47 @@ pub struct OnIssue {
     /// What its row on its project's board says, while it stands in a
     /// column: told by the app, which keeps the boards.
     pub board: Option<Line>,
+    /// What is known of the pull request it delivered, once its work ended
+    /// done: told by the app, which keeps the pull requests' drive.
+    pub pull: Option<OnPull>,
+}
+
+/// What is known around the pull request of what an issue delivered.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OnPull {
+    pub known: Option<Known>,
+    pub looked: Option<Lookup>,
+    /// The forge the project is served by.
+    pub forge: Option<String>,
+    /// That forge closes the issue, not onehand.
+    pub linked: bool,
 }
 
 impl LocalIssue {
     /// What it reads as, the one answer every view and tool gives of it:
     /// `work` the work on it, `live` the conversations open, `pr` the pull
-    /// request of its work as last read, at `now`.
+    /// request of the work holding it as last read, at `now`. What it stands
+    /// on once free is `work`'s to say.
     pub fn next(&self, work: Option<&OnIssue>, live: &Live, pr: PrSeen<'_>, now: u64) -> Next {
         let none = OnIssue::default();
         let on = work.unwrap_or(&none);
+        let known = on.pull.as_ref();
         let delivered = self.finished().map(|finished| Delivered {
             pull: finished.pull.as_ref().map(|pull| pull.number),
             session: finished.by.standing(live),
+            forge: known.and_then(|on| on.forge.as_deref()),
+            closes: known
+                .is_some_and(|on| !on.linked)
+                .then_some(finished.close_on_merge),
+            still_open: known
+                .is_some_and(|on| on.linked && on.known.as_ref().is_some_and(|k| k.synced)),
+            looked: known.and_then(|on| on.looked.as_ref()),
         });
+        let stands = self.held().is_none() && delivered.is_some_and(|done| done.pull.is_some());
+        let pr = match known.filter(|_| stands) {
+            Some(on) => PrSeen::of(on.known.as_ref()),
+            None => pr,
+        };
         let mut next = next_action(
             on.in_hand.as_ref().map(|worked| &worked.work),
             Around {
@@ -190,6 +219,7 @@ pub fn of_file<'a>(
                     earlier,
                     earlier_left_out,
                     board: None,
+                    pull: None,
                 },
             )
         })
@@ -288,6 +318,7 @@ pub mod fixture {
         task.runs[0].pull_request = Some(PrOpened {
             number: 1,
             url: "https://forge/kept/1".into(),
+            at: 0,
         });
         task
     }

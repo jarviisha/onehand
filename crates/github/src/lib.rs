@@ -15,7 +15,7 @@ mod remote;
 
 use onehand_core::connector::{Check, Connector, PullRequest, RemoteIssue, SyncListing};
 use onehand_core::issues::Snapshot;
-use pulls::pull_request;
+use pulls::{FIELDS, pull_request_at, pull_requests};
 use remote::{github_remote, https_url, origin_url, ssh_resolve_blocking};
 use serde::Deserialize;
 use std::path::Path;
@@ -77,19 +77,35 @@ impl Connector for GitHub {
         let json = gh(
             root,
             &[
-                "pr",
-                "list",
-                "--head",
-                branch,
-                "--state",
-                "all",
-                "--limit",
-                "20",
-                "--json",
-                "url,number,state,isDraft,headRefOid,mergeable,statusCheckRollup,isCrossRepository",
+                "pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", FIELDS,
             ],
         )?;
-        pull_request(&json)
+        pull_requests(&json).map(|found| found.into_iter().next())
+    }
+
+    fn pull_request_at_blocking(
+        &self,
+        root: &Path,
+        at: &str,
+    ) -> Result<Option<PullRequest>, String> {
+        // After `--`, so what a person typed is never an option.
+        match gh(root, &["pr", "view", "--json", FIELDS, "--", at]) {
+            Ok(json) => pull_request_at(&json).map(Some),
+            // `gh` says one that is not there in words, as it does an issue.
+            Err(why) if why.contains("Could not resolve to a PullRequest") => Ok(None),
+            Err(why) => Err(why),
+        }
+    }
+
+    fn open_pull_requests_blocking(
+        &self,
+        root: &Path,
+        branch: &str,
+    ) -> Result<Vec<PullRequest>, String> {
+        let args = [
+            "pr", "list", "--head", branch, "--state", "open", "--limit", "20", "--json", FIELDS,
+        ];
+        gh(root, &args).and_then(|json| pull_requests(&json))
     }
 
     fn mark_ready_blocking(&self, root: &Path, number: u64) -> Result<(), String> {
@@ -620,15 +636,16 @@ mod tests {
     #[test]
     fn a_rollup_reads_as_checks_that_pass_only_on_success() {
         let json = r#"[{"url":"u","number":7,"state":"OPEN","isDraft":true,"headRefOid":"abc",
-            "mergeable":"CONFLICTING","statusCheckRollup":[
+            "mergeable":"CONFLICTING","reviewDecision":"","statusCheckRollup":[
             {"__typename":"CheckRun","name":"Build","status":"COMPLETED","conclusion":"SUCCESS",
              "detailsUrl":"https://github.com/o/r/actions/runs/1/job/42"},
             {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"CANCELLED"},
             {"__typename":"CheckRun","name":"Test","status":"IN_PROGRESS","conclusion":""},
             {"__typename":"StatusContext","context":"ci/ext","state":"PENDING","targetUrl":""},
             {"__typename":"StatusContext","context":"ci/old","state":"ERROR"}]}]"#;
-        let pr = pull_request(json).unwrap().unwrap();
+        let pr = pull_requests(json).unwrap().remove(0);
         assert_eq!((pr.number, pr.state, pr.draft), (7, PrState::Open, true));
+        assert!(!pr.approved);
         assert!(pr.conflicting);
         let states: Vec<_> = pr
             .checks
@@ -646,7 +663,34 @@ mod tests {
             ]
         );
         assert_eq!(pr.checks[3].link, None, "an empty link is no link");
-        assert_eq!(pull_request("[]").unwrap(), None);
+        assert_eq!(pull_requests("[]").unwrap(), Vec::new());
+    }
+
+    /// Found by its branch, a fork's is somebody else's; read by its address,
+    /// it is the one asked for.
+    #[test]
+    fn a_forks_pull_request_is_read_only_by_its_address() {
+        let row = |cross: bool, review: &str| {
+            format!(
+                r#"{{"url":"u","number":7,"state":"OPEN","isDraft":false,"headRefOid":"a",
+                "isCrossRepository":{cross},"reviewDecision":"{review}"}}"#
+            )
+        };
+        let listed = format!("[{},{}]", row(true, ""), row(false, "APPROVED"));
+        let found = pull_requests(&listed).unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].approved);
+        assert_eq!(
+            pull_request_at(&row(true, "REVIEW_REQUIRED"))
+                .unwrap()
+                .number,
+            7
+        );
+        assert!(
+            !pull_request_at(&row(true, "REVIEW_REQUIRED"))
+                .unwrap()
+                .approved
+        );
     }
 
     /// A create stopped at its limit may have happened; the failure says so,

@@ -177,6 +177,7 @@ fn the_pull_request_a_run_kept_is_carried() {
     task.runs[0].pull_request = Some(crate::workflow::PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     });
     let by = of_current(&[task], "t1");
     assert_eq!(
@@ -246,7 +247,7 @@ fn an_older_failure_never_speaks_over_a_sessions_result() {
     );
     assert_eq!(next.said.as_deref(), Some("Finished, no pull request"));
     assert!(!next.passes(WorkFilter::NeedsYou));
-    assert!(next.passes(WorkFilter::ToReview));
+    assert!(next.passes(WorkFilter::Delivered));
     // While that task holds it, its failure is what is said.
     let by = Holder::Task {
         task: "t1".into(),

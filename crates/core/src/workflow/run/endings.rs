@@ -93,8 +93,8 @@ impl Run {
         }
         match done {
             Ok(opened) => {
-                if opened.is_some() {
-                    self.pull_request = opened;
+                if let Some(opened) = opened {
+                    self.pull_request = Some(PrOpened { at: now, ..opened });
                 }
                 self.enter(self.step + 1, FORGE_DONE, now)
             }

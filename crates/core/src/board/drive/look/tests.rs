@@ -99,6 +99,7 @@ fn facts(running: usize) -> Facts {
         running,
         returns_waiting: Vec::new(),
         cut_off: Vec::new(),
+        at_work: Default::default(),
         first: HashMap::new(),
         window: true,
         ids: (0..8).map(|n| format!("id{n}")).collect(),
@@ -485,15 +486,30 @@ fn done_and_moved(d: &mut BoardDrive, open: &[u64], closed: &[u64]) -> Vec<Effec
     land(d, fx)
 }
 
-/// Entering Done is said once, whatever the issue's state: what it comes
-/// to is the issues file's.
+/// Closed already, its entry goes to Done and nothing is asked of the issue:
+/// opened again meanwhile, it is not closed for that move.
 #[test]
-fn an_issue_already_closed_enters_done_once() {
+fn an_issue_already_closed_goes_to_done_unsaid() {
     let mut d = started(4);
     let fx = done_and_moved(&mut d, &[], &[4]);
     let entered = said(&fx).iter().filter(|e| *e == "entered 4").count();
-    assert_eq!(entered, 1, "{:?}", said(&fx));
+    assert_eq!(entered, 0, "{:?}", said(&fx));
+    assert_eq!(d.board(&id()).unwrap().done()[0].issue, 4);
     assert!(read(&mut d, issues(&[], &[4]), facts(0)).is_empty());
+}
+
+/// Its task at work, a closed issue's entry stays in its column until that
+/// task rests.
+#[test]
+fn a_closed_issue_whose_task_works_stays_in_its_column() {
+    let mut d = started(4);
+    let mut busy = facts(0);
+    busy.at_work.insert("id0".into());
+    let _ = read(&mut d, issues(&[], &[4]), busy);
+    assert_eq!(d.board(&id()).unwrap().work().len(), 1);
+    let fx = read(&mut d, issues(&[], &[4]), facts(0));
+    let _ = land(&mut d, fx);
+    assert_eq!(d.board(&id()).unwrap().done()[0].issue, 4);
 }
 
 #[test]

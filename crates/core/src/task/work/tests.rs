@@ -136,10 +136,12 @@ fn closed() -> Around<'static> {
 
 pub(super) fn pr(state: PrState, draft: bool) -> PullRequest {
     PullRequest {
+        title: String::new(),
         url: "https://forge/pr/7".into(),
         number: 7,
         state,
         draft,
+        approved: false,
         head: "abc".into(),
         conflicting: false,
         checks: Vec::new(),
@@ -1076,6 +1078,7 @@ fn opened(branch: Option<&str>, forge: Option<&str>, did: bool) -> Task {
         t.runs[0].pull_request = Some(crate::workflow::PrOpened {
             number: 1,
             url: String::new(),
+            at: 0,
         });
     }
     t
@@ -1482,7 +1485,7 @@ fn a_free_issue_says_what_its_board_waits_for() {
 fn a_start_says_its_own_line_and_keeps_the_earlier_pull_request() {
     let delivered = Some(Delivered {
         pull: Some(7),
-        session: None,
+        ..Delivered::default()
     });
     for line in [
         Line::WaitingForTeam,
@@ -1566,6 +1569,7 @@ fn every_open_issue_is_in_one_of_the_first_four_filters() {
                 delivered: Some(Delivered {
                     pull,
                     session: standing,
+                    ..Delivered::default()
                 }),
                 ..open()
             };
@@ -1596,4 +1600,134 @@ fn every_open_issue_is_in_one_of_the_first_four_filters() {
             assert!(next.passes(WorkFilter::NeedsYou), "{next:?}");
         }
     }
+}
+
+/// What an open, free issue standing on #7 reads as, its pull request `pr`.
+fn stands_on(done: Delivered<'_>, pr: PrSeen<'_>) -> Next {
+    let around = Around {
+        delivered: Some(done),
+        pr,
+        ..open()
+    };
+    next_action(None, around)
+}
+
+#[test]
+fn a_delivered_pull_request_says_where_it_stands_on_its_forge() {
+    let done = Delivered {
+        pull: Some(7),
+        session: Some(Standing::Stopped),
+        forge: Some("Forge"),
+        closes: Some(false),
+        ..Delivered::default()
+    };
+    let read = pr(PrState::Open, false);
+    let approved = PullRequest {
+        approved: true,
+        ..read.clone()
+    };
+    let conflicting = PullRequest {
+        conflicting: true,
+        ..approved.clone()
+    };
+    let checked = |state| PullRequest {
+        approved: true,
+        number: 7,
+        ..pr_with(PrState::Open, false, &[CheckState::Passed, state])
+    };
+    let (failing, pending) = (checked(CheckState::Failed), checked(CheckState::Pending));
+    let merged = pr(PrState::Merged, false);
+    let said = |done, pr| {
+        let next = stands_on(done, pr);
+        (next.said.unwrap(), next.primary.unwrap())
+    };
+    let open_it = Act::OpenPullRequest;
+    for (seen, words, act) in [
+        (PrSeen::Unread, "Pull request #7 opened", open_it),
+        (PrSeen::Read(Some(&read)), "Review #7 on Forge", open_it),
+        (PrSeen::Read(Some(&approved)), "Merge #7 on Forge", open_it),
+        (
+            PrSeen::Read(Some(&conflicting)),
+            "Review #7 on Forge",
+            open_it,
+        ),
+        (PrSeen::Read(Some(&failing)), "Review #7 on Forge", open_it),
+        (PrSeen::Read(Some(&pending)), "Review #7 on Forge", open_it),
+        (
+            PrSeen::Stale(&read, 1_000 - 300, "offline"),
+            "Review #7 on Forge, as of 5m ago: offline",
+            Act::Refresh,
+        ),
+        (PrSeen::Read(Some(&merged)), "#7 merged", Act::CloseIssue),
+    ] {
+        assert_eq!(said(done, seen), (words.to_string(), act));
+    }
+    let linked = Delivered {
+        closes: None,
+        still_open: true,
+        ..done
+    };
+    assert_eq!(
+        said(linked, PrSeen::Read(Some(&merged))),
+        ("#7 merged, still open on Forge".into(), Act::CloseIssue)
+    );
+}
+
+#[test]
+fn whether_a_merge_closes_is_offered_only_where_it_is_onehands_to_do() {
+    let done = |closes| Delivered {
+        pull: Some(7),
+        closes,
+        ..Delivered::default()
+    };
+    let read = pr(PrState::Open, false);
+    let merged = pr(PrState::Merged, false);
+    let offers = |done, pr| {
+        let next = stands_on(done, pr);
+        [Act::LinkPull, Act::CloseWhenMerged, Act::KeepWhenMerged]
+            .map(|act| next.secondary.contains(&act))
+    };
+    let seen = PrSeen::Read(Some(&read));
+    assert_eq!(offers(done(Some(false)), seen), [true, true, false]);
+    assert_eq!(offers(done(Some(true)), seen), [true, false, true]);
+    assert_eq!(offers(done(None), seen), [true, false, false], "linked");
+    let settled = PrSeen::Read(Some(&merged));
+    assert_eq!(offers(done(Some(false)), settled), [true, false, false]);
+    let bare = Delivered {
+        closes: Some(false),
+        ..Delivered::default()
+    };
+    assert_eq!(offers(bare, PrSeen::Unread), [true, false, false]);
+    // Newer work on its way: what it stands on is not to be changed.
+    let around = Around {
+        delivered: Some(done(Some(false))),
+        held: Held::Session(Some(Standing::Working)),
+        ..open()
+    };
+    let next = next_action(None, around);
+    assert!(!next.secondary.contains(&Act::LinkPull));
+}
+
+#[test]
+fn what_a_lookup_left_is_said_until_one_is_linked() {
+    use crate::issues::pulls::Lookup;
+    let several = Lookup::Several(vec![pr(PrState::Open, false); 2]);
+    let failed = Lookup::Failed("offline".into());
+    let done = |looked, pull| Delivered {
+        pull,
+        looked: Some(looked),
+        ..Delivered::default()
+    };
+    let next = stands_on(done(&several, None), PrSeen::Unread);
+    assert_eq!(next.said.as_deref(), Some("Finished: 2 pull requests fit"));
+    assert_eq!(next.primary, Some(Act::LinkPull));
+    let next = stands_on(done(&several, Some(7)), PrSeen::Unread);
+    assert_eq!(next.said.as_deref(), Some("Pull request #7 opened"));
+    assert!(next.secondary.contains(&Act::LinkPull));
+    let next = stands_on(done(&failed, None), PrSeen::Unread);
+    let said = next.said.unwrap();
+    assert_eq!(
+        said,
+        "Finished, looking for its pull request failed: offline"
+    );
 }

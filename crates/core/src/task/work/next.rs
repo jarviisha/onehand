@@ -7,6 +7,7 @@
 use super::{Act, Around, Delivered, Held, PrSeen, Stand, Work};
 use crate::board::line::Line;
 use crate::connector::PrState;
+use crate::issues::pulls::Lookup;
 use crate::issues::standing::Standing;
 use crate::task::Group;
 use crate::workflow::Failure;
@@ -35,7 +36,7 @@ pub enum WorkFilter {
     /// Work holds it, running or at rest.
     AtWork,
     /// Free, with something delivered.
-    ToReview,
+    Delivered,
     NeedsYou,
     /// The work holding it ended unfinished, not by a person's Stop.
     Failed,
@@ -47,7 +48,7 @@ impl WorkFilter {
         WorkFilter::NotQueued,
         WorkFilter::WaitingToStart,
         WorkFilter::AtWork,
-        WorkFilter::ToReview,
+        WorkFilter::Delivered,
         WorkFilter::NeedsYou,
         WorkFilter::Failed,
     ];
@@ -57,7 +58,7 @@ impl WorkFilter {
             WorkFilter::NotQueued => "Not queued",
             WorkFilter::WaitingToStart => "Waiting to start",
             WorkFilter::AtWork => "At work",
-            WorkFilter::ToReview => "To review",
+            WorkFilter::Delivered => "Delivered",
             WorkFilter::NeedsYou => "Needs you",
             WorkFilter::Failed => "Failed",
         }
@@ -94,7 +95,7 @@ impl Next {
             WorkFilter::NotQueued
             | WorkFilter::WaitingToStart
             | WorkFilter::AtWork
-            | WorkFilter::ToReview => self.at == filter,
+            | WorkFilter::Delivered => self.at == filter,
             WorkFilter::NeedsYou => self.needs_you,
             WorkFilter::Failed => self.failed,
         }
@@ -271,7 +272,7 @@ fn by_task(work: &Work, around: Around<'_>) -> Next {
     }
     // However the run ended, its pull request merged: closing the issue, a
     // person's to do, is what comes next.
-    let merged = matches!(around.pr, PrSeen::Read(Some(pr)) if pr.state == PrState::Merged);
+    let merged = (around.pr.pull()).is_some_and(|pr| pr.state == PrState::Merged);
     if merged && !work.active() && next.primary != Some(Act::CloseIssue) {
         next.secondary.splice(0..0, next.primary.take());
         next.primary = Some(Act::CloseIssue);
@@ -292,7 +293,9 @@ fn free(work: Option<&Work>, around: Around<'_>) -> Next {
         return row(Some(line.words()), Some(Act::ShowOnBoard), &[]).at(WorkFilter::WaitingToStart);
     }
     if let Some(done) = around.delivered {
-        return delivered(work, done, around.pr).at(WorkFilter::ToReview);
+        let mut next = delivered(work, done, around.pr, around.now);
+        next.secondary.extend(on_result(done, around.pr));
+        return next.at(WorkFilter::Delivered);
     }
     match (board, work) {
         (Some(line @ Line::NotAccepted(_)), _) => {
@@ -421,9 +424,9 @@ fn by_stand(work: &Work, around: Around<'_>) -> Next {
         Stand::Done => {
             let task = Delivered {
                 pull: work.opened,
-                session: None,
+                ..Delivered::default()
             };
-            delivered(Some(work), task, around.pr)
+            delivered(Some(work), task, around.pr, around.now)
         }
     }
 }
@@ -431,7 +434,7 @@ fn by_stand(work: &Work, around: Around<'_>) -> Next {
 /// Work that ended done, a task's or a session's in the same words: where
 /// what it delivered stands, which on a forge is its pull request. `work` is
 /// the task's, when a task did it.
-fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
+fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64) -> Next {
     let back = match (done.session, work) {
         (Some(Standing::Closed), _) => Some(Act::ResumeSession),
         (
@@ -448,7 +451,7 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
         (None, None) => None,
     };
     let back = back.as_slice();
-    let on = (work.and_then(|work| work.forge.as_deref()))
+    let on = (work.and_then(|work| work.forge.as_deref()).or(done.forge))
         .map(|forge| format!(" on {forge}"))
         .unwrap_or_default();
     // One that opens none is not waited on a forge for.
@@ -460,6 +463,18 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
             Some(Act::Refresh),
             back,
         ),
+        // What was last read stands, and says when: nothing is concluded from
+        // a read that failed.
+        (PrSeen::Stale(pr, at, why), _) => {
+            let mut next = delivered(work, done, PrSeen::Read(Some(pr)), now);
+            let since = crate::rel_time(now, at);
+            next.said = next
+                .said
+                .map(|said| format!("{said}, as of {since}: {why}"));
+            next.secondary
+                .splice(0..0, next.primary.replace(Act::Refresh));
+            next
+        }
         // Its state is not claimed before it is read.
         (PrSeen::Unread, Some(number)) => row(
             Some(format!("Pull request #{number} opened")),
@@ -470,8 +485,20 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
         (PrSeen::Unread, None) if work.is_some_and(|work| work.opened_pull_request) => {
             row(Some("Pull request opened, not read yet".into()), None, back)
         }
+        (PrSeen::Unread | PrSeen::Read(None), None) if several(done).is_some() => {
+            let fit = several(done).unwrap_or_default();
+            let said = format!("Finished: {fit} pull requests fit");
+            row(Some(said), Some(Act::LinkPull), back)
+        }
         (PrSeen::Unread | PrSeen::Read(None), None) => {
-            let said = Some("Finished, no pull request".into());
+            let said = Some(match done.looked {
+                Some(Lookup::Failed(why)) => {
+                    format!("Finished, looking for its pull request failed: {why}")
+                }
+                Some(Lookup::None | Lookup::One(_) | Lookup::Several(_)) | None => {
+                    "Finished, no pull request".into()
+                }
+            });
             let branch = work.is_some_and(|work| work.forge.is_some() && work.branch.is_some());
             match (branch, done.session) {
                 (true, None) => row(said, Some(Act::OpenBranch), back),
@@ -489,11 +516,16 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
             match pr.state {
                 PrState::Open => {
                     let draft = if pr.draft { ", a draft" } else { "" };
-                    let said = format!("Review #{number}{on}{draft}");
+                    let does = if pr.mergeable() { "Merge" } else { "Review" };
+                    let said = format!("{does} #{number}{on}{draft}");
                     row(Some(said), Some(Act::OpenPullRequest), back)
                 }
                 PrState::Merged => {
-                    let said = Some(format!("#{number} merged"));
+                    let still = match done.still_open {
+                        true => format!(", still open{on}"),
+                        false => String::new(),
+                    };
+                    let said = Some(format!("#{number} merged{still}"));
                     let mut next = row(said, Some(Act::CloseIssue), back);
                     if work.is_some_and(|work| work.removal_offered(Some(pr))) {
                         next.secondary.insert(0, Act::RemoveWorktree);
@@ -508,4 +540,28 @@ fn delivered(work: Option<&Work>, done: Delivered, pr: PrSeen<'_>) -> Next {
             }
         }
     }
+}
+
+/// How many pull requests fit what `done` delivered, when that is for a person
+/// to pick from.
+fn several(done: Delivered<'_>) -> Option<usize> {
+    match done.looked.filter(|_| done.pull.is_none())? {
+        Lookup::Several(found) => Some(found.len()),
+        Lookup::None | Lookup::One(_) | Lookup::Failed(_) => None,
+    }
+}
+
+/// What a person may change of the result an issue stands on: the pull
+/// request it names and, of one not merged yet, whether its merge closes the
+/// issue, where that is onehand's to do.
+fn on_result(done: Delivered<'_>, pr: PrSeen<'_>) -> Vec<Act> {
+    let merged = pr.pull().is_some_and(|pr| pr.state == PrState::Merged);
+    let closes = done.closes.filter(|_| done.pull.is_some() && !merged);
+    let link = several(done).is_none().then_some(Act::LinkPull);
+    (link.into_iter())
+        .chain(closes.map(|on| match on {
+            true => Act::KeepWhenMerged,
+            false => Act::CloseWhenMerged,
+        }))
+        .collect()
 }

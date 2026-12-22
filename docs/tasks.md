@@ -12,28 +12,25 @@ One page answering what is running, what needs me, and what has finished.
 - **The Tasks page** opens in the agent pane from a rail row, which counts the
   tasks needing attention (nothing at zero; a card in a task's session counts here, never under
   Sessions too), and from a keymap command with no default key. It covers the window's workspace.
-- **Four groups**, in this order:
+- **Five groups**, in this order:
 
   | Group | Holds | Row actions |
   |---|---|---|
-  | *Needs attention*, waiting | a live run waiting for approval, out of time, or on a card its session parked; it keeps its place, unless a board's (which gives it up) | Extend (out of time only), Open session, Stop |
+  | *Needs attention*, waiting | a live run waiting for approval, out of time, or on a card; it keeps its place, unless a board's | Extend (out of time only), Open session, Stop |
   | *Needs attention*, ended | a run that ended exhausted, failed, timed out or interrupted; its place is free | Resume (interrupted only), Retry, Dismiss |
+  | *To review* | done, its pull request open, and its issue, if any, standing on it | Open pull request |
   | *Running* | the one run working in each place | Open session, Stop |
   | *Queued* | tasks waiting for their place, and a board's task whose Extend or Continue waits for a team place | Stop |
   | *Finished* | done, stopped by a person, taken over, dismissed | none on its row; Retry in its detail |
 
-- **Every entry in *Needs attention* stays until a person acts**: a waiting run is answered in its
-  session; an ended one is resumed, retried or dismissed. Dismiss moves it to *Finished*, keeping
-  its outcome.
+- **Every entry in *Needs attention* stays until a person acts**. Dismiss moves it to *Finished*.
 - **What a run waits on is said**: a card by what it is about (*Asks: <its first line>*, *Wants
   to: <what the permission is for>*), on its board row and its issue; on every row, a run its
   board's lowered level reaches says *Lowering to <level>…* until the agent answers the mode, and a
-  done run that opened a pull request *Pull request #N opened*, what happened, never that it is
-  open.
+  done run that opened a pull request *Pull request #N opened*.
 - **The project filter** is a picker in a filter bar above the boxes, kept while the page is left;
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
-  are in its `⋯`, shown on hover and on a right-click; under *Needs attention* they also stay drawn
-  as buttons. **Every box is capped at 50 rows** and says how many it left out.
+  are in its `⋯`, shown on hover and on a right-click; under *Needs attention* and *To review* they also stay drawn. **Every box is capped at 50 rows** and says how many it left out.
 - **The project page does not list tasks**; this page narrowed to the project does. Its head
   offers **Run check** when the project has a check command; pressed with a project on a host, no
   project, or one with no check command, it says so.
@@ -45,8 +42,8 @@ One page answering what is running, what needs me, and what has finished.
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
   over it, and *Dismiss* refuses (*It is on its board; remove it from the board first*), *Remove
   from board* letting it go. Between runs, while not queued, running or waiting, its line starts
-  *on the board at <column> · <workflow> · <what it said>* in place of *from the board*. It stands
-  in the group its last run puts it in. One in the board's Done, or off the board, is history.
+  *on the board at <column> · <workflow> · <what it said>* in place of *from the board*. One in the
+  board's Done, or off the board, is history.
 - **History is bounded:** the newest 200 finished tasks per project; the page says how many older
   ones were removed since onehand started. A task past the cap loses its file and its marks.
 
@@ -89,28 +86,32 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
 - **The result**: which work last ended done, run or session, its pull request, and whether its
   merge is to close the issue. It stands until other work begins (a session's agent named its
   conversation, a run prompted or ran a command), or a close or reopen.
-  Asking for work, refused too, or *Hand on* only stops its merge closing the issue. A merge alone closes nothing.
+  Asking for work, refused too, or *Hand on* only stops its merge closing the issue.
+- **Its pull request is read by its address** every 2 minutes (50 a turn) while a
+  window holds the project, and as the issue is opened; one merged, never again. Merged, it closes a
+  local issue whose result asks (*Close issue when merged*, in ⋯), syncs a linked one (*#N merged,
+  still open on GitHub*) and closes no other. One from before a reopen
+  closes nothing. A failed read keeps the last, *as of 5m ago*.
+- ***Finish work* looks once for a pull request**, open on a branch cut for the issue, and links a
+  single one. *Link pull request…* offers several, and takes any of the repository.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
-  needing a person, failed, stopped or closed. *Finish work* writes the result and lets
-  the hold go in one write, refused while the session works or waits (*Its session is still
-  working*), stale once other work holds the issue. Closing the session keeps the hold, said
-  in a notice with *Show issue*.
+  needing a person, failed, stopped or closed. *Finish work* writes the result and
+  frees the issue in one write, refused while the session works or waits (*Its session is still
+  working*), stale once other work holds the issue. Closing the session keeps the hold, and says so.
 - **A run's end reports to its issue**, for every task naming one: done lets it go and
   writes the result; taken over passes it to that session's conversation; any other end keeps it
-  held. Each leaves a note (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a
-  session*) with the pull request the run opened. Naming its run, one landing after a close
-  or hand-on is stale. A board task's report is written before the board's *Done* for the same
-  end; the issues file writes in the order asked. A dismissed one gives its hold back once the
-  dismissal is written. A failed write is said.
+  held. Each notes (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a
+  session*) with the pull request the run opened. One landing after a close or
+  hand-on is stale. A board task's is written before the board's *Done*. A dismissed one gives its
+  hold back once that is written.
 - **A task may finish its issue**: a person's choice when starting it, off unless chosen, never a
   board's, schedule's or tool's; Retry, Resume and a next run carry it. Ending done with
   no pull request closes the issue in the same report (*Closed: task t (run r) succeeded*); with one it
   waits for the merge. One linked to the forge its file is in step with is the forge's to close.
-- **At boot**, once tasks are read, each local project's issues file is read and
-  what an exit cut short is written in order: the report of a holding task's last run that ended
-  done or taken over, and the hold of a task no longer kept, or dismissed, or of a session's start
-  cut off before its naming, given back unless taken since the boot began. A free issue whose last
-  note is a kept task's last done end gets that result back if it has none. A second boot writes nothing.
+- **At boot**, once tasks are read, what an exit cut short is written to each local project's
+  issues in order: the report of a holding task's last run that ended done or taken over, and the
+  hold of a task gone or dismissed, or of a session's start never named, given back unless taken
+  since. A free issue whose last note is a kept task's last done end gets that result back.
 
 ### The task detail
 
@@ -125,12 +126,10 @@ It opens in place of the boxes when a row's text is pressed, read as a page at t
   always drawn, so a late arrival shifts nothing;
 - **a head**: the title, large, and a muted line: the issue the task works (the forge's reference
   where its brief closes one there, else `#N`), pressed to show it in the Workbench's Issues mode,
-  then the row's line; a project not in the window, or a number its issues file no longer keeps, is
-  said in a notification instead;
+  then the row's line; one not reachable is said in a notification;
 - **Way out**, on an ended task, and on a done one that opened a pull request, while it has
   something to say: why it ended or where its work stands, then the pull request it opened (pressed
-  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out (first for a
-  configuration failure), or *Refresh* after a read that failed. The pull request is read when the
+  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out, or *Refresh* after a read that failed. The pull request is read when the
   detail opens, and an answer is kept only while the detail still shows that task and run;
 - **Awaiting approval**, in a box with its mark and title in the warning ink: the answer (its last
   60 lines, said when cut, *Review…* opening all), *Revise…* and *Continue* each beside what it
@@ -162,9 +161,8 @@ merged, *Remove worktree…* opens a modal naming the folder and branch in the d
 when it opens and again on *Remove*. It refuses, listing every reason, while the forge cannot be
 read or says it is not merged; while the branch holds commits past the head the forge merged (or
 that head is not in this clone); while anything is uncommitted or untracked; while another branch
-is checked out; and while anything of onehand's uses the folder in any window (a project open in
-it with its sessions, terminals and unsaved Workbench files, a task working there, a shell or
-Neovim whose directory is inside it, on Linux). onehand closes nothing for the person. What goes is
+is checked out; and while anything of onehand's uses the folder in any window (an open project, a
+task, a shell or Neovim inside it, on Linux). onehand closes nothing for the person. What goes is
 the worktree's top, and the branch with `git branch -D`, the forge's merged head being the measure;
 if `-D` fails the worktree stays removed, the branch kept, and the failure said. A removal is kept
 on the task, so nothing offers it again; the marks stay until the history cap drops them. A button

@@ -28,6 +28,7 @@ mod build_host;
 mod column;
 mod host_builds;
 mod host_project;
+mod link_pull;
 mod offload;
 mod route;
 mod start_task;
@@ -45,6 +46,7 @@ pub(crate) use host_project::{
 pub(crate) use build_host::build_host;
 pub(crate) use column::column;
 pub(crate) use host_builds::host_builds;
+pub(crate) use link_pull::link_pull;
 pub(crate) use offload::offload;
 pub(crate) use route::route;
 pub(crate) use start_task::start_task;

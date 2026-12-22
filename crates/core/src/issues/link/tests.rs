@@ -115,7 +115,7 @@ fn report(ended: RunEnd, pull: Option<PullRef>) -> Change {
         task: "t1".into(),
         run: "r1".into(),
         ended,
-        pull,
+        pull: pull.map(Into::into),
     }
 }
 
@@ -162,6 +162,7 @@ fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
     let pull = PrOpened {
         number: 42,
         url: "https://forge/pull/42".into(),
+        at: 0,
     };
     assert_eq!(
         owed_by_end(3, "t1", "r1", &Outcome::Done, false, None, Some(&pull)),
@@ -269,6 +270,7 @@ fn at_boot_the_link_owes_what_a_cut_off_write_left() {
     done.runs[0].pull_request = Some(PrOpened {
         number: 7,
         url: "u".into(),
+        at: 0,
     });
     let going = kept_task("going", "r1", None);
     let mut dismissed = kept_task("dismissed", "r1", Some(Outcome::Done));
@@ -457,18 +459,23 @@ fn entering_done_names_the_last_run_of_a_task_at_rest_and_its_pull_request() {
     task.runs.last_mut().unwrap().pull_request = Some(PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     });
     let pull = PullRef {
         number: 7,
         url: "https://forge/pr/7".into(),
     };
-    assert_eq!(entered(Some(&task)), done(last, Opened::Named(pull)));
+    assert_eq!(entered(Some(&task)), done(last, Opened::Named(pull.into())));
     // An earlier run's is never named: after a reopen it is the one merged.
+    let earlier = task.runs.last().unwrap().pull_request.clone().unwrap();
     let mut later = task.runs[0].clone();
     (later.id, later.pull_request) = ("r3".into(), None);
     task.runs.push(later);
     let last = Some(take_for("t1", "r3"));
-    assert_eq!(entered(Some(&task)), done(last, Opened::Earlier));
+    assert_eq!(
+        entered(Some(&task)),
+        done(last, Opened::Earlier(vec![earlier]))
+    );
 }
 
 /// An issue closed by its merge, reopened, and worked again by a run of the
@@ -480,6 +487,7 @@ fn done_after_a_reopen_never_stands_on_the_merged_pull_request() {
     task.runs[0].pull_request = Some(PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     });
     let mut later = task.runs[0].clone();
     (later.id, later.pull_request) = ("r2".into(), None);
@@ -510,6 +518,7 @@ fn at_boot_an_issue_left_in_review_gets_its_result_back() {
     let pull = PrOpened {
         number: 81,
         url: "https://forge/pr/81".into(),
+        at: 0,
     };
     let mut task = kept_task("t1", "r1", Some(Outcome::Done));
     task.finishes = true;
@@ -534,7 +543,7 @@ fn at_boot_an_issue_left_in_review_gets_its_result_back() {
     let issue = issues.get(1).unwrap();
     let finished = issue.finished().unwrap();
     assert_eq!(finished.by, take_for("t1", "r1"));
-    assert_eq!(finished.pull, Some(pull_ref(&pull)));
+    assert_eq!(finished.pull, Some(pull.named()));
     assert!(!finished.close_on_merge, "though its task was ticked");
     assert_eq!((issue.open(), issue.notes().len()), (true, 2));
     assert!(owed_at_boot(&issues, &[&task], BOOTED).is_empty(), "once");

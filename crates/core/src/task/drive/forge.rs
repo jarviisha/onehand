@@ -326,5 +326,6 @@ fn opened(pr: PullRequest) -> PrOpened {
     PrOpened {
         number: pr.number,
         url: pr.url,
+        at: 0,
     }
 }

@@ -298,6 +298,8 @@ pub(crate) fn boot(cx: &mut App) {
             crate::board::pull_all(cx);
             // What a write cut off by the last exit still owes the issues.
             crate::holds::settle(booted, cx);
+            // What was delivered is read once the tasks say what they opened.
+            crate::pulls::look(cx);
         });
     })
     .detach();
@@ -551,6 +553,11 @@ pub(crate) fn work_on(
     }
     for (number, line) in crate::board::lines(file, kept, cx) {
         by.entry(number).or_default().board = Some(line);
+    }
+    if let Some(id) = crate::board::project_of_file(file, cx) {
+        for (number, pull) in crate::state::Shared::global(cx).pulls.on(&id, kept) {
+            by.entry(number).or_default().pull = Some(pull);
+        }
     }
     by
 }

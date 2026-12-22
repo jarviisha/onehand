@@ -1441,10 +1441,12 @@ fn at_status_checks() -> Run {
 
 fn pull_request(state: PrState, checks: &[(&str, CheckState)], conflicting: bool) -> PullRequest {
     PullRequest {
+        title: String::new(),
         url: "https://forge/pr/7".into(),
         number: 7,
         state,
         draft: true,
+        approved: false,
         head: "b".into(),
         conflicting,
         checks: checks
@@ -1469,10 +1471,11 @@ fn the_push_carries_the_commit_the_check_passed_on() {
     let opened = PrOpened {
         number: 7,
         url: "https://example.com/pull/7".into(),
+        at: 0,
     };
     // The status checks are watched on the commit that was pushed.
     assert_eq!(
-        run.forge_done(Ok(Some(opened.clone())), 0),
+        run.forge_done(Ok(Some(opened.clone())), 5),
         Action::AwaitStatusChecks {
             wait: Duration::from_secs(3600),
             pushed: Some("b".into()),
@@ -1481,8 +1484,8 @@ fn the_push_carries_the_commit_the_check_passed_on() {
     assert!(run.awaiting_status_checks());
     assert_eq!(
         run.pull_request,
-        Some(opened),
-        "the run keeps what it opened"
+        Some(PrOpened { at: 5, ..opened }),
+        "the run keeps what it opened, and when"
     );
     assert_eq!(run.status_checks_seen(Seen::Pending, 0), Action::Idle);
     assert_eq!(
@@ -1893,6 +1896,7 @@ fn a_retry_keeps_the_pull_request_its_task_opened() {
     let opened = PrOpened {
         number: 7,
         url: "https://forge/pr/7".into(),
+        at: 0,
     };
     run.pull_request = Some(opened.clone());
     run.status_checks_seen(Seen::Fail("timed out".into()), 0);

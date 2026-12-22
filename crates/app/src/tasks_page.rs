@@ -15,6 +15,7 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
+use onehand_core::issues::pulls::drive::Unsure;
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
 use std::path::{Path, PathBuf};
@@ -69,6 +70,8 @@ pub(crate) enum TasksPageEvent {
     /// Remove task `id`'s worktree and branch after its pull request merged,
     /// asking first.
     RemoveWorktree(String),
+    /// Open the pull request at this address.
+    OpenPullRequest(String),
     /// Stop task `id`, queued or running.
     StopTask(String),
     /// Give task `id`'s run, which ran out of time, its timeout again.
@@ -196,9 +199,11 @@ impl TasksPage {
         // The rows come in group order, so waiting ones lead ended ones.
         let (mut needs_attention, mut running, mut queued, mut finished) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut to_review = Vec::new();
         for row in crate::task::rows(&roots, cx) {
-            match row.group.section() {
+            match row.section() {
                 Section::NeedsAttention => needs_attention.push(row),
+                Section::ToReview => to_review.push(row),
                 Section::Running => running.push(row),
                 Section::Queued => queued.push(row),
                 Section::Finished => finished.push(row),
@@ -208,7 +213,7 @@ impl TasksPage {
         // An opened task is read per frame too; one let go meanwhile leaves
         // the cards on screen.
         let opened = page.open.as_ref().and_then(|detail| {
-            let row = [&needs_attention, &running, &queued, &finished]
+            let row = [&needs_attention, &to_review, &running, &queued, &finished]
                 .into_iter()
                 .flatten()
                 .find(|row| row.id == detail.id)?;
@@ -220,7 +225,7 @@ impl TasksPage {
         }
         // No task at all: one line for the page, not one per empty box. A
         // removed task's line keeps the boxes, Finished saying it.
-        let none = [&needs_attention, &running, &queued, &finished]
+        let none = [&needs_attention, &to_review, &running, &queued, &finished]
             .iter()
             .all(|rows| rows.is_empty())
             && removed == 0;
@@ -299,6 +304,14 @@ impl TasksPage {
             "Nothing needs you",
             cx,
         );
+        let unsure = crate::state::Shared::global(cx).pulls.unsure(&roots);
+        let to_review = card(
+            Section::ToReview.heading(),
+            "tasks-to-review",
+            to_review,
+            &nothing_to_review(unsure),
+            cx,
+        );
         let running = card(
             Section::Running.heading(),
             "tasks-running",
@@ -328,8 +341,9 @@ impl TasksPage {
         });
 
         let body = vec![
-            pair(attention, running).into_any_element(),
-            pair(queued, finished).into_any_element(),
+            pair(attention, to_review).into_any_element(),
+            pair(running, queued).into_any_element(),
+            finished.into_any_element(),
         ];
         self.tasks_frame(top, column(body, PAGE_WIDE), cx)
     }
@@ -418,9 +432,9 @@ fn task_row(
 ) -> gpui::AnyElement {
     let said = row_said(&row, page);
     let (name, i) = key;
-    // A row needing attention keeps its next action drawn: that attention is
-    // earned. Every other row shows its actions while it is pointed at.
-    let earned = row.group.section() == Section::NeedsAttention;
+    // A row needing attention, or a review, keeps its next action drawn: that
+    // attention is earned. Every other row shows its actions while it is pointed at.
+    let earned = matches!(row.section(), Section::NeedsAttention | Section::ToReview);
     let acts: Rc<[onehand_ui::RowAct]> = task_acts(&row, false)
         .into_iter()
         .map(|act| act.row_act(&row, cx).answer(earned))
@@ -444,6 +458,7 @@ pub(super) type Press = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 /// What can be done with a task from where it is listed.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum TaskAct {
+    OpenPullRequest,
     Extend,
     OpenSession,
     Stop,
@@ -455,6 +470,7 @@ pub(crate) enum TaskAct {
 impl TaskAct {
     pub(crate) fn label(self) -> &'static str {
         match self {
+            Self::OpenPullRequest => "Open pull request",
             Self::Extend => "Extend",
             Self::OpenSession => "Open session",
             Self::Stop => "Stop",
@@ -470,12 +486,13 @@ impl TaskAct {
             Self::Retry => Some("Run it again in a new run"),
             Self::Dismiss => Some("Let this task go; it is kept as history and its work stays"),
             Self::Extend => Some("Give it its timeout again and carry on in the same session"),
-            Self::OpenSession | Self::Stop => None,
+            Self::OpenPullRequest | Self::OpenSession | Self::Stop => None,
         }
     }
 
     /// What it asks of the window about the task `row`: none for *Open
-    /// session* on a task with no session.
+    /// session* on a task with no session, nor for *Open pull request* on
+    /// one with none to review.
     pub(crate) fn event(self, row: &Row) -> Option<TasksPageEvent> {
         let id = row.id.clone();
         Some(match self {
@@ -483,6 +500,7 @@ impl TaskAct {
                 let (uid, window) = row.session?;
                 TasksPageEvent::ShowSession { uid, window }
             }
+            Self::OpenPullRequest => TasksPageEvent::OpenPullRequest(row.to_review.clone()?),
             Self::Stop => TasksPageEvent::StopTask(id),
             Self::Extend => TasksPageEvent::ExtendTask(id),
             Self::Resume => TasksPageEvent::ResumeTask(id),
@@ -545,8 +563,19 @@ impl TaskAct {
     }
 }
 
+/// What *To review* says with nothing in it: that there is nothing only once
+/// every pull request was read.
+pub(crate) fn nothing_to_review(unsure: Option<Unsure>) -> String {
+    match unsure {
+        None => "Nothing to review".into(),
+        Some(Unsure::Reading) => "Reading the pull requests…".into(),
+        Some(Unsure::Unread(1)) => "1 pull request could not be read".into(),
+        Some(Unsure::Unread(many)) => format!("{many} pull requests could not be read"),
+    }
+}
+
 /// What can be done with the task `row` from here, most fitting first. A
-/// finished task offers nothing on a row, and *Retry* in its detail when
+/// finished task offers only its pull request to review on a row, and *Retry* in its detail when
 /// `retry_finished`.
 pub(crate) fn task_acts(row: &Row, retry_finished: bool) -> Vec<TaskAct> {
     let mut acts = Vec::new();
@@ -570,6 +599,10 @@ pub(crate) fn task_acts(row: &Row, retry_finished: bool) -> Vec<TaskAct> {
             acts.push(TaskAct::Dismiss);
         }
         Group::Finished => {
+            // Its detail's way out opens it already.
+            if row.to_review.is_some() && !retry_finished {
+                acts.push(TaskAct::OpenPullRequest);
+            }
             if retry_finished {
                 acts.push(TaskAct::Retry);
             }

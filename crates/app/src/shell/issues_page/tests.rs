@@ -239,7 +239,7 @@ fn an_issues_add_to_board_puts_it_in_the_backlog(cx: &mut TestAppContext) {
     assert_eq!(backlog(cx), [2], "nothing looked yet");
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
-            shell.on_issues_event(IssuesEvent::HandedOn { root: at }, window, cx)
+            shell.on_issues_event(IssuesEvent::LookAtBoard { root: at }, window, cx)
         })
     });
     for _ in 0..300 {

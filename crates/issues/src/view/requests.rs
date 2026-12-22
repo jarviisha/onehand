@@ -140,6 +140,39 @@ impl IssuesView {
         self.tell_later(window, cx, move |_| IssuesEvent::Task { id, act });
     }
 
+    /// Ask which pull request is what `by` delivered on issue `number`, those
+    /// `found` offered.
+    pub(super) fn link_pull(
+        &mut self,
+        number: u64,
+        by: onehand_core::issues::Holder,
+        found: Vec<onehand_core::connector::PullRequest>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((title, finished, closes_itself)) = (self.root.as_deref())
+            .and_then(|root| self.issues_of(root, cx))
+            .and_then(|issues| {
+                let issue = issues.get(number)?;
+                let finished = issue.finished().filter(|f| f.by == by).cloned();
+                let closes_itself = issues::closes_itself(issues, number);
+                Some((issue.title().to_string(), finished, closes_itself))
+            })
+        else {
+            return;
+        };
+        self.tell_later(window, cx, move |root| IssuesEvent::LinkPull {
+            root: root.to_path_buf(),
+            number,
+            title,
+            by,
+            closes: finished.as_ref().is_some_and(|f| f.close_on_merge),
+            current: finished.and_then(|f| f.pull),
+            found,
+            closes_itself,
+        });
+    }
+
     /// Open `path`, relative to the project on screen, in the editor.
     pub(super) fn open_path(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let path = path.to_string();

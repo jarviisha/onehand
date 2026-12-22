@@ -119,10 +119,12 @@ impl Connector for Recording {
         };
         self.note(branch, "find");
         Ok(Some(PullRequest {
+            title: String::new(),
             url: format!("https://forge.test/{branch}"),
             number: 7,
             state: PrState::Open,
             draft: true,
+            approved: false,
             head: pushed.unwrap_or_default().to_string(),
             conflicting: false,
             checks: state
