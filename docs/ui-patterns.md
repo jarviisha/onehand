@@ -456,7 +456,7 @@ large or its list overfull. Each came from a fault seen in the app.
   `tree_row`; `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)), hovered and chosen by [`T-22`](../DESIGN.md#t-22-hover-is-a-fill-a-neutral-step-from-the-surface-under-it) and [`T-23`](../DESIGN.md#t-23-the-chosen-item-stands-on-the-selected-grey). On a region's bare surface
   its fills stay off the region's edges: by `tokens::ROW_GUTTER` in a dock's tree, the list's
   padding in another dock list, the inset on a list page.
-- Unless: rows in a box are its parts, fills and hairlines running to its edge ([`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines)). The few
+- Unless: rows in a box, by [`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines). The few
   rows no builder fits (the rail's, a table's, the Plugins rows) are listed with their
   reason in the guard and draw from `row_parts`.
 - Checked by: guard `rows_are_drawn_by_their_builders`; test
@@ -494,11 +494,12 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-25 Rows in a box are parted by hairlines
 
 - When: rows stand inside a box.
-- Then: `list_box` or `ruled` (`list_rows` in a settings group) parts them by hairlines. A
-  table in a box: a hairline under every row, under a head row in meta text on the page's
-  surface, rows square at the row inset. Trailing facts reach the box's edge.
+- Then: `list_box` or `ruled` (`list_rows` in a settings group) parts them by hairlines;
+  `under_title` keeps their words on the title row's edges. A table in a box: a hairline
+  under every row, under a head row in meta text on the page's surface, rows square at the
+  row inset.
 - Unless: a list page's table keeps its rows unlined ([`K-16`](#k-16-a-list-page-takes-the-panes-whole-width)).
-- Checked by: api; look for a table.
+- Checked by: api; test `a_list_and_its_title_stand_on_one_text_axis`; look for a table.
 
 #### K-26 Every list has a named cap, and says why it is short
 

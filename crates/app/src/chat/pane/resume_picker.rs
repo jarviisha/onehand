@@ -64,10 +64,9 @@ impl ChatPane {
                     // heading above and the way out below stay where they are --
                     // a picker whose *Start a new conversation* scrolls off the
                     // bottom is a screen with no way out of it.
-                    .child(
+                    .child(onehand_ui::under_title(
                         div()
                             .id("resume-choices")
-                            .w_full()
                             .min_h_0()
                             .overflow_y_scroll()
                             .child(div().v_flex().children(
@@ -96,7 +95,7 @@ impl ChatPane {
                                     },
                                 ),
                             )),
-                    )
+                    ))
                     .children(onehand_ui::cut_line(&onehand_ui::Cut::earlier(older), cx))
                     .child(
                         crate::controls::action("resume-fresh")

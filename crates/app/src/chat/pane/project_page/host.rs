@@ -451,7 +451,7 @@ pub(super) fn host_sessions(
         Some(Ok(_)) | None => card,
     };
     let running = cx.palette().info;
-    card.child(ruled(
+    card.child(onehand_ui::under_title(ruled(
         rows.into_iter()
             .zip(&project.host_rows)
             .enumerate()
@@ -514,7 +514,7 @@ pub(super) fn host_sessions(
                     .into_any_element()
             }),
         cx,
-    ))
+    )))
     .children(onehand_ui::cut_line(&onehand_ui::Cut::more(left_out), cx))
 }
 

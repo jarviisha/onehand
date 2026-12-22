@@ -9,7 +9,7 @@ use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, end_fade,
     foot_fade, meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
-    strip_control, top_fade, waiting_line, well,
+    strip_control, top_fade, under_title, waiting_line, well,
 };
 
 /// Three plain rows, as a list box holds them.
@@ -106,14 +106,14 @@ fn list_boxes(handles: &Handles, cx: &App) -> AnyElement {
 /// alike: a box keys its title's tooltip by its words.
 pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
     let card = page_card(SHORT, Some(2), Some(more("boxes-card-more", cx)), cx)
-        .child(ruled(rows("boxes-card", handles, cx), cx));
+        .child(under_title(ruled(rows("boxes-card", handles, cx), cx)));
     let long_card = page_card(
         "y".repeat(200),
         Some(2),
         Some(more("boxes-long-card-more", cx)),
         cx,
     )
-    .child(ruled(rows("boxes-long-card", handles, cx), cx));
+    .child(under_title(ruled(rows("boxes-long-card", handles, cx), cx)));
     // Text running past its box, melting into what follows rather than cut.
     let faded = div()
         .relative()
