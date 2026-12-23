@@ -21,7 +21,8 @@ use serde::{Deserialize, Serialize};
 
 use super::client::{HostAddr, SSH_OPTS};
 use super::wire::Holder;
-use crate::git::run::{git_message, look};
+use crate::git::run::{git_message, look, LOCAL_LIMIT};
+use crate::process::output_within;
 
 /// The repository's own folder, which travels whole beside the listed files.
 const GIT_DIR: &str = ".git";
@@ -41,16 +42,15 @@ pub fn listed_blocking(folder: &Path) -> Result<Vec<PathBuf>, String> {
             folder.display()
         ));
     }
-    let out = look(folder)
-        .args([
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-        ])
-        .output()
-        .map_err(|e| format!("git: {e}"))?;
+    let mut asked = look(folder);
+    asked.args([
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    ]);
+    let out = output_within(&mut asked, LOCAL_LIMIT).map_err(|e| format!("git {e}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
@@ -613,10 +613,8 @@ fn remote(addr: &HostAddr, mirror: &Path) -> String {
 }
 
 fn git_out(folder: &Path, args: &[&str]) -> Result<String, String> {
-    let out = look(folder)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git: {e}"))?;
+    let out =
+        output_within(look(folder).args(args), LOCAL_LIMIT).map_err(|e| format!("git {e}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }

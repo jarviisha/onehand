@@ -54,6 +54,7 @@ when changing the area:
 | Words the glossary avoids stay off screen | The glossary's common words (task, job, chat, status), left to review; core's words that reach the screen through the app |
 | A drive reads no clock and touches no disk | Files not named `drive.rs`; a clock or a file reached through a helper; `host/route/drive.rs`, listed with its reason |
 | `git` is started in the listed files alone | A program name held in a variable; git inside a script sent to a host; a call split over lines |
+| A git command has a limit | Core's host modules, whose files also run `ssh` and `rsync`; a limit too long to help |
 | Core's git names no layer above it | A `use crate::{` group written over several lines; a layer reached through `super::super::super` or a type handed in |
 | No file passes 1200 code lines | A block comment counts as code |
 | The documents are a closed set within their budgets | Whether the words are needed: a document under its budget can still restate code; prose in a doc comment, a skill outside `.claude/skills/` or a file not ending `.md` |

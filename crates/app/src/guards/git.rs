@@ -68,6 +68,26 @@ fn git_is_started_in_the_listed_files_alone() {
     assert!(stale.is_empty(), "these start no `git` any more: {stale:?}");
 }
 
+/// A git nobody watches never holds its caller for good: core's git modules
+/// and the files that start `git` run every command under a limit
+/// (`output_within`), never through a plain `output()` or `status()`.
+#[test]
+fn every_git_command_has_a_limit() {
+    let offenders: Vec<String> = code_lines(&["crates/core/src", "crates/host/src"])
+        .into_iter()
+        .filter(|(path, _)| {
+            path.starts_with("crates/core/src/git/") || STARTS_GIT.iter().any(|(p, _)| p == path)
+        })
+        .filter(|(_, line)| line.contains(".output()") || line.contains(".status()"))
+        .map(|(path, line)| format!("{path}: {}", line.trim()))
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "these wait on a command with no limit:\n{}",
+        offenders.join("\n")
+    );
+}
+
 /// The modules of the crate `line` names by path: `crate::NAME`, or each of
 /// `crate::{NAME, ..}` written on one line.
 fn crate_modules(line: &str) -> Vec<String> {

@@ -227,10 +227,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **Reader threads of a removed host project's tabs, or of a closed terminal kept open by a
   background job, stay blocked** until output, exit or detach.
 - **Markdown, Neovim, Issues and Plugins are not offered on a host project.**
-- **Most host calls time out after 30 s**, so a slower git status reads as none. A clone waits
-  15 minutes, a branch mirror's merge 5.
-- **A clone past 15 minutes reads as failed while git may go on** on the host, whose next *Clone*
-  then refuses the folder as already there.
+- **A git status past 30 s reads as none**, here as on a host, where most calls end then too. A
+  clone waits 15 minutes, a branch mirror's merge 5.
 - **A lost host is re-attached by itself only while something of it is shown**; otherwise the
   rail's mark reads *Not connected* without *trying again*.
 - **A host not supported, or missing `onehand-host`, is not retried** and shows no mark.

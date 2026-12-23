@@ -17,6 +17,15 @@ pub(crate) const LOCAL_LIMIT: Duration = Duration::from_secs(30);
 /// legitimate few minutes; an hour is a network that has gone away.
 pub(crate) const FETCH_LIMIT: Duration = Duration::from_secs(300);
 
+/// How long the code of a whole project may take to go to a host or come
+/// back: its history over a slow link is a legitimate many minutes, and one
+/// stopped short would start over and never arrive.
+pub(crate) const COPY_LIMIT: Duration = Duration::from_secs(60 * 60);
+
+/// How long a clone may take: a big repository over a slow link takes
+/// minutes, and one stuck asking for credentials must still end.
+pub const CLONE_LIMIT: Duration = Duration::from_secs(15 * 60);
+
 /// `git -C <dir>` for what only reads: it never asks a person for anything,
 /// and it takes no lock it can do without, so any number may run at once,
 /// beside an agent's own git.
@@ -52,9 +61,10 @@ pub(crate) fn read_blocking(dir: &Path, args: &[&str]) -> Result<String, String>
 /// has already been and gone, and the line is being shown in a place that is
 /// already saying something failed. `hint:` lines are dropped whole — they
 /// advise a shell user about their next command, which is not what the reader
-/// of a dialog has in front of them.
+/// of a dialog has in front of them. The sign-in an address carries is left
+/// out, as [`without_sign_in`] says.
 pub fn git_message(stderr: &[u8]) -> String {
-    let text = String::from_utf8_lossy(stderr);
+    let text = without_sign_in(&String::from_utf8_lossy(stderr));
     let out = text
         .lines()
         .map(str::trim)
@@ -74,6 +84,27 @@ pub fn git_message(stderr: &[u8]) -> String {
     }
 }
 
+/// `text` with the user part taken out of each web address in it: a token is
+/// kept there by some, and git's words are shown, logged and kept. An ssh
+/// address names a user there and no secret, so it stays as it is.
+pub(crate) fn without_sign_in(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let (before, after) = rest.split_at(at + 3);
+        out.push_str(before);
+        let web = before.ends_with("https://") || before.ends_with("http://");
+        let host = after
+            .find(|c: char| c.is_whitespace() || "/?#'\"".contains(c))
+            .unwrap_or(after.len());
+        rest = match after[..host].rfind('@') {
+            Some(user) if web => &after[user + 1..],
+            _ => after,
+        };
+    }
+    out + rest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +122,49 @@ mod tests {
         for cmd in [look(dir), act(dir)] {
             assert_eq!(set(cmd, "GIT_TERMINAL_PROMPT").as_deref(), Some("0"));
         }
+    }
+
+    #[test]
+    fn the_sign_in_in_an_address_is_never_said() {
+        assert_eq!(
+            git_message(
+                b"fatal: unable to access 'https://me:s3cret@forge.com/a/b.git/': no route"
+            ),
+            "unable to access 'https://forge.com/a/b.git/': no route"
+        );
+        assert_eq!(
+            without_sign_in("http://tok@a.b https://x:p@ss@c.d/e@f then g@h"),
+            "http://a.b https://c.d/e@f then g@h"
+        );
+        for kept in ["ssh://git@a.b/c", "git@a.b:c", "https://a.b/c@d", "://", ""] {
+            assert_eq!(without_sign_in(kept), kept);
+        }
+    }
+
+    /// A git stopped at its limit takes its lock with it: one left behind
+    /// would refuse every later command in the checkout.
+    #[cfg(unix)]
+    #[test]
+    fn a_git_stopped_at_its_limit_leaves_no_index_lock() {
+        use crate::project::testing::{git, repo_with_worktree};
+        use std::os::unix::fs::PermissionsExt as _;
+        let (main, _) = repo_with_worktree("stopped-git");
+        let (hook, began) = (main.join(".git/hooks/pre-commit"), main.join("began"));
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        let script = format!("#!/bin/sh\ntouch '{}'\nsleep 30\n", began.display());
+        std::fs::write(&hook, script).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(main.join("sub/a.txt"), "changed").unwrap();
+        let out = output_within(
+            act(&main).args(["commit", "-qam", "two"]),
+            Duration::from_secs(2),
+        );
+        assert!(matches!(out, Err(crate::process::Failure::TimedOut(_))));
+        assert!(began.exists(), "the commit was under way");
+        assert!(!main.join(".git/index.lock").exists());
+        std::fs::remove_file(&hook).unwrap();
+        git(&main, &["commit", "-qam", "two"]);
+        let _ = std::fs::remove_dir_all(main.parent().unwrap());
     }
 
     #[test]
