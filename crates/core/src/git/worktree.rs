@@ -127,19 +127,20 @@ pub fn add_blocking(root: &Path, branch: &str, dir: &Path) -> Result<PathBuf, St
 
 /// Cut a worktree for a run under `top`: on `wanted`, or the first name after
 /// it that is free here and `taken` does not say is taken elsewhere, in the
-/// directory such a branch gets, branched off `start`. The branch made and the
+/// directory such a branch gets, branched off the commit `start`. The branch made and the
 /// directory git made. Blocking.
 ///
 /// `parent` is the project's worktree folder, none for beside the
 /// repository.
 ///
-/// The one way every run gets its worktree, cut off `HEAD`: a branch left by
+/// The one way every run gets its worktree: a branch left by
 /// an earlier run is never reused, and the directory is always where the
 /// rest of onehand looks for it.
 pub(crate) fn cut_blocking(
     top: &Path,
     wanted: &str,
     parent: Option<&Path>,
+    start: &str,
 ) -> Result<(String, PathBuf), String> {
     // git makes a folder it is given that is not there, so a project's
     // worktree folder since gone is refused rather than made again.
@@ -148,7 +149,7 @@ pub(crate) fn cut_blocking(
     }
     let branch = free_branch_blocking(top, wanted, parent)?;
     let dir = dir_for(parent, top, &branch);
-    let made = branch_off_blocking(top, &branch, &dir, "HEAD")?;
+    let made = branch_off_blocking(top, &branch, &dir, start)?;
     Ok((branch, made))
 }
 
@@ -194,7 +195,8 @@ fn worktree_add(root: &Path, dir: &Path, args: &[&std::ffi::OsStr]) -> Result<Pa
 /// whose pull request would otherwise carry every commit of the branch the
 /// user happened to be on. Always `-b`: a name that already
 /// exists is git's refusal, since reusing it would start from someone else's
-/// work.
+/// work. `start` is a commit rather than a remote's branch by name, which
+/// git would have the new branch track.
 pub(crate) fn branch_off_blocking(
     root: &Path,
     branch: &str,
@@ -499,11 +501,11 @@ mod tests {
         let (main, _) = crate::project::testing::repo_with_worktree("cut-parent");
         let trees = main.parent().unwrap().join("trees");
         assert_eq!(
-            cut_blocking(&main, "onehand/y", Some(&trees)),
+            cut_blocking(&main, "onehand/y", Some(&trees), "HEAD"),
             Err(format!("{} is not there any more", trees.display()))
         );
         std::fs::create_dir_all(&trees).unwrap();
-        let (branch, made) = cut_blocking(&main, "onehand/y", Some(&trees)).unwrap();
+        let (branch, made) = cut_blocking(&main, "onehand/y", Some(&trees), "HEAD").unwrap();
         assert_eq!(branch, "onehand/y");
         assert_eq!(
             std::fs::canonicalize(&made).unwrap(),
@@ -537,11 +539,11 @@ mod tests {
         git(&repo, &["add", "a.txt"]);
         git(&repo, &["commit", "-qm", "one"]);
 
-        let (first, made) = cut_blocking(&repo, "onehand/x", None).unwrap();
+        let (first, made) = cut_blocking(&repo, "onehand/x", None, "HEAD").unwrap();
         assert_eq!(first, "onehand/x");
         assert!(made.is_dir());
         // The name is now a branch here, so the next cut steps past it.
-        let (second, again) = cut_blocking(&repo, "onehand/x", None).unwrap();
+        let (second, again) = cut_blocking(&repo, "onehand/x", None, "HEAD").unwrap();
         assert_eq!(second, "onehand/x-2");
         assert_ne!(made, again);
         for dir in [made, again] {

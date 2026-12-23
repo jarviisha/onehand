@@ -21,6 +21,7 @@ fn setup(dir: &str) -> Setup {
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     }
 }
 
@@ -1162,6 +1163,11 @@ fn a_start_off_screen_on_a_worktree_is_cut_first() {
         dir: "/w".into(),
         branch: "onehand/tidy".into(),
         forge: None,
+        start: crate::base::Point {
+            name: "origin/main".into(),
+            commit: "abc".into(),
+            into: Some("main".into()),
+        },
     })));
     let names: Vec<_> = fx.iter().map(name).collect();
     assert_eq!(names, ["Keep"], "{fx:?}");
@@ -1304,6 +1310,7 @@ fn a_tasks_worktree_removed_is_forgotten_by_its_project() {
         branch: "b".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Run,
         offload: None,
         build_pin: None,

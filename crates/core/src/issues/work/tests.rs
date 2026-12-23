@@ -37,6 +37,7 @@ fn task_on(project: ProjectId, number: u64, id: &str, at: u64) -> Task {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         },
     );
     task.issue = Some(IssueRef { project, number });

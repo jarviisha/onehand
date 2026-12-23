@@ -91,6 +91,53 @@ pub fn head_blocking(dir: &Path) -> Result<String, String> {
     read_blocking(dir, &["rev-parse", "HEAD"])
 }
 
+/// The branches the repository at `root` keeps of its remotes, each with its
+/// remote, the latest commit first; its own branches, with none, when it
+/// keeps no remote's. Blocking.
+pub fn branches_blocking(root: &Path) -> Result<Vec<(Option<String>, String)>, String> {
+    let list = |under: &str| {
+        // A ref standing for another, as `origin/HEAD`, says which.
+        let format = "--format=%(symref)%09%(refname)";
+        let sort = "--sort=-committerdate";
+        read_blocking(root, &["for-each-ref", sort, format, under])
+    };
+    let remotes = read_blocking(root, &["remote"])?;
+    let of_remotes: Vec<_> = (list("refs/remotes")?.lines())
+        // The first line lost its leading tab to the trim.
+        .map(|line| line.strip_prefix('\t').unwrap_or(line))
+        .filter(|line| !line.contains('\t'))
+        .filter_map(|line| {
+            let name = line.strip_prefix("refs/remotes/")?;
+            // A remote's name may hold a `/` of its own.
+            (remotes.lines())
+                .filter_map(|remote| Some((remote, name.strip_prefix(remote)?.strip_prefix('/')?)))
+                .max_by_key(|(remote, _)| remote.len())
+                .map(|(remote, branch)| (Some(remote.to_string()), branch.to_string()))
+        })
+        .collect();
+    if !of_remotes.is_empty() {
+        return Ok(of_remotes);
+    }
+    Ok((list("refs/heads")?.lines())
+        .filter_map(|line| line.trim_start().strip_prefix("refs/heads/"))
+        .map(|branch| (None, branch.to_string()))
+        .collect())
+}
+
+/// The commit `name` stands for at `root`, and how it reads to a person: its
+/// short name and how long ago it was made. Blocking.
+pub(crate) fn commit_blocking(root: &Path, name: &str) -> Result<(String, String), String> {
+    let commit = format!("{name}^{{commit}}");
+    let said = "--format=%H%x09%h, %cr";
+    let said = read_blocking(
+        root,
+        &["log", "-1", "--no-show-signature", said, &commit, "--"],
+    )?;
+    said.split_once('\t')
+        .map(|(commit, said)| (commit.to_string(), said.to_string()))
+        .ok_or_else(|| format!("git named no commit for {name}"))
+}
+
 /// How many commits the checkout at `dir` has that `base` does not — what a run
 /// with no pull request to open left behind.
 pub fn commits_since_blocking(dir: &Path, base: &str) -> Result<u64, String> {

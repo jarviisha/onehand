@@ -16,6 +16,7 @@
 
 use crate::issues::Snapshot;
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
 pub mod accounts;
 
@@ -157,11 +158,20 @@ pub trait Connector: Send + Sync + 'static {
         crate::git::remote::push_blocking(root, commit, branch)
     }
 
-    /// Open a draft pull request from `branch` into the default branch.
+    /// Bring `branch` of `origin` to its remote-tracking branch here, until
+    /// `cancel` is set. Plain `git fetch` unless a connector knows another
+    /// way in.
+    fn fetch_blocking(&self, root: &Path, branch: &str, cancel: &AtomicBool) -> Result<(), String> {
+        crate::git::remote::fetch_blocking(root, "origin", branch, cancel)
+    }
+
+    /// Open a draft pull request from `branch` into the branch `into`, or
+    /// into the default one with none.
     fn open_pull_request_blocking(
         &self,
         root: &Path,
         branch: &str,
+        into: Option<&str>,
         title: &str,
         body: &str,
     ) -> Result<(), String>;
@@ -364,6 +374,7 @@ pub mod fake {
             &self,
             _: &Path,
             _: &str,
+            _: Option<&str>,
             _: &str,
             _: &str,
         ) -> Result<(), String> {
@@ -474,6 +485,7 @@ pub(crate) mod memory {
             &self,
             _: &Path,
             _: &str,
+            _: Option<&str>,
             _: &str,
             _: &str,
         ) -> Result<(), String> {

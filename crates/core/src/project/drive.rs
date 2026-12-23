@@ -38,6 +38,7 @@ pub enum Thing {
     BuildsOn,
     Worktrees,
     WorktreeParent,
+    Base,
     /// The offload of one folder of the project, by its path here.
     Offload(PathBuf),
     /// Whether the pick's host left the project's build hosts.
@@ -57,6 +58,7 @@ pub enum Value {
     BuildsOn(Option<HostName>),
     Worktrees(Vec<Worktree>),
     WorktreeParent(Option<PathBuf>),
+    Base(Option<crate::base::Base>),
     Offload {
         folder: PathBuf,
         on: Option<Offloaded>,
@@ -207,6 +209,7 @@ impl ProjectsDrive {
                     branch,
                     issue: None,
                     from: None,
+                    start: None,
                     made_by: made,
                     offload: None,
                     build_pin: None,
@@ -365,6 +368,7 @@ impl ProjectsDrive {
             path: listed.path,
             issue: None,
             from: None,
+            start: None,
             made_by: crate::project::MadeBy::Added,
             offload: None,
             build_pin: None,
@@ -422,6 +426,26 @@ impl ProjectsDrive {
             Thing::WorktreeParent,
             Value::WorktreeParent(before),
             Value::WorktreeParent(parent),
+            false,
+        )
+    }
+
+    /// Start project `id`'s new work from `base`, or from the remote's
+    /// default branch with none, written now; unchanged changes nothing.
+    #[must_use = "its effects are to be carried"]
+    pub fn set_base(&mut self, id: &ProjectId, base: Option<crate::base::Base>) -> Vec<Effect> {
+        let Some(project) = self.projects.get_mut(id) else {
+            return Vec::new();
+        };
+        if project.base == base {
+            return Vec::new();
+        }
+        let before = std::mem::replace(&mut project.base, base.clone());
+        self.change(
+            id,
+            Thing::Base,
+            Value::Base(before),
+            Value::Base(base),
             false,
         )
     }
@@ -816,6 +840,11 @@ impl ProjectsDrive {
             Value::WorktreeParent(parent) => {
                 if let Some(project) = self.projects.get_mut(id) {
                     project.worktree_parent = parent;
+                }
+            }
+            Value::Base(base) => {
+                if let Some(project) = self.projects.get_mut(id) {
+                    project.base = base;
                 }
             }
             Value::Worktrees(mut worktrees) => {

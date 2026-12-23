@@ -17,6 +17,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A run takes its steps in a straight line.** No branching on a step's answer, no step that
   runs only sometimes, no two steps at once; the only ways back are a command's failure and a
   revision.
+- **A default branch renamed on `origin` is not noticed** while the repository keeps the old name:
+  pick the new one as *Base branch*.
 - **No cap on concurrency across every task.** A task waits only for its place.
 - **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.

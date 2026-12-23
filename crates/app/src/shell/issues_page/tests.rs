@@ -113,6 +113,7 @@ fn hold_two(root: &std::path::Path, window: gpui::AnyWindowHandle, cx: &mut gpui
                 plan: None,
                 mode: None,
                 forge: None,
+                into: None,
             },
         );
         crate::task::hold_place(task, window, cx);

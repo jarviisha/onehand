@@ -17,6 +17,7 @@ use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, ClickEvent, Entity, IntoElement, ParentElement, Styled, Window, div};
+use onehand_core::base::{Choices, StartFrom};
 use onehand_core::workspace::{BuildHost, ProjectRoot};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -119,6 +120,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             }))
             .child(build_hosts(handle, &root, &builds, cx))
             .child(routes::routed_commands(handle, &root, &routes, cx))
+            .children(base_branch(shell, &root, cx))
             .child(worktree_folder(handle, &root, parent.as_deref(), cx)),
     )
     .children(trees)
@@ -269,6 +271,40 @@ fn short_path(path: &Path) -> String {
     std::env::home_dir()
         .and_then(|home| Some(format!("~/{}", path.strip_prefix(&home).ok()?.display())))
         .unwrap_or_else(|| path.display().to_string())
+}
+
+/// The branch the project's new work starts from; nothing on a folder git
+/// says is in no repository.
+fn base_branch(shell: &Shell, root: &Path, cx: &App) -> Option<AnyElement> {
+    if shell.worktrees_read(root).is_some_and(Result::is_err) {
+        return None;
+    }
+    let choices = (shell.bases_read(root).cloned()).unwrap_or_else(Choices::unread);
+    let of = root.to_path_buf();
+    let picker = crate::base_picker::base_picker(
+        "settings-base",
+        &choices,
+        &StartFrom::Default,
+        &crate::projects::start_from(root, cx),
+        false,
+        cx,
+        move |from, _, cx| {
+            let base = match from {
+                StartFrom::Branch(base) => Some(base.clone()),
+                StartFrom::Default | StartFrom::Current | StartFrom::Kept(_) => None,
+            };
+            crate::projects::set_base(&of, base, cx);
+        },
+    );
+    Some(
+        onehand_ui::field(
+            "Base branch",
+            about("Where a workflow's new branch starts, fetched first"),
+            div().h_flex().child(picker),
+            cx,
+        )
+        .into_any_element(),
+    )
 }
 
 /// Where the project's new worktrees go, and the ways to change it.

@@ -84,6 +84,10 @@ pub struct Setup {
     /// branch being the result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forge: Option<String>,
+    /// The branch its pull request goes into: the one it was cut from, or
+    /// the forge's default when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub into: Option<String>,
 }
 
 impl Setup {

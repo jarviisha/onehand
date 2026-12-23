@@ -377,6 +377,7 @@ fn worktree(path: &Path, branch: &str, issue: Option<u64>) -> Worktree {
         branch: branch.into(),
         issue,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: None,

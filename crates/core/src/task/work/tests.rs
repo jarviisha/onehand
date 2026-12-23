@@ -83,6 +83,7 @@ pub(super) fn task(id: &str, template: Template, forge: Option<&str>) -> Task {
             plan: None,
             mode: None,
             forge: forge.map(str::to_string),
+            into: None,
         },
     )
 }
@@ -1104,6 +1105,7 @@ fn task_on_branch(branch: Option<&str>, forge: Option<&str>) -> Task {
             plan: None,
             mode: None,
             forge: forge.map(Into::into),
+            into: None,
         },
     );
     t.id = "t1".into();

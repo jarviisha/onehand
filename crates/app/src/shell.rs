@@ -67,8 +67,8 @@ mod worktrees;
 pub use crate::instance::hold_or_forward;
 pub use boot::{boot, open_or_focus, seed_workspace};
 pub use drafts::{BranchDraft, Draft, WorktreeDraft};
-pub use workflows::WorkflowLauncher;
 pub(crate) use workflows::{Asked, brief, first_agent};
+pub use workflows::{Starting, WorkflowLauncher};
 pub(crate) use worktrees::WorktreeAct;
 
 /// Whether the window may close now; it may ask first and close later itself.

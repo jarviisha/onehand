@@ -417,7 +417,15 @@ Code: `crates/app/src/shell/workflows.rs`, `crates/app/src/workflows_page.rs`, `
 
 The composer's `+` menu and the keymap's `run_workflow` (no default key) open the launcher on the
 project on screen. A checkout workflow starts a session there; a worktree workflow first cuts
-`workflow/<title>` (or the first free `-N`) off `HEAD` beside the project and adds it as a project.
+`workflow/<title>` (or the first free `-N`) and adds it to the project.
+
+**A new branch starts from the project's base branch** (`crates/core/src/base.rs`): *From* in the
+launcher, else *Base branch* in Settings ▸ Projects, else the default branch of `origin`; none is a
+refusal, and `HEAD` is only ever picked (*Current branch*). It is fetched first, and *Cancel* calls
+that off. One that cannot be fetched is said, with *Start from the last copy* in the launcher; off
+screen (a board, a schedule, a tool) the start is refused. The worktree records the branch and the
+commit it started at, and the run's pull request goes into that branch when it is `origin`'s.
+
 A command step naming no command needs the project's check command, set on the project's page
 beside *Run check* and kept in the workspace file.
 
@@ -478,7 +486,7 @@ Retry are judged by the run's own setup, a *Retry with current settings* as a ne
 | Step settings | an agent step's mode, `model` or option id is not in the agent's offer as learned (eight at most, then how many more), e.g. *Step 3 (Implement): the agent offers no `opus` for `model` (it offers: strong, cheap).* | another option's value not in it: not known yet under the model the step runs on, checked when the step starts; nothing of the offer known yet, once for the whole workflow, with *Check the agent* (not said when the mode's own *not known yet* is) |
 | Check command | the workflow runs the project's check command and the project has none | the workflow runs no command: nothing verifies the work |
 | Place | a worktree workflow on a folder outside git | for a new checkout run, a person's own prompted session in the same checkout, by name (*Your session “…” works in this checkout too …*); the place taken by another task, naming it (a Retry of a checkout task too) |
-| Base | | that the branch is cut off `HEAD` |
+| Base | no base branch is set or picked and there is no `origin` | |
 | Forge | `gh` missing or signed out, as last seen, and the workflow has forge steps (*GitHub cannot be used: `gh` is not signed in …*, *Changed in Settings ▸ Connections.*) | forge steps and no forge serving the project: *No forge serves the project: the forge steps pass at once, and the branch is the result.* |
 | Limits | | the timeout and misses allowed, from the snapshot that will run (*Limits: 45m of work, …; 3 failed turns …*) |
 
@@ -565,7 +573,8 @@ Use a scratch repository with one commit, open as a project, its check command
   a workflow edited under a run (the snapshot still runs).
 - **Files:** an unknown key (`steps[N].gate`) in a file and an import; export then import (name
   clash, then a new id at version 1).
-- **Launcher:** *Preview*; a worktree workflow outside git; *Check the agent* on an edited spec (no
+- **Launcher:** *Preview*; *From* on each kind of branch, with no network, *Cancel* while it
+  fetches; a worktree workflow outside git; *Check the agent* on an edited spec (no
   session, no prompt, no adapter left: `pgrep -f mock_ui_agent`); an agent that does not exist; the
   *Limits* line; a shared checkout; a signed-out `gh`; no forge.
 - **Forge** (a GitHub project with CI, *Work an issue*): push, draft, out of draft once checks pass;

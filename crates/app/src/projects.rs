@@ -10,6 +10,7 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
+use onehand_core::base::{Base, StartFrom};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
 use onehand_core::task::IssueRef;
@@ -416,6 +417,20 @@ pub(crate) fn set_worktree_parent(of: &Path, parent: Option<PathBuf>, cx: &mut A
     change_of(of, cx, |drive, id| drive.set_worktree_parent(id, parent));
 }
 
+/// Start new work of the project holding `of` from `base`, or from the
+/// remote's default branch with none.
+pub(crate) fn set_base(of: &Path, base: Option<Base>, cx: &mut App) {
+    change_of(of, cx, |drive, id| drive.set_base(id, base));
+}
+
+/// What new work of the project holding `of` starts from when nobody picks:
+/// its own base branch, else the remote's default.
+pub(crate) fn start_from(of: &Path, cx: &App) -> StartFrom {
+    self::of(of, cx)
+        .and_then(|project| project.base)
+        .map_or(StartFrom::Default, StartFrom::Branch)
+}
+
 /// Answer the cards of a session sent from the page of the project holding
 /// `of` at `level`.
 pub(crate) fn set_permissions(of: &Path, level: onehand_core::chat::Permissions, cx: &mut App) {
@@ -442,7 +457,8 @@ pub(crate) fn record_cut(
         path: cut.dir.clone(),
         branch: cut.branch.clone(),
         issue: issue.filter(|on| on.project == id).map(|on| on.number),
-        from: None,
+        from: Some(cut.start.name.clone()),
+        start: Some(cut.start.commit.clone()),
         made_by: MadeBy::Run,
         offload: None,
         build_pin: None,

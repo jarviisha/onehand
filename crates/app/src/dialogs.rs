@@ -10,12 +10,13 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::controls::text_input;
-use crate::shell::Shell;
+use crate::shell::{Shell, Starting};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
+use onehand_core::base::{Choices, StartFrom};
 use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -237,7 +238,14 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         launcher.body.clone(),
         launcher.instructions.clone(),
     );
-    let (error, busy, preview) = (launcher.error.clone(), launcher.busy, launcher.preview);
+    let (error, preview) = (launcher.error.clone(), launcher.preview);
+    let kept = launcher.kept.as_ref().map(|kept| kept.said.clone());
+    let (fetching, cutting) = match launcher.starting {
+        Some(Starting::Fetching(_)) => (true, false),
+        Some(Starting::Cutting) => (false, true),
+        None => (false, false),
+    };
+    let busy = fetching || cutting;
     let found = shell.launcher_preflight(cx).unwrap_or_default();
     let blocking = found.iter().filter(|f| f.blocks).count();
     let about = match picked.as_ref().map(|entry| &entry.template) {
@@ -254,6 +262,20 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         Some(Err(why)) => format!("This workflow cannot be read: {why}"),
         None => "No workflow is on offer yet".to_string(),
     };
+    // Asked only of a workflow that cuts a branch, unless its project turns
+    // out to be in no repository.
+    let base = (picked.as_ref())
+        .and_then(|entry| entry.template.as_ref().ok())
+        .filter(|template| template.place == onehand_core::workflow::Place::Worktree)
+        .filter(|_| launcher.ground.as_ref().is_none_or(|ground| ground.in_git))
+        .zip(shell.workflow_base(cx))
+        .map(|(_, from)| WorkflowBase {
+            choices: (launcher.ground.as_ref())
+                .map_or_else(Choices::unread, |ground| ground.bases.clone()),
+            rule: crate::projects::start_from(&launcher.root, cx),
+            from,
+            fetching,
+        });
     let handle = cx.entity();
     let left_out = entries
         .len()
@@ -299,6 +321,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 .enumerate()
                 .map(|(at, finding)| finding_line(at, finding, None, cx))
                 .collect();
+            let from_pick = handle.clone();
             let handle = handle.clone();
             let names = names.clone();
             let picker = crate::controls::menu_below(
@@ -352,6 +375,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                     div().h_flex().child(picker),
                                     cx,
                                 ))
+                                .children(base.as_ref().map(|base| base.field(&from_pick, cx)))
                                 .children(shown)
                                 .into_any_element(),
                         ),
@@ -383,6 +407,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                 .when_some(error.clone(), |col, why| {
                                     col.child(onehand_ui::problem_line(why, cx))
                                 })
+                                .children(kept.as_ref().map(|said| last_copy(said, &from_pick)))
                                 .into_any_element()
                         }),
                     ]
@@ -407,7 +432,8 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     .tall()
                     .quiet(cx)
                     .tall_label("Cancel")
-                    .refuses(busy.then_some(STARTING))
+                    // A fetch is called off; a worktree being made is not.
+                    .refuses(cutting.then_some(STARTING))
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_workflow(cx);
                     })),
@@ -437,6 +463,65 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .on_close(cx.listener(|shell: &mut Shell, _, _, cx| {
             shell.cancel_workflow(cx);
         }))
+}
+
+/// What the launcher's *From* is set to, and what it offers.
+struct WorkflowBase {
+    choices: Choices,
+    /// What the project says, which heads the menu.
+    rule: StartFrom,
+    from: StartFrom,
+    fetching: bool,
+}
+
+impl WorkflowBase {
+    fn field(&self, handle: &Entity<Shell>, cx: &App) -> gpui::Div {
+        let about = match self.fetching {
+            true => "Fetching the branch…",
+            false => "Where its new branch starts, fetched first",
+        };
+        let handle = handle.clone();
+        let picker = crate::base_picker::base_picker(
+            "workflow-base",
+            &self.choices,
+            &self.rule,
+            &self.from,
+            true,
+            cx,
+            move |from, _, cx| {
+                handle.update(cx, |shell: &mut Shell, cx| {
+                    shell.pick_workflow_base(from.clone(), cx)
+                })
+            },
+        );
+        field(
+            "From",
+            Some(about.into_any_element()),
+            div()
+                .h_flex()
+                .w_full()
+                .debug_selector(|| "workflow-from".into())
+                .child(picker),
+            cx,
+        )
+    }
+}
+
+/// The way on past a branch that could not be fetched: from the copy of it
+/// there is, `said` as a commit and its age.
+fn last_copy(said: &str, handle: &Entity<Shell>) -> gpui::Div {
+    let handle = handle.clone();
+    div().h_flex().child(
+        crate::controls::action("workflow-last-copy")
+            .short()
+            .secondary()
+            .label(format!("Start from the last copy ({said})"))
+            .on_click(move |_, window, cx| {
+                handle.update(cx, |shell: &mut Shell, cx| {
+                    shell.commit_workflow_from_kept(window, cx)
+                })
+            }),
+    )
 }
 
 /// A part of a dialog's body that scrolls by itself, `body` up to `max_h`

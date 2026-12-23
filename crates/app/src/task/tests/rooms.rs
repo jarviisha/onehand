@@ -41,6 +41,7 @@ fn started(
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     };
     let id = placed(Task::new(id.into(), template, brief(), setup), window, cx);
     let (session, mut tx, _seen) = carrier::driven(cx, Chat::default());

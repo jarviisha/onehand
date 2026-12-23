@@ -20,10 +20,13 @@ _Avoid_: root, home
 
 **Worktree**:
 A further checkout of a project folder's repository, recorded in the project with its branch, the
-issue that was cut for, and what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
+issue that was cut for, where it started, and what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
 records that git no longer lists is *missing*; one git lists that no project records is offered to
 the project whose folder it holds.
 _Avoid_: clone, copy
+
+**Base branch**:
+The branch a run's new branch starts from: `origin`'s default unless one is chosen.
 
 **Session**:
 One conversation with one agent on one project, carried over the Agent Client Protocol. A run

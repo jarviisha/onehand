@@ -14,13 +14,16 @@ mod pulls;
 mod remote;
 
 use onehand_core::connector::{Check, Connector, PullRequest, RemoteIssue, SyncListing};
-use onehand_core::git::remote::{push_blocking, push_to_blocking};
+use onehand_core::git::remote::{
+    fetch_blocking, fetch_from_blocking, push_blocking, push_to_blocking,
+};
 use onehand_core::issues::Snapshot;
 use pulls::{FIELDS, pull_request_at, pull_requests};
 use remote::{github_remote, https_url, origin_url, ssh_resolve_blocking};
 use serde::Deserialize;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 /// The GitHub connector. It holds nothing: `gh` holds the account, and the
@@ -150,16 +153,28 @@ impl Connector for GitHub {
         &self,
         root: &Path,
         branch: &str,
+        into: Option<&str>,
         title: &str,
         body: &str,
     ) -> Result<(), String> {
-        gh(
-            root,
-            &[
-                "pr", "create", "--draft", "--head", branch, "--title", title, "--body", body,
-            ],
-        )
-        .map(drop)
+        gh(root, &create_args(branch, into, title, body)).map(drop)
+    }
+
+    /// `git fetch` as ever, and over HTTPS with `gh`'s own sign-in where an
+    /// ssh `origin` fails, for the reasons a push is tried again. A branch
+    /// GitHub does not have is its answer whichever way it was asked.
+    fn fetch_blocking(&self, root: &Path, branch: &str, cancel: &AtomicBool) -> Result<(), String> {
+        fetch_blocking(root, "origin", branch, cancel).or_else(|over_origin| {
+            let https = match over_origin.contains("couldn't find remote ref") {
+                true => None,
+                false => https_origin(root),
+            };
+            let Some(url) = https else {
+                return Err(over_origin);
+            };
+            fetch_from_blocking(root, (&url, GH_SIGN_IN), branch, cancel)
+                .map_err(|why| both_ways(&over_origin, &why))
+        })
     }
 
     /// `git push` as ever, and, when that fails on an ssh `origin`, over HTTPS
@@ -468,14 +483,38 @@ fn over_https_blocking(
     commit: &str,
     branch: &str,
 ) -> Result<(), String> {
-    let Some(url) = origin_url(root)
-        .ok()
-        .and_then(|origin| https_url(&origin, ssh_resolve_blocking))
-    else {
+    let Some(url) = https_origin(root) else {
         return Err(over_origin);
     };
-    push_to_blocking(root, (&url, "!gh auth git-credential"), commit, branch)
-        .map_err(|why| format!("{over_origin}, and over HTTPS with gh's sign-in: {why}"))
+    push_to_blocking(root, (&url, GH_SIGN_IN), commit, branch)
+        .map_err(|why| both_ways(&over_origin, &why))
+}
+
+/// The credential helper that signs git in as `gh` is.
+const GH_SIGN_IN: &str = "!gh auth git-credential";
+
+/// `origin`'s address over HTTPS, when it is an ssh remote.
+fn https_origin(root: &Path) -> Option<String> {
+    https_url(&origin_url(root).ok()?, ssh_resolve_blocking)
+}
+
+/// What failed over `origin`, then over HTTPS.
+fn both_ways(over_origin: &str, over_https: &str) -> String {
+    format!("{over_origin}, and over HTTPS with gh's sign-in: {over_https}")
+}
+
+/// `gh`'s arguments opening a draft pull request from `branch` into `into`,
+/// or into the default branch with none.
+fn create_args<'a>(
+    branch: &'a str,
+    into: Option<&'a str>,
+    title: &'a str,
+    body: &'a str,
+) -> Vec<&'a str> {
+    let mut args = vec!["pr", "create", "--draft", "--head", branch];
+    args.extend(into.into_iter().flat_map(|into| ["--base", into]));
+    args.extend(["--title", title, "--body", body]);
+    args
 }
 
 /// How long a question answered from this machine alone may take — the
@@ -601,6 +640,16 @@ mod tests {
             "! [rejected] abc -> onehand/x (non-fast-forward)\nfailed to push some refs"
         ));
         assert!(!turned_down("Permission denied (publickey)."));
+    }
+
+    #[test]
+    fn a_pull_request_goes_into_the_branch_named_or_the_default() {
+        let into = |into| create_args("x", into, "t", "b").join(" ");
+        assert_eq!(
+            into(Some("develop")),
+            "pr create --draft --head x --base develop --title t --body b"
+        );
+        assert_eq!(into(None), "pr create --draft --head x --title t --body b");
     }
 
     #[test]
