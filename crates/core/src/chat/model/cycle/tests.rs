@@ -1433,11 +1433,15 @@ fn an_answer_stands_elsewhere_until_the_next_is_in() {
     chat.quiet_spell();
     assert_eq!(told_elsewhere(&chat).as_deref(), Some("The build passed."));
 
-    let mut silent = answered(None);
-    at(&mut silent, 200);
-    silent.apply(step("t9"));
-    silent.quiet_spell();
-    assert_eq!(told_elsewhere(&silent).as_deref(), Some("Built."));
+    for on_the_way in [vec![step("t9")], vec![says("Looking.", None), step("t9")]] {
+        let mut chat = answered(None);
+        at(&mut chat, 200);
+        for event in on_the_way {
+            chat.apply(event);
+        }
+        chat.quiet_spell();
+        assert_eq!(told_elsewhere(&chat).as_deref(), Some("Built."));
+    }
 }
 
 #[test]

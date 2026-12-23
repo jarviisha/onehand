@@ -917,8 +917,9 @@ impl Chat {
     /// turn came to somewhere the transcript is not: its answer, or the last it
     /// said, told apart by [`LastSaid::unanswered`].
     ///
-    /// Of the latest cycle with words that is over. While the agent works on by
-    /// itself the turn's answer stands; while the turn runs, what it said last.
+    /// The latest answer, where one was given: what the agent says on the way of
+    /// work it does by itself later takes nothing from it. While the turn runs,
+    /// what it said last.
     ///
     /// `None` when it said nothing: a turn can end on a tool call or be
     /// cancelled before the agent says anything, and inventing a sentence for
@@ -938,6 +939,7 @@ impl Chat {
             .iter()
             .rposition(|item| matches!(item, ChatItem::User(_)))
             .map_or(0, |index| index + 1);
+        let mut words = None;
         let mut to = self.items.len();
         while to > from {
             let start = self.items[from..to]
@@ -961,17 +963,21 @@ impl Chat {
                         .unwrap_or_default()
                         .to_string(),
                 };
-                if !text.is_empty() {
-                    return Some(LastSaid {
+                let unanswered = !runs && reply != Reply::Answer;
+                if !text.is_empty() && (!unanswered || words.is_none()) {
+                    words = Some(LastSaid {
                         text: excerpt(&text, max),
-                        unanswered: !runs && reply != Reply::Answer,
+                        unanswered,
                     });
+                }
+                if !unanswered {
+                    break;
                 }
             }
             // Before the mark this cycle starts at.
             to = start.saturating_sub(1);
         }
-        None
+        words
     }
 
     /// What this conversation is doing right now, for the header's status line —
