@@ -54,7 +54,7 @@ fn an_unmerged_branch_stays_when_its_worktree_goes() {
     let removed = remove_own_blocking(&main, &wt, Some("w")).unwrap();
     assert!(!wt.exists());
     assert!(removed.branch_kept.is_some());
-    assert!(crate::worktree::branch_exists_blocking(&main, "w"));
+    assert!(crate::git::worktree::branch_exists_blocking(&main, "w"));
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
 }
 
@@ -64,7 +64,7 @@ fn a_merged_branch_goes_with_its_worktree() {
     assert!(branch_merged_blocking(&main, "w"));
     let removed = remove_own_blocking(&main, &wt, Some("w")).unwrap();
     assert_eq!(removed.branch_kept, None);
-    assert!(!crate::worktree::branch_exists_blocking(&main, "w"));
+    assert!(!crate::git::worktree::branch_exists_blocking(&main, "w"));
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
 }
 

@@ -546,7 +546,7 @@ fn a_sweep_reads_what_it_can_and_keeps_only_the_newest_answer() {
     let read: Vec<_> = roots.iter().map(|r| r.path.display().to_string()).collect();
     assert_eq!(read, ["/a", "/srv"]);
     let (new, _) = swept(drive.sweep(|_| true));
-    let status = |branch: &str| crate::gitstat::GitStatus {
+    let status = |branch: &str| crate::git::status::GitStatus {
         branch: branch.into(),
         changed: 0,
         ahead: 0,
@@ -579,7 +579,7 @@ fn a_sweep_under_way_when_a_project_leaves_is_dropped() {
     drive.open_project("/b".into(), Some(&at("/b")));
     let (token, _) = swept(drive.sweep(|_| false));
     drive.forget(1);
-    let status = crate::gitstat::GitStatus {
+    let status = crate::git::status::GitStatus {
         branch: "main".into(),
         changed: 0,
         ahead: 0,
@@ -602,7 +602,7 @@ fn a_late_sweep_does_not_give_a_host_folder_the_local_one_s_status() {
     let (token, roots) = swept(drive.sweep(|_| true));
     assert_eq!(roots.len(), 1, "the host's folder on /a is not read");
     drive.forget(0);
-    let status = crate::gitstat::GitStatus {
+    let status = crate::git::status::GitStatus {
         branch: "main".into(),
         changed: 0,
         ahead: 0,
@@ -1067,7 +1067,7 @@ fn a_sweep_reads_each_folder_a_session_runs_in() {
     let (token, roots) = swept(drive.sweep(|_| true));
     let read: Vec<_> = roots.iter().map(|r| r.path.display().to_string()).collect();
     assert_eq!(read, ["/a", "/a-x"]);
-    let status = crate::gitstat::GitStatus {
+    let status = crate::git::status::GitStatus {
         branch: "feat".into(),
         changed: 0,
         ahead: 0,
@@ -1434,7 +1434,7 @@ fn a_rows_worktrees_on_disk_are_those_git_was_read_in() {
         "not read yet"
     );
     let (token, _) = swept(drive.sweep(|_| true));
-    let status = crate::gitstat::GitStatus {
+    let status = crate::git::status::GitStatus {
         branch: "x".into(),
         changed: 0,
         ahead: 0,

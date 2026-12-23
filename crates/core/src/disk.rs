@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use crate::editor::{self, SaveOutcome};
-use crate::gitstat::{self, GitStatus};
+use crate::git::status::{self, GitStatus};
 use crate::host::client::HostConn;
 use crate::tree::{self, TreeEntry};
 
@@ -77,7 +77,7 @@ impl Disk {
     /// connection runs on, whose task it waits for.
     pub fn git_status(&self, root: &Path) -> Option<GitStatus> {
         match self {
-            Disk::Local => gitstat::read_blocking(root),
+            Disk::Local => status::read_blocking(root),
             Disk::Host(conn) => block_on(conn.git_status(root)).ok().flatten(),
         }
     }

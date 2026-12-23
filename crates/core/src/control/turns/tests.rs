@@ -282,7 +282,7 @@ fn removing_a_folder_worker_is_refused() {
 
 #[test]
 fn a_removal_says_what_went() {
-    use crate::worktree::removal::Removed;
+    use crate::git::worktree::removal::Removed;
     let gone = Ok(Removed { branch_kept: None });
     assert_eq!(removal_said(&gone), "worktree: removed\nbranch: removed");
     let kept = Ok(Removed {

@@ -15,8 +15,8 @@
 //! forgotten and opened afresh. The same id with other arguments is a
 //! mistake, not a retry, and is refused.
 
-use crate::worktree::occupants::{self, Occupants};
-use crate::worktree::worker::{self, Repo};
+use crate::git::worktree::occupants::{self, Occupants};
+use crate::git::worktree::worker::{self, Repo};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -372,7 +372,7 @@ pub fn resolve_blocking(
     };
     let read = read_blocking(&read, roots, everywhere, dirs, home, skip);
     if let (Err(_), Some(cut)) = (&read, &cut) {
-        let _ = crate::worktree::removal::remove_own_blocking(
+        let _ = crate::git::worktree::removal::remove_own_blocking(
             &cut.repo,
             &cut.folder,
             Some(&cut.branch),

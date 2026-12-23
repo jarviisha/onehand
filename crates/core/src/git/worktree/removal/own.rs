@@ -101,8 +101,8 @@ pub fn own_facts_blocking(
 ) -> OwnFacts {
     OwnFacts {
         folder: folder.to_path_buf(),
-        branch: crate::worktree::current_branch_blocking(folder).ok(),
-        uncommitted: crate::worktree::read_blocking(folder, &["status", "--porcelain"])
+        branch: crate::git::worktree::current_branch_blocking(folder).ok(),
+        uncommitted: crate::git::worktree::read_blocking(folder, &["status", "--porcelain"])
             .map(|out| out.lines().map(str::to_string).collect()),
         users,
         shared_with,
@@ -113,7 +113,7 @@ pub fn own_facts_blocking(
 /// Whether `branch` is merged into what is checked out at `repo`: what git's
 /// safe delete takes. Blocking; git failing reads as not merged.
 pub fn branch_merged_blocking(repo: &Path, branch: &str) -> bool {
-    crate::worktree::read_blocking(repo, &["branch", "--merged", "HEAD", "--list", branch])
+    crate::git::worktree::read_blocking(repo, &["branch", "--merged", "HEAD", "--list", branch])
         .is_ok_and(|out| !out.is_empty())
 }
 

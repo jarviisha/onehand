@@ -211,7 +211,7 @@ pub(crate) fn rebase_to_root(status: GitStatus, prefix: &str) -> GitStatus {
 /// `spawn_blocking`. Either way it must never run on a UI loop.
 pub fn read_blocking(root: &Path) -> Option<GitStatus> {
     let git = |args: &[&str]| {
-        crate::worktree::git(root)
+        crate::git::worktree::git(root)
             // A look, so it takes no lock: refreshing the index would write it
             // back under `index.lock`, and an agent's commit at that moment
             // fails on the lock it finds.

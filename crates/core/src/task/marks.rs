@@ -22,9 +22,9 @@
 //! file changing; a mark from before it names none, and that check is
 //! skipped. The refs go when their task falls out of the history.
 
+use crate::git::worktree::{git, git_message, LOCAL_LIMIT};
 use crate::process::output_within;
 use crate::workflow::Run;
-use crate::worktree::{git, git_message, LOCAL_LIMIT};
 use std::path::Path;
 
 /// The ref a visit's mark is kept under.

@@ -3,7 +3,7 @@
 //! the command a step runs.
 
 use super::template::GateKind;
-use crate::worktree;
+use crate::git::worktree;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 

@@ -12,9 +12,9 @@
 //! changes which folder a project was added from.
 
 use super::{Folder, ProjectId, Projects};
+use crate::git::worktree::current_branch_blocking;
+use crate::git::worktree::worker::repo_of_blocking;
 use crate::workspace::HostName;
-use crate::worktree::current_branch_blocking;
-use crate::worktree::worker::repo_of_blocking;
 use std::path::{Path, PathBuf};
 
 /// Where a folder goes.

@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use super::{Call, HostConn, HostError};
 use crate::editor::SaveOutcome;
-use crate::gitstat::GitStatus;
+use crate::git::status::GitStatus;
 use crate::host::wire::{Holder, HostSession, MirrorState};
 use crate::tree::TreeEntry;
 

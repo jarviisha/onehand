@@ -16,8 +16,8 @@ use onehand_core::chat::drive::{Code, Origin};
 use onehand_core::config::AgentSpec;
 use onehand_core::control::drive::{Begun, Effect, Facts, Input, Key, Open, World};
 use onehand_core::control::{self, workers::resolve_blocking};
+use onehand_core::git::worktree::removal::Removed;
 use onehand_core::project::MadeBy;
-use onehand_core::worktree::removal::Removed;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -373,8 +373,8 @@ pub(super) fn remove_cut(
     cx: &mut App,
     then: impl FnOnce(&Result<Removed, String>) + 'static,
 ) {
+    use onehand_core::git::worktree::removal::remove_own_blocking;
     use onehand_core::project::drive::Removal;
-    use onehand_core::worktree::removal::remove_own_blocking;
     if !crate::projects::begin_removal(&cut.folder, cx) {
         then(&Err("a removal of it is under way already".to_string()));
         return;

@@ -10,8 +10,8 @@ use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, SharedString, Window};
 use onehand_core::chat::drive::Origin;
+use onehand_core::git::worktree;
 use onehand_core::workspace::page_starts::Effect as PageEffect;
-use onehand_core::worktree;
 use std::path::PathBuf;
 
 /// What a page asked of the session it sends: the agent to run it, its first

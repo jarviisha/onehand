@@ -7,6 +7,7 @@ use super::{Tasks, with_drive};
 use crate::chat::session::{ChatEvent, ChatSession};
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task as GpuiTask};
+use onehand_core::git::worktree::removal;
 use onehand_core::issues::link;
 use onehand_core::task::tasks::{
     Effect, Input, Judging, OffScreen, Placed, Signal, link as tasks_link,
@@ -14,7 +15,6 @@ use onehand_core::task::tasks::{
 use onehand_core::task::{Launch, Task, marks, queue};
 use onehand_core::workflow::Failure;
 use onehand_core::workspace::WorkspaceDrive;
-use onehand_core::worktree::removal;
 use onehand_ui::Overlays as _;
 
 /// What watches a run that ended while its session's turn still goes: the

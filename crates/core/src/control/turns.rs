@@ -13,7 +13,7 @@
 
 use crate::chat::Chat;
 use crate::control::workers::Cut;
-use crate::worktree::removal::Removed;
+use crate::git::worktree::removal::Removed;
 
 /// What the lead last sent its worker, as the relation keeps it.
 pub struct Last {

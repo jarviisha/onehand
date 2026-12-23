@@ -481,7 +481,8 @@ pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
     {
         // A file gone since it was listed reads as empty; the next measure
         // sees it gone from the status.
-        let contents = std::fs::read(dir.join(crate::gitstat::raw_path(name))).unwrap_or_default();
+        let contents =
+            std::fs::read(dir.join(crate::git::status::raw_path(name))).unwrap_or_default();
         work.extend_from_slice(&crate::fnv1a(&contents).to_le_bytes());
     }
     Ok(format!("{:016x}", crate::fnv1a(&work)))

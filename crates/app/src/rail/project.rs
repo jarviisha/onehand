@@ -59,7 +59,7 @@ pub(super) enum GitPart {
 }
 
 impl GitLine {
-    pub(super) fn of(status: &onehand_core::gitstat::GitStatus) -> Self {
+    pub(super) fn of(status: &onehand_core::git::status::GitStatus) -> Self {
         Self {
             branch: status.branch.clone().into(),
             changed: status.changed,

@@ -10,7 +10,7 @@
 
 use super::{Confirm, Shell};
 use gpui::{Context, Window};
-use onehand_core::worktree::removal::{self, Judged, OwnFacts};
+use onehand_core::git::worktree::removal::{self, Judged, OwnFacts};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
@@ -23,7 +23,7 @@ pub(crate) enum WorktreeAct {
     /// Ask whether to remove this worktree, and remove it.
     Remove(PathBuf),
     /// Take in this checkout git lists as the project's.
-    Add(onehand_core::worktree::Listed),
+    Add(onehand_core::git::worktree::Listed),
     /// Forget this missing worktree.
     Forget(PathBuf),
 }
@@ -78,7 +78,7 @@ impl Shell {
         });
         let others = (*crate::state::Shared::global(cx).projects).clone();
         let reading = cx.background_executor().spawn(async move {
-            onehand_core::worktree::list_blocking(&root).map(|listed| {
+            onehand_core::git::worktree::list_blocking(&root).map(|listed| {
                 onehand_core::project::worktrees::rows(
                     &project,
                     Some(&listed),

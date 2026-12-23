@@ -87,8 +87,9 @@ pub(super) fn open(id: &str, cx: &mut App) {
         return;
     };
     call(id, cx, move |f| {
-        let commits = onehand_core::worktree::branch_commits_blocking(&f.dir, &f.branch, &f.branch)
-            .unwrap_or_default();
+        let commits =
+            onehand_core::git::worktree::branch_commits_blocking(&f.dir, &f.branch, &f.branch)
+                .unwrap_or_default();
         let (title, body) = brief.pull_request_text(&commits);
         let opened = f
             .connector

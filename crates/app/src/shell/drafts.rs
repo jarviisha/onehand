@@ -1,9 +1,9 @@
 use super::Shell;
 use super::storage::pick_folder;
 use gpui::{App, BorrowAppContext as _, Context, Window};
+use onehand_core::git::worktree;
 use onehand_core::project::{MadeBy, Worktree};
 use onehand_core::workspace::{self};
-use onehand_core::worktree;
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
@@ -125,7 +125,7 @@ pub struct WorktreeDraft {
     /// git can make.
     pub top: Option<PathBuf>,
     /// A folder the user chose to put the worktree under. `None` ⇒ beside the
-    /// repository it came from, which is what `onehand_core::worktree` decides.
+    /// repository it came from, which is what `onehand_core::git::worktree` decides.
     pub parent: Option<PathBuf>,
 }
 

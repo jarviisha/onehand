@@ -240,7 +240,7 @@ pub enum Input {
     /// What sweep `token` found: each repository's `git status`.
     Swept {
         token: u64,
-        found: Vec<(PathBuf, crate::gitstat::GitStatus)>,
+        found: Vec<(PathBuf, crate::git::status::GitStatus)>,
     },
     /// What [`Effect::ReadConversation`] found, if anything was saved; the
     /// agents set up now; the uid a session resuming it takes; and the
@@ -263,7 +263,7 @@ pub enum Input {
 /// One window's workspace drive. See the module header.
 pub struct WorkspaceDrive {
     workspace: Workspace,
-    git: std::collections::HashMap<PathBuf, crate::gitstat::GitStatus>,
+    git: std::collections::HashMap<PathBuf, crate::git::status::GitStatus>,
     /// The newest sweep's token.
     swept: u64,
     /// The projects the newest sweep reads.

@@ -122,12 +122,12 @@ fn file_calls_round_trip() {
         "{back:?}"
     );
 
-    let status = crate::gitstat::GitStatus {
+    let status = crate::git::status::GitStatus {
         branch: "main".into(),
         changed: 1,
         ahead: 0,
         behind: 2,
-        entries: [("src/a.rs".into(), crate::gitstat::FileChange::Modified)].into(),
+        entries: [("src/a.rs".into(), crate::git::status::FileChange::Modified)].into(),
     };
     let back = round_trips(&Reply::Git(Some(status.clone())));
     assert!(matches!(back, Reply::Git(Some(s)) if s == status));

@@ -7,10 +7,10 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use onehand_core::editor::{read_blocking, save_blocking};
-use onehand_core::gitstat;
+use onehand_core::git::status;
+use onehand_core::git::worktree::git_message;
 use onehand_core::host::wire::{Call, Reply};
 use onehand_core::tree::read_dir_sorted;
-use onehand_core::worktree::git_message;
 
 /// Answer a file call. Blocking.
 ///
@@ -35,7 +35,7 @@ pub(crate) fn answer(call: Call) -> Result<Reply, String> {
             text,
             expected,
         } => Reply::Saved(save_blocking(&path, text, expected)),
-        Call::GitStatus { root } => Reply::Git(gitstat::read_blocking(&root)),
+        Call::GitStatus { root } => Reply::Git(status::read_blocking(&root)),
         Call::Home => Reply::Home(dirs::home_dir().ok_or("the host user has no home folder")?),
         Call::Clone { url, into } => {
             clone(&url, &into)?;

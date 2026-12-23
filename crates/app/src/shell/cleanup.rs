@@ -9,7 +9,7 @@
 
 use super::Shell;
 use gpui::{App, Context, Window};
-use onehand_core::worktree::removal::{self, Judged, Process};
+use onehand_core::git::worktree::removal::{self, Judged, Process};
 use std::path::Path;
 
 impl Shell {

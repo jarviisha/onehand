@@ -25,7 +25,7 @@ use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, SharedString, Styled, Window, div,
 };
-use onehand_core::gitstat::GitStatus;
+use onehand_core::git::status::GitStatus;
 use onehand_core::workbench::{Again, Showing};
 use onehand_ui::Layout;
 use onehand_workbench::{Ask, Asker, Disk, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
@@ -226,7 +226,7 @@ impl Workbench {
     }
 
     /// Every process the modes keep running, each with what it is called.
-    pub fn processes(&self, cx: &App) -> Vec<onehand_core::worktree::removal::Process> {
+    pub fn processes(&self, cx: &App) -> Vec<onehand_core::git::worktree::removal::Process> {
         self.modes
             .iter()
             .flat_map(|mode| mode.processes(cx))

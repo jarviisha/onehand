@@ -9,7 +9,7 @@
 use gpui::{App, Global};
 use onehand_core::config::AppConfig;
 use onehand_core::config::recents::RecentsDrive;
-use onehand_core::gitstat::GitStatus;
+use onehand_core::git::status::GitStatus;
 use onehand_core::workspace::{ProjectRoot, Workspace};
 use onehand_io::acp::AcpRuntime;
 use std::path::PathBuf;

@@ -439,7 +439,7 @@ impl ChatPane {
         }
         if kept.is_some_and(|kept| kept.start == StartIn::NewWorktree) {
             let branch = self.page_branch.value(cx);
-            if let Err(why) = onehand_core::worktree::validate_branch(branch.trim()) {
+            if let Err(why) = onehand_core::git::worktree::validate_branch(branch.trim()) {
                 return Some(why.into());
             }
         }
@@ -544,7 +544,7 @@ impl ChatPane {
         let muted = cx.palette().muted_foreground;
         let branch = self.page_branch.value(cx).trim().to_string();
         let invalid = (start == StartIn::NewWorktree && !branch.is_empty())
-            .then(|| onehand_core::worktree::validate_branch(&branch).err())
+            .then(|| onehand_core::git::worktree::validate_branch(&branch).err())
             .flatten();
         // Short of room, the branch field goes onto a line of its own
         // rather than squeeze the chips beside it to nothing; without it the

@@ -35,7 +35,7 @@ struct Line {
     kind: Kind,
     /// The checkout as git lists it, for an offered line: what *Add to this
     /// project* takes in.
-    listed: Option<onehand_core::worktree::Listed>,
+    listed: Option<onehand_core::git::worktree::Listed>,
 }
 
 /// What a line is.

@@ -4,12 +4,12 @@
 use super::Shell;
 use crate::state::Shared;
 use gpui::{Context, SharedString, Window};
+use onehand_core::git::worktree;
 use onehand_core::preflight;
 use onehand_core::task::drive::Lane;
 use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
 use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
-use onehand_core::worktree;
 use onehand_ui::Overlays as _;
 use std::path::PathBuf;
 

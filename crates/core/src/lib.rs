@@ -37,7 +37,7 @@ pub mod cut;
 pub mod diff;
 pub mod disk;
 pub mod editor;
-pub mod gitstat;
+pub mod git;
 pub mod host;
 pub mod instance;
 pub mod issues;
@@ -52,7 +52,6 @@ pub mod tree;
 pub mod workbench;
 pub mod workflow;
 pub mod workspace;
-pub mod worktree;
 
 /// The time, as a front end read it and told a drive: the wall clock, in
 /// seconds since the epoch, for what is written down, and an instant, for

@@ -10,7 +10,7 @@ use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
     Render, StatefulInteractiveElement, Styled, Window, div,
 };
-use onehand_core::gitstat::{FileChange, GitStatus};
+use onehand_core::git::status::{FileChange, GitStatus};
 use onehand_core::tree::{FileTree, TreeEntry};
 use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;

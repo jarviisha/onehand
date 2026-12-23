@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::Mutex;
 
-use onehand_core::worktree::git_message;
+use onehand_core::git::worktree::git_message;
 
 /// Every write to a branch mirror's repository, one at a time: two turns
 /// ending together, or a turn's end and an update, would race on its index.

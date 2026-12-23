@@ -6,10 +6,10 @@
 //! Never automatic.
 
 use super::{Effect, Signal, TasksDrive};
-use crate::task::work::Act;
-use crate::worktree::removal::{
+use crate::git::worktree::removal::{
     facts_blocking, judge, working_in_blocking, Facts, Judged, Merged, Process, Removed,
 };
+use crate::task::work::Act;
 use std::path::PathBuf;
 
 /// A removal being judged: of task `task`'s worktree at `dir`, of `repo`,
