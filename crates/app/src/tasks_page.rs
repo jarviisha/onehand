@@ -18,7 +18,6 @@ use gpui::{
 use onehand_core::issues::pulls::drive::Reads;
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
-use onehand_ui::wait::Line;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -310,21 +309,21 @@ impl TasksPage {
             cx,
         );
         let reads = crate::pulls::reads(&roots, cx);
-        // Over no rows the reading stands in their place; the rows already
-        // read keep theirs, and a note under them says more may come.
-        let reading = onehand_ui::wait::line(
+        let waiting = onehand_ui::wait::hold(
             SharedString::from(format!("{}-pulls-reading", cx.entity_id())),
-            reads.reading,
+            to_review.is_empty() && reads.reading,
             cx,
+            || onehand_ui::waiting_line("Reading the pull requests…", cx).into_any_element(),
         );
-        let more = !to_review.is_empty() && reading == Line::Shows;
-        let waiting = (to_review.is_empty() && reading != Line::Done).then(|| {
-            let line = onehand_ui::waiting_line("Reading the pull requests…", cx);
-            match reading {
-                Line::Due => div().invisible().child(line).into_any_element(),
-                Line::Shows | Line::Done => line.into_any_element(),
-            }
-        });
+        // Rows already read keep their place, and a note under them says more
+        // may come: a wait of its own, so the last read to land under the
+        // line above never starts it.
+        let more = onehand_ui::wait::waiting(
+            SharedString::from(format!("{}-more-pulls-reading", cx.entity_id())),
+            !to_review.is_empty() && reads.reading,
+            cx,
+        ) && !to_review.is_empty()
+            && waiting.is_none();
         let to_review = card(
             Section::ToReview.heading(),
             "tasks-to-review",
