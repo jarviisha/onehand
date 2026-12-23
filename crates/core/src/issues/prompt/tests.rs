@@ -1,5 +1,5 @@
 use super::*;
-use crate::git::worktree::validate_branch;
+use crate::git::branch::validate_branch;
 use crate::issues::{Draft, Issues, Link};
 
 fn issue(title: &str, body: &str, reference: Option<&str>) -> LocalIssue {

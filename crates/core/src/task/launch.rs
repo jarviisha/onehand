@@ -199,7 +199,7 @@ pub fn cut_blocking(
     // Git checks out repositories, not folders: the worktree is of the
     // repository the project sits in, put beside it, and the run works in the
     // same folder of it the project is.
-    let top = crate::git::worktree::repo_top_blocking(root)
+    let top = crate::git::repo::repo_top_blocking(root)
         .ok_or_else(|| format!("{} is not in a git repository", root.display()))?;
     // ponytail: only local branches count here; a `workflow/` branch whose
     // worktree is gone but whose pull request is on the forge is reused. Ask

@@ -14,7 +14,7 @@ use std::path::Path;
 use std::process::Command;
 
 use super::{git, git_out, listed_blocking};
-use crate::git::worktree::git_message;
+use crate::git::run::git_message;
 use crate::host::client::{HostAddr, SSH_OPTS};
 use crate::workspace::HostName;
 

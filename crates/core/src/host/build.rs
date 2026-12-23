@@ -46,7 +46,7 @@ use super::client::HostAddr;
 use super::offload::branch::{git_to_host, git_url};
 use super::ssh::{self, said};
 use crate::config::HostOs;
-use crate::git::worktree::git_message;
+use crate::git::run::git_message;
 use crate::workspace::{inside_refusal, BuildHost, HostName};
 use shell::Shell;
 
@@ -633,7 +633,7 @@ pub(crate) fn lock_in(dir: &Path, top: &Path) -> Result<Option<Held>, String> {
 /// tree's top, or that holds another repository, which git lists as one
 /// folder and commits as a pointer to it.
 fn refuse_unfit(top: &Path) -> Result<(), String> {
-    let is_top = crate::git::worktree::repo_top_blocking(top)
+    let is_top = crate::git::repo::repo_top_blocking(top)
         .is_some_and(|found| top.canonicalize().is_ok_and(|top| top == found));
     if !is_top {
         return Err(format!(
@@ -641,7 +641,7 @@ fn refuse_unfit(top: &Path) -> Result<(), String> {
             top.display()
         ));
     }
-    let out = crate::git::worktree::git(top)
+    let out = crate::git::run::git(top)
         .args([
             "ls-files",
             "--cached",

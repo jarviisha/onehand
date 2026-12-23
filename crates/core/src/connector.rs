@@ -154,7 +154,7 @@ pub trait Connector: Send + Sync + 'static {
     /// Put `commit` on the forge as `branch`. Plain `git push` to `origin`
     /// unless a connector knows another way in.
     fn push_blocking(&self, root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-        crate::git::worktree::push_blocking(root, commit, branch)
+        crate::git::remote::push_blocking(root, commit, branch)
     }
 
     /// Open a draft pull request from `branch` into the default branch.

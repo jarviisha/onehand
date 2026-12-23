@@ -2648,8 +2648,8 @@ fn a_command_step_s_default_limit_is_the_one_shown() {
 
 // The pull request a run opens.
 
-fn commit(subject: &str, body: &str) -> crate::git::worktree::Commit {
-    crate::git::worktree::Commit {
+fn commit(subject: &str, body: &str) -> crate::git::branch::Commit {
+    crate::git::branch::Commit {
         subject: subject.into(),
         body: body.into(),
     }

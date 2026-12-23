@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use super::client::{HostAddr, SSH_OPTS};
 use super::wire::Holder;
-use crate::git::worktree::git_message;
+use crate::git::run::git_message;
 
 /// The repository's own folder, which travels whole beside the listed files.
 const GIT_DIR: &str = ".git";

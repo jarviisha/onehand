@@ -3,6 +3,8 @@
 //! porcelain parser is pure (unit-testable); [`read`] shells out to `git`
 //! asynchronously so it never runs on the UI loop.
 
+use super::run::{self, git, git_message, LOCAL_LIMIT};
+use crate::process::output_within;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -211,7 +213,7 @@ pub(crate) fn rebase_to_root(status: GitStatus, prefix: &str) -> GitStatus {
 /// `spawn_blocking`. Either way it must never run on a UI loop.
 pub fn read_blocking(root: &Path) -> Option<GitStatus> {
     let git = |args: &[&str]| {
-        crate::git::worktree::git(root)
+        git(root)
             // A look, so it takes no lock: refreshing the index would write it
             // back under `index.lock`, and an agent's commit at that moment
             // fails on the lock it finds.
@@ -238,6 +240,64 @@ pub async fn read(root: PathBuf) -> Option<GitStatus> {
         .await
         .ok()
         .flatten()
+}
+
+/// Whether the checkout at `dir` holds anything not committed, a new file
+/// nobody added included: work that would be lost to everyone but this
+/// folder.
+pub(crate) fn dirty_blocking(dir: &Path) -> Result<bool, String> {
+    run::read_blocking(dir, &["status", "--porcelain"]).map(|out| !out.is_empty())
+}
+
+/// A fingerprint of the work in the checkout at `dir` that no commit holds:
+/// equal before and after a turn exactly when the turn left it as it was, so
+/// a checkout that was already dirty is measured by what the turn changed.
+///
+/// **An untracked file counts by its contents**, not only its name, which is
+/// all the status and the diff carry of it: the step after a failed check
+/// often fixes the very file the change before it created, and by name alone
+/// that fix reads as no change at all.
+// ponytail: every untracked file is read whole at each measure; a checkout
+// with a large tree nobody ignores pays for it. Hash by size and mtime first
+// if that is ever felt.
+///
+/// **FNV-1a, not std's hasher**: the digest is kept in a run's file and
+/// compared after a restart, and std makes no promise that its hasher gives
+/// the same answer from one Rust release to the next.
+pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
+    let mut work = Vec::new();
+    for args in [
+        &["status", "--porcelain=v1", "-z", "--untracked-files=all"][..],
+        &["diff", "HEAD", "--binary"][..],
+    ] {
+        let out =
+            output_within(git(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
+        if !out.status.success() {
+            return Err(git_message(&out.stderr));
+        }
+        // The length first, so where one output ends is part of the digest.
+        work.extend_from_slice(&(out.stdout.len() as u64).to_le_bytes());
+        work.extend_from_slice(&out.stdout);
+    }
+    let untracked = output_within(
+        git(dir).args(["ls-files", "--others", "--exclude-standard", "-z"]),
+        LOCAL_LIMIT,
+    )
+    .map_err(|err| format!("git {err}"))?;
+    if !untracked.status.success() {
+        return Err(git_message(&untracked.stderr));
+    }
+    for name in untracked
+        .stdout
+        .split(|b| *b == 0)
+        .filter(|n| !n.is_empty())
+    {
+        // A file gone since it was listed reads as empty; the next measure
+        // sees it gone from the status.
+        let contents = std::fs::read(dir.join(raw_path(name))).unwrap_or_default();
+        work.extend_from_slice(&crate::fnv1a(&contents).to_le_bytes());
+    }
+    Ok(format!("{:016x}", crate::fnv1a(&work)))
 }
 
 #[cfg(test)]
@@ -435,5 +495,53 @@ u UU N... 100644 100644 100644 100644 abc def ghi conflict.rs\0\
             Some(FileChange::Modified)
         );
         assert_eq!(st.dir_change(Path::new("tests")), None);
+    }
+
+    /// The digest moves with any change no commit holds, a new file included,
+    /// and comes back when the change is undone.
+    #[test]
+    fn the_work_digest_follows_uncommitted_changes() {
+        let git = |dir: &Path, args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .output()
+                .expect("git must be installed to run this test")
+        };
+        let repo = std::env::temp_dir().join(format!("onehand-digest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["config", "user.email", "t@example.com"]);
+        git(&repo, &["config", "user.name", "T"]);
+        std::fs::write(repo.join("a.txt"), "x").unwrap();
+        git(&repo, &["add", "a.txt"]);
+        git(&repo, &["commit", "-qm", "one"]);
+
+        let clean = work_digest_blocking(&repo).unwrap();
+        std::fs::write(repo.join("a.txt"), "y").unwrap();
+        let edited = work_digest_blocking(&repo).unwrap();
+        assert_ne!(clean, edited);
+        std::fs::write(repo.join("a.txt"), "z").unwrap();
+        assert_ne!(
+            edited,
+            work_digest_blocking(&repo).unwrap(),
+            "a second edit"
+        );
+        std::fs::write(repo.join("a.txt"), "x").unwrap();
+        assert_eq!(clean, work_digest_blocking(&repo).unwrap());
+        std::fs::write(repo.join("new.txt"), "n").unwrap();
+        let created = work_digest_blocking(&repo).unwrap();
+        assert_ne!(clean, created, "a new file");
+        // The fix a failed check asks for, made to the file the change created.
+        std::fs::write(repo.join("new.txt"), "fixed").unwrap();
+        assert_ne!(
+            created,
+            work_digest_blocking(&repo).unwrap(),
+            "an edit inside an untracked file"
+        );
+
+        let _ = std::fs::remove_dir_all(&repo);
     }
 }

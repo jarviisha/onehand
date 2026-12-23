@@ -12,8 +12,8 @@
 //! changes which folder a project was added from.
 
 use super::{Folder, ProjectId, Projects};
-use crate::git::worktree::current_branch_blocking;
-use crate::git::worktree::worker::repo_of_blocking;
+use crate::git::branch::current_branch_blocking;
+use crate::git::repo::repo_of_blocking;
 use crate::workspace::HostName;
 use std::path::{Path, PathBuf};
 

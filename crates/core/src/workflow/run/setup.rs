@@ -27,7 +27,7 @@ impl Brief {
     /// from the `commits` its branch adds, oldest first: one commit is the
     /// pull request, title and body, as a squash merge will keep it; several
     /// are the brief's title and a line each. Closing the issue is said once.
-    pub fn pull_request_text(&self, commits: &[crate::git::worktree::Commit]) -> (String, String) {
+    pub fn pull_request_text(&self, commits: &[crate::git::branch::Commit]) -> (String, String) {
         let (title, mut body) = match commits {
             [one] => (one.subject.clone(), one.body.clone()),
             [] => (self.title.clone(), String::new()),

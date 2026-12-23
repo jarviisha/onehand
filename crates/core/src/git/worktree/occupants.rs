@@ -126,7 +126,7 @@ fn table() -> Result<Vec<Entry>, String> {
 /// Every process of this user: `lsof`, where there is no `/proc`.
 #[cfg(not(target_os = "linux"))]
 fn table() -> Result<Vec<Entry>, String> {
-    use super::LOCAL_LIMIT;
+    use crate::git::run::LOCAL_LIMIT;
     use crate::process::output_within;
     let user = std::env::var("USER").map_err(|_| "lsof: no USER to ask for".to_string())?;
     let mut lsof = std::process::Command::new("lsof");

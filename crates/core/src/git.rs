@@ -7,5 +7,9 @@
 //! run beside it; a function here runs it and says what git said. Every one
 //! that starts a process is `*_blocking` and never belongs on a UI loop.
 
+pub mod branch;
+pub mod remote;
+pub mod repo;
+pub mod run;
 pub mod status;
 pub mod worktree;

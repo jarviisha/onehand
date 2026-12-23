@@ -4,7 +4,7 @@
 use super::Shell;
 use crate::state::Shared;
 use gpui::{Context, SharedString, Window};
-use onehand_core::git::worktree;
+use onehand_core::git::repo;
 use onehand_core::preflight;
 use onehand_core::task::drive::Lane;
 use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
@@ -132,7 +132,7 @@ impl Shell {
                     let root = root.clone();
                     async move {
                         Ground {
-                            in_git: worktree::repo_top_blocking(&root).is_some(),
+                            in_git: repo::repo_top_blocking(&root).is_some(),
                             forge: crate::task::facts::connector_for(&root).ok(),
                             place: onehand_core::task::queue::place_blocking(&root),
                         }

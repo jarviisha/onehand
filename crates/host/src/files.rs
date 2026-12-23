@@ -7,8 +7,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use onehand_core::editor::{read_blocking, save_blocking};
+use onehand_core::git::run::git_message;
 use onehand_core::git::status;
-use onehand_core::git::worktree::git_message;
 use onehand_core::host::wire::{Call, Reply};
 use onehand_core::tree::read_dir_sorted;
 

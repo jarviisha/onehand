@@ -15,8 +15,9 @@
 //! forgotten and opened afresh. The same id with other arguments is a
 //! mistake, not a retry, and is refused.
 
+use crate::git::repo::{self, Repo};
 use crate::git::worktree::occupants::{self, Occupants};
-use crate::git::worktree::worker::{self, Repo};
+use crate::git::worktree::worker;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -400,7 +401,7 @@ fn read_blocking(
                 std::fs::canonicalize(path).map_err(|why| format!("{}: {why}", path.display()))?;
             // A project that is no checkout is its own folder and nothing
             // more; git failing to say refuses the open in its words.
-            match worker::repo_of_blocking(&top)? {
+            match repo::repo_of_blocking(&top)? {
                 Some(repo) => Repo {
                     top: top.clone(),
                     ..repo

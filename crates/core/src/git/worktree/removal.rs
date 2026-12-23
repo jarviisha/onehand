@@ -12,7 +12,9 @@
 //! own branch may already be deleted. What the forge says it merged is the
 //! measure: a local branch holding nothing past that head goes with `-D`.
 
-use super::{git, git_message, head_blocking, LOCAL_LIMIT};
+use crate::git::branch::{commits_since_blocking, current_branch_blocking, head_blocking};
+use crate::git::repo::repo_top_blocking;
+use crate::git::run::{git, git_message, read_blocking, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -163,8 +165,8 @@ pub fn facts_blocking(
     merged: Result<Option<Merged>, String>,
     users: Vec<String>,
 ) -> Facts {
-    let branch = super::current_branch_blocking(folder).ok();
-    let uncommitted = super::read_blocking(folder, &["status", "--porcelain"])
+    let branch = current_branch_blocking(folder).ok();
+    let uncommitted = read_blocking(folder, &["status", "--porcelain"])
         .map(|out| out.lines().map(str::to_string).collect());
     let past_merge = match &merged {
         Ok(Some(merged)) => past_blocking(folder, &merged.head),
@@ -186,7 +188,7 @@ pub fn facts_blocking(
 /// the merged head holds nothing it does not: everything in it was merged,
 /// so it counts none.
 fn past_blocking(folder: &Path, head: &str) -> Result<u64, String> {
-    if super::read_blocking(folder, &["cat-file", "-e", &format!("{head}^{{commit}}")]).is_err() {
+    if read_blocking(folder, &["cat-file", "-e", &format!("{head}^{{commit}}")]).is_err() {
         return Err(format!(
             "the commit the forge merged, {}, is not in this clone",
             short(head)
@@ -196,7 +198,7 @@ fn past_blocking(folder: &Path, head: &str) -> Result<u64, String> {
     if head_blocking(folder).is_ok_and(|at| at == head) {
         return Ok(0);
     }
-    super::commits_since_blocking(folder, head)
+    commits_since_blocking(folder, head)
 }
 
 /// A process onehand keeps running, and what a person calls it.
@@ -240,7 +242,7 @@ fn cwd_of(pid: u32) -> Option<PathBuf> {
 /// with the top made canonical, which a link on the way would not match.
 /// Blocking.
 pub fn top_blocking(dir: &Path) -> PathBuf {
-    let Some(top) = super::repo_top_blocking(dir) else {
+    let Some(top) = repo_top_blocking(dir) else {
         return dir.to_path_buf();
     };
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());

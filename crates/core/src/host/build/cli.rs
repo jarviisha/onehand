@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use super::shell::Shell;
 use super::{build_blocking, AskedBy, Built, Job};
 use crate::config::{HostOs, HostSpec};
-use crate::git::worktree::worker::repo_of_blocking;
+use crate::git::repo::repo_of_blocking;
 use crate::project::Project;
 use crate::workspace::BuildHost;
 

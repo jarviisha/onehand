@@ -1,7 +1,7 @@
 use super::Shell;
 use super::storage::pick_folder;
 use gpui::{App, BorrowAppContext as _, Context, Window};
-use onehand_core::git::worktree;
+use onehand_core::git::{branch, repo, worktree};
 use onehand_core::project::{MadeBy, Worktree};
 use onehand_core::workspace::{self};
 use onehand_ui::Overlays as _;
@@ -199,7 +199,7 @@ impl Shell {
                 .background_executor()
                 .spawn({
                     let root = root.clone();
-                    async move { worktree::repo_top_blocking(&root) }
+                    async move { repo::repo_top_blocking(&root) }
                 })
                 .await;
             shell
@@ -306,7 +306,7 @@ impl Shell {
             cx.notify();
             return;
         }
-        if let Err(why) = worktree::validate_branch(&name) {
+        if let Err(why) = branch::validate_branch(&name) {
             if let Some(draft) = self.branch_draft.as_mut() {
                 draft.refuse(why.to_string());
             }
@@ -322,7 +322,7 @@ impl Shell {
             let done = {
                 let (root, name) = (root.clone(), name.clone());
                 cx.background_executor()
-                    .spawn(async move { worktree::rename_branch_blocking(&root, &name) })
+                    .spawn(async move { branch::rename_branch_blocking(&root, &name) })
                     .await
             };
             shell
@@ -449,7 +449,7 @@ impl Shell {
             return;
         }
         let branch = self.worktree_branch.value(cx).trim().to_string();
-        if let Err(why) = worktree::validate_branch(&branch) {
+        if let Err(why) = branch::validate_branch(&branch) {
             if let Some(draft) = self.worktree_draft.as_mut() {
                 draft.refuse(why.to_string());
             }
@@ -685,7 +685,7 @@ pub(super) fn make_worktree_blocking(
     }
     // The branch it is cut from, read before git moves anything: what the
     // project records it came from.
-    let from = worktree::current_branch_blocking(root).ok();
+    let from = branch::current_branch_blocking(root).ok();
     worktree::add_blocking(root, branch, dir).map(|made| {
         // What git made is a checkout of the whole repository. What is
         // adopted is the part of it the user actually split -- the same

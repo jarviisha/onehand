@@ -106,7 +106,7 @@ pub fn look_up_blocking(
     let look = || -> Result<Vec<PullRequest>, String> {
         let issues = super::load_blocking(file)?;
         // On no branch, or one cut for something else: nothing to ask by.
-        let Ok(branch) = crate::git::worktree::current_branch_blocking(folder) else {
+        let Ok(branch) = crate::git::branch::current_branch_blocking(folder) else {
             return Ok(Vec::new());
         };
         let cut = (issues.get(number)).is_some_and(|issue| prompt::cut_for(&branch, issue));

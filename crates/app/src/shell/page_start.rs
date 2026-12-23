@@ -10,7 +10,7 @@ use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, SharedString, Window};
 use onehand_core::chat::drive::Origin;
-use onehand_core::git::worktree;
+use onehand_core::git::{branch, repo, worktree};
 use onehand_core::workspace::page_starts::Effect as PageEffect;
 use std::path::PathBuf;
 
@@ -204,7 +204,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Err(why) = worktree::validate_branch(&branch) {
+        if let Err(why) = branch::validate_branch(&branch) {
             let fx = self.page_starts.gave_up(&root, why.to_string());
             self.carry_page(fx, window, cx);
             return;
@@ -218,7 +218,7 @@ impl Shell {
                 let (root, branch) = (root.clone(), branch.clone());
                 cx.background_executor()
                     .spawn(async move {
-                        let top = worktree::repo_top_blocking(&root);
+                        let top = repo::repo_top_blocking(&root);
                         let repo = top.as_deref().unwrap_or(&root);
                         let dir = match parent.as_deref() {
                             Some(parent) => worktree::worktree_dir_in(parent, repo, &branch),
