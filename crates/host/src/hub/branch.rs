@@ -9,8 +9,10 @@
 use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use onehand_core::git::run::git_message;
+use onehand_core::process::output_within;
 
 /// Every write to a branch mirror's repository, one at a time: two turns
 /// ending together, or a turn's end and an update, would race on its index.
@@ -20,6 +22,10 @@ static GIT_WRITES: Mutex<()> = Mutex::new(());
 
 /// The message of what a turn's end commits.
 pub(super) const LEFT_MESSAGE: &str = "Work left at a turn's end";
+
+/// How long one command in a mirror may take: a commit or a merge can run the
+/// host's own hooks.
+const MIRROR_LIMIT: Duration = Duration::from_secs(5 * 60);
 
 /// How many conflicting files a refused merge names.
 const CONFLICTS_NAMED: usize = 10;
@@ -36,16 +42,12 @@ fn git(mirror: &Path) -> Command {
     ])
     .args(["-c", "commit.gpgsign=false", "-C"])
     .arg(mirror)
-    .env("GIT_TERMINAL_PROMPT", "0")
-    .stdin(std::process::Stdio::null());
+    .env("GIT_TERMINAL_PROMPT", "0");
     cmd
 }
 
 fn run(mirror: &Path, args: &[&str]) -> Result<Output, String> {
-    git(mirror)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git: {e}"))
+    output_within(git(mirror).args(args), MIRROR_LIMIT).map_err(|e| format!("git {e}"))
 }
 
 fn ok(mirror: &Path, args: &[&str]) -> Result<String, String> {
@@ -102,7 +104,10 @@ pub(crate) fn update_blocking(mirror: &Path, branch: &str, commit: &str) -> Resu
         ));
     }
     let left = commit_left(mirror)?;
-    let merged = run(mirror, &["merge", "-q", "--no-edit", commit])?;
+    let merged = run(mirror, &["merge", "-q", "--no-edit", commit]).inspect_err(|_| {
+        // Stopped halfway, it is undone as a conflict is.
+        let _ = run(mirror, &["merge", "--abort"]);
+    })?;
     if merged.status.success() {
         return Ok(());
     }
@@ -163,7 +168,8 @@ pub(super) fn mid_operation(mirror: &Path) -> bool {
         "sequencer",
     ];
     pending.iter().any(|name| git_dir.join(name).exists())
-        || ok(mirror, &["ls-files", "-u"]).is_ok_and(|unmerged| !unmerged.is_empty())
+        // git giving no answer counts too: nothing is concluded unseen.
+        || !ok(mirror, &["ls-files", "-u"]).is_ok_and(|unmerged| unmerged.is_empty())
 }
 
 /// Whether `mirror`'s HEAD is `branch`.

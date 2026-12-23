@@ -46,7 +46,8 @@ use super::client::HostAddr;
 use super::offload::branch::{git_to_host, git_url};
 use super::ssh::{self, said};
 use crate::config::HostOs;
-use crate::git::run::{git_message, look};
+use crate::git::run::{git_message, look, COPY_LIMIT, LOCAL_LIMIT};
+use crate::process::output_within;
 use crate::workspace::{inside_refusal, BuildHost, HostName};
 use shell::Shell;
 
@@ -327,14 +328,13 @@ impl<'a> Place<'a> {
             Shell::Posix => None,
             Shell::Cmd => Some("--receive-pack=powershell -NoProfile git receive-pack"),
         };
-        let pushed = git_to_host(top)
-            .env("GIT_SSH_COMMAND", ssh::for_git())
+        let mut push = git_to_host(top);
+        push.env("GIT_SSH_COMMAND", ssh::for_git())
             .args(["push", "-q", "--no-verify"])
             .args(receive)
             .arg(&self.url)
-            .arg(format!("+{snapshot}:{SNAP_REF}"))
-            .output()
-            .map_err(|e| format!("git: {e}"))?;
+            .arg(format!("+{snapshot}:{SNAP_REF}"));
+        let pushed = output_within(&mut push, COPY_LIMIT).map_err(|e| format!("git {e}"))?;
         match pushed.status.success() {
             true => Ok(()),
             false => Err(format!(
@@ -633,24 +633,23 @@ pub(crate) fn lock_in(dir: &Path, top: &Path) -> Result<Option<Held>, String> {
 /// tree's top, or that holds another repository, which git lists as one
 /// folder and commits as a pointer to it.
 fn refuse_unfit(top: &Path) -> Result<(), String> {
-    let is_top = crate::git::repo::repo_top_blocking(top)
-        .is_some_and(|found| top.canonicalize().is_ok_and(|top| top == found));
+    let is_top = crate::git::repo::repo_of_blocking(top)?
+        .is_some_and(|found| top.canonicalize().is_ok_and(|top| top == found.top));
     if !is_top {
         return Err(format!(
             "{} is not the top of a git working tree",
             top.display()
         ));
     }
-    let out = look(top)
-        .args([
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-        ])
-        .output()
-        .map_err(|e| format!("git: {e}"))?;
+    let mut asked = look(top);
+    asked.args([
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    ]);
+    let out = output_within(&mut asked, LOCAL_LIMIT).map_err(|e| format!("git {e}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }

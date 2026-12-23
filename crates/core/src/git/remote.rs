@@ -1,6 +1,6 @@
 //! A repository's remotes: the address of `origin`, and what is pushed.
 
-use super::run::{act, git_message, look, FETCH_LIMIT};
+use super::run::{act, git_message, look, without_sign_in, FETCH_LIMIT};
 use crate::process::output_within;
 use std::path::Path;
 use std::time::Duration;
@@ -34,7 +34,7 @@ pub fn push_blocking(root: &Path, commit: &str, branch: &str) -> Result<(), Stri
 
 /// Put `commit` on the repository at `url` as `branch`, never by force,
 /// signed in by the credential helper `helper` and no other. A refusal is
-/// git's words as it wrote them, for the caller's own sentence. Blocking.
+/// git's words as it wrote them, but for a sign-in, for the caller's own sentence. Blocking.
 pub fn push_to_blocking(
     root: &Path,
     (url, helper): (&str, &str),
@@ -50,7 +50,7 @@ pub fn push_to_blocking(
     let out = output_within(&mut cmd, FETCH_LIMIT).map_err(|err| format!("git push {err}"))?;
     match out.status.success() {
         true => Ok(()),
-        false => Err(String::from_utf8_lossy(&out.stderr).trim().to_string()),
+        false => Err(without_sign_in(String::from_utf8_lossy(&out.stderr).trim())),
     }
 }
 

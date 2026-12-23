@@ -114,7 +114,7 @@ pub(crate) fn subtree_in(made: &Path, top: &Path, root: &Path) -> PathBuf {
 /// the root is not a repository — so its own words are passed through rather
 /// than folded into one message of ours.
 pub fn add_blocking(root: &Path, branch: &str, dir: &Path) -> Result<PathBuf, String> {
-    if branch_exists_blocking(root, branch) {
+    if branch_exists_blocking(root, branch)? {
         worktree_add(root, dir, &[dir.as_os_str(), branch.as_ref()])
     } else {
         worktree_add(
@@ -273,7 +273,7 @@ fn free_branch_blocking(
 ) -> Result<String, String> {
     for name in std::iter::once(branch.to_string()).chain((2..=99).map(|n| format!("{branch}-{n}")))
     {
-        if !branch_exists_blocking(root, &name) && !dir_for(parent, root, &name).exists() {
+        if !branch_exists_blocking(root, &name)? && !dir_for(parent, root, &name).exists() {
             return Ok(name);
         }
     }
@@ -446,7 +446,7 @@ mod tests {
         // A name nothing answers to is created off HEAD.
         let made = add_blocking(&repo, "feat/x", &worktree_dir(&repo, "feat/x")).unwrap();
         assert!(made.join("a.txt").exists());
-        assert!(branch_exists_blocking(&repo, "feat/x"));
+        assert!(branch_exists_blocking(&repo, "feat/x").unwrap());
 
         // A branch that already exists is checked out rather than re-created.
         git(&repo, &["branch", "spare"]);

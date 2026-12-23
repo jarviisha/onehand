@@ -3,7 +3,8 @@
 //! porcelain parser is pure (unit-testable); [`read`] shells out to `git`
 //! asynchronously so it never runs on the UI loop.
 
-use super::run::{act, git_message, look, LOCAL_LIMIT};
+use super::run::{git_message, look, LOCAL_LIMIT};
+use super::snapshot::with_index;
 use crate::process::output_within;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -204,8 +205,8 @@ pub(crate) fn rebase_to_root(status: GitStatus, prefix: &str) -> GitStatus {
     }
 }
 
-/// Run `git status` in `root`. `None` when the root isn't a git repo (or git
-/// isn't installed).
+/// Run `git status` in `root`. `None` when the root isn't a git repo, or git
+/// isn't installed or gave no answer in time.
 ///
 /// Blocking, and deliberately runtime-agnostic: core must not dictate which
 /// async runtime its callers use -- the GPUI shell drives it through
@@ -213,9 +214,7 @@ pub(crate) fn rebase_to_root(status: GitStatus, prefix: &str) -> GitStatus {
 /// `spawn_blocking`. Either way it must never run on a UI loop.
 pub fn read_blocking(root: &Path) -> Option<GitStatus> {
     let git = |args: &[&str]| {
-        look(root)
-            .args(args)
-            .output()
+        output_within(look(root).args(args), LOCAL_LIMIT)
             .ok()
             .filter(|out| out.status.success())
     };
@@ -248,8 +247,7 @@ pub(crate) fn dirty_blocking(dir: &Path) -> Result<bool, String> {
 /// Every path not committed in the checkout at `dir`, untracked ones
 /// included, as git's status prints it.
 pub(crate) fn uncommitted_blocking(dir: &Path) -> Result<Vec<String>, String> {
-    // It may write the index back, so it is no look.
-    let out = output_within(act(dir).args(["status", "--porcelain"]), LOCAL_LIMIT)
+    let out = output_within(look(dir).args(["status", "--porcelain"]), LOCAL_LIMIT)
         .map_err(|err| format!("git {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
@@ -275,13 +273,25 @@ pub(crate) fn uncommitted_blocking(dir: &Path) -> Result<Vec<String>, String> {
 /// the same answer from one Rust release to the next.
 pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
     let mut work = Vec::new();
-    for args in [
-        &["status", "--porcelain=v1", "-z", "--untracked-files=all"][..],
-        &["diff", "HEAD", "--binary"][..],
-    ] {
-        // Either may write the index back, so neither is a look.
-        let out =
-            output_within(act(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
+    let mut status = look(dir);
+    status.args(["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+    let status = output_within(&mut status, LOCAL_LIMIT);
+    // `git diff` writes the refreshed index back even when told to take no
+    // optional lock, so it is given a copy to refresh. With no index to copy
+    // there is none for it to read either.
+    let index = dir.join(super::run::read_blocking(
+        dir,
+        &["rev-parse", "--git-path", "index"],
+    )?);
+    let diff = with_index(|copy| {
+        let _ = std::fs::copy(&index, copy);
+        let mut diff = look(dir);
+        diff.env("GIT_INDEX_FILE", copy)
+            .args(["diff", "HEAD", "--binary"]);
+        output_within(&mut diff, LOCAL_LIMIT)
+    });
+    for out in [status, diff] {
+        let out = out.map_err(|err| format!("git {err}"))?;
         if !out.status.success() {
             return Err(git_message(&out.stderr));
         }
@@ -364,6 +374,8 @@ mod tests {
         let before = index();
 
         assert!(read_blocking(&dir).is_some());
+        assert_eq!(dirty_blocking(&dir), Ok(false));
+        work_digest_blocking(&dir).unwrap();
 
         assert_eq!(index(), before);
         let _ = std::fs::remove_dir_all(&dir);

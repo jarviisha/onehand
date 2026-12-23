@@ -4,12 +4,13 @@
 //! else up.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use onehand_core::editor::{read_blocking, save_blocking};
-use onehand_core::git::run::git_message;
+use onehand_core::git::run::{git_message, CLONE_LIMIT};
 use onehand_core::git::status;
 use onehand_core::host::wire::{Call, Reply};
+use onehand_core::process::output_within;
 use onehand_core::tree::read_dir_sorted;
 
 /// Answer a file call. Blocking.
@@ -78,17 +79,15 @@ fn clone(url: &str, into: &Path) -> Result<(), String> {
     if into.symlink_metadata().is_ok() {
         return Err(format!("there is already {}", into.display()));
     }
-    let output = Command::new("git")
-        .args(["-c", "protocol.ext.allow=never", "clone", "-q"])
+    let mut cmd = Command::new("git");
+    cmd.args(["-c", "protocol.ext.allow=never", "clone", "-q"])
         .arg("--")
         .arg(url)
         .arg(into)
-        .stdin(Stdio::null())
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_ASKPASS", "")
-        .env("SSH_ASKPASS_REQUIRE", "never")
-        .output()
-        .map_err(|e| format!("git could not run: {e}"))?;
+        .env("SSH_ASKPASS_REQUIRE", "never");
+    let output = output_within(&mut cmd, CLONE_LIMIT).map_err(|e| format!("git {e}"))?;
     if output.status.success() {
         return Ok(());
     }

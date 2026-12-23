@@ -7,10 +7,21 @@ use std::path::{Path, PathBuf};
 /// The place tasks wait for, by the checkout git sees: two folders of one
 /// checkout, or one reached through a symlink, are one place. A folder
 /// outside git is its own. Blocking.
+///
+/// **git giving no answer is not "outside git"**, which would hand one
+/// checkout to two tasks under two names: the nearest folder holding a
+/// `.git` is taken for its top then.
 pub fn place_blocking(dir: &Path) -> PathBuf {
-    crate::git::repo::repo_top_blocking(dir)
-        .or_else(|| std::fs::canonicalize(dir).ok())
-        .unwrap_or_else(|| dir.to_path_buf())
+    let real = || std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    match crate::git::repo::repo_of_blocking(dir) {
+        Ok(Some(repo)) => repo.top,
+        Ok(None) => real(),
+        Err(_) => {
+            let real = real();
+            let top = real.ancestors().find(|at| at.join(".git").exists());
+            top.map(Path::to_path_buf).unwrap_or(real)
+        }
+    }
 }
 
 /// Which task holds each place, and which wait for one.

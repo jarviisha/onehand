@@ -621,6 +621,12 @@ minor bump may break any of them.
   takes *Copy* and the length off the answer before it, nor changes that turn's plan. It is kept as a
   stretch of its own, with its own, and still is after a restart or a resume. An earlier build skips
   the line that marks it.
+- git stuck on a folder that does not answer no longer holds back every badge of the window, or a
+  run, for good: each git command has a limit, is asked to end before it is killed so it leaves no
+  lock behind, and says it ran out of time. A clone on a host is stopped there at 15 minutes.
+- Looking at what is uncommitted, as a run does at each step and a worktree's removal does, no longer
+  takes the lock an agent's own commit needs.
+- What git says when it fails no longer shows a sign-in kept in a remote's address.
 - A task that is stopped, fails, is dismissed or is handed on no longer leaves its issue accepted to
   run, so a board does not start another one by itself: *Queue* it again. A session handed on leaves
   the issue accepted, and the board looks at once.

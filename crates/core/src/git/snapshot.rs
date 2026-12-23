@@ -148,7 +148,7 @@ fn branch(dir: &Path) -> Option<String> {
 }
 
 /// Do `then` with a temporary index of its own, removed after.
-fn with_index<R>(then: impl FnOnce(&Path) -> R) -> R {
+pub(super) fn with_index<R>(then: impl FnOnce(&Path) -> R) -> R {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let index =

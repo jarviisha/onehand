@@ -162,6 +162,20 @@ fn a_stopped_task_gives_up_an_unbegun_run() {
     assert_eq!(t.runs.len(), 1);
 }
 
+/// A checkout git cannot read is still one place, whichever folder of it is
+/// asked about.
+#[test]
+fn a_checkout_git_cannot_read_is_still_one_place() {
+    let repo = repo_with_commit("unread-place");
+    let inner = repo.join("inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    let place = place_blocking(&repo);
+    std::fs::write(repo.join(".git/config"), "not a config").unwrap();
+    assert!(crate::git::repo::repo_of_blocking(&inner).is_err());
+    assert_eq!(place_blocking(&inner), place);
+    let _ = std::fs::remove_dir_all(&repo);
+}
+
 /// Writes land in the order sent, so a snapshot sent before a newer one
 /// never lands over it.
 #[test]
