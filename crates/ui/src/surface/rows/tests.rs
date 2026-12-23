@@ -339,6 +339,8 @@ fn a_held_thumb_moves_no_window(cx: &mut TestAppContext) {
         drawn
             .cx
             .simulate_mouse_move(bar(y), left, Modifiers::default());
+        // A drag draws a frame by the clock, which stands still here.
+        drawn.page.update(drawn.cx, |_, cx| cx.notify());
         drawn.cx.run_until_parked();
         assert_eq!(drawn.window(), (300, DRAWN), "{y}");
     }
