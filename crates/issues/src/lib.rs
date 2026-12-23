@@ -56,6 +56,9 @@ pub enum IssuesEvent {
     /// Read the pull request at `url` again, an issue being opened on it or
     /// a person having asked.
     ReadPull { url: String },
+    /// Read the pull request of a task now, its issue being opened or a person
+    /// having asked: one its issue does not stand on.
+    ShowPull(onehand_core::task::PrAsk),
     /// What an issue delivered was changed by hand: its pull request may have
     /// merged already.
     LookAtPulls,
