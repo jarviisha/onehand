@@ -200,7 +200,7 @@ minor bump may break any of them.
 - The Tasks page lists done tasks whose pull request is open under *To review*, and the rail counts
   them beside the tasks that need attention. With none it says *Nothing to review* only once every
   pull request was read, and otherwise that it is reading, what could not be read, or that a pull
-  request stands as last read.
+  request stands as last read. Under tasks already listed it says while more are being read.
 - An issue closed while it stands in a column of the board, its task at rest, goes to Done.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by

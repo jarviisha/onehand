@@ -31,7 +31,7 @@ One page answering what is running, what needs me, and what has finished.
 - **The project filter** is a picker in a filter bar above the boxes, kept while the page is left;
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
   are in its `⋯`, shown on hover and on a right-click, and stay drawn under *Needs attention* and *To review*. **Every box is capped at 50 rows** and says how many it left out.
-- ***To review* says *Nothing to review* only once all was read**, else what is not or could not.
+- ***To review* says, rows or none, what is not or could not be read**, else *Nothing to review*.
 - **The project page does not list tasks**; this page narrowed to it does; its head
   offers **Run check** with a check command, and says where it cannot run.
 - **A row says where its task came from** when a person did not start it: a schedule's reads with
