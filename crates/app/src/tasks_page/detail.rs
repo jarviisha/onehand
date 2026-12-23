@@ -20,9 +20,8 @@ use onehand_core::rel_time;
 use onehand_core::task::Group;
 use onehand_core::task::work::{
     ANSWER_LINES, Act, PrSeen, UnderReview, last_lines, pull_request_said,
-    read_pull_request_blocking,
 };
-use onehand_core::task::{Approval, PrRead};
+use onehand_core::task::{Approval, PrAsk};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -57,10 +56,9 @@ pub(super) struct TaskDetail {
     changes: HashMap<(String, String), Loaded<Vec<Change>>>,
     /// Files opened, by the two marks and the path, with their diffs.
     files: HashMap<(String, String, String), Loaded<Vec<DiffRow>>>,
-    /// The pull request on the task's branch, read off the UI thread when
-    /// the detail opens on a task that opened one, and again once the task
-    /// is on another run: what its issue's view judges the ways out by.
-    pr: Option<PrRead>,
+    /// The pull request last asked to be read: as the detail opens on a task
+    /// that opened one, and again once the task is on another run.
+    pr_asked: Option<PrAsk>,
     /// Its fold rows' focus (its earlier runs, visits and files), by row:
     /// a tab stop each, made the first time the row is drawn and let go of
     /// with the detail.
@@ -91,17 +89,16 @@ impl TasksPage {
             earlier_open: HashSet::new(),
             changes: HashMap::new(),
             files: HashMap::new(),
-            pr: None,
+            pr_asked: None,
             folds: Default::default(),
         });
         cx.notify();
         self.read_pr(cx);
     }
 
-    /// Read the pull request the shown task opened, when it opened one and
-    /// the read held is not for the run it is on now: asked each time the
-    /// page is drawn, so a Retry's new run is read again. An answer is kept
-    /// only while the detail still holds the read it was asked for.
+    /// Have the pull request the shown task opened read, unless that was asked
+    /// for already: asked each time the page is drawn, so a Retry's new run is
+    /// read again. What it says is the pull requests' drive's to keep.
     pub(super) fn read_pr(&mut self, cx: &mut Context<Self>) {
         let Some(detail) = self.open.as_mut() else {
             return;
@@ -109,26 +106,12 @@ impl TasksPage {
         let Some(ask) = crate::task::task(&detail.id, cx).and_then(|t| t.pull_request_ask()) else {
             return;
         };
-        if detail.pr.as_ref().is_some_and(|read| read.stands_for(&ask)) {
+        if detail.pr_asked.as_ref() == Some(&ask) {
             return;
         }
-        let read = PrRead::asked(&ask);
-        let key = read.key.clone();
-        detail.pr = Some(read);
+        detail.pr_asked = Some(ask.clone());
         let connectors = self.connectors;
-        cx.spawn(async move |page, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { read_pull_request_blocking(connectors, &ask) })
-                .await;
-            let _ = page.update(cx, |page: &mut Self, cx| {
-                let held = page.detail_mut().and_then(|d| d.pr.as_mut());
-                if held.is_some_and(|held| held.land(&key, read)) {
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
+        cx.defer(move |cx| crate::pulls::show(ask, connectors, cx));
     }
 
     /// Read the shown task's pull request again, after a read that failed.
@@ -136,8 +119,7 @@ impl TasksPage {
         let Some(detail) = self.detail_mut() else {
             return;
         };
-        detail.pr = None;
-        cx.notify();
+        detail.pr_asked = None;
         self.read_pr(cx);
     }
 
@@ -261,10 +243,10 @@ pub(super) fn task_detail(
         let at = run.out_of_time_at()?;
         Some(out_of_time_card(task.id(), row, run, at, cx))
     });
-    let way = last.and_then(|_| way_out(task, detail, cx));
+    let way = last.and_then(|_| way_out(task, cx));
     let held =
         review.is_some() || ran_out.is_some() || way.as_ref().is_some_and(|(_, primary)| *primary);
-    let mut out = vec![trail(detail, task, row, held, cx).into_any_element()];
+    let mut out = vec![trail(task, row, held, cx).into_any_element()];
     out.push(
         div()
             .v_flex()
@@ -355,7 +337,6 @@ pub(super) fn task_detail(
 /// the removal of its worktree in ⋯. ⋯ is always drawn, so the removal, which
 /// arrives once the pull request is read, shifts nothing.
 fn trail(
-    detail: &TaskDetail,
     task: &onehand_core::task::Task,
     row: &Row,
     held: bool,
@@ -388,7 +369,7 @@ fn trail(
         .map(|act| act.button("task-detail", row, cx).secondary());
     let rest: Vec<(&'static str, Press)> =
         acts.map(|act| (act.label(), act.press(row, cx))).collect();
-    let remove = removable(task, detail, cx)
+    let remove = removable(task, cx)
         .then(|| Rc::new(super::emit(task.id(), cx, TasksPageEvent::RemoveWorktree)) as Press);
     let empty = rest.is_empty() && remove.is_none();
     // What ⋯ holds and is still being read or done waits on ⋯ itself.
@@ -437,8 +418,8 @@ fn trail(
 /// Whether its issue's view would offer removing `task`'s worktree, by
 /// core's rule, given the pull request `detail` read: never before it is
 /// read and merged.
-fn removable(task: &onehand_core::task::Task, detail: &TaskDetail, cx: &App) -> bool {
-    let PrSeen::Read(pr) = seen(detail, task) else {
+fn removable(task: &onehand_core::task::Task, cx: &App) -> bool {
+    let PrSeen::Read(pr) = seen(task, cx) else {
         return false;
     };
     crate::task::work_now(task, cx).removal_offered(pr)
@@ -488,12 +469,10 @@ fn facts(
         .child(div().flex_1().min_w_0().child(row_said(row, page)))
 }
 
-/// What the detail is told of the pull request of `task` as it stands: a
-/// read held for an earlier run is not this one's, and reads as unread.
-fn seen<'a>(detail: &'a TaskDetail, task: &onehand_core::task::Task) -> PrSeen<'a> {
-    task.pull_request_ask()
-        .and_then(|ask| detail.pr.as_ref().filter(|read| read.stands_for(&ask)))
-        .map_or(PrSeen::Unread, PrRead::seen)
+/// What is known of the pull request of `task`, as every view of it is told.
+fn seen<'a>(task: &onehand_core::task::Task, cx: &'a App) -> PrSeen<'a> {
+    let pulls = &crate::state::Shared::global(cx).pulls;
+    PrSeen::of((task.pull_request_ask()).and_then(|ask| pulls.known_of(&ask)))
 }
 
 /// A task's way out, as core's `way_out` says it given the pull request as
@@ -509,10 +488,9 @@ fn seen<'a>(detail: &'a TaskDetail, task: &onehand_core::task::Task) -> PrSeen<'
 /// beside.
 fn way_out(
     task: &onehand_core::task::Task,
-    detail: &TaskDetail,
     cx: &mut Context<TasksPage>,
 ) -> Option<(gpui::AnyElement, bool)> {
-    let pr = seen(detail, task);
+    let pr = seen(task, cx);
     let way = way_of(task, pr, cx)?;
     let reading = task.pull_request_ask().is_some();
     let recorded = (task.runs().last()).and_then(|run| run.pull_request.as_ref());

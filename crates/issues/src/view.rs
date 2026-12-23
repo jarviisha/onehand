@@ -15,7 +15,7 @@ use onehand_core::connector::Connector;
 use onehand_core::issues::standing::Live;
 use onehand_core::issues::work::OnIssue;
 use onehand_core::issues::{self, Issues, LocalIssue};
-use onehand_core::task::work::{Next, PrSeen, WorkFilter};
+use onehand_core::task::work::{Next, WorkFilter};
 use onehand_core::workbench::KeptIssues;
 use onehand_ui::Layout;
 use onehand_ui::{Confirm, confirm_on, hint, measure_width, status_ink, status_line};
@@ -210,9 +210,10 @@ pub(crate) struct IssuesView {
     work_of: WorkOf,
     /// The board of a file's project, as it stands now.
     board_of: BoardOf,
-    /// The selected issue's pull request, as last read.
-    pr: Option<work::PrRead>,
-    /// The project and issue `pr` was read for: opening another issue
+    /// The pull request last asked to be read, of the work on the issue
+    /// selected.
+    pr_asked: Option<onehand_core::task::PrAsk>,
+    /// The project and issue `pr_asked` was asked for: opening another issue
     /// forgets it, so coming back reads again.
     pr_issue: Option<(PathBuf, u64)>,
     /// The conversations open in every window, each with where its session
@@ -325,7 +326,7 @@ impl IssuesView {
             tell,
             work_of,
             board_of,
-            pr: None,
+            pr_asked: None,
             pr_issue: None,
             live: Live::default(),
             viewer: cx.entity_id().as_u64(),
@@ -594,15 +595,9 @@ impl IssuesView {
     }
 
     /// What `issue` of `root` reads as, `work` being the work on it: core's
-    /// one answer, drawn by every row and the detail alike. Its pull request
-    /// speaks once read, which only the issue opened has it.
+    /// one answer, drawn by every row and the detail alike.
     fn next_of(&self, issue: &LocalIssue, work: Option<&OnIssue>) -> Next {
-        // Read for the work in hand, never for one before it.
-        let ask = work.and_then(|on| on.in_hand.as_ref()?.pull_request.as_ref());
-        let pr = (self.pr.as_ref())
-            .filter(|read| ask.is_some_and(|ask| read.stands_for(ask)))
-            .map_or(PrSeen::Unread, work::PrRead::seen);
-        issue.next(work, &self.live, pr, issues::now())
+        issue.next(work, &self.live, issues::now())
     }
 
     /// Whether what holds issue `number` of the project on screen is at work,
@@ -742,7 +737,10 @@ impl IssuesView {
         let publishing = state.file.read(cx).publishing == Some(issue.number());
         let body = self.parsed_body(root, &issue, cx);
         let opened = !self.pr_is_of(root, issue.number());
-        let (work, pr) = self.work_on(root, issue.number(), cx);
+        let (work, ask) = self.work_on(root, issue.number(), cx);
+        if let Some(ask) = ask {
+            self.tell_later(window, cx, move |_| IssuesEvent::ShowPull(ask));
+        }
         // Opened anew, what it stands on is read again: a turn may be
         // minutes away.
         if opened && let Some(pull) = issue.stands_on_pull() {
@@ -760,7 +758,6 @@ impl IssuesView {
         let doing = Doing {
             work,
             work_focus,
-            pr,
             publishing,
             page: self.page.is_some(),
             session: conversation_of(&issue),

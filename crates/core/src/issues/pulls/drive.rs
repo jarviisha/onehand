@@ -4,6 +4,11 @@
 //! **One for the whole process**, by address: a pull request an issue's
 //! result and a task both name is read once.
 //!
+//! **One a person opens is read at once**, a task's or an issue's
+//! ([`PullsDrive::show`]): by the address its run recorded, else once by its
+//! branch, which only finds the address. The last [`SHOWN_KEPT`] opened are
+//! read each turn too, so what a view left open says is what every other says.
+//!
 //! **A turn comes round every [`TURN`]** from the end of the last, reading at
 //! most [`TURN_READS`], least recently read first. One found merged is never
 //! read again: a merge is not taken back. In between, a look reads only what
@@ -22,6 +27,7 @@ use super::super::{Holder, Issues, PullRef};
 use super::Lookup;
 use crate::connector::{Connector, PrState, PullRequest};
 use crate::project::ProjectId;
+use crate::task::PrAsk;
 use crate::Now;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -32,6 +38,11 @@ pub(crate) const TURN: Duration = Duration::from_secs(120);
 
 /// How many pull requests one turn reads.
 pub(crate) const TURN_READS: usize = 50;
+
+/// How many pull requests a person opened are kept read.
+// ponytail: a view left open while this many others are opened reads as
+// unread at the next look; tell the drive what is on screen if that bites.
+pub(crate) const SHOWN_KEPT: usize = 20;
 
 /// What an open, free issue stands on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,6 +99,8 @@ pub struct Known {
     /// A sync landed after it was found merged, so an issue it delivered that
     /// is open still is open on its forge too.
     pub synced: bool,
+    /// Looked for by a branch, which has none.
+    pub none: bool,
 }
 
 impl Known {
@@ -113,6 +126,22 @@ pub struct Reads {
     pub stale: usize,
 }
 
+/// A pull request a person opened.
+struct Shown {
+    /// Its address filled in once the branch found it.
+    ask: PrAsk,
+    /// None where the forge the task named is not set up here.
+    forge: Option<&'static dyn Connector>,
+    /// What came of it while there is no address to know it by.
+    missed: Option<Known>,
+}
+
+impl Shown {
+    fn is(&self, ask: &PrAsk) -> bool {
+        self.ask.task == ask.task && self.ask.run == ask.run
+    }
+}
+
 /// One read to make.
 #[derive(Clone)]
 pub struct Ask {
@@ -131,6 +160,12 @@ pub enum Effect {
     /// loop, reporting [`Input::Answered`] as each lands, then
     /// [`Input::TurnRead`]. A late answer is **recorded**.
     Read(Vec<Ask>),
+    /// Read what `ask` names on `forge` now, beside any turn, and report
+    /// [`Input::Shown`]. A late answer is **recorded**.
+    Show {
+        ask: PrAsk,
+        forge: &'static dyn Connector,
+    },
     /// Report [`Input::Elapsed`] with `token` after `after`. A late answer is
     /// **dropped** by its token.
     Arm { token: u64, after: Duration },
@@ -154,6 +189,12 @@ pub enum Input {
     },
     Answered {
         url: String,
+        read: Result<Option<PullRequest>, String>,
+        now: Now,
+    },
+    /// What [`Effect::Show`] read.
+    Shown {
+        ask: PrAsk,
         read: Result<Option<PullRequest>, String>,
         now: Now,
     },
@@ -181,6 +222,8 @@ pub enum Input {
 pub struct PullsDrive {
     known: HashMap<String, Known>,
     projects: Vec<Project>,
+    /// What a person opened, the newest last.
+    shown: Vec<Shown>,
     /// Where the projects are whose issues the newest look could not read.
     unread: Vec<PathBuf>,
     /// Whether the turn under way reads everything, or only what was never
@@ -206,6 +249,16 @@ impl PullsDrive {
     /// What is known of the pull request at `url`.
     pub fn known(&self, url: &str) -> Option<&Known> {
         self.known.get(url)
+    }
+
+    /// What is known of the pull request `ask` names, by the address its run
+    /// recorded or its branch found.
+    pub fn known_of(&self, ask: &PrAsk) -> Option<&Known> {
+        let shown = self.shown.iter().find(|shown| shown.is(ask));
+        let found = shown.and_then(|shown| shown.ask.url.as_ref());
+        (ask.url.as_ref().or(found))
+            .and_then(|url| self.known(url))
+            .or_else(|| shown?.missed.as_ref())
     }
 
     /// Whether the pull request at `url` was read, and is open.
@@ -320,6 +373,32 @@ impl PullsDrive {
         self.look()
     }
 
+    /// A person opened a task or an issue on the pull request `ask` names, or
+    /// asked for it again: read it now, `forge` being the one the task named
+    /// when it is set up here.
+    #[must_use = "its effects are to be carried"]
+    pub fn show(&mut self, mut ask: PrAsk, forge: Option<&'static dyn Connector>) -> Vec<Effect> {
+        let before = self.shown.iter().position(|shown| shown.is(&ask));
+        let before = before.map(|at| self.shown.remove(at));
+        ask.url = ask.url.or_else(|| before?.ask.url);
+        let missed = forge.is_none().then(|| Known {
+            failed: Some(format!("{} is not set up here", ask.forge)),
+            ..Known::default()
+        });
+        self.shown.push(Shown {
+            ask: ask.clone(),
+            forge,
+            missed,
+        });
+        let over = self.shown.len().saturating_sub(SHOWN_KEPT);
+        self.shown.drain(..over);
+        let merged = self.known_of(&ask).and_then(Known::state) == Some(PrState::Merged);
+        match forge {
+            Some(forge) if !merged => vec![Effect::Show { ask, forge }],
+            Some(_) | None => vec![Effect::Changed],
+        }
+    }
+
     /// What the front end reports back.
     #[must_use = "its effects are to be carried"]
     pub fn handle(&mut self, input: Input) -> Vec<Effect> {
@@ -334,8 +413,11 @@ impl PullsDrive {
                 (self.projects).retain(|project| unread.iter().any(|(id, _)| *id == project.id));
                 self.projects.extend(read);
                 self.unread = unread.into_iter().map(|(_, root)| root).collect();
-                let named: BTreeSet<String> =
-                    self.named().map(|(pull, _)| pull.url.clone()).collect();
+                let shown = self.shown.iter().filter_map(|shown| shown.ask.url.as_ref());
+                let named: BTreeSet<String> = (self.named().map(|(pull, _)| &pull.url))
+                    .chain(shown)
+                    .cloned()
+                    .collect();
                 self.known.retain(|url, _| named.contains(url));
                 let mut fx = vec![Effect::Changed];
                 fx.extend(self.merges(None));
@@ -348,20 +430,28 @@ impl PullsDrive {
                 }
                 fx
             }
-            Input::Answered { url, read, now } => {
-                let known = self.known.entry(url.clone()).or_default();
-                known.tried = now.secs;
-                match read {
-                    Ok(Some(pr)) => {
-                        known.last = Some((pr, now.secs));
-                        known.failed = None;
-                    }
-                    Ok(None) => known.failed = Some("the forge has none there".into()),
-                    Err(why) => known.failed = Some(why),
+            Input::Answered { url, read, now } => self.answered(url, read, now),
+            Input::Shown { ask, read, now } => {
+                if let Some(url) = ask.url {
+                    return self.answered(url, read, now);
                 }
-                let mut fx = vec![Effect::Changed];
-                fx.extend(self.merges(Some(&url)));
-                fx
+                let Some(shown) = self.shown.iter_mut().find(|shown| shown.is(&ask)) else {
+                    return Vec::new();
+                };
+                shown.missed = match read {
+                    Ok(Some(pr)) => {
+                        let url = pr.url.clone();
+                        shown.ask.url = Some(url.clone());
+                        shown.missed = None;
+                        return self.answered(url, Ok(Some(pr)), now);
+                    }
+                    read => Some(Known {
+                        none: read.is_ok(),
+                        failed: read.err(),
+                        ..Known::default()
+                    }),
+                };
+                vec![Effect::Changed]
             }
             Input::TurnRead => self.turn_over(),
             Input::Synced { id, landed } => {
@@ -401,7 +491,32 @@ impl PullsDrive {
         }
     }
 
-    /// Every pull request named, with its project.
+    /// The forge answered for the pull request at `url`. Two reads of one may
+    /// be under way, so an older answer landing last takes no merge back.
+    fn answered(
+        &mut self,
+        url: String,
+        read: Result<Option<PullRequest>, String>,
+        now: Now,
+    ) -> Vec<Effect> {
+        let known = self.known.entry(url.clone()).or_default();
+        known.tried = now.secs;
+        let merged = known.state() == Some(PrState::Merged);
+        match read {
+            _ if merged => {}
+            Ok(Some(pr)) => {
+                known.last = Some((pr, now.secs));
+                known.failed = None;
+            }
+            Ok(None) => known.failed = Some("the forge has none there".into()),
+            Err(why) => known.failed = Some(why),
+        }
+        let mut fx = vec![Effect::Changed];
+        fx.extend(self.merges(Some(&url)));
+        fx
+    }
+
+    /// Every pull request delivered, with its project.
     fn named(&self) -> impl Iterator<Item = (&PullRef, &Project)> {
         self.projects.iter().flat_map(|project| {
             (project.deliveries.iter().map(|d| &d.pull))
@@ -411,26 +526,31 @@ impl PullsDrive {
     }
 
     /// What this turn reads: what a person asked for, then the least recently
-    /// tried, one never tried first.
+    /// tried, one never tried first. One only shown was read as it was opened,
+    /// so it waits for a turn that reads everything.
     fn due(&self) -> Vec<Ask> {
+        let delivered = (self.named())
+            .map(|(pull, project)| (&pull.url, project.root.as_path(), project.forge));
+        let shown = (self.shown.iter().filter(|_| self.all))
+            .filter_map(|s| Some((s.ask.url.as_ref()?, s.ask.repo.as_path(), s.forge)));
         let mut due: BTreeMap<&str, (bool, u64, Ask)> = BTreeMap::new();
-        for (pull, project) in self.named() {
-            let Some(forge) = project.forge else {
+        for (url, root, forge) in shown.chain(delivered) {
+            let Some(forge) = forge else {
                 continue;
             };
-            let known = self.known(&pull.url);
-            let asked = self.asked.contains(&pull.url);
+            let known = self.known(url);
+            let asked = self.asked.contains(url);
             let merged = known.and_then(Known::state) == Some(PrState::Merged);
             if merged || !(self.all || asked || known.is_none()) {
                 continue;
             }
             let read = known.map_or(0, |k| k.tried);
             let ask = Ask {
-                url: pull.url.clone(),
-                root: project.root.clone(),
+                url: url.clone(),
+                root: root.to_path_buf(),
                 forge,
             };
-            due.insert(&pull.url, (!asked, read, ask));
+            due.insert(url, (!asked, read, ask));
         }
         let mut due: Vec<_> = due.into_values().collect();
         due.sort_by_key(|(unasked, read, _)| (*unasked, *read));

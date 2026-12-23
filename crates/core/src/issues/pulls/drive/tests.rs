@@ -64,6 +64,10 @@ fn said(fx: &[Effect]) -> Vec<String> {
                     .collect();
                 format!("read {}", all.join(" "))
             }
+            Effect::Show { ask, .. } => match &ask.url {
+                Some(url) => format!("show {}", url.rsplit('/').next().unwrap()),
+                None => format!("show on {}", ask.branch),
+            },
             Effect::Arm { token, .. } => format!("arm {token}"),
             Effect::Write { change, .. } => match change {
                 Change::Merged { number, .. } => format!("merged {number}"),
@@ -511,4 +515,118 @@ fn an_open_one_waits_for_a_review_while_it_is_what_stands() {
         assert_eq!(read(by_task(7), state).to_review(&alone), None, "{state:?}");
     }
     assert_eq!(PullsDrive::default().to_review(&alone), None, "not read");
+}
+
+/// Run `run` of task `t`, its pull request recorded as `number` if it is.
+fn ask(run: &str, number: Option<u64>) -> PrAsk {
+    PrAsk {
+        task: "t".into(),
+        run: run.into(),
+        repo: PathBuf::from("/r"),
+        branch: "b".into(),
+        forge: "Forge".into(),
+        url: number.map(url),
+    }
+}
+
+fn show(d: &mut PullsDrive, ask: PrAsk) -> Vec<String> {
+    said(&d.show(ask, Some(&FORGE)))
+}
+
+fn shown(d: &mut PullsDrive, ask: PrAsk, read: Result<Option<PullRequest>, String>) {
+    let now = at(10);
+    assert_eq!(
+        said(&d.handle(Input::Shown { ask, read, now })),
+        ["changed"]
+    );
+}
+
+/// What a detail opened reads is what every other view of the same pull
+/// request says, whichever of them had it read.
+#[test]
+fn one_opened_and_one_delivered_are_one() {
+    let mut d = turned(&[of(1, false, false)], PrState::Open);
+    let state = |d: &PullsDrive, ask: &PrAsk| d.known_of(ask).and_then(Known::state);
+    let opened = ask("r1", Some(1));
+    assert_eq!(state(&d, &opened), Some(PrState::Open), "read by the turn");
+    assert_eq!(show(&mut d, opened.clone()), ["show 1"], "and read again");
+    let merged = Ok(Some(answer(PrState::Merged, &url(1))));
+    shown(&mut d, opened.clone(), merged);
+    assert!(!d.open(&url(1)));
+    assert_eq!(state(&d, &opened), Some(PrState::Merged));
+    // The turn's own read, asked before and landing last.
+    let _ = land(&mut d, 1, PrState::Open, 9);
+    assert_eq!(state(&d, &opened), Some(PrState::Merged));
+    assert_eq!(show(&mut d, opened), ["changed"], "a merge stands");
+}
+
+/// One nothing delivered stays known while it is among the last opened, and
+/// each turn reads it, a look in between not.
+#[test]
+fn one_opened_is_kept_read_and_only_so_many() {
+    let mut d = turned(&[of(9, false, false)], PrState::Open);
+    let opened = ask("r1", Some(1));
+    let _ = show(&mut d, opened.clone());
+    shown(&mut d, opened.clone(), Err("offline".into()));
+    let _ = d.look();
+    assert_eq!(said(&d.handle(project(vec![], vec![]))), ["changed"]);
+    assert_eq!(
+        d.known_of(&opened).unwrap().failed.as_deref(),
+        Some("offline")
+    );
+    let _ = d.handle(Input::Elapsed { token: 1 });
+    let fx = d.handle(project(vec![], vec![]));
+    assert_eq!(said(&fx), ["changed", "read 1"]);
+    let _ = land(&mut d, 1, PrState::Open, 20);
+    let _ = d.handle(Input::TurnRead);
+    for n in 0..SHOWN_KEPT as u64 {
+        let _ = show(&mut d, ask(&format!("o{n}"), Some(n + 2)));
+    }
+    let _ = d.look();
+    let _ = d.handle(project(vec![], vec![]));
+    assert_eq!(d.known_of(&opened), None, "let go of");
+}
+
+/// A branch finds the address once, for the run it was asked for; read by
+/// that address from then on.
+#[test]
+fn a_branch_only_finds_the_address() {
+    let mut d = PullsDrive::default();
+    let opened = ask("r1", None);
+    assert_eq!(show(&mut d, opened.clone()), ["show on b"]);
+    assert_eq!(d.known_of(&opened), None);
+    shown(&mut d, opened.clone(), Err("offline".into()));
+    let failed = d.known_of(&opened).unwrap();
+    assert_eq!(failed.failed.as_deref(), Some("offline"));
+    assert_eq!(show(&mut d, opened.clone()), ["show on b"]);
+    shown(&mut d, opened.clone(), Ok(None));
+    assert!(d.known_of(&opened).unwrap().none);
+    assert_eq!(show(&mut d, opened.clone()), ["show on b"]);
+    let found = Ok(Some(answer(PrState::Open, &url(4))));
+    shown(&mut d, opened.clone(), found);
+    assert!(d.open(&url(4)));
+    assert!(d.known_of(&opened).is_some());
+    assert_eq!(show(&mut d, opened.clone()), ["show 4"]);
+    // Another run of the task has none of it.
+    assert_eq!(d.known_of(&ask("r2", None)), None);
+    // An answer nobody waits for any more is dropped.
+    let late = Input::Shown {
+        ask: ask("r0", None),
+        read: Ok(None),
+        now: at(30),
+    };
+    assert!(d.handle(late).is_empty());
+}
+
+#[test]
+fn one_on_a_forge_not_set_up_here_says_so() {
+    let mut d = PullsDrive::default();
+    for number in [None, Some(1)] {
+        let opened = ask("r1", number);
+        assert_eq!(said(&d.show(opened.clone(), None)), ["changed"]);
+        assert_eq!(
+            d.known_of(&opened).unwrap().failed.as_deref(),
+            Some("Forge is not set up here")
+        );
+    }
 }
