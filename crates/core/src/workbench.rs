@@ -4,7 +4,7 @@
 //! it asks the panel for things) is each front end's.
 
 use crate::disk::Disk;
-use crate::gitstat::GitStatus;
+use crate::git::status::GitStatus;
 use crate::issues::standing::Live;
 use std::collections::HashMap;
 use std::fmt;

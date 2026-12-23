@@ -9,7 +9,7 @@ use super::super::workers::{sessions_in, Isolation, Relation, Resolved, Seen, Ta
 use super::{Begun, ControlDrive, Effect, Facts, Key, Open, Pending, Phase, World, OPEN_DEADLINE};
 use crate::chat::drive::Intake;
 use crate::chat::{Chat, Permissions};
-use crate::worktree::occupants::Occupants;
+use crate::git::worktree::occupants::Occupants;
 use std::path::{Path, PathBuf};
 
 impl ControlDrive {

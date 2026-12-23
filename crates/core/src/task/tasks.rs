@@ -26,8 +26,8 @@ use super::queue::Queue;
 use super::rooms::{Room, RoomKey, Rooms};
 use super::work::Act;
 use super::{history, Task, Working};
+use crate::git::worktree::removal;
 use crate::workflow::{Run, Template, WithCurrent};
-use crate::worktree::removal;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -40,7 +40,7 @@ mod off_screen;
 mod place;
 
 pub use begin::{Begin, Retry, Start, SESSION_NOT_STARTED};
-pub use cleanup::Judging;
+pub use cleanup::{Asked, Judging};
 pub use off_screen::OffScreen;
 
 /// How long a cancelled turn is waited for before its place is given up

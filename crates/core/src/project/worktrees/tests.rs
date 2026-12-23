@@ -1,6 +1,6 @@
 use super::*;
+use crate::git::worktree::Listed;
 use crate::project::{MadeBy, Project, ProjectId, Projects, Worktree};
-use crate::worktree::Listed;
 use std::path::{Path, PathBuf};
 
 fn recorded(path: &str) -> Worktree {

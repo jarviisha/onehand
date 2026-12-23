@@ -4,7 +4,7 @@ use crate::chat::Permissions;
 use crate::control::kept::{KeptClosed, KeptWorker};
 use crate::control::turns::When;
 use crate::control::workers::{Cut, Isolation, Target};
-use crate::worktree::occupants::Occupants;
+use crate::git::worktree::occupants::Occupants;
 
 fn asked(prompt: &str) -> Open {
     Open {

@@ -12,7 +12,9 @@
 //! own branch may already be deleted. What the forge says it merged is the
 //! measure: a local branch holding nothing past that head goes with `-D`.
 
-use super::{git, git_message, head_blocking, LOCAL_LIMIT};
+use crate::git::branch::{commits_since_blocking, current_branch_blocking, head_blocking};
+use crate::git::repo::repo_top_blocking;
+use crate::git::run::{git, git_message, read_blocking, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -163,8 +165,8 @@ pub fn facts_blocking(
     merged: Result<Option<Merged>, String>,
     users: Vec<String>,
 ) -> Facts {
-    let branch = super::current_branch_blocking(folder).ok();
-    let uncommitted = super::read_blocking(folder, &["status", "--porcelain"])
+    let branch = current_branch_blocking(folder).ok();
+    let uncommitted = read_blocking(folder, &["status", "--porcelain"])
         .map(|out| out.lines().map(str::to_string).collect());
     let past_merge = match &merged {
         Ok(Some(merged)) => past_blocking(folder, &merged.head),
@@ -186,7 +188,7 @@ pub fn facts_blocking(
 /// the merged head holds nothing it does not: everything in it was merged,
 /// so it counts none.
 fn past_blocking(folder: &Path, head: &str) -> Result<u64, String> {
-    if super::read_blocking(folder, &["cat-file", "-e", &format!("{head}^{{commit}}")]).is_err() {
+    if read_blocking(folder, &["cat-file", "-e", &format!("{head}^{{commit}}")]).is_err() {
         return Err(format!(
             "the commit the forge merged, {}, is not in this clone",
             short(head)
@@ -196,7 +198,7 @@ fn past_blocking(folder: &Path, head: &str) -> Result<u64, String> {
     if head_blocking(folder).is_ok_and(|at| at == head) {
         return Ok(0);
     }
-    super::commits_since_blocking(folder, head)
+    commits_since_blocking(folder, head)
 }
 
 /// A process onehand keeps running, and what a person calls it.
@@ -235,52 +237,12 @@ fn cwd_of(pid: u32) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// What a removal reads, gathered before the git and forge reads go off
-/// the UI thread: the task's repository, the worktree's top, the task's
-/// branch, the forge serving it, what of onehand's uses the folder, and
-/// every shell and Neovim, to be asked where each works now.
-pub struct Asked {
-    pub repo: PathBuf,
-    pub folder: PathBuf,
-    pub branch: Option<String>,
-    pub forge: Option<&'static dyn crate::connector::Connector>,
-    pub users: Vec<String>,
-    pub processes: Vec<Process>,
-}
-
-impl Asked {
-    /// The forge's word on the pull request, then git's on the folder, and
-    /// the judgement. Blocking.
-    pub fn judge_blocking(&self) -> (Facts, Judged) {
-        let merged = match (self.forge, &self.branch) {
-            (Some(forge), Some(branch)) => {
-                forge
-                    .pull_request_for_blocking(&self.repo, branch)
-                    .map(|pr| {
-                        pr.filter(|pr| pr.state == crate::connector::PrState::Merged)
-                            .map(|pr| Merged {
-                                number: pr.number,
-                                head: pr.head,
-                            })
-                    })
-            }
-            (None, _) => Err("no forge serves the project".to_string()),
-            (_, None) => Err("the task has no branch to look its pull request up by".to_string()),
-        };
-        let mut users = self.users.clone();
-        users.extend(working_in_blocking(&self.folder, &self.processes));
-        let facts = facts_blocking(&self.folder, self.branch.clone(), merged, users);
-        let judged = judge(&facts);
-        (facts, judged)
-    }
-}
-
 /// The top of the worktree `dir` is in, written the way `dir` is, so it is
 /// compared with the workspace's own paths as they are kept: git answers
 /// with the top made canonical, which a link on the way would not match.
 /// Blocking.
 pub fn top_blocking(dir: &Path) -> PathBuf {
-    let Some(top) = super::repo_top_blocking(dir) else {
+    let Some(top) = repo_top_blocking(dir) else {
         return dir.to_path_buf();
     };
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());

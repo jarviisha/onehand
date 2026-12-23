@@ -1,6 +1,6 @@
 # Tasks
 
-The Tasks page and the task model behind it, as built. [workflows.md](workflows.md) holds the
+The Tasks page and the task model behind it. [workflows.md](workflows.md) holds the
 engine and the run's drive.
 
 ## What a person gets
@@ -154,7 +154,7 @@ worktree, or its project once the worktree is gone; meanwhile the detail says so
 
 ### Removing a worktree
 
-Code: `crates/app/src/shell/cleanup.rs`, `crates/core/src/task/tasks/cleanup.rs`, `crates/core/src/worktree/removal.rs`
+Code: `crates/app/src/shell/cleanup.rs`, `crates/core/src/task/tasks/cleanup.rs`, `crates/core/src/git/worktree/removal.rs`
 
 **Worktrees are never removed unasked**: one may hold unpushed commits. Once its pull request reads
 merged, *Remove worktree…* opens a modal naming the folder and branch in the danger tint, judged

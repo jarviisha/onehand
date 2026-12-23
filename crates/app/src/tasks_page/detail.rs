@@ -15,9 +15,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, FocusHandle, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
+use onehand_core::git::snapshot::{self, Change};
 use onehand_core::rel_time;
 use onehand_core::task::Group;
-use onehand_core::task::marks::{self, Change};
 use onehand_core::task::work::{
     ANSWER_LINES, Act, PrSeen, UnderReview, last_lines, pull_request_said,
     read_pull_request_blocking,
@@ -165,7 +165,7 @@ impl TasksPage {
                 let (from, to) = pair.clone();
                 self.read_marks(
                     dirs,
-                    move |dir| marks::changes_blocking(dir, &from, &to),
+                    move |dir| snapshot::changes_blocking(dir, &from, &to),
                     move |detail, read| {
                         detail.changes.insert(pair, Some(read));
                     },
@@ -186,7 +186,7 @@ impl TasksPage {
             let (from, to, path) = key.clone();
             self.read_marks(
                 dirs,
-                move |dir| marks::file_diff_blocking(dir, &from, &to, &path),
+                move |dir| snapshot::file_diff_blocking(dir, &from, &to, &path),
                 move |detail, read| {
                     // Only into a file still open: one closed meanwhile stays closed.
                     if let Some(slot) = detail.files.get_mut(&key) {

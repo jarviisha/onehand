@@ -8,18 +8,9 @@
 //! it was given would let one folder pass for another: a worktree for a
 //! stranger, or the worktree itself for a harmless run folder.
 
-use super::{git, git_message, LOCAL_LIMIT};
-use crate::process::output_within;
+use crate::git::branch::branch_exists_blocking;
+use crate::git::repo::{repo_of_blocking, repo_top_blocking, Repo};
 use std::path::{Path, PathBuf};
-
-/// A checkout and the repository it belongs to, both canonical.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Repo {
-    /// The checkout's top level.
-    pub top: PathBuf,
-    /// The repository's common git directory, shared by every worktree.
-    pub common: PathBuf,
-}
 
 /// Cut a worktree of the checkout `project` is in for a worker alone, on a
 /// new `branch` off its `HEAD`, beside the repository as every worktree of
@@ -27,55 +18,12 @@ pub struct Repo {
 /// refused rather than checked out: a worker's branch is never one a person
 /// or another worker already works on. Blocking.
 pub fn cut_blocking(project: &Path, branch: &str) -> Result<PathBuf, String> {
-    let top = super::repo_top_blocking(project)
+    let top = repo_top_blocking(project)
         .ok_or_else(|| format!("{} is in no git checkout", project.display()))?;
-    if super::branch_exists_blocking(&top, branch) {
+    if branch_exists_blocking(&top, branch) {
         return Err(format!("the branch {branch} exists already"));
     }
     super::add_blocking(&top, branch, &super::worktree_dir(&top, branch))
-}
-
-/// The checkout `dir` is in, and its repository: `None` when git says it is
-/// in no checkout at all. Blocking.
-///
-/// **git failing is not "no checkout".** Out of time, missing, or unable to
-/// read the folder, git answered nothing about it, and a caller treating
-/// that as a plain folder would drop the repository's `.git` from what a
-/// worker on a linked worktree may write, and its commits would fail.
-pub fn repo_of_blocking(dir: &Path) -> Result<Option<Repo>, String> {
-    if !dir.is_dir() {
-        return Err(format!("{} is not a folder", dir.display()));
-    }
-    let mut asked = git(dir);
-    // git's own words in English, whatever the person's language: "no
-    // checkout" is read from them.
-    asked
-        .env("LC_ALL", "C")
-        .args(["rev-parse", "--show-toplevel", "--git-common-dir"]);
-    let out = output_within(&mut asked, LOCAL_LIMIT)
-        .map_err(|why| format!("git could not be run in {}: {why}", dir.display()))?;
-    if !out.status.success() {
-        let said = git_message(&out.stderr);
-        return match said.contains("not a git repository") {
-            true => Ok(None),
-            false => Err(format!("git could not read {}: {said}", dir.display())),
-        };
-    }
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut lines = stdout.lines();
-    let mut next = || -> Result<PathBuf, String> {
-        let said = PathBuf::from(lines.next().unwrap_or("").trim());
-        let full = if said.is_absolute() {
-            said
-        } else {
-            dir.join(said)
-        };
-        std::fs::canonicalize(&full).map_err(|why| format!("{}: {why}", full.display()))
-    };
-    Ok(Some(Repo {
-        top: next()?,
-        common: next()?,
-    }))
 }
 
 /// `path` as a worker's folder: the top level of a checkout of a repository

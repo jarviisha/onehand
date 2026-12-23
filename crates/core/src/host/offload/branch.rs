@@ -14,9 +14,9 @@ use std::path::Path;
 use std::process::Command;
 
 use super::{git, git_out, listed_blocking};
+use crate::git::run::git_message;
 use crate::host::client::{HostAddr, SSH_OPTS};
 use crate::workspace::HostName;
-use crate::worktree::git_message;
 
 /// Where the laptop's commit lands in the mirror, out of every branch's way.
 const PUSHED: &str = "refs/onehand/laptop";

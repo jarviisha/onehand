@@ -107,7 +107,7 @@ pub enum Removal {
     Done {
         top: PathBuf,
         branch: Option<String>,
-        result: Result<crate::worktree::removal::Removed, String>,
+        result: Result<crate::git::worktree::removal::Removed, String>,
     },
 }
 
@@ -315,7 +315,7 @@ impl ProjectsDrive {
     pub fn adopt_worktree(
         &mut self,
         id: &ProjectId,
-        listed: crate::worktree::Listed,
+        listed: crate::git::worktree::Listed,
     ) -> Vec<Effect> {
         let worktree = Worktree {
             branch: listed.branch_or_head(),

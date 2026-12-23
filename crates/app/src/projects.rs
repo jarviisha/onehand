@@ -311,7 +311,7 @@ pub(crate) fn record(of: &Path, worktree: Worktree, cx: &mut App) -> Option<Proj
 
 /// Take in `listed`, a checkout git lists, as a worktree of the project
 /// holding `of`.
-pub(crate) fn adopt_worktree(of: &Path, listed: onehand_core::worktree::Listed, cx: &mut App) {
+pub(crate) fn adopt_worktree(of: &Path, listed: onehand_core::git::worktree::Listed, cx: &mut App) {
     change_of(of, cx, |drive, id| drive.adopt_worktree(id, listed));
 }
 

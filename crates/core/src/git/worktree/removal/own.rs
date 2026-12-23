@@ -8,7 +8,8 @@
 //! (`git branch -d`), which takes a merged branch alone: an unmerged one is
 //! kept, and the confirmation says so beforehand.
 
-use super::{git, git_message, uncommitted_said, users_said, Judged, Removed, LOCAL_LIMIT};
+use super::{uncommitted_said, users_said, Judged, Removed};
+use crate::git::run::{git, git_message, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -101,8 +102,8 @@ pub fn own_facts_blocking(
 ) -> OwnFacts {
     OwnFacts {
         folder: folder.to_path_buf(),
-        branch: crate::worktree::current_branch_blocking(folder).ok(),
-        uncommitted: crate::worktree::read_blocking(folder, &["status", "--porcelain"])
+        branch: crate::git::branch::current_branch_blocking(folder).ok(),
+        uncommitted: crate::git::run::read_blocking(folder, &["status", "--porcelain"])
             .map(|out| out.lines().map(str::to_string).collect()),
         users,
         shared_with,
@@ -113,7 +114,7 @@ pub fn own_facts_blocking(
 /// Whether `branch` is merged into what is checked out at `repo`: what git's
 /// safe delete takes. Blocking; git failing reads as not merged.
 pub fn branch_merged_blocking(repo: &Path, branch: &str) -> bool {
-    crate::worktree::read_blocking(repo, &["branch", "--merged", "HEAD", "--list", branch])
+    crate::git::run::read_blocking(repo, &["branch", "--merged", "HEAD", "--list", branch])
         .is_ok_and(|out| !out.is_empty())
 }
 

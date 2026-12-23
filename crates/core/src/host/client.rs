@@ -29,7 +29,7 @@ use super::wire::{
 use crate::acp::{AcpEvent, AcpRequest, Opening};
 use crate::config::AgentSpec;
 use crate::editor::SaveOutcome;
-use crate::gitstat::GitStatus;
+use crate::git::status::GitStatus;
 use crate::tree::TreeEntry;
 
 mod attach;

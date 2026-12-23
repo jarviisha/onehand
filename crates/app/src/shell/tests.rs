@@ -22,7 +22,7 @@ fn session_cycle_ends_when_the_remapped_modifier_is_released() {
 /// Give `drive` `git` as read, as a sweep would.
 fn swept(
     drive: &mut onehand_core::workspace::WorkspaceDrive,
-    git: Vec<(std::path::PathBuf, onehand_core::gitstat::GitStatus)>,
+    git: Vec<(std::path::PathBuf, onehand_core::git::status::GitStatus)>,
 ) {
     use onehand_core::workspace::drive::{Effect, Input};
     let Effect::Sweep { token, .. } = drive.sweep(|_| true) else {
@@ -31,8 +31,8 @@ fn swept(
     let _ = drive.handle(Input::Swept { token, found: git });
 }
 
-fn status(branch: &str) -> onehand_core::gitstat::GitStatus {
-    onehand_core::gitstat::GitStatus {
+fn status(branch: &str) -> onehand_core::git::status::GitStatus {
+    onehand_core::git::status::GitStatus {
         branch: branch.into(),
         changed: 0,
         ahead: 0,

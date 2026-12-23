@@ -170,7 +170,7 @@ impl Connector for GitHub {
     /// A push the forge turned down, as one behind the branch it would
     /// replace, is its answer whichever way it went, and is not tried again.
     fn push_blocking(&self, root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-        onehand_core::worktree::push_blocking(root, commit, branch).or_else(|over_origin| {
+        onehand_core::git::remote::push_blocking(root, commit, branch).or_else(|over_origin| {
             if turned_down(&over_origin) {
                 return Err(over_origin);
             }
@@ -496,7 +496,7 @@ fn over_https_blocking(
             .arg(root)
             .args(args(&url))
             .env("GIT_TERMINAL_PROMPT", "0"),
-        onehand_core::worktree::FETCH_LIMIT,
+        onehand_core::git::run::FETCH_LIMIT,
     );
     let why = match out {
         Ok(out) if out.status.success() => return Ok(()),

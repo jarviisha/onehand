@@ -8,6 +8,7 @@
 use crate::acp::{AcpEvent, AcpRequest, ReqTx};
 use crate::chat::drive::{Effect as SessionEffect, SessionDrive};
 use crate::chat::Chat;
+use crate::git::snapshot;
 use crate::schedule::drive::{Effect as ScheduleEffect, Input as ScheduleInput, ScheduleDrive};
 use crate::schedule::Schedule;
 use crate::task::drive::{link, Effect as RunEffect, Input as RunInput, Lane, RunDrive};
@@ -16,7 +17,7 @@ use crate::task::tasks::{
     Begin, Effect as TasksEffect, Input as TasksInput, Placed, Signal as TasksSignal, Start,
     TasksDrive,
 };
-use crate::task::{marks, queue, Launch};
+use crate::task::{queue, Launch};
 use crate::workflow::{Facts, Mark, Template};
 use crate::workspace::WorkspaceDrive;
 use crate::Now;
@@ -233,7 +234,7 @@ impl Flow {
             } => self.tasks_input(TasksInput::Pinned {
                 task,
                 from,
-                pinned: marks::pin_blocking(&dir, &refs),
+                pinned: snapshot::pin_blocking(&dir, &refs),
             }),
             TasksEffect::Defer(input) => self.tasks_input(input),
             TasksEffect::Told { task, placed } => {
@@ -360,7 +361,7 @@ impl Flow {
         }
         match effect {
             RunEffect::Pin { dir, refs } => {
-                self.run_input(id, RunInput::Pinned(marks::pin_blocking(&dir, &refs)))
+                self.run_input(id, RunInput::Pinned(snapshot::pin_blocking(&dir, &refs)))
             }
             RunEffect::Measure { dir } => {
                 self.run_input(id, RunInput::Measured(Mark::read_blocking(&dir)))

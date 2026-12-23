@@ -33,6 +33,7 @@
 
 use crate::chat::model::ChatItem;
 use crate::config::config_dir;
+pub(crate) use crate::fnv1a;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -103,17 +104,6 @@ pub(crate) fn sanitize(s: &str) -> String {
         return safe;
     }
     format!("{safe}-{:08x}", fnv1a(s.as_bytes()))
-}
-
-/// FNV-1a — tiny, dependency-free, and stable across runs and Rust releases,
-/// which is all any caller needs of it.
-pub(crate) fn fnv1a(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in bytes {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
 }
 
 // ── what is on disk ─────────────────────────────────────────────────────────

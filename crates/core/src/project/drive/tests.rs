@@ -381,7 +381,7 @@ fn a_removed_worktree_is_forgotten_and_said() {
         Removal::Done {
             top: "/code/a-x".into(),
             branch: Some("x".into()),
-            result: Ok(crate::worktree::removal::Removed {
+            result: Ok(crate::git::worktree::removal::Removed {
                 branch_kept: Some("not fully merged".into()),
             }),
         },
@@ -434,7 +434,7 @@ fn a_checkout_git_lists_is_adopted_on_its_branch_or_head() {
     let (mut d, p) = drive();
     let fx = d.adopt_worktree(
         &p.id,
-        crate::worktree::Listed {
+        crate::git::worktree::Listed {
             path: "/code/a-d".into(),
             branch: None,
         },

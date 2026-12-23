@@ -1210,8 +1210,8 @@ fn a_drive_tells_where_its_task_landed() {
     assert!(!tasks.busy("2"), "its place let go");
 }
 
-fn facts(folder: &str) -> Box<crate::worktree::removal::Facts> {
-    Box::new(crate::worktree::removal::Facts {
+fn facts(folder: &str) -> Box<crate::git::worktree::removal::Facts> {
+    Box::new(crate::git::worktree::removal::Facts {
         folder: PathBuf::from(folder),
         branch: Some("b".into()),
         expected: Some("b".into()),
@@ -1227,7 +1227,7 @@ fn facts(folder: &str) -> Box<crate::worktree::removal::Facts> {
 /// meanwhile; a refusal as things stand is said instead.
 #[test]
 fn a_worktree_is_judged_asked_judged_again_then_removed() {
-    use crate::worktree::removal::{Judged, Removed};
+    use crate::git::worktree::removal::{Judged, Removed};
     let mut tasks = TasksDrive::<Win>::default();
     tasks.add(titled("1", "Mine", "/w"));
     let judged = |tasks: &mut TasksDrive<Win>, confirmed, judged| {
@@ -1322,7 +1322,9 @@ fn a_tasks_worktree_removed_is_forgotten_by_its_project() {
     let (_, said) = super::link::worktree_removed(
         &mut tasks,
         &mut projects,
-        removed(Ok(crate::worktree::removal::Removed { branch_kept: None })),
+        removed(Ok(crate::git::worktree::removal::Removed {
+            branch_kept: None,
+        })),
     );
     assert!(!said.is_empty(), "written");
     assert!(projects.get(&project.id).unwrap().worktrees.is_empty());

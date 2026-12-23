@@ -1,6 +1,6 @@
 use super::*;
+use crate::git::branch::validate_branch;
 use crate::issues::{Draft, Issues, Link};
-use crate::worktree::validate_branch;
 
 fn issue(title: &str, body: &str, reference: Option<&str>) -> LocalIssue {
     let mut issues = Issues::default();

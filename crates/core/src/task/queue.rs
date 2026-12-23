@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// checkout, or one reached through a symlink, are one place. A folder
 /// outside git is its own. Blocking.
 pub fn place_blocking(dir: &Path) -> PathBuf {
-    crate::worktree::repo_top_blocking(dir)
+    crate::git::repo::repo_top_blocking(dir)
         .or_else(|| std::fs::canonicalize(dir).ok())
         .unwrap_or_else(|| dir.to_path_buf())
 }

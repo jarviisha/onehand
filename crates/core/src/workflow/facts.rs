@@ -3,7 +3,7 @@
 //! the command a step runs.
 
 use super::template::GateKind;
-use crate::worktree;
+use crate::git::{branch, status};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -20,8 +20,8 @@ impl Mark {
     /// Read the mark for the work at `dir` as it stands. Blocking.
     pub fn read_blocking(dir: &Path) -> Result<Self, String> {
         Ok(Self {
-            head: worktree::head_blocking(dir)?,
-            digests: vec![worktree::work_digest_blocking(dir)?],
+            head: branch::head_blocking(dir)?,
+            digests: vec![status::work_digest_blocking(dir)?],
         })
     }
 }
@@ -43,10 +43,10 @@ impl Facts {
     /// Read them for the work at `dir`, counting from `from`. Blocking.
     pub fn read_blocking(dir: &Path, from: &Mark) -> Result<Self, String> {
         Ok(Self {
-            head: worktree::head_blocking(dir)?,
-            dirty: worktree::dirty_blocking(dir)?,
-            commits: worktree::commits_since_blocking(dir, &from.head)?,
-            digest: worktree::work_digest_blocking(dir)?,
+            head: branch::head_blocking(dir)?,
+            dirty: status::dirty_blocking(dir)?,
+            commits: branch::commits_since_blocking(dir, &from.head)?,
+            digest: status::work_digest_blocking(dir)?,
         })
     }
 }
@@ -148,7 +148,7 @@ pub fn run_command_blocking(
         passed,
         exit,
         tail,
-        commit: worktree::head_blocking(dir).ok(),
-        digest: worktree::work_digest_blocking(dir).ok(),
+        commit: branch::head_blocking(dir).ok(),
+        digest: status::work_digest_blocking(dir).ok(),
     }
 }

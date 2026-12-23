@@ -63,7 +63,7 @@ fn adding_an_offered_checkout_records_it_and_its_row_holds_it(cx: &mut TestAppCo
     let (at, root) = (wt.clone(), main.clone());
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
-            let listed = onehand_core::worktree::Listed {
+            let listed = onehand_core::git::worktree::Listed {
                 path: at,
                 branch: Some("w".into()),
             };
@@ -133,7 +133,7 @@ fn the_worktree_folder_setting_places_the_next_worktree(cx: &mut TestAppContext)
     });
     assert_eq!(
         target,
-        Some(onehand_core::worktree::worktree_dir_in(
+        Some(onehand_core::git::worktree::worktree_dir_in(
             &dir.join("trees"),
             &main,
             "feat"

@@ -170,11 +170,11 @@ fn a_cut_branches_off_the_projects_head() {
     let (main, _) = repo_with_worktree("cut");
     let made = cut_blocking(&main, "onehand/worker-0123abcd").unwrap();
     assert_eq!(
-        crate::worktree::head_blocking(&made).unwrap(),
-        crate::worktree::head_blocking(&main).unwrap()
+        crate::git::branch::head_blocking(&made).unwrap(),
+        crate::git::branch::head_blocking(&main).unwrap()
     );
     assert_eq!(
-        crate::worktree::current_branch_blocking(&made).unwrap(),
+        crate::git::branch::current_branch_blocking(&made).unwrap(),
         "onehand/worker-0123abcd"
     );
     assert_eq!(made, std::fs::canonicalize(&made).unwrap());

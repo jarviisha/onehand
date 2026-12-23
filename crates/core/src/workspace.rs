@@ -24,6 +24,7 @@ pub mod drive;
 pub mod page_starts;
 mod root;
 use crate::config::{AgentSpec, PanelLayout, WorkspaceConfig};
+pub use crate::label_for;
 pub use drive::WorkspaceDrive;
 pub use root::{Offloaded, ProjectRoot, RowFolder};
 use std::fmt;
@@ -78,14 +79,6 @@ pub(crate) fn parse_root_key(stored: &Path) -> (Option<HostName>, PathBuf) {
         }
     }
     (None, stored.to_path_buf())
-}
-
-/// The folder's display label — its final path component, else the whole path.
-pub fn label_for(path: &Path) -> String {
-    path.file_name()
-        .map(|s| s.to_string_lossy().into_owned())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
 /// Normalize a root path: canonicalize when it resolves — collapsing symlink /

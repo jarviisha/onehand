@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::acp::{AcpEvent, AcpRequest, Opening};
 use crate::config::AgentSpec;
 use crate::editor::SaveOutcome;
-use crate::gitstat::GitStatus;
+use crate::git::status::GitStatus;
 use crate::tree::TreeEntry;
 
 /// A session on a host, as the host names it.

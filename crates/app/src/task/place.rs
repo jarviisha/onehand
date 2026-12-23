@@ -7,6 +7,8 @@ use super::{Tasks, with_drive};
 use crate::chat::session::{ChatEvent, ChatSession};
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task as GpuiTask};
+use onehand_core::git::snapshot;
+use onehand_core::git::worktree::removal;
 use onehand_core::issues::link;
 use onehand_core::task::tasks::{
     Effect, Input, Judging, OffScreen, Placed, Signal, link as tasks_link,
@@ -14,7 +16,6 @@ use onehand_core::task::tasks::{
 use onehand_core::task::{Launch, Task, marks, queue};
 use onehand_core::workflow::Failure;
 use onehand_core::workspace::WorkspaceDrive;
-use onehand_core::worktree::removal;
 use onehand_ui::Overlays as _;
 
 /// What watches a run that ended while its session's turn still goes: the
@@ -242,7 +243,7 @@ pub(super) fn perform(
                 cx.spawn(async move |cx| {
                     let pinned = cx
                         .background_executor()
-                        .spawn(async move { marks::pin_blocking(&dir, &refs) })
+                        .spawn(async move { snapshot::pin_blocking(&dir, &refs) })
                         .await;
                     cx.update(|cx| feed(Input::Pinned { task, from, pinned }, cx));
                 })
@@ -322,7 +323,7 @@ fn judge_removal(asked: Judging<AnyWindowHandle>, cx: &mut App) {
             let (users, processes) = crate::windows::with_shell(window, cx, |shell, _, cx| {
                 shell.folder_users(&folder, cx)
             })?;
-            Some(removal::Asked {
+            Some(onehand_core::task::tasks::Asked {
                 repo: asked.repo.clone(),
                 folder,
                 branch: asked.branch.clone(),

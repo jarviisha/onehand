@@ -2,7 +2,7 @@
 //! sweep reads, and which sweep's answer is kept.
 
 use super::{Effect, WorkspaceDrive};
-use crate::gitstat::GitStatus;
+use crate::git::status::GitStatus;
 use crate::workspace::{HostName, ProjectRoot, Workspace};
 use std::collections::HashMap;
 use std::path::PathBuf;

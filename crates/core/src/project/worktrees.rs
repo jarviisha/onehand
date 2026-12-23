@@ -5,7 +5,7 @@
 //! of them; git is asked what is on disk.
 
 use super::{Project, Projects};
-use crate::worktree::Listed;
+use crate::git::worktree::Listed;
 use std::path::{Path, PathBuf};
 
 /// One row of a project's worktrees.
