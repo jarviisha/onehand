@@ -30,13 +30,13 @@ One page answering what is running, what needs me, and what has finished.
   done run that opened a pull request *Pull request #N opened*.
 - **The project filter** is a picker in a filter bar above the boxes, kept while the page is left;
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
-  are in its `⋯`, shown on hover and on a right-click; under *Needs attention* and *To review* they also stay drawn. **Every box is capped at 50 rows** and says how many it left out.
-- **The project page does not list tasks**; this page narrowed to the project does. Its head
-  offers **Run check** when the project has a check command; pressed with a project on a host, no
-  project, or one with no check command, it says so.
+  are in its `⋯`, shown on hover and on a right-click, and stay drawn under *Needs attention* and *To review*. **Every box is capped at 50 rows** and says how many it left out.
+- ***To review* says *Nothing to review* only once all was read**, else what is not or could not.
+- **The project page does not list tasks**; this page narrowed to it does; its head
+  offers **Run check** with a check command, and says where it cannot run.
 - **A row says where its task came from** when a person did not start it: a schedule's reads with
   the schedule's name before the workflow's (*Nightly code review · Prompt*), a tool's *by a tool*,
-  a board's *from the board · <workflow>*; kept on the task, so it survives a rename or deletion. A
+  a board's *from the board · <workflow>*; kept on the task, so it survives a rename or removal. A
   schedule's or board's task fails unwatched and closes its sessions when done
   ([schedules.md](schedules.md), [board.md](board.md)).
 - **A board holds its task** while an entry in one of its columns names it: the history cap passes
@@ -55,7 +55,7 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   board's start, the `start_issue` tool and *Start task…* name it (an older board task names it
   through where it came from). The Issues views show the work on each issue by it, and a task's
   detail and the board lead back.
-- **A start takes its issue first**, with the task's id, before anything is made or a worktree cut:
+- **A start takes its issue first**, with the task's id, before a worktree is cut or anything made:
   a note names the task and run. Held by other work, or closed, the start makes nothing and says why
   (*#N is being worked by another task*); one failing before its task was kept gives it back. *Start task…* starts as `start_issue` does (a supervised task from the issue's brief,
   no origin), offered while the issue is open and free; it asks only the workflow (*Work an issue*
@@ -89,15 +89,15 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   Asking for work, refused too, or *Hand on* only stops its merge closing the issue.
 - **Its pull request is read by its address** every 2 minutes (50 a turn) while a
   window holds the project, and as the issue is opened; one merged, never again. Merged, it closes a
-  local issue whose result asks (*Close issue when merged*, in ⋯), syncs a linked one (*#N merged,
-  still open on GitHub*) and closes no other. One from before a reopen
+  local issue whose result asks (*Close issue when merged*, in ⋯), syncs a linked one, each turn it is
+  *still open on GitHub*, and closes no other. One from before a reopen
   closes nothing. A failed read keeps the last, *as of 5m ago*.
 - ***Finish work* looks once for a pull request**, open on a branch cut for the issue, and links a
   single one. *Link pull request…* offers several, and takes any of the repository.
 - **A session's hold says where that session stands**, in whichever window it is: starting, working,
   needing a person, failed, stopped or closed. *Finish work* writes the result and
   frees the issue in one write, refused while the session works or waits (*Its session is still
-  working*), stale once other work holds the issue. Closing the session keeps the hold, and says so.
+  working*), stale once other work holds the issue. Closing the session keeps the hold and says so.
 - **A run's end reports to its issue**, for every task naming one: done lets it go and
   writes the result; taken over passes it to that session's conversation; any other end keeps it
   held. Each notes (*Task t (run r) ended done*, *… ended unfinished*, *… taken over by a

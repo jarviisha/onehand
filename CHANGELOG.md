@@ -193,11 +193,14 @@ minor bump may break any of them.
   as the issue is opened, so its line says *Review #81*, *Merge #81* once approved with nothing in its way, or that it merged,
   with *as of 5m ago* and why while the forge cannot be reached. Its merge closes a local issue when a person
   asked for that: *Close issue when finished* on the task, or *Close issue when merged* in the issue's
-  `⋯`. An issue linked to a forge is synced instead, and says when it is *still open on GitHub*.
+  `⋯`. An issue linked to a forge is synced instead, and says while it is *still open on GitHub*, asking again
+  every two minutes.
 - *Finish work* looks for the pull request the session opened on the issue's own branch and links it.
   *Link pull request…* in the issue's `⋯` names one by hand, by its number or address.
 - The Tasks page lists done tasks whose pull request is open under *To review*, and the rail counts
-  them beside the tasks that need attention.
+  them beside the tasks that need attention. With none it says *Nothing to review* only once every
+  pull request was read, and otherwise that it is reading, what could not be read, or that a pull
+  request stands as last read.
 - An issue closed while it stands in a column of the board, its task at rest, goes to Done.
 - An issue is held by the task or session a person started on it. A second start that names it,
   a task, *Work on issue…* or a board pull, is refused with *#N is being worked by another task* or *by

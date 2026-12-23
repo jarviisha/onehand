@@ -8,7 +8,7 @@ use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
 use onehand_core::issues::Holder;
 use onehand_core::issues::drive::Change;
-use onehand_core::issues::pulls::drive::{Ask, Effect, Input, Project, deliveries};
+use onehand_core::issues::pulls::drive::{Ask, Effect, Input, Project, Reads, deliveries};
 use onehand_core::issues::pulls::look_up_blocking;
 use onehand_core::issues::{PullRef, sync};
 use onehand_core::project::ProjectId;
@@ -95,6 +95,25 @@ fn carry(fx: Vec<Effect>, cx: &mut App) {
     }
 }
 
+/// How well what the tasks of the projects at `roots` delivered is known. One
+/// not kept here is read by nothing, so nothing is waited for from it.
+pub(crate) fn reads(roots: &[PathBuf], cx: &App) -> Reads {
+    let shared = Shared::global(cx);
+    let kept: Vec<PathBuf> = (shared.projects.iter())
+        .filter_map(|project| Some(onehand_core::board::local(project).ok()?.0))
+        .filter(|root| roots.contains(root))
+        .collect();
+    shared.pulls.reads(&kept, &on_no_issue(cx))
+}
+
+/// What each task on no issue delivered, with its project's folder.
+fn on_no_issue(cx: &App) -> Vec<(PathBuf, PullRef)> {
+    crate::task::each(cx, |task, _| {
+        let pull = task.delivered_pull()?;
+        (task.issue().is_none()).then(|| (task.setup().repo.clone(), pull))
+    })
+}
+
 /// Read the issues of every project a window holds, with the forge serving
 /// each and what its tasks on no issue delivered.
 fn gather(cx: &mut App) {
@@ -105,10 +124,7 @@ fn gather(cx: &mut App) {
         })
         .filter(|(_, root, _)| !crate::windows::holding_root(root, cx).is_empty())
         .collect();
-    let mut tasks: Vec<(PathBuf, PullRef)> = crate::task::each(cx, |task, busy| {
-        let pull = task.delivered_pull()?;
-        (!busy && task.issue().is_none()).then(|| (task.setup().repo.clone(), pull))
-    });
+    let mut tasks = on_no_issue(cx);
     cx.spawn(async move |cx| {
         let (read, unread) = cx
             .background_executor()
@@ -120,7 +136,7 @@ fn gather(cx: &mut App) {
                             Ok(read) => read,
                             Err(why) => {
                                 eprintln!("onehand: {why}");
-                                unread.push(id);
+                                unread.push((id, root));
                                 return None;
                             }
                         };

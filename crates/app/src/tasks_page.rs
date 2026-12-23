@@ -15,7 +15,7 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
-use onehand_core::issues::pulls::drive::Unsure;
+use onehand_core::issues::pulls::drive::Reads;
 use onehand_core::task::{Group, Section};
 use onehand_ui::Layout;
 use std::path::{Path, PathBuf};
@@ -153,6 +153,10 @@ impl TasksPage {
         {
             self.filter = None;
         }
+        let came = |project: &PageProject| !self.projects.iter().any(|p| p.root == project.root);
+        if projects.iter().any(came) {
+            cx.defer(crate::pulls::look);
+        }
         self.projects = projects;
         cx.notify();
     }
@@ -279,7 +283,7 @@ impl TasksPage {
         let card = |title: &'static str,
                     key: &'static str,
                     rows: Vec<Row>,
-                    empty: &str,
+                    empty: Option<&str>,
                     cx: &mut Context<Self>| {
             let (count, hidden) = (rows.len(), rows.len().saturating_sub(TASKS_SHOWN));
             let drawn: Vec<gpui::AnyElement> = rows
@@ -294,43 +298,51 @@ impl TasksPage {
             onehand_ui::list_box(title)
                 .count(count)
                 .rows(drawn)
-                .empty(empty.to_string())
+                .when_some(empty, |card, empty| card.empty(empty.to_string()))
                 .cut(onehand_ui::Cut::more(hidden))
         };
         let attention = card(
             Section::NeedsAttention.heading(),
             "tasks-attention",
             needs_attention,
-            "Nothing needs you",
+            Some("Nothing needs you"),
             cx,
         );
-        let unsure = crate::state::Shared::global(cx).pulls.unsure(&roots);
+        let reads = crate::pulls::reads(&roots, cx);
+        let waiting = onehand_ui::wait::hold(
+            SharedString::from(format!("{}-pulls-reading", cx.entity_id())),
+            to_review.is_empty() && reads.reading,
+            cx,
+            || onehand_ui::waiting_line("Reading the pull requests…", cx).into_any_element(),
+        );
         let to_review = card(
             Section::ToReview.heading(),
             "tasks-to-review",
             to_review,
-            &nothing_to_review(unsure),
+            nothing_to_review(reads),
             cx,
-        );
+        )
+        .when_some(waiting, |card, waiting| card.waiting(waiting));
+        let to_review = (not_read(reads).into_iter()).fold(to_review, |card, why| card.failed(why));
         let running = card(
             Section::Running.heading(),
             "tasks-running",
             running,
-            "Nothing is running",
+            Some("Nothing is running"),
             cx,
         );
         let queued = card(
             Section::Queued.heading(),
             "tasks-queued",
             queued,
-            "Nothing is queued",
+            Some("Nothing is queued"),
             cx,
         );
         let finished = card(
             Section::Finished.heading(),
             "tasks-finished",
             finished,
-            "Nothing has finished yet",
+            Some("Nothing has finished yet"),
             cx,
         )
         .when(removed > 0, |card| {
@@ -563,15 +575,46 @@ impl TaskAct {
     }
 }
 
-/// What *To review* says with nothing in it: that there is nothing only once
-/// every pull request was read.
-pub(crate) fn nothing_to_review(unsure: Option<Unsure>) -> String {
-    match unsure {
-        None => "Nothing to review".into(),
-        Some(Unsure::Reading) => "Reading the pull requests…".into(),
-        Some(Unsure::Unread(1)) => "1 pull request could not be read".into(),
-        Some(Unsure::Unread(many)) => format!("{many} pull requests could not be read"),
+/// What *To review* says with nothing in it: nothing at all while a read is on
+/// its way, or where one that never came leaves it unknown, which [`not_read`]
+/// says instead.
+fn nothing_to_review(reads: Reads) -> Option<&'static str> {
+    match reads {
+        Reads { reading: true, .. } | Reads { projects: 1.., .. } | Reads { never: 1.., .. } => {
+            None
+        }
+        Reads { stale: 1.., .. } => Some("Nothing to review as last read"),
+        Reads { .. } => Some("Nothing to review"),
     }
+}
+
+/// What could not be read of what *To review* lists, a line for each kind.
+fn not_read(reads: Reads) -> Vec<String> {
+    let said = |many: usize, one: &str, more: &str| match many {
+        0 => None,
+        1 => Some(one.to_string()),
+        many => Some(format!("{many} {more}")),
+    };
+    [
+        said(
+            reads.projects,
+            "The issues of 1 project could not be read",
+            "projects\u{2019} issues could not be read",
+        ),
+        said(
+            reads.never,
+            "1 pull request could not be read",
+            "pull requests could not be read",
+        ),
+        said(
+            reads.stale,
+            "1 pull request could not be read again and stands as last read",
+            "pull requests could not be read again and stand as last read",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// What can be done with the task `row` from here, most fitting first. A
