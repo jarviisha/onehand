@@ -141,7 +141,10 @@ fn a_runs_end_owes_its_issue_a_report_by_how_it_ended() {
     );
     for kept in [
         Outcome::Failed("no".into()),
-        Outcome::Exhausted { step: "s".into() },
+        Outcome::Exhausted {
+            step: "s".into(),
+            unanswered: false,
+        },
         Outcome::Stopped(Stop::ByPerson),
         Outcome::Stopped(Stop::TimedOut),
         Outcome::Stopped(Stop::LinkLost),

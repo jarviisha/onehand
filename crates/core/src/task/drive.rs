@@ -34,7 +34,7 @@
 //! was under way — a cut-short turn passing as finished work is the mistake
 //! two carriers disagreeing made before.
 
-use crate::chat::{Chat, Link};
+use crate::chat::{Chat, LastSaid, Link};
 use crate::Now;
 
 use crate::workflow::{Action, ApprovalAt, Failure, Pick, Run, Stop, Verdict};
@@ -91,8 +91,8 @@ pub struct RunDrive {
     /// When the run's last prompt went: background work started before it is
     /// not the step's to wait for.
     sent_at: Option<Instant>,
-    /// The turn's answer, kept while its work is read.
-    answer: Option<String>,
+    /// What the turn came to, kept while its work is read.
+    answer: Option<LastSaid>,
     /// The last verdict the review's agent gave in the turn under way, with
     /// the review's visit it was given at. Not kept in the run: a restart
     /// prompts the review again.
@@ -844,7 +844,10 @@ impl RunDrive {
         now: Now,
         fx: &mut Vec<Effect>,
     ) {
-        let answer = self.answer.take().unwrap_or_default();
+        let said = self.answer.take().unwrap_or(LastSaid {
+            text: String::new(),
+            unanswered: true,
+        });
         // Only a verdict given at this visit of the review is its.
         let verdict = self
             .verdict
@@ -852,9 +855,9 @@ impl RunDrive {
             .filter(|(at, _)| self.run.review_visit() == Some(*at))
             .map(|(_, verdict)| verdict);
         self.advance(chat, now, fx, move |run| match (verdict, facts) {
-            (Some(verdict), _) => run.reviewed(Some(verdict), &answer, now.secs),
-            (None, Some(facts)) => run.turn_ended(&facts, &answer, now.secs),
-            (None, None) => run.reviewed(None, &answer, now.secs),
+            (Some(verdict), _) => run.reviewed(Some(verdict), &said.text, now.secs),
+            (None, Some(facts)) => run.turn_ended(&facts, said, now.secs),
+            (None, None) => run.reviewed(None, &said.text, now.secs),
         })
     }
 

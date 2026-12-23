@@ -281,6 +281,7 @@ fn an_exhausted_or_timed_out_run_says_where_and_what_its_last_visit_ended_on() {
         at(task("1", forge_flow(), None), 3, 900),
         Outcome::Exhausted {
             step: "verify".into(),
+            unanswered: false,
         },
         Some("Workflow stopped: too many misses at the Verify step"),
     );
@@ -687,6 +688,7 @@ fn an_ended_task_on_a_closed_issue_says_nothing() {
     for outcome in [
         Outcome::Exhausted {
             step: "verify".into(),
+            unanswered: false,
         },
         Outcome::Done,
     ] {

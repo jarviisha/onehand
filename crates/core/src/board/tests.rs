@@ -218,6 +218,7 @@ fn pulls_next_only_after_an_end_that_left_the_board() {
         (
             Outcome::Exhausted {
                 step: "Verify".into(),
+                unanswered: false,
             },
             false,
         ),
@@ -242,6 +243,7 @@ fn an_end_pulls_the_next_exactly_when_it_leaves_its_column() {
         Outcome::Stopped(Stop::Closed),
         Outcome::Exhausted {
             step: "Verify".into(),
+            unanswered: false,
         },
     ];
     for outcome in every {

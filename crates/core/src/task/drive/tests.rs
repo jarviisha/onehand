@@ -1043,6 +1043,133 @@ fn a_turn_read_judges_the_answer_since_the_prompt() {
     );
 }
 
+/// An agent whose step does something once each time it is told to do the step:
+/// what a run must not make it do twice.
+struct Worker {
+    rig: Rig,
+    done: usize,
+}
+
+impl Worker {
+    fn new(rig: Rig) -> Self {
+        let mut worker = Self { rig, done: 0 };
+        worker.read();
+        worker
+    }
+
+    /// Do what the prompt it was last sent says: the step's own holds the
+    /// brief, and it does the step; any other leaves its work alone.
+    fn read(&mut self) {
+        let prompts = self.rig.asked.iter().filter_map(|asked| match asked {
+            Asked::Prompt { text, .. } => Some(text),
+            Asked::Note(_) | Asked::Cancel | Asked::StopBackground(_) | Asked::Name(_) => None,
+        });
+        self.done += prompts
+            .filter(|text| text.contains("It is broken."))
+            .count();
+    }
+
+    /// End the turn on `events`, and let the run judge it.
+    fn turn(&mut self, events: Vec<AcpEvent>) -> Vec<Effect> {
+        for event in events {
+            self.rig.chat.apply(event);
+        }
+        self.rig.chat.apply(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        });
+        self.rig.on(Input::TurnEnded);
+        let fx = self.rig.on(Input::TurnRead(Ok(facts("a", "d0"))));
+        self.read();
+        fx
+    }
+}
+
+fn words(text: &str, phase: Option<crate::acp::Phase>) -> AcpEvent {
+    AcpEvent::AgentChunk {
+        text: text.into(),
+        message: phase.map(|phase| crate::acp::Message {
+            id: "m1".into(),
+            phase: Some(phase),
+        }),
+    }
+}
+
+fn thinks() -> AcpEvent {
+    AcpEvent::ThoughtChunk("hm".into())
+}
+
+/// Finishing without an answer is not failing: the agent is asked for the
+/// answer in the same session, and its work is done once.
+#[test]
+fn a_step_without_an_answer_is_asked_for_it_and_never_done_again() {
+    let mut worker = Worker::new(in_turn());
+    for missed in 1..=2 {
+        let fx = worker.turn(vec![words("Let me check.", None), thinks()]);
+        assert!(worker.rig.submitted(), "{fx:?}");
+        assert_eq!(worker.rig.drive.run().misses, missed);
+        assert_eq!(worker.rig.drive.run().step, 0, "it does not move back");
+    }
+    worker.turn(vec![words("The plan.", None)]);
+    let run = worker.rig.drive.run();
+    assert_eq!(
+        run.outputs.get("plan").map(String::as_str),
+        Some("The plan.")
+    );
+    assert_eq!(run.step, 1, "on to the next step");
+    assert_eq!(worker.done, 1);
+}
+
+#[test]
+fn an_answer_the_agent_worked_on_after_is_taken() {
+    let mut worker = Worker::new(in_turn());
+    let stated = words("The plan.", Some(crate::acp::Phase::FinalAnswer));
+    worker.turn(vec![stated, thinks()]);
+    let run = worker.rig.drive.run();
+    assert_eq!((run.misses, run.step), (0, 1));
+    assert_eq!(worker.done, 1);
+}
+
+/// Out of misses, the run says the turns finished and that a retry does the
+/// step again; only that retry, which a person asks for, does.
+#[test]
+fn a_run_out_of_misses_for_want_of_an_answer_says_what_a_retry_does() {
+    let mut worker = Worker::new(in_turn());
+    let mut fx = Vec::new();
+    for _ in 0..=worker.rig.drive.run().template.misses {
+        fx = worker.turn(vec![thinks()]);
+    }
+    fx.extend(worker.rig.on(Input::Pinned(Ok("c1".into()))));
+    assert_eq!(
+        worker.done, 1,
+        "asked for the answer every time, never the step"
+    );
+    let last = worker.rig.drive.run().clone();
+    let outcome = last.outcome.clone().expect("the run is over");
+    assert!(
+        matches!(
+            outcome,
+            Outcome::Exhausted {
+                unanswered: true,
+                ..
+            }
+        ),
+        "{outcome:?}, {fx:?}"
+    );
+    assert!(outcome.said().contains("a retry does the step again"));
+
+    let mut task = Task::new("t1".into(), last.template.clone(), brief(), setup(None));
+    task.runs[0] = last.clone();
+    let retry = task
+        .retry("2".into(), last.template.clone(), None, None)
+        .expect("it can be retried");
+    let mut run = retry.clone();
+    let first = run.resume(0);
+    let (mut rig, _) = Rig::start_run(run, first, connected());
+    rig.on(Input::Pinned(Ok("c0".into())));
+    rig.on(Input::Measured(Ok(mark("a", "d0"))));
+    assert_eq!(Worker::new(rig).done, 1, "the retry does the step, once");
+}
+
 /// Streamed chunks are most of what a session says: only one that can move
 /// the run is worth handing over.
 #[test]

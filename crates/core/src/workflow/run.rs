@@ -84,6 +84,10 @@ pub enum Outcome {
     /// step.
     Exhausted {
         step: String,
+        /// The last miss was the answer alone: the step's turns finished, and
+        /// what they did stands, so running the step again does it again.
+        #[serde(default)]
+        unanswered: bool,
     },
     Failed(String),
 }
@@ -121,7 +125,14 @@ impl Outcome {
                 Some(why) => format!("Workflow stopped: {why}"),
                 None => "Workflow stopped".to_string(),
             },
-            Self::Exhausted { step } => {
+            Self::Exhausted {
+                step,
+                unanswered: true,
+            } => format!(
+                "Workflow stopped: the {step} step's turns finished without an answer; a retry \
+                 does the step again"
+            ),
+            Self::Exhausted { step, .. } => {
                 format!("Workflow stopped: too many misses at the {step} step")
             }
             Self::Failed(why) => format!("Workflow stopped: {why}"),
@@ -140,6 +151,9 @@ impl Outcome {
                 Some(why) => format!("Stopped: {why}"),
                 None => "Stopped".to_string(),
             },
+            Self::Exhausted {
+                unanswered: true, ..
+            } => "Stopped: it finished without an answer; a retry does it again".to_string(),
             Self::Exhausted { .. } => "Stopped: too many misses".to_string(),
             Self::Failed(why) => format!("Stopped: {why}"),
         }
@@ -365,6 +379,11 @@ pub struct Run {
     /// board as `{handover}`; none on a first run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub handover: Option<String>,
+    /// The step's work is done and its other gates held: only its answer is
+    /// missing. Kept, so a run picked up again in a session that knows none of
+    /// it does not have the work done twice.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    answer_owed: bool,
     #[serde(skip)]
     awaiting: Await,
     /// An extend's prompt, held while the run waits for room at the step it
@@ -403,6 +422,7 @@ impl Run {
             column: None,
             handover: None,
             awaiting: Await::Nothing,
+            answer_owed: false,
             extend_text: None,
         }
     }
@@ -576,6 +596,7 @@ impl Run {
         }
         self.step = at;
         self.marks.step_from = None;
+        self.answer_owed = false;
         self.log(from, to, why, now);
         match wait {
             true => self.wait_for_room(),
@@ -642,6 +663,11 @@ impl Run {
 
     /// Count a miss; past the template's allowance, the run is exhausted.
     fn miss(&mut self, why: &str, now: u64) -> Option<Action> {
+        self.miss_of(why, false, now)
+    }
+
+    /// [`Self::miss`], of the answer alone where `unanswered`.
+    fn miss_of(&mut self, why: &str, unanswered: bool, now: u64) -> Option<Action> {
         self.misses += 1;
         self.log_here(why, now);
         if self.misses <= self.template.misses {
@@ -650,7 +676,7 @@ impl Run {
         let step = self
             .current()
             .map_or_else(String::new, |step| step.label.clone());
-        Some(self.finish(Outcome::Exhausted { step }, now))
+        Some(self.finish(Outcome::Exhausted { step, unanswered }, now))
     }
 
     fn finish(&mut self, outcome: Outcome, now: u64) -> Action {

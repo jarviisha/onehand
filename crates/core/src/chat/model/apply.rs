@@ -657,7 +657,6 @@ impl Chat {
         if written || parted || other || !matches!(self.items.last(), Some(ChatItem::Agent(_))) {
             let mut md = Md::parse("");
             md.phase = phase;
-            md.goes_on = other && !written && !parted;
             self.items.push(ChatItem::Agent(md));
         }
         let Some(ChatItem::Agent(md)) = self.items.last_mut() else {

@@ -410,65 +410,84 @@ fn an_answer_keeps_its_foot_when_the_agent_works_on() {
     assert_eq!(chat.reply(TranscriptItemId::Live(3)), "The build passed.");
 }
 
-/// What a run reads, for sequences the marks and the later plan touch. Each
-/// expected answer is what the build before cycles returned for the same
-/// events, down to the gap between blocks.
+/// What a run judges a step by: every answer since its prompt, and whether
+/// there is one. Words said on the way are kept, and called no answer.
 #[test]
-fn a_run_reads_its_answer_as_before() {
-    let saved = scratch("run");
-    for (store, own, answer) in [
+fn a_run_reads_the_answers_since_its_prompt() {
+    let build = || background("b1", false);
+    let ended = || background("b1", true);
+    let plan = || says("The plan.", None);
+    for (events, own, text, unanswered) in [
+        (vec![plan(), turn_over()], vec![], "The plan.", false),
+        (vec![step("t1"), turn_over()], vec![], "", true),
         (
-            Some(&saved),
-            vec![says("Passed.", None)],
-            "Built.\n\nPassed.",
+            vec![says("Looking.", None), step("t1"), turn_over()],
+            vec![],
+            "Looking.",
+            true,
         ),
-        (None, vec![says("Passed.", None)], "Built.Passed."),
+        // What the agent says of its background work does not take the plan's place.
         (
-            Some(&saved),
-            vec![says("Passed.", None), step("t1")],
-            "Built.\n\nPassed.",
+            vec![build(), plan(), turn_over()],
+            vec![ended(), says("It passed.", None)],
+            "The plan.\n\nIt passed.",
+            false,
         ),
         (
-            Some(&saved),
-            vec![step("t1"), says("Passed.", None)],
-            "Passed.",
+            vec![build(), plan(), turn_over()],
+            vec![ended(), says("Looking.", None), step("t1")],
+            "The plan.",
+            false,
         ),
-        // The turn had a plan, which used to change where it stood.
+        // And it can be the answer the turn did not give.
         (
-            Some(&saved),
+            vec![build(), says("Waiting.", None), step("t1"), turn_over()],
+            vec![ended(), plan()],
+            "The plan.",
+            false,
+        ),
+        (
             vec![
-                background("b1", true),
-                says("Report.", None),
-                plans("b"),
-                says("Done.", None),
+                told("m1", Phase::FinalAnswer, "The plan."),
+                step("t1"),
+                turn_over(),
             ],
-            "Report.Done.",
+            vec![],
+            "The plan.",
+            false,
         ),
         (
-            Some(&saved),
-            vec![plans("b"), says("Done.", None)],
-            "Built.\n\nDone.",
+            vec![told("m1", Phase::Commentary, "Looking."), turn_over()],
+            vec![],
+            "Looking.",
+            true,
+        ),
+        // A prompt the agent puts in its own turn does not end it: words before
+        // it are said on the way.
+        (
+            vec![
+                says("Looking.", None),
+                AcpEvent::UserChunk("a task ended".into()),
+                step("t1"),
+                turn_over(),
+            ],
+            vec![],
+            "Looking.",
+            true,
         ),
     ] {
-        let mut chat = asked(store.map(PathBuf::as_path));
-        chat.apply(background("b1", false));
-        chat.apply(plans("a"));
-        chat.apply(says("Built.", None));
-        chat.apply(turn_over());
-        let _ = chat.flush();
-        for event in own {
+        let mut chat = asked(None);
+        for event in events.into_iter().chain(own) {
             chat.apply(event);
         }
-        assert_eq!(chat.answer_since(0), answer, "{:?}", shape(&chat.items));
-        chat.store = None;
+        let said = chat.came_to(0);
+        assert_eq!(
+            (said.text.as_str(), said.unanswered),
+            (text, unanswered),
+            "{}",
+            shape(&chat.items).join(", ")
+        );
     }
-
-    // The first plan of a turn is work, whenever it is written.
-    let mut chat = answered(None);
-    chat.apply(plans("a"));
-    chat.apply(says("Done.", None));
-    assert_eq!(chat.answer_since(0), "Done.");
-    std::fs::remove_dir_all(&saved).unwrap();
 }
 
 // ── kept on disk ────────────────────────────────────────────────────────────
@@ -1026,16 +1045,6 @@ fn a_turn_still_running_has_nothing_to_copy() {
     assert_eq!(left(&[told("m1", Phase::FinalAnswer, "It was")]), nothing());
 }
 
-/// Splitting a message off by its kind must not change what a run reads.
-#[test]
-fn a_run_reads_marked_messages_as_the_one_block_they_were() {
-    let mut chat = asked(None);
-    chat.apply(told("m1", Phase::Commentary, "Checking."));
-    chat.apply(told("m2", Phase::FinalAnswer, "Done."));
-    chat.apply(turn_over());
-    assert_eq!(chat.answer_since(0), "Checking.Done.");
-}
-
 #[test]
 fn what_the_agent_called_its_words_is_kept_on_disk() {
     let store = scratch("phase");
@@ -1442,27 +1451,4 @@ fn an_answer_stands_elsewhere_until_the_next_is_in() {
         chat.quiet_spell();
         assert_eq!(told_elsewhere(&chat).as_deref(), Some("Built."));
     }
-}
-
-#[test]
-fn a_run_reads_an_unmarked_line_after_the_answer_with_it() {
-    let mut chat = asked(None);
-    chat.apply(told("m1", Phase::FinalAnswer, "Done."));
-    chat.apply(says("Warning: slow.", None));
-    chat.apply(turn_over());
-    assert_eq!(chat.answer_since(0), "Done.Warning: slow.");
-}
-
-/// A message written after the last one was saved was a block of its own even
-/// before kinds were told apart, and a run reads the gap.
-#[test]
-fn a_run_reads_the_gap_a_save_leaves_between_two_kinds() {
-    let store = scratch("gap");
-    let mut chat = answered(Some(&store));
-    at(&mut chat, 200);
-    chat.apply(told("m2", Phase::Commentary, "Checking."));
-    save(&mut chat);
-    chat.apply(told("m3", Phase::FinalAnswer, "Done."));
-    assert_eq!(chat.answer_since(2), "Checking.\n\nDone.");
-    std::fs::remove_dir_all(&store).unwrap();
 }

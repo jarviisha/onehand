@@ -7,14 +7,26 @@ use super::review;
 use super::{
     Action, ApprovalAt, Await, Failure, PrOpened, Run, COMMAND_FAILED, COMMAND_PASSED, FORGE_DONE,
 };
+use crate::chat::LastSaid;
 use crate::workflow::facts::{self, CommandResult, Facts};
 use crate::workflow::prompt;
 use crate::workflow::status_checks::Seen;
-use crate::workflow::template::{Place, StepKind};
+use crate::workflow::template::{GateKind, Place, StepKind};
 
 impl Run {
-    /// A turn the run sent ended, leaving `facts`, answering `answer`.
-    pub(crate) fn turn_ended(&mut self, facts: &Facts, answer: &str, now: u64) -> Action {
+    /// A turn the run sent ended, leaving `facts` and coming to `said`.
+    ///
+    /// That it finished and that it answered are two facts. One that finished
+    /// without an answer may have done all its work, so it is asked for the
+    /// answer alone, in the same conversation: the step's own prompt never goes
+    /// again and the run does not move back.
+    pub(crate) fn turn_ended(
+        &mut self,
+        facts: &Facts,
+        said: impl Into<LastSaid>,
+        now: u64,
+    ) -> Action {
+        let said = said.into();
         if self.awaiting != Await::Turn {
             return Action::Idle;
         }
@@ -23,18 +35,20 @@ impl Run {
             return Action::Idle;
         };
         if step.is_review() {
-            return self.reviewed(None, answer, now);
+            return self.reviewed(None, &said.text, now);
         }
         let Some((_, gates, keep_answer)) = review::prompted(&step.kind) else {
             return Action::Idle;
         };
-        let failed = gates
-            .iter()
-            .copied()
-            .find(|gate| !facts::holds(*gate, facts, &from, answer));
+        // The answer last, wherever the template lists it: asked for alone, it
+        // is asked with every other gate held, so nothing is left to do.
+        let missed = |gate: &GateKind| !facts::holds(*gate, facts, &from, !said.unanswered);
+        let work = gates.iter().filter(|gate| **gate != GateKind::Answered);
+        let answer = gates.iter().filter(|gate| **gate == GateKind::Answered);
+        let failed = work.chain(answer).copied().find(missed);
         let Some(gate) = failed else {
             if keep_answer {
-                let answer = answer.trim().to_string();
+                let answer = said.text.trim().to_string();
                 self.visit_output(answer.clone());
                 self.outputs.insert(step.id.clone(), answer);
             }
@@ -43,17 +57,15 @@ impl Run {
             self.check_output = None;
             return self.enter(self.step + 1, "its gates held", now);
         };
+        self.answer_owed = gate == GateKind::Answered;
         let why = format!("missed: {}", gate.label());
-        if let Some(action) = self.miss(&why, now) {
+        if let Some(action) = self.miss_of(&why, self.answer_owed, now) {
             return action;
         }
         let place = self.template.place;
         let text = prompt::carry_on(gate, facts, place);
         let theirs = place == Place::Checkout
-            && matches!(
-                gate,
-                crate::workflow::GateKind::CodeUnchanged | crate::workflow::GateKind::Uncommitted
-            );
+            && matches!(gate, GateKind::CodeUnchanged | GateKind::Uncommitted);
         if theirs {
             self.awaiting = Await::Mark(Some(text));
             Action::Measure

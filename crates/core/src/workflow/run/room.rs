@@ -5,7 +5,7 @@
 //! decide.
 
 use super::{Action, Await, Run};
-use crate::workflow::StepKind;
+use crate::workflow::{prompt, StepKind};
 
 impl Run {
     /// How many runs may be at the step at `at` at once: its snapshot's.
@@ -58,7 +58,11 @@ impl Run {
         match (self.current().map(|step| &step.kind), &self.marks.step_from) {
             (Some(StepKind::Agent { .. } | StepKind::Review { .. }), Some(_)) => {
                 self.awaiting = Await::Turn;
-                Action::Prompt(self.step_prompt())
+                let mut text = self.step_prompt();
+                if self.answer_owed {
+                    text.push_str(prompt::ANSWER_OWED);
+                }
+                Action::Prompt(text)
             }
             (Some(_), _) => self.start_step(now),
             (None, _) => self.finish(super::Outcome::Done, now),

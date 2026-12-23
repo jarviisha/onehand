@@ -492,10 +492,6 @@ pub struct Md {
     /// What the agent said its messages here are, where it did. One block
     /// never holds two kinds.
     pub(crate) phase: Option<Phase>,
-    /// Whether only its kind keeps it apart from the block before it: a reader
-    /// that wants the agent's words as they came takes the two as one. Live
-    /// only, and never saved.
-    pub(crate) goes_on: bool,
 }
 
 impl Md {
@@ -505,7 +501,6 @@ impl Md {
             source: s.to_string(),
             message: None,
             phase: None,
-            goes_on: false,
         }
     }
     pub(crate) fn push(&mut self, s: &str) {
