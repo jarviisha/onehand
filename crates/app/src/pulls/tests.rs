@@ -210,6 +210,68 @@ fn to_review_draws_each_state_as_its_own(cx: &mut gpui::TestAppContext) {
     drawn([false, false, false], "its row alone", cx);
     answer(Err("offline"), cx);
     drawn([false, false, true], "its row, as last read", cx);
+    // Another delivered meanwhile: the row stays, and a note under it says
+    // more are read until that one is.
+    answer(Ok(PrState::Open), cx);
+    let other = "https://forge.test/o/r/pull/9";
+    let mut said = serde_json::to_value(here("t2", true)).unwrap();
+    for run in said["runs"].as_array_mut().unwrap() {
+        run["pull_request"]["url"] = other.into();
+    }
+    let second = serde_json::from_value(said).unwrap();
+    cx.update(|_, cx| crate::task::add(second, cx));
+    // Adding it looks, as a delivery does: what the look finds is dropped.
+    fresh(cx);
+    gathered(false, cx);
+    answer(Ok(PrState::Open), cx);
+    let noted = |shown: bool, cx: &mut VisualTestContext| {
+        for _ in 0..100 {
+            let lines = marks(cx);
+            let note = cx.debug_bounds("To review-note").is_some();
+            if (lines, note) == ([false; 3], shown) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("the note under the rows, wanted: {shown}");
+    };
+    noted(true, cx);
+    let input = Input::Answered {
+        url: other.into(),
+        read: Ok(Some(fake::pull(PrState::Closed, other))),
+        now: onehand_core::Now::read(),
+    };
+    cx.update(|_, cx| cx.update_global::<Shared, _>(|shared, _| drop(shared.pulls.handle(input))));
+    noted(false, cx);
+    // The last read landing under the waiting line: the row takes its place,
+    // and never with a note that more are read.
+    fresh(cx);
+    gathered(false, cx);
+    drawn([true, false, false], "both on their way", cx);
+    // Past the line's delay, so it shows and is owed its least.
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    drawn([true, false, false], "the line shown", cx);
+    for (at, state) in [(other, PrState::Closed), (url.as_str(), PrState::Open)] {
+        let input = Input::Answered {
+            url: at.into(),
+            read: Ok(Some(fake::pull(state, at))),
+            now: onehand_core::Now::read(),
+        };
+        cx.update(|_, cx| {
+            cx.update_global::<Shared, _>(|shared, _| drop(shared.pulls.handle(input)))
+        });
+    }
+    let mut waited = true;
+    for _ in 0..100 {
+        waited = marks(cx)[0];
+        let note = cx.debug_bounds("To review-note").is_some();
+        assert!(!note, "nothing more is read");
+        if !waited {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(!waited, "the row takes the line's place");
     let _ = std::fs::remove_dir_all(dir);
 }
 

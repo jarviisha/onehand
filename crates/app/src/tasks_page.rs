@@ -315,6 +315,15 @@ impl TasksPage {
             cx,
             || onehand_ui::waiting_line("Reading the pull requests…", cx).into_any_element(),
         );
+        // Rows already read keep their place, and a note under them says more
+        // may come: a wait of its own, so the last read to land under the
+        // line above never starts it.
+        let more = onehand_ui::wait::waiting(
+            SharedString::from(format!("{}-more-pulls-reading", cx.entity_id())),
+            !to_review.is_empty() && reads.reading,
+            cx,
+        ) && !to_review.is_empty()
+            && waiting.is_none();
         let to_review = card(
             Section::ToReview.heading(),
             "tasks-to-review",
@@ -322,6 +331,7 @@ impl TasksPage {
             nothing_to_review(reads),
             cx,
         )
+        .when(more, |card| card.note("Reading more pull requests…"))
         .when_some(waiting, |card, waiting| card.waiting(waiting));
         let to_review = (not_read(reads).into_iter()).fold(to_review, |card, why| card.failed(why));
         let running = card(
