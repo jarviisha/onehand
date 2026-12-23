@@ -69,11 +69,14 @@ impl<W: Copy> TasksDrive<W> {
             .queue
             .holder_of(&id)
             .and_then(|holder| self.task(holder));
-        let said = queue::queued_said(
-            &title,
-            holder.map(|holder| holder.brief.title.as_str()),
-            &at,
-        );
+        let said = match self.queue.changing_at(&place) {
+            Some(what) => queue::queued_for_change(&title, what, &at),
+            None => queue::queued_said(
+                &title,
+                holder.map(|holder| holder.brief.title.as_str()),
+                &at,
+            ),
+        };
         fx.push(Effect::Signal(Signal::Queued {
             window,
             said: said.clone(),
@@ -107,16 +110,20 @@ impl<W: Copy> TasksDrive<W> {
     /// the window it was asked from. One with no window to start in stays
     /// cut off, and the place passes on.
     pub(super) fn release(&mut self, id: &str, fx: &mut Vec<Effect<W>>) {
-        let next = self.queue.release(id).map(|next| {
-            let asked = self.asked_in.remove(&next);
-            (next, asked)
-        });
+        let next = self.queue.release(id);
         fx.extend(self.enforce_cap());
         fx.push(Effect::Refresh);
-        match next {
-            Some((next, Some(window))) => fx.push(Effect::Drive { task: next, window }),
-            Some((next, None)) => self.release(&next, fx),
-            None => {}
+        self.start_next(next, fx);
+    }
+
+    /// Start `next`, just given the place it waited for.
+    pub(super) fn start_next(&mut self, next: Option<String>, fx: &mut Vec<Effect<W>>) {
+        let Some(next) = next else {
+            return;
+        };
+        match self.asked_in.remove(&next) {
+            Some(window) => fx.push(Effect::Drive { task: next, window }),
+            None => self.release(&next, fx),
         }
     }
 }

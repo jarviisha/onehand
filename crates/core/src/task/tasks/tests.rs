@@ -1754,3 +1754,121 @@ fn a_next_run_asked_for_and_refused_still_tells_its_issue() {
     let (why, fx) = tasks.ask_next_run("2");
     assert_eq!((why, fx.len()), (None, 0));
 }
+
+// A change of onehand's own to a checkout.
+
+const RENAMED: &str = "the branch is being renamed";
+
+fn seat(name: &str, folder: &str, works: bool) -> Seat {
+    Seat {
+        name: name.into(),
+        folders: vec![folder.into()],
+        works,
+    }
+}
+
+/// `/a` and its sub-folder are one checkout, `/b` another.
+fn places() -> HashMap<PathBuf, PathBuf> {
+    [("/a", "/a"), ("/a/sub", "/a"), ("/b", "/b")]
+        .map(|(folder, at)| (PathBuf::from(folder), PathBuf::from(at)))
+        .into()
+}
+
+fn begin(tasks: &mut TasksDrive<Win>, seats: &[Seat]) -> Begun {
+    tasks.begin_change(Path::new("/a"), RENAMED, seats, &places())
+}
+
+/// The reason a change was refused.
+fn refusal(begun: Begun) -> String {
+    match begun {
+        Begun::Refused(why) => why,
+        Begun::Marked | Begun::LookUp(_) => panic!("{begun:?}"),
+    }
+}
+
+#[test]
+fn a_change_is_refused_while_a_session_works_in_the_checkout() {
+    let mut tasks = TasksDrive::default();
+    let mut seats = vec![seat("One", "/a/sub", true), seat("Far", "/b", true)];
+    assert_eq!(
+        refusal(begin(&mut tasks, &seats)),
+        "Session “One” is still working here. Try again once it has finished"
+    );
+    seats.push(seat("Two", "/a", true));
+    assert_eq!(
+        refusal(begin(&mut tasks, &seats)),
+        "Session “One” and 1 more are still working here. Try again once they have finished"
+    );
+    assert_eq!(tasks.changing(Path::new("/a")), None, "nothing was marked");
+    // One given the checkout beside its own folder works in it too.
+    let mut given = seat("Given", "/b", true);
+    given.folders.push("/a".into());
+    assert!(refusal(begin(&mut tasks, &[given])).contains("Given"));
+    let idle = [seat("One", "/a/sub", false), seat("Far", "/b", true)];
+    assert_eq!(begin(&mut tasks, &idle), Begun::Marked);
+}
+
+/// A folder nobody looked up is never taken for free: it is asked for.
+#[test]
+fn a_change_waits_for_every_folder_to_be_looked_up() {
+    let mut tasks = TasksDrive::<Win>::default();
+    let seats = [seat("New", "/link", true)];
+    assert_eq!(
+        begin(&mut tasks, &seats),
+        Begun::LookUp(vec!["/link".into()])
+    );
+    let mut places = places();
+    places.insert("/link".into(), "/a".into());
+    let begun = tasks.begin_change(Path::new("/a"), RENAMED, &seats, &places);
+    assert!(refusal(begun).contains("New"));
+}
+
+#[test]
+fn a_change_is_refused_where_a_task_holds_the_place() {
+    let mut tasks = TasksDrive::default();
+    tasks.add(titled("1", "First", "/a"));
+    ask(&mut tasks, "1", "/a");
+    // Its own session is working too: the task is what is named.
+    assert_eq!(
+        refusal(begin(&mut tasks, &[seat("Lane", "/a", true)])),
+        "Task “First” is still working here. Try again once it has finished"
+    );
+    ended_done(&mut tasks, "1");
+    assert_eq!(begin(&mut tasks, &[]), Begun::Marked);
+}
+
+/// **The other order**: what comes while the checkout is being changed waits,
+/// and starts once that is over, first in first out.
+#[test]
+fn a_task_asking_during_a_change_waits_for_its_end() {
+    let mut tasks = TasksDrive::default();
+    for (id, title) in [("1", "First"), ("2", "Second"), ("3", "Far")] {
+        tasks.add(titled(id, title, "/a"));
+    }
+    assert_eq!(
+        begin(&mut tasks, &[seat("Far", "/b", false)]),
+        Begun::Marked
+    );
+    let fx = ask(&mut tasks, "1", "/a");
+    assert!(!drives(&fx, "1"), "{fx:?}");
+    let said = "First is queued for a: the branch is being renamed".to_string();
+    assert_eq!(told(&fx), Some(&Placed::Queued(said)));
+    ask(&mut tasks, "2", "/a");
+    assert!(drives(&ask(&mut tasks, "3", "/b"), "3"), "another checkout");
+    // A session elsewhere goes on; one nobody has looked up is held up.
+    assert_eq!(tasks.changing(Path::new("/b")), None);
+    assert_eq!(tasks.changing(Path::new("/new")), Some(RENAMED));
+    // Nor is a run's session, looked up or not: its task holds a place, which
+    // no change is let into, and its step's prompt never waits.
+    tasks.add(titled("4", "Linked", "/link"));
+    ask(&mut tasks, "4", "/c");
+    assert_eq!(tasks.changing(Path::new("/link")), None);
+    assert_eq!(
+        refusal(begin(&mut tasks, &[])),
+        "Wait a moment: the branch is being renamed"
+    );
+    let fx = tasks.end_change(Path::new("/a"));
+    assert!(drives(&fx, "1") && !drives(&fx, "2"), "{fx:?}");
+    assert_eq!(tasks.changing(Path::new("/a")), None);
+    assert!(drives(&ended_done(&mut tasks, "1"), "2"));
+}

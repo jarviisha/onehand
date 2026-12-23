@@ -245,8 +245,8 @@ none of this holds for it. An outside program is never offered `open_worker`.
 - **`send_prompt`**, checked in order: refused once the person holds the worker; the same turn and
   text again answers `turn <n> already sent` and sends nothing; the same turn with other text, or
   a lower turn, is refused; then, while a turn runs, refused unless `when` is `queue` or `steer`;
-  refused while connecting or with the link lost, in the composer's words. A `model` is picked after those checks, as the composer
-  picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
+  refused while connecting, with the link lost, or while onehand changes the checkout (*Rename
+  branch…*), in the composer's words. A `model` is picked after those checks, as the composer picks it; not offered, refused, or unanswered in 120 seconds refuses the turn. While the pick
   runs, another `send_prompt` is refused (the same turn told it is waiting); the lead closing or
   being switched off refuses it, the turn checked again before it goes. The model stays for later turns. An agent looser than its
   level is put back the same way before the turn, a queued one is refused instead.

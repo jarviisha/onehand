@@ -249,12 +249,13 @@ _Avoid_: baseline, checkpoint, snapshot (that is what a build carries to a host)
 **Place**:
 Where a run's work happens: the checkout the project is open on, left uncommitted, or a new
 branch in a worktree of its own, committed there. Also what the queue locks: the checkout git sees
-(its canonical top level, or a folder's own path outside git), held by one task at a time.
+(its canonical top level, or a folder's own path outside git), held by one task, or a change of
+onehand's to that checkout, at a time.
 _Avoid_: mode, target
 
 **Queued**:
-A task waiting for its place while another task works there. It starts by itself, first in first
-out, once that task's work has stopped; *Stop* calls the start off.
+A task waiting for its place while it is taken. It starts by itself, first in first out, once the
+place is free; *Stop* calls the start off.
 _Avoid_: pending, scheduled
 
 **Check command**:
