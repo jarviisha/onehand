@@ -347,6 +347,7 @@ fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
     project.worktrees.push(Worktree {
         path: worktree.clone(),
         branch: "x".into(),
+        issue: None,
         from: None,
         made_by: MadeBy::Split,
         offload: None,
@@ -404,6 +405,7 @@ fn open_session_on_a_worktree_folder_starts_there(cx: &mut TestAppContext) {
     project.worktrees.push(Worktree {
         path: worktree.clone(),
         branch: "x".into(),
+        issue: None,
         from: None,
         made_by: MadeBy::Split,
         offload: None,
@@ -463,6 +465,7 @@ fn a_recorded_worktree_with_no_row_keeps_its_projects_issues(cx: &mut TestAppCon
     project.worktrees.push(Worktree {
         path: worktree.clone(),
         branch: "run".into(),
+        issue: None,
         from: None,
         made_by: MadeBy::Run,
         offload: None,

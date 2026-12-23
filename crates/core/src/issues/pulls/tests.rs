@@ -370,14 +370,65 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(ok.status.success(), "{args:?}");
 }
 
+/// A worktree at `path`, its record saying `branch` was cut for `issue`.
+fn worktree(path: &Path, branch: &str, issue: Option<u64>) -> Worktree {
+    Worktree {
+        path: path.into(),
+        branch: branch.into(),
+        issue,
+        from: None,
+        made_by: crate::project::MadeBy::Split,
+        offload: None,
+        build_pin: None,
+    }
+}
+
+/// Which branch is an issue's is the worktree's record to say, else the
+/// issue's number on its forge in the branch's name; never a title.
 #[test]
-fn a_lookup_links_only_a_single_open_one_on_the_issues_own_branch() {
+fn a_branch_is_an_issues_by_its_record_or_its_forge_number() {
+    let mut kept = issues();
+    let folder = Path::new("/r-x");
+    let cut = |issue: &LocalIssue, branch: &str, worktrees: &[Worktree]| {
+        cut_for(issue, folder, branch, worktrees)
+    };
+    let local = kept.get(1).unwrap().clone();
+    let titled = prompt::branch_for(&local);
+    assert!(!cut(&local, &titled, &[]), "by its title alone");
+    let of = |issue| [worktree(folder, "fix/any", issue)];
+    assert!(cut(&local, "fix/any", &of(Some(1))));
+    assert!(!cut(&local, "fix/any", &of(Some(2))), "another issue's");
+    assert!(!cut(&local, "fix/other", &of(Some(1))), "switched since");
+    assert!(!cut(&local, "fix/any", &of(None)));
+    let elsewhere = [worktree(Path::new("/r-y"), "fix/any", Some(1))];
+    assert!(!cut(&local, "fix/any", &elsewhere));
+    // Renamed since: the record holds.
+    kept.find_mut(1).unwrap().title = "Sign in again".into();
+    assert!(cut(kept.get(1).unwrap(), "fix/any", &of(Some(1))));
+
+    let mut linked = serde_json::to_value(&local).unwrap();
+    linked["link"] = serde_json::json!({
+        "connector": "GitHub", "key": "42", "reference": "#42", "synced_at": 0,
+        "base": {"title": "", "body": "", "labels": [], "open": true},
+    });
+    let linked: LocalIssue = serde_json::from_value(linked).unwrap();
+    for (branch, its) in [
+        ("issue/42-an-older-title", true),
+        ("issue/42", true),
+        ("issue/421-fix", false),
+        ("fix/42-login", false),
+    ] {
+        assert_eq!(cut(&linked, branch, &[]), its, "{branch}");
+        assert_eq!(cut(&linked, branch, &of(None)), its, "{branch}");
+    }
+    assert!(!cut(&linked, "issue/42-fix", &of(Some(1))), "not that one");
+}
+
+/// One is linked only when nothing leaves a doubt; what is found otherwise is
+/// offered, and nothing merged is ever either.
+#[test]
+fn a_lookup_links_a_sure_one_and_offers_the_rest() {
     const OWN: &str = "issue/fix-the-login";
-    const TWO: [(&str, PrState, &str); 3] = [
-        (OWN, PrState::Open, "81"),
-        (OWN, PrState::Open, "82"),
-        (OWN, PrState::Merged, "80"),
-    ];
     static ONE: Fake = Fake {
         pulls: &[
             (OWN, PrState::Merged, "80"),
@@ -387,7 +438,11 @@ fn a_lookup_links_only_a_single_open_one_on_the_issues_own_branch() {
         ..Fake::SERVING
     };
     static SEVERAL: Fake = Fake {
-        pulls: &TWO,
+        pulls: &[
+            (OWN, PrState::Open, "81"),
+            (OWN, PrState::Open, "82"),
+            (OWN, PrState::Merged, "80"),
+        ],
         ..Fake::SERVING
     };
     static OLD: Fake = Fake {
@@ -408,20 +463,27 @@ fn a_lookup_links_only_a_single_open_one_on_the_issues_own_branch() {
     let file = dir.join("issues.json");
     std::fs::write(&file, serde_json::to_string(&issues()).unwrap()).unwrap();
     git(&dir, &["init", "-q", "-b", OWN]);
-    let look =
-        |forge: &'static [&'static dyn Connector]| look_up_blocking(forge, (&dir, &file), 1, &dir);
+    let recorded = [worktree(&dir, OWN, Some(1))];
+    let look = |forge: &'static [&'static dyn Connector], worktrees: &[Worktree]| {
+        look_up_blocking(forge, (&dir, &file), 1, &dir, worktrees)
+    };
+    let offered = |found: Lookup| match found {
+        Lookup::Offered(found) => found.iter().map(|pr| pr.number).collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
     static ONE_: [&dyn Connector; 1] = [&ONE];
     static SEVERAL_: [&dyn Connector; 1] = [&SEVERAL];
     static OLD_: [&dyn Connector; 1] = [&OLD];
     static DOWN_: [&dyn Connector; 1] = [&DOWN];
     static NOT_: [&dyn Connector; 1] = [&NOT];
-    assert!(matches!(look(&ONE_), Lookup::One(pull) if pull.number == 81));
-    assert!(matches!(look(&SEVERAL_), Lookup::Several(found) if found.len() == 2));
-    assert_eq!(look(&OLD_), Lookup::None, "a merged one is never linked");
-    assert_eq!(look(&DOWN_), Lookup::Failed("offline".into()));
-    assert_eq!(look(&NOT_), Lookup::None);
-    // A branch cut for something else is no word on this issue.
+    assert!(matches!(look(&ONE_, &recorded), Lookup::One(pull) if pull.number == 81));
+    assert_eq!(offered(look(&ONE_, &[])), [81], "its title alone");
+    assert_eq!(offered(look(&SEVERAL_, &recorded)), [81, 82]);
+    assert_eq!(look(&OLD_, &recorded), Lookup::None);
+    assert_eq!(look(&DOWN_, &recorded), Lookup::Failed("offline".into()));
+    assert_eq!(look(&NOT_, &recorded), Lookup::None);
+    // Switched to another branch since: that one's is a person's to confirm.
     git(&dir, &["symbolic-ref", "HEAD", "refs/heads/feat/x"]);
-    assert_eq!(look(&ONE_), Lookup::None);
+    assert_eq!(offered(look(&ONE_, &recorded)), [9]);
     let _ = std::fs::remove_dir_all(&dir);
 }

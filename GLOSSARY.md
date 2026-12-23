@@ -19,8 +19,8 @@ The folder a project was added from. Renaming the project leaves it as it is.
 _Avoid_: root, home
 
 **Worktree**:
-A further checkout of a project folder's repository, recorded in the project with its branch and
-what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
+A further checkout of a project folder's repository, recorded in the project with its branch, the
+issue that was cut for, and what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
 records that git no longer lists is *missing*; one git lists that no project records is offered to
 the project whose folder it holds.
 _Avoid_: clone, copy

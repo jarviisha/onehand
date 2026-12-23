@@ -124,10 +124,11 @@ fn an_issue_from_a_worktree_starts_in_it(cx: &mut TestAppContext) {
     );
     let at = std::fs::canonicalize(at).unwrap();
     let (split, on) = (at.clone(), issue(&file));
+    let made = crate::shell::drafts::split_worktree(split.clone(), "w".into(), None);
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
             shell
-                .record_split(&root, split.clone(), "w".into(), None, window, cx)
+                .record_split(&root, made, window, cx)
                 .expect("recorded");
             shell.work_on_issue(&split, on, window, cx);
         })
@@ -453,6 +454,12 @@ fn a_project_removed_while_it_sends_gives_the_issue_back(cx: &mut TestAppContext
         cx.run_until_parked();
         assert_eq!(sessions(&shell, cx), 0, "{words}");
         assert!(!cx.update(|_, cx| shell.read(cx).holds_root(&root)));
+        // The worktree that stands is known for the issue it was cut for.
+        if words == "Making worktree" {
+            let kept = cx.update(|_, cx| crate::projects::of(&root, cx).unwrap().worktrees);
+            let cut: Vec<_> = kept.iter().map(|w| (w.branch.as_str(), w.issue)).collect();
+            assert_eq!(cut, [("issue/ship-it", Some(4))]);
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }

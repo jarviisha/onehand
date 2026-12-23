@@ -45,6 +45,9 @@ pub(crate) fn look_up(id: ProjectId, number: u64, conversation: String, cx: &mut
         return;
     };
     let connectors = crate::features::connectors();
+    let worktrees = (Shared::global(cx).projects.get(&id))
+        .map(|project| project.worktrees.clone())
+        .unwrap_or_default();
     cx.spawn(async move |cx| {
         let named = conversation.clone();
         let found = cx
@@ -57,6 +60,7 @@ pub(crate) fn look_up(id: ProjectId, number: u64, conversation: String, cx: &mut
                     (&root, &file),
                     number,
                     &folder,
+                    &worktrees,
                 ))
             })
             .await;

@@ -148,6 +148,7 @@ pub(super) fn split_worktree(dir: PathBuf, branch: String, from: Option<String>)
     Worktree {
         path: dir,
         branch,
+        issue: None,
         from,
         made_by: MadeBy::Split,
         offload: None,
@@ -299,9 +300,9 @@ impl Shell {
         if draft.busy {
             return;
         }
-        let (root, from) = (draft.root.clone(), draft.from.clone());
+        let root = draft.root.clone();
         let name = self.branch_input.value(cx).trim().to_string();
-        if name == from {
+        if name == draft.from {
             self.branch_draft = None;
             cx.notify();
             return;
@@ -325,10 +326,16 @@ impl Shell {
                     .spawn(async move { branch::rename_branch_blocking(&root, &name) })
                     .await
             };
+            // Kept whatever became of the window it was asked in.
+            if let Ok(was) = &done {
+                gpui::AsyncApp::update(cx, |cx| {
+                    crate::projects::branch_renamed(&root, was, &name, cx)
+                });
+            }
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match done {
-                        Ok(()) => {
+                        Ok(from) => {
                             // Only the form this was started from, for the
                             // reason the worktree commit says: the form refuses
                             // to close while it is working, so in every ordinary
@@ -529,24 +536,22 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         // Split to work in it: its project's page, ready to write there.
-        if let Some(idx) = self.record_split(root, dir.clone(), branch, from, window, cx) {
+        let made = split_worktree(dir.clone(), branch, from);
+        if let Some(idx) = self.record_split(root, made, window, cx) {
             self.page_to_start(idx, Some(dir), None, window, cx);
         }
     }
 
-    /// Record `dir`, a worktree just split off the row at `root` on
-    /// `branch`, in that row's project and open it there: the row it is a
-    /// folder of, if one holds it.
+    /// Record `worktree`, just split off the row at `root`, in that row's
+    /// project and open it there: the row it is a folder of, if one holds it.
     pub(super) fn record_split(
         &mut self,
         root: &std::path::Path,
-        dir: PathBuf,
-        branch: String,
-        from: Option<String>,
+        worktree: Worktree,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
-        let worktree = split_worktree(dir.clone(), branch, from);
+        let dir = worktree.path.clone();
         let project = crate::projects::record(root, worktree, cx);
         let fx = self
             .window

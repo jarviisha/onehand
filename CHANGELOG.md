@@ -617,6 +617,10 @@ minor bump may break any of them.
 
 ### Fixed
 
+- *Finish work* finds the pull request of an issue renamed since its worktree was cut, or worked on a
+  branch of any name: the worktree keeps which issue its branch was cut for, and *Rename branch…*
+  keeps that with it. A branch that only reads like the issue's title is no longer linked by itself:
+  the issue asks *is #N its pull request?*, as it now does for one open from any other branch.
 - A pull request says the same everywhere: a task's detail and an issue's read it at the address its
   run recorded, not by a branch that may have been used again, and what one of them reads is what
   *To review*, the issue lists and the board go by. One left open there is read again every 2 minutes.

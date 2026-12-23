@@ -93,9 +93,10 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   local issue that asks (*Close issue when merged*, in ⋯), syncs a linked one, each turn it is
   *still open on GitHub*, and closes no other. One from before a reopen
   closes nothing. A failed read keeps the last, *as of 5m ago*.
-- ***Finish work* looks once for a pull request**, open on a branch cut for the issue, and links a
-  single one. *Link pull request…* offers several, and takes any of the repository.
-- **A session's hold says where that session stands**, in whichever window it is: starting, working,
+- ***Finish work* looks once for a pull request** open from the session's branch. One alone is linked
+  when that branch was cut for the issue, by its worktree's record or the forge's number in its name;
+  else it asks (*is #N its pull request?*). *Link pull request…* takes any.
+- **A session's hold says where that session stands**: starting, working,
   needing a person, failed, stopped or closed. *Finish work* writes the result and
   frees the issue in one write, refused while the session works or waits (*Its session is still
   working*), stale once other work holds the issue. Closing the session keeps the hold and says so.
@@ -118,7 +119,7 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
 
 Code: `crates/app/src/tasks_page/detail.rs`, `crates/app/src/tasks_page/detail/visits.rs`, `crates/app/src/task/approval.rs`, `crates/core/src/task/work.rs`
 
-It opens in place of the boxes when a row's text is pressed, read as a page at the prose width:
+It opens in place of the boxes when a row's text is pressed:
 
 - **a trail**: *Tasks* to go back (Esc too) › the project › the row's name, as a breadcrumb, then
   the task's actions: the most fitting a primary (a secondary while *Awaiting approval*, *Out of
@@ -130,8 +131,7 @@ It opens in place of the boxes when a row's text is pressed, read as a page at t
   then the row's line; one not reachable is said in a notification;
 - **Way out**, on an ended task, and on a done one that opened a pull request, while it has
   something to say: why it ended or where its work stands, then the pull request it opened (pressed
-  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out, or *Refresh* after a read that failed. Read as the detail
-  opens, it says what every view does;
+  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out, or *Refresh* after a read that failed. Read as it opens;
 - **Awaiting approval**, in a box with its mark and title in the warning ink: the answer (its last
   60 lines, said when cut, *Review…* opening all), *Revise…* and *Continue* each beside what it
   starts, and *Open session*. It is answered as on the strip, through the same call; gone once Continue waits for a team place;

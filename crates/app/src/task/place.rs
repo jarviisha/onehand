@@ -181,7 +181,12 @@ pub(super) fn perform(
                         // The worktree is its project's from the moment it is
                         // cut, whatever becomes of the task.
                         if let Ok(cut) = &made {
-                            crate::projects::record_cut(&repo_of_cut, &cut.dir, &cut.branch, cx);
+                            crate::projects::record_cut(
+                                &repo_of_cut,
+                                cut,
+                                start.launch.issue(),
+                                cx,
+                            );
                         }
                         feed(Input::Cut { start, made }, cx)
                     });
