@@ -4,7 +4,7 @@ use crate::acp::{
     AcpEvent, AcpRequest, BackgroundEnd, BackgroundReport, Message, PermissionRequest, Phase,
     PlanEntry, PlanStatus, SubagentEnd, ToolCall, ToolCallUpdate, ToolKind, ToolStatus, Usage,
 };
-use crate::chat::model::{Link, TranscriptItemId, UserMsg};
+use crate::chat::model::{LastSaid, Link, TranscriptItemId, UserMsg};
 use crate::chat::store::{self, ConversationSnapshot};
 use crate::Now;
 use std::path::{Path, PathBuf};
@@ -1335,20 +1335,87 @@ fn telling_messages_apart_makes_no_replay_longer() {
     std::fs::remove_dir_all(&store).unwrap();
 }
 
-// ── the readers that still take the last block ──────────────────────────────
+// ── what a reader elsewhere is told ─────────────────────────────────────────
 
-/// Until they read the answer itself, they get the words they got when two
-/// kinds of message in a row were one block.
+/// What a notification, a lead or a chat elsewhere is given of `chat`.
+fn told_elsewhere(chat: &Chat) -> Option<String> {
+    chat.last_said(500).map(LastSaid::labelled)
+}
+
+fn called_none(text: &str) -> Option<String> {
+    Some(format!("no final answer; last said:\n{text}"))
+}
+
+/// The answer whatever came after it; words that are none are called that.
 #[test]
-fn readers_of_the_last_block_read_what_they_did() {
+fn a_reader_elsewhere_gets_the_answer_or_is_told_there_is_none() {
+    let stated = || told("m1", Phase::FinalAnswer, "Done.");
+    for (events, said) in [
+        (
+            vec![stated(), says("Warning: slow.", None), turn_over()],
+            Some("Done.".into()),
+        ),
+        (
+            vec![stated(), step("t1"), turn_over()],
+            Some("Done.".into()),
+        ),
+        (
+            vec![says("Checking.", None), step("t1"), turn_over()],
+            called_none("Checking."),
+        ),
+        (
+            vec![says("It was", None), stops("cancelled")],
+            called_none("It was"),
+        ),
+        (
+            vec![told("m1", Phase::Commentary, "Hm."), turn_over()],
+            called_none("Hm."),
+        ),
+        (vec![step("t1"), turn_over()], None),
+        // Still running: neither an answer nor the lack of one.
+        (
+            vec![says("Checking.", None), step("t1")],
+            Some("Checking.".into()),
+        ),
+    ] {
+        let mut chat = asked(None);
+        for event in &events {
+            chat.apply(event.clone());
+        }
+        assert_eq!(
+            told_elsewhere(&chat),
+            said,
+            "{}",
+            shape(&chat.items).join(", ")
+        );
+    }
+}
+
+/// The answer stands while the agent works on by itself, and what that came to
+/// is told once it is over; work of its own without a word changes nothing.
+#[test]
+fn an_answer_stands_elsewhere_until_the_next_is_in() {
+    let mut chat = answered(None);
+    at(&mut chat, 200);
+    chat.apply(says("The build", Some("m2")));
+    assert_eq!(told_elsewhere(&chat).as_deref(), Some("Built."));
+    chat.apply(says(" passed.", Some("m2")));
+    chat.quiet_spell();
+    assert_eq!(told_elsewhere(&chat).as_deref(), Some("The build passed."));
+
+    let mut silent = answered(None);
+    at(&mut silent, 200);
+    silent.apply(step("t9"));
+    silent.quiet_spell();
+    assert_eq!(told_elsewhere(&silent).as_deref(), Some("Built."));
+}
+
+#[test]
+fn a_run_reads_an_unmarked_line_after_the_answer_with_it() {
     let mut chat = asked(None);
     chat.apply(told("m1", Phase::FinalAnswer, "Done."));
     chat.apply(says("Warning: slow.", None));
     chat.apply(turn_over());
-    assert_eq!(
-        chat.answer_tail(500).as_deref(),
-        Some("Done.Warning: slow.")
-    );
     assert_eq!(chat.answer_since(0), "Done.Warning: slow.");
 }
 

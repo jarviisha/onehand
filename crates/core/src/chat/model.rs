@@ -29,9 +29,9 @@ pub use cycle::Woke;
 pub use fork::{fork_seed, ForkPoint, ForkSeed};
 pub(crate) use items::line_change_counts;
 pub use items::{
-    AskItem, AskPlace, AskRow, ChatItem, CutShort, Md, MdId, NoticeLevel, PermItem, PlanItem,
-    Reply, SwitchKind, SwitchNote, Thought, ToolItem, TranscriptItemId, TurnAnswer, TurnEnding,
-    UserMsg, MAX_TERM_BYTES,
+    AskItem, AskPlace, AskRow, ChatItem, CutShort, LastSaid, Md, MdId, NoticeLevel, PermItem,
+    PlanItem, Reply, SwitchKind, SwitchNote, Thought, ToolItem, TranscriptItemId, TurnAnswer,
+    TurnEnding, UserMsg, MAX_TERM_BYTES,
 };
 pub(crate) use meta::summarize_title;
 pub use meta::{
