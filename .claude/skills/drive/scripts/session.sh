@@ -40,13 +40,13 @@ stop() { # stop pid-file $1: TERM, then KILL if it is still there
 }
 
 seed() {
-    [ -e "$root/home/config.toml" ] && return 0
-    mkdir -p "$root/home" "$root/ws" "$root/proj"
-    git -C "$root/proj" init -q -b main
-    printf '# demo\n' >"$root/proj/README.md"
-    git -C "$root/proj" add README.md
-    git -C "$root/proj" -c user.name=drive -c user.email=drive@localhost commit -qm init
-    cat >"$root/home/config.toml" <<TOML
+    if [ ! -e "$root/home/config.toml" ]; then
+        mkdir -p "$root/home" "$root/proj"
+        git -C "$root/proj" init -q -b main
+        printf '# demo\n' >"$root/proj/README.md"
+        git -C "$root/proj" add README.md
+        git -C "$root/proj" -c user.name=drive -c user.email=drive@localhost commit -qm init
+        cat >"$root/home/config.toml" <<TOML
 [[agents]]
 name = "Mock Work"
 command = "node"
@@ -57,21 +57,31 @@ name = "Mock UI"
 command = "node"
 args = ["$repo/crates/core/examples/mock_ui_agent.js"]
 TOML
-    printf 'recent_workspaces = ["%s"]\n' "$root/ws" >"$root/home/state.toml"
-    seed_workspace
+    fi
+    [ -e "$root/home/workspaces/drive" ] || seed_workspace
 }
 
 # The workspace as seeded: `proj` alone, so a restart drops the worktrees and
-# folders a run or a second launch added.
+# folders a run or a second launch added. With no workspace it can read, the
+# app opens the folder it starts in, which is the person's own repository.
 seed_workspace() {
-    cat >"$root/ws/onehand-workspace.toml" <<TOML
-name = "Drive"
-roots = ["$root/proj"]
-active_root = 0
-
-[checks]
-"$root/proj" = "true"
+    rm -rf "$root/home/projects" "$root/home/workspaces"
+    mkdir -p "$root/home/projects/d0000001" "$root/home/workspaces/drive"
+    cat >"$root/home/projects/d0000001/project.toml" <<TOML
+id = "d0000001"
+name = "proj"
+path = "$root/proj"
+check = "true"
 TOML
+    cat >"$root/home/workspaces/drive/onehand-workspace.toml" <<TOML
+name = "Drive"
+active = "id:d0000001"
+
+[[projects]]
+id = "d0000001"
+path = "$root/proj"
+TOML
+    printf 'workspaces = ["drive"]\n' >"$root/home/state.toml"
 }
 
 build_pointer() {
