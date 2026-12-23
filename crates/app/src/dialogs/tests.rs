@@ -372,8 +372,9 @@ pub(crate) fn on_a_worktree() -> onehand_core::workflow::Template {
     template
 }
 
-/// A git repository at `root`, one commit on `main`, to cut a worktree of.
-pub(crate) fn committed(root: &std::path::Path) {
+/// A git repository at `root`, one commit on `main`, to cut a worktree of:
+/// `main` is its project's base branch, since it has no remote to follow.
+pub(crate) fn committed(root: &std::path::Path, cx: &mut gpui::VisualTestContext) {
     use crate::shell::rig::git;
     git(root, &["init", "-q", "-b", "main"]);
     git(root, &["config", "user.email", "t@example.com"]);
@@ -381,6 +382,11 @@ pub(crate) fn committed(root: &std::path::Path) {
     std::fs::write(root.join("a.txt"), "x").unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "-qm", "one"]);
+    let base = onehand_core::base::Base {
+        remote: None,
+        branch: "main".into(),
+    };
+    cx.update(|_, cx| crate::projects::set_base(root, Some(base), cx));
 }
 
 /// Its *Start* starts a task naming the issue, with no origin since a
@@ -398,7 +404,7 @@ fn start_task_starts_a_task_naming_the_issue_with_no_origin(cx: &mut gpui::TestA
     };
     let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
     let (id, root, file) = project(72, &dir, None, window, &shell, cx);
-    committed(&root);
+    committed(&root, cx);
     let offered = on_a_worktree();
     cx.update(|window, cx| {
         crate::workflow::offer(vec![offered], cx);
@@ -453,7 +459,7 @@ fn start_task_ticked_starts_a_task_that_finishes_its_issue(cx: &mut gpui::TestAp
     };
     let (window, shell, cx) = shell(cx, dir.join("tasks"), vec![agent]);
     let (_, root, _) = project(76, &dir, None, window, &shell, cx);
-    committed(&root);
+    committed(&root, cx);
     cx.update(|window, cx| {
         crate::workflow::offer(vec![on_a_worktree()], cx);
         shell.update(cx, |shell, cx| {

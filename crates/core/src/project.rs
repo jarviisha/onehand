@@ -108,6 +108,10 @@ pub struct Worktree {
     /// The branch or commit it was cut from, when that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+    /// The commit `branch` started at, when onehand cut it: what is on the
+    /// branch and not under it is the work done there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<String>,
     pub made_by: MadeBy,
     /// Where this folder's sessions run while it is offloaded: each folder
     /// of a project is offloaded on its own.
@@ -157,6 +161,9 @@ pub struct Project {
     /// The folder new worktrees go in; none for beside the repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_parent: Option<PathBuf>,
+    /// The branch new work starts from; none for the remote's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<crate::base::Base>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktrees: Vec<Worktree>,
     /// What a session the person sends from the project's page answers of
@@ -201,6 +208,7 @@ impl Project {
             builds_on_removed: false,
             build_pin: None,
             worktree_parent: None,
+            base: None,
             worktrees: Vec::new(),
             permissions: crate::chat::Permissions::Manual,
         }

@@ -3,6 +3,7 @@
 //! where it works, the agent it runs and where it came from.
 
 use super::{Grant, IssueRef, Origin, Task};
+use crate::base::Point;
 use crate::config::AgentSpec;
 use crate::preflight::Finding;
 use crate::workflow::{Brief, Current, Offer, Place, Setup, Template};
@@ -77,6 +78,7 @@ impl Launch {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         };
         Ok(Self {
             template,
@@ -118,6 +120,7 @@ impl Launch {
             plan: starting.plan,
             mode: starting.mode,
             forge: None,
+            into: None,
         };
         Ok(Self {
             template: starting.template,
@@ -163,6 +166,7 @@ impl Launch {
             dir: cut.dir,
             branch: Some(cut.branch),
             forge: cut.forge,
+            into: cut.start.into,
             ..self.setup
         };
         self
@@ -191,15 +195,19 @@ pub struct Worktree {
     pub dir: PathBuf,
     pub branch: String,
     pub forge: Option<String>,
+    /// Where the branch starts.
+    pub start: Point,
 }
 
 /// A worktree of the repository `root` sits in, cut for a task titled
-/// `title`, its forge the first of `connectors` serving it. Blocking.
+/// `title` on a new branch at `start`, its forge the first of `connectors`
+/// serving it. Blocking.
 pub fn cut_blocking(
     root: &Path,
     title: &str,
     parent: Option<&Path>,
     connectors: &[&'static dyn crate::connector::Connector],
+    start: Point,
 ) -> Result<Worktree, String> {
     // Git checks out repositories, not folders: the worktree is of the
     // repository the project sits in, put beside it, and the run works in the
@@ -210,13 +218,18 @@ pub fn cut_blocking(
     // ponytail: only local branches count here; a `workflow/` branch whose
     // worktree is gone but whose pull request is on the forge is reused. Ask
     // the forge whether the branch has a pull request if that is seen.
-    let (branch, made) =
-        crate::git::worktree::cut_blocking(&top, &crate::workflow::branch_for(title), parent)?;
+    let wanted = crate::workflow::branch_for(title);
+    let (branch, made) = crate::git::worktree::cut_blocking(&top, &wanted, parent, &start.commit)?;
     let dir = crate::git::worktree::subtree_or(made, &top, root);
     let forge = crate::connector::serving(connectors, &top)
         .ok()
         .map(|at| connectors[at].name().to_string());
-    Ok(Worktree { dir, branch, forge })
+    Ok(Worktree {
+        dir,
+        branch,
+        forge,
+        start,
+    })
 }
 
 /// `setup`, on the agent it names or, naming none, on `first`: the one a
@@ -433,11 +446,17 @@ mod tests {
                 dir: "/w".into(),
                 branch: "workflow/go".into(),
                 forge: Some("github".into()),
+                start: Point {
+                    name: "origin/develop".into(),
+                    commit: "abc".into(),
+                    into: Some("develop".into()),
+                },
             })
             .task("1".into());
         assert_eq!(task.setup.dir, PathBuf::from("/w"));
         assert_eq!(task.setup.repo, PathBuf::from("/a"));
         assert_eq!(task.setup.branch.as_deref(), Some("workflow/go"));
+        assert_eq!(task.setup.into.as_deref(), Some("develop"));
         assert_eq!(task.setup.agent.as_deref(), Some("claude"));
     }
 

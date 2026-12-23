@@ -274,7 +274,7 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
 - Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
   suggesting the commands the folder offers and it does not route yet
   (`RoutedCommand::suggested`);
-  *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*, then the *Board*
+  *Base branch* (`docs/workflows.md`); *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*, then the *Board*
   box (`docs/board.md`).
 - *Worktrees*, of a project folder on this machine, offloaded or not (an offloaded one shows this
   alone): a row per recorded worktree, its *Builds:* picker where *Builds* shows (*Follow project*,

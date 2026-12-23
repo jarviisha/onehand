@@ -150,6 +150,7 @@ pub(super) fn split_worktree(dir: PathBuf, branch: String, from: Option<String>)
         branch,
         issue: None,
         from,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,

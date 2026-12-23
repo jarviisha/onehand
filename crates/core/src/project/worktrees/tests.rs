@@ -9,6 +9,7 @@ fn recorded(path: &str) -> Worktree {
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,

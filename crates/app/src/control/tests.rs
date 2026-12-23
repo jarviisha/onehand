@@ -218,7 +218,7 @@ fn a_tools_task_never_finishes_its_issue(cx: &mut TestAppContext) {
     let ws = onehand_core::workspace::Workspace::seeded(&seeded);
     let (window, shell, cx) = crate::shell::rig::shell_on(cx, dir.join("tasks"), vec![agent], ws);
     let (_, root, _) = project(77, &dir, None, window, &shell, cx);
-    committed(&root);
+    committed(&root, cx);
     let offered = on_a_worktree();
     let workflow = offered.id.clone();
     cx.update(|_, cx| crate::workflow::offer(vec![offered], cx));
@@ -349,6 +349,7 @@ fn a_projects_folders_share_one_issues_file(cx: &mut TestAppContext) {
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -407,6 +408,7 @@ fn open_session_on_a_worktree_folder_starts_there(cx: &mut TestAppContext) {
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -467,6 +469,7 @@ fn a_recorded_worktree_with_no_row_keeps_its_projects_issues(cx: &mut TestAppCon
         branch: "run".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Run,
         offload: None,
         build_pin: None,

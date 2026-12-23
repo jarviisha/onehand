@@ -914,6 +914,7 @@ fn worktree(path: &str) -> crate::project::Worktree {
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: None,

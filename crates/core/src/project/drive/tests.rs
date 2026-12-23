@@ -17,6 +17,7 @@ fn split(path: &str) -> Worktree {
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -401,6 +402,26 @@ fn a_flush_writes_what_waits_on_a_burst_at_once() {
     let w = write_of(fx);
     assert_eq!(w.project.check.as_deref(), Some("make"));
     assert!(d.flush().is_empty(), "nothing waits any more");
+}
+
+#[test]
+fn a_base_branch_is_set_and_put_back_when_its_write_fails() {
+    let (mut d, p) = drive();
+    let develop = crate::base::Base {
+        remote: Some("origin".into()),
+        branch: "develop".into(),
+    };
+    let w = write_of(d.set_base(&p.id, Some(develop.clone())));
+    assert_eq!(w.project.base.as_ref(), Some(&develop));
+    assert!(d.set_base(&p.id, Some(develop)).is_empty());
+    let file = toml::to_string(&w.project).unwrap();
+    assert_eq!(toml::from_str::<Project>(&file).unwrap(), w.project);
+    let _ = d.handle(Input::Written {
+        id: p.id.clone(),
+        pending: w.pending,
+        result: Err("disk full".into()),
+    });
+    assert_eq!(d.get(&p.id).unwrap().base, None);
 }
 
 #[test]

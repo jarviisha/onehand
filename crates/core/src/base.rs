@@ -1,0 +1,287 @@
+//! Where new work starts: the branch a new one is cut from, and the commit
+//! that branch stands at once it was fetched.
+//!
+//! **The base is chosen, never assumed**: what a person picked for this work,
+//! else the project's own base branch, else the default branch of `origin`.
+//! With none of them there is nowhere to start, and that is said; the
+//! checkout's own `HEAD`, which may stand on anybody's work, is a pick like
+//! any other and never what is left when the rest has failed.
+//!
+//! **What was fetched is what is cut.** The answer is a commit, so nothing
+//! that moves the branch meanwhile moves the work, and a fetch that failed
+//! offers the last copy as the commit it was when it was offered.
+
+use crate::connector::Connector;
+use crate::git::{branch, remote};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+/// Said where new work has no base branch to start from.
+pub const NO_BASE: &str = "No base branch: choose one in Settings ▸ Projects";
+
+/// The remote a pull request goes to, and whose default branch is the base
+/// nobody chose.
+const ORIGIN: &str = "origin";
+
+/// A branch new work starts from.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Base {
+    /// The remote it is a branch of; none for a branch of the repository's
+    /// own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<String>,
+    pub branch: String,
+}
+
+impl Base {
+    fn origin(branch: String) -> Self {
+        Self {
+            remote: Some(ORIGIN.to_string()),
+            branch,
+        }
+    }
+}
+
+impl std::fmt::Display for Base {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.remote {
+            Some(remote) => write!(f, "{remote}/{}", self.branch),
+            None => f.write_str(&self.branch),
+        }
+    }
+}
+
+/// What new work is asked to start from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum StartFrom {
+    /// The default branch of `origin`, which nobody had to choose.
+    #[default]
+    Default,
+    /// This branch: a person's pick, or the project's own base.
+    Branch(Base),
+    /// What the checkout stands on, as a person picked.
+    Current,
+    /// The copy a failed fetch offered, as a person picked.
+    Kept(Kept),
+}
+
+/// The last copy of a base there is here, offered when it cannot be fetched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Kept {
+    point: Point,
+    /// The commit as a person reads it: its short name and its age.
+    pub said: String,
+}
+
+impl Kept {
+    /// The branch it is a copy of, as a person names it.
+    pub fn name(&self) -> &str {
+        &self.point.name
+    }
+}
+
+/// Where new work starts: settled, fetched and named as a commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Point {
+    /// The branch it is, as a person names it, or the commit for a detached
+    /// checkout.
+    pub name: String,
+    pub commit: String,
+    /// The branch of `origin` somebody chose, which its pull request goes
+    /// back into. None for the default, which the forge knows itself and, on
+    /// a fork, better: it is then the default of the repository forked.
+    pub into: Option<String>,
+}
+
+/// Why there is nowhere to start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// Nobody chose a base, and `origin` is not there to have one.
+    NoBase,
+    /// The branch `name` could not be fetched, for `why`; the last copy of it
+    /// here, when there is one, is a person's to take.
+    NotFetched {
+        name: String,
+        why: String,
+        kept: Option<Box<Kept>>,
+    },
+    /// It was called off.
+    CalledOff,
+    Other(String),
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoBase => f.write_str(NO_BASE),
+            Self::NotFetched { name, why, .. } => write!(f, "{name} could not be fetched: {why}"),
+            Self::CalledOff => f.write_str("It was called off"),
+            Self::Other(why) => f.write_str(why),
+        }
+    }
+}
+
+/// Where work asked to start `from` starts, in the repository `root` sits in,
+/// its base fetched first, by the first of `connectors` serving it when it is
+/// a branch of `origin`. Blocking, on the network, until `cancel` is set.
+pub fn settle_blocking(
+    root: &Path,
+    from: &StartFrom,
+    connectors: &[&'static dyn Connector],
+    cancel: &AtomicBool,
+) -> Result<Point, Refusal> {
+    let refused = |why: String| match cancel.load(Ordering::SeqCst) {
+        true => Refusal::CalledOff,
+        false => Refusal::Other(why),
+    };
+    let base = match from {
+        StartFrom::Kept(kept) => return Ok(kept.point.clone()),
+        StartFrom::Current => {
+            let (commit, _, _) = branch::commit_blocking(root, "HEAD")
+                .map_err(|_| refused("There is no commit here to start from".to_string()))?;
+            let name = branch::current_branch_blocking(root).unwrap_or_else(|_| commit.clone());
+            return Ok(Point {
+                name,
+                commit,
+                into: None,
+            });
+        }
+        StartFrom::Branch(base) => base.clone(),
+        StartFrom::Default => remote::default_branch_blocking(root, cancel)
+            // The forge has its own way in, as it has for the fetch.
+            .or_else(|why| match forge_for(ORIGIN, root, connectors) {
+                Some(forge) if !cancel.load(Ordering::SeqCst) => forge
+                    .default_branch_blocking(root)
+                    .map(Some)
+                    .map_err(|_| why),
+                Some(_) | None => Err(why),
+            })
+            .map_err(|why| {
+                refused(format!(
+                    "The default branch of origin could not be read: {why}"
+                ))
+            })?
+            .map(Base::origin)
+            .ok_or(Refusal::NoBase)?,
+    };
+    let point = |commit: String| Point {
+        name: base.to_string(),
+        commit,
+        into: match (from, base.remote.as_deref()) {
+            (StartFrom::Branch(_), Some(ORIGIN)) => Some(base.branch.clone()),
+            (_, _) => None,
+        },
+    };
+    let Some(of) = &base.remote else {
+        let (commit, _, _) = branch::commit_blocking(root, &format!("refs/heads/{}", base.branch))
+            .map_err(|_| refused(format!("There is no branch {base} here")))?;
+        return Ok(point(commit));
+    };
+    let fetched = match forge_for(of, root, connectors) {
+        Some(forge) => forge.fetch_blocking(root, &base.branch, cancel),
+        None => remote::fetch_blocking(root, of, &base.branch, cancel),
+    };
+    let here = branch::commit_blocking(root, &format!("refs/remotes/{of}/{}", base.branch));
+    match fetched {
+        Ok(()) => {
+            let (commit, _, _) = here.map_err(refused)?;
+            Ok(point(commit))
+        }
+        Err(_) if cancel.load(Ordering::SeqCst) => Err(Refusal::CalledOff),
+        Err(why) => Err(Refusal::NotFetched {
+            // Work on a branch `origin` no longer has could go back nowhere.
+            kept: (here.ok().filter(|_| !remote::is_gone(&why))).map(|(commit, short, made)| {
+                let age = crate::rel_time(crate::Now::read().secs, made);
+                Box::new(Kept {
+                    point: point(commit),
+                    said: format!("{short}, {age}"),
+                })
+            }),
+            name: base.to_string(),
+            why,
+        }),
+    }
+}
+
+/// The forge a branch of the remote `of` is fetched by: the one serving the
+/// project, which knows another way in than git's own, for `origin` alone.
+fn forge_for(
+    of: &str,
+    root: &Path,
+    connectors: &[&'static dyn Connector],
+) -> Option<&'static dyn Connector> {
+    let at = (of == ORIGIN).then(|| crate::connector::serving(connectors, root).ok())??;
+    Some(connectors[at])
+}
+
+/// What new work of a project may start from, as the repository keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Choices {
+    /// The default branch of `origin`, as last known here.
+    pub default: Option<Base>,
+    /// The branch the checkout stands on; none when detached.
+    pub current: Option<String>,
+    /// The branches of its remotes, or its own with no remote, latest first.
+    pub branches: Vec<Base>,
+    /// It has an `origin`, whose default branch can be asked for.
+    pub origin: bool,
+}
+
+impl Choices {
+    /// Before the repository was read, when nothing says its remote is
+    /// missing.
+    pub fn unread() -> Self {
+        Self {
+            origin: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether work nobody chose a base for has nowhere to start.
+    pub fn lacks_default(&self) -> bool {
+        self.default.is_none() && !self.origin
+    }
+}
+
+/// What the repository `root` sits in offers to start from, asking no remote;
+/// nothing where git gives no answer. Blocking.
+pub fn choices_blocking(root: &Path) -> Choices {
+    Choices {
+        default: remote::kept_default_blocking(root).map(Base::origin),
+        current: branch::current_branch_blocking(root).ok(),
+        branches: branch::branches_blocking(root)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(remote, branch)| Base { remote, branch })
+            .collect(),
+        // Not read is not known to be missing.
+        origin: !matches!(remote::origin_url_blocking(root), Ok(None)),
+    }
+}
+
+/// A settling under way, called off when this is let go: when the person
+/// cancels, or what asked for it goes with its window.
+#[derive(Debug, Default)]
+pub struct UnderWay(Arc<AtomicBool>);
+
+impl UnderWay {
+    /// The flag [`settle_blocking`] stops at.
+    pub fn flag(&self) -> Arc<AtomicBool> {
+        self.0.clone()
+    }
+
+    /// Whether `flag` is this one's.
+    pub fn is(&self, flag: &Arc<AtomicBool>) -> bool {
+        Arc::ptr_eq(&self.0, flag)
+    }
+}
+
+impl Drop for UnderWay {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests;

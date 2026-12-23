@@ -254,6 +254,7 @@ fn project_with_worktree(
         branch: "x".into(),
         issue: None,
         from: None,
+        start: None,
         made_by: onehand_core::project::MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -389,10 +390,17 @@ fn a_runs_cut_is_recorded_for_its_own_projects_issue(cx: &mut gpui::TestAppConte
             dir: dir.join(at),
             branch: at.into(),
             forge: None,
+            start: onehand_core::base::Point {
+                name: "origin/main".into(),
+                commit: "abc".into(),
+                into: Some("main".into()),
+            },
         };
         let now = cx.update(|_, cx| crate::projects::record_cut(&home, &cut, issue.as_ref(), cx));
         let now = now.unwrap().worktrees.pop().unwrap();
         assert_eq!((now.branch.as_str(), now.issue), (at, kept));
+        assert_eq!(now.from.as_deref(), Some("origin/main"));
+        assert_eq!(now.start.as_deref(), Some("abc"));
     }
     let _ = std::fs::remove_dir_all(dir);
 }
