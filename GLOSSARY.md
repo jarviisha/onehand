@@ -26,7 +26,7 @@ the project whose folder it holds.
 _Avoid_: clone, copy
 
 **Base branch**:
-The branch a run's new branch starts from: `origin`'s default unless one is chosen.
+The branch a new branch starts from: `origin`'s default unless one is chosen.
 
 **Session**:
 One conversation with one agent on one project, carried over the Agent Client Protocol. A run

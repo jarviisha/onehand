@@ -54,6 +54,12 @@ fn on_page(
     let at = root.clone();
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
     cx.run_until_parked();
+    // It has no remote to follow the default branch of.
+    let main = onehand_core::base::Base {
+        remote: None,
+        branch: "main".into(),
+    };
+    cx.update(|_, cx| crate::projects::set_base(&root, Some(main), cx));
     let (at, on) = (root.clone(), issue(&file));
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.work_on_issue(&at, on, window, cx)));
     cx.run_until_parked();
@@ -124,7 +130,7 @@ fn an_issue_from_a_worktree_starts_in_it(cx: &mut TestAppContext) {
     );
     let at = std::fs::canonicalize(at).unwrap();
     let (split, on) = (at.clone(), issue(&file));
-    let made = crate::shell::drafts::split_worktree(split.clone(), "w".into(), None);
+    let made = crate::shell::rig::split(split.clone(), "w");
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
             shell
@@ -402,12 +408,20 @@ fn an_agent_failing_at_once_gives_the_issue_back(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Run what waits, a task at a time, until `root`'s page says `words`.
-fn until_said(shell: &Entity<Shell>, root: &Path, words: &str, cx: &mut VisualTestContext) {
+/// Run what waits, a task at a time, until `root`'s page says `words`, its
+/// base being settled or, `settled`, no more.
+fn until_said(
+    shell: &Entity<Shell>,
+    root: &Path,
+    words: &str,
+    settled: bool,
+    cx: &mut VisualTestContext,
+) {
     for _ in 0..100_000 {
         let said = cx.update(|_, cx| {
-            let pane = shell.read(cx).chat.clone();
-            pane.read(cx).page_says(root)
+            let shell = shell.read(cx);
+            (shell.page_fetches.contains_key(root) != settled)
+                .then(|| shell.chat.read(cx).page_says(root))?
         });
         if said.is_some_and(|said| said.starts_with(words)) {
             return;
@@ -421,26 +435,32 @@ fn until_said(shell: &Entity<Shell>, root: &Path, words: &str, cx: &mut VisualTe
 
 #[gpui::test]
 fn a_window_closed_while_the_worktree_is_cut_gives_it_back(cx: &mut TestAppContext) {
-    let (shell, root, file, dir, cx) = on_page(918_035, None, cx);
-    send(&shell, "", Some(StartIn::NewWorktree), cx);
-    until_said(&shell, &root, "Making worktree", cx);
-    assert!(starting(&file).is_some());
-    cx.update(|window, _| window.remove_window());
-    drop(shell);
-    cx.cx.update(|_| {});
-    until(cx, |_| holder(&file).is_none());
-    let _ = std::fs::remove_dir_all(dir);
+    for (mint, settled) in [(918_035, true), (918_038, false)] {
+        let (shell, root, file, dir, cx) = on_page(mint, None, cx);
+        send(&shell, "", Some(StartIn::NewWorktree), cx);
+        until_said(&shell, &root, "Making worktree", settled, cx);
+        assert!(starting(&file).is_some());
+        cx.update(|window, _| window.remove_window());
+        drop(shell);
+        cx.cx.update(|_| {});
+        until(cx, |_| holder(&file).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// The project removed while its send is under way: no session, nothing held,
 /// and the project stays out.
 #[gpui::test]
 fn a_project_removed_while_it_sends_gives_the_issue_back(cx: &mut TestAppContext) {
-    for (mint, words) in [(918_036, "Taking"), (918_037, "Making worktree")] {
+    for (mint, words, settled) in [
+        (918_036, "Taking", true),
+        (918_037, "Making worktree", true),
+        (918_039, "Making worktree", false),
+    ] {
         let (shell, root, file, dir, cx) = on_page(mint, None, cx);
         let before = issue(&file).notes().len();
         send(&shell, "", Some(StartIn::NewWorktree), cx);
-        until_said(&shell, &root, words, cx);
+        until_said(&shell, &root, words, settled, cx);
         let folder = root.clone();
         cx.update(|window, cx| {
             shell.update(cx, |shell, cx| {
@@ -456,9 +476,13 @@ fn a_project_removed_while_it_sends_gives_the_issue_back(cx: &mut TestAppContext
         assert!(!cx.update(|_, cx| shell.read(cx).holds_root(&root)));
         // The worktree that stands is known for the issue it was cut for.
         if words == "Making worktree" {
+            let made: &[_] = match settled {
+                true => &[("issue/ship-it", Some(4))],
+                false => &[],
+            };
             let kept = cx.update(|_, cx| crate::projects::of(&root, cx).unwrap().worktrees);
             let cut: Vec<_> = kept.iter().map(|w| (w.branch.as_str(), w.issue)).collect();
-            assert_eq!(cut, [("issue/ship-it", Some(4))]);
+            assert_eq!(cut, made);
         }
         let _ = std::fs::remove_dir_all(dir);
     }

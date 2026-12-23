@@ -107,6 +107,13 @@ minor bump may break any of them.
   a board, a schedule or a tool says why. A project with no `origin` runs no workflow on a branch until
   its *Base branch* is set, or *From* picks one for that run.
 - *Cancel* in the launcher stops a fetch under way and keeps what was written.
+- A new worktree, from a project's page or the *New worktree* dialog, starts from the project's base
+  branch too, fetched first, and no longer from whatever branch the project folder stands on. *From*
+  beside the branch name picks another, the current branch included. While it fetches, *Cancel* calls
+  it off; a base that cannot be fetched is said, with *Start from the last copy*. A project with no
+  `origin` asks for a pick, or for its *Base branch*.
+- A branch name that exists already is refused in both, with *Open it as it stands*, rather than
+  checked out without a word.
 - A board's workflow column hands its run what the task's run before it last answered, as the
   prompt variable `{handover}`, empty on a first run. A board task's detail labels each run by the
   column it ran in (*Run 2 · Ship*), and a held task between runs reads *on the board at

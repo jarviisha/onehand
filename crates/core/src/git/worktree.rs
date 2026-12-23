@@ -98,31 +98,15 @@ pub(crate) fn subtree_in(made: &Path, top: &Path, root: &Path) -> PathBuf {
     }
 }
 
-/// Create a worktree of `root` at `dir`, on `branch`. Returns the directory
-/// git actually made, canonicalized so it compares equal to a root added any
-/// other way.
+/// Check the branch `branch`, there already, out as a worktree of `root` at
+/// `dir`: the directory git made, canonical so it compares equal to a root
+/// added any other way. Blocking.
 ///
-/// An existing branch is **checked out**; a name nothing answers to is
-/// **created** off the current HEAD. One entry point for both, because the
-/// distinction is not one the person naming a branch should have to make first
-/// — and getting it wrong is not a no-op either way round: `-b` on a name that
-/// exists fails, and omitting it on a name that does not asks git to check out
-/// a commit-ish that isn't there.
-///
-/// Blocking. Every failure git can have here is a sentence worth showing —
-/// the branch is checked out in another worktree, the directory is not empty,
-/// the root is not a repository — so its own words are passed through rather
-/// than folded into one message of ours.
-pub fn add_blocking(root: &Path, branch: &str, dir: &Path) -> Result<PathBuf, String> {
-    if branch_exists_blocking(root, branch)? {
-        worktree_add(root, dir, &[dir.as_os_str(), branch.as_ref()])
-    } else {
-        worktree_add(
-            root,
-            dir,
-            &["-b".as_ref(), branch.as_ref(), dir.as_os_str()],
-        )
-    }
+/// Every failure git can have here is a sentence worth showing (the branch is
+/// checked out in another worktree, the directory is not empty), so its own
+/// words are passed through.
+pub(crate) fn check_out_blocking(root: &Path, branch: &str, dir: &Path) -> Result<PathBuf, String> {
+    worktree_add(root, dir, &[dir.as_os_str(), branch.as_ref()])
 }
 
 /// Cut a worktree for a run under `top`: on `wanted`, or the first name after
@@ -155,7 +139,7 @@ pub(crate) fn cut_blocking(
 
 /// Where a worktree of `top` on `branch` goes: in `parent`, the project's
 /// worktree folder, else beside the repository.
-fn dir_for(parent: Option<&Path>, top: &Path, branch: &str) -> PathBuf {
+pub(crate) fn dir_for(parent: Option<&Path>, top: &Path, branch: &str) -> PathBuf {
     match parent {
         Some(parent) => worktree_dir_in(parent, top, branch),
         None => worktree_dir(top, branch),
@@ -165,7 +149,7 @@ fn dir_for(parent: Option<&Path>, top: &Path, branch: &str) -> PathBuf {
 /// The folder of `made` that `root` is of `top`, when the branch checked out
 /// has that folder; else `made` itself. A root pointing at nothing is worse
 /// than a wider one.
-pub fn subtree_or(made: PathBuf, top: &Path, root: &Path) -> PathBuf {
+pub(crate) fn subtree_or(made: PathBuf, top: &Path, root: &Path) -> PathBuf {
     let subtree = subtree_in(&made, top, root);
     if subtree.is_dir() {
         subtree
@@ -190,10 +174,10 @@ fn worktree_add(root: &Path, dir: &Path, args: &[&std::ffi::OsStr]) -> Result<Pa
 
 /// Create a worktree of `root` at `dir` on a **new** branch cut from `start`.
 ///
-/// The other half of [`add_blocking`], for a caller that knows what the branch
-/// must start from rather than inheriting whatever the checkout has at HEAD,
-/// whose pull request would otherwise carry every commit of the branch the
-/// user happened to be on. Always `-b`: a name that already
+/// The caller says what the branch starts from rather than inheriting
+/// whatever the checkout has at HEAD, whose pull request would otherwise
+/// carry every commit of the branch the user happened to be on. Always `-b`:
+/// a name that already
 /// exists is git's refusal, since reusing it would start from someone else's
 /// work. `start` is a commit rather than a remote's branch by name, which
 /// git would have the new branch track.
@@ -445,19 +429,19 @@ mod tests {
         // Somewhere that is no repository at all has no top to answer with.
         assert_eq!(repo_top_blocking(Path::new("/")), None);
 
-        // A name nothing answers to is created off HEAD.
-        let made = add_blocking(&repo, "feat/x", &worktree_dir(&repo, "feat/x")).unwrap();
+        let made =
+            branch_off_blocking(&repo, "feat/x", &worktree_dir(&repo, "feat/x"), "HEAD").unwrap();
         assert!(made.join("a.txt").exists());
         assert!(branch_exists_blocking(&repo, "feat/x").unwrap());
 
         // A branch that already exists is checked out rather than re-created.
         git(&repo, &["branch", "spare"]);
-        let spare = add_blocking(&repo, "spare", &worktree_dir(&repo, "spare")).unwrap();
+        let spare = check_out_blocking(&repo, "spare", &worktree_dir(&repo, "spare")).unwrap();
         assert!(spare.join("a.txt").exists());
 
         // And a branch already checked out somewhere is git's refusal to pass
         // on, not a panic or a silent success.
-        let again = add_blocking(&repo, "spare", &repo.parent().unwrap().join("dupe"));
+        let again = check_out_blocking(&repo, "spare", &repo.parent().unwrap().join("dupe"));
         assert!(again.is_err(), "a checked-out branch cannot be split twice");
 
         // Branching off a named start ignores what the checkout has at HEAD:

@@ -29,7 +29,8 @@ fn an_agent_up_shows_its_session_where_the_person_stands() {
         starts.started(&p("/a"), 7, "Claude"),
         [Effect::Busy {
             root: p("/a"),
-            said: Some("Starting Claude…".into())
+            said: Some("Starting Claude…".into()),
+            stops: false,
         }]
     );
     assert!(starts.link(7, Link::Connecting, None, true).is_empty());
@@ -38,7 +39,8 @@ fn an_agent_up_shows_its_session_where_the_person_stands() {
         [
             Effect::Busy {
                 root: p("/a"),
-                said: None
+                said: None,
+                stops: false,
             },
             Effect::Sent { root: p("/a") },
             Effect::Show { uid: 7 }
@@ -71,7 +73,8 @@ fn an_agent_never_up_leaves_no_session_and_says_why() {
             Effect::Close { uid: 7 },
             Effect::Failed {
                 root: p("/a"),
-                why: "not found".into()
+                why: "not found".into(),
+                way: None,
             }
         ]
     );
@@ -92,7 +95,8 @@ fn a_session_closed_while_it_waits_frees_its_page() {
         starts.closed(7),
         [Effect::Busy {
             root: p("/a"),
-            said: None
+            said: None,
+            stops: false,
         }]
     );
     assert!(!starts.waits_on(7));
@@ -104,6 +108,7 @@ fn failed(why: &str) -> Effect {
     Effect::Failed {
         root: p("/a"),
         why: why.into(),
+        way: None,
     }
 }
 
@@ -138,7 +143,8 @@ fn a_send_refused_its_issue_gives_nothing_back() {
         starts.taking(&p("/a"), "#42"),
         [Effect::Busy {
             root: p("/a"),
-            said: Some("Taking #42…".into())
+            said: Some("Taking #42…".into()),
+            stops: false,
         }]
     );
     assert_eq!(starts.gave_up(&p("/a"), "held".into()), [failed("held")]);
@@ -212,4 +218,55 @@ fn a_failed_send_says_the_board_may_start_its_issue() {
     assert_eq!(fx, [Effect::Close { uid: 7 }, given_back(), both]);
     let fx = taken(false).gave_up(&p("/a"), "It broke".into());
     assert_eq!(fx, [given_back(), failed("It broke")]);
+}
+
+#[test]
+fn a_fetch_is_the_one_wait_that_can_be_called_off() {
+    let starts = PageStarts::default();
+    let stops = |fx: Vec<Effect>| matches!(fx[..], [Effect::Busy { stops: true, .. }]);
+    assert!(stops(starts.fetching(&p("/a"), "origin/main")));
+    assert!(!stops(starts.cutting(&p("/a"), "feat/x")));
+    assert!(!stops(starts.taking(&p("/a"), "#4")));
+}
+
+/// Called off, the page says nothing went wrong and takes words again; an
+/// issue its board may start next is said all the same.
+#[test]
+fn a_send_called_off_gives_its_issue_back_and_leaves_the_page() {
+    let called_off = |taken: Option<bool>| {
+        let mut starts = PageStarts::default();
+        starts.take(&p("/a"), Some(&p("/a")));
+        if let Some(on_board) = taken {
+            starts.issue_taken(&p("/a"), on_board);
+        }
+        let fx = starts.unsettled(&p("/a"), Unsettled::CalledOff);
+        assert!(starts.take(&p("/a"), Some(&p("/a"))), "sends again");
+        fx
+    };
+    assert_eq!(called_off(None), [done(p("/a"))]);
+    assert_eq!(called_off(Some(false)), [given_back(), done(p("/a"))]);
+    assert_eq!(
+        called_off(Some(true)),
+        [
+            given_back(),
+            failed("Called off. The board may start it next")
+        ]
+    );
+}
+
+#[test]
+fn a_refusal_carries_its_way_on_to_the_page() {
+    let mut starts = PageStarts::default();
+    starts.take(&p("/a"), Some(&p("/a")));
+    let way = Some(WayOn::AsItStands("feat/x".into()));
+    let refused = Unsettled::Refused {
+        why: "feat/x exists already".into(),
+        way: way.clone(),
+    };
+    let said = Effect::Failed {
+        root: p("/a"),
+        why: "feat/x exists already".into(),
+        way,
+    };
+    assert_eq!(starts.unsettled(&p("/a"), refused), [said]);
 }

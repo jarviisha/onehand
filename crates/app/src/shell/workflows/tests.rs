@@ -44,17 +44,7 @@ impl<'a> Up<'a> {
     fn new(case: &str, seed: u64, origin: bool, cx: &'a mut TestAppContext) -> Self {
         let dir = rig::folder(case);
         let (handle, shell, cx) = rig::shell(cx, dir.join("tasks"), vec![rig::nowhere()]);
-        let (main, _) = rig::repo_with_worktree(&dir);
-        if origin {
-            let at = dir.join("origin.git");
-            let at = at.to_str().unwrap();
-            rig::git(&main, &["init", "-q", "--bare", "-b", "main", at]);
-            rig::git(&main, &["remote", "add", "origin", at]);
-            rig::git(&main, &["push", "-q", "origin", "main"]);
-            rig::git(&main, &["remote", "set-head", "origin", "main"]);
-        }
-        rig::git(&main, &["checkout", "-q", "-b", "feat/x"]);
-        rig::git(&main, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+        let main = rig::repo_on_a_branch(&dir, origin);
         let mut project = Project::new(ProjectId::mint(seed), None, main.clone());
         project.check = Some("true".into());
         let id = project.id.clone();
@@ -258,7 +248,7 @@ fn a_branch_name_longer_than_the_launcher_stays_inside_it(cx: &mut TestAppContex
         for width in [px(560.), px(1400.)] {
             strain::width(up.cx, width);
             let picker = strain::bounds(up.cx, "base-picker");
-            let field = strain::bounds(up.cx, "workflow-from");
+            let field = strain::bounds(up.cx, "base-field");
             strain::assert_inside(picker, field, "the picker in its field");
             assert!(field.right() <= width, "the field in the window");
         }

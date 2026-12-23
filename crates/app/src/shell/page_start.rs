@@ -9,8 +9,9 @@ use super::sessions::agent_index;
 use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, SharedString, Window};
+use onehand_core::base::UnderWay;
 use onehand_core::chat::drive::Origin;
-use onehand_core::git::{branch, repo, worktree};
+use onehand_core::project::split::{self, Unsettled, Wanted};
 use onehand_core::workspace::page_starts::Effect as PageEffect;
 use std::path::PathBuf;
 
@@ -29,6 +30,8 @@ struct Ask {
     owed: Option<Owed>,
     /// The title of the conversation it continues, once handed over.
     continued: Option<String>,
+    /// The branch fetched before its worktree is cut, as a person names it.
+    fetches: Option<String>,
     /// Whether the page's project is a host's row.
     on_host: bool,
 }
@@ -70,6 +73,7 @@ impl Shell {
             agent,
             start,
             branch,
+            fetches,
             picks,
             staged,
             permissions,
@@ -105,6 +109,7 @@ impl Shell {
             continuing,
             owed: None,
             continued: None,
+            fetches,
             on_host,
         };
         // A host's row offers its own folder alone.
@@ -127,7 +132,7 @@ impl Shell {
         root: PathBuf,
         on: FromIssue,
         start: StartIn,
-        branch: Option<String>,
+        branch: Option<(String, Wanted)>,
         mut ask: Ask,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -175,7 +180,7 @@ impl Shell {
         &mut self,
         root: PathBuf,
         start: StartIn,
-        branch: Option<String>,
+        branch: Option<(String, Wanted)>,
         ask: Ask,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -189,58 +194,107 @@ impl Shell {
             }
             StartIn::Folder(folder) => self.start_unshown(root, folder, ask, window, cx),
             StartIn::NewWorktree => {
-                let branch = branch.unwrap_or_default();
+                let Some(branch) = branch else {
+                    debug_assert!(false, "a worktree on no branch");
+                    return self.give_up(&root, "Name the branch first".into(), window, cx);
+                };
                 self.cut_for_page(root, branch, ask, window, cx);
             }
         }
     }
 
-    /// Cut the worktree the page asked for, then start its session there.
+    /// Cut the worktree the page asked for, its base fetched first where it
+    /// is on a new branch, then start its session there.
     fn cut_for_page(
         &mut self,
         root: PathBuf,
-        branch: String,
+        (branch, wanted): (String, Wanted),
         ask: Ask,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Err(why) = branch::validate_branch(&branch) {
-            let fx = self.page_starts.gave_up(&root, why.to_string());
-            self.carry_page(fx, window, cx);
-            return;
-        }
         let parent = crate::projects::worktree_parent(&root, cx);
-        let fx = self.page_starts.cutting(&root, &branch);
+        let new = match wanted {
+            Wanted::Standing => None,
+            Wanted::New(from) => {
+                let going = UnderWay::default();
+                let flag = going.flag();
+                self.page_fetches.insert(root.clone(), going);
+                Some((from, flag))
+            }
+        };
+        let fx = match &ask.fetches {
+            Some(name) if new.is_some() => self.page_starts.fetching(&root, name),
+            Some(_) | None => self.page_starts.cutting(&root, &branch),
+        };
         self.carry_page(fx, window, cx);
         let owed = ask.owed.clone();
         cx.spawn_in(window, async move |shell, cx| {
-            let made = {
-                let (root, branch) = (root.clone(), branch.clone());
-                cx.background_executor()
-                    .spawn(async move {
-                        let top = repo::repo_top_blocking(&root);
-                        let repo = top.as_deref().unwrap_or(&root);
-                        let dir = match parent.as_deref() {
-                            Some(parent) => worktree::worktree_dir_in(parent, repo, &branch),
-                            None => worktree::worktree_dir(repo, &branch),
+            // The window went meanwhile: no session will hold the issue.
+            let window_gone = |cx: &mut gpui::AsyncWindowContext| {
+                if let Some(owed) = &owed {
+                    gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
+                }
+            };
+            let start = match new {
+                None => None,
+                Some((from, flag)) => {
+                    let settled = {
+                        let (root, branch, parent) = (root.clone(), branch.clone(), parent.clone());
+                        let flag = flag.clone();
+                        cx.background_executor()
+                            .spawn(async move {
+                                let forges = crate::features::connectors();
+                                let parent = parent.as_deref();
+                                split::settle_blocking(&root, &branch, &from, parent, forges, &flag)
+                            })
+                            .await
+                    };
+                    let start = shell.update_in(cx, |shell: &mut Self, window, cx| {
+                        // Called off as the answer came in, it is called off.
+                        let settled = match shell.page_fetches.remove(&root) {
+                            Some(_) => settled,
+                            None => Err(Unsettled::CalledOff),
                         };
-                        super::drafts::make_worktree_blocking(
-                            &root,
-                            &branch,
-                            &dir,
-                            top.as_deref(),
-                            parent.as_deref(),
-                        )
-                    })
+                        match settled {
+                            Ok(_) if !shell.holds_root(&root) => {
+                                shell.give_up(&root, PROJECT_GONE.into(), window, cx)
+                            }
+                            Ok(start) => {
+                                let fx = shell.page_starts.cutting(&root, &branch);
+                                shell.carry_page(fx, window, cx);
+                                return Some(start);
+                            }
+                            Err(why) => {
+                                let fx = shell.page_starts.unsettled(&root, why);
+                                shell.carry_page(fx, window, cx);
+                            }
+                        }
+                        None
+                    });
+                    match start {
+                        Ok(Some(start)) => Some(start),
+                        Ok(None) => return,
+                        Err(_) => return window_gone(cx),
+                    }
+                }
+            };
+            let made = {
+                let root = root.clone();
+                cx.background_executor()
+                    .spawn(
+                        async move { split::cut_blocking(&root, branch, parent.as_deref(), start) },
+                    )
                     .await
             };
             let given = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
-                Ok((dir, from)) => {
+                Ok(made) => {
+                    let dir = made.path.clone();
                     shell.page_starts.cut(&root, &dir);
                     // Its page's issue is of the same project.
                     let made = onehand_core::project::Worktree {
                         issue: ask.owed.as_ref().map(|owed| owed.number()),
-                        ..super::drafts::split_worktree(dir.clone(), branch, from)
+                        ..made
                     };
                     if !shell.holds_root(&root) {
                         // The worktree stands, so its project keeps it, but
@@ -263,10 +317,8 @@ impl Shell {
                 }
                 Err(why) => shell.give_up(&root, why, window, cx),
             });
-            // The window went while it was cut: no session will hold the
-            // issue.
-            if let Some(owed) = owed.filter(|_| given.is_err()) {
-                gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
+            if given.is_err() {
+                window_gone(cx);
             }
         })
         .detach();
@@ -442,12 +494,12 @@ impl Shell {
     fn carry_page(&mut self, fx: Vec<PageEffect>, window: &mut Window, cx: &mut Context<Self>) {
         for effect in fx {
             match effect {
-                PageEffect::Busy { root, said } => self
+                PageEffect::Busy { root, said, stops } => self
                     .chat
-                    .update(cx, |pane, cx| pane.page_busy(&root, said, cx)),
-                PageEffect::Failed { root, why } => self
+                    .update(cx, |pane, cx| pane.page_busy(&root, said, stops, cx)),
+                PageEffect::Failed { root, why, way } => self
                     .chat
-                    .update(cx, |pane, cx| pane.page_failed(&root, why, cx)),
+                    .update(cx, |pane, cx| pane.page_failed(&root, why, way, cx)),
                 PageEffect::Sent { root } => {
                     self.page_owed.remove(&root);
                     self.chat

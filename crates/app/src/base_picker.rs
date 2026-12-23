@@ -1,5 +1,5 @@
-//! The picker of the branch new work starts from, as the launcher and
-//! Settings draw it.
+//! The picker of the branch new work starts from, as the forms, a project's
+//! page and Settings draw it.
 //!
 //! What is offered comes from the repository alone, so opening the menu waits
 //! on no remote; the branch picked is fetched when the work starts.
@@ -42,6 +42,28 @@ pub(crate) fn name(from: &StartFrom, choices: &Choices) -> String {
     }
 }
 
+/// The same as a chip of a page's strip says it, which stands under no title:
+/// the branch by name, one nobody chose included.
+fn chip_name(from: &StartFrom, choices: &Choices) -> String {
+    let named = match from {
+        StartFrom::Default if choices.lacks_default() => return CHOOSE.to_string(),
+        StartFrom::Default => (choices.default.as_ref())
+            .map_or_else(|| "the remote's default".to_string(), ToString::to_string),
+        StartFrom::Current => (choices.current.clone()).unwrap_or_else(|| "this commit".into()),
+        StartFrom::Branch(_) | StartFrom::Kept(_) => name(from, choices),
+    };
+    format!("From {named}")
+}
+
+/// Where a picker stands, which decides how it is drawn.
+#[derive(Clone, Copy)]
+pub(crate) enum Stands {
+    /// Under its title in a form, at the size of the form's fields.
+    InForm(onehand_ui::ControlSize),
+    /// Beside the chips of a page's strip, as they are drawn.
+    InStrip,
+}
+
 /// The menu's rows, and how many branches it leaves out: what stands for
 /// nobody's choice first (`rule`), the checkout's own where `current` offers
 /// it, then the branches, `picked` among them wherever it comes.
@@ -79,6 +101,7 @@ fn rows(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn base_picker(
     id: impl Into<ElementId>,
+    stands: Stands,
     choices: &Choices,
     rule: &StartFrom,
     picked: &StartFrom,
@@ -88,19 +111,23 @@ pub(crate) fn base_picker(
     then: impl Fn(&StartFrom, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let id = id.into();
-    let set = !(*picked == StartFrom::Default && choices.lacks_default());
-    let words = name(picked, choices);
-    let trigger = onehand_ui::picker(
-        (id.clone(), "trigger"),
-        words.clone(),
-        set,
-        onehand_ui::ControlSize::Tall,
-        cx,
-    )
-    // Its words are cut where the form is narrower than they are.
-    .flex_shrink(1.)
-    .min_w_0()
-    .debug_selector(|| "base-picker".into());
+    let (size, set, words) = match stands {
+        Stands::InForm(size) => (
+            size,
+            !(*picked == StartFrom::Default && choices.lacks_default()),
+            name(picked, choices),
+        ),
+        Stands::InStrip => (
+            onehand_ui::ControlSize::Short,
+            false,
+            chip_name(picked, choices),
+        ),
+    };
+    let trigger = onehand_ui::picker((id.clone(), "trigger"), words.clone(), set, size, cx)
+        // Its words are cut where its place is narrower than they are.
+        .flex_shrink(1.)
+        .min_w_0()
+        .debug_selector(|| "base-picker".into());
     if refused.is_some() {
         return trigger.refuses(refused).into_any_element();
     }
