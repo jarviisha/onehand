@@ -6,12 +6,15 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
+use onehand_core::connector::Connector;
 use onehand_core::issues::Holder;
 use onehand_core::issues::drive::Change;
 use onehand_core::issues::pulls::drive::{Ask, Effect, Input, Project, Reads, deliveries};
 use onehand_core::issues::pulls::look_up_blocking;
 use onehand_core::issues::{PullRef, sync};
 use onehand_core::project::ProjectId;
+use onehand_core::task::PrAsk;
+use onehand_core::task::work::read_pull_request_blocking;
 use std::path::{Path, PathBuf};
 
 /// Look now at what was delivered, and read what was never read.
@@ -23,6 +26,14 @@ pub(crate) fn look(cx: &mut App) {
 /// Read the pull request at `url` again.
 pub(crate) fn refresh(url: &str, cx: &mut App) {
     let fx = cx.update_global::<Shared, _>(|shared, _| shared.pulls.refresh(url));
+    carry(fx, cx);
+}
+
+/// A person opened a task or an issue on the pull request `ask` names, or
+/// asked for it again: read it now, on the one of `connectors` it names.
+pub(crate) fn show(ask: PrAsk, connectors: &'static [&'static dyn Connector], cx: &mut App) {
+    let forge = onehand_core::connector::named(connectors, &ask.forge);
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.pulls.show(ask, forge));
     carry(fx, cx);
 }
 
@@ -81,6 +92,20 @@ fn carry(fx: Vec<Effect>, cx: &mut App) {
         match effect {
             Effect::Gather => gather(cx),
             Effect::Read(asks) => read(asks, cx),
+            Effect::Show { ask, forge } => {
+                cx.spawn(async move |cx| {
+                    let (ask, read) = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let read = read_pull_request_blocking(forge, &ask);
+                            (ask, read)
+                        })
+                        .await;
+                    let now = onehand_core::Now::read();
+                    cx.update(|cx| handle(Input::Shown { ask, read, now }, cx));
+                })
+                .detach();
+            }
             Effect::Arm { token, after } => {
                 cx.spawn(async move |cx| {
                     cx.background_executor().timer(after).await;

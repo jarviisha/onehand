@@ -1,5 +1,4 @@
 use super::*;
-use crate::task::work::PrSeen;
 
 const A: &str = "/a";
 const B: &str = "/b";
@@ -42,7 +41,7 @@ impl Fixture {
                 root: Path::new(root),
                 key: key(root, issue.number),
                 issue,
-                next: issue.next(None, &Default::default(), PrSeen::Unread, 0),
+                next: issue.next(None, &Default::default(), 0),
             })
             .collect()
     }

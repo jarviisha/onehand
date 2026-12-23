@@ -110,6 +110,7 @@ impl Shell {
                 crate::board::queue_all(found, lost, window, cx);
             }
             E::ReadPull { url } => crate::pulls::refresh(&url, cx),
+            E::ShowPull(ask) => crate::pulls::show(ask, crate::features::connectors(), cx),
             E::LookAtPulls => crate::pulls::look(cx),
             E::LookUpPull {
                 root,

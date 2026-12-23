@@ -88,8 +88,9 @@ Code: `crates/core/src/issues/hold.rs`, `crates/core/src/issues/drive.rs`, `crat
   conversation, a run prompted or ran a command), or a close or reopen.
   Asking for work, refused too, or *Hand on* only stops its merge closing the issue.
 - **Its pull request is read by its address** every 2 minutes (50 a turn) while a
-  window holds the project, and as the issue is opened; one merged, never again. Merged, it closes a
-  local issue whose result asks (*Close issue when merged*, in ⋯), syncs a linked one, each turn it is
+  window holds the project, and as the issue is opened; one merged, never again. So are the last 20
+  opened, by branch only until that finds the address. Merged, it closes a
+  local issue that asks (*Close issue when merged*, in ⋯), syncs a linked one, each turn it is
   *still open on GitHub*, and closes no other. One from before a reopen
   closes nothing. A failed read keeps the last, *as of 5m ago*.
 - ***Finish work* looks once for a pull request**, open on a branch cut for the issue, and links a
@@ -129,8 +130,8 @@ It opens in place of the boxes when a row's text is pressed, read as a page at t
   then the row's line; one not reachable is said in a notification;
 - **Way out**, on an ended task, and on a done one that opened a pull request, while it has
   something to say: why it ended or where its work stands, then the pull request it opened (pressed
-  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out, or *Refresh* after a read that failed. The pull request is read when the
-  detail opens, and an answer is kept only while the detail still shows that task and run;
+  to open it; *Open pull request* while it is read), then *Retry with current settings…* when that is a way out, or *Refresh* after a read that failed. Read as the detail
+  opens, it says what every view does;
 - **Awaiting approval**, in a box with its mark and title in the warning ink: the answer (its last
   60 lines, said when cut, *Review…* opening all), *Revise…* and *Continue* each beside what it
   starts, and *Open session*. It is answered as on the strip, through the same call; gone once Continue waits for a team place;

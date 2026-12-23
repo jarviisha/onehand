@@ -1,16 +1,16 @@
 //! What the view asks about the work on an issue and does with the answer:
-//! the next action follows the task in hand, its pull request is read once
-//! for the task and run in hand, and a task's act goes to the shell.
+//! the next action follows the task in hand, its pull request is asked for
+//! once for the task and run in hand, and a task's act goes to the shell.
 
 use super::super::actions::Pressed;
 use super::super::detail::{Doing, IssueTab};
-use super::super::{IssuesView, conversation_of, work::PrRead};
+use super::super::{IssuesView, conversation_of};
 use crate::{IssuesEvent, OnBoard};
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use onehand_core::connector::fake::Fake;
 use onehand_core::connector::{Connector, PrState};
+use onehand_core::issues::pulls::drive::Known;
 use onehand_core::issues::standing::{Live, Standing};
-use onehand_core::issues::work::{ByNumber, OnIssue, Worked, fixture};
+use onehand_core::issues::work::{ByNumber, OnIssue, OnPull, Worked, fixture};
 use onehand_core::task::work::{Act, Next};
 use onehand_core::workbench::KeptIssues;
 use std::cell::RefCell;
@@ -125,7 +125,7 @@ fn settle(cx: &mut TestAppContext, done: impl Fn(&TestAppContext) -> bool) {
 fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
     rig.view.update(cx, |view, cx| {
         view.show_issue(number, cx);
-        let (work, pr) = view.work_on(&rig.project, number, cx);
+        let (work, _) = view.work_on(&rig.project, number, cx);
         let issue = view
             .issues_of(&rig.project, cx)
             .unwrap()
@@ -137,7 +137,6 @@ fn select(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Doing {
             finished: issue.finished().map(|f| (f.by.clone(), f.pull.clone())),
             work,
             work_focus: Vec::new(),
-            pr,
             session: conversation_of(&issue),
             holder: issue.held().map(|hold| hold.by.clone()),
             page: false,
@@ -157,16 +156,34 @@ fn next_of(rig: &Rig, number: u64, cx: &mut TestAppContext) -> Next {
     select(rig, number, cx).next
 }
 
-fn pr_read(rig: &Rig, cx: &mut TestAppContext) -> Option<PrRead> {
-    rig.view.read_with(cx, |view, _| view.pr.clone())
-}
-
-fn read_landed(rig: &Rig, cx: &mut TestAppContext) {
-    settle(cx, |cx| {
-        rig.view.read_with(cx, |view, _| {
-            view.pr.as_ref().is_some_and(|r| r.read.is_some())
+/// Draw issue `number`'s detail, and answer how many times the shell was told
+/// anything so far, which here is to read a pull request, and the branch of
+/// the one last asked for.
+fn drawn(rig: &Rig, number: u64, cx: &mut VisualTestContext) -> (usize, String) {
+    let branch = cx.update(|window, app| {
+        rig.view.update(app, |view, cx| {
+            view.show_issue(number, cx);
+            let issues = view.issues_of(&rig.project, cx).unwrap().clone();
+            view.detail(&rig.project, &issues, None, window, cx);
+            view.pr_asked.as_ref().unwrap().branch.clone()
         })
     });
+    cx.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::ShowPull(ask)) if ask.branch == branch
+    ));
+    (rig.told.borrow().len(), branch)
+}
+
+/// What a read of a pull request came to.
+fn known(read: Result<PrState, &str>) -> Option<Known> {
+    let url = "https://forge/kept/1";
+    Some(Known {
+        last: (read.ok()).map(|state| (onehand_core::connector::fake::pull(state, url), 1)),
+        failed: read.err().map(str::to_string),
+        ..Known::default()
+    })
 }
 
 fn press(rig: &Rig, act: Act, doing: &Doing, cx: &mut VisualTestContext) {
@@ -177,20 +194,6 @@ fn press(rig: &Rig, act: Act, doing: &Doing, cx: &mut VisualTestContext) {
     });
     cx.run_until_parked();
 }
-
-static OPEN_PR: Fake = Fake {
-    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
-    ..Fake::SERVING
-};
-static OPEN_PR_ON: [&dyn Connector; 1] = [&OPEN_PR];
-
-// Each test that counts or fails reads has a forge of its own: tests run side
-// by side, and one forge shared by two would count the other's reads.
-static OPEN_PR_UNREAD: Fake = Fake {
-    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
-    ..Fake::SERVING
-};
-static OPEN_PR_UNREAD_ON: [&dyn Connector; 1] = [&OPEN_PR_UNREAD];
 
 #[gpui::test]
 fn an_issue_with_a_task_at_work_offers_what_the_task_needs(cx: &mut TestAppContext) {
@@ -216,112 +219,39 @@ fn an_issue_whose_task_was_stopped_can_still_be_worked_on(cx: &mut TestAppContex
     );
 }
 
+/// Asked for once however often it is drawn, and again when another issue was
+/// opened in between.
 #[gpui::test]
-fn a_done_task_reads_its_pull_request_once_when_the_issue_is_opened(cx: &mut TestAppContext) {
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("once", TWO_OPEN, work, &OPEN_PR_ON, cx);
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    assert_eq!(OPEN_PR.pull_request_reads(), 1);
-    assert_eq!(next_of(&rig, 1, cx).primary, Some(Act::OpenPullRequest));
-    select(&rig, 1, cx);
-    cx.run_until_parked();
-    assert_eq!(OPEN_PR.pull_request_reads(), 1);
-    // A second read started but not yet run would leave none kept.
-    assert!(
-        pr_read(&rig, cx).is_some_and(|read| read.read.is_some()),
-        "the read was asked for again"
-    );
-}
-
-static OPEN_PR_AGAIN: Fake = Fake {
-    pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
-    ..Fake::SERVING
-};
-static OPEN_PR_AGAIN_ON: [&dyn Connector; 1] = [&OPEN_PR_AGAIN];
-
-#[gpui::test]
-fn opening_an_issue_again_after_another_reads_its_pull_request_again(cx: &mut TestAppContext) {
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("again", TWO_OPEN, work, &OPEN_PR_AGAIN_ON, cx);
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    assert_eq!(OPEN_PR_AGAIN.pull_request_reads(), 1);
-    // The second issue has no task, so nothing of its own is read.
-    select(&rig, 2, cx);
-    select(&rig, 1, cx);
-    settle(cx, |_| OPEN_PR_AGAIN.pull_request_reads() == 2);
-}
-
-static TWO_PRS: Fake = Fake {
-    pulls: &[
-        ("b1", PrState::Open, "https://forge/pr/1"),
-        ("b2", PrState::Open, "https://forge/pr/2"),
-    ],
-    ..Fake::SERVING
-};
-static TWO_PRS_ON: [&dyn Connector; 1] = [&TWO_PRS];
-
-#[gpui::test]
-fn an_answer_for_another_selection_is_dropped(cx: &mut TestAppContext) {
+fn opening_an_issue_asks_for_its_tasks_pull_request_once(cx: &mut TestAppContext) {
+    cx.update(onehand_ui::init);
     let work = [
-        (1, on(fixture::done("task-of-1", "b1", "Forge"))),
-        (2, on(fixture::done("task-of-2", "b2", "Forge"))),
-    ]
-    .into();
-    let rig = rig("dropped", TWO_OPEN, work, &TWO_PRS_ON, cx);
-    select(&rig, 1, cx);
-    let first = pr_read(&rig, cx).unwrap().key;
-    select(&rig, 2, cx);
-    // The first read lands late, after the second selection is in hand.
-    rig.view.update(cx, |view, cx| {
-        view.landed(&first, Err("stale".into()), cx);
-    });
-    let held = pr_read(&rig, cx).unwrap();
-    assert_eq!(held.key.0, "task-of-2");
-    assert!(held.read.is_none(), "the stale answer was kept");
-    settle(cx, |_| TWO_PRS.pull_request_reads() == 2);
-    read_landed(&rig, cx);
-    let url = pr_read(&rig, cx)
-        .unwrap()
-        .read
-        .unwrap()
-        .unwrap()
-        .unwrap()
-        .url;
-    assert_eq!(url, "https://forge/pr/2");
+        (1, on(fixture::done("t1", "b1", "Forge"))),
+        (2, on(fixture::done("t2", "b2", "Forge"))),
+    ];
+    let rig = rig("once", TWO_OPEN, work.into(), &[], cx);
+    let window = cx.add_empty_window();
+    assert_eq!(drawn(&rig, 1, window), (1, "b1".into()));
+    assert_eq!(drawn(&rig, 1, window), (1, "b1".into()));
+    assert_eq!(drawn(&rig, 2, window), (2, "b2".into()));
+    assert_eq!(drawn(&rig, 1, window), (3, "b1".into()));
 }
-
-static NOT_SIGNED_IN: Fake = Fake {
-    read_fails: Some("gh: not signed in"),
-    ..Fake::SERVING
-};
-static NOT_SIGNED_IN_ON: [&dyn Connector; 1] = [&NOT_SIGNED_IN];
-
-static NOT_SIGNED_IN_KEPT: Fake = Fake {
-    read_fails: Some("gh: not signed in"),
-    ..Fake::SERVING
-};
-static NOT_SIGNED_IN_KEPT_ON: [&dyn Connector; 1] = [&NOT_SIGNED_IN_KEPT];
 
 #[gpui::test]
 fn a_read_that_fails_says_why_and_offers_refresh(cx: &mut TestAppContext) {
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("failed", TWO_OPEN, work, &NOT_SIGNED_IN_ON, cx);
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    let next = next_of(&rig, 1, cx);
-    assert_eq!(
-        next.said.unwrap(),
-        "The pull request could not be read: gh: not signed in"
-    );
-    assert_eq!(next.primary, Some(Act::Refresh));
-    // Refresh asks the forge again.
-    let doing = select(&rig, 1, cx);
+    cx.update(onehand_ui::init);
+    let mut work = fixture::done("t1", "b1", "Forge");
+    work.known = known(Err("gh: not signed in"));
+    let rig = rig("failed", TWO_OPEN, [(1, on(work))].into(), &[], cx);
     let window = cx.add_empty_window();
+    assert_eq!(drawn(&rig, 1, window), (1, "b1".into()));
+    let doing = select(&rig, 1, window);
+    assert_eq!(
+        doing.next.said.as_deref(),
+        Some("The pull request could not be read: gh: not signed in")
+    );
+    assert_eq!(doing.next.primary, Some(Act::Refresh));
     press(&rig, Act::Refresh, &doing, window);
-    select(&rig, 1, cx);
-    settle(cx, |_| NOT_SIGNED_IN.pull_request_reads() == 2);
+    assert_eq!(drawn(&rig, 1, window), (2, "b1".into()));
 }
 
 #[gpui::test]
@@ -346,26 +276,20 @@ fn pressing_a_tasks_act_tells_the_shell_which_task(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_pull_request_opens_at_the_kept_address_before_its_read_lands(cx: &mut TestAppContext) {
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("kept-unread", TWO_OPEN, work, &OPEN_PR_UNREAD_ON, cx);
-    let doing = select(&rig, 1, cx);
-    assert!(doing.pr.as_ref().is_some_and(|pr| pr.read.is_none()));
-    let window = cx.add_empty_window();
-    press(&rig, Act::OpenPullRequest, &doing, window);
-    assert_eq!(cx.opened_url().as_deref(), Some("https://forge/kept/1"));
-}
-
-#[gpui::test]
-fn the_pull_request_opens_at_the_kept_address_after_its_read_fails(cx: &mut TestAppContext) {
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("kept-failed", TWO_OPEN, work, &NOT_SIGNED_IN_KEPT_ON, cx);
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    let doing = select(&rig, 1, cx);
-    let window = cx.add_empty_window();
-    press(&rig, Act::OpenPullRequest, &doing, window);
-    assert_eq!(cx.opened_url().as_deref(), Some("https://forge/kept/1"));
+fn the_pull_request_opens_at_the_kept_address_while_it_is_not_read(cx: &mut TestAppContext) {
+    for (name, known) in [
+        ("kept-unread", None),
+        ("kept-failed", known(Err("gh: not signed in"))),
+    ] {
+        let mut work = fixture::done("t1", "b1", "Forge");
+        work.known = known;
+        let rig = rig(name, TWO_OPEN, [(1, on(work))].into(), &[], cx);
+        let doing = select(&rig, 1, cx);
+        assert!(doing.pull_request().is_none());
+        let window = cx.add_empty_window();
+        press(&rig, Act::OpenPullRequest, &doing, window);
+        assert_eq!(cx.opened_url().as_deref(), Some("https://forge/kept/1"));
+    }
 }
 
 #[gpui::test]
@@ -771,12 +695,8 @@ const DELIVERED: &str = r#"{"next": 3, "issues": [
 #[gpui::test]
 fn an_issue_whose_pull_request_merged_offers_closing_it(cx: &mut TestAppContext) {
     let mut merged = on(fixture::done("t1", "b1", "Forge"));
-    let read = onehand_core::connector::fake::pull(PrState::Merged, "https://forge/kept/1");
-    merged.pull = Some(onehand_core::issues::work::OnPull {
-        known: Some(onehand_core::issues::pulls::drive::Known {
-            last: Some((read, 1)),
-            ..Default::default()
-        }),
+    merged.pull = Some(OnPull {
+        known: known(Ok(PrState::Merged)),
         ..Default::default()
     });
     let work = [(1, merged), (2, on(fixture::running("t2")))].into();
@@ -863,49 +783,11 @@ fn an_issue_waiting_on_the_board_says_the_board_may_start_it(cx: &mut TestAppCon
     assert!(!starts(4, cx), "a task takes the acceptance with it");
 }
 
-/// The pull request read for one task never speaks for the next one, which
-/// opened none.
-#[gpui::test]
-fn a_read_pull_request_never_speaks_for_a_newer_task(cx: &mut TestAppContext) {
-    static NEWER: Fake = Fake {
-        pulls: &[("b1", PrState::Open, "https://forge/pr/1")],
-        ..Fake::SERVING
-    };
-    static NEWER_ON: [&dyn Connector; 1] = [&NEWER];
-    let work = [(1, on(fixture::done("t1", "b1", "Forge")))].into();
-    let rig = rig("newer-task", TWO_OPEN, work, &NEWER_ON, cx);
-    select(&rig, 1, cx);
-    read_landed(&rig, cx);
-    let issue = kept_issue(&rig, 1, cx);
-    let read = |work: Worked| {
-        rig.view
-            .read_with(cx, |view, _| view.next_of(&issue, Some(&on(work))))
-    };
-    let old = read(fixture::done("t1", "b1", "Forge"));
-    assert_eq!(old.primary, Some(Act::OpenPullRequest));
-    let newer = read(fixture::stopped("t2"));
-    assert!(!newer.secondary.contains(&Act::OpenPullRequest));
-    assert_ne!(newer.primary, Some(Act::OpenPullRequest));
-    assert_eq!(newer.said, {
-        rig.view.update(cx, |view, _| view.pr = None);
-        let issue = kept_issue(&rig, 1, cx);
-        let on = on(fixture::stopped("t2"));
-        (rig.view
-            .read_with(cx, |view, _| view.next_of(&issue, Some(&on))))
-        .said
-    });
-}
-
-/// The merge of an earlier pull request, read while newer work is on its way
+/// The merge of an earlier pull request, known while newer work is on its way
 /// or could not start, closes nothing and offers no close: the newer work's
 /// own line stands, the older pull request still at hand.
 #[gpui::test]
 fn an_older_merge_never_closes_an_issue_being_started_again(cx: &mut TestAppContext) {
-    static MERGED: Fake = Fake {
-        pulls: &[("b1", PrState::Merged, "https://forge/pr/1")],
-        ..Fake::SERVING
-    };
-    static MERGED_ON: [&dyn Connector; 1] = [&MERGED];
     let starting = DELIVERED.replacen(
         r#""title": "one","#,
         r#""title": "one", "held": {"by": {"kind": "task", "task": "t9", "run": "r"}, "since": 1},"#,
@@ -915,30 +797,16 @@ fn an_older_merge_never_closes_an_issue_being_started_again(cx: &mut TestAppCont
         ("older-merge-running", fixture::running("t9")),
         ("older-merge-stopped", fixture::stopped("t9")),
     ] {
-        // Read for the older task before the newer one was in hand.
         let mut work = on(newer);
         work.earlier.push(fixture::done("t1", "b1", "Forge"));
-        let rig = rig(name, &starting, [(1, work)].into(), &MERGED_ON, cx);
-        select(&rig, 1, cx);
-        let ask = fixture::done("t1", "b1", "Forge").pull_request.unwrap();
-        let mut read = PrRead::asked(&ask);
-        let key = read.key.clone();
-        let answer = MERGED.pull_request_for_blocking(&ask.repo, &ask.branch);
-        // Late: nothing asks for it any more, so it lands nowhere.
-        rig.view
-            .update(cx, |view, cx| view.landed(&key, answer.clone(), cx));
-        assert!(pr_read(&rig, cx).is_none());
-        // Landed just before, it speaks only for the older task.
-        assert!(read.land(&key, answer));
-        rig.view.update(cx, |view, _| view.pr = Some(read));
-        let issue = kept_issue(&rig, 1, cx);
-        let on = on(match name {
-            "older-merge-running" => fixture::running("t9"),
-            _ => fixture::stopped("t9"),
+        work.pull = Some(OnPull {
+            known: known(Ok(PrState::Merged)),
+            ..Default::default()
         });
-        let next = rig
-            .view
-            .read_with(cx, |view, _| view.next_of(&issue, Some(&on)));
+        let rig = rig(name, &starting, [(1, work)].into(), &[], cx);
+        let doing = select(&rig, 1, cx);
+        assert!(doing.pull_request().is_none(), "{name}");
+        let next = doing.next;
         assert_ne!(next.primary, Some(Act::CloseIssue), "{name}");
         assert!(!next.said.unwrap().contains("merged"), "{name}");
         assert!(next.secondary.contains(&Act::OpenPullRequest), "{name}");
@@ -968,7 +836,7 @@ fn opening_an_issue_has_what_it_stands_on_read_again(cx: &mut TestAppContext) {
             for _ in 0..2 {
                 view.detail(&rig.project, &issues, None, window, cx);
             }
-            assert!(view.pr.is_none());
+            assert!(view.pr_asked.is_none());
         })
     });
     window.run_until_parked();
