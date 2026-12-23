@@ -37,15 +37,18 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     };
     let (label, error, busy) = (draft.label.clone(), draft.error.clone(), draft.busy);
     let fetching = draft.fetching.is_some();
-    let working = busy.then_some(match fetching {
+    let way = draft.way.as_ref().map(WayOn::label);
+    let choices = draft.bases.clone().unwrap_or_else(Choices::unread);
+    // What is here already is not fetched, though it can be called off too.
+    let waits = fetching && choices.fetched(&draft.start_from(cx)).is_some();
+    let working = busy.then_some(match waits {
         true => FETCHING_BASE,
         false => MAKING_WORKTREE,
     });
-    let way = draft.way.as_ref().map(WayOn::label);
     let base = BaseField {
         id: "worktree-base",
         size: onehand_ui::ControlSize::Short,
-        choices: draft.bases.clone().unwrap_or_else(Choices::unread),
+        choices,
         rule: crate::projects::start_from(&draft.root, cx),
         from: draft.start_from(cx),
         fetching,

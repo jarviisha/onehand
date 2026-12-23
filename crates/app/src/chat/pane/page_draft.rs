@@ -94,7 +94,9 @@ pub(super) struct PageDraft {
     from: Option<StartFrom>,
     /// What it may start from, once the repository was read.
     bases: Option<Choices>,
-    /// What is under way for it: a worktree being made.
+    /// The read of it under way: another lets this one go.
+    reading: Option<gpui::Task<()>>,
+    /// What its send is doing.
     pub(super) busy: Option<Busy>,
     /// Why the last send did not start a session.
     pub(super) failure: Option<Failure>,
@@ -254,7 +256,7 @@ impl ChatPane {
             let at = at.clone();
             async move { onehand_core::base::choices_blocking(&at) }
         });
-        cx.spawn(async move |pane, cx| {
+        let reading = cx.spawn(async move |pane, cx| {
             let bases = read.await;
             let _ = pane.update(cx, |pane: &mut Self, cx| {
                 if let Some(kept) = pane.page_drafts.get_mut(&at) {
@@ -262,8 +264,10 @@ impl ChatPane {
                     cx.notify();
                 }
             });
-        })
-        .detach();
+        });
+        if let Some(kept) = self.page_drafts.get_mut(root) {
+            kept.reading = Some(reading);
+        }
     }
 
     /// What a new branch on `root`'s page starts from, as picked or as its
@@ -304,18 +308,20 @@ impl ChatPane {
     }
 
     /// Take the way on the page on screen offers past what it was refused.
-    pub(crate) fn take_page_way(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let way = (self.page_root())
-            .and_then(|root| self.page_drafts.get(&root)?.failure.clone())
-            .and_then(|failure| failure.way);
-        match way {
-            Some(WayOn::LastCopy(kept)) => {
-                self.set_page_base(StartFrom::Kept(kept), window, cx);
-                self.submit_page(cx);
-            }
-            Some(WayOn::AsItStands(_)) => self.send_page(true, cx),
-            None => {}
+    pub(crate) fn take_page_way(&mut self, cx: &mut Context<Self>) {
+        let kept = (self.page_root()).and_then(|root| self.page_drafts.get_mut(&root));
+        let Some((kept, way)) = kept.and_then(|kept| {
+            let way = kept.failure.as_ref()?.way.clone()?;
+            Some((kept, way))
+        }) else {
+            return;
+        };
+        let wanted = way.wanted();
+        // *From* says what is sent.
+        if let Wanted::New(from) = &wanted {
+            kept.from = Some(from.clone());
         }
+        self.send_page(Some(wanted), cx);
     }
 
     /// Pick where the page on screen starts its session, and which agent
@@ -333,6 +339,8 @@ impl ChatPane {
         let kept = self.page_drafts.entry(root.clone()).or_default();
         let cut = start == StartIn::NewWorktree;
         kept.start = start;
+        // The way on past it was for where it was to start before.
+        kept.failure = None;
         self.read_page_bases(&root, cx);
         let kept = self.page_drafts.entry(root).or_default();
         if agent.is_some() {
@@ -395,12 +403,12 @@ impl ChatPane {
 
     /// Send what the page holds: ask the shell for its session.
     pub(super) fn submit_page(&mut self, cx: &mut Context<Self>) {
-        self.send_page(false, cx);
+        self.send_page(None, cx);
     }
 
-    /// Send it, the branch it names opened as it stands where `standing` says
-    /// so rather than made.
-    fn send_page(&mut self, standing: bool, cx: &mut Context<Self>) {
+    /// Send it, its new worktree's branch as `wanted` where a way on says so
+    /// rather than what *From* does.
+    fn send_page(&mut self, wanted: Option<Wanted>, cx: &mut Context<Self>) {
         let Some(root) = self.page_root() else {
             return;
         };
@@ -412,7 +420,7 @@ impl ChatPane {
         let permissions = self.page_permissions(&root, cx);
         let branch = self.page_branch.value(cx).trim().to_string();
         let agent = self.page_agent(&root, cx);
-        let from = self.page_base(&root, cx);
+        let wanted = wanted.unwrap_or_else(|| Wanted::New(self.page_base(&root, cx)));
         let kept = self.page_drafts.entry(root.clone()).or_default();
         kept.failure = None;
         let start = kept.start.clone();
@@ -420,12 +428,11 @@ impl ChatPane {
         let carried = kept.carried.clone();
         // What the chips show is what the session gets.
         let picks = self.page_shown_picks(&root, agent.as_deref().unwrap_or_default(), cx);
-        let fetches = self.page_fetches(&root, cx);
-        let (branch, fetches) = match (start == StartIn::NewWorktree, standing) {
-            (false, _) => (None, None),
-            (true, true) => (Some((branch, Wanted::Standing)), None),
-            (true, false) => (Some((branch, Wanted::New(from))), fetches),
+        let fetches = match &wanted {
+            Wanted::New(from) => self.page_bases(&root).fetched(from),
+            Wanted::Standing => None,
         };
+        let branch = (start == StartIn::NewWorktree).then_some((branch, wanted));
         cx.emit(ChatPaneEvent::StartFromPage(super::PageSend {
             root,
             text,
@@ -446,11 +453,6 @@ impl ChatPane {
         (self.page_drafts.get(root))
             .and_then(|kept| kept.bases.clone())
             .unwrap_or_else(Choices::unread)
-    }
-
-    /// The branch fetched before a new one on `root`'s page is cut, by name.
-    pub(crate) fn page_fetches(&self, root: &Path, cx: &App) -> Option<String> {
-        self.page_bases(root).fetched(&self.page_base(root, cx))
     }
 
     /// Whether what `root`'s page holds is locked: a worktree is being cut
@@ -760,6 +762,8 @@ impl ChatPane {
                     .items_center()
                     .gap_2()
                     .w_full()
+                    // As tall with its button as without.
+                    .min_h(crate::tokens::CONTROL_H)
                     .text_xs()
                     .text_color(muted)
                     .child(div().min_w_0().child(busy.said))
@@ -860,7 +864,7 @@ impl ChatPane {
             .min_w_0()
             .debug_selector(|| "page-way-on".into())
             .refuses(self.page_refuses(cx))
-            .on_click(cx.listener(|pane: &mut Self, _, window, cx| pane.take_page_way(window, cx)))
+            .on_click(cx.listener(|pane: &mut Self, _, _, cx| pane.take_page_way(cx)))
     }
 
     /// The chip picking where the session runs: the project's folder, one of
@@ -961,6 +965,11 @@ impl ChatPane {
 
 #[cfg(test)]
 impl ChatPane {
+    /// The page's default base was read.
+    pub(crate) fn page_bases_read(&self, root: &Path) -> bool {
+        self.page_bases(root).default.is_some()
+    }
+
     /// Write `branch` into the page's branch field.
     pub(crate) fn type_branch(
         &mut self,

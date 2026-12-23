@@ -73,7 +73,7 @@ fn a_branch_there_already_is_opened_only_as_it_stands() {
         rig.settle("old", StartFrom::Default),
         Err(Unsettled::Refused {
             why: "old exists already".into(),
-            way: Some(WayOn::AsItStands("old".into())),
+            way: Some(WayOn::AsItStands),
         })
     );
     let made = cut_blocking(&rig.here, "old".into(), None, None).unwrap();
@@ -86,6 +86,9 @@ fn a_branch_there_already_is_opened_only_as_it_stands() {
 #[test]
 fn a_branch_gone_meanwhile_is_not_made_from_head() {
     let rig = Rig::new("gone");
+    // Nor of a remote's branch of its name.
+    git(&rig.here, &["push", "-q", "origin", "main:never"]);
+    git(&rig.here, &["fetch", "-q", "origin"]);
     assert!(cut_blocking(&rig.here, "never".into(), None, None).is_err());
     assert_eq!(branch_exists_blocking(&rig.here, "never"), Ok(false));
 }
@@ -103,10 +106,10 @@ fn a_base_out_of_reach_offers_its_last_copy() {
     };
     assert!(why.starts_with("origin/main could not be fetched"), "{why}");
     assert!(way.label().starts_with("Start from the last copy ("));
-    let WayOn::LastCopy(kept) = way else {
-        panic!("{way:?}");
+    let Wanted::New(from) = way.wanted() else {
+        panic!("not a new branch");
     };
-    let start = rig.settle("feat/y", StartFrom::Kept(kept));
+    let start = rig.settle("feat/y", from);
     assert_eq!(start.unwrap().commit, rig.main);
 }
 

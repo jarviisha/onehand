@@ -448,6 +448,42 @@ fn a_window_closed_while_the_worktree_is_cut_gives_it_back(cx: &mut TestAppConte
     }
 }
 
+/// Its fetch called off, the send is over: the issue is free, and the page
+/// says nothing went wrong.
+#[gpui::test]
+fn a_fetch_called_off_gives_the_issue_back(cx: &mut TestAppContext) {
+    let (shell, root, file, dir, cx) = on_page(918_040, None, cx);
+    send(&shell, "", Some(StartIn::NewWorktree), cx);
+    until_said(&shell, &root, "Making worktree", false, cx);
+    assert!(starting(&file).is_some());
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.stop_page_fetch(&root, window, cx)));
+    until(cx, |_| holder(&file).is_none());
+    cx.run_until_parked();
+    assert_eq!(
+        (failure(&shell, &root, cx), sessions(&shell, cx)),
+        (None, 0)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Opened as it stands, a branch was cut for something else: its record names
+/// no issue, so no pull request of it is taken for the issue's.
+#[gpui::test]
+fn a_branch_opened_as_it_stands_was_not_cut_for_the_issue(cx: &mut TestAppContext) {
+    let (shell, root, _, dir, cx) = on_page(918_041, None, cx);
+    git(&root, &["branch", "issue/ship-it"]);
+    send(&shell, "", Some(StartIn::NewWorktree), cx);
+    until(cx, |cx| failure(&shell, &root, cx).is_some());
+    let _events = canned(cx);
+    let pane = crate::shell::rig::pane(&shell, cx);
+    cx.update(|_, cx| pane.update(cx, |pane, cx| pane.take_page_way(cx)));
+    until(cx, |cx| sessions(&shell, cx) == 1);
+    let kept = cx.update(|_, cx| crate::projects::of(&root, cx).unwrap().worktrees);
+    let cut: Vec<_> = kept.iter().map(|w| (w.branch.as_str(), w.issue)).collect();
+    assert_eq!(cut, [("issue/ship-it", None)]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The project removed while its send is under way: no session, nothing held,
 /// and the project stays out.
 #[gpui::test]

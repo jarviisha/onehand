@@ -177,10 +177,9 @@ fn worktree_add(root: &Path, dir: &Path, args: &[&std::ffi::OsStr]) -> Result<Pa
 /// The caller says what the branch starts from rather than inheriting
 /// whatever the checkout has at HEAD, whose pull request would otherwise
 /// carry every commit of the branch the user happened to be on. Always `-b`:
-/// a name that already
-/// exists is git's refusal, since reusing it would start from someone else's
-/// work. `start` is a commit rather than a remote's branch by name, which
-/// git would have the new branch track.
+/// a name that already exists is git's refusal, since reusing it would start
+/// from someone else's work. `start` is a commit rather than a remote's branch
+/// by name, which git would have the new branch track.
 pub(crate) fn branch_off_blocking(
     root: &Path,
     branch: &str,

@@ -251,15 +251,11 @@ impl Shell {
                             .await
                     };
                     let start = shell.update_in(cx, |shell: &mut Self, window, cx| {
-                        // Called off as the answer came in, it is called off.
-                        let settled = match shell.page_fetches.remove(&root) {
-                            Some(_) => settled,
-                            None => Err(Unsettled::CalledOff),
-                        };
+                        // Only for the send it was: one called off is over,
+                        // and one sent since answers for itself.
+                        (shell.page_fetches.get(&root)).filter(|on| on.is(&flag))?;
+                        shell.page_fetches.remove(&root);
                         match settled {
-                            Ok(_) if !shell.holds_root(&root) => {
-                                shell.give_up(&root, PROJECT_GONE.into(), window, cx)
-                            }
                             Ok(start) => {
                                 let fx = shell.page_starts.cutting(&root, &branch);
                                 shell.carry_page(fx, window, cx);
@@ -293,7 +289,10 @@ impl Shell {
                     shell.page_starts.cut(&root, &dir);
                     // Its page's issue is of the same project.
                     let made = onehand_core::project::Worktree {
-                        issue: ask.owed.as_ref().map(|owed| owed.number()),
+                        // One opened as it stands was cut for something else.
+                        issue: (ask.owed.as_ref())
+                            .filter(|_| made.start.is_some())
+                            .map(|owed| owed.number()),
                         ..made
                     };
                     if !shell.holds_root(&root) {
@@ -322,6 +321,19 @@ impl Shell {
             }
         })
         .detach();
+    }
+
+    /// Call off the fetch the send from `root`'s page waits on, if one does.
+    pub(super) fn stop_page_fetch(
+        &mut self,
+        root: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.page_fetches.remove(root).is_some() {
+            let fx = self.page_starts.unsettled(root, Unsettled::CalledOff);
+            self.carry_page(fx, window, cx);
+        }
     }
 
     /// Start a session in `folder` for the page of `root`, off screen: its

@@ -32,8 +32,8 @@ pub enum Wanted {
 pub enum WayOn {
     /// From the copy there is of a base that could not be fetched.
     LastCopy(Kept),
-    /// This branch, there already, as it stands.
-    AsItStands(String),
+    /// The branch named, there already, as it stands.
+    AsItStands,
 }
 
 impl WayOn {
@@ -41,7 +41,15 @@ impl WayOn {
     pub fn label(&self) -> String {
         match self {
             Self::LastCopy(kept) => kept.way_on(),
-            Self::AsItStands(_) => "Open it as it stands".to_string(),
+            Self::AsItStands => "Open it as it stands".to_string(),
+        }
+    }
+
+    /// What the branch named is to be once it is taken.
+    pub fn wanted(self) -> Wanted {
+        match self {
+            Self::LastCopy(kept) => Wanted::New(StartFrom::Kept(kept)),
+            Self::AsItStands => Wanted::Standing,
         }
     }
 }
@@ -82,7 +90,7 @@ pub fn settle_blocking(
     if branch_exists_blocking(&top, branch)? {
         return Err(Unsettled::Refused {
             why: format!("{branch} exists already"),
-            way: Some(WayOn::AsItStands(branch.to_string())),
+            way: Some(WayOn::AsItStands),
         });
     }
     base::settle_blocking(root, from, connectors, cancel).map_err(|refusal| {
@@ -115,6 +123,11 @@ pub fn cut_blocking(
     let dir = worktree::dir_for(parent, &top, &branch);
     let made = match &start {
         Some(start) => worktree::branch_off_blocking(&top, &branch, &dir, &start.commit),
+        // Gone since it was offered, git would make it anew of a remote's
+        // branch of that name.
+        None if !branch_exists_blocking(&top, &branch)? => {
+            Err(format!("{branch} is not there any more"))
+        }
         None => worktree::check_out_blocking(&top, &branch, &dir),
     }?;
     let made = worktree::subtree_or(made, &top, root);

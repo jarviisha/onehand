@@ -112,7 +112,7 @@ minor bump may break any of them.
   beside the branch name picks another, the current branch included. While it fetches, *Cancel* calls
   it off; a base that cannot be fetched is said, with *Start from the last copy*. A project with no
   `origin` asks for a pick, or for its *Base branch*.
-- A branch name that exists already is refused in both, with *Open it as it stands*, rather than
+- The name of a branch the repository has already is refused in both, with *Open it as it stands*, rather than
   checked out without a word.
 - A board's workflow column hands its run what the task's run before it last answered, as the
   prompt variable `{handover}`, empty on a first run. A board task's detail labels each run by the

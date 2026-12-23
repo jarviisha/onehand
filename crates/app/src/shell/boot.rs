@@ -153,10 +153,7 @@ impl Shell {
                     }
                     E::PageChanged => shell.prune_host_waits(cx),
                     E::StartFromPage(send) => shell.start_from_page(send.clone(), window, cx),
-                    // Let go, the flag its fetch stops at is set.
-                    E::StopPageFetch(root) => {
-                        shell.page_fetches.remove(root);
-                    }
+                    E::StopPageFetch(root) => shell.stop_page_fetch(root, window, cx),
                     E::ShowSession(uid) => shell.show_session(*uid, window, cx),
                     // Every one of these acts on the selected project, because
                     // the page that offers them is only drawn for it.

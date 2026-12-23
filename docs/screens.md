@@ -242,7 +242,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   that never comes up leaves no session, the page saying why, the words kept, *Start in* on the
   worktree cut. A first prompt the agent could not take returns to that session's composer.
 - A new worktree, here or in its dialog, starts from *From* (`docs/workflows.md`): *Fetching
-  <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists is
+  <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists here is
   refused, with *Open it as it stands*. `crates/core/src/project/split.rs`
 - *Past conversations*: every one of the project, whichever folder it ran in, unboxed, ten
   in view and scrolling in place, the next 20 listed as the scroll nears the last; *Resume*, *Continue in

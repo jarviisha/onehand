@@ -157,6 +157,29 @@ impl<'a> Up<'a> {
         std::fs::remove_dir_all(self.dir.join("origin.git")).unwrap();
     }
 
+    /// Press the button drawn as `part`, letting nothing that runs off the UI
+    /// thread land first.
+    fn press_at_once(&mut self, part: &'static str) {
+        let position = strain::bounds(self.cx, part).center();
+        self.cx.update(|window, cx| {
+            let press = gpui::MouseDownEvent {
+                button: gpui::MouseButton::Left,
+                position,
+                modifiers: Default::default(),
+                click_count: 1,
+                first_mouse: false,
+            };
+            window.dispatch_event(gpui::PlatformInput::MouseDown(press), cx);
+            let release = gpui::MouseUpEvent {
+                button: gpui::MouseButton::Left,
+                position,
+                modifiers: Default::default(),
+                click_count: 1,
+            };
+            window.dispatch_event(gpui::PlatformInput::MouseUp(release), cx);
+        });
+    }
+
     fn press(&mut self, part: &'static str) {
         let at = strain::bounds(self.cx, part).center();
         self.cx.simulate_click(at, gpui::Modifiers::default());
@@ -288,7 +311,7 @@ fn the_page_offers_the_last_copy_and_keeps_what_was_written(cx: &mut TestAppCont
             strain::assert_inside(strain::bounds(up.cx, part), column, part);
         }
     }
-    up.page(|pane, window, cx| pane.take_page_way(window, cx));
+    up.page(|pane, _, cx| pane.take_page_way(cx));
     assert_eq!(log(&up.cut().path), "one");
 }
 
@@ -337,27 +360,66 @@ fn cancel_calls_the_pages_fetch_off(cx: &mut TestAppContext) {
     let pane = up.pane.clone();
     // Known by name once the repository was read.
     until(up.cx, |cx| {
-        cx.update(|_, cx| pane.read(cx).page_fetches(&root, cx).as_deref() == Some("origin/main"))
+        cx.update(|_, cx| pane.read(cx).page_bases_read(&root))
     });
     up.page(|pane, window, cx| pane.press_send(window, cx));
-    // Drawn, with nothing that runs off the UI thread let land.
-    up.cx.update(|_, _| {});
     assert_eq!(
         up.page(|pane, _, _| pane.page_says(&root)).as_deref(),
         Some("Fetching origin/main…")
     );
-    up.page(|_, _, cx| {
-        cx.emit(crate::chat::pane::ChatPaneEvent::StopPageFetch(
-            root.clone(),
-        ))
-    });
-    until(up.cx, |cx| {
-        cx.update(|_, cx| !pane.read(cx).page_locked(&root))
-    });
+    up.press_at_once("page-stop-fetch");
+    assert!(!up.page(|pane, _, _| pane.page_locked(&root)), "at once");
     up.settle();
     assert!(up.worktrees().is_empty());
     assert_eq!(up.page(|pane, _, _| pane.page_failure(&root)), None);
     assert_eq!(up.page(|pane, _, cx| pane.composer_text(cx)), "go");
+    // Sent again before the first was over, it is made once.
+    up.page(|pane, window, cx| pane.press_send(window, cx));
+    up.press_at_once("page-stop-fetch");
+    up.page(|pane, window, cx| pane.press_send(window, cx));
+    up.cut();
+    up.settle();
+    assert_eq!(up.worktrees().len(), 1);
+}
+
+/// The way on is past what was refused: with the page set to start elsewhere
+/// it is gone, or it would start its session there.
+#[gpui::test]
+fn a_way_on_goes_once_the_page_starts_elsewhere(cx: &mut TestAppContext) {
+    let mut up = Up::new("split-elsewhere", 916_013, true, cx);
+    rig::git(&up.main, &["branch", "old"]);
+    up.on_page("old");
+    up.page(|pane, window, cx| pane.press_send(window, cx));
+    up.page_refused();
+    up.page(|pane, window, cx| pane.set_page_start(StartIn::Project, None, window, cx));
+    up.cx.run_until_parked();
+    let root = up.main.clone();
+    assert_eq!(up.page(|pane, _, _| pane.page_failure(&root)), None);
+    assert!(up.cx.debug_bounds("page-way-on").is_none());
+}
+
+/// The project removed while its worktree is made: it stands and is
+/// recorded, and the project stays out.
+#[gpui::test]
+fn a_project_removed_while_the_dialog_makes_one_stays_out(cx: &mut TestAppContext) {
+    let mut up = Up::new("split-removed", 916_014, true, cx);
+    rig::git(&up.main, &["branch", "old"]);
+    up.dialog("old");
+    let root = up.main.clone();
+    up.act(|shell, window, cx| {
+        // Nothing to fetch, so it is made at once.
+        shell.split_onto(onehand_core::project::split::Wanted::Standing, cx);
+        let at = shell.root_index(&root).unwrap();
+        shell.remove_root(at, window, cx)
+    });
+    let cut = up.cut();
+    assert_eq!(cut.branch, "old");
+    up.settle();
+    let main = up.main.clone();
+    up.act(|shell, _, _| {
+        assert!(!shell.holds_root(&main));
+        assert_eq!(shell.window.workspace.local_index(&cut.path), None);
+    });
 }
 
 #[gpui::test]

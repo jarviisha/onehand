@@ -434,7 +434,8 @@ impl Shell {
             };
             shell
                 .update(cx, |shell: &mut Self, cx| {
-                    if let Some(draft) = shell.worktree_draft.as_mut() {
+                    // One being made goes where it was asked for.
+                    if let Some(draft) = shell.worktree_draft.as_mut().filter(|draft| !draft.busy) {
                         draft.parent = Some(dir);
                         draft.answered();
                     }
@@ -491,18 +492,15 @@ impl Shell {
 
     /// Take the way on the form offers past what it was refused.
     pub fn take_worktree_way(&mut self, cx: &mut Context<Self>) {
-        let way = self
-            .worktree_draft
-            .as_mut()
-            .and_then(|draft| draft.way.take());
-        match way {
-            Some(WayOn::LastCopy(kept)) => {
-                self.pick_worktree_base(StartFrom::Kept(kept), cx);
-                self.commit_worktree(cx);
-            }
-            Some(WayOn::AsItStands(_)) => self.split_onto(Wanted::Standing, cx),
-            None => {}
+        let way = (self.worktree_draft.as_mut()).and_then(|draft| draft.way.take());
+        let Some(wanted) = way.map(WayOn::wanted) else {
+            return;
+        };
+        // *From* says what it is made from.
+        if let Wanted::New(from) = &wanted {
+            self.pick_worktree_base(from.clone(), cx);
         }
+        self.split_onto(wanted, cx);
     }
 
     /// Make the form's worktree on the branch `wanted`, then adopt it.
@@ -522,9 +520,14 @@ impl Shell {
         let Some(draft) = (self.worktree_draft.as_mut()).filter(|draft| !draft.busy) else {
             return;
         };
+        draft.way = None;
+        // Said at once, with nothing to wait for.
+        if let Err(why) = branch::validate_branch(&branch) {
+            draft.refuse(why);
+            return cx.notify();
+        }
         let (root, parent) = (draft.root.clone(), draft.parent.clone());
         draft.start();
-        draft.way = None;
         // Only a new branch waits on one to start from.
         let new = match wanted {
             Wanted::Standing => None,
@@ -587,6 +590,11 @@ impl Shell {
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match made {
+                        // The project left meanwhile: the worktree stands, so
+                        // it is recorded, but no row is opened on it.
+                        Ok(made) if !shell.holds_root(&root) => {
+                            crate::projects::record(&root, made, cx);
+                        }
                         Ok(made) => {
                             // Only the draft this was started from. It is the
                             // one on screen in every ordinary case -- the form
@@ -602,7 +610,9 @@ impl Shell {
                             window.toast(crate::toast::info(said), cx);
                         }
                         Err(why) => {
-                            if let Some(draft) = shell.worktree_draft.as_mut() {
+                            if let Some(draft) = (shell.worktree_draft.as_mut())
+                                .filter(|draft| draft.root == root && draft.busy)
+                            {
                                 draft.refuse(why);
                             }
                         }

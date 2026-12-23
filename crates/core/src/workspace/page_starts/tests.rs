@@ -258,7 +258,7 @@ fn a_send_called_off_gives_its_issue_back_and_leaves_the_page() {
 fn a_refusal_carries_its_way_on_to_the_page() {
     let mut starts = PageStarts::default();
     starts.take(&p("/a"), Some(&p("/a")));
-    let way = Some(WayOn::AsItStands("feat/x".into()));
+    let way = Some(WayOn::AsItStands);
     let refused = Unsettled::Refused {
         why: "feat/x exists already".into(),
         way: way.clone(),
