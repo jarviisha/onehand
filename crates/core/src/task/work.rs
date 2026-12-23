@@ -178,15 +178,17 @@ impl Work {
     }
 }
 
-/// The pull request `ask` names, as its forge has it now; blocking, so off
-/// the UI thread.
+/// The pull request `ask` names, as `forge` has it now: at its address, or
+/// with none recorded, the one from its branch. Blocking, so off the UI
+/// thread.
 pub fn read_pull_request_blocking(
-    connectors: &'static [&'static dyn Connector],
+    forge: &dyn Connector,
     ask: &PrAsk,
 ) -> Result<Option<PullRequest>, String> {
-    crate::connector::named(connectors, &ask.forge)
-        .ok_or_else(|| format!("{} is not set up here", ask.forge))?
-        .pull_request_for_blocking(&ask.repo, &ask.branch)
+    match &ask.url {
+        Some(url) => forge.pull_request_at_blocking(&ask.repo, url),
+        None => forge.pull_request_for_blocking(&ask.repo, &ask.branch),
+    }
 }
 
 /// A pull request as one line: its number and state, then what stands in
@@ -469,7 +471,7 @@ pub enum PrSeen<'a> {
 }
 
 impl<'a> PrSeen<'a> {
-    /// What `known` says of a pull request read by its address.
+    /// What `known` says of a pull request.
     pub fn of(known: Option<&'a crate::issues::pulls::drive::Known>) -> Self {
         let Some(known) = known else {
             return Self::Unread;
@@ -478,6 +480,7 @@ impl<'a> PrSeen<'a> {
             (Some((pr, _)), None) => Self::Read(Some(pr)),
             (Some((pr, at)), Some(why)) => Self::Stale(pr, *at, why),
             (None, Some(why)) => Self::Failed(why),
+            (None, None) if known.none => Self::Read(None),
             (None, None) => Self::Unread,
         }
     }

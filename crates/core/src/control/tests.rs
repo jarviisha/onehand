@@ -1299,7 +1299,6 @@ fn an_issue_reads_the_same_on_every_surface() {
     use crate::board::line::Line;
     use crate::issues::standing::{Live, Standing};
     use crate::issues::work::{ByNumber, OnIssue};
-    use crate::task::work::PrSeen;
     let kept: crate::issues::Issues = serde_json::from_str(
         r#"{"next": 9, "issues": [
             {"number": 1, "title": "quiet"},
@@ -1343,7 +1342,7 @@ fn an_issue_reads_the_same_on_every_surface() {
         (8, Some("Did not start")),
     ] {
         let issue = kept.get(number).unwrap();
-        let next = issue.next(work.get(&number), &live, PrSeen::Unread, 5);
+        let next = issue.next(work.get(&number), &live, 5);
         assert_eq!(next.said.as_deref(), said, "#{number}");
         let mut line = format!("#{number} — {}", issue.title());
         if let Some(said) = said {

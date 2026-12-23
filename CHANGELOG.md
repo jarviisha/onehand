@@ -633,6 +633,9 @@ minor bump may break any of them.
   takes *Copy* and the length off the answer before it, nor changes that turn's plan. It is kept as a
   stretch of its own, with its own, and still is after a restart or a resume. An earlier build skips
   the line that marks it.
+- A pull request says the same everywhere: a task's detail and an issue's read it at the address its
+  run recorded, not by a branch that may have been used again, and what one of them reads is what
+  *To review*, the issue lists and the board go by. One left open there is read again every 2 minutes.
 - git stuck on a folder that does not answer no longer holds back every badge of the window, or a
   run, for good: each git command has a limit, is asked to end before it is killed so it leaves no
   lock behind, and says it ran out of time. A clone on a host is stopped there at 15 minutes.

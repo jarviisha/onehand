@@ -1,7 +1,6 @@
 use super::actions;
 use super::list::chip;
 use super::mentions::FILE_LINK;
-use super::work::PrRead;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -40,9 +39,6 @@ pub(super) struct Doing {
     pub(super) work: OnIssue,
     /// Its rows' focus, in the order they are listed.
     pub(super) work_focus: Vec<gpui::FocusHandle>,
-    /// The pull request of the task in hand, as read, when it has been asked
-    /// for.
-    pub(super) pr: Option<PrRead>,
     pub(super) session: Option<String>,
     /// What the issue reads as, and what to offer on it.
     pub(super) next: Next,
@@ -81,13 +77,8 @@ impl Doing {
     /// The pull request as last read: the one the issue stands on, by its
     /// address, else the one of the task in hand.
     pub(super) fn pull_request(&self) -> Option<&onehand_core::connector::PullRequest> {
-        let known = (self.work.pull.as_ref())
-            .and_then(|on| on.known.as_ref()?.last.as_ref())
-            .filter(|_| self.holder.is_none());
-        known.map(|(pr, _)| pr).or_else(|| {
-            let read = self.pr.as_ref()?.read.as_ref()?;
-            read.as_ref().ok()?.as_ref()
-        })
+        let known = self.work.pull_known(self.stands_on().is_some())?;
+        known.last.as_ref().map(|(pr, _)| pr)
     }
 
     /// The pull request the issue stands on, free, as it is kept.

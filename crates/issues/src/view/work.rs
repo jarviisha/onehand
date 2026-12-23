@@ -1,37 +1,32 @@
 //! The work on the selected issue, as the view holds it: which task is in
-//! hand, and the one read of that task's pull request.
+//! hand, and when that task's pull request is to be read.
 //!
-//! What the work waits on is core's to say; this keeps the answer the forge
-//! gave and asks for it again only when a different task or run is in hand,
-//! when the issue is opened again after another, or when a person presses
+//! What a pull request says is the app's to keep, one answer for every view;
+//! this asks for a read only when a different task or run is in hand, when
+//! the issue is opened again after another, or when a person presses
 //! *Refresh*.
 
 use super::IssuesView;
 use crate::IssuesEvent;
 use gpui::{App, Context, Window};
-use onehand_core::connector::PullRequest;
 use onehand_core::issues::work::{ByNumber, OnIssue};
-use onehand_core::task::work::{Held, read_pull_request_blocking};
+use onehand_core::task::PrAsk;
+use onehand_core::task::work::Held;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The read of a pull request, held with the task and run it was asked
-/// for; whether an answer still stands is core's to say.
-pub(super) use onehand_core::task::PrRead;
-
 impl IssuesView {
-    /// The work on issue `number` of `root` as the tasks stand, and the read
-    /// of its pull request when one has been asked for, which this asks for
-    /// if the task in hand is not the one it last asked about, or once
-    /// another issue was opened in between.
+    /// The work on issue `number` of `root` as the tasks stand, and its pull
+    /// request when that is to be read now: the task in hand is not the one
+    /// last asked about, or another issue was opened in between.
     pub(super) fn work_on(
         &mut self,
         root: &Path,
         number: u64,
-        cx: &mut Context<Self>,
-    ) -> (OnIssue, Option<PrRead>) {
+        cx: &App,
+    ) -> (OnIssue, Option<PrAsk>) {
         if !self.pr_is_of(root, number) {
-            self.pr = None;
+            self.pr_asked = None;
             self.pr_issue = Some((root.to_path_buf(), number));
         }
         let mut by_number = match self.files.get(root) {
@@ -39,48 +34,22 @@ impl IssuesView {
             None => Default::default(),
         };
         let work = by_number.remove(&number).unwrap_or_default();
-        // What a free issue stands on is read by its address, for every view.
+        // What a free issue stands on is asked for as it is opened.
         let stands = (self.issues_of(root, cx))
             .and_then(|issues| issues.get(number)?.stands_on_pull())
             .is_some();
-        let ask = (work.in_hand.as_ref()).and_then(|w| w.pull_request.clone());
-        let Some(ask) = ask.filter(|_| !stands) else {
-            return (work, None);
-        };
-        if self.pr.as_ref().is_none_or(|read| !read.stands_for(&ask)) {
-            let read = PrRead::asked(&ask);
-            let key = read.key.clone();
-            self.pr = Some(read);
-            let connectors = self.connectors;
-            cx.spawn(async move |view, cx| {
-                let read = cx
-                    .background_executor()
-                    .spawn(async move { read_pull_request_blocking(connectors, &ask) })
-                    .await;
-                let _ = view.update(cx, |view: &mut Self, cx| view.landed(&key, read, cx));
-            })
-            .detach();
+        let ask = (work.in_hand.as_ref())
+            .and_then(|w| w.pull_request.clone())
+            .filter(|ask| !stands && self.pr_asked.as_ref() != Some(ask));
+        if ask.is_some() {
+            self.pr_asked = ask.clone();
         }
-        (work, self.pr.clone())
+        (work, ask)
     }
 
     /// Whether issue `number` of `root` is the one last drawn in full.
     pub(super) fn pr_is_of(&self, root: &Path, number: u64) -> bool {
         (self.pr_issue.as_ref()).is_some_and(|(at, n)| at == root && *n == number)
-    }
-
-    /// The forge's answer for the pull request of `key`: kept only if that
-    /// is still the one in hand, since another selection may have replaced
-    /// it while the read was on its way.
-    pub(super) fn landed(
-        &mut self,
-        key: &(String, String),
-        read: Result<Option<PullRequest>, String>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.pr.as_mut().is_some_and(|held| held.land(key, read)) {
-            cx.notify();
-        }
     }
 
     /// The work on each issue of the project the tab shows, asked once for
@@ -130,7 +99,7 @@ impl IssuesView {
         if let Some(url) = url {
             return self.tell_later(window, cx, move |_| IssuesEvent::ReadPull { url });
         }
-        self.pr = None;
+        self.pr_asked = None;
         cx.notify();
     }
 }

@@ -12,7 +12,7 @@ use onehand_core::board::line::{EntryAct, Line};
 use onehand_core::board::offers::{Offer, Standing, offers};
 use onehand_core::board::{BOARD_SHOWN, Board, Entry, Work};
 use onehand_core::project::ProjectId;
-use onehand_core::task::work::{Next, PrSeen};
+use onehand_core::task::work::Next;
 use onehand_ui::Paint as _;
 use onehand_ui::RowAct;
 use std::rc::Rc;
@@ -94,7 +94,7 @@ impl BoardPage {
                         .filter_map(|e| {
                             let issue = issues.get(e.issue).filter(|i| i.current().is_some())?;
                             let on = work.get(&e.issue);
-                            Some((e.issue, issue.next(on, &live, PrSeen::Unread, now)))
+                            Some((e.issue, issue.next(on, &live, now)))
                         })
                         .collect();
                 }
