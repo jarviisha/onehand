@@ -72,8 +72,13 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
 
 impl Drawn<'_> {
     fn notch(&mut self, y: f32) {
+        self.notch_at(100., y);
+    }
+
+    /// The wheel, with the pointer `down` from the box's top.
+    fn notch_at(&mut self, down: f32, y: f32) {
         self.cx.simulate_event(ScrollWheelEvent {
-            position: point(px(100.), px(100.)),
+            position: point(px(100.), px(down)),
             delta: ScrollDelta::Pixels(point(px(0.), px(y))),
             ..Default::default()
         });
@@ -287,8 +292,8 @@ fn a_stretch_that_closes_and_opens_keeps_the_readers_place(cx: &mut TestAppConte
             drawn.places(vec![0], end);
             assert!(drawn.fresh().is_none());
             // Nothing can scroll now, whichever way the wheel goes on turning.
-            drawn.notch(-40.);
-            drawn.notch(25.);
+            drawn.notch_at(15., -40.);
+            drawn.notch_at(15., 25.);
             drawn.places((0..end).collect(), end);
             let at = drawn.row(read.0).expect("back").top();
             assert!((at - read.1).abs() < px(1.), "{at:?} {read:?}");
