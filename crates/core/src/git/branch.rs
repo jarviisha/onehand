@@ -166,14 +166,19 @@ pub fn branch_commits_blocking(
 /// for the same reason -- "a branch named x already exists" and "cannot rename
 /// a detached HEAD" are sentences worth showing, and nothing here could write
 /// them better.
-pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<(), String> {
+///
+/// Answers the name it had, read here and handed to git, so the branch renamed
+/// is the one named whatever was checked out when it was last looked at.
+pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<String, String> {
     validate_branch(name).map_err(str::to_string)?;
-    let out = output_within(act(root).args(["branch", "-m", name]), LOCAL_LIMIT)
-        .map_err(|err| format!("git branch {err}"))?;
+    let from = current_branch_blocking(root).ok();
+    let mut rename = act(root);
+    rename.args(["branch", "-m"]).args(&from).arg(name);
+    let out = output_within(&mut rename, LOCAL_LIMIT).map_err(|err| format!("git branch {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
-    Ok(())
+    Ok(from.unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -311,7 +316,7 @@ mod tests {
         git(&repo, &["add", "a.txt"]);
         git(&repo, &["commit", "-qm", "one"]);
 
-        rename_branch_blocking(&repo, "trunk").unwrap();
+        assert_eq!(rename_branch_blocking(&repo, "trunk").unwrap(), "main");
         assert_eq!(head(&repo), "trunk");
 
         // A name the branch rule refuses never reaches git.

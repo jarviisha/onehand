@@ -12,6 +12,7 @@ use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
+use onehand_core::task::IssueRef;
 use onehand_core::workspace::HostName;
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
@@ -309,6 +310,12 @@ pub(crate) fn record(of: &Path, worktree: Worktree, cx: &mut App) -> Option<Proj
     Shared::global(cx).projects.get(&id).cloned()
 }
 
+/// Branch `from` of the repository of the project holding `of` is called `to`
+/// now.
+pub(crate) fn branch_renamed(of: &Path, from: &str, to: &str, cx: &mut App) {
+    change_of(of, cx, |drive, id| drive.branch_renamed(id, from, to));
+}
+
 /// Take in `listed`, a checkout git lists, as a worktree of the project
 /// holding `of`.
 pub(crate) fn adopt_worktree(of: &Path, listed: onehand_core::git::worktree::Listed, cx: &mut App) {
@@ -421,12 +428,20 @@ pub(crate) fn worktree_parent(of: &Path, cx: &App) -> Option<PathBuf> {
     self::of(of, cx).and_then(|project| project.worktree_parent)
 }
 
-/// Record the worktree a run's cut made, `dir` on `branch`, in the project
-/// holding `of`, the folder it was cut from; the project as it now is.
-pub(crate) fn record_cut(of: &Path, dir: &Path, branch: &str, cx: &mut App) -> Option<Project> {
+/// Record the worktree a run's cut made, `cut`, in the project holding `of`,
+/// the folder it was cut from, for `issue` when the run works one of that
+/// project's; the project as it now is.
+pub(crate) fn record_cut(
+    of: &Path,
+    cut: &onehand_core::task::Worktree,
+    issue: Option<&IssueRef>,
+    cx: &mut App,
+) -> Option<Project> {
+    let id = id_of(of, cx)?;
     let worktree = Worktree {
-        path: dir.to_path_buf(),
-        branch: branch.to_string(),
+        path: cut.dir.clone(),
+        branch: cut.branch.clone(),
+        issue: issue.filter(|on| on.project == id).map(|on| on.number),
         from: None,
         made_by: MadeBy::Run,
         offload: None,

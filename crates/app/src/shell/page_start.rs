@@ -237,14 +237,18 @@ impl Shell {
             let given = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
                 Ok((dir, from)) => {
                     shell.page_starts.cut(&root, &dir);
+                    // Its page's issue is of the same project.
+                    let made = onehand_core::project::Worktree {
+                        issue: ask.owed.as_ref().map(|owed| owed.number()),
+                        ..super::drafts::split_worktree(dir.clone(), branch, from)
+                    };
                     if !shell.holds_root(&root) {
                         // The worktree stands, so its project keeps it, but
                         // no row is opened on it.
-                        let made = super::drafts::split_worktree(dir, branch, from);
                         crate::projects::record(&root, made, cx);
                         return shell.give_up(&root, PROJECT_GONE.into(), window, cx);
                     }
-                    match shell.record_split(&root, dir.clone(), branch, from, window, cx) {
+                    match shell.record_split(&root, made, window, cx) {
                         Some(_) => shell.start_unshown(root, dir, ask, window, cx),
                         None => shell.give_up(
                             &root,

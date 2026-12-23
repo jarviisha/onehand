@@ -1302,6 +1302,7 @@ fn a_tasks_worktree_removed_is_forgotten_by_its_project() {
     project.worktrees.push(Worktree {
         path: "/w/sub".into(),
         branch: "b".into(),
+        issue: None,
         from: None,
         made_by: MadeBy::Run,
         offload: None,

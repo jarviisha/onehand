@@ -15,6 +15,7 @@ fn split(path: &str) -> Worktree {
     Worktree {
         path: path.into(),
         branch: "x".into(),
+        issue: None,
         from: None,
         made_by: MadeBy::Split,
         offload: None,
@@ -117,6 +118,54 @@ fn a_worktree_placed_or_recorded_twice_is_recorded_once() {
     let _ = d.record_worktree(&p.id, split("/code/a-x"));
     assert!(d.record_worktree(&p.id, split("/code/a-x")).is_empty());
     assert_eq!(d.get(&p.id).unwrap().worktrees.len(), 1);
+}
+
+/// Cut again at a folder still recorded, the branch and its issue go together:
+/// the issue of the branch before never speaks for the new one.
+#[test]
+fn a_worktree_cut_again_takes_its_branch_and_issue_together() {
+    let (mut d, p) = drive();
+    let cut = |branch: &str, issue| Worktree {
+        branch: branch.into(),
+        issue,
+        ..split("/code/a-x")
+    };
+    let _ = d.record_worktree(&p.id, cut("one", Some(1)));
+    let on = Offloaded {
+        host: HostName("h".into()),
+        mirror: "/m".into(),
+        branch: None,
+    };
+    let _ = d.set_offload(None, Path::new("/code/a-x"), Some(on.clone()));
+    let pair = |d: &ProjectsDrive| {
+        let w = &d.get(&p.id).unwrap().worktrees[0];
+        (w.branch.clone(), w.issue, w.offload.is_some())
+    };
+    let _ = d.record_worktree(&p.id, cut("two", None));
+    assert_eq!(pair(&d), ("two".into(), None, true));
+    // Git listing it is no word on what it was cut for.
+    let _ = d.record_worktree(&p.id, cut("three", Some(3)));
+    let listed = crate::git::worktree::Listed {
+        path: "/code/a-x".into(),
+        branch: Some("three".into()),
+    };
+    assert!(d.adopt_worktree(&p.id, listed).is_empty());
+    assert_eq!(pair(&d), ("three".into(), Some(3), true));
+}
+
+#[test]
+fn a_branch_renamed_here_keeps_its_issue() {
+    let (mut d, p) = drive();
+    let made = Worktree {
+        issue: Some(4),
+        ..split("/code/a-x")
+    };
+    let was = made.branch.clone();
+    let _ = d.record_worktree(&p.id, made);
+    assert!(d.branch_renamed(&p.id, "another", "new").is_empty());
+    assert!(!d.branch_renamed(&p.id, &was, "new").is_empty());
+    let now = &d.get(&p.id).unwrap().worktrees[0];
+    assert_eq!((now.branch.as_str(), now.issue), ("new", Some(4)));
 }
 
 #[test]

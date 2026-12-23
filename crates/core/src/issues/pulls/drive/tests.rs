@@ -254,7 +254,7 @@ fn a_lookup_links_one_and_leaves_several_for_a_person() {
     };
     assert_eq!(found(Lookup::One(pull(81))), ["link 1"]);
     assert_eq!(found(Lookup::None), ["changed"]);
-    let several = Lookup::Several([81, 82].map(|n| answer(PrState::Open, &url(n))).into());
+    let several = Lookup::Offered([81, 82].map(|n| answer(PrState::Open, &url(n))).into());
     assert_eq!(found(several.clone()), ["changed"]);
     assert_eq!(d.looked(&id(), 1, &by()), Some(&several));
     let other = Holder::Session {

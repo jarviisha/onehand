@@ -313,7 +313,7 @@ impl Shell {
                 Ok(cut) => {
                     shell.workflow_launcher = None;
                     let project =
-                        crate::projects::record_cut(&root_of_cut, &cut.dir, &cut.branch, cx);
+                        crate::projects::record_cut(&root_of_cut, &cut, launch.issue(), cx);
                     let (_, fx) = shell
                         .window
                         .workspace

@@ -152,6 +152,11 @@ impl Launch {
         &self.brief.title
     }
 
+    /// The issue it works.
+    pub fn issue(&self) -> Option<&IssueRef> {
+        self.issue.as_ref()
+    }
+
     /// It works on the worktree `cut` for it.
     pub fn on_worktree(mut self, cut: Worktree) -> Self {
         self.setup = Setup {

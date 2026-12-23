@@ -100,6 +100,11 @@ pub struct Worktree {
     /// sub-folder of it that the project folder is of its repository.
     pub path: PathBuf,
     pub branch: String,
+    /// The issue `branch` was cut for, by the project's own number for it:
+    /// a word on that branch alone, not on who works there or on another
+    /// branch found checked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<u64>,
     /// The branch or commit it was cut from, when that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
