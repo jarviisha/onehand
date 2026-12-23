@@ -31,10 +31,11 @@ use crate::chat::session::{ChatEvent, ChatSession, Owed};
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task, WeakEntity};
 use onehand_core::Now;
 use onehand_core::chat::Chat;
+use onehand_core::git::snapshot;
+use onehand_core::task::Approval;
 use onehand_core::task::drive::link::{self, Joined, Out};
 use onehand_core::task::drive::{Aim, Effect, Input, Lane, NotOpened, RunDrive, Signal, Timer};
 use onehand_core::task::tasks::{Start, link as tasks_link};
-use onehand_core::task::{Approval, marks};
 use onehand_core::workflow::{Facts, Mark, Run, Verdict, run_command_blocking};
 use onehand_ui::Overlays as _;
 use std::collections::BTreeMap;
@@ -477,7 +478,7 @@ fn perform(id: &str, effects: Vec<Effect>, cx: &mut App) {
         let session = read(id, cx, Driven::session).flatten();
         match effect {
             Effect::Pin { dir, refs } => spawn_feed(id, cx, move || {
-                Input::Pinned(marks::pin_blocking(&dir, &refs))
+                Input::Pinned(snapshot::pin_blocking(&dir, &refs))
             }),
             Effect::Measure { dir } => {
                 spawn_feed(id, cx, move || Input::Measured(Mark::read_blocking(&dir)))

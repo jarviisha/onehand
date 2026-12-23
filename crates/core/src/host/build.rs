@@ -213,7 +213,7 @@ fn build_in(
     refuse_unfit(job.top)?;
     let place = Place::of(host, &job.os, &host_dir(laptop, job.top), local_home);
     place.keeps(job.reserve)?;
-    let snapshot = crate::task::marks::pin_blocking(job.top, &[])?;
+    let snapshot = crate::git::snapshot::pin_blocking(job.top, &[])?;
 
     place.receive(job.top, &snapshot)?;
     let (exit, hint) = place.run(job, &snapshot, line, told, cancel)?;

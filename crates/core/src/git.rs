@@ -11,5 +11,6 @@ pub mod branch;
 pub mod remote;
 pub mod repo;
 pub mod run;
+pub mod snapshot;
 pub mod status;
 pub mod worktree;

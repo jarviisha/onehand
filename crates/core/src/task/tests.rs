@@ -1,6 +1,7 @@
 use super::queue::{place_blocking, queued_said, Queue};
 use super::*;
 use super::{Group, Section, Source, Working};
+use crate::git::snapshot;
 use crate::workflow::builtin;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -201,7 +202,7 @@ fn a_mark_holds_untracked_work_and_leaves_the_persons_index_alone() {
     // On an unborn HEAD, in a repository that sets no identity: the mark
     // commits as onehand, whatever the person's own config says.
     let refs = [marks::ref_name("t", "r", 1, false)];
-    let unborn = marks::pin_blocking(&repo, &refs).unwrap();
+    let unborn = snapshot::pin_blocking(&repo, &refs).unwrap();
     assert_eq!(git(&repo, &["rev-parse", &refs[0]]), unborn);
     assert_eq!(git(&repo, &["show", &format!("{unborn}:first.txt")]), "one");
     assert_eq!(git(&repo, &["status", "--porcelain"]), "?? first.txt");
@@ -220,7 +221,7 @@ fn a_mark_holds_untracked_work_and_leaves_the_persons_index_alone() {
         marks::ref_name("t", "r", 1, true),
         marks::ref_name("t", "r", 2, false),
     ];
-    let mark = marks::pin_blocking(&repo, &both).unwrap();
+    let mark = snapshot::pin_blocking(&repo, &both).unwrap();
     assert_eq!(git(&repo, &["rev-parse", &both[1]]), mark);
     assert_eq!(
         git(&repo, &["rev-parse", &format!("{mark}^")]),
@@ -425,8 +426,8 @@ fn dropping_a_tasks_marks_leaves_every_other_tasks() {
         marks::ref_name("t1", "r2", 1, true),
     ];
     let theirs = [marks::ref_name("t10", "r", 1, false)];
-    marks::pin_blocking(&repo, &mine).unwrap();
-    marks::pin_blocking(&repo, &theirs).unwrap();
+    snapshot::pin_blocking(&repo, &mine).unwrap();
+    snapshot::pin_blocking(&repo, &theirs).unwrap();
     marks::drop_blocking(&repo, "t1").unwrap();
     assert_eq!(
         git(
@@ -440,16 +441,19 @@ fn dropping_a_tasks_marks_leaves_every_other_tasks() {
 
 #[test]
 fn the_work_is_read_against_a_mark_and_its_branch() {
-    use marks::Against;
+    use snapshot::Against;
     let repo = repo_with_commit("against");
-    let mark = marks::pin_blocking(&repo, &[]).unwrap();
-    assert_eq!(marks::against_blocking(&repo, &mark), Ok(Against::Same));
+    let mark = snapshot::pin_blocking(&repo, &[]).unwrap();
+    assert_eq!(snapshot::against_blocking(&repo, &mark), Ok(Against::Same));
     std::fs::write(repo.join("b.txt"), "b").unwrap();
-    assert_eq!(marks::against_blocking(&repo, &mark), Ok(Against::Changed));
+    assert_eq!(
+        snapshot::against_blocking(&repo, &mark),
+        Ok(Against::Changed)
+    );
     std::fs::remove_file(repo.join("b.txt")).unwrap();
     git(&repo, &["checkout", "-q", "-b", "other"]);
     assert_eq!(
-        marks::against_blocking(&repo, &mark),
+        snapshot::against_blocking(&repo, &mark),
         Ok(Against::OtherBranch("main".into()))
     );
     let _ = std::fs::remove_dir_all(&repo);
@@ -461,12 +465,12 @@ fn a_visits_changes_and_a_files_diff_read_between_two_marks() {
     let repo = repo_with_commit("changes");
     std::fs::write(repo.join("gone.txt"), "x").unwrap();
     git(&repo, &["add", "gone.txt"]);
-    let from = marks::pin_blocking(&repo, &[]).unwrap();
+    let from = snapshot::pin_blocking(&repo, &[]).unwrap();
     std::fs::write(repo.join("a.txt"), "a\nb").unwrap();
     std::fs::write(repo.join("new.txt"), "n").unwrap();
     std::fs::remove_file(repo.join("gone.txt")).unwrap();
-    let to = marks::pin_blocking(&repo, &[]).unwrap();
-    let changes = marks::changes_blocking(&repo, &from, &to).unwrap();
+    let to = snapshot::pin_blocking(&repo, &[]).unwrap();
+    let changes = snapshot::changes_blocking(&repo, &from, &to).unwrap();
     let said: Vec<(&str, Option<(u32, u32)>)> =
         changes.iter().map(|c| (c.path.as_str(), c.lines)).collect();
     assert_eq!(
@@ -478,15 +482,15 @@ fn a_visits_changes_and_a_files_diff_read_between_two_marks() {
         ]
     );
     assert_eq!(
-        marks::file_diff_blocking(&repo, &from, &to, "new.txt").unwrap(),
+        snapshot::file_diff_blocking(&repo, &from, &to, "new.txt").unwrap(),
         [D::Added("n".into())]
     );
     assert_eq!(
-        marks::file_diff_blocking(&repo, &from, &to, "gone.txt").unwrap(),
+        snapshot::file_diff_blocking(&repo, &from, &to, "gone.txt").unwrap(),
         [D::Removed("x".into())]
     );
     assert!(
-        marks::file_diff_blocking(&repo, "0000000", &to, "a.txt").is_err(),
+        snapshot::file_diff_blocking(&repo, "0000000", &to, "a.txt").is_err(),
         "a mark that is not there is not an empty file"
     );
     let _ = std::fs::remove_dir_all(&repo);

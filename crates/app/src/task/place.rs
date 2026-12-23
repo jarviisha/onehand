@@ -7,6 +7,7 @@ use super::{Tasks, with_drive};
 use crate::chat::session::{ChatEvent, ChatSession};
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task as GpuiTask};
+use onehand_core::git::snapshot;
 use onehand_core::git::worktree::removal;
 use onehand_core::issues::link;
 use onehand_core::task::tasks::{
@@ -242,7 +243,7 @@ pub(super) fn perform(
                 cx.spawn(async move |cx| {
                     let pinned = cx
                         .background_executor()
-                        .spawn(async move { marks::pin_blocking(&dir, &refs) })
+                        .spawn(async move { snapshot::pin_blocking(&dir, &refs) })
                         .await;
                     cx.update(|cx| feed(Input::Pinned { task, from, pinned }, cx));
                 })

@@ -325,7 +325,7 @@ history, capped (`HISTORY_MAX`).
 
 ## The run's drive
 
-Code: `crates/app/src/task/carrier.rs`, `crates/core/src/task/drive.rs`, `crates/core/src/task/drive/`, `crates/core/src/task/marks.rs`
+Code: `crates/app/src/task/carrier.rs`, `crates/core/src/task/drive.rs`, `crates/core/src/task/drive/`, `crates/core/src/task/marks.rs`, `crates/core/src/git/snapshot.rs`
 
 The run's drive (`task::drive::RunDrive`) decides in core, with no timer or I/O of its own; the
 app's carrier only carries out its effects and reports back, and every command to a run goes

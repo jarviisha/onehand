@@ -829,7 +829,7 @@ fn next_run(
         let against = match end {
             Some(end) => cx
                 .background_executor()
-                .spawn(async move { onehand_core::task::marks::against_blocking(&dir, &end) })
+                .spawn(async move { onehand_core::git::snapshot::against_blocking(&dir, &end) })
                 .await
                 .ok(),
             None => None,
@@ -844,8 +844,10 @@ fn next_run(
         // What refuses it before anything is taken: the work, and the task
         // as it stands.
         let before = cx.update(|cx| {
-            (against.as_ref().and_then(|a| a.refuses_retry()))
-                .or_else(|| crate::task::next_run_refused(&task, cx))
+            (against
+                .as_ref()
+                .and_then(onehand_core::task::marks::refuses_retry))
+            .or_else(|| crate::task::next_run_refused(&task, cx))
         });
         if let Some(why) = before {
             return cx.update(|cx| handle(landed(Err(why), false), cx));

@@ -11,9 +11,10 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Styled as _, Window};
+use onehand_core::git::snapshot::{self, Against};
 use onehand_core::preflight;
 use onehand_core::task::Task;
-use onehand_core::task::marks::{self, Against};
+use onehand_core::task::marks;
 use onehand_core::task::tasks::Retry;
 use onehand_core::task::work::Act;
 use onehand_core::workflow::{Changed, Field, Run, Template, WithCurrent};
@@ -86,7 +87,7 @@ impl Shell {
             let against = match end {
                 Some(end) => cx
                     .background_executor()
-                    .spawn(async move { marks::against_blocking(&dir, &end) })
+                    .spawn(async move { snapshot::against_blocking(&dir, &end) })
                     .await
                     .inspect_err(|why| eprintln!("onehand: the work was not read: {why}"))
                     .ok(),
@@ -400,7 +401,7 @@ impl Shell {
 /// A last run that worked on another branch is retried only once that branch
 /// is checked out again: said, and nothing opened.
 fn refused_elsewhere(against: &Option<Against>, window: &mut Window, cx: &mut App) -> bool {
-    let Some(why) = against.as_ref().and_then(Against::refuses_retry) else {
+    let Some(why) = against.as_ref().and_then(marks::refuses_retry) else {
         return false;
     };
     window.toast(crate::toast::warning(why), cx);
