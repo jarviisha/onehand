@@ -14,6 +14,14 @@ pub struct Repo {
     pub common: PathBuf,
 }
 
+impl Repo {
+    /// Whether the checkout is the repository's main one, not a linked
+    /// worktree.
+    pub(crate) fn is_main(&self) -> bool {
+        self.common == self.top.join(".git")
+    }
+}
+
 /// The checkout `dir` is in, and its repository: `None` when git says it is
 /// in no checkout at all. Blocking.
 ///

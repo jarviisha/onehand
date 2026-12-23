@@ -13,7 +13,7 @@
 
 use super::{Folder, ProjectId, Projects};
 use crate::git::branch::current_branch_blocking;
-use crate::git::repo::repo_of_blocking;
+use crate::git::repo::{repo_of_blocking, Repo};
 use crate::workspace::HostName;
 use std::path::{Path, PathBuf};
 
@@ -46,14 +46,15 @@ pub fn place_blocking(projects: &Projects, host: Option<&HostName>, folder: &Pat
     if host.is_some() {
         return Placement::New;
     }
-    let Some((common, sub, false)) = repo_key_blocking(&canon) else {
+    let Some((repo, sub)) = repo_key_blocking(&canon).filter(|(repo, _)| !repo.is_main()) else {
         return Placement::New;
     };
     let owner = projects
         .iter()
         .filter(|project| project.host.is_none())
         .find(|project| {
-            repo_key_blocking(&project.path).is_some_and(|(c, s, _)| c == common && s == sub)
+            repo_key_blocking(&project.path)
+                .is_some_and(|(its, at)| its.common == repo.common && at == sub)
         });
     match owner {
         Some(project) => Placement::WorktreeOf {
@@ -64,16 +65,13 @@ pub fn place_blocking(projects: &Projects, host: Option<&HostName>, folder: &Pat
     }
 }
 
-/// `folder`'s repository, as what tells checkouts of one repository apart
-/// from another's: its common git directory, the folder's path within its
-/// checkout, and whether that checkout is the main one. `None` outside git,
-/// or when git cannot say. Blocking.
-pub(crate) fn repo_key_blocking(folder: &Path) -> Option<(PathBuf, PathBuf, bool)> {
+/// The checkout `folder` is in, with its repository, and the folder's path
+/// within it. `None` outside git, or when git cannot say. Blocking.
+fn repo_key_blocking(folder: &Path) -> Option<(Repo, PathBuf)> {
     let canon = std::fs::canonicalize(folder).ok()?;
     let repo = repo_of_blocking(&canon).ok()??;
     let sub = canon.strip_prefix(&repo.top).ok()?.to_path_buf();
-    let main = repo.common == repo.top.join(".git");
-    Some((repo.common, sub, main))
+    Some((repo, sub))
 }
 
 #[cfg(test)]
