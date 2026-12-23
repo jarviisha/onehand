@@ -15,7 +15,7 @@ mod remote;
 
 use onehand_core::connector::{Check, Connector, PullRequest, RemoteIssue, SyncListing};
 use onehand_core::git::remote::{
-    fetch_blocking, fetch_from_blocking, push_blocking, push_to_blocking,
+    fetch_blocking, fetch_from_blocking, is_gone, push_blocking, push_to_blocking,
 };
 use onehand_core::issues::Snapshot;
 use pulls::{FIELDS, pull_request_at, pull_requests};
@@ -165,7 +165,7 @@ impl Connector for GitHub {
     /// GitHub does not have is its answer whichever way it was asked.
     fn fetch_blocking(&self, root: &Path, branch: &str, cancel: &AtomicBool) -> Result<(), String> {
         fetch_blocking(root, "origin", branch, cancel).or_else(|over_origin| {
-            let https = match over_origin.contains("couldn't find remote ref") {
+            let https = match is_gone(&over_origin) {
                 true => None,
                 false => https_origin(root),
             };

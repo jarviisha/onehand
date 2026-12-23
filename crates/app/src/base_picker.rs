@@ -4,6 +4,7 @@
 //! What is offered comes from the repository alone, so opening the menu waits
 //! on no remote; the branch picked is fetched when the work starts.
 
+use crate::controls::Refuses as _;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, SharedString,
     Styled as _, Window,
@@ -37,7 +38,7 @@ pub(crate) fn name(from: &StartFrom, choices: &Choices) -> String {
             Some(branch) => format!("Current branch ({branch})"),
             None => "Current commit".to_string(),
         },
-        StartFrom::Kept(kept) => format!("{} as last fetched ({})", kept.base, kept.said),
+        StartFrom::Kept(kept) => format!("{} as last fetched ({})", kept.name(), kept.said),
     }
 }
 
@@ -60,8 +61,8 @@ fn rows(
         .map(StartFrom::Branch)
         .filter(|branch| branch != rule)
         .collect();
-    let cut = branches.len().saturating_sub(BRANCHES_SHOWN);
-    branches.truncate(BRANCHES_SHOWN);
+    let past = branches.split_off(BRANCHES_SHOWN.min(branches.len()));
+    let cut = past.iter().filter(|branch| *branch != picked).count();
     rows.extend(branches);
     // One past the cap, gone from the repository, or the copy a failed fetch
     // offered is still what is picked.
@@ -72,19 +73,38 @@ fn rows(
 }
 
 /// A picker of what work starts from, set to `picked`, its menu headed by
-/// `rule`, what it starts from when nobody picks. `then` is told the pick.
+/// `rule`, what it starts from when nobody picks, with the checkout's own
+/// where `current` offers it. `then` is told the pick; none is taken while it
+/// is `refused`, for the reason given.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn base_picker(
     id: impl Into<ElementId>,
     choices: &Choices,
     rule: &StartFrom,
     picked: &StartFrom,
     current: bool,
+    refused: Option<&'static str>,
     cx: &App,
     then: impl Fn(&StartFrom, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let id = id.into();
-    let (rows, cut) = rows(choices, rule, picked, current);
     let set = !(*picked == StartFrom::Default && choices.lacks_default());
+    let words = name(picked, choices);
+    let trigger = onehand_ui::picker(
+        (id.clone(), "trigger"),
+        words.clone(),
+        set,
+        onehand_ui::ControlSize::Tall,
+        cx,
+    )
+    // Its words are cut where the form is narrower than they are.
+    .flex_shrink(1.)
+    .min_w_0()
+    .debug_selector(|| "base-picker".into());
+    if refused.is_some() {
+        return trigger.refuses(refused).into_any_element();
+    }
+    let (rows, cut) = rows(choices, rule, picked, current);
     let rows: Vec<(StartFrom, SharedString, bool)> = rows
         .into_iter()
         .map(|row| {
@@ -94,39 +114,23 @@ pub(crate) fn base_picker(
         })
         .collect();
     let then = Rc::new(then);
-    // Its words are cut where the form is narrower than they are.
     let gives_way = gpui::StyleRefinement::default()
         .flex()
         .min_w_0()
         .flex_shrink(1.);
-    crate::controls::menu_below(
-        (id.clone(), "menu"),
-        onehand_ui::picker(
-            (id, "trigger"),
-            name(picked, choices),
-            set,
-            onehand_ui::ControlSize::Tall,
-            cx,
-        )
-        // A branch's name may be longer than the form is wide.
-        .tooltip(name(picked, choices))
-        .flex_shrink(1.)
-        .min_w_0()
-        .debug_selector(|| "base-picker".into()),
-        move |mut menu, _, _| {
-            for (row, label, checked) in &rows {
-                let (row, then) = (row.clone(), then.clone());
-                menu = menu.item(
-                    crate::controls::menu_item(label.clone())
-                        .checked(*checked)
-                        .on_click(move |_, window: &mut Window, cx: &mut App| {
-                            then(&row, window, cx)
-                        }),
-                );
-            }
-            menu.cut(&onehand_ui::Cut::more(cut).of(onehand_ui::Noun::new("branch", "branches")))
-        },
-    )
+    crate::controls::menu_below((id, "menu"), trigger.tooltip(words), move |menu, _, _| {
+        // Longer than a small window is tall.
+        let mut menu = menu.scrollable(true);
+        for (row, label, checked) in &rows {
+            let (row, then) = (row.clone(), then.clone());
+            menu = menu.item(
+                crate::controls::menu_item(label.clone())
+                    .checked(*checked)
+                    .on_click(move |_, window: &mut Window, cx: &mut App| then(&row, window, cx)),
+            );
+        }
+        menu.cut(&onehand_ui::Cut::more(cut).of(onehand_ui::Noun::new("branch", "branches")))
+    })
     .trigger_style(gives_way)
     .into_any_element()
 }
@@ -177,7 +181,7 @@ mod tests {
     fn a_pick_past_the_cap_is_still_shown() {
         let last = StartFrom::Branch(origin("b24"));
         let (names, cut) = named(&last, &choices(25), false);
-        assert_eq!((names.len(), cut), (22, 5));
+        assert_eq!((names.len(), cut), (22, 4));
         assert_eq!(names.last().unwrap(), "origin/b24");
     }
 

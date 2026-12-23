@@ -161,7 +161,7 @@ fn the_branch_checked_out_is_the_start_only_when_picked(cx: &mut TestAppContext)
 fn a_fetch_that_fails_starts_only_from_the_copy_the_person_takes(cx: &mut TestAppContext) {
     let mut up = Up::new("launch-away", 915_003, true, cx);
     let origin = up.dir.join("origin.git");
-    std::fs::rename(&origin, up.dir.join("away.git")).unwrap();
+    std::fs::remove_dir_all(&origin).unwrap();
     up.act(|shell, window, cx| shell.commit_workflow(window, cx));
     let said = up.refused();
     assert!(
@@ -169,6 +169,15 @@ fn a_fetch_that_fails_starts_only_from_the_copy_the_person_takes(cx: &mut TestAp
         "{said}"
     );
     assert!(up.worktrees().is_empty());
+    // Another workflow, which may work in the checkout, is not what the copy
+    // was offered for.
+    up.act(|shell, window, cx| {
+        let at = shell.workflow_launcher.as_ref().unwrap().template;
+        shell.pick_workflow_template(at, cx);
+        assert!(shell.workflow_launcher.as_ref().unwrap().kept.is_none());
+        shell.commit_workflow(window, cx)
+    });
+    up.refused();
     up.act(|shell, window, cx| shell.commit_workflow_from_kept(window, cx));
     let cut = up.cut();
     assert_eq!(cut.from.as_deref(), Some("origin/main"));
@@ -198,6 +207,25 @@ fn cancel_calls_the_fetch_off_and_keeps_what_was_written(cx: &mut TestAppContext
         shell.cancel_workflow(cx);
         assert!(shell.workflow_launcher.is_none(), "and now it closes");
     });
+}
+
+#[gpui::test]
+fn one_pressed_again_after_a_cancel_runs_once_as_written_last(cx: &mut TestAppContext) {
+    let mut up = Up::new("launch-again", 915_007, true, cx);
+    up.act(|shell, window, cx| {
+        shell.commit_workflow(window, cx);
+        shell.cancel_workflow(cx);
+        shell.commit_workflow(window, cx);
+        let launcher = shell.workflow_launcher.as_ref().unwrap();
+        launcher.title.set_value("Better", window, cx);
+    });
+    let cut = up.cut();
+    for _ in 0..30 {
+        up.cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(cut.branch, "workflow/better");
+    assert_eq!(up.worktrees().len(), 1);
 }
 
 #[gpui::test]

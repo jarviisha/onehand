@@ -262,12 +262,10 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         Some(Err(why)) => format!("This workflow cannot be read: {why}"),
         None => "No workflow is on offer yet".to_string(),
     };
-    // Asked only of a workflow that cuts a branch, unless its project turns
-    // out to be in no repository.
+    // Asked only of a workflow that cuts a branch.
     let base = (picked.as_ref())
         .and_then(|entry| entry.template.as_ref().ok())
         .filter(|template| template.place == onehand_core::workflow::Place::Worktree)
-        .filter(|_| launcher.ground.as_ref().is_none_or(|ground| ground.in_git))
         .zip(shell.workflow_base(cx))
         .map(|(_, from)| WorkflowBase {
             choices: (launcher.ground.as_ref())
@@ -275,6 +273,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             rule: crate::projects::start_from(&launcher.root, cx),
             from,
             fetching,
+            busy,
         });
     let handle = cx.entity();
     let left_out = entries
@@ -324,39 +323,45 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             let from_pick = handle.clone();
             let handle = handle.clone();
             let names = names.clone();
-            let picker = crate::controls::menu_below(
-                "workflow-template",
-                onehand_ui::picker(
-                    "workflow-template-trigger",
-                    picker_name.clone(),
-                    true,
-                    onehand_ui::ControlSize::Tall,
-                    cx,
-                ),
-                move |mut menu, _, _| {
-                    for (at, name, shipped) in &names {
-                        let (at, handle) = (*at, handle.clone());
-                        let label = match shipped {
-                            true => format!("{name} (built in)"),
-                            false => name.clone(),
-                        };
-                        menu = menu.item(
-                            crate::controls::menu_item(label)
-                                .checked(at == current)
-                                .on_click(move |_, _, cx: &mut App| {
-                                    handle.update(cx, |shell: &mut Shell, cx| {
-                                        shell.pick_workflow_template(at, cx)
-                                    });
-                                }),
-                        );
-                    }
-                    menu = menu.cut(
-                        &onehand_ui::Cut::more(left_out)
-                            .of(onehand_ui::Noun::new("workflow", "workflows")),
-                    );
-                    menu
-                },
+            let trigger = onehand_ui::picker(
+                "workflow-template-trigger",
+                picker_name.clone(),
+                true,
+                onehand_ui::ControlSize::Tall,
+                cx,
             );
+            // What is being started is the one that was picked.
+            let picker = match busy {
+                true => trigger.refuses(Some(STARTING)).into_any_element(),
+                false => crate::controls::menu_below(
+                    "workflow-template",
+                    trigger,
+                    move |mut menu, _, _| {
+                        for (at, name, shipped) in &names {
+                            let (at, handle) = (*at, handle.clone());
+                            let label = match shipped {
+                                true => format!("{name} (built in)"),
+                                false => name.clone(),
+                            };
+                            menu = menu.item(
+                                crate::controls::menu_item(label)
+                                    .checked(at == current)
+                                    .on_click(move |_, _, cx: &mut App| {
+                                        handle.update(cx, |shell: &mut Shell, cx| {
+                                            shell.pick_workflow_template(at, cx)
+                                        });
+                                    }),
+                            );
+                        }
+                        menu = menu.cut(
+                            &onehand_ui::Cut::more(left_out)
+                                .of(onehand_ui::Noun::new("workflow", "workflows")),
+                        );
+                        menu
+                    },
+                )
+                .into_any_element(),
+            };
             let column = div()
                 .v_flex()
                 .gap_4()
@@ -472,13 +477,21 @@ struct WorkflowBase {
     rule: StartFrom,
     from: StartFrom,
     fetching: bool,
+    /// A start is on its way, from what it was set to.
+    busy: bool,
 }
 
 impl WorkflowBase {
     fn field(&self, handle: &Entity<Shell>, cx: &App) -> gpui::Div {
-        let about = match self.fetching {
-            true => "Fetching the branch…",
-            false => "Where its new branch starts, fetched first",
+        let remote = match &self.from {
+            StartFrom::Default => true,
+            StartFrom::Branch(base) => base.remote.is_some(),
+            StartFrom::Current | StartFrom::Kept(_) => false,
+        };
+        let about = match (remote, self.fetching) {
+            (true, true) => "Fetching the branch…",
+            (true, false) => "Where its new branch starts, fetched first",
+            (false, _) => "Where its new branch starts",
         };
         let handle = handle.clone();
         let picker = crate::base_picker::base_picker(
@@ -487,6 +500,7 @@ impl WorkflowBase {
             &self.rule,
             &self.from,
             true,
+            self.busy.then_some(STARTING),
             cx,
             move |from, _, cx| {
                 handle.update(cx, |shell: &mut Shell, cx| {
@@ -633,8 +647,8 @@ fn blocked(blocking: usize) -> Option<String> {
     (blocking > 0).then(|| BLOCKED.to_string())
 }
 
-// Why a dialog's buttons refuse while its work runs: the work cannot be called
-// back, nor asked for a second time.
+// Why a dialog's controls refuse while its work runs: what is being made cannot
+// be called back, nor asked for a second time.
 const STARTING: &str = "The run is starting";
 const BLOCKED: &str = "Clear what blocks the start first";
 

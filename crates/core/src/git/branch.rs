@@ -124,18 +124,25 @@ pub fn branches_blocking(root: &Path) -> Result<Vec<(Option<String>, String)>, S
         .collect())
 }
 
-/// The commit `name` stands for at `root`, and how it reads to a person: its
-/// short name and how long ago it was made. Blocking.
-pub(crate) fn commit_blocking(root: &Path, name: &str) -> Result<(String, String), String> {
+/// The commit `name` stands for at `root`: its name, its short name, and when
+/// it was made, in seconds since the epoch. Blocking.
+pub(crate) fn commit_blocking(root: &Path, name: &str) -> Result<(String, String, u64), String> {
     let commit = format!("{name}^{{commit}}");
-    let said = "--format=%H%x09%h, %cr";
+    let said = "--format=%H %h %ct";
     let said = read_blocking(
         root,
         &["log", "-1", "--no-show-signature", said, &commit, "--"],
     )?;
-    said.split_once('\t')
-        .map(|(commit, said)| (commit.to_string(), said.to_string()))
-        .ok_or_else(|| format!("git named no commit for {name}"))
+    let mut said = said.split(' ');
+    let read = (
+        said.next(),
+        said.next(),
+        said.next().and_then(|at| at.parse().ok()),
+    );
+    match read {
+        (Some(commit), Some(short), Some(made)) => Ok((commit.into(), short.into(), made)),
+        (_, _, _) => Err(format!("git named no commit for {name}")),
+    }
 }
 
 /// How many commits the checkout at `dir` has that `base` does not — what a run

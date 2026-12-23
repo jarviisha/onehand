@@ -424,7 +424,9 @@ launcher, else *Base branch* in Settings ▸ Projects, else the default branch o
 refusal, and `HEAD` is only ever picked (*Current branch*). It is fetched first, and *Cancel* calls
 that off. One that cannot be fetched is said, with *Start from the last copy* in the launcher; off
 screen (a board, a schedule, a tool) the start is refused. The worktree records the branch and the
-commit it started at, and the run's pull request goes into that branch when it is `origin`'s.
+commit it started at, and the run's pull request goes into it when it is a
+branch of `origin` somebody chose, else into the default. GitHub closes no issue for a pull request
+into another branch than the default.
 
 A command step naming no command needs the project's check command, set on the project's page
 beside *Run check* and kept in the workspace file.

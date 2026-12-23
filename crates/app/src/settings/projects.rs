@@ -287,6 +287,7 @@ fn base_branch(shell: &Shell, root: &Path, cx: &App) -> Option<AnyElement> {
         &StartFrom::Default,
         &crate::projects::start_from(root, cx),
         false,
+        None,
         cx,
         move |from, _, cx| {
             let base = match from {
@@ -299,7 +300,7 @@ fn base_branch(shell: &Shell, root: &Path, cx: &App) -> Option<AnyElement> {
     Some(
         onehand_ui::field(
             "Base branch",
-            about("Where a workflow's new branch starts, fetched first"),
+            about("Where a workflow's new branch starts"),
             div().h_flex().child(picker),
             cx,
         )

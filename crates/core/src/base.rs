@@ -69,10 +69,16 @@ pub enum StartFrom {
 /// The last copy of a base there is here, offered when it cannot be fetched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Kept {
-    pub base: Base,
-    commit: String,
+    point: Point,
     /// The commit as a person reads it: its short name and its age.
     pub said: String,
+}
+
+impl Kept {
+    /// The branch it is a copy of, as a person names it.
+    pub fn name(&self) -> &str {
+        &self.point.name
+    }
 }
 
 /// Where new work starts: settled, fetched and named as a commit.
@@ -82,18 +88,10 @@ pub struct Point {
     /// checkout.
     pub name: String,
     pub commit: String,
-    /// The branch of `origin` it is, which its pull request goes back into.
+    /// The branch of `origin` somebody chose, which its pull request goes
+    /// back into. None for the default, which the forge knows itself and, on
+    /// a fork, better: it is then the default of the repository forked.
     pub into: Option<String>,
-}
-
-impl Point {
-    fn of(base: Base, commit: String) -> Self {
-        Self {
-            name: base.to_string(),
-            commit,
-            into: (base.remote.as_deref() == Some(ORIGIN)).then_some(base.branch),
-        }
-    }
 }
 
 /// Why there is nowhere to start.
@@ -101,12 +99,12 @@ impl Point {
 pub enum Refusal {
     /// Nobody chose a base, and `origin` is not there to have one.
     NoBase,
-    /// `base` could not be fetched, for `why`; the last copy of it here, when
-    /// there is one, is a person's to take.
+    /// The branch `name` could not be fetched, for `why`; the last copy of it
+    /// here, when there is one, is a person's to take.
     NotFetched {
-        base: Base,
+        name: String,
         why: String,
-        kept: Option<Kept>,
+        kept: Option<Box<Kept>>,
     },
     /// It was called off.
     CalledOff,
@@ -117,7 +115,7 @@ impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NoBase => f.write_str(NO_BASE),
-            Self::NotFetched { base, why, .. } => write!(f, "{base} could not be fetched: {why}"),
+            Self::NotFetched { name, why, .. } => write!(f, "{name} could not be fetched: {why}"),
             Self::CalledOff => f.write_str("It was called off"),
             Self::Other(why) => f.write_str(why),
         }
@@ -138,9 +136,10 @@ pub fn settle_blocking(
         false => Refusal::Other(why),
     };
     let base = match from {
-        StartFrom::Kept(kept) => return Ok(Point::of(kept.base.clone(), kept.commit.clone())),
+        StartFrom::Kept(kept) => return Ok(kept.point.clone()),
         StartFrom::Current => {
-            let commit = branch::head_blocking(root).map_err(refused)?;
+            let (commit, _, _) = branch::commit_blocking(root, "HEAD")
+                .map_err(|_| refused("There is no commit here to start from".to_string()))?;
             let name = branch::current_branch_blocking(root).unwrap_or_else(|_| commit.clone());
             return Ok(Point {
                 name,
@@ -150,6 +149,14 @@ pub fn settle_blocking(
         }
         StartFrom::Branch(base) => base.clone(),
         StartFrom::Default => remote::default_branch_blocking(root, cancel)
+            // The forge has its own way in, as it has for the fetch.
+            .or_else(|why| match forge_for(ORIGIN, root, connectors) {
+                Some(forge) if !cancel.load(Ordering::SeqCst) => forge
+                    .default_branch_blocking(root)
+                    .map(Some)
+                    .map_err(|_| why),
+                Some(_) | None => Err(why),
+            })
             .map_err(|why| {
                 refused(format!(
                     "The default branch of origin could not be read: {why}"
@@ -158,10 +165,18 @@ pub fn settle_blocking(
             .map(Base::origin)
             .ok_or(Refusal::NoBase)?,
     };
+    let point = |commit: String| Point {
+        name: base.to_string(),
+        commit,
+        into: match (from, base.remote.as_deref()) {
+            (StartFrom::Branch(_), Some(ORIGIN)) => Some(base.branch.clone()),
+            (_, _) => None,
+        },
+    };
     let Some(of) = &base.remote else {
-        let (commit, _) = branch::commit_blocking(root, &format!("refs/heads/{}", base.branch))
+        let (commit, _, _) = branch::commit_blocking(root, &format!("refs/heads/{}", base.branch))
             .map_err(|_| refused(format!("There is no branch {base} here")))?;
-        return Ok(Point::of(base, commit));
+        return Ok(point(commit));
     };
     let fetched = match forge_for(of, root, connectors) {
         Some(forge) => forge.fetch_blocking(root, &base.branch, cancel),
@@ -170,17 +185,20 @@ pub fn settle_blocking(
     let here = branch::commit_blocking(root, &format!("refs/remotes/{of}/{}", base.branch));
     match fetched {
         Ok(()) => {
-            let (commit, _) = here.map_err(refused)?;
-            Ok(Point::of(base, commit))
+            let (commit, _, _) = here.map_err(refused)?;
+            Ok(point(commit))
         }
         Err(_) if cancel.load(Ordering::SeqCst) => Err(Refusal::CalledOff),
         Err(why) => Err(Refusal::NotFetched {
-            kept: here.ok().map(|(commit, said)| Kept {
-                base: base.clone(),
-                commit,
-                said,
+            // Work on a branch `origin` no longer has could go back nowhere.
+            kept: (here.ok().filter(|_| !remote::is_gone(&why))).map(|(commit, short, made)| {
+                let age = crate::rel_time(crate::Now::read().secs, made);
+                Box::new(Kept {
+                    point: point(commit),
+                    said: format!("{short}, {age}"),
+                })
             }),
-            base,
+            name: base.to_string(),
             why,
         }),
     }

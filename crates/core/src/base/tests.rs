@@ -52,7 +52,7 @@ impl Rig {
     }
 
     fn away(&self) {
-        std::fs::rename(&self.origin, self.origin.with_extension("away")).unwrap();
+        std::fs::remove_dir_all(&self.origin).unwrap();
     }
 }
 
@@ -70,10 +70,8 @@ fn remote(branch: &str) -> StartFrom {
 fn work_starts_at_the_default_branch_as_origin_has_it_now() {
     let rig = Rig::new("default");
     let at = rig.settle(&StartFrom::Default).unwrap();
-    assert_eq!(
-        (at.name.as_str(), at.into.as_deref()),
-        ("origin/main", Some("main"))
-    );
+    // The default is the forge's to name, which on a fork is not `origin`'s.
+    assert_eq!((at.name.as_str(), &at.into), ("origin/main", &None));
     assert_eq!(at.commit, rig.newest);
     // Cut there, the branch holds nothing of the one checked out, and tracks
     // nothing: a plain push of it never lands on the base.
@@ -129,15 +127,16 @@ fn a_fetch_that_fails_refuses_and_offers_the_last_copy() {
     let rig = Rig::new("away");
     rig.away();
     let Err(Refusal::NotFetched {
-        base,
+        name,
         kept: Some(kept),
         ..
-    }) = rig.settle(&StartFrom::Default)
+    }) = rig.settle(&remote("main"))
     else {
         panic!("started without a fetch");
     };
-    assert_eq!(base.to_string(), "origin/main");
-    let at = rig.settle(&StartFrom::Kept(kept)).unwrap();
+    assert_eq!((name.as_str(), kept.name()), ("origin/main", "origin/main"));
+    assert!(kept.said.starts_with(&rig.fetched[..7]), "{}", kept.said);
+    let at = rig.settle(&StartFrom::Kept(*kept)).unwrap();
     assert_eq!(
         (at.commit, at.into),
         (rig.fetched.clone(), Some("main".into()))
@@ -156,6 +155,57 @@ fn a_branch_gone_from_origin_is_refused_in_gits_words() {
         "{said}"
     );
     assert!(said.contains("couldn't find remote ref"), "{said}");
+    // Fetched once and deleted since, its copy is not offered either.
+    git(&rig.here, &["push", "-q", "origin", "feat/x"]);
+    git(&rig.origin, &["branch", "-q", "-D", "feat/x"]);
+    let gone = rig.settle(&remote("feat/x")).unwrap_err();
+    assert!(
+        matches!(gone, Refusal::NotFetched { kept: None, .. }),
+        "{gone:?}"
+    );
+}
+
+#[test]
+fn a_default_git_cannot_ask_for_is_the_forges_to_name() {
+    static FORGE: Fake = Fake::SERVING;
+    let rig = Rig::new("named");
+    git(&rig.here, &["remote", "set-head", "origin", "--delete"]);
+    rig.away();
+    let flag = AtomicBool::new(false);
+    let alone = rig.settle(&StartFrom::Default);
+    assert!(matches!(alone, Err(Refusal::Other(_))), "{alone:?}");
+    let asked = settle_blocking(&rig.here, &StartFrom::Default, &[&FORGE], &flag);
+    let Err(Refusal::NotFetched { name, kept, .. }) = asked else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(name, "origin/main");
+    assert!(kept.is_some(), "and its last copy is there to take");
+}
+
+#[test]
+fn a_fetch_under_way_is_stopped_when_it_is_called_off() {
+    let rig = Rig::new("stopped");
+    git(&rig.here, &["remote", "set-url", "origin", "ssh://h/r"]);
+    git(&rig.here, &["config", "core.sshCommand", "sleep 60;:"]);
+    let going = UnderWay::default();
+    let flag = going.flag();
+    let started = std::time::Instant::now();
+    std::thread::scope(|scope| {
+        let settling = scope.spawn(|| settle_blocking(&rig.here, &StartFrom::Default, &[], &flag));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(!settling.is_finished(), "nothing to stop");
+        drop(going);
+        assert_eq!(settling.join().unwrap(), Err(Refusal::CalledOff));
+    });
+    assert!(started.elapsed().as_secs() < 30, "waited it out");
+}
+
+#[test]
+fn a_folder_git_refuses_to_read_is_not_said_to_lack_a_base() {
+    let dir = crate::project::testing::scratch("base-no-repo");
+    let said = settle_blocking(&dir, &StartFrom::Default, &[], &AtomicBool::new(false));
+    assert!(matches!(said, Err(Refusal::Other(_))), "{said:?}");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

@@ -1,7 +1,9 @@
 //! A repository's remotes: the address of `origin`, its default branch, one
 //! branch fetched, and what is pushed.
 
-use super::run::{act, git_message, look, read_blocking, without_sign_in, FETCH_LIMIT};
+use super::run::{
+    act, git_message, look, read_blocking, without_sign_in, FETCH_LIMIT, LOCAL_LIMIT,
+};
 use crate::process::{output_until, output_within};
 use std::path::Path;
 use std::process::Command;
@@ -14,13 +16,21 @@ const ADDRESS_LIMIT: Duration = Duration::from_secs(10);
 /// The address of `root`'s `origin`, read from its settings; `None` when git
 /// names none. Blocking.
 pub fn origin_url_blocking(root: &Path) -> Result<Option<String>, String> {
-    let out = output_within(
-        look(root).args(["remote", "get-url", "origin"]),
-        ADDRESS_LIMIT,
-    )
-    .map_err(|err| format!("git {err}"))?;
-    let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok(out.status.success().then_some(url))
+    let mut asked = look(root);
+    // Its words are read below, so they are not translated.
+    asked
+        .args(["remote", "get-url", "origin"])
+        .env("LC_ALL", "C");
+    let out = output_within(&mut asked, ADDRESS_LIMIT).map_err(|err| format!("git {err}"))?;
+    if out.status.success() {
+        let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        return Ok(Some(url));
+    }
+    // Told apart by its words: an older git gives every failure one code.
+    match git_message(&out.stderr) {
+        why if why.contains("No such remote") => Ok(None),
+        why => Err(why),
+    }
 }
 
 /// Put `commit` on `origin` as `branch`, and never by force: a branch that
@@ -73,7 +83,7 @@ pub fn default_branch_blocking(root: &Path, cancel: &AtomicBool) -> Result<Optio
     let mut cmd = act(root);
     cmd.args(["ls-remote", "--symref", "origin", "HEAD"]);
     asks_nobody(&mut cmd, root);
-    let out = output_until(&mut cmd, Some(FETCH_LIMIT), cancel)
+    let out = output_until(&mut cmd, Some(LOCAL_LIMIT), cancel)
         .map_err(|err| format!("git ls-remote {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
@@ -157,13 +167,22 @@ fn fetch(
     })
 }
 
-/// Have ssh fail rather than ask, unless something chose an ssh command
+/// Whether git's complaint about a fetch is that the remote has no such
+/// branch, rather than never being reached.
+pub fn is_gone(said: &str) -> bool {
+    said.contains("couldn't find remote ref")
+}
+
+/// Have ssh fail rather than ask or wait on a host that is not answering, unless something chose an ssh command
 /// already: overriding one would throw away what it was configured to do.
 fn asks_nobody(cmd: &mut Command, root: &Path) {
     let chosen = std::env::var_os("GIT_SSH_COMMAND").is_some()
         || read_blocking(root, &["config", "--get", "core.sshCommand"]).is_ok();
     if !chosen {
-        cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+        cmd.env(
+            "GIT_SSH_COMMAND",
+            "ssh -o BatchMode=yes -o ConnectTimeout=15",
+        );
     }
 }
 

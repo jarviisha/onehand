@@ -175,9 +175,12 @@ impl Shell {
     }
 
     pub fn pick_workflow_template(&mut self, template: usize, cx: &mut Context<Self>) {
-        if let Some(launcher) = self.workflow_launcher.as_mut() {
+        if let Some(launcher) =
+            (self.workflow_launcher.as_mut()).filter(|launcher| launcher.starting.is_none())
+        {
             launcher.template = template;
             launcher.error = None;
+            launcher.kept = None;
         }
         cx.notify();
     }
@@ -319,22 +322,26 @@ impl Shell {
             .map(|title| title.to_string())
     }
 
-    /// Start the run the launcher describes, or say on it why not.
-    pub fn commit_workflow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(launcher) = self.workflow_launcher.as_ref() else {
-            return;
-        };
-        let found = self.launcher_preflight(cx).unwrap_or_default();
-        let launch = Launch::new(
-            &found,
+    /// The run the launcher describes as it is written now, or why it cannot
+    /// go.
+    fn described(&self, launcher: &WorkflowLauncher, cx: &gpui::App) -> Result<Launch, String> {
+        Launch::new(
+            &self.launcher_preflight(cx).unwrap_or_default(),
             launcher_workflow(launcher, cx),
             brief(&launcher.title, &launcher.body, &launcher.instructions, cx),
             &launcher.root,
             self.check_of(&launcher.root),
             first_agent(cx),
-        );
+        )
+    }
+
+    /// Start the run the launcher describes, or say on it why not.
+    pub fn commit_workflow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(launcher) = self.workflow_launcher.as_ref() else {
+            return;
+        };
         let (busy, root) = (launcher.starting.is_some(), launcher.root.clone());
-        let launch = match launch {
+        let launch = match self.described(launcher, cx) {
             Ok(launch) => launch,
             Err(why) => {
                 if let Some(launcher) = self.workflow_launcher.as_mut() {
@@ -373,24 +380,32 @@ impl Shell {
             let _ = shell.update_in(cx, |shell: &mut Self, window, cx| {
                 // Only for the press it was: one called off, and pressed
                 // again since, answers for itself.
-                let Some(launcher) = (shell.workflow_launcher.as_mut()).filter(
+                let Some(launcher) = (shell.workflow_launcher.as_ref()).filter(
                     |l| matches!(&l.starting, Some(Starting::Fetching(on)) if on.is(&flag)),
                 ) else {
                     return;
                 };
-                match settled {
-                    Ok(start) => {
-                        launcher.starting = Some(Starting::Cutting);
+                // What was written while it was fetched is what runs.
+                let described = shell.described(launcher, cx);
+                let (starting, why, kept) = match (settled, described) {
+                    (Ok(start), Ok(launch)) => {
                         shell.cut_for_launch(root, launch, start, window, cx);
+                        (Some(Starting::Cutting), None, None)
                     }
-                    Err(why) => {
-                        launcher.starting = None;
-                        launcher.error = Some(why.to_string());
-                        launcher.kept = match why {
-                            Refusal::NotFetched { kept, .. } => kept,
+                    (Ok(_), Err(why)) => (None, Some(why), None),
+                    (Err(why), _) => {
+                        let said = why.to_string();
+                        let kept = match why {
+                            Refusal::NotFetched { kept, .. } => kept.map(|kept| *kept),
                             Refusal::NoBase | Refusal::CalledOff | Refusal::Other(_) => None,
                         };
+                        (None, Some(said), kept)
                     }
+                };
+                if let Some(launcher) = shell.workflow_launcher.as_mut() {
+                    launcher.starting = starting;
+                    launcher.error = why;
+                    launcher.kept = kept;
                 }
                 cx.notify();
             });
