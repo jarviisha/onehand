@@ -20,7 +20,7 @@ pub use roles::{Role, Switch};
 pub use types::{
     AcpEvent, AcpRequest, Attachment, BackgroundEnd, BackgroundReport, ConfigChoice, ConfigOption,
     ElicitChoice, ElicitField, ElicitKind, ElicitOutcome, ElicitValue, Elicitation, LimitStatus,
-    Mode, PermissionOption, PermissionRequest, PermissionWeight, PlanEntry, PlanStatus, RateLimit,
-    ReqTx, SlashCommand, SubagentEnd, ToolCall, ToolCallUpdate, ToolContent, ToolKind, ToolStatus,
-    Usage,
+    Message, Mode, PermissionOption, PermissionRequest, PermissionWeight, Phase, PlanEntry,
+    PlanStatus, RateLimit, ReqTx, SlashCommand, SubagentEnd, ToolCall, ToolCallUpdate, ToolContent,
+    ToolKind, ToolStatus, Usage,
 };

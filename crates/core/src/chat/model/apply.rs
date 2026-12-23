@@ -3,7 +3,7 @@ use super::items::{
     MAX_TERM_BYTES,
 };
 use super::{Chat, Link, Replay};
-use crate::acp::{AcpEvent, PlanEntry, ToolCall, ToolCallUpdate, ToolContent, ToolStatus};
+use crate::acp::{AcpEvent, Message, PlanEntry, ToolCall, ToolCallUpdate, ToolContent, ToolStatus};
 use crate::Now;
 
 /// What applying one event did, for the front end that has to react to it.
@@ -568,7 +568,7 @@ impl Chat {
         self.picks_out.clear();
         self.lowering = None;
         self.link = Link::Lost;
-        self.woken = false;
+        self.cut_own_cycle();
         self.cut_off = self.busy;
         self.busy = false;
         // No live adapter to answer — but the cards must not keep
@@ -634,7 +634,9 @@ impl Chat {
         }
     }
 
-    fn push_agent(&mut self, s: &str, message: Option<String>) {
+    fn push_agent(&mut self, s: &str, message: Option<Message>) {
+        let phase = message.as_ref().and_then(|message| message.phase);
+        let message = message.map(|message| message.id);
         // A block already on disk is never added to: the file is only
         // appended to, so text that lands after it was written (the agent
         // writing between turns) goes in a block of its own.
@@ -648,8 +650,15 @@ impl Chat {
         let written = !self.rewrite
             && !matches!(self.replay, Replay::Partial(_))
             && self.persisted >= self.history.len() + self.items.len();
-        if written || parted || !matches!(self.items.last(), Some(ChatItem::Agent(_))) {
-            self.items.push(ChatItem::Agent(Md::parse("")));
+        // Nor to words the agent says are something else: what it says on the
+        // way and its answer are told apart by the block they stand in.
+        let other = matches!(self.items.last(), Some(ChatItem::Agent(md))
+            if md.phase != phase && !(phase.is_none() && message.is_some() && md.message == message));
+        if written || parted || other || !matches!(self.items.last(), Some(ChatItem::Agent(_))) {
+            let mut md = Md::parse("");
+            md.phase = phase;
+            md.goes_on = other && !written && !parted;
+            self.items.push(ChatItem::Agent(md));
         }
         let Some(ChatItem::Agent(md)) = self.items.last_mut() else {
             unreachable!("the transcript ends on an answer block");

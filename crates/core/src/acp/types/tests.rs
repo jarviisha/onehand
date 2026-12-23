@@ -325,3 +325,37 @@ fn a_form_with_nowhere_to_write_is_declined() {
         }
     ));
 }
+
+/// The host and this machine may run different builds: what an older one wrote
+/// is read, and what this one writes keeps the shape an older one reads.
+#[test]
+fn a_chunks_message_is_flat_on_the_wire() {
+    let read = |json: &str| match serde_json::from_str::<AcpEvent>(json).unwrap() {
+        AcpEvent::AgentChunk { message, .. } => message,
+        _ => panic!("not a chunk"),
+    };
+    let chunk = |message| {
+        serde_json::to_value(AcpEvent::AgentChunk {
+            text: "hi".into(),
+            message,
+        })
+        .unwrap()
+        .to_string()
+    };
+    for plain in [None, Some(Message::from("m1"))] {
+        assert_eq!(read(&chunk(plain.clone())), plain);
+    }
+    let marked = Some(Message {
+        id: "m1".into(),
+        phase: Some(Phase::FinalAnswer),
+    });
+    let said = chunk(marked.clone());
+    assert!(said.contains(r#""message":"m1""#), "{said}");
+    assert_eq!(read(&said), marked);
+    let older = said
+        .replace(r#","phase":"final_answer""#, "")
+        .replace(r#""m1""#, "null");
+    assert_eq!(read(&older), None, "{older}");
+    let newer = said.replace("final_answer", "a_word_of_tomorrow");
+    assert_eq!(read(&newer), Some(Message::from("m1")), "{newer}");
+}

@@ -281,19 +281,15 @@ impl Chat {
         let Replay::Partial(stash) = std::mem::replace(&mut self.replay, Replay::Settled) else {
             return;
         };
-        let replayed = self
-            .items
-            .iter()
-            .filter(|it| !matches!(it, ChatItem::Notice { .. }))
-            .count();
+        let replayed =
+            super::cycle::count(&self.items, |it| !matches!(it, ChatItem::Notice { .. }));
         // Only the current segment is the agent's to replay: what came before
         // its session is kept as it is, and so are its own dividers.
         let seg = super::switch::segment_start_of(stash.iter());
         let segment = &stash[seg..];
-        let kept = segment
-            .iter()
-            .filter(|it| !matches!(it, ChatItem::Switched(_) | ChatItem::Woke(_)))
-            .count();
+        let kept = super::cycle::count(segment, |it| {
+            !matches!(it, ChatItem::Switched(_) | ChatItem::Woke(_))
+        });
         // A replay never holds a subagent's card (its end is not part of it),
         // so a file that has one keeps its copy however long the replay ran.
         let has_card = segment.iter().any(|it| matches!(it, ChatItem::Subagent(_)));
@@ -339,6 +335,7 @@ impl Chat {
                 _ => None,
             };
             // Unless the replay said it again itself.
+            super::cycle::put_ends_back(&stash[seg..], &mut self.items);
             let failure = failure.filter(|f| !self.items.iter().any(|said| same_notice(said, f)));
             self.items.extend(failure);
             let dividers = super::switch::native_dividers(&stash[seg..]);

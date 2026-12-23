@@ -41,6 +41,11 @@ One unbroken run of an agent: a turn, or what it does by itself after one, answe
 that ended. Each has its own answer, length and *Copy*.
 _Avoid_: turn (for the agent's own)
 
+**Answer**:
+The words a cycle ends on: those the agent calls its answer, else the last it said with no work after
+them, once the cycle finished. A cycle can finish without one.
+_Avoid_: reply, result
+
 **Card**:
 A permission or a question an agent parked in its session, waiting for a person to answer.
 _Avoid_: prompt, dialog, popup
