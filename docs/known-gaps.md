@@ -95,7 +95,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
-- **A subagent's words read as the agent's do in its float**, at the transcript's size and ink.
+- **A subagent's words all read alike in its float**: its answer has no ink of its own.
 - **A turn's closing summary has no renames, test results, undo or suggested commit**: the protocol
   carries none. Its *Deleted* is a guess: an emptied and a removed file arrive alike.
 - **An exit status shows only for a command run through ACP's terminal extension**, or in a

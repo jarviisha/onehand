@@ -478,6 +478,9 @@ minor bump may break any of them.
   or an error as a divider across the column. A waiting permission or question is a neutral
   card, its tone in its mark and title, as wide as the composer and tucked under it, the ones
   behind peeking over it; a failed turn and a task's approval take the same neutral shape.
+- A prompt stands on a stronger grey with the time it was sent over it. The agent's answer and its
+  latest words are the brightest text in the transcript, and what it says on the way turns quieter as
+  soon as it goes on working. A thought opened to be read takes the quiet ink it was meant to.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,
   Settings groups stand in boxes, the Issues list has a table head, and a task's runs and a

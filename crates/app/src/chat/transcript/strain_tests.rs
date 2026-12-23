@@ -5,7 +5,8 @@
 //! their one line is held.
 
 use crate::shell::rig::strain::{
-    NARROWEST, WIDE, assert_inside, assert_one_line, bounds, same, selector, width, zoom_steps,
+    NARROWEST, WIDE, assert_inside, assert_one_line, bounds, long, same, selector, width,
+    zoom_steps,
 };
 use crate::shell::rig::{folder, nowhere, shell_on, shown_session, zoom_pane};
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext};
@@ -197,4 +198,63 @@ fn a_question_cards_answers_as_worded_stand_on_one_line(cx: &mut TestAppContext)
     ask_question(&mut events);
     cx.run_until_parked();
     one_line_where_they_fit("ask", 2, cx);
+}
+
+/// The time over a prompt stands at the bubble's right edge, at the pane's
+/// least and zoomed as far as it goes.
+#[gpui::test]
+fn the_time_a_prompt_was_sent_stands_over_its_right_edge(cx: &mut TestAppContext) {
+    use onehand_core::chat::drive::{Code, Origin};
+    let (shell, _events, cx) = pane("strain-prompt-sent", cx);
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let _ = session.prompt(&long(), &[], Origin::Person, Code::Here, cx);
+        });
+    });
+    cx.run_until_parked();
+    for zoomed in [false, true] {
+        if zoomed {
+            zoom_pane(&shell, zoom_steps(crate::zoom::MAX), cx);
+        }
+        for w in [NARROWEST, WIDE] {
+            width(cx, w);
+            let (sent, prompt) = (bounds(cx, "prompt-sent"), bounds(cx, "prompt"));
+            assert!(same(sent.right(), prompt.right()), "{sent:?} {prompt:?}");
+            assert!(sent.bottom() <= prompt.top(), "{sent:?} {prompt:?}");
+            assert!(sent.left() >= prompt.left(), "{sent:?} {prompt:?}");
+        }
+    }
+}
+
+/// The time of another day, date and all, in a room of a set width.
+struct Dated(Pixels);
+
+impl gpui::Render for Dated {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        use onehand_ui::Layout as _;
+        gpui::div()
+            .v_flex()
+            .items_end()
+            .w(self.0)
+            .child(super::user::sent("2026-12-21 09:24".into(), cx))
+    }
+}
+
+/// It never breaks between its date and its hour, however little room it has.
+#[gpui::test]
+fn a_dated_time_stays_on_one_line(cx: &mut TestAppContext) {
+    cx.update(onehand_ui::init);
+    let [little, enough] = [40., 400.].map(|w| {
+        let (_, cx) = cx.add_window_view(|_, _| Dated(gpui::px(w)));
+        cx.run_until_parked();
+        bounds(cx, "prompt-sent").size.height
+    });
+    assert!(same(little, enough), "{little:?} against {enough:?}");
 }

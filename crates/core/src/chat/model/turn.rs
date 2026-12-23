@@ -630,8 +630,11 @@ impl Chat {
             .iter()
             .rposition(|it| matches!(it, ChatItem::Agent(_)))
             .map(|at| cycle.start + at);
-        let (reply, _) = super::cycle::reply(items, end);
+        let (reply, held) = super::cycle::reply(items, end);
+        let at = idx - cycle.start;
+        let progress = !held.contains(&at) && super::cycle::left_behind(items, at);
         Some(TurnAnswer {
+            progress,
             is_last: last_agent == Some(idx),
             is_active: end == End::Running,
             elapsed_secs,

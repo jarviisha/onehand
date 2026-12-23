@@ -40,7 +40,7 @@ how it holds under strain, and how it behaves while it waits, fails, refuses or 
 
 #### K-03 Each part of a row, a box or a strip takes its ink
 
-The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-three-inks-by-role), on a neutral surface:
+The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-inks-by-role), on a neutral surface:
 
 | Where | Full ink | Middle ink | Muted ink |
 |---|---|---|---|
