@@ -96,13 +96,21 @@ impl Known {
     }
 }
 
-/// What is not known of the pull requests delivered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Unsure {
-    /// One, or what was delivered at all, was never read and is to be.
-    Reading,
-    /// This many could not be read, none of them ever.
-    Unread(usize),
+/// How well the pull requests tasks delivered are known: with all of it zero
+/// and false, everything was read and nothing failed since.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reads {
+    /// A project's issues, or a pull request, was never tried and is to be.
+    pub reading: bool,
+    /// Projects whose issues could not be read: what is known of them, if
+    /// anything, is from before.
+    pub projects: usize,
+    /// Pull requests never read, the tries having failed or no forge there to
+    /// ask.
+    pub never: usize,
+    /// Pull requests standing as last read, the reads since having failed or no
+    /// forge left to ask.
+    pub stale: usize,
 }
 
 /// One read to make.
@@ -142,7 +150,7 @@ pub enum Input {
     /// is known of those stands.
     Gathered {
         read: Vec<Project>,
-        unread: Vec<ProjectId>,
+        unread: Vec<(ProjectId, PathBuf)>,
     },
     Answered {
         url: String,
@@ -173,8 +181,8 @@ pub enum Input {
 pub struct PullsDrive {
     known: HashMap<String, Known>,
     projects: Vec<Project>,
-    /// What was delivered was read once.
-    gathered: bool,
+    /// Where the projects are whose issues the newest look could not read.
+    unread: Vec<PathBuf>,
     /// Whether the turn under way reads everything, or only what was never
     /// read or is asked for.
     all: bool,
@@ -225,23 +233,42 @@ impl PullsDrive {
         pull.filter(|pull| self.open(&pull.url))
     }
 
-    /// Why none waiting for a review at `roots` may not be so yet.
-    pub fn unsure(&self, roots: &[PathBuf]) -> Option<Unsure> {
+    /// How well what the tasks of the projects at `roots` delivered is known,
+    /// `delivered` being what those on no issue have by now, each with its
+    /// project's folder: one delivered since the last look is still to read.
+    pub fn reads(&self, roots: &[PathBuf], delivered: &[(PathBuf, PullRef)]) -> Reads {
         let by_task = |d: &&Delivery| matches!(d.by, Holder::Task { .. });
-        let known: BTreeMap<&str, Option<&Known>> = (self.projects.iter())
-            .filter(|project| project.forge.is_some() && roots.contains(&project.root))
+        let pulls: BTreeMap<&str, &Project> = (self.projects.iter())
+            .filter(|project| roots.contains(&project.root))
             .flat_map(|project| {
                 let on_issues = project.deliveries.iter().filter(by_task);
-                on_issues.map(|d| &d.pull).chain(&project.tasks)
+                let on_none = delivered.iter().filter(|(root, _)| *root == project.root);
+                (on_issues.map(|d| &d.pull))
+                    .chain(on_none.map(|(_, pull)| pull))
+                    .map(move |pull| (pull.url.as_str(), project))
             })
-            .map(|pull| (pull.url.as_str(), self.known(&pull.url)))
             .collect();
-        if !self.gathered || known.values().any(Option::is_none) {
-            return Some(Unsure::Reading);
+        let mut reads = Reads::default();
+        for (url, project) in pulls {
+            // With no forge to ask, or its project not looked at, nothing is
+            // on its way.
+            let asks = project.forge.is_some();
+            match self.known(url) {
+                None if self.unread.contains(&project.root) => {}
+                None if asks => reads.reading = true,
+                None => reads.never += 1,
+                Some(known) if known.last.is_none() => reads.never += 1,
+                Some(known) if known.state() == Some(PrState::Merged) => {}
+                Some(known) if known.failed.is_some() || !asks => reads.stale += 1,
+                Some(_) => {}
+            }
         }
-        let never = |known: &&&Known| known.last.is_none();
-        let unread = known.values().flatten().filter(never).count();
-        (unread > 0).then_some(Unsure::Unread(unread))
+        let gathered = |root: &PathBuf| {
+            self.unread.contains(root) || self.projects.iter().any(|p| p.root == *root)
+        };
+        reads.reading |= !roots.iter().all(gathered);
+        reads.projects = roots.iter().filter(|r| self.unread.contains(r)).count();
+        reads
     }
 
     /// What the lookup for issue `issue` of project `id`, finished by `by`,
@@ -304,13 +331,14 @@ impl PullsDrive {
             }
             Input::Elapsed { .. } => Vec::new(),
             Input::Gathered { read, unread } => {
-                self.projects.retain(|project| unread.contains(&project.id));
+                (self.projects).retain(|project| unread.iter().any(|(id, _)| *id == project.id));
                 self.projects.extend(read);
-                self.gathered = true;
+                self.unread = unread.into_iter().map(|(_, root)| root).collect();
                 let named: BTreeSet<String> =
                     self.named().map(|(pull, _)| pull.url.clone()).collect();
                 self.known.retain(|url, _| named.contains(url));
-                let mut fx = self.merges(None);
+                let mut fx = vec![Effect::Changed];
+                fx.extend(self.merges(None));
                 let asks = self.due();
                 self.asked.clear();
                 self.all = false;
@@ -412,7 +440,8 @@ impl PullsDrive {
     }
 
     /// What the merges found come to, of `only` or of all: a local issue that
-    /// asked for it closed, a linked one's file synced until one lands.
+    /// asked for it closed, a linked one's file synced until one lands,
+    /// and once a turn while it is open still.
     fn merges(&mut self, only: Option<&str>) -> Vec<Effect> {
         let mut fx = Vec::new();
         let mut syncs: BTreeMap<ProjectId, Vec<String>> = BTreeMap::new();
@@ -426,7 +455,10 @@ impl PullsDrive {
                     continue;
                 };
                 if of.linked {
-                    if !known.synced && !self.syncing.contains_key(&project.id) {
+                    // Open there still at the sync after, it may close since:
+                    // each turn asks once more.
+                    let turn = only.is_none() && self.all;
+                    if (!known.synced || turn) && !self.syncing.contains_key(&project.id) {
                         let merged = syncs.entry(project.id.clone()).or_default();
                         merged.push(url.clone());
                     }

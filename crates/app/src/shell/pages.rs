@@ -22,6 +22,8 @@ impl Shell {
         });
         self.tasks_page
             .update(cx, |page, cx| page.show(projects, filter, window, cx));
+        // A project opened since the last look has said nothing yet.
+        cx.defer(crate::pulls::look);
         // No session is showing now, so there is no running agent to be
         // behind on anything.
         self.sync_agent_started(cx);

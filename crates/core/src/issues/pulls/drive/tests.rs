@@ -102,7 +102,10 @@ fn a_merge_closes_a_local_issue_that_asked_and_syncs_a_linked_one() {
     let mut d = PullsDrive::default();
     assert_eq!(said(&d.look()), ["gather"]);
     let all = vec![of(1, true, false), of(2, false, false), of(3, false, true)];
-    assert_eq!(said(&d.handle(project(all, vec![]))), ["read 1 2 3"]);
+    assert_eq!(
+        said(&d.handle(project(all, vec![]))),
+        ["changed", "read 1 2 3"]
+    );
     assert_eq!(land(&mut d, 1, PrState::Merged, 1), ["changed", "merged 1"]);
     assert_eq!(land(&mut d, 2, PrState::Merged, 1), ["changed"]);
     assert_eq!(land(&mut d, 3, PrState::Merged, 1), ["changed", "sync"]);
@@ -117,13 +120,17 @@ fn a_linked_issue_is_synced_until_one_lands_then_said_still_open() {
         let _ = d.look();
         said(&d.handle(project(vec![of(3, false, true)], vec![])))
     };
-    assert!(turn(&mut d).is_empty(), "one sync at a time");
+    assert_eq!(turn(&mut d), ["changed"], "one sync at a time");
     let _ = d.handle(landed(false));
     assert!(!d.known(&url(3)).unwrap().synced);
-    assert_eq!(turn(&mut d), ["sync"], "a failed one is asked again");
+    assert_eq!(
+        turn(&mut d),
+        ["changed", "sync"],
+        "a failed one is asked again"
+    );
     let _ = d.handle(landed(true));
     assert!(d.known(&url(3)).unwrap().synced);
-    assert!(turn(&mut d).is_empty());
+    assert_eq!(turn(&mut d), ["changed"]);
 }
 
 #[test]
@@ -131,7 +138,11 @@ fn a_merge_already_read_closes_once_the_issue_asks() {
     let mut d = turned(&[of(1, false, false)], PrState::Merged);
     let _ = d.look();
     let fx = d.handle(project(vec![of(1, true, false)], vec![]));
-    assert_eq!(said(&fx), ["merged 1"], "and it is not read again");
+    assert_eq!(
+        said(&fx),
+        ["changed", "merged 1"],
+        "and it is not read again"
+    );
 }
 
 #[test]
@@ -169,18 +180,18 @@ fn a_look_reads_only_what_is_new_or_asked_for_and_a_turn_everything() {
         )
     };
     let _ = d.look();
-    assert_eq!(said(&d.handle(now())), ["read 3 4"]);
+    assert_eq!(said(&d.handle(now())), ["changed", "read 3 4"]);
     let _ = land(&mut d, 3, PrState::Merged, 20);
     let _ = land(&mut d, 4, PrState::Closed, 30);
     assert!(d.handle(Input::TurnRead).is_empty(), "the wait stands");
     assert_eq!(said(&d.refresh(&url(2))), ["gather"]);
-    assert_eq!(said(&d.handle(now())), ["read 2"]);
+    assert_eq!(said(&d.handle(now())), ["changed", "read 2"]);
     let _ = land(&mut d, 2, PrState::Open, 40);
     let _ = d.handle(Input::TurnRead);
     assert!(d.handle(Input::Elapsed { token: 0 }).is_empty());
     assert_eq!(said(&d.handle(Input::Elapsed { token: 1 })), ["gather"]);
     // The least recently read first, the merged one never again.
-    assert_eq!(said(&d.handle(now())), ["read 1 4 2"]);
+    assert_eq!(said(&d.handle(now())), ["changed", "read 1 4 2"]);
     assert_eq!(said(&d.handle(Input::TurnRead)), ["arm 2"]);
 }
 
@@ -195,7 +206,7 @@ fn a_turn_due_while_a_look_reads_follows_it() {
     assert!(d.handle(Input::Elapsed { token: 1 }).is_empty());
     assert_eq!(said(&d.handle(Input::TurnRead)), ["gather"]);
     let fx = d.handle(project(vec![of(1, false, false)], vec![]));
-    assert_eq!(said(&fx), ["read 1"]);
+    assert_eq!(said(&fx), ["changed", "read 1"]);
 }
 
 #[test]
@@ -206,7 +217,7 @@ fn a_turn_reads_no_more_than_its_cap_and_the_rest_come_next() {
     let mut d = PullsDrive::default();
     let _ = d.look();
     let fx = d.handle(project(many.clone(), vec![]));
-    let [Effect::Read(asks)] = &fx[..] else {
+    let [Effect::Changed, Effect::Read(asks)] = &fx[..] else {
         panic!("{:?}", said(&fx));
     };
     assert_eq!(asks.len(), TURN_READS);
@@ -219,7 +230,7 @@ fn a_turn_reads_no_more_than_its_cap_and_the_rest_come_next() {
     let _ = d.handle(Input::TurnRead);
     let _ = d.handle(Input::Elapsed { token: 1 });
     let fx = d.handle(project(many, vec![]));
-    let [Effect::Read(asks)] = &fx[..] else {
+    let [Effect::Changed, Effect::Read(asks)] = &fx[..] else {
         panic!("{:?}", said(&fx));
     };
     assert!(asks[..3].iter().all(|ask| !read.contains(&ask.url)));
@@ -272,7 +283,7 @@ fn reads_that_always_fail_starve_no_other() {
             _ => d.handle(Input::Elapsed { token: 1 }),
         };
         let fx = d.handle(project(all.clone(), vec![]));
-        let [Effect::Read(asks)] = &fx[..] else {
+        let [Effect::Changed, Effect::Read(asks)] = &fx[..] else {
             panic!("{:?}", said(&fx));
         };
         for Ask { url, .. } in asks {
@@ -296,9 +307,9 @@ fn a_project_not_read_keeps_what_is_known() {
     let _ = d.refresh(&url(1));
     let fx = d.handle(Input::Gathered {
         read: vec![],
-        unread: vec![id()],
+        unread: vec![(id(), PathBuf::from("/r"))],
     });
-    assert_eq!(said(&fx), ["read 1"]);
+    assert_eq!(said(&fx), ["changed", "read 1"]);
     assert!(d.open(&url(1)));
     let _ = d.handle(Input::TurnRead);
     let _ = d.look();
@@ -309,24 +320,136 @@ fn a_project_not_read_keeps_what_is_known() {
     assert!(d.known(&url(1)).is_none(), "closed, it is let go");
 }
 
+/// Whether what tasks delivered is on its way, could not be read, stands as
+/// last read or is all known, each told from the others.
 #[test]
-fn none_to_review_is_sure_only_once_all_were_read() {
+fn what_is_known_of_the_delivered_says_how_well() {
     let roots = [PathBuf::from("/r")];
+    let delivered = [(PathBuf::from("/r"), pull(2))];
+    let all = || project(vec![of(1, true, false)], vec![pull(2)]);
+    let answered = |d: &mut PullsDrive, read, secs| {
+        let _ = d.handle(Input::Answered {
+            url: url(2),
+            read,
+            now: at(secs),
+        });
+    };
+    let failed_gather = || Input::Gathered {
+        read: vec![],
+        unread: vec![(id(), PathBuf::from("/r"))],
+    };
     let mut d = PullsDrive::default();
-    assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
+    let reading = Reads {
+        reading: true,
+        ..Reads::default()
+    };
+    assert_eq!(d.reads(&roots, &delivered), reading, "never looked at");
+    assert_eq!(
+        d.reads(&[], &delivered),
+        Reads::default(),
+        "of no project shown"
+    );
     let _ = d.look();
-    // A session's, never read, is no task's to list.
-    let _ = d.handle(project(vec![of(1, true, false)], vec![pull(2)]));
-    assert_eq!(d.unsure(&roots), Some(Unsure::Reading));
-    assert_eq!(d.unsure(&[]), None, "of no project shown");
-    let _ = d.handle(Input::Answered {
-        url: url(2),
-        read: Err("offline".into()),
-        now: at(6),
+    let _ = d.handle(failed_gather());
+    let unread = Reads {
+        projects: 1,
+        ..Reads::default()
+    };
+    assert_eq!(d.reads(&roots, &delivered), unread, "its issues never read");
+    let _ = d.look();
+    // Issue 1's is a session's, no task's to list, so never waited for.
+    let _ = d.handle(all());
+    assert_eq!(d.reads(&roots, &delivered), reading);
+    answered(&mut d, Err("offline".into()), 6);
+    let never = Reads {
+        never: 1,
+        ..Reads::default()
+    };
+    assert_eq!(d.reads(&roots, &delivered), never);
+    answered(&mut d, Ok(Some(answer(PrState::Open, &url(2)))), 7);
+    assert_eq!(d.reads(&roots, &delivered), Reads::default());
+    answered(&mut d, Err("offline".into()), 8);
+    let stale = Reads {
+        stale: 1,
+        ..Reads::default()
+    };
+    assert_eq!(d.reads(&roots, &delivered), stale);
+    // Delivered since, while the turn still reads: on its way.
+    let since = [delivered[0].clone(), (PathBuf::from("/r"), pull(3))];
+    assert!(d.reads(&roots, &since).reading);
+    let _ = d.handle(Input::TurnRead);
+    let _ = d.look();
+    let _ = d.handle(failed_gather());
+    let both = Reads {
+        projects: 1,
+        ..stale
+    };
+    assert_eq!(d.reads(&roots, &since), both, "what was known stands");
+    // The forge gone, nothing is on its way and what was read is of before.
+    let mut gone = Project {
+        id: id(),
+        root: PathBuf::from("/r"),
+        forge: None,
+        deliveries: vec![],
+        tasks: vec![pull(2)],
+    };
+    gone.tasks.push(pull(3));
+    let _ = d.handle(Input::TurnRead);
+    let _ = d.look();
+    let _ = d.handle(Input::Gathered {
+        read: vec![gone],
+        unread: vec![],
     });
-    assert_eq!(d.unsure(&roots), Some(Unsure::Unread(1)));
-    let _ = land(&mut d, 2, PrState::Closed, 7);
-    assert_eq!(d.unsure(&roots), None);
+    let left = Reads { never: 1, ..stale };
+    assert_eq!(d.reads(&roots, &since), left, "no forge to ask");
+}
+
+/// A person's *Refresh* pressed at any point of a turn is read by the next,
+/// once, and never lost.
+#[test]
+fn a_refresh_asked_during_a_turn_is_read_after_it() {
+    let all = || project(vec![of(1, false, false), of(2, false, false)], vec![]);
+    let mut d = turned(&[of(1, false, false), of(2, false, false)], PrState::Open);
+    let _ = d.handle(Input::Elapsed { token: 1 });
+    let fx = d.handle(all());
+    assert_eq!(said(&fx), ["changed", "read 1 2"]);
+    // Read already this turn, then asked for while the rest is read.
+    let _ = land(&mut d, 1, PrState::Open, 20);
+    assert!(d.refresh(&url(1)).is_empty(), "one turn at a time");
+    let _ = land(&mut d, 2, PrState::Open, 21);
+    assert_eq!(said(&d.handle(Input::TurnRead)), ["gather"]);
+    assert_eq!(said(&d.handle(all())), ["changed", "read 1"]);
+    let _ = d.handle(Input::TurnRead);
+    let _ = d.look();
+    assert!(!said(&d.handle(all())).contains(&"read 1".into()), "once");
+}
+
+/// Merged and still open on its forge, a linked issue is synced once more
+/// each turn, in the turn's own time, so its closing there is heard.
+#[test]
+fn a_linked_issue_still_open_is_synced_each_turn() {
+    let all = || project(vec![of(3, false, true)], vec![]);
+    let mut d = turned(&[of(3, false, true)], PrState::Merged);
+    let landed = || Input::Synced {
+        id: id(),
+        landed: true,
+    };
+    let _ = d.handle(landed());
+    let _ = d.look();
+    assert_eq!(said(&d.handle(all())), ["changed"], "not on every look");
+    assert_eq!(said(&d.handle(Input::Elapsed { token: 1 })), ["gather"]);
+    assert_eq!(said(&d.handle(all())), ["changed", "sync", "arm 2"]);
+    assert!(
+        d.known(&url(3)).unwrap().synced,
+        "said still open meanwhile"
+    );
+    let _ = d.handle(landed());
+    // Closed there, it is delivered no more.
+    let _ = d.handle(Input::Elapsed { token: 2 });
+    assert_eq!(
+        said(&d.handle(project(vec![], vec![]))),
+        ["changed", "arm 3"]
+    );
 }
 
 /// Open, what a task on no issue delivered waits for a review; a task on an

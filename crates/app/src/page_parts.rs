@@ -40,8 +40,20 @@ pub(crate) fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
         .items_start()
         .gap_6()
         .w_full()
-        .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(left))
-        .child(div().flex_grow_1().flex_basis(PAGE_CARD).child(right))
+        .child(
+            div()
+                .flex_grow_1()
+                .min_w_0()
+                .flex_basis(PAGE_CARD)
+                .child(left),
+        )
+        .child(
+            div()
+                .flex_grow_1()
+                .min_w_0()
+                .flex_basis(PAGE_CARD)
+                .child(right),
+        )
 }
 
 /// A page's project filter: a picker named for the project the list is

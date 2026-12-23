@@ -4,7 +4,7 @@
 
 use super::Shell;
 use gpui::{Context, Subscription, Window};
-use onehand_core::connector::PullRequest;
+use onehand_core::connector::{Connector, PullRequest};
 use onehand_core::issues::drive::{Applied, Change};
 use onehand_core::issues::pulls::Typed;
 use onehand_core::issues::{Holder, PullRef};
@@ -37,6 +37,8 @@ pub(crate) struct LinkPullDraft {
     pub(crate) closes: bool,
     /// The forge is being asked, or the link written.
     pub(crate) linking: bool,
+    /// The forges to find it on; a test puts its own.
+    pub(crate) connectors: &'static [&'static dyn Connector],
     /// What refused the last try, until what is typed changes.
     pub(crate) error: Option<String>,
     _typing: Subscription,
@@ -45,6 +47,11 @@ pub(crate) struct LinkPullDraft {
 impl Shell {
     pub(crate) fn link_pull_draft(&self) -> Option<&LinkPullDraft> {
         self.link_pull_draft.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn link_pull_draft_mut(&mut self) -> Option<&mut LinkPullDraft> {
+        self.link_pull_draft.as_mut()
     }
 
     /// Open the dialog on `on`, those `found` offered.
@@ -76,6 +83,7 @@ impl Shell {
             typed,
             found,
             linking: false,
+            connectors: crate::features::connectors(),
             error: None,
             _typing: typing,
         });
@@ -137,7 +145,7 @@ impl Shell {
         draft.error = None;
         let (root, number, by) = (draft.on.root.clone(), draft.on.number, draft.on.by.clone());
         let closes = draft.closes && !draft.on.closes_itself;
-        let connectors = crate::features::connectors();
+        let connectors = draft.connectors;
         cx.spawn(async move |shell, cx| {
             let at = root.clone();
             let found = cx

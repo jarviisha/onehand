@@ -103,6 +103,13 @@ pub(super) fn perform(
     for effect in effects {
         match effect {
             Effect::Save(task) => {
+                // Ended with a pull request: read it now, not the next turn.
+                // One on an issue is once the issue names it.
+                let delivered = task.delivered_pull().filter(|_| task.issue().is_none());
+                let pulls = &crate::state::Shared::global(cx).pulls;
+                if delivered.is_some_and(|pull| pulls.known(&pull.url).is_none()) {
+                    cx.defer(crate::pulls::look);
+                }
                 let written = cx.global::<Tasks>().writer.save_said(*task);
                 cx.spawn(async move |cx| {
                     let written = written.await;

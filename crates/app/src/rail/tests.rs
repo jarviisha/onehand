@@ -921,8 +921,8 @@ mod strain {
         ws.roots = vec![ProjectRoot::new("/repo")];
         ws.layout.rail_w = PanelLayout::RAIL_MIN;
         let (_, _, cx) = shell_on(cx, dir.join("tasks"), Vec::new(), ws);
+        use gpui::BorrowAppContext as _;
         cx.update(|_, cx| {
-            use gpui::BorrowAppContext as _;
             for i in 0..120 {
                 let done = fixture::done_task(&format!("d{i}"), "b", "Forge");
                 // Its one run never ended: cut off, which needs a person.
@@ -935,6 +935,11 @@ mod strain {
                 crate::task::add(done, cx);
                 crate::task::add(cut, cx);
             }
+        });
+        // The look those ask for, first: it knows no project at `/repo`, so
+        // it keeps nothing of what is answered before it.
+        cx.run_until_parked();
+        cx.update(|_, cx| {
             let url = fixture::done_task("d", "b", "Forge")
                 .delivered_pull()
                 .unwrap()

@@ -181,12 +181,12 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   time.
 - **Settings says a column's gone workflow in muted ink**, not the board's warning ink.
 - **A refused quiet button on a board row reads close to plain words.**
-- **Only a branch cut for the issue, by its title now, is looked up**: any other's pull request is linked by hand, one an issue.
-- **A forge's close reaches an issue at the next sync**: as the file is first read, then only while
-  an Issues view is on it.
+- **Renaming an issue not on GitHub loses its branch**: *Finish work* knows it by today's title. Any other's pull request is linked by hand.
+- **A forge's close reaches an issue at the next sync**: as the file is first read, then only while an
+  Issues view is on it or its pull request merged.
 - **A turn, *Resume* or *Extend* begun as *Finish work* or *Hand on* is written** works on a free issue.
 - **A Retry stopped while queued holds its issue for a run never made**: *Hand on* frees it.
-- **A failing forge probe at a board's read reads as no forge**, so an issue entering Done is
+- **A forge probe failing at a board's read reads as no forge**, so an issue entering Done is
   closed here.
 - **A *Hand on* written in the one frame between a refused renewal's take and re-take is
   overwritten** (`holds::back_to_last_run`).

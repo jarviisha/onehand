@@ -98,16 +98,174 @@ fn a_done_task_is_to_review_while_its_pull_request_is_open(cx: &mut gpui::TestAp
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// *To review* says there is none only once every pull request was read.
-#[test]
-fn to_review_says_nothing_only_once_all_was_read() {
-    use crate::tasks_page::nothing_to_review as said;
-    use onehand_core::issues::pulls::drive::Unsure;
-    assert_eq!(said(None), "Nothing to review");
-    assert_eq!(said(Some(Unsure::Reading)), "Reading the pull requests…");
-    let unread = |n| said(Some(Unsure::Unread(n)));
-    assert_eq!(unread(1), "1 pull request could not be read");
-    assert_eq!(unread(3), "3 pull requests could not be read");
+/// *To review* tells waiting, nothing, not read and read of old apart, on the
+/// page as drawn: *Nothing to review* only once everything was read.
+#[gpui::test]
+fn to_review_draws_each_state_as_its_own(cx: &mut gpui::TestAppContext) {
+    let dir = folder("pulls-states");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (id, root, _) = project(92, &dir, None, window, &shell, cx);
+    // Another task, so the page draws its boxes.
+    let here = |id: &str, pulled: bool| -> onehand_core::task::Task {
+        let mut said = serde_json::to_value(fixture::done_task(id, id, "Forge")).unwrap();
+        said["setup"]["repo"] = root.to_str().unwrap().into();
+        for run in said["runs"].as_array_mut().unwrap() {
+            run["setup"]["repo"] = root.to_str().unwrap().into();
+            if !pulled {
+                run["pull_request"] = serde_json::Value::Null;
+            }
+        }
+        serde_json::from_value(said).unwrap()
+    };
+    let (plain, task) = (here("t0", false), here("t1", true));
+    let url = task.delivered_pull().unwrap().url;
+    cx.update(|window, cx| {
+        crate::task::add(plain, cx);
+        crate::task::add(task.clone(), cx);
+        shell.update(cx, |shell, cx| shell.open_root(root.clone(), window, cx));
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| shell.read(cx).page_roots().contains(&root))
+    });
+    cx.update(|window, cx| {
+        // Narrowed to it, the rig's own folder being a project too.
+        shell.update(cx, |shell, cx| {
+            shell.show_tasks(Some(root.clone()), window, cx)
+        })
+    });
+    let forge: &'static dyn onehand_core::connector::Connector =
+        Box::leak(Box::new(fake::Fake::SERVING));
+    let gathered = |failed: bool, cx: &mut VisualTestContext| {
+        let read = Project {
+            id: id.clone(),
+            root: root.clone(),
+            forge: Some(forge),
+            deliveries: Vec::new(),
+            tasks: vec![task.delivered_pull().unwrap()],
+        };
+        let input = match failed {
+            true => Input::Gathered {
+                read: Vec::new(),
+                unread: vec![(id.clone(), root.clone())],
+            },
+            false => Input::Gathered {
+                read: vec![read],
+                unread: Vec::new(),
+            },
+        };
+        // The drive alone: nothing is carried to a real forge.
+        cx.update(|_, cx| {
+            cx.update_global::<Shared, _>(|shared, _| drop(shared.pulls.handle(input)))
+        });
+    };
+    let answer = |read: Result<PrState, &str>, cx: &mut VisualTestContext| {
+        let input = Input::Answered {
+            url: url.clone(),
+            read: read
+                .map(|state| Some(fake::pull(state, &url)))
+                .map_err(str::to_string),
+            now: onehand_core::Now::read(),
+        };
+        cx.update(|_, cx| {
+            cx.update_global::<Shared, _>(|shared, _| drop(shared.pulls.handle(input)))
+        });
+    };
+    let fresh = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            cx.update_global::<Shared, _>(|shared, _| shared.pulls = Default::default())
+        });
+    };
+    // Which of its lines the box draws: waiting, empty, failed.
+    let marks = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        ["To review-waiting", "To review-empty", "To review-failed"]
+            .map(|mark| cx.debug_bounds(mark).is_some())
+    };
+    // Tried a while: a waiting line once shown stands its least.
+    let drawn = |lines: [bool; 3], why: &str, cx: &mut VisualTestContext| {
+        for _ in 0..100 {
+            if marks(cx) == lines {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("{why}: {:?}", marks(cx));
+    };
+    fresh(cx);
+    drawn([true, false, false], "never read: loading", cx);
+    gathered(true, cx);
+    drawn([false, false, true], "its issues never read", cx);
+    gathered(false, cx);
+    drawn([true, false, false], "its pull request on its way", cx);
+    answer(Err("offline"), cx);
+    drawn([false, false, true], "never read: failed", cx);
+    answer(Ok(PrState::Closed), cx);
+    drawn([false, true, false], "read, and none to review", cx);
+    answer(Err("offline"), cx);
+    drawn([false, true, true], "none as last read", cx);
+    answer(Ok(PrState::Open), cx);
+    drawn([false, false, false], "its row alone", cx);
+    answer(Err("offline"), cx);
+    drawn([false, false, true], "its row, as last read", cx);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A forge with #8 and #9 open, this test's own.
+static LINKS: fake::Fake = fake::Fake {
+    pulls: &[
+        ("b", PrState::Open, URL),
+        ("c", PrState::Open, "https://forge.test/o/r/pull/9"),
+    ],
+    ..fake::Fake::SERVING
+};
+
+/// *Link pull request…* opens on what is linked now, and Enter in its field
+/// links the one typed, its merge to do what the tick says, and closes.
+#[gpui::test]
+fn a_link_made_on_the_dialog_is_written(cx: &mut gpui::TestAppContext) {
+    static CONNECTORS: [&dyn onehand_core::connector::Connector; 1] = [&LINKS];
+    let dir = folder("pulls-linked");
+    let (window, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (_, root, file) = project(93, &dir, None, window, &shell, cx);
+    deliver(&file, true);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let on = crate::shell::Linked {
+                root: root.clone(),
+                number: 4,
+                title: "Ship it".into(),
+                by: Holder::Session {
+                    conversation: Some("s1".into()),
+                },
+                current: Some(PullRef {
+                    number: 8,
+                    url: URL.into(),
+                }),
+                closes: true,
+                closes_itself: false,
+            };
+            shell.open_link_pull(on, Vec::new(), window, cx);
+            let draft = shell.link_pull_draft_mut().unwrap();
+            draft.connectors = &CONNECTORS;
+            draft.typed.clone().set_value("#9", window, cx);
+            shell.tick_link_closes(false, cx);
+        })
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| {
+        cx.update(|_, cx| shell.read(cx).link_pull_draft().is_none())
+    });
+    let kept = onehand_core::issues::load_blocking(&file).unwrap();
+    let finished = kept.get(4).unwrap().finished().unwrap();
+    let pull = finished.pull.as_ref().unwrap();
+    assert_eq!(pull.number, 9);
+    assert_eq!(pull.url, "https://forge.test/o/r/pull/9");
+    assert!(!finished.close_on_merge, "as the tick was left");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// *Link* says on the dialog what it cannot read, and keeps it up.

@@ -343,7 +343,8 @@ pub mod fake {
             if let Some(why) = self.read_fails {
                 return Err(why.to_string());
             }
-            let found = self.pulls.iter().find(|(_, _, url)| *url == at);
+            let named = |url: &str| url == at || url.rsplit('/').next() == Some(at);
+            let found = self.pulls.iter().find(|(_, _, url)| named(url));
             Ok(found.map(|&(_, state, url)| pull(state, url)))
         }
         fn open_pull_requests_blocking(
