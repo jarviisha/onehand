@@ -9,7 +9,7 @@
 //! stranger, or the worktree itself for a harmless run folder.
 
 use crate::git::branch::branch_exists_blocking;
-use crate::git::repo::{repo_of_blocking, repo_top_blocking, Repo};
+use crate::git::repo::{repo_of_blocking, Repo};
 use std::path::{Path, PathBuf};
 
 /// Cut a worktree of the checkout `project` is in for a worker alone, on a
@@ -18,9 +18,10 @@ use std::path::{Path, PathBuf};
 /// refused rather than checked out: a worker's branch is never one a person
 /// or another worker already works on. Blocking.
 pub fn cut_blocking(project: &Path, branch: &str) -> Result<PathBuf, String> {
-    let top = repo_top_blocking(project)
-        .ok_or_else(|| format!("{} is in no git checkout", project.display()))?;
-    if branch_exists_blocking(&top, branch) {
+    let top = repo_of_blocking(project)?
+        .ok_or_else(|| format!("{} is in no git checkout", project.display()))?
+        .top;
+    if branch_exists_blocking(&top, branch)? {
         return Err(format!("the branch {branch} exists already"));
     }
     super::add_blocking(&top, branch, &super::worktree_dir(&top, branch))

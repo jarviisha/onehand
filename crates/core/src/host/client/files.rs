@@ -6,13 +6,14 @@ use std::time::{Duration, SystemTime};
 
 use super::{Call, HostConn, HostError};
 use crate::editor::SaveOutcome;
+use crate::git::run::CLONE_LIMIT;
 use crate::git::status::GitStatus;
 use crate::host::wire::{Holder, HostSession, MirrorState};
 use crate::tree::TreeEntry;
 
-/// How long a clone may take: a big repository over a slow link takes
-/// minutes, and one stuck asking for credentials must still end.
-const CLONE_WAIT: Duration = Duration::from_secs(15 * 60);
+/// How long a clone is waited for: past the limit the host stops it at, so
+/// its own word on it arrives.
+const CLONE_WAIT: Duration = CLONE_LIMIT.saturating_add(Duration::from_secs(30));
 
 /// How long a branch mirror's update may take on the host.
 const MERGE_WAIT: Duration = Duration::from_secs(5 * 60);
