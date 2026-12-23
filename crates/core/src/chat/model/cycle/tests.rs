@@ -1189,6 +1189,36 @@ fn an_answer_cut_off_is_not_whole_for_what_came_after_it() {
     );
 }
 
+/// Where the agent names its messages, words with no name are its adapter's
+/// own: they are no answer, and take none away.
+#[test]
+fn an_adapters_warning_is_no_answer() {
+    let warns = || says("**Warning:** a hook stopped it", None);
+    assert_eq!(
+        left(&[
+            says("Looking.", Some("m1")),
+            step("t1"),
+            warns(),
+            turn_over()
+        ]),
+        nothing()
+    );
+    assert_eq!(
+        left(&[told("m1", Phase::Commentary, "Hm."), warns(), turn_over()]),
+        nothing()
+    );
+    // An agent that names none has only these.
+    assert_eq!(
+        left(&[
+            says("Looking.", None),
+            step("t1"),
+            says("Done.", None),
+            turn_over()
+        ]),
+        answer("Done.")
+    );
+}
+
 #[test]
 fn one_message_in_two_blocks_is_copied_as_one() {
     let mut chat = asked(None);

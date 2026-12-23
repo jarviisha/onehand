@@ -238,6 +238,15 @@ pub(super) fn reply(items: &[ChatItem], end: End) -> (Reply, Vec<usize>) {
     if !stated.is_empty() {
         return (Reply::Answer, stated);
     }
+    // Where the agent names its messages, words with no name are its adapter's:
+    // a warning, a hook's refusal.
+    let named = items
+        .iter()
+        .any(|item| matches!(item, ChatItem::Agent(md) if md.message.is_some()));
+    let aside = |item: &ChatItem| match item {
+        ChatItem::Agent(md) => named && md.message.is_none(),
+        other => aside(other),
+    };
     let mut last: Vec<usize> = (0..items.len())
         .rev()
         .filter(|&at| !aside(&items[at]))
