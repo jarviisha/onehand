@@ -55,13 +55,17 @@ pub fn validate_branch(name: &str) -> Result<(), &'static str> {
 
 /// Whether `branch` already names a local branch of the repository at `root`.
 ///
-/// Blocking, and runtime-agnostic like every other process call in this crate.
-pub(crate) fn branch_exists_blocking(root: &Path, branch: &str) -> bool {
-    look(root)
+/// An error when git gave no answer, which is never "there is none": a
+/// branch taken for free is one a run would be cut on. Blocking, and
+/// runtime-agnostic like every other process call in this crate.
+pub(crate) fn branch_exists_blocking(root: &Path, branch: &str) -> Result<bool, String> {
+    let mut asked = look(root);
+    asked
         .args(["rev-parse", "--verify", "--quiet"])
-        .arg(format!("refs/heads/{branch}"))
-        .output()
-        .is_ok_and(|out| out.status.success())
+        .arg(format!("refs/heads/{branch}"));
+    output_within(&mut asked, LOCAL_LIMIT)
+        .map(|out| out.status.success())
+        .map_err(|err| format!("git {err}"))
 }
 
 /// The branch checked out at `root`: what a run on a project with no forge
@@ -121,18 +125,17 @@ pub fn branch_commits_blocking(
 ) -> Result<Vec<Commit>, String> {
     // Matched as `--remotes` names them: without `refs/remotes/`.
     let own = format!("--exclude=*/{branch}");
-    let out = look(root)
-        .args([
-            "log",
-            "--reverse",
-            "--format=%s%x1f%b%x1e",
-            tip,
-            "--not",
-            &own,
-            "--remotes",
-        ])
-        .output()
-        .map_err(|err| format!("git log could not be run: {err}"))?;
+    let mut asked = look(root);
+    asked.args([
+        "log",
+        "--reverse",
+        "--format=%s%x1f%b%x1e",
+        tip,
+        "--not",
+        &own,
+        "--remotes",
+    ]);
+    let out = output_within(&mut asked, LOCAL_LIMIT).map_err(|err| format!("git log {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
@@ -165,10 +168,8 @@ pub fn branch_commits_blocking(
 /// them better.
 pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<(), String> {
     validate_branch(name).map_err(str::to_string)?;
-    let out = act(root)
-        .args(["branch", "-m", name])
-        .output()
-        .map_err(|err| format!("git could not be run: {err}"))?;
+    let out = output_within(act(root).args(["branch", "-m", name]), LOCAL_LIMIT)
+        .map_err(|err| format!("git branch {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
@@ -327,7 +328,7 @@ mod tests {
         );
         assert_eq!(head(&repo), "trunk");
         assert!(
-            branch_exists_blocking(&repo, "keep"),
+            branch_exists_blocking(&repo, "keep").unwrap(),
             "and must not destroy it"
         );
 

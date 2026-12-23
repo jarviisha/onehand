@@ -75,19 +75,9 @@ pub fn repo_of_blocking(dir: &Path) -> Result<Option<Repo>, String> {
 /// worktree lands next to the repository instead of inside it, which is what the
 /// whole beside-rather-than-inside rule was for.
 ///
-/// Blocking, and runtime-agnostic like every other process call in this crate.
+/// git failing to answer reads as none here; a caller to whom that is not "no
+/// repository" asks [`repo_of_blocking`]. Blocking, and runtime-agnostic like
+/// every other process call in this crate.
 pub fn repo_top_blocking(root: &Path) -> Option<PathBuf> {
-    let out = look(root)
-        .args(["rev-parse", "--show-toplevel"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if text.is_empty() {
-        return None;
-    }
-    let top = PathBuf::from(text);
-    Some(std::fs::canonicalize(&top).unwrap_or(top))
+    Some(repo_of_blocking(root).ok()??.top)
 }

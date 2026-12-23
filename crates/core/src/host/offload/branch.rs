@@ -14,8 +14,9 @@ use std::path::Path;
 use std::process::Command;
 
 use super::{git_out, listed_blocking};
-use crate::git::run::{act, git_message};
+use crate::git::run::{act, git_message, COPY_LIMIT};
 use crate::host::client::{HostAddr, SSH_OPTS};
+use crate::process::output_within;
 use crate::workspace::HostName;
 
 /// Where the laptop's commit lands in the mirror, out of every branch's way.
@@ -77,8 +78,9 @@ pub(crate) fn git_to_host(folder: &Path) -> Command {
     cmd
 }
 
-fn said(out: std::io::Result<std::process::Output>) -> Result<(), String> {
-    let out = out.map_err(|e| format!("git: {e}"))?;
+/// Run `cmd`, code on its way between here and a host.
+fn carry(cmd: &mut Command) -> Result<(), String> {
+    let out = output_within(cmd, COPY_LIMIT).map_err(|e| format!("git {e}"))?;
     match out.status.success() {
         true => Ok(()),
         false => Err(git_message(&out.stderr)),
@@ -100,12 +102,11 @@ pub fn push_head_blocking(addr: &HostAddr, folder: &Path, mirror: &Path) -> Resu
             )
         })?;
     let refspec = format!("+{commit}:{PUSHED}");
-    said(
+    carry(
         git_to_host(folder)
             .args(["push", "-q", "--no-verify"])
             .arg(git_url(addr, mirror))
-            .arg(refspec)
-            .output(),
+            .arg(refspec),
     )?;
     Ok(commit)
 }
@@ -119,12 +120,11 @@ pub fn fetch_blocking(
     branch: &str,
 ) -> Result<(), String> {
     let refspec = format!("+refs/heads/{branch}:{}", tracking(branch));
-    said(
+    carry(
         git_to_host(folder)
             .args(["fetch", "-q", "--no-tags", "--no-write-fetch-head"])
             .arg(git_url(addr, mirror))
-            .arg(refspec)
-            .output(),
+            .arg(refspec),
     )
 }
 

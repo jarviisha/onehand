@@ -108,11 +108,11 @@ pub fn output_until(
         match child.try_wait().map_err(Failure::Unstarted)? {
             Some(status) => break status,
             None if deadline.is_some_and(|deadline| Instant::now() >= deadline) => {
-                stop(&mut child);
+                end(&mut child);
                 return Err(Failure::TimedOut(limit.unwrap_or_default()));
             }
             None if cancel.load(Ordering::SeqCst) => {
-                stop(&mut child);
+                end(&mut child);
                 return Err(Failure::Cancelled);
             }
             None => {
@@ -156,6 +156,26 @@ fn drain(mut pipe: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
     rx
 }
 
+/// How long a command asked to end is given before it is killed.
+const END_GRACE: Duration = Duration::from_secs(2);
+
+/// Ask `child` and its group to end, then [`stop`] whatever has not.
+///
+/// **Asked first, because of what a kill leaves behind**: git takes its lock
+/// files with it when it is asked to end and cannot when it is killed, and
+/// one left in a repository refuses every later command there.
+fn end(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        signal_group(child.id(), "-TERM");
+        let until = Instant::now() + END_GRACE;
+        while Instant::now() < until && matches!(child.try_wait(), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    stop(child);
+}
+
 /// End `child` and, on Unix, every process in its group.
 fn stop(child: &mut std::process::Child) {
     #[cfg(unix)]
@@ -178,11 +198,17 @@ pub(crate) fn group_alive(leader: u32) -> bool {
 /// Kill every process in the group `leader` leads, without asking first.
 #[cfg(unix)]
 pub(crate) fn kill_group(leader: u32) {
+    signal_group(leader, "-KILL");
+}
+
+/// Send `signal` to every process in the group `leader` leads.
+#[cfg(unix)]
+fn signal_group(leader: u32, signal: &str) {
     // ponytail: through `kill(1)` rather than a libc binding, for one call.
     // The `--` is load-bearing: procps' `kill` reads a bare `-<pid>` as an
     // option rather than as a process group, and does nothing.
     let _ = Command::new("kill")
-        .args(["-KILL", "--"])
+        .args([signal, "--"])
         .arg(format!("-{leader}"))
         .stderr(Stdio::null())
         .status();
