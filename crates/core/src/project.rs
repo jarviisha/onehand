@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 pub mod drive;
 pub mod file;
 mod place;
+pub mod split;
 pub mod worktrees;
 pub use drive::ProjectsDrive;
 pub use place::{place_blocking, Placement};

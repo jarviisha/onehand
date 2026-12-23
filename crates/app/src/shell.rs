@@ -275,6 +275,9 @@ pub struct Shell {
     /// The issue each page's send has taken, by its project's folder, until
     /// its session holds it.
     page_owed: std::collections::HashMap<std::path::PathBuf, issue_work::Owed>,
+    /// The fetch each page's send waits on, by its project's folder: let go,
+    /// it is called off.
+    page_fetches: std::collections::HashMap<std::path::PathBuf, onehand_core::base::UnderWay>,
     /// Held by Settings' nav and focused when it opens.
     settings_focus: gpui::FocusHandle,
     keymap_editor: Entity<crate::keymap::Editor>,

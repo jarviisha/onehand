@@ -79,6 +79,11 @@ impl Kept {
     pub fn name(&self) -> &str {
         &self.point.name
     }
+
+    /// What the button starting from it says.
+    pub fn way_on(&self) -> String {
+        format!("Start from the last copy ({})", self.said)
+    }
 }
 
 /// Where new work starts: settled, fetched and named as a commit.
@@ -241,6 +246,21 @@ impl Choices {
     /// Whether work nobody chose a base for has nowhere to start.
     pub fn lacks_default(&self) -> bool {
         self.default.is_none() && !self.origin
+    }
+
+    /// The branch fetched before work starts `from` it, as a person names it;
+    /// none for what is here already.
+    pub fn fetched(&self, from: &StartFrom) -> Option<String> {
+        match from {
+            StartFrom::Default => (!self.lacks_default()).then(|| {
+                (self.default.as_ref()).map_or_else(
+                    || "the default branch of origin".to_string(),
+                    Base::to_string,
+                )
+            }),
+            StartFrom::Branch(base) => base.remote.is_some().then(|| base.to_string()),
+            StartFrom::Current | StartFrom::Kept(_) => None,
+        }
     }
 }
 

@@ -153,6 +153,7 @@ impl Shell {
                     }
                     E::PageChanged => shell.prune_host_waits(cx),
                     E::StartFromPage(send) => shell.start_from_page(send.clone(), window, cx),
+                    E::StopPageFetch(root) => shell.stop_page_fetch(root, window, cx),
                     E::ShowSession(uid) => shell.show_session(*uid, window, cx),
                     // Every one of these acts on the selected project, because
                     // the page that offers them is only drawn for it.
@@ -457,7 +458,9 @@ impl Shell {
             window,
             cx,
             |shell: &mut Self, _, _, cx| {
-                answered(&mut shell.worktree_draft);
+                if let Some(draft) = shell.worktree_draft.as_mut() {
+                    draft.answered();
+                }
                 cx.notify();
             },
         )
@@ -487,6 +490,7 @@ impl Shell {
             page_starts: Default::default(),
             page_waits: Default::default(),
             page_owed: Default::default(),
+            page_fetches: Default::default(),
             settings_focus: cx.focus_handle(),
             keymap_editor: cx.new(|cx| crate::keymap::Editor::new(window, cx)),
             settings_view: {

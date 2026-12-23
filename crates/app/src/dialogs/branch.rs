@@ -1,7 +1,7 @@
 //! The worktree split and the branch rename: the two dialogs a branch chip
 //! and a project's menu open.
 
-use super::field;
+use super::{BaseField, field, way_on};
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
@@ -9,12 +9,16 @@ use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use onehand_core::base::Choices;
+use onehand_core::project::split::WayOn;
 use onehand_ui::Dialog;
 use onehand_ui::Layout;
+use onehand_ui::Locked as _;
 use onehand_ui::Paint;
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";
+const FETCHING_BASE: &str = "The branch it starts from is being fetched";
 const RENAMING_BRANCH: &str = "The branch is being renamed";
 
 /// Split a project onto a branch of its own, as a git worktree.
@@ -24,13 +28,33 @@ const RENAMING_BRANCH: &str = "The branch is being renamed";
 /// fights every keystroke in the field above it or silently stops following it.
 /// What is left for the user to decide is the part the derivation cannot know:
 /// which folder to put it under, and that is a picker rather than a path to
-/// spell out.
+/// spell out. *From* is the branch the new one starts from, on the project's
+/// own until another is picked.
 pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.worktree_branch().clone();
     let Some(draft) = shell.worktree_draft() else {
         return Dialog::new(cx);
     };
     let (label, error, busy) = (draft.label.clone(), draft.error.clone(), draft.busy);
+    let fetching = draft.fetching.is_some();
+    let way = draft.way.as_ref().map(WayOn::label);
+    let choices = draft.bases.clone().unwrap_or_else(Choices::unread);
+    // What is here already is not fetched, though it can be called off too.
+    let waits = fetching && choices.fetched(&draft.start_from(cx)).is_some();
+    let working = busy.then_some(match waits {
+        true => FETCHING_BASE,
+        false => MAKING_WORKTREE,
+    });
+    let base = BaseField {
+        id: "worktree-base",
+        size: onehand_ui::ControlSize::Short,
+        choices,
+        rule: crate::projects::start_from(&draft.root, cx),
+        from: draft.start_from(cx),
+        fetching,
+        refused: working,
+    };
+    let handle = cx.entity();
     let target = shell
         .worktree_target(cx)
         .map(|dir| SharedString::from(dir.display().to_string()));
@@ -48,49 +72,67 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .content(move |content, window, cx: &mut App| {
             let body = div()
                 .v_flex()
-                .gap_2()
+                .gap_4()
                 .w_full()
-                .child(field(
-                    "Branch",
-                    Some(
-                        format!("A second checkout of {label}, on its own branch")
-                            .into_any_element(),
-                    ),
-                    text_input(&input, cx).short(),
-                    cx,
-                ))
-                // Where it lands, in full, in the face a path is set in. A
-                // worktree is a folder that appears on disk without anyone
-                // browsing to it, so the one thing this form owes the reader
-                // is the path it is about to create -- before it exists, not
-                // in a toast afterwards.
-                .child(match target.clone() {
-                    Some(path) => div()
-                        .text_xs()
-                        .text_color(muted)
-                        .font_family(cx.palette().mono_font_family.clone())
-                        .child(path),
-                    None => div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child("Name the branch to see where its folder goes"),
-                })
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_2()
+                        .w_full()
+                        .child(field(
+                            "Branch",
+                            Some(
+                                format!("A second checkout of {label}, on its own branch")
+                                    .into_any_element(),
+                            ),
+                            text_input(&input, cx).short().locked(busy),
+                            cx,
+                        ))
+                        // Where it lands, in full, in the face a path is set in. A
+                        // worktree is a folder that appears on disk without anyone
+                        // browsing to it, so the one thing this form owes the reader
+                        // is the path it is about to create -- before it exists, not
+                        // in a toast afterwards.
+                        .child(match target.clone() {
+                            Some(path) => div()
+                                .text_xs()
+                                .text_color(muted)
+                                .font_family(cx.palette().mono_font_family.clone())
+                                .child(path),
+                            None => div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child("Name the branch to see where its folder goes"),
+                        }),
+                )
+                .child(base.field(&handle, cx, |shell, from, cx| {
+                    shell.pick_worktree_base(from, cx)
+                }))
                 .when_some(error.clone(), |col, why| {
-                    col.child(onehand_ui::problem_line(why, cx))
+                    col.child(
+                        div()
+                            .v_flex()
+                            .gap_2()
+                            .w_full()
+                            .child(onehand_ui::problem_line(why, cx))
+                            .children(way.clone().map(|label| {
+                                way_on(label, &handle, |shell, _, cx| shell.take_worktree_way(cx))
+                            })),
+                    )
                 });
             content.form("new-worktree-form", "New worktree", body, window, cx)
         })
         .actions(
             onehand_ui::dialog_actions(
-                // Spent while git is working, for the same reason Create is
-                // and one more: the command cannot be called back, so a
-                // Cancel that still offered itself would be promising to
-                // undo something already happening on disk.
+                // Calls a fetch off, the form staying as it was written.
+                // Spent while the worktree is made: that cannot be called
+                // back, so a Cancel that still offered itself would be
+                // promising to undo something already happening on disk.
                 crate::controls::action("cancel-worktree")
                     .short()
                     .quiet(cx)
                     .label("Cancel")
-                    .refuses(busy.then_some(MAKING_WORKTREE))
+                    .refuses((busy && !fetching).then_some(MAKING_WORKTREE))
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_worktree(cx);
                     })),
@@ -105,11 +147,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                     .primary()
                     .label("Create worktree")
                     .loading(busy);
-                let why = match (busy, named) {
-                    (true, _) => Some(MAKING_WORKTREE),
-                    (false, false) => Some("Name the branch first"),
-                    (false, true) => None,
-                };
+                let why = working.or((!named).then_some("Name the branch first"));
                 match why {
                     Some(why) => create.refuses(Some(why)),
                     None => {
@@ -126,7 +164,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                     .short()
                     .secondary()
                     .label("Put it somewhere else…")
-                    .refuses(busy.then_some(MAKING_WORKTREE))
+                    .refuses(working)
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.pick_worktree_parent(cx);
                     })),

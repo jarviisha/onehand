@@ -24,7 +24,7 @@ pub fn cut_blocking(project: &Path, branch: &str) -> Result<PathBuf, String> {
     if branch_exists_blocking(&top, branch)? {
         return Err(format!("the branch {branch} exists already"));
     }
-    super::add_blocking(&top, branch, &super::worktree_dir(&top, branch))
+    super::branch_off_blocking(&top, branch, &super::worktree_dir(&top, branch), "HEAD")
 }
 
 /// `path` as a worker's folder: the top level of a checkout of a repository

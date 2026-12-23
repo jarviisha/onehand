@@ -239,7 +239,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         launcher.instructions.clone(),
     );
     let (error, preview) = (launcher.error.clone(), launcher.preview);
-    let kept = launcher.kept.as_ref().map(|kept| kept.said.clone());
+    let kept = launcher.kept.as_ref().map(|kept| kept.way_on());
     let (fetching, cutting) = match launcher.starting {
         Some(Starting::Fetching(_)) => (true, false),
         Some(Starting::Cutting) => (false, true),
@@ -267,13 +267,15 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .and_then(|entry| entry.template.as_ref().ok())
         .filter(|template| template.place == onehand_core::workflow::Place::Worktree)
         .zip(shell.workflow_base(cx))
-        .map(|(_, from)| WorkflowBase {
+        .map(|(_, from)| BaseField {
+            id: "workflow-base",
+            size: onehand_ui::ControlSize::Tall,
             choices: (launcher.ground.as_ref())
                 .map_or_else(Choices::unread, |ground| ground.bases.clone()),
             rule: crate::projects::start_from(&launcher.root, cx),
             from,
             fetching,
-            busy,
+            refused: busy.then_some(STARTING),
         });
     let handle = cx.entity();
     let left_out = entries
@@ -380,7 +382,11 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                     div().h_flex().child(picker),
                                     cx,
                                 ))
-                                .children(base.as_ref().map(|base| base.field(&from_pick, cx)))
+                                .children(base.as_ref().map(|base| {
+                                    base.field(&from_pick, cx, |shell, from, cx| {
+                                        shell.pick_workflow_base(from, cx)
+                                    })
+                                }))
                                 .children(shown)
                                 .into_any_element(),
                         ),
@@ -412,7 +418,11 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                 .when_some(error.clone(), |col, why| {
                                     col.child(onehand_ui::problem_line(why, cx))
                                 })
-                                .children(kept.as_ref().map(|said| last_copy(said, &from_pick)))
+                                .children(kept.clone().map(|label| {
+                                    way_on(label, &from_pick, |shell, window, cx| {
+                                        shell.commit_workflow_from_kept(window, cx)
+                                    })
+                                }))
                                 .into_any_element()
                         }),
                     ]
@@ -470,43 +480,43 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         }))
 }
 
-/// What the launcher's *From* is set to, and what it offers.
-struct WorkflowBase {
+/// What a form's *From* is set to, and what it offers.
+struct BaseField {
+    id: &'static str,
+    /// The size of the form's fields.
+    size: onehand_ui::ControlSize,
     choices: Choices,
     /// What the project says, which heads the menu.
     rule: StartFrom,
     from: StartFrom,
     fetching: bool,
-    /// A start is on its way, from what it was set to.
-    busy: bool,
+    /// Why it takes no pick: a start is on its way, from what it was set to.
+    refused: Option<&'static str>,
 }
 
-impl WorkflowBase {
-    fn field(&self, handle: &Entity<Shell>, cx: &App) -> gpui::Div {
-        let remote = match &self.from {
-            StartFrom::Default => true,
-            StartFrom::Branch(base) => base.remote.is_some(),
-            StartFrom::Current | StartFrom::Kept(_) => false,
-        };
-        let about = match (remote, self.fetching) {
-            (true, true) => "Fetching the branch…",
-            (true, false) => "Where its new branch starts, fetched first",
-            (false, _) => "Where its new branch starts",
+impl BaseField {
+    fn field(
+        &self,
+        handle: &Entity<Shell>,
+        cx: &App,
+        then: impl Fn(&mut Shell, StartFrom, &mut Context<Shell>) + 'static,
+    ) -> gpui::Div {
+        let about = match (self.choices.fetched(&self.from), self.fetching) {
+            (Some(name), true) => format!("Fetching {name}…"),
+            (Some(_), false) => "Where its new branch starts, fetched first".to_string(),
+            (None, _) => "Where its new branch starts".to_string(),
         };
         let handle = handle.clone();
         let picker = crate::base_picker::base_picker(
-            "workflow-base",
+            self.id,
+            crate::base_picker::Stands::InForm(self.size),
             &self.choices,
             &self.rule,
             &self.from,
             true,
-            self.busy.then_some(STARTING),
+            self.refused,
             cx,
-            move |from, _, cx| {
-                handle.update(cx, |shell: &mut Shell, cx| {
-                    shell.pick_workflow_base(from.clone(), cx)
-                })
-            },
+            move |from, _, cx| handle.update(cx, |shell, cx| then(shell, from.clone(), cx)),
         );
         field(
             "From",
@@ -514,27 +524,30 @@ impl WorkflowBase {
             div()
                 .h_flex()
                 .w_full()
-                .debug_selector(|| "workflow-from".into())
+                .debug_selector(|| "base-field".into())
                 .child(picker),
             cx,
         )
     }
 }
 
-/// The way on past a branch that could not be fetched: from the copy of it
-/// there is, `said` as a commit and its age.
-fn last_copy(said: &str, handle: &Entity<Shell>) -> gpui::Div {
+/// The one way on past what a form was refused, `label` its words.
+fn way_on(
+    label: String,
+    handle: &Entity<Shell>,
+    then: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
+) -> gpui::Div {
     let handle = handle.clone();
     div().h_flex().child(
-        crate::controls::action("workflow-last-copy")
+        crate::controls::action("way-on")
             .short()
             .secondary()
-            .label(format!("Start from the last copy ({said})"))
-            .on_click(move |_, window, cx| {
-                handle.update(cx, |shell: &mut Shell, cx| {
-                    shell.commit_workflow_from_kept(window, cx)
-                })
-            }),
+            .label(label.clone())
+            .tooltip(label)
+            .flex_shrink_1()
+            .min_w_0()
+            .debug_selector(|| "way-on".into())
+            .on_click(move |_, window, cx| handle.update(cx, |shell, cx| then(shell, window, cx))),
     )
 }
 

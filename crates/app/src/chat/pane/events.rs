@@ -2,6 +2,7 @@
 //! and the events by which the pane asks its owner for what it cannot do.
 
 use gpui::SharedString;
+use onehand_core::project::split::Wanted;
 use std::path::PathBuf;
 
 pub use onehand_core::chat::SessionSignal;
@@ -69,8 +70,10 @@ pub struct PageSend {
     pub agent: Option<gpui::SharedString>,
     /// Where the session runs.
     pub start: StartIn,
-    /// The new worktree's branch, when one is to be cut.
-    pub branch: Option<String>,
+    /// The new worktree's branch, when one is to be cut, and what it is to be.
+    pub branch: Option<(String, Wanted)>,
+    /// The branch fetched before it is cut, as a person names it.
+    pub fetches: Option<String>,
     /// What was picked of the agent's offer, by config option id.
     pub picks: Vec<(String, String)>,
     /// What was staged to go with the first prompt.
@@ -206,6 +209,9 @@ pub enum ChatPaneEvent {
     /// first prompt, run by `agent`, in the place `start` names; `branch` the
     /// new worktree's, when one is to be cut.
     StartFromPage(PageSend),
+    /// Call off the fetch the send from the page of the project at this
+    /// folder waits on.
+    StopPageFetch(PathBuf),
     /// Open Settings on its Agents page — the no-agent state's way to where an
     /// agent is set up. Settings is the shell's, as every page is.
     OpenAgentSettings,

@@ -283,6 +283,7 @@ fn base_branch(shell: &Shell, root: &Path, cx: &App) -> Option<AnyElement> {
     let of = root.to_path_buf();
     let picker = crate::base_picker::base_picker(
         "settings-base",
+        crate::base_picker::Stands::InForm(onehand_ui::ControlSize::Tall),
         &choices,
         &StartFrom::Default,
         &crate::projects::start_from(root, cx),
@@ -300,7 +301,7 @@ fn base_branch(shell: &Shell, root: &Path, cx: &App) -> Option<AnyElement> {
     Some(
         onehand_ui::field(
             "Base branch",
-            about("Where a workflow's new branch starts"),
+            about("Where a new branch starts"),
             div().h_flex().child(picker),
             cx,
         )

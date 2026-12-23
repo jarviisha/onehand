@@ -420,13 +420,13 @@ project on screen. A checkout workflow starts a session there; a worktree workfl
 `workflow/<title>` (or the first free `-N`) and adds it to the project.
 
 **A new branch starts from the project's base branch** (`crates/core/src/base.rs`): *From* in the
-launcher, else *Base branch* in Settings ▸ Projects, else the default branch of `origin`; none is a
-refusal, and `HEAD` is only ever picked (*Current branch*). It is fetched first, and *Cancel* calls
-that off. One that cannot be fetched is said, with *Start from the last copy* in the launcher; off
-screen (a board, a schedule, a tool) the start is refused. The worktree records the branch and the
-commit it started at, and the run's pull request goes into it when it is a
-branch of `origin` somebody chose, else into the default. GitHub closes no issue for a pull request
-into another branch than the default.
+launcher, on a project's page and in the *New worktree* dialog, else *Base branch* in Settings ▸
+Projects, else the default branch of `origin`; none is a refusal, and `HEAD` is only ever picked
+(*Current branch*). It is fetched first, and *Cancel* calls that off. One that cannot be fetched is
+said, with *Start from the last copy* there; off screen (a board, a schedule, a tool) the start is
+refused. The worktree records the branch and the commit it started at, and a run's pull request goes
+into it when it is a branch of `origin` somebody chose, else into the default. GitHub closes no issue
+for a pull request into another branch than the default.
 
 A command step naming no command needs the project's check command, set on the project's page
 beside *Run check* and kept in the workspace file.

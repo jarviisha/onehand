@@ -232,9 +232,8 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - *Send* refuses with no issue, words or file (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
-  sessions run here *New worktree…*, which adds a *Branch name* field. *Plan* (a preset's agent) and
-  *Permissions: <level>*, each level said for the picked agent, set what a session sent from the
-  page starts with.
+  sessions run here *New worktree…*, which adds *Branch name* and *From* (below). *Plan* (a preset's
+  agent) and *Permissions: <level>*, said for the picked agent, set what the session starts with.
 - Over the card, one or neither: *Continues “<title>”*, with *Summarise first* (off) and *Start
   fresh instead*, the title kept; *Works #N “<title>”* (`docs/tasks.md`), with *Show prompt* and ✕.
 - What is written, staged and picked is kept per project.
@@ -242,6 +241,9 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   locked; once up it shows if the person still stands on the page, else waits on the rail. An agent
   that never comes up leaves no session, the page saying why, the words kept, *Start in* on the
   worktree cut. A first prompt the agent could not take returns to that session's composer.
+- A new worktree, here or in its dialog, starts from *From* (`docs/workflows.md`): *Fetching
+  <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists here is
+  refused, with *Open it as it stands*. `crates/core/src/project/split.rs`
 - *Past conversations*: every one of the project, whichever folder it ran in, unboxed, ten
   in view and scrolling in place, the next 20 listed as the scroll nears the last; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
@@ -274,11 +276,11 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
 - Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
   suggesting the commands the folder offers and it does not route yet
   (`RoutedCommand::suggested`);
-  *Base branch* (`docs/workflows.md`); *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*, then the *Board*
-  box (`docs/board.md`).
+  *Base branch*; *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*,
+  then the *Board* box (`docs/board.md`).
 - *Worktrees*, of a project folder on this machine, offloaded or not (an offloaded one shows this
   alone): a row per recorded worktree, its *Builds:* picker where *Builds* shows (*Follow project*,
-  *This machine*, each Linux build host), *New session* picking it under *Start in*, and *Remove
+  *This machine*, each Linux build host), *New session* in it, and *Remove
   worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this project*; then *New
   worktree…*. 20; no box outside git.
 - *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
