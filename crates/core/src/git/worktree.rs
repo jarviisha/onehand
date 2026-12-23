@@ -15,7 +15,7 @@ pub mod removal;
 pub mod worker;
 
 use super::branch::branch_exists_blocking;
-use super::run::{git, git_message, read_blocking};
+use super::run::{act, git_message, read_blocking};
 use crate::label_for;
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
@@ -179,7 +179,7 @@ const ADD_LIMIT: Duration = Duration::from_secs(300);
 
 /// `git -C <root> worktree add <args>`, answering with the directory made.
 fn worktree_add(root: &Path, dir: &Path, args: &[&std::ffi::OsStr]) -> Result<PathBuf, String> {
-    let out = output_within(git(root).args(["worktree", "add"]).args(args), ADD_LIMIT)
+    let out = output_within(act(root).args(["worktree", "add"]).args(args), ADD_LIMIT)
         .map_err(|err| format!("git worktree add {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));

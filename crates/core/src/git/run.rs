@@ -1,8 +1,13 @@
-//! Starting git: the one command builder core uses, how long a command may
-//! take, and git's own words made fit to show.
+//! Starting git: the two ways core makes a command, how long one may take,
+//! and git's own words made fit to show.
+//!
+//! **[`look`] reads and [`act`] changes**, and there is no third, so the call
+//! itself says which one it is. Both stay inside this crate: a front end or a
+//! connector asks for what it wants done, never for a git command.
 
 use crate::process::output_within;
 use std::path::Path;
+use std::process::Command;
 use std::time::Duration;
 
 /// How long a question git answers from the repository alone may take.
@@ -10,20 +15,31 @@ pub(crate) const LOCAL_LIMIT: Duration = Duration::from_secs(30);
 
 /// How long a fetch may take. A large repository over a slow link is a
 /// legitimate few minutes; an hour is a network that has gone away.
-pub const FETCH_LIMIT: Duration = Duration::from_secs(300);
+pub(crate) const FETCH_LIMIT: Duration = Duration::from_secs(300);
 
-/// `git -C <root>`, with every way git has of asking a person for something
-/// switched off.
-pub(crate) fn git(root: &Path) -> std::process::Command {
-    let mut cmd = std::process::Command::new("git");
-    cmd.arg("-C").arg(root).env("GIT_TERMINAL_PROMPT", "0");
+/// `git -C <dir>` for what only reads: it never asks a person for anything,
+/// and it takes no lock it can do without, so any number may run at once,
+/// beside an agent's own git.
+pub(crate) fn look(dir: &Path) -> Command {
+    let mut cmd = act(dir);
+    // Refreshing the index would write it back under `index.lock`, and an
+    // agent's commit at that moment fails on the lock it finds.
+    cmd.env("GIT_OPTIONAL_LOCKS", "0");
     cmd
 }
 
-/// `git -C <dir> <args>`, answering with what it printed, trimmed.
+/// `git -C <dir>` for what changes refs, an index, files or a remote. It
+/// never asks a person for anything.
+pub(crate) fn act(dir: &Path) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(dir).env("GIT_TERMINAL_PROMPT", "0");
+    cmd
+}
+
+/// What a look, `git -C <dir> <args>`, printed, trimmed.
 pub(crate) fn read_blocking(dir: &Path, args: &[&str]) -> Result<String, String> {
     let out =
-        output_within(git(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
+        output_within(look(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
@@ -61,6 +77,21 @@ pub fn git_message(stderr: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_look_goes_without_optional_locks_and_neither_asks() {
+        let set = |cmd: Command, name: &str| {
+            cmd.get_envs()
+                .find(|(key, _)| *key == name)
+                .and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        let dir = Path::new("/");
+        assert_eq!(set(look(dir), "GIT_OPTIONAL_LOCKS").as_deref(), Some("0"));
+        assert_eq!(set(act(dir), "GIT_OPTIONAL_LOCKS"), None);
+        for cmd in [look(dir), act(dir)] {
+            assert_eq!(set(cmd, "GIT_TERMINAL_PROMPT").as_deref(), Some("0"));
+        }
+    }
 
     #[test]
     fn git_complaints_are_trimmed_to_the_sentence() {

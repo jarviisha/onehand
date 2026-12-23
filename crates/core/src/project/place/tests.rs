@@ -81,13 +81,13 @@ fn a_folder_outside_git_and_a_host_folder_are_new() {
 #[test]
 fn a_repository_key_says_its_common_dir_sub_path_and_whether_it_is_main() {
     let (main, linked) = repo_with_worktree("place-key");
-    let (common, sub, is_main) = repo_key_blocking(&main.join("sub")).unwrap();
-    assert_eq!(common, main.join(".git"));
+    let (repo, sub) = repo_key_blocking(&main.join("sub")).unwrap();
+    assert_eq!(repo.common, main.join(".git"));
     assert_eq!(sub, Path::new("sub"));
-    assert!(is_main);
-    let (common, sub, is_main) = repo_key_blocking(&linked).unwrap();
-    assert_eq!(common, main.join(".git"));
+    assert!(repo.is_main());
+    let (repo, sub) = repo_key_blocking(&linked).unwrap();
+    assert_eq!(repo.common, main.join(".git"));
     assert_eq!(sub, Path::new(""));
-    assert!(!is_main);
+    assert!(!repo.is_main());
     assert!(repo_key_blocking(&scratch("place-key-plain")).is_none());
 }

@@ -46,7 +46,7 @@ use super::client::HostAddr;
 use super::offload::branch::{git_to_host, git_url};
 use super::ssh::{self, said};
 use crate::config::HostOs;
-use crate::git::run::git_message;
+use crate::git::run::{git_message, look};
 use crate::workspace::{inside_refusal, BuildHost, HostName};
 use shell::Shell;
 
@@ -641,7 +641,7 @@ fn refuse_unfit(top: &Path) -> Result<(), String> {
             top.display()
         ));
     }
-    let out = crate::git::run::git(top)
+    let out = look(top)
         .args([
             "ls-files",
             "--cached",

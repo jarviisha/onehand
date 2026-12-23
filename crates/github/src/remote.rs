@@ -8,18 +8,8 @@ use std::process::Command;
 
 /// The URL of `root`'s `origin`, read locally.
 pub(super) fn origin_url(root: &Path) -> Result<String, String> {
-    let out = onehand_core::process::output_within(
-        Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["remote", "get-url", "origin"]),
-        LOCAL_LIMIT,
-    )
-    .map_err(|err| format!("git {err}"))?;
-    if !out.status.success() {
-        return Err("it has no `origin` remote to open a pull request against".to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    onehand_core::git::remote::origin_url_blocking(root)?
+        .ok_or_else(|| "it has no `origin` remote to open a pull request against".to_string())
 }
 
 /// The HTTPS URL of the repository an ssh remote `url` names, on the host ssh

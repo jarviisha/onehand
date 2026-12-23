@@ -14,7 +14,8 @@
 
 use crate::git::branch::{commits_since_blocking, current_branch_blocking, head_blocking};
 use crate::git::repo::repo_top_blocking;
-use crate::git::run::{git, git_message, read_blocking, LOCAL_LIMIT};
+use crate::git::run::{act, git_message, read_blocking, LOCAL_LIMIT};
+use crate::git::status::uncommitted_blocking;
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -166,8 +167,7 @@ pub fn facts_blocking(
     users: Vec<String>,
 ) -> Facts {
     let branch = current_branch_blocking(folder).ok();
-    let uncommitted = read_blocking(folder, &["status", "--porcelain"])
-        .map(|out| out.lines().map(str::to_string).collect());
+    let uncommitted = uncommitted_blocking(folder);
     let past_merge = match &merged {
         Ok(Some(merged)) => past_blocking(folder, &merged.head),
         Ok(None) | Err(_) => Ok(0),
@@ -269,7 +269,7 @@ pub fn remove_blocking(
     branch: Option<&str>,
 ) -> Result<Removed, String> {
     let out = output_within(
-        git(repo).arg("worktree").arg("remove").arg(folder),
+        act(repo).arg("worktree").arg("remove").arg(folder),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git worktree {err}"))?;
@@ -277,7 +277,7 @@ pub fn remove_blocking(
         return Err(git_message(&out.stderr));
     }
     let branch_kept = branch.and_then(|branch| {
-        let out = output_within(git(repo).args(["branch", "-D", branch]), LOCAL_LIMIT);
+        let out = output_within(act(repo).args(["branch", "-D", branch]), LOCAL_LIMIT);
         match out {
             Ok(out) if out.status.success() => None,
             Ok(out) => Some(git_message(&out.stderr)),

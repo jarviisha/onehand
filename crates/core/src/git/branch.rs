@@ -5,7 +5,7 @@
 //! what is wrong with a name while it is being typed, and it is the same rule
 //! git is finally handed.
 
-use super::run::{git, git_message, read_blocking, LOCAL_LIMIT};
+use super::run::{act, git_message, look, read_blocking, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::Path;
 
@@ -57,7 +57,7 @@ pub fn validate_branch(name: &str) -> Result<(), &'static str> {
 ///
 /// Blocking, and runtime-agnostic like every other process call in this crate.
 pub(crate) fn branch_exists_blocking(root: &Path, branch: &str) -> bool {
-    git(root)
+    look(root)
         .args(["rev-parse", "--verify", "--quiet"])
         .arg(format!("refs/heads/{branch}"))
         .output()
@@ -70,7 +70,7 @@ pub(crate) fn branch_exists_blocking(root: &Path, branch: &str) -> bool {
 /// then be measured against a commit nobody named.
 pub fn current_branch_blocking(root: &Path) -> Result<String, String> {
     let out = output_within(
-        git(root).args(["symbolic-ref", "--short", "-q", "HEAD"]),
+        look(root).args(["symbolic-ref", "--short", "-q", "HEAD"]),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git {err}"))?;
@@ -91,7 +91,7 @@ pub fn head_blocking(dir: &Path) -> Result<String, String> {
 /// with no pull request to open left behind.
 pub fn commits_since_blocking(dir: &Path, base: &str) -> Result<u64, String> {
     let out = output_within(
-        git(dir).args(["rev-list", "--count", &format!("{base}..HEAD")]),
+        look(dir).args(["rev-list", "--count", &format!("{base}..HEAD")]),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git {err}"))?;
@@ -121,7 +121,7 @@ pub fn branch_commits_blocking(
 ) -> Result<Vec<Commit>, String> {
     // Matched as `--remotes` names them: without `refs/remotes/`.
     let own = format!("--exclude=*/{branch}");
-    let out = git(root)
+    let out = look(root)
         .args([
             "log",
             "--reverse",
@@ -165,7 +165,7 @@ pub fn branch_commits_blocking(
 /// them better.
 pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<(), String> {
     validate_branch(name).map_err(str::to_string)?;
-    let out = git(root)
+    let out = act(root)
         .args(["branch", "-m", name])
         .output()
         .map_err(|err| format!("git could not be run: {err}"))?;
@@ -188,7 +188,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&top);
         let (origin, work) = (top.join("origin.git"), top.join("work"));
         let run = |dir: &Path, args: &[&str]| {
-            let out = git(dir).args(args).output().unwrap();
+            let out = act(dir).args(args).output().unwrap();
             assert!(
                 out.status.success(),
                 "{args:?}: {}",
