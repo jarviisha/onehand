@@ -490,8 +490,7 @@ fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
         .unwrap();
     cx.run_until_parked();
     let (mut child, mut said) = futures::channel::mpsc::channel(300);
-    for i in 0..230 {
-        step(i, if i == 229 { InProgress } else { Completed }, &mut child);
+    let mut hand_on = |events: &mut futures::channel::mpsc::Sender<AcpEvent>| {
         let event = Box::new(said.try_recv().unwrap());
         events
             .try_send(AcpEvent::InChild {
@@ -499,6 +498,10 @@ fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
                 event,
             })
             .unwrap();
+    };
+    for i in 0..230 {
+        step(i, if i == 229 { InProgress } else { Completed }, &mut child);
+        hand_on(&mut events);
         if i % 10 == 0 {
             cx.run_until_parked();
         }

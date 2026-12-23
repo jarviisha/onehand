@@ -368,18 +368,40 @@ pub fn card_runs(
     plan_clusters(chat, &addressed, &is_open, &item_open)
 }
 
+/// A row of a subagent's float: a run, or a section of an open cluster.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct CardRow {
+    /// Where it stands among the card's items, twice over so that a cluster's
+    /// line comes before the section that starts on the same one. It stays
+    /// the row's own as clusters open and close around it.
+    pub place: usize,
+    pub run: usize,
+    pub section: Option<usize>,
+}
+
 /// The rows `runs` stand in where nothing in them scrolls by itself: each run
 /// is one, and so is each section of a cluster that is open, under its line.
-/// Each is its run, and the section of it.
-pub fn rows(runs: &[RunPlan]) -> Vec<(usize, Option<usize>)> {
+pub fn card_rows(runs: &[RunPlan]) -> Vec<CardRow> {
+    let place = |members: &[TranscriptItemId]| members.first().map_or(0, |at| at.index() * 2);
     runs.iter()
         .enumerate()
-        .flat_map(|(ix, run)| {
-            let sections = match &run.strip {
-                Some(strip) if run.open => strip.sections.len(),
-                _ => 0,
+        .flat_map(|(run, plan)| {
+            let sections = match &plan.strip {
+                Some(strip) if plan.open => strip.sections.as_slice(),
+                _ => &[],
             };
-            std::iter::once((ix, None)).chain((0..sections).map(move |s| (ix, Some(s))))
+            let line = CardRow {
+                place: place(&plan.members),
+                run,
+                section: None,
+            };
+            std::iter::once(line).chain(sections.iter().enumerate().map(move |(ix, section)| {
+                CardRow {
+                    place: place(&section.members) + 1,
+                    run,
+                    section: Some(ix),
+                }
+            }))
         })
         .collect()
 }

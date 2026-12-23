@@ -733,18 +733,24 @@ fn a_subagent_card_is_measured_again_where_it_is() {
 }
 
 /// A subagent's float counts an open cluster's sections among its own rows,
-/// after the cluster's line, and a closed one as that line.
+/// after the cluster's line, and no row's place moves as one opens.
 #[test]
 fn an_open_clusters_sections_are_rows_of_their_own() {
     let chat = chat();
     let mut viewport = Viewport::default();
+    let rows = |viewport: &Viewport| -> Vec<(usize, usize, Option<usize>)> {
+        super::card_rows(&viewport.plan)
+            .iter()
+            .map(|row| (row.place, row.run, row.section))
+            .collect()
+    };
     // 0: answer · 1: the cluster of reads, one section.
     viewport.replan(&chat, 0, |_, _| false, |_, d| d, |_, d| d);
-    assert_eq!(super::rows(&viewport.plan), [(0, None), (1, None)]);
+    assert_eq!(rows(&viewport), [(0, 0, None), (2, 1, None)]);
     viewport.replan(&chat, 1, |_, _| true, |_, d| d, |_, d| d);
     assert_eq!(
-        super::rows(&viewport.plan),
-        [(0, None), (1, None), (1, Some(0))]
+        rows(&viewport),
+        [(0, 0, None), (2, 1, None), (3, 1, Some(0))]
     );
 }
 

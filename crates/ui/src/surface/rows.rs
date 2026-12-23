@@ -6,14 +6,21 @@
 //! within a box's height of that end moves it too. Half the rows are in both
 //! windows, so the row at the reader's top edge is still there and keeps its
 //! place, whatever the ones put in above it turn out to measure.
+//!
+//! **A row is known by its place, never by its count from the start.** Rows
+//! come and go in the middle of a list as stretches of it open and close by
+//! themselves, and the one being read is held to through all of it, back to
+//! where it stood when it returns.
 
+use super::bar;
 use crate::button::{Quiet as _, action};
 use crate::{Layout as _, Paint as _, Short as _, tokens};
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point,
-    ScrollHandle, Stateful, StatefulInteractiveElement as _, Styled as _, canvas, div, px,
+    AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    Point, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _, canvas, div,
+    px,
 };
-use onehand_core::cut::Noun;
+use onehand_core::cut::{Cut, Noun};
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -41,49 +48,81 @@ pub struct RowScroll {
 struct State {
     /// Kept at its end as rows arrive.
     follows: bool,
-    /// The first row drawn.
+    /// The place of the first row drawn.
     first: usize,
-    /// How many rows there were when the reader last had the end in sight;
-    /// none before the first frame.
+    /// Where the list ended when the reader last had its end in sight; none
+    /// before the first frame.
     seen: Option<usize>,
+    /// The row the reader left at the top edge; none at the start and while
+    /// it follows.
+    reading: Option<Reading>,
     /// Where it stood once last laid out: anything else is the reader's doing.
     stood: Point<Pixels>,
     /// What was last laid out.
     laid: Option<Laid>,
-    /// The row to keep in place in the next frame, whose window has moved.
-    keep: Option<Keep>,
+    /// A press asked for the window toward the start when true, else the end.
+    asked: Option<bool>,
+    /// The bar's thumb is held, or was let go since the last frame. Where a
+    /// held thumb stands is the pointer's to say, so a window moved under it
+    /// would be at its cut end again with the next pixel.
+    thumb: Thumb,
 }
 
-/// A frame's rows, and where they stand among the box's children.
-#[derive(Clone)]
-struct Laid {
-    rows: Range<usize>,
-    total: usize,
-    /// The child that put a row in its place, if the frame had one.
-    mark: Option<usize>,
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Thumb {
+    #[default]
+    Free,
+    Held,
+    LetGo,
 }
 
-/// A row, and how far above the box's top edge its own top stands.
+/// A row by its place, and how far above the box's top edge its own top
+/// stands.
 #[derive(Clone, Copy)]
-struct Keep {
+struct Reading {
+    place: usize,
+    past: Pixels,
+}
+
+/// The row a frame holds in place: its count among those drawn, and how far
+/// above the box's top edge its own top stands.
+#[derive(Clone, Copy)]
+struct Hold {
     row: usize,
     past: Pixels,
 }
 
+/// A frame's rows, and where they stand among the box's children.
+#[derive(Clone, Default)]
+struct Laid {
+    /// The places of the rows drawn.
+    places: Vec<usize>,
+    /// Where the list ended.
+    end: usize,
+    /// Whether rows were left out before these, and after them.
+    cut: (bool, bool),
+    /// The child that put a row in its place, if the frame had one.
+    mark: Option<usize>,
+    /// Whether the reader's row stood where they left it: not while it is out
+    /// of the list, or while too little is left under it.
+    held: bool,
+}
+
 impl Laid {
-    /// Which child `row` is: after the control over a cut start, and the mark.
+    /// Which child the `row`th drawn is: after the control over a cut start,
+    /// and the mark.
     fn child(&self, row: usize) -> usize {
-        let child = usize::from(self.rows.start > 0) + row - self.rows.start;
+        let child = usize::from(self.cut.0) + row;
         child + usize::from(self.mark.is_some_and(|mark| mark <= child))
     }
 }
 
-/// The window [`STEP`] rows on from `rows`, of `total`, toward the start when
-/// `earlier`.
-fn moved(rows: &Range<usize>, total: usize, earlier: bool) -> usize {
+/// Where the window that starts at row `first` of `total` starts once moved a
+/// [`STEP`], toward the start when `earlier`.
+fn moved(first: usize, total: usize, earlier: bool) -> usize {
     match earlier {
-        true => rows.start.saturating_sub(STEP),
-        false => (rows.start + STEP).min(total.saturating_sub(DRAWN)),
+        true => first.saturating_sub(STEP),
+        false => (first + STEP).min(total.saturating_sub(DRAWN)),
     }
 }
 
@@ -103,7 +142,10 @@ impl RowScroll {
     /// Stay where it is whatever arrives, until the reader scrolls to its end
     /// again: they opened a row, and it is what they are looking at.
     pub fn stay(&self) {
-        self.state.borrow_mut().follows = false;
+        let mut state = self.state.borrow_mut();
+        if std::mem::take(&mut state.follows) {
+            state.reading = self.top(&state);
+        }
     }
 
     /// How far it is scrolled, as a scroll handle says it.
@@ -111,12 +153,29 @@ impl RowScroll {
         self.handle.offset()
     }
 
-    /// The rows this frame draws of `total`, each built by `row`, once the
-    /// reader's scrolling since the last frame is taken into account.
+    /// The rows this frame draws of `total` that only ever grow at their end,
+    /// each built by `row`.
     pub fn show<E: IntoElement>(&self, total: usize, row: impl FnMut(usize) -> E) -> Rows {
-        self.settle(total);
-        let first = self.state.borrow().first;
+        self.show_at(&(0..total).collect::<Vec<_>>(), total, row)
+    }
+
+    /// The rows this frame draws of those standing at `places`, each built by
+    /// `row` from its count among them, once the reader's scrolling since the
+    /// last frame is taken into account.
+    ///
+    /// A place is a row's own whatever comes and goes around it, and rises
+    /// from row to row; what arrives next stands at `end` or past it.
+    pub fn show_at<E: IntoElement>(
+        &self,
+        places: &[usize],
+        end: usize,
+        row: impl FnMut(usize) -> E,
+    ) -> Rows {
+        let (first, hold) = self.settle(places, end);
+        let total = places.len();
         let drawn = first..total.min(first + DRAWN);
+        let state = self.state.borrow();
+        let seen = state.seen.unwrap_or(end);
         Rows {
             scroll: self.clone(),
             elements: drawn
@@ -124,83 +183,181 @@ impl RowScroll {
                 .map(row)
                 .map(IntoElement::into_any_element)
                 .collect(),
+            laid: Laid {
+                places: places[drawn.clone()].to_vec(),
+                end,
+                cut: (drawn.start > 0, drawn.end < total),
+                mark: None,
+                held: false,
+            },
+            hold,
+            fresh: match !state.follows && self.more_below() {
+                true => total - places.partition_point(|place| *place < seen),
+                false => 0,
+            },
             drawn,
             total,
         }
     }
 
+    /// The first row to draw, and the one to hold in place.
+    ///
     /// Asked more than once a frame, it settles the same way: it moves only
     /// the window last laid out.
-    fn settle(&self, total: usize) {
+    fn settle(&self, places: &[usize], end: usize) -> (usize, Option<Hold>) {
         let mut state = self.state.borrow_mut();
-        let offset = self.handle.offset();
-        let scrolled = offset != state.stood;
-        let end = state
+        let total = places.len();
+        let last = total.saturating_sub(DRAWN);
+        let scrolled = self.handle.offset() != state.stood;
+        let ended = state
             .laid
             .as_ref()
-            .filter(|laid| laid.rows.end == laid.total && !self.more_below())
-            .map(|laid| laid.total);
+            .filter(|laid| !laid.cut.1 && !self.more_below())
+            .map(|laid| (laid.end, laid.held));
         if scrolled {
-            state.follows = end.is_some();
+            state.follows = ended.is_some();
+            state.reading = self.top(&state);
+        }
+        let asked = state.asked.take();
+        let let_go = state.thumb == Thumb::LetGo;
+        if let_go {
+            state.thumb = Thumb::Free;
         }
         if state.follows {
-            state.first = total.saturating_sub(DRAWN);
-            state.seen = Some(total);
-            state.keep = None;
+            state.first = places.get(last).copied().unwrap_or(0);
+            state.seen = Some(end);
+            state.reading = None;
             self.handle.scroll_to_bottom();
-            return;
+            return (last, None);
         }
-        // Rows fewer than before end sooner: a stretch of them closed.
-        state.first = state.first.min(total.saturating_sub(DRAWN));
-        state.seen = Some(end.or(state.seen).unwrap_or(total).min(total));
-        drop(state);
-        if scrolled {
-            let near = self.handle.bounds().size.height;
-            if -offset.y < near {
-                self.step(true, total);
-            } else if self.handle.max_offset().y + offset.y < near {
-                self.step(false, total);
+        state.seen = match ended {
+            // The end of a list the reader's row is gone from is not where
+            // they went.
+            Some((ended, held)) if held || state.reading.is_none() || scrolled => Some(ended),
+            _ => state.seen.or(Some(end)),
+        };
+
+        let at = |place: usize| places.partition_point(|seen| *seen < place);
+        let mut first = at(state.first).min(last);
+        let current = state
+            .laid
+            .as_ref()
+            .is_some_and(|laid| laid.places.first() == places.get(first));
+        let reached = (scrolled && state.thumb != Thumb::Held) || let_go;
+        let toward = asked.or_else(|| self.near().filter(|_| reached));
+        if let Some(earlier) = toward.filter(|_| current) {
+            first = moved(first, total, earlier);
+            state.first = places.get(first).copied().unwrap_or(0);
+            // Pressed from further off than the two windows share.
+            let shown = first..first + DRAWN;
+            if !state
+                .reading
+                .is_some_and(|at_| shown.contains(&at(at_.place)))
+            {
+                state.reading = Some(Reading {
+                    place: state.first,
+                    past: px(0.),
+                });
             }
+        }
+
+        let Some(reading) = state.reading.filter(|_| total > 0) else {
+            return (first, None);
+        };
+        // Gone with a stretch that closed, it leaves the line it was under.
+        let row = at(reading.place);
+        let (row, past) = match places.get(row) == Some(&reading.place) {
+            true => (row, reading.past),
+            false => (row.saturating_sub(1), px(0.)),
+        };
+        if !(first..first + DRAWN).contains(&row) {
+            first = row.saturating_sub(STEP).min(last);
+        }
+        let row = row - first;
+        (first, Some(Hold { row, past }))
+    }
+
+    /// The cut end the box is within its own height of: the start when true.
+    fn near(&self) -> Option<bool> {
+        let near = self.handle.bounds().size.height;
+        let above = -self.handle.offset().y;
+        let below = self.handle.max_offset().y - above;
+        match (above < near, below < near) {
+            (true, _) => Some(true),
+            (false, true) => Some(false),
+            (false, false) => None,
         }
     }
 
-    /// Moves the window toward the start when `earlier`, else toward the end,
-    /// the row at the reader's top edge kept where it stands. Nothing where
-    /// that end is not cut, or while a move waits to be laid out.
-    fn step(&self, earlier: bool, total: usize) {
-        let mut state = self.state.borrow_mut();
-        let Some(laid) = state
-            .laid
-            .clone()
-            .filter(|laid| laid.rows.start == state.first && state.keep.is_none())
-        else {
-            return;
-        };
-        let first = moved(&laid.rows, total, earlier);
-        if first == state.first {
-            return;
-        }
+    /// The row at the box's top edge, as last laid out and scrolled since.
+    fn top(&self, state: &State) -> Option<Reading> {
+        let laid = state.laid.as_ref()?;
         let top = self.handle.bounds().top() - self.handle.offset().y;
-        state.keep = laid
-            .rows
-            .clone()
-            .filter(|row| (first..first + DRAWN).contains(row))
-            .find_map(|row| {
-                let bounds = self.handle.bounds_for_item(laid.child(row))?;
-                (bounds.bottom() > top + SLACK).then(|| Keep {
-                    row,
-                    past: top - bounds.top(),
-                })
-            });
-        state.first = first;
+        laid.places.iter().enumerate().find_map(|(row, place)| {
+            let bounds = self.handle.bounds_for_item(laid.child(row))?;
+            (bounds.bottom() > top + SLACK).then(|| Reading {
+                place: *place,
+                past: top - bounds.top(),
+            })
+        })
+    }
+
+    /// Asks for the window toward the start when `earlier`, else the end.
+    fn ask(&self, earlier: bool) {
+        let mut state = self.state.borrow_mut();
+        if state.reading.is_none() {
+            state.reading = self.top(&state);
+        }
         state.follows = false;
+        state.asked = Some(earlier);
     }
 
     /// Goes to the newest row, and follows on from there.
     fn to_end(&self) {
-        self.state.borrow_mut().follows = true;
+        let mut state = self.state.borrow_mut();
+        state.follows = true;
         // What the reader scrolled before the press is no longer theirs.
-        self.state.borrow_mut().stood = self.handle.offset();
+        state.stood = self.handle.offset();
+    }
+
+    /// Takes in `laid`, just laid out, and puts right a row `hold` did not
+    /// find where it was put: the box itself moved in this frame, or a row
+    /// over it grew. Whether it had to.
+    fn laid(&self, mut laid: Laid, hold: Option<Hold>) -> bool {
+        let mut offset = self.handle.offset();
+        let mut wrong = false;
+        laid.held = hold.is_none();
+        if let Some((hold, row)) = hold.and_then(|hold| {
+            let row = self.handle.bounds_for_item(laid.child(hold.row))?;
+            Some((hold, row))
+        }) {
+            let wanted = self.handle.bounds().top() - row.top() - hold.past;
+            // As far as there is room for.
+            let to = wanted.clamp(-self.handle.max_offset().y.max(px(0.)), px(0.));
+            wrong = (to - offset.y).abs() > SLACK;
+            if wrong {
+                offset.y = to;
+                self.handle.set_offset(offset);
+            }
+            laid.held = (to - wanted).abs() <= SLACK;
+        }
+        let mut state = self.state.borrow_mut();
+        laid.held &= state.reading.is_none_or(|reading| {
+            hold.is_some_and(|hold| laid.places.get(hold.row) == Some(&reading.place))
+        });
+        state.stood = offset;
+        state.laid = Some(laid);
+        wrong
+    }
+
+    /// Whether what stands over the `row`th of `next` is not what last did,
+    /// or it was not where the reader left it.
+    fn unsettled(&self, next: &Laid, row: usize) -> bool {
+        self.state.borrow().laid.as_ref().is_none_or(|laid| {
+            !laid.held
+                || laid.cut.0 != next.cut.0
+                || laid.places.get(..=row) != next.places.get(..=row)
+        })
     }
 
     pub(super) fn more_above(&self) -> bool {
@@ -218,11 +375,42 @@ impl RowScroll {
     }
 }
 
+/// Its thumb holds the window where it is until it is let go.
+impl bar::Handle for RowScroll {
+    fn viewport(&self) -> Bounds<Pixels> {
+        self.handle.bounds()
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        self.handle.offset()
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        self.handle.set_offset(offset)
+    }
+
+    fn content(&self) -> Size<Pixels> {
+        bar::Handle::content(&self.handle)
+    }
+
+    fn drag_started(&self) {
+        self.state.borrow_mut().thumb = Thumb::Held;
+    }
+
+    fn drag_ended(&self) {
+        self.state.borrow_mut().thumb = Thumb::LetGo;
+    }
+}
+
 /// A window of rows, as [`RowScroll::show`] built them for one frame.
 pub struct Rows {
     pub(super) scroll: RowScroll,
     drawn: Range<usize>,
     total: usize,
+    laid: Laid,
+    hold: Option<Hold>,
+    /// How many arrived past the reader.
+    fresh: usize,
     elements: Vec<AnyElement>,
 }
 
@@ -250,55 +438,50 @@ impl Rows {
     ) -> ([AnyElement; 2], Option<impl IntoElement + use<>>) {
         let elements = self.elements;
         let (scroll, drawn, total) = (self.scroll, self.drawn, self.total);
-        let (keep, seen, follows) = {
-            let state = scroll.state.borrow();
-            (state.keep, state.seen.unwrap_or(total), state.follows)
-        };
-        let before = drawn.start;
-        let after = total - drawn.end;
+        let (mut laid, hold, fresh) = (self.laid, self.hold, self.fresh);
         // Last frame's measure; one more frame is asked for only where this
         // one's differs.
         let edges = scroll.edges();
-        let fresh = match !follows && edges.1 {
-            true => total.saturating_sub(seen),
-            false => 0,
-        };
 
-        let mut laid = Laid {
-            rows: drawn.clone(),
-            total,
-            mark: None,
-        };
         let step = |earlier: bool| {
-            let to = moved(&drawn, total, earlier);
-            let (id, which) = match earlier {
-                true => ("rows-earlier", "earlier"),
-                false => ("rows-later", "later"),
+            let adds = moved(drawn.start, total, earlier).abs_diff(drawn.start);
+            let (id, which, cut) = match earlier {
+                true => ("rows-earlier", "earlier", Cut::earlier(drawn.start)),
+                false => ("rows-later", "later", Cut::more(total - drawn.end)),
             };
             let scroll = scroll.clone();
             div()
-                .debug_selector(move || id.into())
                 .h_flex()
+                .gap_2()
+                .min_w_0()
                 .child(
-                    action(id)
-                        .quiet(cx)
-                        .short()
-                        .label(format!(
-                            "Show {}",
-                            ROWS.count(to.abs_diff(drawn.start), which)
-                        ))
-                        .on_click(move |_, window, _| {
-                            scroll.step(earlier, total);
-                            window.refresh();
-                        }),
+                    div().debug_selector(move || id.into()).flex_none().child(
+                        action(id)
+                            .quiet(cx)
+                            .short()
+                            .label(format!("Show {}", ROWS.count(adds, which)))
+                            .on_click(move |_, window, _| {
+                                scroll.ask(earlier);
+                                window.refresh();
+                            }),
+                    ),
                 )
+                // Where one press does not bring them all.
+                .children((cut.left_out() > adds).then(|| {
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .children(crate::cut_line(&cut.of(ROWS), cx))
+                }))
                 .into_any_element()
         };
-        let mut children: Vec<AnyElement> = (before > 0)
+        let mut children: Vec<AnyElement> = laid
+            .cut
+            .0
             .then(|| step(true))
             .into_iter()
             .chain(elements)
-            .chain((after > 0).then(|| step(false)))
+            .chain(laid.cut.1.then(|| step(false)))
             .enumerate()
             .map(|(i, row)| {
                 let row = div().w_full().min_w_0().child(row);
@@ -311,16 +494,17 @@ impl Rows {
             .collect();
         // Stands at the point of the row that is to be at the top edge, which
         // is the one thing a scroll handle can be told to put there before
-        // the rows over it are measured.
-        if let Some(keep) = keep.filter(|keep| drawn.contains(&keep.row)) {
-            let at = laid.child(keep.row);
+        // the rows over it are measured. Only where those are not last
+        // frame's: it goes by where the box itself stood then.
+        if let Some(hold) = hold.filter(|hold| scroll.unsettled(&laid, hold.row)) {
+            let at = laid.child(hold.row);
             children.insert(
                 at,
                 div()
                     .w_full()
                     .h_0()
                     .relative()
-                    .top(keep.past)
+                    .top(hold.past)
                     .into_any_element(),
             );
             scroll.handle.scroll_to_top_of_item(at);
@@ -331,13 +515,7 @@ impl Rows {
             let scroll = scroll.clone();
             canvas(
                 move |_, window, cx| {
-                    {
-                        let mut state = scroll.state.borrow_mut();
-                        state.stood = scroll.handle.offset();
-                        state.laid = Some(laid);
-                        state.keep = None;
-                    }
-                    if scroll.edges() != edges {
+                    if scroll.laid(laid, hold) || scroll.edges() != edges {
                         // After this frame: a refresh asked for mid-draw is
                         // dropped.
                         window.defer(cx, |window, _| window.refresh());

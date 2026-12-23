@@ -157,16 +157,17 @@ impl ChatPane {
             |anchor, default| read.activity_is_open(anchor, default),
             |target, default| read.item_is_open(target, default),
         );
-        let places = viewport::rows(&runs);
+        let card_rows = viewport::card_rows(&runs);
+        let places: Vec<usize> = card_rows.iter().map(|row| row.place).collect();
         let rows = read
             .card_scroll(
                 key,
                 matches!(standing, Standing::Running | Standing::Waiting),
             )
-            .show(places.len(), |ix| {
-                let (run, section) = places[ix];
-                let run = &runs[run];
-                match (&run.strip, section) {
+            .show_at(&places, card.items.len() * 2, |ix| {
+                let row = card_rows[ix];
+                let run = &runs[row.run];
+                match (&run.strip, row.section) {
                     (Some(strip), Some(section)) => div()
                         .w_full()
                         .min_w_0()

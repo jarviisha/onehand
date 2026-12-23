@@ -40,8 +40,8 @@ pub fn capped(id: impl Into<ElementId>, rows: Rows, ceiling: Pixels) -> Capped {
 
 impl RenderOnce for Capped {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let handle = self.rows.scroll.handle.clone();
-        let (above, below) = self.rows.scroll.edges();
+        let scroll = self.rows.scroll.clone();
+        let (above, below) = scroll.edges();
         let fade = FADE
             .to_pixels(window.rem_size())
             .min(self.ceiling * FADE_SHARE);
@@ -81,8 +81,8 @@ impl RenderOnce for Capped {
                 )
             })
             .children(fresh)
-            .child(super::scroll_mask("mask", &handle))
-            .child(super::scrollbar(&handle).shown_over_its_box())
+            .child(super::scroll_mask("mask", &scroll.handle))
+            .child(super::scrollbar(&scroll).shown_over_its_box())
     }
 }
 

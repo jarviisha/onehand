@@ -14,23 +14,27 @@ fn height(row: usize) -> Pixels {
     px(20. + (row * 7 % 5) as f32 * 9.)
 }
 
-/// `total` rows in a box that `caps` them, or in one that scrolls by itself.
+/// Rows at `places` in a box that `caps` them, or in one that scrolls by
+/// itself.
 struct Page {
     scroll: RowScroll,
-    total: usize,
+    places: Vec<usize>,
+    end: usize,
     caps: bool,
+    tall: Pixels,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.scroll.show(self.total, |ix| {
+        let rows = self.scroll.show_at(&self.places, self.end, |ix| {
+            let place = self.places[ix];
             div()
-                .debug_selector(move || format!("row-{ix}"))
-                .h(height(ix))
+                .debug_selector(move || format!("row-{place}"))
+                .h(height(place))
         });
-        let page = div().w(px(300.)).h(px(200.)).flex().flex_col();
+        let page = div().w(px(300.)).h(self.tall).flex().flex_col();
         match self.caps {
-            true => page.child(crate::capped("box", rows, px(200.))),
+            true => page.child(crate::capped("box", rows, self.tall)),
             false => {
                 page.child(rows.scrolled(div().id("box").min_h_0().p_3().overflow_y_scroll(), cx))
             }
@@ -49,8 +53,10 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
     let window: AnyWindowHandle = crate::add_root_window(cx, |_, cx| {
         let made = cx.new(|_| Page {
             scroll: RowScroll::new(follows),
-            total,
+            places: (0..total).collect(),
+            end: total,
             caps,
+            tall: px(200.),
         });
         page = Some(made.clone());
         made
@@ -75,10 +81,22 @@ impl Drawn<'_> {
     }
 
     fn total(&mut self, total: usize) {
+        self.places((0..total).collect(), total);
+    }
+
+    fn places(&mut self, places: Vec<usize>, end: usize) {
         self.page.update(self.cx, |page, cx| {
-            page.total = total;
+            (page.places, page.end) = (places, end);
             cx.notify();
         });
+        self.cx.run_until_parked();
+    }
+
+    /// Presses the control named `id`, brought into the box if it is past an
+    /// edge of it.
+    fn press(&mut self, id: &'static str) {
+        let at = self.cx.debug_bounds(id).expect("drawn").center();
+        self.cx.simulate_click(at, Modifiers::default());
         self.cx.run_until_parked();
     }
 
@@ -89,8 +107,10 @@ impl Drawn<'_> {
 
     /// The first row and how many are drawn.
     fn window(&mut self) -> (usize, usize) {
-        let total = self.page.read_with(self.cx, |page, _| page.total);
-        let drawn: Vec<usize> = (0..total).filter(|ix| self.row(*ix).is_some()).collect();
+        let places = self.page.read_with(self.cx, |page, _| page.places.clone());
+        let drawn: Vec<usize> = (0..places.len())
+            .filter(|ix| self.row(places[*ix]).is_some())
+            .collect();
         assert!(drawn.windows(2).all(|two| two[1] == two[0] + 1));
         (drawn[0], drawn.len())
     }
@@ -104,6 +124,12 @@ impl Drawn<'_> {
                 (at.bottom() > px(0.)).then_some((ix, at.top()))
             })
             .expect("a row in sight")
+    }
+
+    /// Whether the box has room to scroll on by `by`'s way.
+    fn moves(&mut self, by: f32) -> bool {
+        let (above, below) = self.page.read_with(self.cx, |page, _| page.scroll.edges());
+        if by > 0. { above } else { below }
     }
 
     fn fresh(&mut self) -> Option<Bounds<Pixels>> {
@@ -137,10 +163,11 @@ fn every_row_is_reached_and_the_readers_never_jumps(cx: &mut TestAppContext) {
                     }
                     continue;
                 }
+                // A scroll is cut short at the very end alone.
+                let ended = !drawn.moves(by);
                 let by = px(by);
-                // At the very end a scroll is cut short, never past itself.
                 assert!(
-                    ((to - at) - by).abs() < px(1.) || (to - at).abs() < by.abs(),
+                    ((to - at) - by).abs() < px(1.) || (ended && (to - at) / by > 0.),
                     "row {row} went from {at:?} to {to:?}, {now} first"
                 );
             }
@@ -151,32 +178,37 @@ fn every_row_is_reached_and_the_readers_never_jumps(cx: &mut TestAppContext) {
     }
 }
 
-/// Pressed at the cut start, the control moves the window by its step and
-/// leaves the row under it where it was.
+/// The control at a cut end, pressed, moves the window toward that end and
+/// leaves the reader's row where it was. It is met where the rows over it
+/// went without a scroll: here the box grew taller.
 #[gpui::test]
 fn the_control_at_a_cut_end_moves_the_window(cx: &mut TestAppContext) {
-    let mut drawn = open(cx, 500, false, true);
-    assert_eq!(drawn.window(), (0, DRAWN), "opened at its start");
+    let mut drawn = open(cx, 500, true, false);
+    // To just past a box's height of the cut start, then a taller box.
+    while drawn.row(300).expect("drawn").top() < px(-230.) {
+        drawn.notch(10.);
+    }
+    assert_eq!(drawn.window(), (300, DRAWN));
     drawn.page.update(drawn.cx, |page, cx| {
-        page.scroll.step(false, 500);
+        page.tall = px(700.);
+        cx.notify();
+    });
+    drawn.cx.simulate_resize(size(px(400.), px(800.)));
+    drawn.cx.run_until_parked();
+    let row = drawn.top();
+    drawn.page.update(drawn.cx, |page, cx| {
+        page.scroll.handle.set_offset(point(px(0.), px(0.)));
+        // As if it had always stood there.
+        page.scroll.state.borrow_mut().stood = point(px(0.), px(0.));
+        page.scroll.state.borrow_mut().reading = None;
         cx.notify();
     });
     drawn.cx.run_until_parked();
-    assert_eq!(drawn.window(), (STEP, DRAWN));
-    let (row, at) = drawn.top();
-    assert_eq!(
-        row, STEP,
-        "the rows it had are gone, the next in their place"
-    );
-    drawn.page.update(drawn.cx, |page, cx| {
-        page.scroll.step(true, 500);
-        // Asked twice before a frame, it moves once.
-        page.scroll.step(true, 500);
-        cx.notify();
-    });
-    drawn.cx.run_until_parked();
-    assert_eq!(drawn.window(), (0, DRAWN));
-    assert_eq!(drawn.row(row).expect("drawn").top(), at);
+    let at = drawn.row(300).expect("drawn").top();
+    assert!(at > px(0.), "{row:?}: the control is over it");
+    drawn.press("rows-earlier");
+    assert_eq!(drawn.window(), (300 - STEP, DRAWN));
+    assert_eq!(drawn.row(300).expect("drawn").top(), at);
 }
 
 /// What arrives while the reader is further up moves nothing and is counted;
@@ -237,4 +269,83 @@ fn a_list_that_shrinks_keeps_a_whole_window(cx: &mut TestAppContext) {
     assert_eq!(drawn.window(), (50, DRAWN));
     drawn.total(3);
     assert_eq!(drawn.window(), (0, 3));
+}
+
+/// Rows that go and come back as a stretch of them closes by itself between
+/// two steps leave the reader where they were, and none of them is new.
+#[gpui::test]
+fn a_stretch_that_closes_and_opens_keeps_the_readers_place(cx: &mut TestAppContext) {
+    for caps in [true, false] {
+        let mut drawn = open(cx, 400, true, caps);
+        for _ in 0..20 {
+            drawn.notch(130.);
+        }
+        let read = drawn.top();
+        let (first, _) = drawn.window();
+        assert!(first > 0 && read.0 > first);
+        for end in [400, 401] {
+            // One line stands for them all.
+            drawn.places(vec![0], end);
+            assert!(drawn.fresh().is_none());
+            drawn.places((0..end).collect(), end);
+            let at = drawn.row(read.0).expect("back").top();
+            assert!((at - read.1).abs() < px(1.), "{at:?} {read:?}");
+            assert_eq!(drawn.fresh().is_some(), end == 401);
+        }
+    }
+}
+
+/// A stretch the reader opens or closes further down the list than they are
+/// moves nothing over it, and opening one brings nothing new.
+#[gpui::test]
+fn opening_and_closing_a_stretch_leaves_its_line_in_place(cx: &mut TestAppContext) {
+    let mut drawn = open(cx, 290, true, false);
+    // The line at 120, and what it holds after it.
+    let closed: Vec<usize> = (0..=120).chain(271..290).collect();
+    drawn.places(closed.clone(), 290);
+    while drawn.row(120).is_none_or(|line| line.top() < px(20.)) {
+        drawn.notch(30.);
+    }
+    let line = drawn.row(120).expect("drawn").top();
+    for places in [
+        (0..290).collect(),
+        closed.clone(),
+        (0..290).collect(),
+        closed,
+    ] {
+        drawn.page.update(drawn.cx, |page, _| page.scroll.stay());
+        drawn.places(places, 290);
+        let at = drawn.row(120).expect("drawn").top();
+        assert!((at - line).abs() < px(1.), "{at:?} {line:?}");
+        assert!(drawn.fresh().is_none());
+    }
+}
+
+/// The box's thumb dragged to a cut end stops at it; the window moves once,
+/// as the thumb is let go.
+#[gpui::test]
+fn a_held_thumb_moves_no_window(cx: &mut TestAppContext) {
+    let mut drawn = open(cx, 500, true, true);
+    let bar = |y: f32| point(px(300. - 6.), px(y));
+    drawn
+        .cx
+        .simulate_mouse_move(bar(180.), None, Modifiers::default());
+    drawn.cx.run_until_parked();
+    let left = gpui::MouseButton::Left;
+    drawn
+        .cx
+        .simulate_mouse_down(bar(180.), left, Modifiers::default());
+    for y in [120., 60., 6., 5., 4., 3.] {
+        drawn
+            .cx
+            .simulate_mouse_move(bar(y), left, Modifiers::default());
+        drawn.cx.run_until_parked();
+        assert_eq!(drawn.window(), (300, DRAWN), "{y}");
+    }
+    assert!(!drawn.moves(1.), "dragged to its top");
+    drawn
+        .cx
+        .simulate_mouse_up(bar(3.), left, Modifiers::default());
+    drawn.cx.run_until_parked();
+    assert_eq!(drawn.window(), (300 - STEP, DRAWN));
 }

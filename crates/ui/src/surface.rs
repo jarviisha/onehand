@@ -61,6 +61,7 @@ pub trait Scrolled: private::Handle {}
 
 impl Scrolled for gpui::ScrollHandle {}
 impl Scrolled for gpui::ListState {}
+impl Scrolled for RowScroll {}
 
 mod private {
     /// The handle under a [`super::Scrolled`]: sealed, so what a bar reads
@@ -69,6 +70,7 @@ mod private {
 
     impl Handle for gpui::ScrollHandle {}
     impl Handle for gpui::ListState {}
+    impl Handle for super::RowScroll {}
 }
 
 /// A scrollbar at the app's weight: what [`scrollbar`] and

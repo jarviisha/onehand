@@ -161,9 +161,11 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   rows*, and a press goes there. In a subagent's float, which scrolls itself the same way, its rows
   are the float's.
 - **No more than 200 rows of a cluster or a float stand at once, and all can be reached.** At a cut
-  end stands *Show 100 earlier rows*, or *later*. A press on it, or scrolling to within a box's
-  height of that end, puts 100 in there and takes 100 out at the other; the row at the reader's top
-  edge does not move.
+  end stands *Show 100 earlier rows*, or *later*, and beside it how many are left out where one
+  press does not bring them all. A press on it, or scrolling to within a box's height of that end,
+  puts 100 in there and takes 100 out at the other; the row at the reader's top edge does not move,
+  nor when a stretch of rows closes and opens again by itself. A held scrollbar thumb moves no
+  window until it is let go.
 - **A scroll passes two regions at most, the pane and one box.** A wheel moves what is under the
   pointer, and at a cluster's end the next notch moves the pane. A touchpad's or finger's gesture
   stays with the one of the two it began in, its momentum included: a cluster's end stops it. Over
