@@ -265,7 +265,7 @@ fn a_start_off_screen_is_cut_from_the_projects_base(cx: &mut TestAppContext) {
     rig::keep_projects(handle, &shell, vec![project.clone()], cx);
     let start = |cx: &mut gpui::VisualTestContext| {
         let mut given = starting(main.clone(), Origin::Tool);
-        given.template.place = Place::Worktree;
+        given.template = crate::dialogs::tests::on_a_worktree();
         let shell = shell.clone();
         let window = handle;
         let task =

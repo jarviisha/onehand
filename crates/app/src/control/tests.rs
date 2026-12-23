@@ -218,7 +218,7 @@ fn a_tools_task_never_finishes_its_issue(cx: &mut TestAppContext) {
     let ws = onehand_core::workspace::Workspace::seeded(&seeded);
     let (window, shell, cx) = crate::shell::rig::shell_on(cx, dir.join("tasks"), vec![agent], ws);
     let (_, root, _) = project(77, &dir, None, window, &shell, cx);
-    committed(&root);
+    committed(&root, cx);
     let offered = on_a_worktree();
     let workflow = offered.id.clone();
     cx.update(|_, cx| crate::workflow::offer(vec![offered], cx));
