@@ -214,7 +214,7 @@ fn read_after(tasks: &[Task], changes: Vec<Change>) -> Next {
         |n| issues.get(n).and_then(|issue| issue.current().cloned()),
     );
     let live = Live::default();
-    (issues.get(5).unwrap()).next(on.get(&5), &live, PrSeen::Unread, 60)
+    (issues.get(5).unwrap()).next(on.get(&5), &live, 60)
 }
 
 fn take(by: Holder) -> Change {

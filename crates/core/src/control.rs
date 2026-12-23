@@ -760,9 +760,7 @@ pub fn open_issues(
         .filter(|issue| issue.open())
         .map(|issue| {
             let on = work.get(&issue.number());
-            let said = issue
-                .next(on, live, crate::task::work::PrSeen::Unread, now)
-                .said;
+            let said = issue.next(on, live, now).said;
             let said = said.map(|said| format!(" — {said}")).unwrap_or_default();
             format!("#{} — {}{said}", issue.number(), issue.title())
         })

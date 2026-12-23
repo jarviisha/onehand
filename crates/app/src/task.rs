@@ -544,8 +544,12 @@ pub(crate) fn work_on(
         |number| kept.get(number)?.current().cloned(),
     );
     // What the card the work in hand waits on is about, or what it waits for
-    // while it runs, as its row says.
+    // while it runs, as its row says, and what is known of its pull request.
+    let pulls = &crate::state::Shared::global(cx).pulls;
     for worked in by.values_mut().filter_map(|on| on.in_hand.as_mut()) {
+        worked.known = (worked.pull_request.as_ref())
+            .and_then(|ask| pulls.known_of(ask))
+            .cloned();
         worked.work.card = card_of(&worked.task, cx);
         worked.work.waits_for = (t.task(&worked.task))
             .filter(|task| t.working(task.id()).is_some())
@@ -555,7 +559,7 @@ pub(crate) fn work_on(
         by.entry(number).or_default().board = Some(line);
     }
     if let Some(id) = crate::board::project_of_file(file, cx) {
-        for (number, pull) in crate::state::Shared::global(cx).pulls.on(&id, kept) {
+        for (number, pull) in pulls.on(&id, kept) {
             by.entry(number).or_default().pull = Some(pull);
         }
     }

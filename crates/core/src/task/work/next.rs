@@ -476,7 +476,7 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
             next
         }
         // Its state is not claimed before it is read.
-        (PrSeen::Unread, Some(number)) => row(
+        (PrSeen::Unread | PrSeen::Read(None), Some(number)) => row(
             Some(format!("Pull request #{number} opened")),
             Some(Act::OpenPullRequest),
             back,
@@ -506,11 +506,6 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
                 (false, None) => row(said, None, back),
             }
         }
-        (PrSeen::Read(None), Some(number)) => row(
-            Some(format!("#{number} is not on the branch any more")),
-            Some(Act::OpenPullRequest),
-            back,
-        ),
         (PrSeen::Read(Some(pr)), _) => {
             let number = pr.number;
             match pr.state {

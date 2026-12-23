@@ -29,6 +29,9 @@ pub struct Worked {
     pub workflow: String,
     pub work: Work,
     pub pull_request: Option<PrAsk>,
+    /// What is known of the pull request that names: told by the app, which
+    /// keeps the pull requests' drive.
+    pub known: Option<Known>,
     /// The pull request its last run kept when it opened or took one up:
     /// an address to open before the forge has been asked.
     pub kept: Option<crate::workflow::PrOpened>,
@@ -67,10 +70,10 @@ pub struct OnPull {
 
 impl LocalIssue {
     /// What it reads as, the one answer every view and tool gives of it:
-    /// `work` the work on it, `live` the conversations open, `pr` the pull
-    /// request of the work holding it as last read, at `now`. What it stands
-    /// on once free is `work`'s to say.
-    pub fn next(&self, work: Option<&OnIssue>, live: &Live, pr: PrSeen<'_>, now: u64) -> Next {
+    /// `work` the work on it, `live` the conversations open, at `now`. Its pull
+    /// request is the one it stands on once free, else that of the work in
+    /// hand.
+    pub fn next(&self, work: Option<&OnIssue>, live: &Live, now: u64) -> Next {
         let none = OnIssue::default();
         let on = work.unwrap_or(&none);
         let known = on.pull.as_ref();
@@ -85,11 +88,7 @@ impl LocalIssue {
                 .is_some_and(|on| on.linked && on.known.as_ref().is_some_and(|k| k.synced)),
             looked: known.and_then(|on| on.looked.as_ref()),
         });
-        let stands = self.held().is_none() && delivered.is_some_and(|done| done.pull.is_some());
-        let pr = match known.filter(|_| stands) {
-            Some(on) => PrSeen::of(on.known.as_ref()),
-            None => pr,
-        };
+        let pr = PrSeen::of(on.pull_known(self.stands_on_pull().is_some()));
         let mut next = next_action(
             on.in_hand.as_ref().map(|worked| &worked.work),
             Around {
@@ -115,6 +114,15 @@ impl LocalIssue {
 }
 
 impl OnIssue {
+    /// What is known of the issue's pull request: the one it stands on when it
+    /// `stands` on one, else that of the work in hand, never the other's.
+    pub fn pull_known(&self, stands: bool) -> Option<&Known> {
+        match stands {
+            true => self.pull.as_ref()?.known.as_ref(),
+            false => self.in_hand.as_ref()?.known.as_ref(),
+        }
+    }
+
     /// What holds the issue, from `hold` as its file keeps it: a task's hold
     /// is at work while that task, in hand, is queued, running or waiting,
     /// and a session stands where `live` says.
@@ -205,6 +213,7 @@ pub fn of_file<'a>(
                     .unwrap_or_default(),
                 work: Work::of(task, working, None),
                 pull_request: task.pull_request_ask(),
+                known: None,
                 kept: task.runs.last().and_then(|r| r.pull_request.clone()),
                 moved: task.recency().0,
             });
@@ -274,6 +283,7 @@ pub mod fixture {
             workflow: task.runs[0].template.name.clone(),
             work: Work::of(task, working, None),
             pull_request: task.pull_request_ask(),
+            known: None,
             kept: task.runs[0].pull_request.clone(),
             moved: task.recency().0,
         }

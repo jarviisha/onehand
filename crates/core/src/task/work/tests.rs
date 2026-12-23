@@ -1132,30 +1132,27 @@ static HOLDS: crate::connector::fake::Fake = crate::connector::fake::Fake {
     pulls: &[("b", PrState::Open, "https://forge/pr/1")],
     ..crate::connector::fake::Fake::SERVING
 };
-static CONNECTORS: [&dyn Connector; 1] = [&HOLDS];
 
+/// Its address is what it is read by; a branch only while none is recorded.
 #[test]
-fn a_pull_request_is_read_from_its_forge_and_an_unknown_forge_says_so() {
-    let ask = opened(Some("b"), Some("Forge"), true)
-        .pull_request_ask()
-        .unwrap();
-    let read = read_pull_request_blocking(&CONNECTORS, &ask)
-        .unwrap()
-        .unwrap();
-    assert_eq!(read.url, "https://forge/pr/1");
-    let other = PrAsk {
-        branch: "none".into(),
-        ..ask.clone()
+fn a_pull_request_is_read_at_its_address_and_by_its_branch_only_without_one() {
+    let recorded = PrAsk {
+        branch: "used again since".into(),
+        url: Some("https://forge/pr/1".into()),
+        ..opened(Some("b"), Some("Forge"), true)
+            .pull_request_ask()
+            .unwrap()
     };
-    assert_eq!(read_pull_request_blocking(&CONNECTORS, &other), Ok(None));
-    let gone = PrAsk {
-        forge: "Gone".into(),
-        ..ask
+    let read = |ask: &PrAsk| read_pull_request_blocking(&HOLDS, ask).map(|pr| pr.map(|pr| pr.url));
+    let there = Ok(Some("https://forge/pr/1".to_string()));
+    assert_eq!(read(&recorded), there);
+    let on = |branch: &str| PrAsk {
+        branch: branch.into(),
+        url: None,
+        ..recorded.clone()
     };
-    assert_eq!(
-        read_pull_request_blocking(&CONNECTORS, &gone),
-        Err("Gone is not set up here".to_string())
-    );
+    assert_eq!(read(&on("b")), there);
+    assert_eq!(read(&on("none")), Ok(None));
 }
 
 /// A task's detail shows a way out for an ended task, and for a done one

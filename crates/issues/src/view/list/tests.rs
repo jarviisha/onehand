@@ -1,5 +1,5 @@
 use super::*;
-use onehand_core::task::work::{Next, PrSeen, WorkFilter};
+use onehand_core::task::work::{Next, WorkFilter};
 
 /// GitHub's #6 and #12, both open, and a closed draft, read the way the mode
 /// reads them: from the file.
@@ -40,7 +40,7 @@ fn load(text: &str) -> Issues {
 
 /// What an issue reads as with no work told of it.
 fn reads(issue: &LocalIssue) -> Next {
-    issue.next(None, &Default::default(), PrSeen::Unread, 0)
+    issue.next(None, &Default::default(), 0)
 }
 
 fn titles(rows: &[&LocalIssue]) -> Vec<String> {
