@@ -9,7 +9,7 @@
 //! kept, and the confirmation says so beforehand.
 
 use super::{uncommitted_said, users_said, Judged, Removed};
-use crate::git::run::{git, git_message, LOCAL_LIMIT};
+use crate::git::run::{act, git_message, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -103,8 +103,7 @@ pub fn own_facts_blocking(
     OwnFacts {
         folder: folder.to_path_buf(),
         branch: crate::git::branch::current_branch_blocking(folder).ok(),
-        uncommitted: crate::git::run::read_blocking(folder, &["status", "--porcelain"])
-            .map(|out| out.lines().map(str::to_string).collect()),
+        uncommitted: crate::git::status::uncommitted_blocking(folder),
         users,
         shared_with,
         tasks,
@@ -127,7 +126,7 @@ pub fn remove_own_blocking(
     branch: Option<&str>,
 ) -> Result<Removed, String> {
     let out = output_within(
-        git(repo).arg("worktree").arg("remove").arg(folder),
+        act(repo).arg("worktree").arg("remove").arg(folder),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git worktree {err}"))?;
@@ -135,7 +134,7 @@ pub fn remove_own_blocking(
         return Err(git_message(&out.stderr));
     }
     let branch_kept = branch.and_then(|branch| {
-        match output_within(git(repo).args(["branch", "-d", branch]), LOCAL_LIMIT) {
+        match output_within(act(repo).args(["branch", "-d", branch]), LOCAL_LIMIT) {
             Ok(out) if out.status.success() => None,
             Ok(out) => Some(git_message(&out.stderr)),
             Err(err) => Some(format!("git branch {err}")),

@@ -22,7 +22,7 @@
 //! file changing; a mark from before it names none, and that check is
 //! skipped.
 
-use super::run::{git, git_message, LOCAL_LIMIT};
+use super::run::{act, git_message, look, read_blocking, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::Path;
 
@@ -63,7 +63,7 @@ pub enum Against {
 /// was pinned on, then the commit under it and its files. A mark that names
 /// no branch skips the first. Blocking.
 pub fn against_blocking(dir: &Path, commit: &str) -> Result<Against, String> {
-    let message = run(dir, None, &["log", "-1", "--format=%B", commit])?;
+    let message = read_blocking(dir, &["log", "-1", "--format=%B", commit])?;
     let pinned_on = message
         .lines()
         .find_map(|line| line.strip_prefix("Branch: "))
@@ -71,13 +71,8 @@ pub fn against_blocking(dir: &Path, commit: &str) -> Result<Against, String> {
     if let Some(pinned_on) = pinned_on.filter(|on| branch(dir).as_ref() != Some(on)) {
         return Ok(Against::OtherBranch(pinned_on));
     }
-    let parent = run(
-        dir,
-        None,
-        &["rev-parse", "-q", "--verify", &format!("{commit}^")],
-    )
-    .ok();
-    let mark_tree = run(dir, None, &["rev-parse", &format!("{commit}^{{tree}}")])?;
+    let parent = read_blocking(dir, &["rev-parse", "-q", "--verify", &format!("{commit}^")]).ok();
+    let mark_tree = read_blocking(dir, &["rev-parse", &format!("{commit}^{{tree}}")])?;
     let (tree, head) = with_index(|index| tree(dir, index))?;
     Ok(match parent == head && tree == mark_tree {
         true => Against::Same,
@@ -88,7 +83,7 @@ pub fn against_blocking(dir: &Path, commit: &str) -> Result<Against, String> {
 /// Delete every ref under `prefix`, which ends with `/`, in the repository
 /// at `dir`. Blocking.
 pub(crate) fn drop_under_blocking(dir: &Path, prefix: &str) -> Result<(), String> {
-    let refs = run(dir, None, &["for-each-ref", "--format=%(refname)", prefix])?;
+    let refs = read_blocking(dir, &["for-each-ref", "--format=%(refname)", prefix])?;
     for name in refs.lines().filter(|name| !name.is_empty()) {
         run(dir, None, &["update-ref", "-d", name])?;
     }
@@ -106,11 +101,7 @@ pub struct Change {
 /// Every file that differs between the marks `from` and `to` in the
 /// repository at `dir`. Blocking.
 pub fn changes_blocking(dir: &Path, from: &str, to: &str) -> Result<Vec<Change>, String> {
-    let out = run(
-        dir,
-        None,
-        &["diff", "--numstat", "-z", "--no-renames", from, to],
-    )?;
+    let out = read_blocking(dir, &["diff", "--numstat", "-z", "--no-renames", from, to])?;
     Ok(out
         .split('\0')
         .filter_map(|entry| {
@@ -135,14 +126,13 @@ pub fn file_diff_blocking(
     let blob = |at: &str| {
         // The mark itself must be there: only a file missing from it reads
         // as empty, never a mark git cannot find.
-        run(
+        read_blocking(
             dir,
-            None,
             &["rev-parse", "--verify", "-q", &format!("{at}^{{commit}}")],
         )
         .map_err(|_| format!("the mark {at} is not in the repository"))?;
         let spec = format!("{at}:{path}");
-        match run(dir, None, &["cat-file", "-e", &spec]) {
+        match read_blocking(dir, &["cat-file", "-e", &spec]) {
             Ok(_) => run_raw(dir, &["show", &spec]),
             Err(_) => Ok(String::new()),
         }
@@ -152,7 +142,7 @@ pub fn file_diff_blocking(
 
 /// The branch checked out at `dir`, or `None` on a detached HEAD.
 fn branch(dir: &Path) -> Option<String> {
-    run(dir, None, &["symbolic-ref", "--short", "-q", "HEAD"])
+    read_blocking(dir, &["symbolic-ref", "--short", "-q", "HEAD"])
         .ok()
         .filter(|name| !name.is_empty())
 }
@@ -171,7 +161,7 @@ fn with_index<R>(then: impl FnOnce(&Path) -> R) -> R {
 /// The tree of the work at `dir` as it stands, built on `index`, with the
 /// commit checked out, if any.
 fn tree(dir: &Path, index: &Path) -> Result<(String, Option<String>), String> {
-    let head = run(dir, None, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok();
+    let head = read_blocking(dir, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok();
     // ponytail: an index read from a tree has no file stats, so `add -A`
     // hashes every file again; seed from a copy of the real index if marks
     // grow slow on a large checkout.
@@ -187,7 +177,7 @@ fn tree(dir: &Path, index: &Path) -> Result<(String, Option<String>), String> {
 /// What `git <args>` in `dir` printed, untrimmed: a file's own text.
 fn run_raw(dir: &Path, args: &[&str]) -> Result<String, String> {
     let out =
-        output_within(git(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
+        output_within(look(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
@@ -197,7 +187,7 @@ fn run_raw(dir: &Path, args: &[&str]) -> Result<String, String> {
 /// `git <args>` in `dir`, on `index` when given, as onehand: a mark needs no
 /// identity of the person's. What it printed, trimmed.
 fn run(dir: &Path, index: Option<&Path>, args: &[&str]) -> Result<String, String> {
-    let mut cmd = git(dir);
+    let mut cmd = act(dir);
     for who in ["AUTHOR", "COMMITTER"] {
         cmd.env(format!("GIT_{who}_NAME"), "onehand")
             .env(format!("GIT_{who}_EMAIL"), "onehand@localhost");

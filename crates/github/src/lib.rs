@@ -14,6 +14,7 @@ mod pulls;
 mod remote;
 
 use onehand_core::connector::{Check, Connector, PullRequest, RemoteIssue, SyncListing};
+use onehand_core::git::remote::{push_blocking, push_to_blocking};
 use onehand_core::issues::Snapshot;
 use pulls::{FIELDS, pull_request_at, pull_requests};
 use remote::{github_remote, https_url, origin_url, ssh_resolve_blocking};
@@ -170,13 +171,11 @@ impl Connector for GitHub {
     /// A push the forge turned down, as one behind the branch it would
     /// replace, is its answer whichever way it went, and is not tried again.
     fn push_blocking(&self, root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-        onehand_core::git::remote::push_blocking(root, commit, branch).or_else(|over_origin| {
+        push_blocking(root, commit, branch).or_else(|over_origin| {
             if turned_down(&over_origin) {
                 return Err(over_origin);
             }
-            over_https_blocking(root, over_origin, "push", |url| {
-                https_args("push", url, format!("{commit}:refs/heads/{branch}"))
-            })
+            over_https_blocking(root, over_origin, commit, branch)
         })
     }
 
@@ -460,29 +459,14 @@ fn turned_down(said: &str) -> bool {
     said.contains("[rejected]") || said.contains("[remote rejected]")
 }
 
-/// `git <verb>` of `refspec` with `url`, signed in by `gh` alone.
-fn https_args(verb: &str, url: &str, refspec: String) -> Vec<String> {
-    vec![
-        "-c".into(),
-        "credential.helper=".into(),
-        "-c".into(),
-        "credential.helper=!gh auth git-credential".into(),
-        verb.into(),
-        "--quiet".into(),
-        url.into(),
-        refspec,
-    ]
-}
-
-/// After `git <verb>` failed over `origin` for `over_origin`, the same again
-/// over HTTPS with `gh`'s sign-in when `origin` is an ssh remote, its
-/// arguments `args` of the HTTPS address. An https `origin` is not tried
-/// twice: there is nothing different to try.
+/// After a push failed over `origin` for `over_origin`, the same again over
+/// HTTPS, signed in by `gh` alone, when `origin` is an ssh remote. An https
+/// `origin` is not tried twice: there is nothing different to try.
 fn over_https_blocking(
     root: &Path,
     over_origin: String,
-    verb: &str,
-    args: impl FnOnce(&str) -> Vec<String>,
+    commit: &str,
+    branch: &str,
 ) -> Result<(), String> {
     let Some(url) = origin_url(root)
         .ok()
@@ -490,22 +474,8 @@ fn over_https_blocking(
     else {
         return Err(over_origin);
     };
-    let out = onehand_core::process::output_within(
-        Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args(&url))
-            .env("GIT_TERMINAL_PROMPT", "0"),
-        onehand_core::git::run::FETCH_LIMIT,
-    );
-    let why = match out {
-        Ok(out) if out.status.success() => return Ok(()),
-        Ok(out) => String::from_utf8_lossy(&out.stderr).trim().to_string(),
-        Err(err) => format!("git {verb} {err}"),
-    };
-    Err(format!(
-        "{over_origin}, and over HTTPS with gh's sign-in: {why}"
-    ))
+    push_to_blocking(root, (&url, "!gh auth git-credential"), commit, branch)
+        .map_err(|why| format!("{over_origin}, and over HTTPS with gh's sign-in: {why}"))
 }
 
 /// How long a question answered from this machine alone may take — the

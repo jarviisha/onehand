@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use super::client::{HostAddr, SSH_OPTS};
 use super::wire::Holder;
-use crate::git::run::git_message;
+use crate::git::run::{git_message, look};
 
 /// The repository's own folder, which travels whole beside the listed files.
 const GIT_DIR: &str = ".git";
@@ -41,7 +41,7 @@ pub fn listed_blocking(folder: &Path) -> Result<Vec<PathBuf>, String> {
             folder.display()
         ));
     }
-    let out = git(folder)
+    let out = look(folder)
         .args([
             "ls-files",
             "--cached",
@@ -612,17 +612,8 @@ fn remote(addr: &HostAddr, mirror: &Path) -> String {
     }
 }
 
-fn git(folder: &Path) -> Command {
-    let mut cmd = Command::new("git");
-    cmd.arg("-C")
-        .arg(folder)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_OPTIONAL_LOCKS", "0");
-    cmd
-}
-
 fn git_out(folder: &Path, args: &[&str]) -> Result<String, String> {
-    let out = git(folder)
+    let out = look(folder)
         .args(args)
         .output()
         .map_err(|e| format!("git: {e}"))?;

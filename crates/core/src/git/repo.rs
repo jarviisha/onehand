@@ -1,7 +1,7 @@
 //! What a repository and a checkout are: the checkout's top folder, and the
 //! common git directory every worktree of one repository shares.
 
-use super::run::{git, git_message, LOCAL_LIMIT};
+use super::run::{git_message, look, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::path::{Path, PathBuf};
 
@@ -25,7 +25,7 @@ pub fn repo_of_blocking(dir: &Path) -> Result<Option<Repo>, String> {
     if !dir.is_dir() {
         return Err(format!("{} is not a folder", dir.display()));
     }
-    let mut asked = git(dir);
+    let mut asked = look(dir);
     // git's own words in English, whatever the person's language: "no
     // checkout" is read from them.
     asked
@@ -69,7 +69,7 @@ pub fn repo_of_blocking(dir: &Path) -> Result<Option<Repo>, String> {
 ///
 /// Blocking, and runtime-agnostic like every other process call in this crate.
 pub fn repo_top_blocking(root: &Path) -> Option<PathBuf> {
-    let out = git(root)
+    let out = look(root)
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .ok()?;

@@ -13,8 +13,8 @@
 use std::path::Path;
 use std::process::Command;
 
-use super::{git, git_out, listed_blocking};
-use crate::git::run::git_message;
+use super::{git_out, listed_blocking};
+use crate::git::run::{act, git_message};
 use crate::host::client::{HostAddr, SSH_OPTS};
 use crate::workspace::HostName;
 
@@ -70,8 +70,9 @@ pub(crate) fn git_url(addr: &HostAddr, mirror: &Path) -> String {
 
 /// Git in `folder` reaching the host over the attach's ssh options.
 pub(crate) fn git_to_host(folder: &Path) -> Command {
-    let mut cmd = git(folder);
-    cmd.env("GIT_SSH_COMMAND", format!("ssh {}", SSH_OPTS.join(" ")))
+    let mut cmd = act(folder);
+    cmd.env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_SSH_COMMAND", format!("ssh {}", SSH_OPTS.join(" ")))
         .stdin(std::process::Stdio::null());
     cmd
 }

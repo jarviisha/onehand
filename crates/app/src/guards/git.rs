@@ -7,16 +7,7 @@ use std::collections::BTreeSet;
 
 /// The files that start `git` themselves, each with why.
 const STARTS_GIT: &[(&str, &str)] = &[
-    ("crates/core/src/git/run.rs", "the one builder core uses"),
-    (
-        "crates/core/src/host/offload.rs",
-        "a copy to a host, its own settings",
-    ),
-    (
-        "crates/github/src/lib.rs",
-        "a push over HTTPS, signed in by gh",
-    ),
-    ("crates/github/src/remote.rs", "reads the address of origin"),
+    ("crates/core/src/git/run.rs", "the two ways core makes one"),
     (
         "crates/host/src/files.rs",
         "a clone, which has no checkout yet",

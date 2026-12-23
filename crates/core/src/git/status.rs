@@ -3,7 +3,7 @@
 //! porcelain parser is pure (unit-testable); [`read`] shells out to `git`
 //! asynchronously so it never runs on the UI loop.
 
-use super::run::{self, git, git_message, LOCAL_LIMIT};
+use super::run::{act, git_message, look, LOCAL_LIMIT};
 use crate::process::output_within;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -213,11 +213,7 @@ pub(crate) fn rebase_to_root(status: GitStatus, prefix: &str) -> GitStatus {
 /// `spawn_blocking`. Either way it must never run on a UI loop.
 pub fn read_blocking(root: &Path) -> Option<GitStatus> {
     let git = |args: &[&str]| {
-        git(root)
-            // A look, so it takes no lock: refreshing the index would write it
-            // back under `index.lock`, and an agent's commit at that moment
-            // fails on the lock it finds.
-            .env("GIT_OPTIONAL_LOCKS", "0")
+        look(root)
             .args(args)
             .output()
             .ok()
@@ -246,7 +242,20 @@ pub async fn read(root: PathBuf) -> Option<GitStatus> {
 /// nobody added included: work that would be lost to everyone but this
 /// folder.
 pub(crate) fn dirty_blocking(dir: &Path) -> Result<bool, String> {
-    run::read_blocking(dir, &["status", "--porcelain"]).map(|out| !out.is_empty())
+    uncommitted_blocking(dir).map(|paths| !paths.is_empty())
+}
+
+/// Every path not committed in the checkout at `dir`, untracked ones
+/// included, as git's status prints it.
+pub(crate) fn uncommitted_blocking(dir: &Path) -> Result<Vec<String>, String> {
+    // It may write the index back, so it is no look.
+    let out = output_within(act(dir).args(["status", "--porcelain"]), LOCAL_LIMIT)
+        .map_err(|err| format!("git {err}"))?;
+    if !out.status.success() {
+        return Err(git_message(&out.stderr));
+    }
+    let said = String::from_utf8_lossy(&out.stdout);
+    Ok(said.trim().lines().map(str::to_string).collect())
 }
 
 /// A fingerprint of the work in the checkout at `dir` that no commit holds:
@@ -270,8 +279,9 @@ pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
         &["status", "--porcelain=v1", "-z", "--untracked-files=all"][..],
         &["diff", "HEAD", "--binary"][..],
     ] {
+        // Either may write the index back, so neither is a look.
         let out =
-            output_within(git(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
+            output_within(act(dir).args(args), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
         if !out.status.success() {
             return Err(git_message(&out.stderr));
         }
@@ -280,7 +290,7 @@ pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
         work.extend_from_slice(&out.stdout);
     }
     let untracked = output_within(
-        git(dir).args(["ls-files", "--others", "--exclude-standard", "-z"]),
+        look(dir).args(["ls-files", "--others", "--exclude-standard", "-z"]),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git {err}"))?;
