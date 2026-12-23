@@ -191,6 +191,8 @@ pub fn item(
         }
         ChatItem::Ask(a) => ask(session, a, target, 0, cx).into_any_element(),
         ChatItem::Subagent(card) => subagent::subagent(session, card, cx),
+        // Planned into no row, so never asked for.
+        ChatItem::Woke(_) => div().into_any_element(),
         ChatItem::Switched(note) => {
             let text = note.said();
             notice(&text, NoticeLevel::Info, false, None, None, None, cx).into_any_element()

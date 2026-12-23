@@ -546,10 +546,10 @@ impl Thought {
     }
 }
 
-/// Where one agent block sits in its turn: whether it is the last (which
-/// carries the footer, so there is one Copy per turn rather than one per
-/// fragment), and whether the turn is still streaming (Copy stays hidden until
-/// it settles).
+/// Where one agent block sits in its turn, or in what the agent did by itself
+/// after one ([`Woke`](super::Woke)): whether it is the last (which carries the
+/// footer, so there is one Copy for it rather than one per fragment), and
+/// whether the agent is still at it (Copy stays hidden until it settles).
 ///
 /// **The prose itself is deliberately not here.** Copy wants the paragraph the
 /// turn closes on, and finding it walks the whole answer — paid on every
@@ -883,6 +883,8 @@ pub enum ChatItem {
     },
     /// Where the session moved to another agent entry.
     Switched(SwitchNote),
+    /// Where the agent started writing with no turn open. Draws nothing.
+    Woke(super::cycle::Woke),
 }
 
 /// How a switch carried the conversation to its new agent.

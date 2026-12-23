@@ -337,9 +337,18 @@ impl Chat {
     /// everything after it wait until it has ended.
     pub(super) fn saveable_len(&self) -> usize {
         let all = self.history.iter().chain(self.items.iter());
-        all.clone()
-            .position(|item| working(std::slice::from_ref(item)) > 0)
-            .unwrap_or(all.count())
+        let held = all
+            .clone()
+            .position(|item| working(std::slice::from_ref(item)) > 0);
+        match held {
+            // The mark of a cycle that opens on the card waits with it: on
+            // disk alone it would say the agent woke and did nothing.
+            Some(at) if at > 0 && matches!(all.clone().nth(at - 1), Some(ChatItem::Woke(_))) => {
+                at - 1
+            }
+            Some(at) => at,
+            None => all.count(),
+        }
     }
 
     /// Every card still working is interrupted: the adapter that would end

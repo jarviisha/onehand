@@ -617,6 +617,10 @@ minor bump may break any of them.
 
 ### Fixed
 
+- What an agent says by itself after its turn has ended, answering a background command, no longer
+  takes *Copy* and the length off the answer before it, nor changes that turn's plan. It is kept as a
+  stretch of its own, with its own, and still is after a restart or a resume. An earlier build skips
+  the line that marks it.
 - A task that is stopped, fails, is dismissed or is handed on no longer leaves its issue accepted to
   run, so a board does not start another one by itself: *Queue* it again. A session handed on leaves
   the issue accepted, and the board looks at once.

@@ -830,6 +830,7 @@ fn tools_within<'a>(items: &[&'a ChatItem]) -> Vec<&'a crate::chat::model::ToolI
             | ChatItem::Plan(_)
             | ChatItem::Notice { .. }
             | ChatItem::Switched(_)
+            | ChatItem::Woke(_)
             | ChatItem::Permission(_)
             | ChatItem::Ask(_) => {}
         }
