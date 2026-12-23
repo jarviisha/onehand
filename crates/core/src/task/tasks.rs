@@ -40,7 +40,7 @@ mod off_screen;
 mod place;
 
 pub use begin::{Begin, Retry, Start, SESSION_NOT_STARTED};
-pub use cleanup::Judging;
+pub use cleanup::{Asked, Judging};
 pub use off_screen::OffScreen;
 
 /// How long a cancelled turn is waited for before its place is given up

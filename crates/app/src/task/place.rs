@@ -322,7 +322,7 @@ fn judge_removal(asked: Judging<AnyWindowHandle>, cx: &mut App) {
             let (users, processes) = crate::windows::with_shell(window, cx, |shell, _, cx| {
                 shell.folder_users(&folder, cx)
             })?;
-            Some(removal::Asked {
+            Some(onehand_core::task::tasks::Asked {
                 repo: asked.repo.clone(),
                 folder,
                 branch: asked.branch.clone(),

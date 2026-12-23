@@ -114,6 +114,25 @@ pub fn age(now: u64, then: u64) -> String {
     }
 }
 
+/// The folder's display label — its final path component, else the whole path.
+pub fn label_for(path: &std::path::Path) -> String {
+    path.file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned())
+}
+
+/// FNV-1a — tiny, dependency-free, and stable across runs and Rust releases,
+/// which is all any caller needs of it.
+pub(crate) fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in bytes {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

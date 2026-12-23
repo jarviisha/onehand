@@ -7,7 +7,9 @@
 
 use super::{Effect, Signal, TasksDrive};
 use crate::task::work::Act;
-use crate::worktree::removal::{Facts, Judged, Removed};
+use crate::worktree::removal::{
+    facts_blocking, judge, working_in_blocking, Facts, Judged, Merged, Process, Removed,
+};
 use std::path::PathBuf;
 
 /// A removal being judged: of task `task`'s worktree at `dir`, of `repo`,
@@ -22,6 +24,46 @@ pub struct Judging<W> {
     pub forge: Option<String>,
     pub confirmed: bool,
     pub window: W,
+}
+
+/// What a removal reads, gathered before the git and forge reads go off
+/// the UI thread: the task's repository, the worktree's top, the task's
+/// branch, the forge serving it, what of onehand's uses the folder, and
+/// every shell and Neovim, to be asked where each works now.
+pub struct Asked {
+    pub repo: PathBuf,
+    pub folder: PathBuf,
+    pub branch: Option<String>,
+    pub forge: Option<&'static dyn crate::connector::Connector>,
+    pub users: Vec<String>,
+    pub processes: Vec<Process>,
+}
+
+impl Asked {
+    /// The forge's word on the pull request, then git's on the folder, and
+    /// the judgement. Blocking.
+    pub fn judge_blocking(&self) -> (Facts, Judged) {
+        let merged = match (self.forge, &self.branch) {
+            (Some(forge), Some(branch)) => {
+                forge
+                    .pull_request_for_blocking(&self.repo, branch)
+                    .map(|pr| {
+                        pr.filter(|pr| pr.state == crate::connector::PrState::Merged)
+                            .map(|pr| Merged {
+                                number: pr.number,
+                                head: pr.head,
+                            })
+                    })
+            }
+            (None, _) => Err("no forge serves the project".to_string()),
+            (_, None) => Err("the task has no branch to look its pull request up by".to_string()),
+        };
+        let mut users = self.users.clone();
+        users.extend(working_in_blocking(&self.folder, &self.processes));
+        let facts = facts_blocking(&self.folder, self.branch.clone(), merged, users);
+        let judged = judge(&facts);
+        (facts, judged)
+    }
 }
 
 impl<W: Copy> TasksDrive<W> {
