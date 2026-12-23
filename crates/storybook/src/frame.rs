@@ -506,7 +506,7 @@ pub(crate) struct Handles(
     /// The scroll of the one list shown scrolling in place.
     pub(crate) gpui::ScrollHandle,
     /// The scroll of the one box held to a ceiling.
-    pub(crate) onehand_ui::CappedScroll,
+    pub(crate) onehand_ui::RowScroll,
 );
 
 impl Default for Handles {
@@ -514,7 +514,7 @@ impl Default for Handles {
         Self(
             Default::default(),
             Default::default(),
-            onehand_ui::CappedScroll::new(false),
+            onehand_ui::RowScroll::new(false),
         )
     }
 }

@@ -368,6 +368,22 @@ pub fn card_runs(
     plan_clusters(chat, &addressed, &is_open, &item_open)
 }
 
+/// The rows `runs` stand in where nothing in them scrolls by itself: each run
+/// is one, and so is each section of a cluster that is open, under its line.
+/// Each is its run, and the section of it.
+pub fn rows(runs: &[RunPlan]) -> Vec<(usize, Option<usize>)> {
+    runs.iter()
+        .enumerate()
+        .flat_map(|(ix, run)| {
+            let sections = match &run.strip {
+                Some(strip) if run.open => strip.sections.len(),
+                _ => 0,
+            };
+            std::iter::once((ix, None)).chain((0..sections).map(move |s| (ix, Some(s))))
+        })
+        .collect()
+}
+
 impl Viewport {
     /// Rebuild the run layout for `chat`, unless nothing it depends on has
     /// moved.

@@ -37,8 +37,6 @@ pub(super) struct Float {
 /// conversation's tail and the composer stay in sight. Under that it is as
 /// tall as what it holds.
 const FLOAT_TALL: f32 = 0.6;
-/// How many of a subagent's runs the float draws, saying so past it.
-const FLOAT_RUNS: usize = 200;
 /// How long a task runs before it is cut at two lines with *Show all*.
 const TASK_CUT_CHARS: usize = 160;
 
@@ -66,7 +64,7 @@ impl ChatPane {
         if let Some(float) = self.float.as_mut() {
             float.task_open = false;
         }
-        self.float_scroll.set_offset(gpui::Point::default());
+        self.read_afresh(uid, key, cx);
         self.focus_float = true;
         cx.notify();
     }
@@ -86,12 +84,21 @@ impl ChatPane {
                 *top = key;
             }
             float.task_open = false;
+            let uid = float.uid;
+            self.read_afresh(uid, key, cx);
         }
-        self.float_scroll.set_offset(gpui::Point::default());
         cx.notify();
     }
 
-    /// Back to the card the one on screen was opened from.
+    /// The float opens on `key` where a box just opened does, not where it
+    /// was last left.
+    fn read_afresh(&self, uid: u64, key: u64, cx: &Context<Self>) {
+        if let Some(session) = self.conversations.get(&uid).and_then(|conv| conv.session()) {
+            session.read(cx).forget_card_scroll(key);
+        }
+    }
+
+    /// Back to the card the one on screen was opened from, where it was left.
     fn back_subagent(&mut self, cx: &mut Context<Self>) {
         if let Some(float) = self.float.as_mut() {
             if float.stack.len() > 1 {
@@ -99,7 +106,6 @@ impl ChatPane {
             }
             float.task_open = false;
         }
-        self.float_scroll.set_offset(gpui::Point::default());
         cx.notify();
     }
 
@@ -151,28 +157,45 @@ impl ChatPane {
             |anchor, default| read.activity_is_open(anchor, default),
             |target, default| read.item_is_open(target, default),
         );
-        // The latest runs, where a working subagent's work is, and the count of
-        // the earlier ones above them.
-        let over = runs.len().saturating_sub(FLOAT_RUNS);
-        let body: Vec<gpui::AnyElement> = runs
-            .iter()
-            .skip(over)
-            .map(|run| match &run.strip {
-                Some(strip) => self.cluster_element(run, strip, session, &room, window, cx),
-                None => div()
-                    .v_flex()
-                    .gap_1()
-                    .w_full()
-                    .min_w_0()
-                    .children(run.members.iter().filter_map(|&target| {
-                        viewport::item(chat, target).map(|item| {
-                            transcript::item(session, item, target, room.clone(), window, cx)
-                                .into_any_element()
-                        })
-                    }))
-                    .into_any_element(),
-            })
-            .collect();
+        let places = viewport::rows(&runs);
+        let rows = read
+            .card_scroll(
+                key,
+                matches!(standing, Standing::Running | Standing::Waiting),
+            )
+            .show(places.len(), |ix| {
+                let (run, section) = places[ix];
+                let run = &runs[run];
+                match (&run.strip, section) {
+                    (Some(strip), Some(section)) => div()
+                        .w_full()
+                        .min_w_0()
+                        .pl(transcript::FOLD_INDENT)
+                        .child(self.section_element(
+                            &strip.sections[section],
+                            session,
+                            &room,
+                            window,
+                            cx,
+                        ))
+                        .into_any_element(),
+                    (Some(strip), None) => {
+                        self.cluster_element(run, strip, session, &room, window, cx)
+                    }
+                    (None, _) => div()
+                        .v_flex()
+                        .gap_1()
+                        .w_full()
+                        .min_w_0()
+                        .children(run.members.iter().filter_map(|&target| {
+                            viewport::item(chat, target).map(|item| {
+                                transcript::item(session, item, target, room.clone(), window, cx)
+                                    .into_any_element()
+                            })
+                        }))
+                        .into_any_element(),
+                }
+            });
 
         let icon = |id: &'static str, icon: Icon, name: &'static str| {
             crate::controls::action(id)
@@ -288,6 +311,7 @@ impl ChatPane {
         Some(
             div()
                 .id("subagent-float")
+                .debug_selector(|| "subagent-float".into())
                 .key_context("SubagentFloat")
                 .track_focus(&self.float_focus)
                 .on_action(cx.listener(|this, _: &CloseSubagent, window, cx| {
@@ -314,22 +338,14 @@ impl ChatPane {
                     // As tall as what it holds, and giving way to the cap: a
                     // body stretched to fill the float stood a column of
                     // empty surface under a subagent of three lines.
-                    div()
-                        .id("subagent-float-body")
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.float_scroll)
-                        .p_3()
-                        .child(
-                            div()
-                                .v_flex()
-                                .gap_2()
-                                .children(onehand_ui::cut_line(
-                                    &onehand_ui::Cut::earlier(over).of(ROWS).above(),
-                                    cx,
-                                ))
-                                .children(body),
-                        ),
+                    rows.scrolled(
+                        div()
+                            .id("subagent-float-body")
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .p_3(),
+                        cx,
+                    ),
                 )
                 .into_any_element(),
         )
@@ -398,6 +414,3 @@ fn standing_signal(standing: Standing) -> Option<super::SessionSignal> {
         Standing::Stopped => None,
     }
 }
-
-/// What the run strip lists, as its cap names them.
-const ROWS: onehand_ui::Noun = onehand_ui::Noun::new("row", "rows");

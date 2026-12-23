@@ -732,6 +732,22 @@ fn a_subagent_card_is_measured_again_where_it_is() {
     assert_eq!(viewport.card_remeasure, [1], "a fold may have been its");
 }
 
+/// A subagent's float counts an open cluster's sections among its own rows,
+/// after the cluster's line, and a closed one as that line.
+#[test]
+fn an_open_clusters_sections_are_rows_of_their_own() {
+    let chat = chat();
+    let mut viewport = Viewport::default();
+    // 0: answer · 1: the cluster of reads, one section.
+    viewport.replan(&chat, 0, |_, _| false, |_, d| d, |_, d| d);
+    assert_eq!(super::rows(&viewport.plan), [(0, None), (1, None)]);
+    viewport.replan(&chat, 1, |_, _| true, |_, d| d, |_, d| d);
+    assert_eq!(
+        super::rows(&viewport.plan),
+        [(0, None), (1, None), (1, Some(0))]
+    );
+}
+
 /// A step still running grows in place too, and not only at the tail: an
 /// agent that hands work off writes on while the step it started is still
 /// streaming its output, so the run holding that step is measured again on

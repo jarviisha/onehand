@@ -343,9 +343,9 @@ impl ChatPane {
         .into_any_element()
     }
 
-    /// A cluster's line, and its sections under it while open: what a run
-    /// standing for several steps draws, in the conversation or in a
-    /// subagent's float.
+    /// A cluster's line, and in the conversation its sections in a box under
+    /// it while it is open. In a subagent's float they are the float's own
+    /// rows, so the line stands alone.
     pub(super) fn cluster_element(
         &self,
         run: &viewport::RunPlan,
@@ -360,46 +360,31 @@ impl ChatPane {
         let this = self.handle.clone();
         let folded = session.clone();
 
-        // In the conversation it scrolls inside itself, so what a step in it
-        // opens into does not; in a float, which scrolls, it stands whole.
-        let held = room.within == transcript::Within::Pane;
-        let inner = match held {
-            true => room.clone().within(transcript::Within::Cluster),
-            false => room.clone(),
-        };
-        let read = session.read(cx);
-        // Between two steps of a live turn nothing runs, and the last cluster
-        // is still where the next one lands.
-        let chat = read.chat();
-        let last = chat.items.len().checked_sub(1).map(TranscriptItemId::Live);
-        let going = strip.summary.running.is_some()
-            || (chat.in_running_turn(anchor) && run.members.last().copied() == last);
-        let held = (held && open).then(|| transcript::Held {
-            scroll: read.cluster_scroll(anchor, going),
-            ceiling: room.ceiling(window.rem_size()),
-            narrow: room.narrow,
-        });
-
         // **Nothing under the line is built while it is closed.** A cluster is
         // every step between two paragraphs, which in a long turn is dozens —
         // and a collapsed line that built them all to draw none of them is that
         // cost paid per frame for something nobody asked to see.
-        //
-        // **Opened, it is bounded too**: the latest sections, since the end
-        // is where work is in flight, and the count of the rest above them.
-        let inside =
-            match open {
-                false => Vec::new(),
-                true => {
-                    let over = strip.sections.len().saturating_sub(CLUSTER_SECTIONS);
-                    onehand_ui::cut_line(&onehand_ui::Cut::earlier(over).of(ROWS).above(), cx)
-                        .into_iter()
-                        .chain(strip.sections[over..].iter().map(|section| {
-                            self.section_element(section, session, &inner, window, cx)
-                        }))
-                        .collect()
-                }
-            };
+        let held = (open && room.within == transcript::Within::Pane).then(|| {
+            let read = session.read(cx);
+            // Between two steps of a live turn nothing runs, and the last
+            // cluster is still where the next one lands.
+            let chat = read.chat();
+            let last = chat.items.len().checked_sub(1).map(TranscriptItemId::Live);
+            let going = strip.summary.running.is_some()
+                || (chat.in_running_turn(anchor) && run.members.last().copied() == last);
+            // It scrolls inside itself, so what a step in it opens into does
+            // not.
+            let inner = room.clone().within(transcript::Within::Cluster);
+            transcript::Held {
+                rows: read
+                    .cluster_scroll(anchor, going)
+                    .show(strip.sections.len(), |ix| {
+                        self.section_element(&strip.sections[ix], session, &inner, window, cx)
+                    }),
+                ceiling: room.ceiling(window.rem_size()),
+                narrow: room.narrow,
+            }
+        });
 
         transcript::cluster(
             strip,
@@ -415,7 +400,6 @@ impl ChatPane {
                 let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
             },
             ("activity", transcript::fold_key(anchor)).into(),
-            inside,
             held,
             cx,
         )
@@ -426,7 +410,7 @@ impl ChatPane {
     ///
     /// A section of one member is that member's own row; a section of several
     /// is one row standing for them that opens into the rest.
-    fn section_element(
+    pub(super) fn section_element(
         &self,
         section: &viewport::Section,
         session: &Entity<ChatSession>,
@@ -508,10 +492,6 @@ fn activity_mark(activity: TurnActivity, cx: &App) -> gpui::AnyElement {
     };
     icon.beside_meta().text_color(ink).into_any_element()
 }
-
-/// How many sections an opened cluster draws before the earlier ones are
-/// counted instead.
-const CLUSTER_SECTIONS: usize = 40;
 
 /// The space between the run above and the run below it.
 ///
@@ -599,6 +579,3 @@ fn column(lead: Rems, margin: Rems, content: Vec<gpui::AnyElement>) -> gpui::Div
                 .children(content),
         )
 }
-
-/// What the run strip lists, as its cap names them.
-const ROWS: onehand_ui::Noun = onehand_ui::Noun::new("row", "rows");

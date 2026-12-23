@@ -60,43 +60,38 @@ pub fn section_group(item: &ChatItem) -> Option<activity::ActivityGroup> {
 /// Opened, the rows sit on the reading surface inset under the line's words,
 /// with no frame around them: the inset already says whose rows they are. In
 /// the conversation they are `held` to a ceiling and scroll under it; in a
-/// subagent's float, which scrolls itself, they stand at their full height.
+/// subagent's float, which scrolls itself, they are rows of the float.
 pub fn cluster(
     plan: &crate::chat::viewport::ActivityPlan,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
-    body: Vec<gpui::AnyElement>,
     held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
-    let rows = div().v_flex().w_full().min_w_0().gap_2().children(body);
-    let body = match held {
-        None => rows.pl(FOLD_INDENT),
-        Some(held) => {
-            let (start, end) = match held.narrow {
-                true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
-                false => (CLUSTER_INSET, CLUSTER_INSET_END),
-            };
-            let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
-            div()
-                .debug_selector(|| "cluster-box".into())
-                .w_full()
-                .min_w_0()
-                .pl(start)
-                .pr(end)
-                .child(onehand_ui::capped(key, &held.scroll, held.ceiling, rows))
-        }
-    };
+    let body = held.map(|held| {
+        let (start, end) = match held.narrow {
+            true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
+            false => (CLUSTER_INSET, CLUSTER_INSET_END),
+        };
+        let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
+        div()
+            .debug_selector(|| "cluster-box".into())
+            .w_full()
+            .min_w_0()
+            .pl(start)
+            .pr(end)
+            .child(onehand_ui::capped(key, held.rows, held.ceiling))
+    });
     fold_box()
         .child(cluster_line(plan, open, on_click, id, cx))
-        .when(open, |cluster| cluster.child(body))
+        .children(body)
         .into_any_element()
 }
 
-/// How an opened cluster is held in the conversation.
+/// An opened cluster's rows, and how they are held in the conversation.
 pub struct Held {
-    pub scroll: onehand_ui::CappedScroll,
+    pub rows: onehand_ui::Rows,
     pub ceiling: gpui::Pixels,
     /// In a panel too narrow to spend much on the inset.
     pub narrow: bool,

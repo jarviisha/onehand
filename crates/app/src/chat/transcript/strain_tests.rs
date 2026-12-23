@@ -429,6 +429,96 @@ fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) 
     assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
 }
 
+/// Turn the wheel up over `over` until no earlier row is held back, and say
+/// how many turns it took.
+fn to_the_first(over: &'static str, cx: &mut VisualTestContext) -> usize {
+    let mut turns = 0;
+    while cx.debug_bounds("rows-earlier").is_some() {
+        turns += 1;
+        assert!(turns < 60, "the first row is never reached");
+        // Clear of the step in hand's own box at the end, which in the float
+        // keeps the wheel to itself.
+        let over = bounds(cx, over);
+        let position = gpui::point(over.center().x, over.top() + over.size.height / 4.);
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position,
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., 100.)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
+    turns
+}
+
+/// Every step of a long stretch of work can be scrolled to, in its cluster
+/// and in the float of the subagent that did it; what is done meanwhile is
+/// counted at the foot.
+#[gpui::test]
+fn all_of_a_long_stretch_of_work_is_reached(cx: &mut TestAppContext) {
+    use onehand_core::acp::ToolStatus::{Completed, InProgress};
+    let (shell, mut events, cx) = pane("cluster-long", cx);
+    say(&shell, "go", cx);
+    for i in 0..230 {
+        step(
+            i,
+            if i == 229 { InProgress } else { Completed },
+            &mut events,
+        );
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    cx.run_until_parked();
+    assert!(to_the_first("cluster-box", cx) > 0, "it opened at its end");
+    assert!(cx.debug_bounds("rows-new").is_none());
+    step(230, Completed, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-new").is_some());
+}
+
+#[gpui::test]
+fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
+    use onehand_core::acp::ToolStatus::{Completed, InProgress};
+    let (shell, mut events, cx) = pane("float-long", cx);
+    say(&shell, "go", cx);
+    events
+        .try_send(AcpEvent::SubagentSpawned {
+            id: "c1".into(),
+            name: "Explore".into(),
+            task: "look around".into(),
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let (mut child, mut said) = futures::channel::mpsc::channel(300);
+    for i in 0..230 {
+        step(i, if i == 229 { InProgress } else { Completed }, &mut child);
+        let event = Box::new(said.try_recv().unwrap());
+        events
+            .try_send(AcpEvent::InChild {
+                child: "c1".into(),
+                event,
+            })
+            .unwrap();
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let key = session.chat().turn_subagents()[0].0;
+            cx.emit(crate::chat::session::ChatEvent::OpenSubagent(key));
+        });
+    });
+    cx.run_until_parked();
+    assert!(
+        to_the_first("subagent-float", cx) > 0,
+        "it opened at its end"
+    );
+}
+
 /// An edit of several files in a cluster keeps to its ten rows, the files'
 /// names among them.
 #[gpui::test]

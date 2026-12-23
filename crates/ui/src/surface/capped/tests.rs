@@ -1,7 +1,8 @@
 //! A capped box in a list, as the conversation holds one: who a scroll moves,
 //! and where the box stands as rows arrive.
 
-use super::{CappedScroll, capped};
+use super::capped;
+use crate::RowScroll;
 use gpui::{
     AnyWindowHandle, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ListAlignment, ListState, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollHandle,
@@ -12,11 +13,14 @@ use gpui::{
 const CEILING: Pixels = px(100.);
 const ROW: Pixels = px(30.);
 
+/// How far apart the box sets them: every row but the first is this taller.
+const GAP: Pixels = px(8.);
+
 /// A list whose second item is a box of `rows` rows, the last of them
 /// holding a line that goes on to the side.
 struct Page {
     list: ListState,
-    scroll: CappedScroll,
+    scroll: RowScroll,
     side: ScrollHandle,
     rows: usize,
 }
@@ -27,22 +31,27 @@ impl Render for Page {
         div().w(px(200.)).h(px(300.)).child(
             list(self.list.clone(), move |ix, _, _| match ix {
                 1 => {
-                    let wide = div()
-                        .relative()
-                        .child(
-                            div()
-                                .id("wide")
-                                .w_full()
-                                .h(ROW)
-                                .overflow_hidden()
-                                .track_scroll(&side)
-                                .child(div().w(px(900.)).h(ROW)),
-                        )
-                        .child(crate::scroll_mask_sideways("wide-mask", &side));
-                    let rows = div().children((1..rows).map(|_| div().h(ROW))).child(wide);
+                    let wide = || {
+                        div()
+                            .relative()
+                            .child(
+                                div()
+                                    .id("wide")
+                                    .w_full()
+                                    .h(ROW)
+                                    .overflow_hidden()
+                                    .track_scroll(&side)
+                                    .child(div().w(px(900.)).h(ROW)),
+                            )
+                            .child(crate::scroll_mask_sideways("wide-mask", &side))
+                    };
+                    let rows = scroll.show(rows, |ix| match ix + 1 == rows {
+                        true => wide(),
+                        false => div().h(ROW),
+                    });
                     div()
                         .debug_selector(|| "box".into())
-                        .child(capped("box", &scroll, CEILING, rows))
+                        .child(capped("box", rows, CEILING))
                         .into_any_element()
                 }
                 _ => div().h(px(50.)).into_any_element(),
@@ -63,7 +72,7 @@ fn open(cx: &mut TestAppContext, rows: usize, follows: bool) -> Drawn<'_> {
     let window: AnyWindowHandle = crate::add_root_window(cx, |_, cx| {
         let made = cx.new(|_| Page {
             list: ListState::new(40, ListAlignment::Top, px(500.)),
-            scroll: CappedScroll::new(follows),
+            scroll: RowScroll::new(follows),
             side: ScrollHandle::new(),
             rows,
         });
@@ -133,7 +142,7 @@ impl Drawn<'_> {
 
     /// The end of the box, with `rows` in it.
     fn end(rows: usize) -> Pixels {
-        CEILING - ROW * rows as f32
+        CEILING + GAP - (ROW + GAP) * rows as f32
     }
 }
 
@@ -144,7 +153,7 @@ fn it_stands_no_taller_than_its_ceiling(cx: &mut TestAppContext) {
     assert_eq!(tall, CEILING);
     drawn.rows(2);
     let short = drawn.cx.debug_bounds("box").expect("drawn").size.height;
-    assert_eq!(short, ROW * 2., "no taller than its rows");
+    assert_eq!(short, ROW * 2. + GAP, "no taller than its rows");
 }
 
 #[gpui::test]
@@ -188,7 +197,7 @@ fn a_gesture_stays_with_the_box_it_began_in(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_scroll_the_app_makes_goes_on_past_the_end(cx: &mut TestAppContext) {
     let mut drawn = open(cx, 4, false);
-    for _ in 0..3 {
+    for _ in 0..4 {
         // As each tick of a selection dragged past an edge does.
         drawn.cx.update(|_, cx| crate::surface::gesture::end(cx));
         drawn.swipe(0., -20., TouchPhase::Moved);
