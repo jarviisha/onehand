@@ -12,6 +12,7 @@
 //! the rest to the dialog, which shows them at full height.
 
 use super::*;
+use crate::chat::transcript::tool::SCROLL_SLACK;
 
 /// How many lines a box shows before it scrolls: the height it is drawn at.
 pub(in crate::chat::transcript) const BOX_LINES: usize = 16;
@@ -186,7 +187,7 @@ impl RenderOnce for ShortBody {
         // frame's measure; one more frame is asked for where this one's
         // differs.
         let cut_aside =
-            |scroll: &ScrollHandle| scroll.max_offset().x + scroll.offset().x > gpui::px(0.5);
+            |scroll: &ScrollHandle| scroll.max_offset().x + scroll.offset().x > SCROLL_SLACK;
         let aside = cut_aside(&scroll);
         let remeasure = {
             let scroll = scroll.clone();

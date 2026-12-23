@@ -30,7 +30,7 @@ pub(crate) use diff::{diff_rows, rows_text};
 
 /// Less than a pixel left to scroll is the scroller's rounding, not more text
 /// under the fade.
-const SCROLL_SLACK: gpui::Pixels = gpui::px(1.);
+pub(super) const SCROLL_SLACK: gpui::Pixels = gpui::px(1.);
 
 /// Diff lines drawn per tool card, **shared across all its hunks** — a
 /// MultiEdit touching twenty files must not cost twenty times the budget.
