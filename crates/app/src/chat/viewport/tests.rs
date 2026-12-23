@@ -752,6 +752,24 @@ fn an_open_clusters_sections_are_rows_of_their_own() {
         rows(&viewport),
         [(0, 0, None), (2, 1, None), (3, 1, Some(0))]
     );
+
+    // Several sections, and a run after them.
+    let mut chat = chat;
+    chat.items.push(wrote("src/c.rs", "a", "b"));
+    chat.items.push(read("Read src/d.rs"));
+    chat.items.push(ChatItem::Agent(Md::parse("done")));
+    viewport.replan(&chat, 2, |_, _| true, |_, d| d, |_, d| d);
+    assert_eq!(
+        rows(&viewport)[..6],
+        [
+            (0, 0, None),
+            (2, 1, None),
+            (3, 1, Some(0)),
+            (7, 1, Some(1)),
+            (9, 1, Some(2)),
+            (10, 2, None)
+        ]
+    );
 }
 
 /// A step still running grows in place too, and not only at the tail: an

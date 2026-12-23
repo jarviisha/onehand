@@ -520,6 +520,47 @@ fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
         to_the_first("subagent-float", cx) > 0,
         "it opened at its end"
     );
+
+    // Between two steps nothing runs and the cluster closes by itself; the
+    // next one opens it where the reader was, and is the one row new to them.
+    let turn = |lines: f32, cx: &mut VisualTestContext| {
+        let float = bounds(cx, "subagent-float");
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position: gpui::point(float.center().x, float.top() + float.size.height / 2.),
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., lines)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    turn(-20., cx);
+    let place = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let uid = shell.read(cx).active_session_uid().expect("a session");
+            let session = crate::windows::session(uid, cx).expect("live");
+            let session = session.read(cx);
+            let key = session.chat().turn_subagents()[0].0;
+            session.card_scroll(key, true).offset().y
+        })
+    };
+    let read = place(cx);
+    assert!(read < gpui::px(-100.), "{read:?}");
+    child
+        .try_send(AcpEvent::ToolUpdate(onehand_core::acp::ToolCallUpdate {
+            id: "step-229".into(),
+            status: Some(Completed),
+            ..Default::default()
+        }))
+        .unwrap();
+    hand_on(&mut events);
+    cx.run_until_parked();
+    assert!(same(place(cx), gpui::px(0.)), "one line is left");
+    turn(-20., cx);
+    assert!(cx.debug_bounds("rows-new").is_none());
+    step(230, InProgress, &mut child);
+    hand_on(&mut events);
+    cx.run_until_parked();
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+    assert!(cx.debug_bounds("rows-new").is_some());
 }
 
 /// An edit of several files in a cluster keeps to its ten rows, the files'

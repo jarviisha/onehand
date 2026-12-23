@@ -66,6 +66,8 @@ struct State {
     /// held thumb stands is the pointer's to say, so a window moved under it
     /// would be at its cut end again with the next pixel.
     thumb: Thumb,
+    /// Where the bar last put it.
+    barred: Option<Point<Pixels>>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -146,6 +148,10 @@ impl RowScroll {
         if std::mem::take(&mut state.follows) {
             state.reading = self.top(&state);
         }
+        // What the row they opened holds was in the list all along.
+        if let Some(end) = self.ended(&state).map(|laid| laid.end) {
+            state.seen = state.seen.max(Some(end));
+        }
     }
 
     /// How far it is scrolled, as a scroll handle says it.
@@ -174,8 +180,11 @@ impl RowScroll {
         let (first, hold) = self.settle(places, end);
         let total = places.len();
         let drawn = first..total.min(first + DRAWN);
-        let state = self.state.borrow();
-        let seen = state.seen.unwrap_or(end);
+        // Read before any row is built: a row may reach for this too.
+        let (follows, seen) = {
+            let state = self.state.borrow();
+            (state.follows, state.seen.unwrap_or(end))
+        };
         Rows {
             scroll: self.clone(),
             elements: drawn
@@ -191,7 +200,7 @@ impl RowScroll {
                 held: false,
             },
             hold,
-            fresh: match !state.follows && self.more_below() {
+            fresh: match !follows && self.more_below() {
                 true => total - places.partition_point(|place| *place < seen),
                 false => 0,
             },
@@ -208,12 +217,18 @@ impl RowScroll {
         let mut state = self.state.borrow_mut();
         let total = places.len();
         let last = total.saturating_sub(DRAWN);
-        let scrolled = self.handle.offset() != state.stood;
-        let ended = state
-            .laid
-            .as_ref()
-            .filter(|laid| !laid.cut.1 && !self.more_below())
-            .map(|laid| (laid.end, laid.held));
+        // A box's own listener adds a wheel up past either end, where nothing
+        // can go: a scroll that went nowhere is not the reader's.
+        let mut offset = self.handle.offset();
+        let room = self.handle.max_offset().y.max(px(0.));
+        offset.y = offset.y.clamp(-room, px(0.));
+        self.handle.set_offset(offset);
+        let scrolled = offset != state.stood;
+        // A release the bar never heard, its box gone from the screen.
+        if scrolled && state.barred != Some(offset) {
+            state.thumb = Thumb::Free;
+        }
+        let ended = self.ended(&state).map(|laid| laid.places.last().copied());
         if scrolled {
             state.follows = ended.is_some();
             state.reading = self.top(&state);
@@ -230,12 +245,10 @@ impl RowScroll {
             self.handle.scroll_to_bottom();
             return (last, None);
         }
-        state.seen = match ended {
-            // The end of a list the reader's row is gone from is not where
-            // they went.
-            Some((ended, held)) if held || state.reading.is_none() || scrolled => Some(ended),
-            _ => state.seen.or(Some(end)),
-        };
+        // Only what is drawn: rows gone with a stretch that closed by itself
+        // may hold some the reader has not come to.
+        let shown = ended.flatten().map(|place| place + 1);
+        state.seen = state.seen.or(Some(end)).max(shown);
 
         let at = |place: usize| places.partition_point(|seen| *seen < place);
         let mut first = at(state.first).min(last);
@@ -275,6 +288,14 @@ impl RowScroll {
         }
         let row = row - first;
         (first, Some(Hold { row, past }))
+    }
+
+    /// What was last laid out, where the end of the list was in sight.
+    fn ended<'a>(&self, state: &'a State) -> Option<&'a Laid> {
+        state
+            .laid
+            .as_ref()
+            .filter(|laid| !laid.cut.1 && !self.more_below())
     }
 
     /// The cut end the box is within its own height of: the start when true.
@@ -386,7 +407,8 @@ impl bar::Handle for RowScroll {
     }
 
     fn set_offset(&self, offset: Point<Pixels>) {
-        self.handle.set_offset(offset)
+        self.handle.set_offset(offset);
+        self.state.borrow_mut().barred = Some(offset);
     }
 
     fn content(&self) -> Size<Pixels> {

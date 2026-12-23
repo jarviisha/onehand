@@ -92,8 +92,7 @@ impl Drawn<'_> {
         self.cx.run_until_parked();
     }
 
-    /// Presses the control named `id`, brought into the box if it is past an
-    /// edge of it.
+    /// Presses the control named `id`, which is in sight.
     fn press(&mut self, id: &'static str) {
         let at = self.cx.debug_bounds(id).expect("drawn").center();
         self.cx.simulate_click(at, Modifiers::default());
@@ -287,6 +286,9 @@ fn a_stretch_that_closes_and_opens_keeps_the_readers_place(cx: &mut TestAppConte
             // One line stands for them all.
             drawn.places(vec![0], end);
             assert!(drawn.fresh().is_none());
+            // Nothing can scroll now, whichever way the wheel goes on turning.
+            drawn.notch(-40.);
+            drawn.notch(25.);
             drawn.places((0..end).collect(), end);
             let at = drawn.row(read.0).expect("back").top();
             assert!((at - read.1).abs() < px(1.), "{at:?} {read:?}");
@@ -350,4 +352,35 @@ fn a_held_thumb_moves_no_window(cx: &mut TestAppContext) {
         .simulate_mouse_up(bar(3.), left, Modifiers::default());
     drawn.cx.run_until_parked();
     assert_eq!(drawn.window(), (300 - STEP, DRAWN));
+}
+
+/// A thumb whose release nobody heard, its box having left the screen, holds
+/// the window only until the next wheel.
+#[gpui::test]
+fn a_thumb_never_let_go_is_free_at_the_next_wheel(cx: &mut TestAppContext) {
+    let mut drawn = open(cx, 500, true, true);
+    drawn.page.update(drawn.cx, |page, _| {
+        crate::surface::bar::Handle::drag_started(&page.scroll)
+    });
+    for _ in 0..60 {
+        drawn.notch(150.);
+    }
+    assert!(drawn.window().0 < 300);
+}
+
+/// Rows that arrive in sight under the reader's place are seen, though the
+/// row they had been at is gone for good.
+#[gpui::test]
+fn rows_in_sight_are_seen_where_the_readers_row_is_gone(cx: &mut TestAppContext) {
+    let mut drawn = open(cx, 60, true, false);
+    drawn.notch(300.);
+    drawn.places(vec![0], 60);
+    drawn.places(vec![0, 60, 61], 62);
+    assert!(drawn.fresh().is_none());
+    drawn.places([0].into_iter().chain(60..75).collect(), 75);
+    assert!(drawn.fresh().is_some());
+    let seen = drawn
+        .page
+        .read_with(drawn.cx, |page, _| page.scroll.state.borrow().seen);
+    assert_eq!(seen, Some(62));
 }
